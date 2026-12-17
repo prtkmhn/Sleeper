@@ -17,7 +17,7 @@ final class UnfairLock: @unchecked Sendable {
     @inline(__always) func with<T>(_ body: () -> T) -> T { lock(); defer { unlock() }; return body() }
 }
 
-final class AudioPlayer: @unchecked Sendable {
+final class AudioPlayer: NSObject, @unchecked Sendable {
     static let shared = AudioPlayer()
 
     private let avEngine = AVAudioEngine()
@@ -30,7 +30,8 @@ final class AudioPlayer: @unchecked Sendable {
     /// or lets us resume.
     var onInterruption: ((_ shouldPlay: Bool) -> Void)?
 
-    private init() {
+    private override init() {
+        super.init()
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(handleInterruption(_:)),
                        name: AVAudioSession.interruptionNotification, object: nil)
