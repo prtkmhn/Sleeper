@@ -102,7 +102,7 @@ struct ModesWidgetView: View {
         .foregroundStyle(.white)
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { background(colors) }
+        .containerBackground(for: .widget) { widgetBackground(colors) }
         .widgetURL(LullLink.play(entry.suggested.id))
     }
 
@@ -136,11 +136,11 @@ struct ModesWidgetView: View {
         }
         .foregroundStyle(.white)
         .padding(14)
-        .containerBackground(for: .widget) { background(colors) }
+        .containerBackground(for: .widget) { widgetBackground(colors) }
     }
 }
 
-private func background(_ c: [Color]) -> some View {
+private func widgetBackground(_ c: [Color]) -> some View {
     ZStack {
         LinearGradient(colors: [c[0], c[1]], startPoint: .topLeading, endPoint: .bottomTrailing)
         RadialGradient(colors: [c[2].opacity(0.6), .clear], center: .init(x: 0.8, y: 0.2), startRadius: 0, endRadius: 140)
