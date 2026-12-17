@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import { computeSoundParams } from '../src/core/context';
 import { MODES } from '../src/core/modes';
 import { LullEngine } from '../src/dsp/engine';
+import { loadNodeBank } from './node-bank';
 
 const outDir = process.argv[2] ?? 'renders';
 const seconds = Number(process.argv[3] ?? 30);
 const hour = Number(process.argv[4] ?? 14);
 const only = process.argv[5];
+const bank = process.env.NO_SAMPLES ? {} : loadNodeBank(new URL('../public/samples', import.meta.url).pathname);
 const sr = 48000;
 mkdirSync(outDir, { recursive: true });
 
@@ -40,6 +42,7 @@ const rows: string[] = [];
 for (const mode of MODES) {
   if (only && mode.id !== only) continue;
   const e = new LullEngine(sr, 7);
+  e.setBank(bank);
   const ctx = { hour, heartRate: 70, restingHeartRate: 62, cadence: 150, temperatureC: 8, condition: 'cloudy' as const, sessionMinutes: 0 };
   e.setMode(mode, computeSoundParams(mode, ctx));
   e.play();

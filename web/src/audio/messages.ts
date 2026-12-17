@@ -1,5 +1,6 @@
 import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import type { EngineTelemetry } from '../dsp/engine';
+import type { SampleBank } from '../dsp/sampler';
 
 export type ToEngine =
   | { type: 'mode'; mode: ModeSpec; params: SoundParams }
@@ -9,7 +10,8 @@ export type ToEngine =
   | { type: 'noise'; color: NoiseColor }
   | { type: 'play' }
   | { type: 'pause' }
-  | { type: 'chime' };
+  | { type: 'chime' }
+  | { type: 'bank'; bank: SampleBank };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
 
@@ -24,5 +26,6 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'play': e.play(); break;
     case 'pause': e.pause(); break;
     case 'chime': e.chime(); break;
+    case 'bank': e.setBank(m.bank); break;
   }
 }

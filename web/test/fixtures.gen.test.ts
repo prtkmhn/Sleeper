@@ -9,6 +9,7 @@ import { Rng } from '../src/core/rng';
 import { sunTimes } from '../src/core/solar';
 import type { ContextInputs, WeatherCondition } from '../src/core/types';
 import { LullEngine } from '../src/dsp/engine';
+import { testBank } from '../src/dsp/testbank';
 
 const dir = join(__dirname, '..', '..', 'shared', 'fixtures');
 const gen = process.env.GEN_FIXTURES === '1';
@@ -85,5 +86,33 @@ describe('fixtures', () => {
     });
     if (gen) writeFileSync(join(dir, 'engine-golden.json'), JSON.stringify(golden, null, 1));
     expect(golden.length).toBe(6);
+  });
+
+  it('engine golden with the test sample bank', () => {
+    const sr = 48000;
+    const seconds = 6;
+    const golden = ['focus', 'relax', 'move', 'sleep'].map((id) => {
+      const mode = modeById(id);
+      const e = new LullEngine(sr, 5);
+      e.setBank(testBank());
+      e.setMode(mode, computeSoundParams(mode, { hour: 10, heartRate: 72, restingHeartRate: 60, cadence: 140 }));
+      e.play();
+      const L = new Float32Array(sr * seconds);
+      const R = new Float32Array(sr * seconds);
+      for (let i = 0; i < L.length; i += 128) e.process(L.subarray(i, i + 128), R.subarray(i, i + 128), 128);
+      const n = sr / 2;
+      return {
+        mode: id, seed: 5, sampleRate: sr, seconds, hour: 10, heartRate: 72, restingHeartRate: 60, cadence: 140,
+        notes: e.telemetry.notes,
+        beats: e.telemetry.beats,
+        windowRms: Array.from({ length: seconds * 2 }, (_, w) => {
+          let acc = 0;
+          for (let i = w * n; i < (w + 1) * n; i++) acc += L[i] * L[i] + R[i] * R[i];
+          return Math.sqrt(acc / (2 * n));
+        }),
+      };
+    });
+    if (gen) writeFileSync(join(dir, 'engine-sampled.json'), JSON.stringify(golden, null, 1));
+    expect(golden.every((g) => g.windowRms[11] > 1e-4)).toBe(true);
   });
 });

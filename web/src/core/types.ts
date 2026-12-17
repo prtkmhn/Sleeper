@@ -15,6 +15,26 @@ export type NoiseColor =
 
 export interface Range { base: number; min: number; max: number; daylight: number }
 
+export type InstrumentId = 'piano' | 'strings' | 'harp' | 'glock' | 'flute' | 'pizz' | 'marimba' | 'bells';
+
+/** Which recorded instruments a mode plays, and how its melody loops behave. */
+export interface Orchestra {
+  /** Pad source: recorded strings, or only the soft synth pad. */
+  pad: 'strings' | 'synth';
+  /** Level of the soft synth pad under the strings (0..1). */
+  padBlend: number;
+  melody: InstrumentId;
+  /** Occasional high answer to the melody, or none. */
+  sparkle: InstrumentId | 'none';
+  arp: InstrumentId;
+  /** Number of independent melody loops (Eno-style, incommensurate lengths). */
+  loops: number;
+  /** Length of the shortest loop in seconds; the others are longer by irrational-ish ratios. */
+  loopSeconds: number;
+  /** Melody register relative to one octave above the root. */
+  melodyOctave: number;
+}
+
 export interface ModeSpec {
   id: string;
   name: string;
@@ -37,6 +57,7 @@ export interface ModeSpec {
   swing: number;
   weatherTexture: boolean;
   dipBoost: number;
+  orchestra: Orchestra;
 }
 
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';

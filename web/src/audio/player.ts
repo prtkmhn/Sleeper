@@ -3,6 +3,7 @@ import { LullEngine, type EngineTelemetry } from '../dsp/engine';
 import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import { applyMessage, type FromEngine, type ToEngine } from './messages';
 import workletUrl from './lull-worklet.ts?worker&url';
+import { loadBank } from './bank';
 
 type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
@@ -16,6 +17,9 @@ export class LullPlayer {
   private starting?: Promise<void>;
   telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0 };
   usingWorklet = false;
+  /** Number of recorded instruments loaded so far (the engine uses synth voices for the rest). */
+  instrumentsLoaded = 0;
+  private bankListeners = new Set<(n: number) => void>();
 
   /** Must be called from a user gesture the first time (browsers block audio otherwise). */
   async start(): Promise<void> {
@@ -64,6 +68,19 @@ export class LullPlayer {
       this.fallback = engine;
     }
     await resumed;
+    loadBank(ctx, (bank, buffers) => {
+      if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
+      else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage({ type: 'bank', bank } satisfies ToEngine, buffers);
+      this.instrumentsLoaded++;
+      for (const l of this.bankListeners) l(this.instrumentsLoaded);
+    }).catch(() => {
+      // Offline with nothing cached: the synth voices carry the music.
+    });
+  }
+
+  onInstruments(l: (n: number) => void): () => void {
+    this.bankListeners.add(l);
+    return () => this.bankListeners.delete(l);
   }
 
   private emit(t: EngineTelemetry, silent: boolean): void {

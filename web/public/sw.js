@@ -1,6 +1,6 @@
 // Offline support: the app shell and its assets are cached after the first visit.
 // Weather calls always go to the network.
-const CACHE = 'lull-v1';
+const CACHE = 'lull-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'])).then(() => self.skipWaiting()));
 });

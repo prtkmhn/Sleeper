@@ -2,12 +2,26 @@
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
 // The Swift port (ios/LullCore/Sources/LullCore/Engine.swift) follows the same structure.
 
-import { chordNotes, midiToHz, nextChordIndex, nextMelodyStep, scaleNote } from '../core/music';
+import { chordNotes, midiToHz, nextChordIndex, scaleNote } from '../core/music';
 import { Rng } from '../core/rng';
 import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import { LAYER_NAMES } from '../core/types';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
+import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
+
+/** Mixer buses for sampled notes. */
+const BUS_PAD = 0;
+const BUS_BASS = 1;
+const BUS_MELODY = 2;
+const BUS_ARP = 3;
+const BUS_CHIME = 4;
+
+/** Loop lengths relative to the shortest: chosen so they almost never line up (Eno, Music for Airports). */
+const LOOP_RATIOS = [1, 1.27, 1.61, 2.03, 2.57, 3.19];
+
+interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[] }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime'; first: boolean }
 
 const SUB = 32; // samples per control update
 
@@ -42,6 +56,12 @@ export class LullEngine {
   private dropPan: Float64Array[] = [];
   private crackles: BurstVoice[] = [];
   private cracklePan: Float64Array[] = [];
+  private samplers: SamplerVoice[] = [];
+  private samplerBus: number[] = [];
+  private bank: SampleBank = {};
+  private busGain = new Float64Array(5);
+  private loops: MelodyLoop[] = [];
+  private voiced: number[] = [];
 
   // continuous sources
   private noiseL: ColoredNoise;
@@ -97,14 +117,13 @@ export class LullEngine {
   private chordTimer = 0;
   private chordIndex = 0;
   private chord: number[] = [0, 0, 0, 0];
-  private melodyStep = 0;
   private arpIndex = 0;
   private breathPhase = 0;
   private wavePhaseL = 0;
   private wavePhaseR = 0.42;
   private waveRate = 1 / 9;
   private subCount = 0;
-  private chimeQueue: { at: number; midi: number }[] = [];
+  private noteQueue: QueuedNote[] = [];
   private sampleClock = 0;
 
   readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0 };
@@ -133,6 +152,10 @@ export class LullEngine {
     for (let i = 0; i < 16; i++) {
       this.crackles.push(new BurstVoice(sr, 2000 + i));
       this.cracklePan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 40; i++) {
+      this.samplers.push(new SamplerVoice(sr));
+      this.samplerBus.push(0);
     }
     this.noiseL = new ColoredNoise(sr, seed * 7 + 1);
     this.noiseR = new ColoredNoise(sr, seed * 7 + 2);
@@ -193,7 +216,8 @@ export class LullEngine {
     this.noiseR.setColor(mode.noiseColor);
     this.chordTimer = 0; // new chord right away, old one releases slowly
     this.chordIndex = 0;
-    this.melodyStep = mode.scale.length + 2;
+    this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
+    this.initLoops();
     if (first) {
       this.smBright.y = params.brightness;
       this.smReverb.y = mode.reverb;
@@ -202,6 +226,15 @@ export class LullEngine {
 
   setParams(p: SoundParams): void {
     this.params = p;
+  }
+
+  /** Recorded instruments. Until they arrive the engine plays its synth voices in their place. */
+  setBank(bank: SampleBank): void {
+    this.bank = { ...this.bank, ...bank };
+  }
+
+  get hasSamples(): boolean {
+    return Object.keys(this.bank).length > 0;
   }
 
   setTrims(t: LayerTrims): void {
@@ -231,7 +264,10 @@ export class LullEngine {
     if (!this.mode) return;
     const base = this.mode.rootMidi + 24;
     [0, 2, 4].forEach((step, i) => {
-      this.chimeQueue.push({ at: this.sampleClock + Math.round(i * 0.22 * this.sr), midi: scaleNote(base, this.mode.scale, step) });
+      this.enqueue({
+        at: this.sampleClock + Math.round(i * 0.22 * this.sr), midi: scaleNote(base, this.mode.scale, step),
+        vel: 0.7, pan: (i - 1) * 0.3, kind: 'chime', first: i === 0,
+      });
     });
   }
 
@@ -252,19 +288,34 @@ export class LullEngine {
     const degree = m.progression[this.chordIndex];
     const notes = chordNotes(m.rootMidi + 12, m.scale, degree, 4);
     for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
+    this.voiced = voiceLead(this.voiced, notes, m.rootMidi + 5, m.rootMidi + 31);
+    const voiced = this.voiced;
     for (const p of this.pads) if (p.active && !p.releasing) p.release();
+    this.stopBus(BUS_PAD);
+    this.stopBus(BUS_BASS);
     const attack = m.chordSeconds * 0.42;
     const release = m.chordSeconds * 0.75;
     const padLevel = m.layers.pad;
+    const strings = m.orchestra.pad === 'strings' ? this.bank.strings : undefined;
     if (padLevel > 0) {
-      for (let i = 0; i < notes.length; i++) {
+      for (let i = 0; i < voiced.length; i++) {
         const v = this.freePad();
-        const pan = (i / Math.max(1, notes.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
-        v.start(midiToHz(notes[i]), attack, release, this.rng.range(5, 11), pan, this.rng.next());
+        const pan = (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
+        v.start(midiToHz(voiced[i]), attack, release, this.rng.range(5, 11), pan, this.rng.next());
         panGains(Math.max(-1, Math.min(1, pan)), this.padPan[this.pads.indexOf(v)]);
+        const width = this.rng.range(6, 14);
+        if (strings) {
+          const clamped = Math.max(-1, Math.min(1, pan * 0.8));
+          this.playSample('strings', strings, voiced[i], 0.55, m.chordSeconds * 0.35, Infinity, m.chordSeconds * 0.55, clamped, width, 0, BUS_PAD);
+        }
       }
     }
-    this.bassTarget = midiToHz(scaleNote(m.rootMidi - 12, m.scale, degree));
+    const bassMidi = scaleNote(m.rootMidi - 12, m.scale, degree);
+    this.bassTarget = midiToHz(bassMidi);
+    const bassWidth = this.rng.range(3, 7);
+    if (m.layers.bass > 0 && strings) {
+      this.playSample('strings', strings, bassMidi, 0.5, m.chordSeconds * 0.3, Infinity, m.chordSeconds * 0.5, 0, bassWidth, 0, BUS_BASS);
+    }
     this.chordTimer = Math.round(m.chordSeconds * this.sr * this.rng.range(0.85, 1.15));
     this.telemetry.chord = this.chordIndex;
   }
@@ -283,6 +334,149 @@ export class LullEngine {
     return this.rng.int(pool.length);
   }
 
+  private freeSampler(): number {
+    let best = -1;
+    let bestAge = -1;
+    for (let i = 0; i < this.samplers.length; i++) {
+      const v = this.samplers[i];
+      if (!v.active) return i;
+      const age = v.age + (v.releasing ? 1e9 : 0);
+      if (age > bestAge) {
+        bestAge = age;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  private stopBus(bus: number): void {
+    for (let i = 0; i < this.samplers.length; i++) {
+      if (this.samplerBus[i] === bus && this.samplers[i].active) this.samplers[i].stop();
+    }
+  }
+
+  private playSample(
+    inst: InstrumentName, zones: Zone[], midi: number, vel: number,
+    attack: number, hold: number, release: number, pan: number, widthMs: number, delay: number, bus: number,
+  ): void {
+    const i = this.freeSampler();
+    this.samplers[i].start(inst, pickZone(zones, midi), midi, vel, attack, hold, release, pan, this.bright, widthMs, delay);
+    this.samplerBus[i] = bus;
+  }
+
+  /** Eno-style tape loops: each loop repeats a short phrase on its own period, so the music never quite repeats. */
+  private initLoops(): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    this.loops = [];
+    const n = Math.max(1, Math.min(LOOP_RATIOS.length, o.loops));
+    const len = m.scale.length;
+    for (let i = 0; i < n; i++) {
+      const period = o.loopSeconds * LOOP_RATIOS[i];
+      const count = 1 + this.rng.int(3);
+      const degrees: number[] = [];
+      const gaps: number[] = [];
+      let d = len + this.rng.int(len + 2);
+      let at = 0;
+      for (let k = 0; k < count; k++) {
+        degrees.push(d);
+        gaps.push(at);
+        d += this.rng.chance(0.5) ? -1 - this.rng.int(2) : 1 + this.rng.int(2);
+        d = Math.max(len - 2, Math.min(len * 2 + 3, d));
+        at += this.rng.range(0.35, 1.1);
+      }
+      const next = this.sampleClock + Math.round((0.15 + i * 0.6 + this.rng.range(0, 0.5)) * o.loopSeconds * this.sr * 0.5);
+      this.loops.push({ period, next, degrees, gaps });
+    }
+  }
+
+  private runLoops(): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    const density = this.params.density;
+    const active = Math.max(1, Math.round(this.loops.length * (0.35 + 0.65 * density)));
+    const stretch = Math.max(0.6, Math.min(1.6, 72 / this.params.tempo));
+    const base = m.rootMidi + 12 * (1 + o.melodyOctave);
+    for (let i = 0; i < this.loops.length; i++) {
+      const lp = this.loops[i];
+      if (this.sampleClock < lp.next) continue;
+      lp.next += Math.round(lp.period * stretch * this.sr);
+      if (i >= active || m.layers.bells <= 0) continue;
+      if (!this.rng.chance(0.62 + 0.3 * density)) continue;
+      if (this.rng.chance(0.15)) {
+        const k = this.rng.int(lp.degrees.length);
+        lp.degrees[k] += this.rng.chance(0.5) ? 1 : -1;
+      }
+      for (let k = 0; k < lp.degrees.length; k++) {
+        const midi = this.fitToChord(scaleNote(base, m.scale, lp.degrees[k]));
+        const vel = this.rng.range(0.45, 0.8) * (k === 0 ? 1 : 0.85);
+        const pan = this.rng.range(-0.6, 0.6);
+        const at = this.sampleClock + Math.round(lp.gaps[k] * stretch * this.sr);
+        this.enqueue({ at, midi, vel, pan, kind: 'melody', first: k === 0 });
+      }
+      if (o.sparkle !== 'none' && this.rng.chance(0.18 * density + 0.04)) {
+        const midi = this.fitToChord(scaleNote(base + 12, m.scale, lp.degrees[0] + this.rng.int(3)));
+        const at = this.sampleClock + Math.round(this.rng.range(0.6, 1.8) * this.sr);
+        this.enqueue({ at, midi, vel: 0.4, pan: this.rng.range(-0.8, 0.8), kind: 'sparkle', first: false });
+      }
+    }
+  }
+
+  /** Non-chord tones lean onto a nearby chord tone more often than not, so melodies sit inside the harmony. */
+  private fitToChord(midi: number): number {
+    const pc = ((midi % 12) + 12) % 12;
+    let hit = false;
+    for (const c of this.chord) if (((c % 12) + 12) % 12 === pc) hit = true;
+    if (hit || !this.rng.chance(0.55)) return midi;
+    for (const d of [-1, 1, -2, 2]) {
+      const q = (((midi + d) % 12) + 12) % 12;
+      for (const c of this.chord) if (((c % 12) + 12) % 12 === q) return midi + d;
+    }
+    return midi;
+  }
+
+  private enqueue(note: QueuedNote): void {
+    let i = this.noteQueue.length;
+    while (i > 0 && this.noteQueue[i - 1].at > note.at) i--;
+    this.noteQueue.splice(i, 0, note);
+  }
+
+  private playQueued(q: QueuedNote): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    const density = this.params.density;
+    const width = this.rng.range(4, 12);
+    if (q.kind === 'chime') {
+      const glock = this.bank.glock;
+      if (glock) {
+        this.playSample('glock', glock, q.midi, q.vel, 0.002, Infinity, 1.5, q.pan, width, 0, BUS_CHIME);
+        const bells = this.bank.bells;
+        if (q.first && bells) {
+          this.playSample('bells', bells, bells[0].midi, 0.6, 0.002, Infinity, 2, 0, width, 0, BUS_CHIME);
+        }
+      } else {
+        this.playBell(q.midi, 2, 0.9, 3.2, 0.9, q.pan);
+      }
+      return;
+    }
+    const inst = q.kind === 'sparkle' ? (o.sparkle === 'none' ? o.melody : o.sparkle) : o.melody;
+    const zones = this.bank[inst];
+    const bus = BUS_MELODY;
+    if (zones) {
+      const sustained = inst === 'flute' || inst === 'strings';
+      const hold = sustained ? 1.2 + (1 - density) * 1.5 : 2.5 + (1 - density) * 3;
+      const attack = sustained ? 0.12 : 0.002;
+      const release = sustained ? 1.4 : 1.6;
+      this.playSample(inst, zones, q.midi, q.vel, attack, hold, release, q.pan, width, 0, bus);
+      this.telemetry.notes++;
+    } else {
+      const ratio = m.swing > 0 ? 1 : m.reverb > 0.4 ? 3.5 : 2;
+      const index = 0.4 + this.bright * 1.3;
+      const decay = 1.6 + (1 - density) * 3.6;
+      this.playBell(q.midi, ratio, index, decay, q.vel * 1.2, q.pan);
+    }
+  }
+
   private playBell(midi: number, ratio: number, index: number, decay: number, gain: number, pan: number): void {
     const i = this.freeIn(this.bells);
     this.bells[i].start(midiToHz(midi), ratio, index, decay, pan, gain);
@@ -297,34 +491,20 @@ export class LullEngine {
     const density = p.density;
     const lv = this.lv;
 
-    // Bells / melody
-    if (m.layers.bells > 0 && lv.bells > 0.002) {
-      const onBeat = t % 4 === 0;
-      const prob = density * (onBeat ? 0.3 : 0.08);
-      if (this.rng.chance(prob)) {
-        const lo = m.scale.length;
-        const hi = m.scale.length * 2 + 2;
-        this.melodyStep = nextMelodyStep(this.melodyStep, lo, hi, this.rng);
-        let midi = scaleNote(m.rootMidi + 12, m.scale, this.melodyStep);
-        if (this.rng.chance(0.4)) {
-          // lean on a chord tone an octave up
-          midi = this.chord[this.rng.int(4)] + 12;
-        }
-        const ratio = m.swing > 0 ? 1 : m.reverb > 0.4 ? 3.5 : 2;
-        const index = 0.4 + this.bright * 1.3;
-        const decay = 1.6 + (1 - density) * 3.6;
-        this.playBell(midi, ratio, index, decay, this.rng.range(0.5, 1), this.rng.range(-0.75, 0.75));
-      }
-    }
-
     // Arpeggio
     if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance(0.55 + density * 0.4)) {
       const n = this.chord[this.arpIndex % 4] + (Math.floor(this.arpIndex / 4) % 2 === 0 ? 12 : 24);
       this.arpIndex++;
-      const i = this.freeIn(this.bells);
       const pan = Math.sin(this.arpIndex * 0.9) * 0.6;
-      this.bells[i].start(midiToHz(n), 1, 0.5 + this.bright * 1.4, 0.32, pan, 0.6);
-      panGains(pan, this.bellPan[i]);
+      const zones = this.bank[m.orchestra.arp];
+      if (zones) {
+        const vel = t % 4 === 0 ? 0.75 : 0.55;
+        this.playSample(m.orchestra.arp, zones, n, vel, 0.002, 1.4, 0.7, pan, 5, 0, BUS_ARP);
+      } else {
+        const i = this.freeIn(this.bells);
+        this.bells[i].start(midiToHz(n), 1, 0.5 + this.bright * 1.4, 0.32, pan, 0.6);
+        panGains(pan, this.bellPan[i]);
+      }
       this.telemetry.notes++;
     }
 
@@ -373,6 +553,12 @@ export class LullEngine {
     const vol = this.smVolume.tick(this.volume);
     this.gain = intensity * gate * vol;
     this.revMix = this.smReverb.tick(m.reverb);
+    const bg = this.busGain;
+    bg[BUS_PAD] = this.lv.pad * 0.5;
+    bg[BUS_BASS] = this.lv.bass * 0.55;
+    bg[BUS_MELODY] = this.lv.bells * 0.6;
+    bg[BUS_ARP] = this.lv.arp * 0.38;
+    bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
 
     // wind filter
     const wc = this.windCenter.tick();
@@ -415,10 +601,8 @@ export class LullEngine {
       if (this.subCount-- <= 0) {
         this.subCount = SUB - 1;
         this.control();
-        if (this.chimeQueue.length && this.chimeQueue[0].at <= this.sampleClock) {
-          const c = this.chimeQueue.shift()!;
-          this.playBell(c.midi, 2, 0.9, 3.2, 0.9, (this.rng.next() - 0.5) * 0.6);
-        }
+        this.runLoops();
+        while (this.noteQueue.length && this.noteQueue[0].at <= this.sampleClock) this.playQueued(this.noteQueue.shift()!);
       }
       this.sampleClock++;
       const updateFilter = this.subCount === SUB - 1;
@@ -449,7 +633,7 @@ export class LullEngine {
       // Pads
       if (lv.pad > 0.0005) {
         const shape = m.padShape * (1 - this.params.warmth * 0.4);
-        const g = lv.pad * 0.42 * breath;
+        const g = lv.pad * 0.42 * breath * (this.bank.strings && m.orchestra.pad === 'strings' ? m.orchestra.padBlend : 1);
         const shimmer = this.bright * this.bright;
         for (let i = 0; i < this.pads.length; i++) {
           const v = this.pads[i];
@@ -469,7 +653,8 @@ export class LullEngine {
         if (this.bassPhase > TWO_PI) this.bassPhase -= TWO_PI;
         this.bassEnv += (1 - this.bassEnv) * 0.00002;
         const ph = this.bassPhase;
-        const s = (Math.sin(ph) + 0.28 * Math.sin(2 * ph) + 0.08 * Math.sin(3 * ph)) * lv.bass * 0.16 * this.bassEnv * breath;
+        const cello = this.bank.strings && m.orchestra.pad === 'strings' ? 0.55 : 1;
+        const s = (Math.sin(ph) + 0.28 * Math.sin(2 * ph) + 0.08 * Math.sin(3 * ph)) * lv.bass * 0.16 * this.bassEnv * breath * cello;
         L += s;
         R += s;
       }
@@ -485,6 +670,17 @@ export class LullEngine {
           L += s * this.bellPan[i][0];
           R += s * this.bellPan[i][1];
         }
+      }
+
+      // Recorded instruments
+      for (let i = 0; i < this.samplers.length; i++) {
+        const v = this.samplers[i];
+        if (!v.active) continue;
+        v.tick();
+        const bus = this.samplerBus[i];
+        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        L += v.outL * g;
+        R += v.outR * g;
       }
 
       // Pulse
@@ -635,3 +831,49 @@ export class LullEngine {
   }
 }
 
+
+/** Moves each voice of the last chord to the nearest note of the new chord (smallest total motion), inside [lo, hi]. */
+export function voiceLead(prev: number[], chord: number[], lo: number, hi: number): number[] {
+  const pcs = chord.map((c) => ((c % 12) + 12) % 12);
+  if (prev.length !== pcs.length) {
+    return chord.map((c) => {
+      let x = c;
+      while (x < lo) x += 12;
+      while (x > hi) x -= 12;
+      return x;
+    }).sort((a, b) => a - b);
+  }
+  const near = (from: number, pc: number): number => {
+    let x = from - ((((from - pc) % 12) + 12) % 12);
+    if (from - x > 6) x += 12;
+    while (x < lo) x += 12;
+    while (x > hi) x -= 12;
+    return x;
+  };
+  let best: number[] = [];
+  let bestCost = Infinity;
+  const perm = (used: boolean[], acc: number[]): void => {
+    if (acc.length === pcs.length) {
+      let cost = 0;
+      const out = acc.map((pc, i) => near(prev[i], pc));
+      for (let i = 0; i < out.length; i++) cost += Math.abs(out[i] - prev[i]);
+      const uniq = new Set(out).size;
+      cost += (out.length - uniq) * 24;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = out;
+      }
+      return;
+    }
+    for (let i = 0; i < pcs.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      acc.push(pcs[i]);
+      perm(used, acc);
+      acc.pop();
+      used[i] = false;
+    }
+  };
+  perm(pcs.map(() => false), []);
+  return best.slice().sort((a, b) => a - b);
+}
