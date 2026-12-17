@@ -220,16 +220,20 @@ final class EngineTests: XCTestCase {
     }
 
     func testRealtimeFast() {
-        let mode = Modes.byId("rain")
-        let e = LullEngine(sampleRate: 48000, seed: 1)
-        e.setMode(mode, Context.soundParams(mode, ContextInputs(hour: 12, condition: .storm)))
-        e.play()
-        var L = [Float](repeating: 0, count: 512), R = [Float](repeating: 0, count: 512)
-        let t0 = Date()
-        for _ in 0..<(48000 * 5 / 512) {
-            L.withUnsafeMutableBufferPointer { l in R.withUnsafeMutableBufferPointer { r in e.render(left: l.baseAddress!, right: r.baseAddress!, frames: 512) } }
+        // Worst case: storm rain plus every recorded voice. 5 s of audio must render in under 1 s (optimized build).
+        let bank = TestBank.make()
+        for id in ["rain", "move", "focus"] {
+            let mode = Modes.byId(id)
+            let e = LullEngine(sampleRate: 48000, seed: 1)
+            e.setBank(bank)
+            e.setMode(mode, Context.soundParams(mode, ContextInputs(hour: 12, cadence: 160, condition: .storm)))
+            e.play()
+            var L = [Float](repeating: 0, count: 512), R = [Float](repeating: 0, count: 512)
+            let t0 = Date()
+            for _ in 0..<(48000 * 5 / 512) {
+                L.withUnsafeMutableBufferPointer { l in R.withUnsafeMutableBufferPointer { r in e.render(left: l.baseAddress!, right: r.baseAddress!, frames: 512) } }
+            }
+            XCTAssertLessThan(Date().timeIntervalSince(t0), 1, id)
         }
-        // 5 s of audio must render in well under 5 s even in a debug build on CI.
-        XCTAssertLessThan(Date().timeIntervalSince(t0), 5)
     }
 }
