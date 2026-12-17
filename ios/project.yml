@@ -22,6 +22,9 @@ targets:
     sources:
       - path: Lull
       - path: Shared
+      - path: ../web/public/samples
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: LullCore
       - target: LullWidgets

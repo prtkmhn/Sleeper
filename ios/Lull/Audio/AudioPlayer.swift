@@ -25,6 +25,9 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
     private var lull: LullEngine?
     private let lock = UnfairLock()
     private(set) var isRunning = false
+    /// Recorded instruments loaded so far; kept so a rebuilt engine gets them back at once.
+    private var bank: SampleBank = [:]
+    private var bankRequested = false
 
     /// Called on the main queue when the system pauses us (a call, unplugged headphones)
     /// or lets us resume.
@@ -56,7 +59,18 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
 
     private func build(sampleRate: Double) {
         let engine = LullEngine(sampleRate: sampleRate, seed: UInt32.random(in: 1...UInt32.max))
+        engine.setBank(bank)
         lull = engine
+        if !bankRequested {
+            bankRequested = true
+            SampleBankLoader.load { [weak self] part in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    for (k, v) in part { self.bank[k] = v }
+                    self.apply { $0.setBank(part) }
+                }
+            }
+        }
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
         let lock = self.lock
         let node = AVAudioSourceNode(format: format) { isSilence, _, frameCount, audioBufferList -> OSStatus in

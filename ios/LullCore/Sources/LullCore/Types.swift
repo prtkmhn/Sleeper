@@ -84,6 +84,28 @@ public struct ModeSpec: Codable, Equatable, Identifiable, Sendable {
     public var swing: Double
     public var weatherTexture: Bool
     public var dipBoost: Double
+    public var orchestra: Orchestra
+}
+
+/// Recorded instruments (VSCO-2 Community Edition, CC0; upright piano by Ivy Audio).
+public enum Instrument: String, Codable, CaseIterable, Sendable {
+    case piano, strings, harp, glock, flute, pizz, marimba, bells
+}
+
+/// Which recorded instruments a mode plays, and how its melody loops behave. Mirrors web/src/core/types.ts.
+public struct Orchestra: Codable, Equatable, Sendable {
+    public enum PadSource: String, Codable, Sendable { case strings, synth }
+    public var pad: PadSource
+    public var padBlend: Double
+    public var melody: Instrument
+    /// "none" or an instrument.
+    public var sparkle: String
+    public var arp: Instrument
+    public var loops: Int
+    public var loopSeconds: Double
+    public var melodyOctave: Int
+
+    public var sparkleInstrument: Instrument? { Instrument(rawValue: sparkle) }
 }
 
 public enum WeatherCondition: String, Codable, CaseIterable, Sendable {

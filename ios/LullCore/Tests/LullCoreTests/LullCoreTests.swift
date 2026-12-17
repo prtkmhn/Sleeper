@@ -121,6 +121,79 @@ final class EngineTests: XCTestCase {
         }
     }
 
+    struct SampledGolden: Decodable {
+        let mode: String; let seed: UInt32; let sampleRate: Double; let seconds: Double; let hour: Double
+        let heartRate: Double; let restingHeartRate: Double; let cadence: Double
+        let notes: Int; let beats: Int; let windowRms: [Double]
+    }
+
+    /// The recorded-instrument path (melody loops, strings, sampled arp) matches the web engine too.
+    func testMatchesWebGoldenWithSamples() throws {
+        let bank = TestBank.make()
+        for g in try fixture("engine-sampled", as: [SampledGolden].self) {
+            let mode = Modes.byId(g.mode)
+            let e = LullEngine(sampleRate: g.sampleRate, seed: g.seed)
+            e.setBank(bank)
+            let input = ContextInputs(hour: g.hour, heartRate: g.heartRate, restingHeartRate: g.restingHeartRate, cadence: g.cadence)
+            e.setMode(mode, Context.soundParams(mode, input))
+            e.play()
+            let n = Int(g.sampleRate * g.seconds)
+            var L = [Float](repeating: 0, count: n), R = [Float](repeating: 0, count: n)
+            L.withUnsafeMutableBufferPointer { lp in
+                R.withUnsafeMutableBufferPointer { rp in
+                    var i = 0
+                    while i < n { let k = min(128, n - i); e.render(left: lp.baseAddress! + i, right: rp.baseAddress! + i, frames: k); i += k }
+                }
+            }
+            XCTAssertEqual(e.telemetry.notes, g.notes, "\(g.mode) notes")
+            XCTAssertEqual(e.telemetry.beats, g.beats, "\(g.mode) beats")
+            let w = Int(g.sampleRate / 2)
+            for (k, expected) in g.windowRms.enumerated() {
+                var acc = 0.0
+                for i in (k * w)..<((k + 1) * w) { acc += Double(L[i] * L[i] + R[i] * R[i]) }
+                let rms = (acc / Double(2 * w)).squareRoot()
+                XCTAssertEqual(rms, expected, accuracy: max(1e-6, expected * 0.05), "\(g.mode) window \(k)")
+            }
+        }
+    }
+
+    func testVoiceLeadingMovesALittle() {
+        let a = voiceLead([], [62, 65, 69, 72], 55, 81)
+        let b = voiceLead(a, [67, 71, 74, 77], 55, 81)
+        var move = 0
+        for i in 0..<4 { move += abs(a[i] - b[i]) }
+        XCTAssertLessThanOrEqual(move, 10)
+        XCTAssertEqual(Set(b.map { $0 % 12 }), [7, 11, 2, 5])
+    }
+
+    func testEveryModeIsCleanWithSamples() {
+        let bank = TestBank.make()
+        for m in Modes.all {
+            let e = LullEngine(sampleRate: 48000, seed: 11)
+            e.setBank(bank)
+            e.setMode(m, Context.soundParams(m, ContextInputs(hour: 11, heartRate: 70, restingHeartRate: 62, cadence: 150)))
+            e.play()
+            let n = 48000 * 8
+            var L = [Float](repeating: 0, count: n), R = [Float](repeating: 0, count: n)
+            L.withUnsafeMutableBufferPointer { lp in
+                R.withUnsafeMutableBufferPointer { rp in
+                    var i = 0
+                    while i < n { let k = min(128, n - i); e.render(left: lp.baseAddress! + i, right: rp.baseAddress! + i, frames: k); i += k }
+                }
+            }
+            var acc = 0.0, peak: Float = 0
+            for i in 144_000..<n {
+                XCTAssertTrue(L[i].isFinite && R[i].isFinite)
+                acc += Double(L[i] * L[i] + R[i] * R[i])
+                peak = max(peak, abs(L[i]), abs(R[i]))
+            }
+            let db = 20 * log10((acc / Double(2 * (n - 144_000))).squareRoot())
+            XCTAssertLessThanOrEqual(peak, 1, m.id)
+            XCTAssertGreaterThan(db, -45, m.id)
+            XCTAssertLessThan(db, -10, m.id)
+        }
+    }
+
     func testEveryModeIsCleanAndAudible() {
         for m in Modes.all {
             let (_, L, R) = render(m.id, seconds: 6, input: ContextInputs(hour: 11, heartRate: 70, restingHeartRate: 62, cadence: 150))
