@@ -556,7 +556,7 @@ export class LullEngine {
     const bg = this.busGain;
     bg[BUS_PAD] = this.lv.pad * 0.5;
     bg[BUS_BASS] = this.lv.bass * 0.55;
-    bg[BUS_MELODY] = this.lv.bells * 0.6;
+    bg[BUS_MELODY] = Math.pow(this.lv.bells, 0.6) * 0.9;
     bg[BUS_ARP] = this.lv.arp * 0.38;
     bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
 

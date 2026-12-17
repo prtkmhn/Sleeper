@@ -409,7 +409,7 @@ public final class LullEngine {
         revMix = smReverb.tick(m.reverb)
         busGain[Self.busPad] = lv.pad * 0.5
         busGain[Self.busBass] = lv.bass * 0.55
-        busGain[Self.busMelody] = lv.bells * 0.6
+        busGain[Self.busMelody] = pow(lv.bells, 0.6) * 0.9
         busGain[Self.busArp] = lv.arp * 0.38
         busGain[Self.busChime] = Swift.max(lv.bells + lv.arp, 0.3) * 0.5
         let wc = windCenter.tick(&rng)
