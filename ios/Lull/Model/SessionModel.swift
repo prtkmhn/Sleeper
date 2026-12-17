@@ -417,20 +417,27 @@ final class SessionModel: ObservableObject {
 
     private func artwork() -> MPMediaItemArtwork {
         if let c = artworkCache, c.0 == mode.id { return c.1 }
-        let colors = mode.palette.map { UIColor(Color(hex: $0)) }
+        let art = Self.makeArtwork(mode.palette.map { UIColor(Color(hex: $0)) })
+        artworkCache = (mode.id, art)
+        return art
+    }
+
+    /// Built outside the main actor: the system asks for the image on a background thread.
+    nonisolated private static func makeArtwork(_ colors: [UIColor]) -> MPMediaItemArtwork {
         let size = CGSize(width: 600, height: 600)
+        let c0 = colors.first ?? .black, c1 = colors.count > 1 ? colors[1] : c0, c2 = colors.count > 2 ? colors[2] : .white
         let image = UIGraphicsImageRenderer(size: size).image { ctx in
             let cg = ctx.cgContext
             let space = CGColorSpaceCreateDeviceRGB()
-            let bg = CGGradient(colorsSpace: space, colors: [colors[0].cgColor, colors[1].cgColor] as CFArray, locations: [0, 1])!
-            cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-            let glow = CGGradient(colorsSpace: space, colors: [colors[2].withAlphaComponent(0.9).cgColor, colors[2].withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
-            let c = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
-            cg.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: size.width * 0.42, options: [])
+            if let bg = CGGradient(colorsSpace: space, colors: [c0.cgColor, c1.cgColor] as CFArray, locations: [0, 1]) {
+                cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            if let glow = CGGradient(colorsSpace: space, colors: [c2.withAlphaComponent(0.9).cgColor, c2.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1]) {
+                let c = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
+                cg.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: size.width * 0.42, options: [])
+            }
         }
-        let art = MPMediaItemArtwork(boundsSize: size) { _ in image }
-        artworkCache = (mode.id, art)
-        return art
+        return MPMediaItemArtwork(boundsSize: size) { _ in image }
     }
 
     private func updateNowPlaying() {
