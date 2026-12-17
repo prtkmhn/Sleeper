@@ -1,0 +1,5207 @@
+[
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 19.48,
+   "temperatureC": 19,
+   "condition": "cloudy",
+   "sessionMinutes": 41
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.43050000000000005,
+   "density": 0.43,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.325,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 16.85,
+   "temperatureC": 11,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.6285000000000001,
+   "density": 0.54,
+   "intensity": 0.82,
+   "warmth": 0.525,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 3.85,
+   "sunrise": 7,
+   "sunset": 20,
+   "cadence": 185,
+   "temperatureC": 5,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.40950000000000003,
+   "density": 0.43,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.675,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 9.01,
+   "heartRate": 101,
+   "restingHeartRate": 63,
+   "temperatureC": -4,
+   "condition": "clear",
+   "sessionMinutes": 61
+  },
+  "expected": {
+   "tempo": 91,
+   "brightness": 0.686,
+   "density": 0.5700000000000001,
+   "intensity": 0.82,
+   "warmth": 0.9,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 13.26,
+   "sunrise": 7,
+   "sunset": 16,
+   "heartRate": 86,
+   "restingHeartRate": 66,
+   "cadence": 120
+  },
+  "expected": {
+   "tempo": 82,
+   "brightness": 0.74,
+   "density": 0.6900000000000001,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 2.79,
+   "sunrise": 7,
+   "sunset": 20,
+   "temperatureC": 20,
+   "sessionMinutes": 50
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.45200000000000007,
+   "density": 0.43,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.3,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 7.54,
+   "sunrise": 5,
+   "sunset": 19,
+   "heartRate": 109,
+   "restingHeartRate": 57,
+   "condition": "clear",
+   "sessionMinutes": 56
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.7100000000000001,
+   "density": 0.5700000000000001,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 3.28,
+   "sunrise": 7,
+   "sunset": 20,
+   "heartRate": 80,
+   "restingHeartRate": 69,
+   "cadence": 188,
+   "temperatureC": 23,
+   "condition": "fog",
+   "sessionMinutes": 7
+  },
+  "expected": {
+   "tempo": 77.5,
+   "brightness": 0.4165000000000001,
+   "density": 0.43,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.22499999999999998,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 19.05,
+   "sunrise": 7,
+   "sunset": 18,
+   "heartRate": 52,
+   "restingHeartRate": 54,
+   "sessionMinutes": 81
+  },
+  "expected": {
+   "tempo": 71,
+   "brightness": 0.44000000000000006,
+   "density": 0.43,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 18.08,
+   "temperatureC": 16,
+   "sessionMinutes": 68
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.5516307200000004,
+   "density": 0.49161792000000015,
+   "intensity": 0.7649085952000001,
+   "warmth": 0.4,
+   "daylight": 0.4401280000000013,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 12.55,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 103,
+   "restingHeartRate": 64,
+   "cadence": 114,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 91.5,
+   "brightness": 0.7100000000000001,
+   "density": 0.5700000000000001,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 18.78,
+   "sunrise": 5,
+   "sunset": 16,
+   "heartRate": 73,
+   "restingHeartRate": 60,
+   "cadence": 97,
+   "temperatureC": 5,
+   "condition": "rain",
+   "sessionMinutes": 9
+  },
+  "expected": {
+   "tempo": 78.5,
+   "brightness": 0.37950000000000006,
+   "density": 0.4,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.675,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 17.84,
+   "heartRate": 67,
+   "restingHeartRate": 65,
+   "cadence": 115,
+   "condition": "cloudy",
+   "sessionMinutes": 21
+  },
+  "expected": {
+   "tempo": 73,
+   "brightness": 0.5685542399999994,
+   "density": 0.5166566399999997,
+   "intensity": 0.7825072383999998,
+   "warmth": 0.5,
+   "daylight": 0.6189759999999975,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "focus",
+  "input": {
+   "hour": 20.04,
+   "sunrise": 6,
+   "sunset": 17,
+   "heartRate": 128,
+   "restingHeartRate": 58,
+   "cadence": 122,
+   "temperatureC": 14,
+   "condition": "storm",
+   "sessionMinutes": 24
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.38300000000000006,
+   "density": 0.4,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.45,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.5,
+    "bass": 0.28,
+    "bells": 0.34,
+    "pulse": 0.2,
+    "arp": 0,
+    "noise": 0.035,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 20.04,
+   "heartRate": 110,
+   "restingHeartRate": 61,
+   "temperatureC": -5,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.32449999999999996,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.925,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 15.64,
+   "sunrise": 7,
+   "sunset": 20,
+   "heartRate": 74,
+   "restingHeartRate": 68,
+   "temperatureC": 29,
+   "sessionMinutes": 9
+  },
+  "expected": {
+   "tempo": 62.1,
+   "brightness": 0.5355,
+   "density": 0.36,
+   "intensity": 0.76,
+   "warmth": 0.07500000000000001,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 4.38,
+   "sessionMinutes": 64
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.37,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 15.74,
+   "heartRate": 63,
+   "restingHeartRate": 64,
+   "temperatureC": 26,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 59.65,
+   "brightness": 0.501,
+   "density": 0.36,
+   "intensity": 0.76,
+   "warmth": 0.15000000000000002,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 8.44,
+   "sunrise": 5,
+   "sunset": 19,
+   "heartRate": 75,
+   "restingHeartRate": 54,
+   "cadence": 153,
+   "temperatureC": -10,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 67.35,
+   "brightness": 0.43000000000000005,
+   "density": 0.32999999999999996,
+   "intensity": 0.76,
+   "warmth": 1,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0.22,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 23.66,
+   "heartRate": 67,
+   "restingHeartRate": 59,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 62.8,
+   "brightness": 0.33999999999999997,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 0.8,
+   "temperatureC": -7,
+   "condition": "snow",
+   "sessionMinutes": 74
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.3115,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.975,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 6.56,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 92,
+   "restingHeartRate": 55,
+   "cadence": 151,
+   "temperatureC": 29,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.47550000000000003,
+   "density": 0.32999999999999996,
+   "intensity": 0.76,
+   "warmth": 0.07500000000000001,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0.3,
+    "wind": 0.14,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 4.28,
+   "sunrise": 7,
+   "sunset": 19,
+   "temperatureC": 24,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.338,
+   "density": 0.25,
+   "intensity": 0.646,
+   "warmth": 0.2,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0.22,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 16.58,
+   "heartRate": 101,
+   "restingHeartRate": 59,
+   "condition": "rain",
+   "sessionMinutes": 71
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.46,
+   "density": 0.32999999999999996,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0.22,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 12.46,
+   "sunrise": 7,
+   "sunset": 19,
+   "cadence": 164,
+   "temperatureC": 12,
+   "condition": "clear",
+   "sessionMinutes": 54
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.54,
+   "density": 0.36,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 19.81,
+   "sunrise": 5,
+   "sunset": 19,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.4,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 1.61,
+   "heartRate": 125,
+   "restingHeartRate": 59,
+   "temperatureC": 18,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 72,
+   "brightness": 0.359,
+   "density": 0.28,
+   "intensity": 0.646,
+   "warmth": 0.35,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.03,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "relax",
+  "input": {
+   "hour": 13.08,
+   "sunrise": 5,
+   "sunset": 17,
+   "condition": "fog",
+   "sessionMinutes": 50
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.47000000000000003,
+   "density": 0.36,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.26,
+    "bells": 0.26,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.05,
+    "rain": 0,
+    "wind": 0.04,
+    "waves": 0.1,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 0.51,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 111,
+   "restingHeartRate": 68,
+   "condition": "rain",
+   "sessionMinutes": 75
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.14,
+   "density": 0.11000000000000001,
+   "intensity": 0.2736,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.22,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 3.83,
+   "sunrise": 6,
+   "sunset": 20,
+   "heartRate": 76,
+   "restingHeartRate": 57,
+   "temperatureC": 4,
+   "condition": "rain",
+   "sessionMinutes": 21
+  },
+  "expected": {
+   "tempo": 57.7,
+   "brightness": 0.128,
+   "density": 0.11000000000000001,
+   "intensity": 0.51168,
+   "warmth": 0.7,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.22,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 4.54,
+   "sunrise": 6,
+   "sunset": 19,
+   "temperatureC": 18,
+   "condition": "snow",
+   "sessionMinutes": 20
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.169,
+   "density": 0.14,
+   "intensity": 0.5216,
+   "warmth": 0.35,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "session"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 0.74,
+   "sunrise": 5,
+   "sunset": 19,
+   "heartRate": 98,
+   "restingHeartRate": 61,
+   "temperatureC": 25,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.1895,
+   "density": 0.14,
+   "intensity": 0.72,
+   "warmth": 0.175,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 18.35,
+   "sunrise": 6,
+   "sunset": 17,
+   "heartRate": 123,
+   "restingHeartRate": 61,
+   "cadence": 188,
+   "condition": "storm",
+   "sessionMinutes": 86
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.13,
+   "density": 0.11000000000000001,
+   "intensity": 0.2736,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 3.87,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.13,
+   "density": 0.11000000000000001,
+   "intensity": 0.72,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 21.34,
+   "sunrise": 5,
+   "sunset": 16,
+   "temperatureC": -7,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.1215,
+   "density": 0.14,
+   "intensity": 0.72,
+   "warmth": 0.975,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.12000000000000001,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 10.29,
+   "sunrise": 5,
+   "sunset": 20,
+   "temperatureC": 28,
+   "condition": "fog",
+   "sessionMinutes": 51
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.23399999999999999,
+   "density": 0.18,
+   "intensity": 0.2736,
+   "warmth": 0.09999999999999998,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.12000000000000001,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "session"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 23.91,
+   "sunrise": 5,
+   "sunset": 16,
+   "cadence": 83,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.16,
+   "density": 0.14,
+   "intensity": 0.72,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 19.62,
+   "sunrise": 8,
+   "sunset": 17,
+   "heartRate": 117,
+   "restingHeartRate": 52,
+   "cadence": 62,
+   "temperatureC": -9,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.1,
+   "density": 0.11000000000000001,
+   "intensity": 0.72,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 4.93,
+   "temperatureC": 13,
+   "condition": "storm",
+   "sessionMinutes": 5
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.1315,
+   "density": 0.11000000000000001,
+   "intensity": 0.6704,
+   "warmth": 0.475,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 16.24,
+   "condition": "snow",
+   "sessionMinutes": 39
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.22,
+   "density": 0.18,
+   "intensity": 0.33311999999999997,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "session"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 1.14,
+   "sunrise": 8,
+   "sunset": 17,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.14,
+   "density": 0.11000000000000001,
+   "intensity": 0.72,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.1,
+    "rain": 0.22,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "sleep",
+  "input": {
+   "hour": 22.48,
+   "sunrise": 7,
+   "sunset": 19,
+   "temperatureC": 18,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 52,
+   "brightness": 0.159,
+   "density": 0.14,
+   "intensity": 0.72,
+   "warmth": 0.35,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.62,
+    "bass": 0.3,
+    "bells": 0.12,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.12000000000000001,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0.06,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 3.56,
+   "cadence": 187,
+   "condition": "rain",
+   "sessionMinutes": 60
+  },
+  "expected": {
+   "tempo": 93.5,
+   "brightness": 0.49000000000000005,
+   "density": 0.5399999999999999,
+   "intensity": 0.774,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 19.62,
+   "sunrise": 5,
+   "sunset": 18,
+   "temperatureC": 4,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.468,
+   "density": 0.5399999999999999,
+   "intensity": 0.774,
+   "warmth": 0.7,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 16.16,
+   "temperatureC": -8,
+   "condition": "rain",
+   "sessionMinutes": 61
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.6599999999999999,
+   "density": 0.64,
+   "intensity": 0.86,
+   "warmth": 1,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 6.27,
+   "sunrise": 5,
+   "sunset": 16,
+   "heartRate": 96,
+   "restingHeartRate": 59,
+   "cadence": 79,
+   "condition": "clear",
+   "sessionMinutes": 12
+  },
+  "expected": {
+   "tempo": 158,
+   "brightness": 0.76267335,
+   "density": 0.6663366749999999,
+   "intensity": 0.8568495405,
+   "warmth": 0.5,
+   "daylight": 0.9633667499999998,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 22.84,
+   "heartRate": 106,
+   "restingHeartRate": 68,
+   "cadence": 155,
+   "temperatureC": 19,
+   "condition": "rain",
+   "sessionMinutes": 63
+  },
+  "expected": {
+   "tempo": 155,
+   "brightness": 0.5005000000000001,
+   "density": 0.5399999999999999,
+   "intensity": 0.774,
+   "warmth": 0.325,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 18.92,
+   "sunrise": 7,
+   "sunset": 18,
+   "condition": "clear",
+   "sessionMinutes": 6
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.5700000000000001,
+   "density": 0.57,
+   "intensity": 0.774,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 0.48,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 61,
+   "restingHeartRate": 51,
+   "cadence": 79,
+   "temperatureC": 0,
+   "condition": "rain",
+   "sessionMinutes": 25
+  },
+  "expected": {
+   "tempo": 158,
+   "brightness": 0.47200000000000003,
+   "density": 0.5399999999999999,
+   "intensity": 0.774,
+   "warmth": 0.8,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 20.58,
+   "cadence": 185,
+   "temperatureC": 7
+  },
+  "expected": {
+   "tempo": 92.5,
+   "brightness": 0.5325000000000001,
+   "density": 0.57,
+   "intensity": 0.774,
+   "warmth": 0.625,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 8.84,
+   "sunrise": 7,
+   "sunset": 18,
+   "heartRate": 107,
+   "restingHeartRate": 57,
+   "cadence": 166,
+   "temperatureC": 3,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 166,
+   "brightness": 0.6965,
+   "density": 0.67,
+   "intensity": 0.86,
+   "warmth": 0.725,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 2.24,
+   "sunrise": 5,
+   "sunset": 20,
+   "cadence": 112,
+   "temperatureC": 25,
+   "condition": "cloudy",
+   "sessionMinutes": 75
+  },
+  "expected": {
+   "tempo": 112,
+   "brightness": 0.5395,
+   "density": 0.57,
+   "intensity": 0.774,
+   "warmth": 0.175,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 11.57,
+   "sunrise": 7,
+   "sunset": 20,
+   "condition": "clear",
+   "sessionMinutes": 72
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.77,
+   "density": 0.67,
+   "intensity": 0.86,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 21.71,
+   "sunrise": 5,
+   "sunset": 20,
+   "temperatureC": -7,
+   "condition": "rain",
+   "sessionMinutes": 35
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.4615,
+   "density": 0.5399999999999999,
+   "intensity": 0.774,
+   "warmth": 0.975,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 10.4,
+   "sunrise": 8,
+   "sunset": 20,
+   "heartRate": 127,
+   "restingHeartRate": 56,
+   "temperatureC": 0,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 116,
+   "brightness": 0.692,
+   "density": 0.67,
+   "intensity": 0.86,
+   "warmth": 0.8,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "move",
+  "input": {
+   "hour": 24,
+   "sunrise": 7,
+   "sunset": 17,
+   "heartRate": 97,
+   "restingHeartRate": 68,
+   "cadence": 79,
+   "temperatureC": 14,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 158,
+   "brightness": 0.523,
+   "density": 0.57,
+   "intensity": 0.774,
+   "warmth": 0.45,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.38,
+    "bass": 0.34,
+    "bells": 0.16,
+    "pulse": 0.36,
+    "arp": 0.3,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "steps"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 12.1,
+   "sunrise": 5,
+   "sunset": 19,
+   "heartRate": 66,
+   "restingHeartRate": 61,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 77,
+   "brightness": 0.41000000000000003,
+   "density": 0.5,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 23.34,
+   "sunrise": 7,
+   "sunset": 19,
+   "heartRate": 123,
+   "restingHeartRate": 68,
+   "cadence": 83,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 86,
+   "brightness": 0.27,
+   "density": 0.39,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.22,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 7.79,
+   "heartRate": 70,
+   "restingHeartRate": 57,
+   "cadence": 183,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 78.6,
+   "brightness": 0.40630882999999995,
+   "density": 0.49753922,
+   "intensity": 0.7965549080000001,
+   "warmth": 0.5,
+   "daylight": 0.9692402499999997,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 21.56,
+   "heartRate": 114,
+   "restingHeartRate": 50,
+   "temperatureC": -4,
+   "condition": "storm",
+   "sessionMinutes": 84
+  },
+  "expected": {
+   "tempo": 86,
+   "brightness": 0.24,
+   "density": 0.39,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.9,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 20.07,
+   "sunrise": 8,
+   "sunset": 17,
+   "heartRate": 52,
+   "restingHeartRate": 53,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 75.8,
+   "brightness": 0.29000000000000004,
+   "density": 0.42000000000000004,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 22.61,
+   "sunrise": 5,
+   "sunset": 17,
+   "heartRate": 100,
+   "restingHeartRate": 60
+  },
+  "expected": {
+   "tempo": 84,
+   "brightness": 0.32,
+   "density": 0.42000000000000004,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 16.65,
+   "sunrise": 7,
+   "sunset": 19,
+   "heartRate": 86,
+   "restingHeartRate": 69,
+   "cadence": 103,
+   "temperatureC": -7,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 79.4,
+   "brightness": 0.35150000000000003,
+   "density": 0.47,
+   "intensity": 0.8,
+   "warmth": 0.975,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.3,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 14.74,
+   "sunrise": 8,
+   "sunset": 16,
+   "cadence": 90,
+   "temperatureC": 27,
+   "condition": "snow",
+   "sessionMinutes": 30
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.4677307199999999,
+   "density": 0.57682048,
+   "intensity": 0.795548672,
+   "warmth": 0.125,
+   "daylight": 0.9602559999999993,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "dip",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 20.96,
+   "sunrise": 6,
+   "sunset": 18,
+   "heartRate": 75,
+   "restingHeartRate": 63,
+   "cadence": 84,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 78.4,
+   "brightness": 0.29000000000000004,
+   "density": 0.42000000000000004,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 13.38,
+   "sunrise": 5,
+   "sunset": 17,
+   "cadence": 97,
+   "temperatureC": -3,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.4875,
+   "density": 0.58,
+   "intensity": 0.8,
+   "warmth": 0.875,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "dip",
+   "leading": "time"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 10.14,
+   "sunrise": 5,
+   "sunset": 20
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.44,
+   "density": 0.5,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 22.68,
+   "sunrise": 8,
+   "sunset": 17,
+   "cadence": 95,
+   "temperatureC": 14,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.28300000000000003,
+   "density": 0.42000000000000004,
+   "intensity": 0.6880000000000001,
+   "warmth": 0.45,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 8.27,
+   "cadence": 149,
+   "temperatureC": 27,
+   "sessionMinutes": 51
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.4625,
+   "density": 0.5,
+   "intensity": 0.8,
+   "warmth": 0.125,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "study",
+  "input": {
+   "hour": 17.59,
+   "sunrise": 7,
+   "sunset": 19,
+   "temperatureC": -1,
+   "condition": "rain",
+   "sessionMinutes": 62
+  },
+  "expected": {
+   "tempo": 76,
+   "brightness": 0.36979286999999994,
+   "density": 0.46952858,
+   "intensity": 0.799340012,
+   "warmth": 0.825,
+   "daylight": 0.9941072499999996,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.3,
+    "bells": 0.3,
+    "pulse": 0.18,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.22,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0.1
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 18.36,
+   "sunrise": 8,
+   "sunset": 17,
+   "cadence": 64,
+   "temperatureC": 26,
+   "condition": "fog",
+   "sessionMinutes": 68
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.33100000000000007,
+   "density": 0.195,
+   "intensity": 0.6364,
+   "warmth": 0.15000000000000002,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 11.55,
+   "sunrise": 7,
+   "sunset": 16,
+   "condition": "rain",
+   "sessionMinutes": 72
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.4,
+   "density": 0.215,
+   "intensity": 0.74,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 4.13,
+   "sunrise": 5,
+   "sunset": 17,
+   "heartRate": 126,
+   "restingHeartRate": 69,
+   "temperatureC": -8,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 64,
+   "brightness": 0.27,
+   "density": 0.165,
+   "intensity": 0.6364,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 12.44,
+   "sunrise": 5,
+   "sunset": 16,
+   "temperatureC": 0,
+   "condition": "clear",
+   "sessionMinutes": 21
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.46199999999999997,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.8,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 2.31,
+   "sunrise": 7,
+   "sunset": 20,
+   "temperatureC": 19,
+   "condition": "fog",
+   "sessionMinutes": 21
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.32050000000000006,
+   "density": 0.195,
+   "intensity": 0.6364,
+   "warmth": 0.325,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 3.67,
+   "cadence": 182,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.38,
+   "density": 0.195,
+   "intensity": 0.6364,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 11.69,
+   "heartRate": 77,
+   "restingHeartRate": 63,
+   "temperatureC": 4,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 59.5,
+   "brightness": 0.40800000000000003,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.7,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 14.7,
+   "cadence": 134,
+   "condition": "storm",
+   "sessionMinutes": 63
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.39,
+   "density": 0.215,
+   "intensity": 0.74,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 23.65,
+   "heartRate": 79,
+   "restingHeartRate": 51,
+   "cadence": 185,
+   "temperatureC": -9,
+   "condition": "clear",
+   "sessionMinutes": 69
+  },
+  "expected": {
+   "tempo": 63,
+   "brightness": 0.35,
+   "density": 0.195,
+   "intensity": 0.6364,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 3.01,
+   "cadence": 104,
+   "temperatureC": -8,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.26,
+   "density": 0.165,
+   "intensity": 0.6364,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 8.5,
+   "heartRate": 60,
+   "restingHeartRate": 62,
+   "temperatureC": 7,
+   "condition": "fog",
+   "sessionMinutes": 37
+  },
+  "expected": {
+   "tempo": 55.5,
+   "brightness": 0.4025,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.625,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 7.37,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 112,
+   "restingHeartRate": 67,
+   "cadence": 110,
+   "temperatureC": 27,
+   "condition": "clear",
+   "sessionMinutes": 56
+  },
+  "expected": {
+   "tempo": 64,
+   "brightness": 0.5025,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.125,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 12.23,
+   "sunrise": 7,
+   "sunset": 16,
+   "temperatureC": -2,
+   "condition": "clear",
+   "sessionMinutes": 30
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.45899999999999996,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.85,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "recovery",
+  "input": {
+   "hour": 7.59,
+   "sunrise": 6,
+   "sunset": 19,
+   "temperatureC": 4,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.46799999999999997,
+   "density": 0.245,
+   "intensity": 0.74,
+   "warmth": 0.7,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.6,
+    "bass": 0.24,
+    "bells": 0.18,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.04,
+    "rain": 0,
+    "wind": 0.03,
+    "waves": 0.12,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 14.61,
+   "sunrise": 8,
+   "sunset": 17,
+   "cadence": 139,
+   "temperatureC": 22,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.825,
+   "density": 0.73,
+   "intensity": 0.82,
+   "warmth": 0.25,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "time"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 5.26,
+   "sunrise": 7,
+   "sunset": 20,
+   "heartRate": 94,
+   "restingHeartRate": 53,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 104.3,
+   "brightness": 0.6,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 11.01,
+   "heartRate": 62,
+   "restingHeartRate": 69,
+   "cadence": 147,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 89.9,
+   "brightness": 0.83,
+   "density": 0.63,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 5.58,
+   "sunrise": 8,
+   "sunset": 20,
+   "heartRate": 114,
+   "restingHeartRate": 60,
+   "condition": "clear",
+   "sessionMinutes": 61
+  },
+  "expected": {
+   "tempo": 108,
+   "brightness": 0.67,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 6.23,
+   "cadence": 96,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.6258613199999999,
+   "density": 0.533663325,
+   "intensity": 0.7252047118,
+   "warmth": 0.5,
+   "daylight": 0.03663325000000013,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 11.65,
+   "sunrise": 8,
+   "sunset": 18,
+   "condition": "snow",
+   "sessionMinutes": 10
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.7699999999999999,
+   "density": 0.63,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 4.41,
+   "sunrise": 5,
+   "sunset": 18,
+   "temperatureC": 28,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.624,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.09999999999999998,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 4.32,
+   "sunrise": 6,
+   "sunset": 16,
+   "cadence": 86,
+   "temperatureC": -7,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.5915,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.975,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 9.54,
+   "temperatureC": 10,
+   "condition": "clear",
+   "sessionMinutes": 38
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.827,
+   "density": 0.63,
+   "intensity": 0.82,
+   "warmth": 0.55,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 17.37,
+   "sunrise": 8,
+   "sunset": 18,
+   "heartRate": 104,
+   "restingHeartRate": 65,
+   "cadence": 198,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 103.7,
+   "brightness": 0.7655121199999995,
+   "density": 0.5896950749999996,
+   "intensity": 0.7803399537999995,
+   "warmth": 0.5,
+   "daylight": 0.5969507499999966,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 11.83,
+   "sunrise": 8,
+   "sunset": 20,
+   "heartRate": 74,
+   "restingHeartRate": 55,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 97.7,
+   "brightness": 0.7599999999999999,
+   "density": 0.63,
+   "intensity": 0.82,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 19.84,
+   "sunrise": 6,
+   "sunset": 19,
+   "temperatureC": 11,
+   "sessionMinutes": 14
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.6385000000000001,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.525,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 5.82,
+   "sunrise": 7,
+   "sunset": 16,
+   "heartRate": 52,
+   "restingHeartRate": 56,
+   "cadence": 121,
+   "temperatureC": -2,
+   "condition": "cloudy",
+   "sessionMinutes": 41
+  },
+  "expected": {
+   "tempo": 90.8,
+   "brightness": 0.599,
+   "density": 0.5299999999999999,
+   "intensity": 0.7215999999999999,
+   "warmth": 0.85,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "uplift",
+  "input": {
+   "hour": 11.93,
+   "sunrise": 8,
+   "sunset": 19,
+   "cadence": 131,
+   "temperatureC": 6,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 92,
+   "brightness": 0.7409999999999999,
+   "density": 0.6,
+   "intensity": 0.82,
+   "warmth": 0.65,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.44,
+    "bass": 0.26,
+    "bells": 0.36,
+    "pulse": 0.12,
+    "arp": 0.2,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 20.34,
+   "sunrise": 8,
+   "sunset": 16,
+   "temperatureC": -4
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.23600000000000002,
+   "density": 0.16,
+   "intensity": 0.722,
+   "warmth": 0.9,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 16.72,
+   "sunrise": 7,
+   "sunset": 20,
+   "temperatureC": 25,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.3895,
+   "density": 0.19999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.175,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 4.35,
+   "sunrise": 8,
+   "sunset": 16,
+   "heartRate": 124,
+   "restingHeartRate": 55,
+   "temperatureC": 29,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 66,
+   "brightness": 0.23550000000000001,
+   "density": 0.13,
+   "intensity": 0.722,
+   "warmth": 0.07500000000000001,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 10.83,
+   "cadence": 64,
+   "temperatureC": 17,
+   "sessionMinutes": 89
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.3475,
+   "density": 0.19999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.375,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 19.08,
+   "sunrise": 7,
+   "sunset": 17,
+   "cadence": 150,
+   "temperatureC": -9,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.26,
+   "density": 0.16,
+   "intensity": 0.722,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 18.93,
+   "cadence": 113,
+   "temperatureC": 34,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.26028714,
+   "density": 0.16014356999999999,
+   "intensity": 0.7221363915,
+   "warmth": 0,
+   "daylight": 0.0035892499999999883,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 18.41,
+   "sunrise": 6,
+   "sunset": 16,
+   "condition": "storm",
+   "sessionMinutes": 6
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.2,
+   "density": 0.13,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 0.38,
+   "sunrise": 8,
+   "sunset": 18,
+   "heartRate": 122,
+   "restingHeartRate": 67,
+   "cadence": 150,
+   "temperatureC": -10,
+   "sessionMinutes": 79
+  },
+  "expected": {
+   "tempo": 66,
+   "brightness": 0.23,
+   "density": 0.16,
+   "intensity": 0.722,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 1.88,
+   "heartRate": 95,
+   "restingHeartRate": 59,
+   "temperatureC": 30,
+   "sessionMinutes": 3
+  },
+  "expected": {
+   "tempo": 63.2,
+   "brightness": 0.28700000000000003,
+   "density": 0.16,
+   "intensity": 0.722,
+   "warmth": 0.04999999999999999,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 9.52,
+   "sunrise": 5,
+   "sunset": 20,
+   "sessionMinutes": 52
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.33999999999999997,
+   "density": 0.19999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 2.12,
+   "sunrise": 8,
+   "sunset": 19,
+   "temperatureC": 30,
+   "condition": "clear",
+   "sessionMinutes": 17
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.31700000000000006,
+   "density": 0.16,
+   "intensity": 0.722,
+   "warmth": 0.04999999999999999,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 13.3,
+   "sunrise": 5,
+   "sunset": 17,
+   "cadence": 146,
+   "temperatureC": 1,
+   "condition": "snow",
+   "sessionMinutes": 41
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.2934999999999999,
+   "density": 0.19999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.775,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 10.34,
+   "heartRate": 69,
+   "restingHeartRate": 62,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 57.4,
+   "brightness": 0.29,
+   "density": 0.16999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "rain",
+  "input": {
+   "hour": 11.4,
+   "sunrise": 5,
+   "sunset": 20,
+   "cadence": 132,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 56,
+   "brightness": 0.27999999999999997,
+   "density": 0.16999999999999998,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.42,
+    "bass": 0.22,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0.55,
+    "wind": 0.08,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 6.69,
+   "sunrise": 6,
+   "sunset": 16,
+   "heartRate": 91,
+   "restingHeartRate": 56,
+   "temperatureC": 6,
+   "condition": "storm",
+   "sessionMinutes": 34
+  },
+  "expected": {
+   "tempo": 61,
+   "brightness": 0.22226282000000008,
+   "density": 0.13563141000000004,
+   "intensity": 0.72670905425,
+   "warmth": 0.65,
+   "daylight": 0.6407852500000009,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 14.34,
+   "sunrise": 7,
+   "sunset": 17,
+   "cadence": 62,
+   "temperatureC": 11,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.2985,
+   "density": 0.18,
+   "intensity": 0.74,
+   "warmth": 0.525,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 13.77,
+   "sunrise": 8,
+   "sunset": 19,
+   "heartRate": 95,
+   "restingHeartRate": 52,
+   "cadence": 183,
+   "temperatureC": -1,
+   "condition": "clear",
+   "sessionMinutes": 9
+  },
+  "expected": {
+   "tempo": 62.6,
+   "brightness": 0.33049999999999996,
+   "density": 0.18,
+   "intensity": 0.74,
+   "warmth": 0.825,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 16.1,
+   "sunrise": 7,
+   "sunset": 17,
+   "heartRate": 100,
+   "restingHeartRate": 54,
+   "cadence": 80,
+   "temperatureC": 0,
+   "condition": "cloudy",
+   "sessionMinutes": 1
+  },
+  "expected": {
+   "tempo": 63.2,
+   "brightness": 0.2647199999999999,
+   "density": 0.17135999999999996,
+   "intensity": 0.732008,
+   "warmth": 0.8,
+   "daylight": 0.7839999999999991,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 17.5,
+   "heartRate": 80,
+   "restingHeartRate": 64,
+   "condition": "clear",
+   "sessionMinutes": 69
+  },
+  "expected": {
+   "tempo": 57.2,
+   "brightness": 0.3375,
+   "density": 0.17375000000000002,
+   "intensity": 0.73421875,
+   "warmth": 0.5,
+   "daylight": 0.84375,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 0.8,
+   "sunrise": 7,
+   "sunset": 17,
+   "cadence": 91,
+   "temperatureC": 10
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.23700000000000002,
+   "density": 0.14,
+   "intensity": 0.703,
+   "warmth": 0.55,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 11.88,
+   "sunrise": 5,
+   "sunset": 20,
+   "heartRate": 89,
+   "restingHeartRate": 51,
+   "cadence": 79,
+   "temperatureC": 14,
+   "condition": "fog"
+  },
+  "expected": {
+   "tempo": 61.6,
+   "brightness": 0.28300000000000003,
+   "density": 0.18,
+   "intensity": 0.74,
+   "warmth": 0.45,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 10.38,
+   "temperatureC": 13,
+   "sessionMinutes": 19
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.3215,
+   "density": 0.18,
+   "intensity": 0.74,
+   "warmth": 0.475,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 17.4,
+   "sunrise": 6,
+   "sunset": 16,
+   "temperatureC": 18,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.18900000000000003,
+   "density": 0.11000000000000001,
+   "intensity": 0.703,
+   "warmth": 0.35,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 20.27,
+   "sunrise": 6,
+   "sunset": 20,
+   "temperatureC": 6,
+   "condition": "rain",
+   "sessionMinutes": 81
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.18393066000000013,
+   "density": 0.11146533000000006,
+   "intensity": 0.70435543025,
+   "warmth": 0.65,
+   "daylight": 0.03663325000000117,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 6.4,
+   "sunrise": 5,
+   "sunset": 18,
+   "heartRate": 93,
+   "restingHeartRate": 50,
+   "cadence": 132,
+   "temperatureC": 2,
+   "condition": "fog",
+   "sessionMinutes": 60
+  },
+  "expected": {
+   "tempo": 62.6,
+   "brightness": 0.26442000000000004,
+   "density": 0.17970999999999998,
+   "intensity": 0.7397317499999999,
+   "warmth": 0.75,
+   "daylight": 0.9927499999999998,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 22.58,
+   "sunrise": 5,
+   "sunset": 20,
+   "cadence": 64,
+   "condition": "cloudy",
+   "sessionMinutes": 21
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.22000000000000003,
+   "density": 0.14,
+   "intensity": 0.703,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 23.59,
+   "sunrise": 6,
+   "sunset": 16,
+   "temperatureC": 23,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.23650000000000004,
+   "density": 0.14,
+   "intensity": 0.703,
+   "warmth": 0.22499999999999998,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "fireside",
+  "input": {
+   "hour": 20.21,
+   "sunrise": 5,
+   "sunset": 19,
+   "heartRate": 76,
+   "restingHeartRate": 64,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 56.4,
+   "brightness": 0.22000000000000003,
+   "density": 0.14,
+   "intensity": 0.703,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.4,
+    "bass": 0.24,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.02,
+    "rain": 0,
+    "wind": 0.1,
+    "waves": 0,
+    "fire": 0.6,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 10.67,
+   "sunrise": 7,
+   "sunset": 17,
+   "heartRate": 117,
+   "restingHeartRate": 54,
+   "cadence": 193,
+   "temperatureC": -8,
+   "condition": "clear",
+   "sessionMinutes": 22
+  },
+  "expected": {
+   "tempo": 64,
+   "brightness": 0.39,
+   "density": 0.16,
+   "intensity": 0.76,
+   "warmth": 1,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 5.72,
+   "sessionMinutes": 14
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.29000000000000004,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 6.46,
+   "sunrise": 7,
+   "sunset": 17,
+   "temperatureC": 14,
+   "condition": "clear"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.32300000000000006,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.45,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 9.13,
+   "sunrise": 8,
+   "sunset": 19,
+   "heartRate": 101,
+   "restingHeartRate": 62,
+   "cadence": 151,
+   "temperatureC": 32,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 61.8,
+   "brightness": 0.36099882500000013,
+   "density": 0.12639953000000007,
+   "intensity": 0.7565795535000001,
+   "warmth": 0,
+   "daylight": 0.9099882500000012,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 17.99,
+   "sunrise": 8,
+   "sunset": 17,
+   "heartRate": 88,
+   "restingHeartRate": 60,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 59.6,
+   "brightness": 0.27,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 10.12,
+   "sunrise": 6,
+   "sunset": 20,
+   "heartRate": 103,
+   "restingHeartRate": 50,
+   "temperatureC": 23,
+   "condition": "clear",
+   "sessionMinutes": 77
+  },
+  "expected": {
+   "tempo": 64,
+   "brightness": 0.43650000000000005,
+   "density": 0.16,
+   "intensity": 0.76,
+   "warmth": 0.22499999999999998,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 15.76,
+   "cadence": 67,
+   "temperatureC": 0,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.322,
+   "density": 0.13,
+   "intensity": 0.76,
+   "warmth": 0.8,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 1.6,
+   "heartRate": 127,
+   "restingHeartRate": 57,
+   "cadence": 77,
+   "temperatureC": -8,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 64,
+   "brightness": 0.23,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 1,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 11.25,
+   "sunrise": 7,
+   "sunset": 18
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.39,
+   "density": 0.16,
+   "intensity": 0.76,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 21.25,
+   "sunrise": 6,
+   "sunset": 17,
+   "heartRate": 91,
+   "restingHeartRate": 66,
+   "temperatureC": 1,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 59,
+   "brightness": 0.2435,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.775,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 23.58,
+   "sunrise": 5,
+   "sunset": 16,
+   "condition": "storm"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.23000000000000004,
+   "density": 0.09000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 19.07,
+   "cadence": 181,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.27,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "daylight"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 3.81,
+   "sunrise": 6,
+   "sunset": 17,
+   "heartRate": 55,
+   "restingHeartRate": 69,
+   "condition": "cloudy"
+  },
+  "expected": {
+   "tempo": 51.2,
+   "brightness": 0.27,
+   "density": 0.12000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "heartRate"
+  }
+ },
+ {
+  "mode": "ocean",
+  "input": {
+   "hour": 1.29,
+   "sunrise": 8,
+   "sunset": 18,
+   "cadence": 137,
+   "temperatureC": 29,
+   "condition": "storm",
+   "sessionMinutes": 27
+  },
+  "expected": {
+   "tempo": 54,
+   "brightness": 0.25550000000000006,
+   "density": 0.09000000000000001,
+   "intensity": 0.722,
+   "warmth": 0.07500000000000001,
+   "daylight": 0,
+   "layers": {
+    "pad": 0.36,
+    "bass": 0.2,
+    "bells": 0.1,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0,
+    "rain": 0,
+    "wind": 0.06,
+    "waves": 0.62,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 17.3,
+   "heartRate": 79,
+   "restingHeartRate": 63,
+   "cadence": 154,
+   "temperatureC": -6,
+   "condition": "clear",
+   "sessionMinutes": 86
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.95,
+   "daylight": 0.9392500000000011,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 15.58,
+   "sunrise": 8,
+   "sunset": 16,
+   "heartRate": 108,
+   "restingHeartRate": 56,
+   "cadence": 68,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 0.4401280000000013,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 15.31,
+   "sunrise": 8,
+   "sunset": 16,
+   "heartRate": 72,
+   "restingHeartRate": 63,
+   "cadence": 113,
+   "sessionMinutes": 86
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 0.6407852499999984,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "dip",
+   "leading": "time"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 10.44,
+   "sunrise": 6,
+   "sunset": 16,
+   "heartRate": 120,
+   "restingHeartRate": 54,
+   "temperatureC": 15,
+   "sessionMinutes": 61
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.425,
+   "daylight": 1,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 16.34,
+   "sunrise": 8,
+   "sunset": 17,
+   "heartRate": 81,
+   "restingHeartRate": 67,
+   "cadence": 67,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 0.6189759999999975,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 10.94,
+   "sunrise": 6,
+   "sunset": 18,
+   "heartRate": 66,
+   "restingHeartRate": 50,
+   "condition": "storm",
+   "sessionMinutes": 15
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 19.05,
+   "cadence": 188,
+   "temperatureC": 7,
+   "condition": "fog",
+   "sessionMinutes": 31
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.625,
+   "daylight": 0,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "windDown",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 11.12,
+   "sunrise": 5,
+   "sunset": 17,
+   "cadence": 71,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 1,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 22.55,
+   "sunrise": 5,
+   "sunset": 16,
+   "heartRate": 126,
+   "restingHeartRate": 62,
+   "cadence": 136,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 9.99,
+   "sunrise": 8,
+   "sunset": 19,
+   "temperatureC": 28,
+   "condition": "rain"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.09999999999999998,
+   "daylight": 1,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 5.05,
+   "heartRate": 106,
+   "restingHeartRate": 56,
+   "temperatureC": 33,
+   "condition": "storm",
+   "sessionMinutes": 46
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0,
+   "daylight": 0,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 1.67,
+   "sunrise": 5,
+   "sunset": 18,
+   "condition": "snow",
+   "sessionMinutes": 18
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.5,
+   "daylight": 0,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "night",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 7.42,
+   "heartRate": 70,
+   "restingHeartRate": 64,
+   "temperatureC": 21,
+   "sessionMinutes": 56
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 0.275,
+   "daylight": 0.796478000000001,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "rise",
+   "leading": "weather"
+  }
+ },
+ {
+  "mode": "noise",
+  "input": {
+   "hour": 10.13,
+   "sunrise": 7,
+   "sunset": 17,
+   "temperatureC": -8,
+   "condition": "snow"
+  },
+  "expected": {
+   "tempo": 60,
+   "brightness": 0.5,
+   "density": 0,
+   "intensity": 0.8,
+   "warmth": 1,
+   "daylight": 1,
+   "layers": {
+    "pad": 0,
+    "bass": 0,
+    "bells": 0,
+    "pulse": 0,
+    "arp": 0,
+    "noise": 0.9,
+    "rain": 0,
+    "wind": 0,
+    "waves": 0,
+    "fire": 0,
+    "vinyl": 0
+   },
+   "phase": "peak",
+   "leading": "weather"
+  }
+ }
+]

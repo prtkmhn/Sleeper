@@ -1,0 +1,97 @@
+// Main-thread player: owns the AudioContext and talks to the engine.
+import { LullEngine, type EngineTelemetry } from '../dsp/engine';
+import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
+import { applyMessage, type FromEngine, type ToEngine } from './messages';
+import workletUrl from './lull-worklet.ts?worker&url';
+
+type Listener = (t: EngineTelemetry, silent: boolean) => void;
+
+interface AudioSessionLike { type: string }
+
+export class LullPlayer {
+  private ctx?: AudioContext;
+  private node?: AudioWorkletNode | ScriptProcessorNode;
+  private fallback?: LullEngine;
+  private listeners = new Set<Listener>();
+  private starting?: Promise<void>;
+  telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0 };
+  usingWorklet = false;
+
+  /** Must be called from a user gesture the first time (browsers block audio otherwise). */
+  async start(): Promise<void> {
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') await this.ctx.resume();
+      return;
+    }
+    if (this.starting) return this.starting;
+    this.starting = this.init();
+    return this.starting;
+  }
+
+  private async init(): Promise<void> {
+    // iOS Safari 17+: play even when the ring/silent switch is on.
+    const nav = navigator as Navigator & { audioSession?: AudioSessionLike };
+    if (nav.audioSession) {
+      try { nav.audioSession.type = 'playback'; } catch { /* ignore */ }
+    }
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx({ latencyHint: 'playback' });
+    this.ctx = ctx;
+    // Start resuming inside the gesture, before any await.
+    const resumed = ctx.resume();
+    try {
+      if (!ctx.audioWorklet) throw new Error('no worklet');
+      await ctx.audioWorklet.addModule(workletUrl);
+      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 0, outputChannelCount: [2] });
+      node.port.onmessage = (ev: MessageEvent<FromEngine>) => this.emit(ev.data.t, ev.data.silent);
+      node.connect(ctx.destination);
+      this.node = node;
+      this.usingWorklet = true;
+    } catch {
+      // Fallback for old browsers: run the engine on the main thread.
+      const engine = new LullEngine(ctx.sampleRate, (Math.random() * 1e9) >>> 0);
+      const sp = ctx.createScriptProcessor(2048, 0, 2);
+      let frames = 0;
+      sp.onaudioprocess = (ev) => {
+        const L = ev.outputBuffer.getChannelData(0);
+        const R = ev.outputBuffer.getChannelData(1);
+        engine.process(L, R, L.length);
+        frames += L.length;
+        if (frames > ctx.sampleRate / 30) { frames = 0; this.emit({ ...engine.telemetry }, engine.isSilent); }
+      };
+      sp.connect(ctx.destination);
+      this.node = sp;
+      this.fallback = engine;
+    }
+    await resumed;
+  }
+
+  private emit(t: EngineTelemetry, silent: boolean): void {
+    this.telemetry = t;
+    for (const l of this.listeners) l(t, silent);
+  }
+
+  onTelemetry(l: Listener): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+
+  private send(m: ToEngine): void {
+    if (this.fallback) applyMessage(this.fallback, m);
+    else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage(m);
+  }
+
+  setMode(mode: ModeSpec, params: SoundParams): void { this.send({ type: 'mode', mode, params }); }
+  setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
+  setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
+  setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
+  setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
+  play(): void { this.send({ type: 'play' }); }
+  pause(): void { this.send({ type: 'pause' }); }
+  chime(): void { this.send({ type: 'chime' }); }
+
+  get ready(): boolean { return !!this.node; }
+  get state(): AudioContextState | 'idle' { return this.ctx?.state ?? 'idle'; }
+}
+
+export const player = new LullPlayer();

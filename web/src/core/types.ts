@@ -1,0 +1,78 @@
+// Shared types. The same shapes exist in Swift (ios/LullCore/Sources/LullCore/Types.swift).
+
+export type LayerName =
+  | 'pad' | 'bass' | 'bells' | 'pulse' | 'arp' | 'noise'
+  | 'rain' | 'wind' | 'waves' | 'fire' | 'vinyl';
+
+export const LAYER_NAMES: LayerName[] = [
+  'pad', 'bass', 'bells', 'pulse', 'arp', 'noise', 'rain', 'wind', 'waves', 'fire', 'vinyl',
+];
+
+export type Layers = Record<LayerName, number>;
+
+export type NoiseColor =
+  | 'white' | 'pink' | 'brown' | 'blue' | 'violet' | 'grey' | 'green' | 'deep' | 'soft';
+
+export interface Range { base: number; min: number; max: number; daylight: number }
+
+export interface ModeSpec {
+  id: string;
+  name: string;
+  tagline: string;
+  palette: [string, string, string];
+  rootMidi: number;
+  scale: number[];
+  progression: number[];
+  chordSeconds: number;
+  tempo: { base: number; min: number; max: number; heartRateGain: number };
+  brightness: Range;
+  density: Range;
+  intensity: { base: number; night: number; sleepFadeMinutes: number; sleepFloor: number };
+  layers: Layers;
+  noiseColor: NoiseColor;
+  reverb: number;
+  padShape: number;
+  pulseFollows: 'heartRate' | 'cadence' | 'none';
+  breathRate: number;
+  swing: number;
+  weatherTexture: boolean;
+  dipBoost: number;
+}
+
+export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';
+
+/** Everything the outside world tells the engine. All optional except the clock. */
+export interface ContextInputs {
+  /** Local time of day in hours, 0..24 (e.g. 13.5 = 1:30 PM). */
+  hour: number;
+  /** Local sunrise/sunset in hours. Defaults 6.5 / 18.5 when unknown. */
+  sunrise?: number;
+  sunset?: number;
+  heartRate?: number;
+  restingHeartRate?: number;
+  /** Steps per minute. */
+  cadence?: number;
+  temperatureC?: number;
+  condition?: WeatherCondition;
+  /** Minutes since this session started. */
+  sessionMinutes?: number;
+}
+
+export type CircadianPhase = 'rise' | 'peak' | 'dip' | 'windDown' | 'night';
+export type LeadingInput = 'time' | 'daylight' | 'heartRate' | 'steps' | 'weather' | 'session';
+
+/** What the engine actually plays with. Produced by computeSoundParams. */
+export interface SoundParams {
+  tempo: number;        // bpm
+  brightness: number;   // 0..1 -> filter cutoff
+  density: number;      // 0..1 -> note probability
+  intensity: number;    // 0..1 -> master gain
+  warmth: number;       // 0..1 -> softer oscillator shape
+  daylight: number;     // 0..1
+  layers: Layers;       // final per-layer levels
+  phase: CircadianPhase;
+  leading: LeadingInput;
+}
+
+/** User-side mixer. Multiplies layer levels; 1 = as designed. */
+export type LayerTrims = Partial<Record<LayerName, number>>;

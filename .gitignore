@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.wav
+.DS_Store
+ios/build/
+ios/*.xcodeproj/
+ios/DerivedData/
+.swiftpm/
