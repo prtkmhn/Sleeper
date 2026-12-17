@@ -1,0 +1,504 @@
+// The live session: what's playing, the timer, and every input that shapes the sound.
+import ActivityKit
+import Combine
+import Foundation
+import LullCore
+import MediaPlayer
+import SwiftUI
+import UIKit
+
+enum TimerChoice: Equatable {
+    case none
+    case minutes(Int)
+    case intervals(work: Int, rest: Int)
+}
+
+@MainActor
+final class SessionModel: ObservableObject {
+    static let shared = SessionModel()
+
+    @Published private(set) var mode: ModeSpec
+    @Published private(set) var playing = false
+    @Published private(set) var params: SoundParams
+    @Published private(set) var timer: TimerChoice = .none
+    @Published private(set) var endsAt: Date?
+    @Published private(set) var onBreak = false
+    @Published private(set) var fadingOut = false
+
+    @Published private(set) var place: Place?
+    @Published private(set) var sun: (sunrise: Double, sunset: Double)?
+    @Published private(set) var weather: WeatherNow?
+    @Published private(set) var heartRate: Double?
+    @Published private(set) var cadence: Double?
+    @Published private(set) var telemetry = EngineTelemetry()
+    @Published var lastError: String?
+
+    let store = Store.shared
+    private let audio = AudioPlayer.shared
+    private let location = LocationProvider()
+    private let steps = StepPace()
+    private let heart = HeartSource()
+
+    private var sessionStart: Date?
+    private var playModeBeforeBreak: ModeSpec?
+    private var tickTimer: Timer?
+    private var telemetryTimer: Timer?
+    private var fadeTask: Task<Void, Never>?
+    private var activity: Activity<LullActivityAttributes>?
+    private var lastWeatherFetch: Date?
+
+    private init() {
+        let m = Modes.byId(Store.shared.lastMode)
+        mode = m
+        params = Context.soundParams(m, ContextInputs(hour: SessionModel.hourNow()))
+        audio.onInterruption = { [weak self] shouldPlay in
+            guard let self else { return }
+            if shouldPlay { self.play() } else { self.markPaused() }
+        }
+        setUpRemoteCommands()
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+    }
+
+    // MARK: Inputs → sound
+
+    nonisolated static func hourNow(_ d: Date = Date()) -> Double {
+        let c = Calendar.current.dateComponents([.hour, .minute, .second], from: d)
+        return Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60 + Double(c.second ?? 0) / 3600
+    }
+
+    var inputs: ContextInputs {
+        ContextInputs(
+            hour: Self.hourNow(),
+            sunrise: sun?.sunrise,
+            sunset: sun?.sunset,
+            heartRate: store.useHeart ? heartRate : nil,
+            restingHeartRate: store.restingHeartRate,
+            cadence: store.useSteps ? cadence : nil,
+            temperatureC: weather?.temperatureC,
+            condition: weather?.condition,
+            sessionMinutes: sessionStart.map { Date().timeIntervalSince($0) / 60 }
+        )
+    }
+
+    func recompute(push: Bool = true) {
+        params = Context.soundParams(mode, inputs)
+        if push { let p = params; audio.apply { $0.setParams(p) } }
+    }
+
+    private func tick() {
+        recompute()
+        checkTimer()
+        refreshSunAndWeatherIfStale()
+        updateNowPlaying()
+    }
+
+    // MARK: Playback
+
+    func select(_ m: ModeSpec, autoplay: Bool = true) {
+        let wasPlaying = playing
+        if wasPlaying && m.id != mode.id { logCurrent() }
+        mode = m
+        store.lastMode = m.id
+        onBreak = false
+        playModeBeforeBreak = nil
+        recompute(push: false)
+        pushMode()
+        if m.pulseFollows == .cadence && store.useSteps { startSteps() }
+        if autoplay || wasPlaying { play() }
+        updateActivity()
+    }
+
+    private func pushMode() {
+        let m = mode, p = params, noise = m.id == "noise" ? store.noise : m.noiseColor
+        let trims = store.layerTrims, vol = store.volume
+        audio.apply {
+            $0.setMode(m, p)
+            $0.setNoiseColor(noise)
+            $0.setTrims(trims)
+            $0.setVolume(vol)
+        }
+    }
+
+    func play() {
+        do {
+            let fresh = !audio.hasEngine
+            try audio.start()
+            if fresh || !playing { pushMode() }
+        } catch {
+            lastError = "Couldn't start audio: \(error.localizedDescription)"
+            return
+        }
+        fadeTask?.cancel(); fadeTask = nil; fadingOut = false
+        if sessionStart == nil { sessionStart = Date() }
+        audio.apply { $0.play() }
+        playing = true
+        startTelemetry()
+        if store.useHeart { heart.start { [weak self] v in self?.heartRate = v; self?.recompute() } }
+        if mode.pulseFollows == .cadence && store.useSteps { startSteps() }
+        refreshSunAndWeatherIfStale()
+        updateNowPlaying()
+        startOrUpdateActivity()
+    }
+
+    func pause() {
+        audio.apply { $0.pause() }
+        markPaused()
+    }
+
+    private func markPaused() {
+        guard playing else { return }
+        playing = false
+        logCurrent()
+        steps.stop()
+        heart.stop()
+        updateNowPlaying()
+        updateActivity()
+        // Let the fade finish, then release the audio hardware so other apps can play.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !self.playing { self.audio.stopEngine(); self.stopTelemetry() }
+        }
+    }
+
+    func toggle() { playing ? pause() : play() }
+
+    /// Stops gently over `seconds`, with a soft chime at the start.
+    func fadeOutAndStop(seconds: Double = 30) {
+        guard playing, fadeTask == nil else { return }
+        fadingOut = true
+        audio.apply { $0.chime() }
+        let start = store.volume
+        fadeTask = Task { @MainActor in
+            let steps = 60
+            for i in 1...steps {
+                try? await Task.sleep(nanoseconds: UInt64(seconds / Double(steps) * 1_000_000_000))
+                if Task.isCancelled { return }
+                let v = start * (1 - Double(i) / Double(steps))
+                self.audio.apply { $0.setVolume(v) }
+            }
+            self.pause()
+            let vol = self.store.volume
+            self.audio.apply { $0.setVolume(vol) }
+            self.fadingOut = false
+            self.fadeTask = nil
+            self.timer = .none
+            self.endsAt = nil
+            self.endActivity()
+        }
+    }
+
+    func setVolume(_ v: Double) {
+        store.volume = v
+        if !fadingOut { audio.apply { $0.setVolume(v) } }
+    }
+
+    func setTrim(_ layer: LayerName, _ v: Double) {
+        store.trims[layer.rawValue] = v
+        let t = store.layerTrims
+        audio.apply { $0.setTrims(t) }
+    }
+
+    func resetTrims() {
+        store.trims = [:]
+        audio.apply { $0.setTrims([:]) }
+    }
+
+    func setNoise(_ c: NoiseColor) {
+        store.noise = c
+        audio.apply { $0.setNoiseColor(c) }
+    }
+
+    func stopAll() {
+        fadeTask?.cancel(); fadeTask = nil; fadingOut = false
+        pause()
+        timer = .none
+        endsAt = nil
+        endActivity()
+    }
+
+    // MARK: Timer
+
+    func setTimer(_ t: TimerChoice) {
+        timer = t
+        onBreak = false
+        switch t {
+        case .none: endsAt = nil
+        case .minutes(let m): endsAt = Date().addingTimeInterval(Double(m) * 60)
+        case .intervals(let w, _): endsAt = Date().addingTimeInterval(Double(w) * 60)
+        }
+        if !playing { play() } else { updateActivity() }
+    }
+
+    private func checkTimer() {
+        guard playing, let end = endsAt, Date() >= end else { return }
+        switch timer {
+        case .none: endsAt = nil
+        case .minutes: fadeOutAndStop()
+        case .intervals(let w, let r):
+            audio.apply { $0.chime() }
+            if onBreak {
+                onBreak = false
+                if let back = playModeBeforeBreak { switchSound(to: back) }
+                playModeBeforeBreak = nil
+                endsAt = Date().addingTimeInterval(Double(w) * 60)
+            } else {
+                onBreak = true
+                playModeBeforeBreak = mode
+                switchSound(to: Modes.byId("relax"))
+                endsAt = Date().addingTimeInterval(Double(r) * 60)
+            }
+            updateActivity()
+        }
+    }
+
+    /// Changes the sound for a focus break without touching the user's chosen mode.
+    private func switchSound(to m: ModeSpec) {
+        let p = Context.soundParams(m, inputs)
+        audio.apply { $0.setMode(m, p) }
+    }
+
+    var remaining: TimeInterval? { endsAt.map { max(0, $0.timeIntervalSinceNow) } }
+
+    // MARK: Inputs
+
+    func enableLocation() async {
+        store.useLocation = true
+        if let p = await location.requestPlace() {
+            place = p
+            updateSun()
+            lastWeatherFetch = nil
+            refreshSunAndWeatherIfStale()
+        } else if location.denied {
+            store.useLocation = false
+            lastError = "Location is off for Lull. You can turn it on in Settings."
+        }
+    }
+
+    func disableLocation() {
+        store.useLocation = false
+        place = nil; sun = nil; weather = nil
+        recompute()
+    }
+
+    func setHeart(_ on: Bool) async {
+        if on {
+            guard HeartSource.available, await heart.requestAccess() else {
+                lastError = "Health data isn't available on this device."
+                return
+            }
+            store.useHeart = true
+            if let rest = await heart.restingHeartRate() { store.restingHeartRate = rest.rounded() }
+            if playing { heart.start { [weak self] v in self?.heartRate = v; self?.recompute() } }
+        } else {
+            store.useHeart = false
+            heart.stop()
+            heartRate = nil
+            recompute()
+        }
+    }
+
+    func setSteps(_ on: Bool) {
+        store.useSteps = on
+        if on, playing { startSteps() } else { steps.stop(); cadence = nil; recompute() }
+    }
+
+    private func startSteps() {
+        steps.start { [weak self] c in self?.cadence = c; self?.recompute() }
+    }
+
+    private func updateSun() {
+        guard let p = place else { sun = nil; return }
+        let offset = Double(TimeZone.current.secondsFromGMT()) / 3600
+        sun = Solar.sunTimes(lat: p.lat, lon: p.lon, dayOfYear: Solar.dayOfYear(Date()), utcOffsetHours: offset)
+    }
+
+    private func refreshSunAndWeatherIfStale() {
+        guard store.useLocation else { return }
+        if place == nil {
+            Task { await self.enableLocationQuietly() }
+            return
+        }
+        updateSun()
+        if let last = lastWeatherFetch, Date().timeIntervalSince(last) < 20 * 60 { return }
+        lastWeatherFetch = Date()
+        let p = place!
+        Task {
+            if let w = await WeatherService.fetch(lat: p.lat, lon: p.lon) {
+                self.weather = w
+                self.recompute()
+            }
+        }
+    }
+
+    private func enableLocationQuietly() async {
+        guard location.authorized, let p = await location.requestPlace() else { return }
+        place = p
+        updateSun()
+        refreshSunAndWeatherIfStale()
+    }
+
+    func onAppear() {
+        if store.useLocation { Task { await enableLocationQuietly() } }
+    }
+
+    // MARK: Telemetry
+
+    private func startTelemetry() {
+        guard telemetryTimer == nil else { return }
+        telemetryTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.telemetry = self.audio.telemetry
+            }
+        }
+    }
+
+    private func stopTelemetry() {
+        telemetryTimer?.invalidate()
+        telemetryTimer = nil
+    }
+
+    // MARK: History
+
+    private func logCurrent() {
+        guard let start = sessionStart else { return }
+        let end = Date()
+        let minutes = end.timeIntervalSince(start) / 60
+        store.log(SessionLog(modeId: mode.id, start: start, minutes: minutes))
+        if store.saveMindful && ["focus", "relax", "recovery", "study"].contains(mode.id) {
+            heart.saveMindful(start: start, end: end)
+        }
+        sessionStart = playing ? end : nil
+    }
+
+    // MARK: Words for the UI
+
+    var leadingLine: String {
+        switch params.leading {
+        case .time:
+            switch params.phase {
+            case .rise: return "Tuned to your morning"
+            case .peak: return "Tuned to your peak hours"
+            case .dip: return "Lifting the afternoon dip"
+            case .windDown: return "Tuned to your evening"
+            case .night: return "Tuned to the night"
+            }
+        case .daylight: return params.daylight > 0.5 ? "Following the daylight" : "Following the dark outside"
+        case .heartRate: return "Following your heart · \(heartRate.map { "\(Int($0))" } ?? "–") bpm"
+        case .steps: return "Keeping pace · \(Int(cadence ?? 0)) steps/min"
+        case .weather: return weather.map { "Shaped by the weather · \(Format.condition($0.condition))" } ?? "Shaped by the weather"
+        case .session: return "Fading as you drift off"
+        }
+    }
+
+    // MARK: Lock screen and Control Center
+
+    private func setUpRemoteCommands() {
+        let c = MPRemoteCommandCenter.shared()
+        c.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        }
+        c.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.toggle() }
+            return .success
+        }
+        c.nextTrackCommand.isEnabled = false
+        c.previousTrackCommand.isEnabled = false
+    }
+
+    private var artworkCache: (String, MPMediaItemArtwork)?
+
+    private func artwork() -> MPMediaItemArtwork {
+        if let c = artworkCache, c.0 == mode.id { return c.1 }
+        let colors = mode.palette.map { UIColor(Color(hex: $0)) }
+        let size = CGSize(width: 600, height: 600)
+        let image = UIGraphicsImageRenderer(size: size).image { ctx in
+            let cg = ctx.cgContext
+            let space = CGColorSpaceCreateDeviceRGB()
+            let bg = CGGradient(colorsSpace: space, colors: [colors[0].cgColor, colors[1].cgColor] as CFArray, locations: [0, 1])!
+            cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            let glow = CGGradient(colorsSpace: space, colors: [colors[2].withAlphaComponent(0.9).cgColor, colors[2].withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+            let c = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
+            cg.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: size.width * 0.42, options: [])
+        }
+        let art = MPMediaItemArtwork(boundsSize: size) { _ in image }
+        artworkCache = (mode.id, art)
+        return art
+    }
+
+    private func updateNowPlaying() {
+        let center = MPNowPlayingInfoCenter.default()
+        guard sessionStart != nil || playing else {
+            center.nowPlayingInfo = nil
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: onBreak ? "Break" : mode.name,
+            MPMediaItemPropertyArtist: leadingLine,
+            MPMediaItemPropertyAlbumTitle: "Lull",
+            MPMediaItemPropertyArtwork: artwork(),
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyIsLiveStream: true,
+        ]
+        if let s = sessionStart { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Date().timeIntervalSince(s) }
+        center.nowPlayingInfo = info
+    }
+
+    // MARK: Live Activity
+
+    private var activityState: LullActivityAttributes.ContentState {
+        .init(playing: playing, endsAt: endsAt,
+              phaseLabel: timer.isIntervals ? (onBreak ? "Break" : "Focus") : nil,
+              leadingLine: leadingLine)
+    }
+
+    private func startOrUpdateActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        if let a = activity, a.attributes.modeId == mode.id {
+            updateActivity()
+            return
+        }
+        endActivity()
+        let attrs = LullActivityAttributes(modeId: mode.id, modeName: mode.name, palette: mode.palette)
+        activity = try? Activity.request(attributes: attrs, content: .init(state: activityState, staleDate: nil))
+    }
+
+    private func updateActivity() {
+        guard let a = activity else { return }
+        if a.attributes.modeId != mode.id { startOrUpdateActivity(); return }
+        let state = activityState
+        Task { await a.update(.init(state: state, staleDate: nil)) }
+    }
+
+    private func endActivity() {
+        guard let a = activity else { return }
+        activity = nil
+        Task { await a.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    // MARK: Deep links
+
+    func handle(_ url: URL) {
+        guard url.scheme == LullLink.scheme else { return }
+        switch url.host {
+        case "play":
+            let id = url.pathComponents.dropFirst().first ?? store.lastMode
+            select(Modes.byId(id))
+        case "toggle":
+            toggle()
+        default:
+            break
+        }
+    }
+}
+
+extension TimerChoice {
+    var isIntervals: Bool { if case .intervals = self { return true } else { return false } }
+}
