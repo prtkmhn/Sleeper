@@ -257,6 +257,12 @@ fn halb(sp: f32, part: f32, op: vec3f, on: vec3f) -> vec3f {
   }
   return vec3f(.8);
 }
+// the animals are what the eye looks for: the water between camera and animal counts for a little less, so their
+// markings (an orca's white patches, a whale shark's spots) read through the blue
+fn hfog(c: vec3f, wp: vec3f, z: f32) -> vec3f {
+  let v = wp - g.cam.xyz; let d = length(v) * .72; let rd = normalize(v);
+  return c * exp(-sg(z) * d) + fogIn(g.cam.xyz, rd, d, z, g.sun.xyz) * (.58 + .42 * vol(g.cam.xyz + rd * min(d, 150.)).g);
+}
 @fragment fn fs(i: HO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
   var n = normalize(i.n); let V = normalize(g.cam.xyz - i.wp);
   if (i.part > .55 && i.part < .85 && dot(n, V) < 0.) { n = -n; }
@@ -271,7 +277,7 @@ fn halb(sp: f32, part: f32, op: vec3f, on: vec3f) -> vec3f {
   c += E * pow(sat(dot(n, normalize(V + L))), 36.) * .3 + amb(i.wp, reflect(-V, n), vv.g, z) * pow(1. - ndv, 4.) * .5;
   // the aura: a soft glow along the silhouette that grows at night and with the music
   c += mix(vec3f(.25, .85, 1.), g.tn.rgb + .25, .45) * pow(1. - ndv, 3.) * (g.md.x * .3 + g.md.y * .12) * i.e.x;
-  return fin(fog(c, i.wp, z));
+  return fin(hfog(c, i.wp, z));
 }
 @fragment fn fsJelly(i: HO) -> @location(0) vec4f {
   let n = normalize(i.n); let V = normalize(g.cam.xyz - i.wp); let ndv = abs(dot(n, V)); let d = length(i.wp - g.cam.xyz);
