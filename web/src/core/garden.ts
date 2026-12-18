@@ -5,9 +5,11 @@ import { MODES, modeById } from './modes';
 import type { WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
-export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly';
+export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly'
+  | 'hammerhead' | 'mola' | 'sailfish' | 'eagleRay' | 'spermWhale';
+export type Realm = 'lagoon' | 'coral' | 'kelp' | 'drift' | 'ember' | 'abyss';
 
-interface GardenMode { band: Band; place: number; animals: Animal[] }
+interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Realm }
 
 export const BANDS: Band[] = data.bandOrder as Band[];
 export const BAND_DEPTH: Record<Band, number> = data.bands as Record<Band, number>;
@@ -19,6 +21,14 @@ export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady'
 
 export const gardenMode = (id: string): GardenMode => GM[id] ?? GM.focus;
 export const bandOf = (id: string): Band => gardenMode(id).band;
+export const realmOf = (id: string): Realm => gardenMode(id).realm;
+
+/** The realms: each soundscape's own corner of the sea, with its own light, plants and animals. */
+export const REALM_NAMES: Record<Realm, string> = Object.fromEntries(
+  Object.entries(data.realms).map(([k, v]) => [k, (v as { name: string }).name])) as Record<Realm, string>;
+
+/** The name card shown when you arrive somewhere, e.g. "Kelp Cathedral · Steady". */
+export const zoneName = (id: string): string => `${REALM_NAMES[realmOf(id)]} · ${BAND_FEEL[bandOf(id)]}`;
 
 /** Soundscapes in a band, in the app's usual order. */
 export const modesInBand = (b: Band): string[] => MODES.filter((m) => GM[m.id]?.band === b).map((m) => m.id);
@@ -32,6 +42,12 @@ export function dayOfYear(d: Date): number {
 export function animalFor(id: string, d: Date): Animal {
   const a = gardenMode(id).animals;
   return a[dayOfYear(d) % a.length];
+}
+
+/** Today's animal first, then its neighbour in the list, so two kinds share the water. */
+export function animalsFor(id: string, d: Date): Animal[] {
+  const a = gardenMode(id).animals, i = dayOfYear(d) % a.length;
+  return a.length > 1 ? [a[i], a[(i + 1) % a.length]] : [a[i]];
 }
 
 /** The next soundscape across (dir +1 / -1) within the same band, wrapping round. */
@@ -54,7 +70,7 @@ export function hexToRgb(h: string): [number, number, number] {
 
 export interface GardenScene {
   place: number; depth: number; night: number; glow: number; tint: [number, number, number]; tintAmt: number;
-  rain: number; tempo: number; species: Animal[]; seed: number;
+  rain: number; tempo: number; species: Animal[]; seed: number; realm: Realm;
 }
 
 export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCondition | null; tempoBpm?: number; playing?: boolean }
@@ -71,7 +87,8 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
     place: g.place, depth: BAND_DEPTH[band], night, glow: inp.playing ? 0.6 : 0.25,
     tint: waterTint(hexToRgb(m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
-    tempo, species: [animalFor(id, inp.date)], seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
+    tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
+    realm: g.realm,
   };
 }
 

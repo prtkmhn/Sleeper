@@ -4,6 +4,7 @@ import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/type
 import { applyMessage, type FromEngine, type ToEngine } from './messages';
 import workletUrl from './lull-worklet.ts?worker&url';
 import { loadBank } from './bank';
+import type { OceanParams } from '../dsp/ocean';
 
 type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
@@ -106,6 +107,8 @@ export class LullPlayer {
   play(): void { this.send({ type: 'play' }); }
   pause(): void { this.send({ type: 'pause' }); }
   chime(): void { this.send({ type: 'chime' }); }
+  setOcean(ocean: OceanParams): void { this.send({ type: 'ocean', ocean }); }
+  pluck(x: number, y: number): void { this.send({ type: 'pluck', x, y }); }
 
   get ready(): boolean { return !!this.node; }
   get state(): AudioContextState | 'idle' { return this.ctx?.state ?? 'idle'; }

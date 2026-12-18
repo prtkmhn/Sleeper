@@ -24,6 +24,10 @@ export interface Settings {
   recents: string[];
   /** The Deep Garden gesture hints were seen. */
   gardenHints: boolean;
+  /** Tilt the phone to look around the water. */
+  tilt: boolean;
+  /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
+  ocean: number;
 }
 
 export interface Session { mode: string; start: number; minutes: number; session?: string }
@@ -46,6 +50,8 @@ const DEFAULTS: Settings = {
   favorites: [],
   recents: [],
   gardenHints: false,
+  tilt: true,
+  ocean: 0.7,
 };
 
 function load<T>(key: string, def: T): T {

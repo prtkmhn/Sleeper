@@ -41,6 +41,7 @@ final class SessionModel: ObservableObject {
     private var sessionTotal: Double = 0
     private var layerAdds: [LayerName: Double] = [:]
     private var engineModeId = ""
+    private var ocean = OceanParams(amount: 0, depth: 0, animals: [])
     private var alarmFiredDay = -1
 
     let store = Store.shared
@@ -152,12 +153,13 @@ final class SessionModel: ObservableObject {
     private func pushMode() {
         let m = soundingMode, p = params, noise = m.id == "noise" ? store.noise : m.noiseColor
         engineModeId = m.id
-        let trims = store.layerTrims, vol = store.volume
+        let trims = store.layerTrims, vol = store.volume, sea = ocean
         audio.apply {
             $0.setMode(m, p)
             $0.setNoiseColor(noise)
             $0.setTrims(trims)
             $0.setVolume(vol)
+            $0.setOcean(sea)
         }
     }
 
@@ -342,6 +344,19 @@ final class SessionModel: ObservableObject {
         store.trims[layer.rawValue] = v
         let t = store.layerTrims
         audio.apply { $0.setTrims(t) }
+    }
+
+    /// The sea's own voices: whales, dolphins, clicks and bubbles for this depth and today's animals.
+    func setOcean(_ p: OceanParams) {
+        guard p != ocean else { return }
+        ocean = p
+        audio.apply { $0.setOcean(p) }
+    }
+
+    /// A note from drawing on the water, in the current key.
+    func pluck(x: Double, y: Double) {
+        guard playing else { return }
+        audio.apply { $0.pluck(x: x, y: y) }
     }
 
     func resetTrims() {

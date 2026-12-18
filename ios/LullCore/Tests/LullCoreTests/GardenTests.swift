@@ -37,6 +37,42 @@ final class GardenTests: XCTestCase {
         XCTAssertEqual(sleep.rain, 0)
         XCTAssertGreaterThan(focus.rain, 0.5)
         XCTAssertEqual(focus.tint.count, 3)
+        XCTAssertEqual(focus.realm, "lagoon")
+        XCTAssertEqual(focus.species.count, 2)
+        XCTAssertEqual(focus.species[0], Garden.animal(for: "focus", on: day(12, 18, 10), calendar: cal))
+    }
+
+    func testEveryModeLivesInARealm() {
+        let realms: Set<String> = ["lagoon", "coral", "kelp", "drift", "ember", "abyss"]
+        var used = Set<String>()
+        for m in Modes.all {
+            let r = Garden.realm(of: m.id)
+            XCTAssertTrue(realms.contains(r), m.id)
+            XCTAssertNotEqual(Garden.realmName(r), r.capitalized, "\(r) has a name")
+            used.insert(r)
+        }
+        XCTAssertEqual(used, realms)
+        XCTAssertTrue(Garden.zoneName("focus").hasSuffix("· Awake"))
+    }
+
+    func testOceanLayerAndPluck() {
+        let e = LullEngine(sampleRate: 48000, seed: 11)
+        e.setMode(Modes.byId("sleep"), Context.soundParams(Modes.byId("sleep"), ContextInputs(hour: 23)))
+        e.setOcean(OceanParams(amount: 1, depth: 1, animals: ["spermWhale", "blueWhale"]))
+        e.play()
+        var l = [Float](repeating: 0, count: 512), r = l
+        var peak: Float = 0, bad = 0
+        for _ in 0..<(48000 * 12 / 512) {
+            l.withUnsafeMutableBufferPointer { lp in r.withUnsafeMutableBufferPointer { rp in e.render(left: lp.baseAddress!, right: rp.baseAddress!, frames: 512) } }
+            for v in l + r { if !v.isFinite { bad += 1 }; peak = max(peak, abs(v)) }
+        }
+        XCTAssertEqual(bad, 0)
+        XCTAssertLessThanOrEqual(peak, 1)
+        XCTAssertGreaterThan(peak, 0.001)
+        let n = e.telemetry.notes
+        e.pluck(x: 0.2, y: 0.5)
+        l.withUnsafeMutableBufferPointer { lp in r.withUnsafeMutableBufferPointer { rp in e.render(left: lp.baseAddress!, right: rp.baseAddress!, frames: 512) } }
+        XCTAssertEqual(e.telemetry.notes, n + 1)
     }
 
     func testSmartPickMatchesTheWebApp() {

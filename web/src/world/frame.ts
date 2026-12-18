@@ -1,0 +1,52 @@
+// The per-frame values every shader shares (camera, water colours, light, music), and a helper that sends them.
+import type { GL, Program } from './gl';
+import type { M4, V3 } from './math';
+
+export interface Frame {
+  time: number;
+  dt: number;
+  cam: V3;
+  fwd: V3;
+  view: M4;
+  proj: M4;
+  viewProj: M4;
+  invViewProj: M4;
+  sunDir: V3;
+  deep: V3; mid: V3; top: V3; accent: V3;
+  light: number;      // daylight that reaches this depth, 0..1
+  rays: number; stars: number; vent: number; fog: number;
+  surf: number;       // metres up to the surface
+  beat: number; breath: number;
+  width: number; height: number;  // render target size in pixels
+  pixelRatio: number;
+}
+
+export function applyCommon(gl: GL, p: Program, f: Frame): void {
+  const u = p.u;
+  if (u.uTime) gl.uniform1f(u.uTime, f.time);
+  if (u.uCam) gl.uniform3fv(u.uCam, f.cam);
+  if (u.uSunDir) gl.uniform3fv(u.uSunDir, f.sunDir);
+  if (u.uDeep) gl.uniform3fv(u.uDeep, f.deep);
+  if (u.uMid) gl.uniform3fv(u.uMid, f.mid);
+  if (u.uTop) gl.uniform3fv(u.uTop, f.top);
+  if (u.uAccent) gl.uniform3fv(u.uAccent, f.accent);
+  if (u.uLight) gl.uniform1f(u.uLight, f.light);
+  if (u.uRays) gl.uniform1f(u.uRays, f.rays);
+  if (u.uStars) gl.uniform1f(u.uStars, f.stars);
+  if (u.uVent) gl.uniform1f(u.uVent, f.vent);
+  if (u.uFog) gl.uniform1f(u.uFog, f.fog);
+  if (u.uSurf) gl.uniform1f(u.uSurf, f.surf);
+  if (u.uBeat) gl.uniform1f(u.uBeat, f.beat);
+  if (u.uBreath) gl.uniform1f(u.uBreath, f.breath);
+  if (u.uViewProj) gl.uniformMatrix4fv(u.uViewProj, false, f.viewProj);
+  if (u.uView) gl.uniformMatrix4fv(u.uView, false, f.view);
+  if (u.uInvViewProj) gl.uniformMatrix4fv(u.uInvViewProj, false, f.invViewProj);
+  if (u.uViewport) gl.uniform2f(u.uViewport, f.width, f.height);
+}
+
+export const hex = (h: string): V3 => {
+  const n = parseInt(h.replace('#', ''), 16);
+  // sRGB to linear, so colours mix the way light does
+  const c = (v: number) => Math.pow(v / 255, 2.2);
+  return [c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255)];
+};

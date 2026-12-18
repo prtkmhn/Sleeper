@@ -9,6 +9,7 @@ import { LAYER_NAMES } from '../core/types';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
+import { Ocean, type OceanParams } from './ocean';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
 
 /** Mixer buses for sampled notes. */
@@ -22,7 +23,7 @@ const BUS_CHIME = 4;
 const LOOP_RATIOS = [1, 1.27, 1.61, 2.03, 2.57, 3.19];
 
 interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[] }
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime'; first: boolean }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck'; first: boolean }
 
 const SUB = 32; // samples per control update
 
@@ -95,6 +96,10 @@ export class LullEngine {
   // fx
   private reverb: FdnReverb;
   private extras: Extras;
+  private ocean: Ocean;
+  private mixLpL: Svf;
+  private mixLpR: Svf;
+  private oceanDepth = 0;
   private ex = new Float64Array(2);
   private rev = new Float64Array(2);
   private dcL = { x: 0, y: 0 };
@@ -209,6 +214,9 @@ export class LullEngine {
     this.smReverb = new OnePole(ctlRate, 0.2);
     this.smLevel = new OnePole(ctlRate, 3);
     this.extras = new Extras(sr, seed);
+    this.ocean = new Ocean(sr, seed);
+    this.mixLpL = new Svf(sr);
+    this.mixLpR = new Svf(sr);
   }
 
   setMode(mode: ModeSpec, params: SoundParams): void {
@@ -275,6 +283,20 @@ export class LullEngine {
         vel: 0.7, pan: (i - 1) * 0.3, kind: 'chime', first: i === 0,
       });
     });
+  }
+
+  /** The sea itself: whale song, whistles, clicks, pings, bubbles, the tide, and the depth's muffled light. */
+  setOcean(p: OceanParams): void {
+    this.ocean.set(p);
+    this.oceanDepth = Math.max(0, Math.min(1, p.depth));
+  }
+
+  /** A note plucked by a finger on the water: x -1..1 is left to right, y -1..1 is low to high. */
+  pluck(x: number, y: number): void {
+    if (!this.mode) return;
+    const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
+    const midi = this.fitToChord(scaleNote(this.mode.rootMidi + 12, this.mode.scale, step));
+    this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
   }
 
   get currentNoiseColor(): NoiseColor {
@@ -463,6 +485,13 @@ export class LullEngine {
       } else {
         this.playBell(q.midi, 2, 0.9, 3.2, 0.9, q.pan);
       }
+      return;
+    }
+    if (q.kind === 'pluck') {
+      const name: InstrumentName = this.bank.glock ? 'glock' : o.sparkle !== 'none' ? o.sparkle : o.melody;
+      const z = this.bank[name];
+      if (z) this.playSample(name, z, q.midi, q.vel, 0.002, Infinity, 1.8, q.pan, width, 0, BUS_CHIME);
+      else this.playBell(q.midi, 3.5, 0.6, 2.6, q.vel, q.pan);
       return;
     }
     const inst = q.kind === 'sparkle' ? (o.sparkle === 'none' ? o.melody : o.sparkle) : o.melody;
@@ -822,6 +851,16 @@ export class LullEngine {
         R += ex[1];
       }
 
+      // The sea: animal calls, bubbles and the water's rumble, inside the same space as the music
+      if (this.ocean.active) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.ocean.tick(ex);
+        L += ex[0];
+        R += ex[1];
+      }
+
       // Orbit: the whole mix circles the head
       if (this.extras.hasOrbit) {
         this.extras.spatial(L, R, this.ex);
@@ -845,6 +884,19 @@ export class LullEngine {
         this.extras.tones(ex);
         L += ex[0];
         R += ex[1];
+      }
+
+      // Deeper water muffles the light and the sound alike; the tide opens it a little as it rises
+      if (this.ocean.active) {
+        if (updateFilter) {
+          const c = 16000 * Math.pow(0.2, this.oceanDepth) * (0.8 + 0.4 * this.ocean.tide);
+          this.mixLpL.set(c, 0.6);
+          this.mixLpR.set(c, 0.6);
+        }
+        this.mixLpL.tick(L);
+        this.mixLpR.tick(R);
+        L = this.mixLpL.lp;
+        R = this.mixLpR.lp;
       }
 
       // DC block, gain, soft limit

@@ -1,11 +1,11 @@
 {
-  "version": 1,
-  "note": "Deep Garden: where each soundscape lives in the underwater world and which sea animal swims there. The animal rotates by day of the year.",
+  "version": 2,
+  "note": "Lull's water world: each soundscape lives in a realm (its own corner of the sea) at a depth that sets the mood. The animal you meet rotates by day of the year.",
   "bands": {
-    "shallow": -11,
-    "mid": -16,
-    "deep": -26,
-    "floor": -60
+    "shallow": -8,
+    "mid": -22,
+    "deep": -45,
+    "floor": -80
   },
   "bandOrder": [
     "shallow",
@@ -23,7 +23,12 @@
     "whaleShark": "whale shark",
     "manta": "manta rays",
     "turtle": "sea turtle",
-    "jelly": "moon jellies"
+    "jelly": "moon jellies",
+    "hammerhead": "hammerhead sharks",
+    "mola": "ocean sunfish",
+    "sailfish": "sailfish",
+    "eagleRay": "spotted eagle rays",
+    "spermWhale": "sperm whale"
   },
   "modes": {
     "focus": {
@@ -31,181 +36,375 @@
       "place": 0,
       "animals": [
         "dolphin",
+        "sailfish",
         "orca"
-      ]
+      ],
+      "realm": "lagoon"
     },
     "deeperfocus": {
       "band": "shallow",
       "place": 4,
       "animals": [
         "orca",
+        "sailfish",
         "dolphin"
-      ]
+      ],
+      "realm": "lagoon"
     },
     "study": {
       "band": "mid",
       "place": 2,
       "animals": [
         "turtle",
+        "eagleRay",
         "manta"
-      ]
+      ],
+      "realm": "kelp"
     },
     "move": {
       "band": "shallow",
       "place": 1,
       "animals": [
-        "dolphin"
-      ]
+        "dolphin",
+        "sailfish",
+        "eagleRay"
+      ],
+      "realm": "coral"
     },
     "uplift": {
       "band": "shallow",
       "place": 1,
       "animals": [
+        "turtle",
         "dolphin",
         "humpback"
-      ]
+      ],
+      "realm": "coral"
     },
     "wake": {
       "band": "shallow",
       "place": 1,
       "animals": [
         "humpback",
-        "dolphin"
-      ]
+        "dolphin",
+        "eagleRay"
+      ],
+      "realm": "lagoon"
     },
     "binaural": {
       "band": "mid",
       "place": 3,
       "animals": [
         "manta",
+        "mola",
         "jelly"
-      ]
+      ],
+      "realm": "drift"
     },
     "odyssey": {
       "band": "deep",
       "place": 5,
       "animals": [
         "humpback",
+        "spermWhale",
         "manta"
-      ]
+      ],
+      "realm": "drift"
     },
     "relax": {
       "band": "mid",
       "place": 0,
       "animals": [
         "manta",
-        "turtle"
-      ]
+        "turtle",
+        "eagleRay"
+      ],
+      "realm": "kelp"
     },
     "rain": {
       "band": "mid",
       "place": 2,
       "animals": [
         "turtle",
-        "beluga"
-      ]
+        "beluga",
+        "mola"
+      ],
+      "realm": "kelp"
     },
     "nature": {
       "band": "mid",
       "place": 4,
       "animals": [
         "turtle",
-        "whaleShark"
-      ]
+        "whaleShark",
+        "eagleRay"
+      ],
+      "realm": "kelp"
     },
     "ocean": {
       "band": "deep",
       "place": 1,
       "animals": [
         "humpback",
-        "blueWhale"
-      ]
+        "blueWhale",
+        "whaleShark"
+      ],
+      "realm": "drift"
     },
     "orbit": {
       "band": "deep",
       "place": 3,
       "animals": [
         "manta",
-        "jelly"
-      ]
+        "jelly",
+        "spermWhale"
+      ],
+      "realm": "abyss"
     },
     "asmr": {
       "band": "mid",
       "place": 4,
       "animals": [
-        "jelly",
-        "turtle"
-      ]
+        "mola",
+        "turtle",
+        "jelly"
+      ],
+      "realm": "kelp"
     },
     "solfeggio": {
       "band": "deep",
       "place": 2,
       "animals": [
+        "narwhal",
         "jelly",
-        "narwhal"
-      ]
+        "beluga"
+      ],
+      "realm": "drift"
     },
     "noise": {
       "band": "deep",
       "place": 3,
       "animals": [
         "whaleShark",
-        "manta"
-      ]
+        "hammerhead",
+        "spermWhale"
+      ],
+      "realm": "ember"
     },
     "tinnitus": {
       "band": "mid",
       "place": 5,
       "animals": [
         "beluga",
-        "whaleShark"
-      ]
+        "whaleShark",
+        "mola"
+      ],
+      "realm": "drift"
     },
     "recovery": {
       "band": "mid",
       "place": 0,
       "animals": [
         "turtle",
+        "manta",
         "beluga"
-      ]
+      ],
+      "realm": "coral"
     },
     "winddown": {
       "band": "deep",
       "place": 4,
       "animals": [
         "beluga",
-        "narwhal"
-      ]
+        "narwhal",
+        "mola"
+      ],
+      "realm": "ember"
     },
     "fireside": {
       "band": "deep",
       "place": 2,
       "animals": [
-        "narwhal"
-      ]
+        "narwhal",
+        "hammerhead"
+      ],
+      "realm": "ember"
     },
     "lullaby": {
       "band": "floor",
       "place": 0,
       "animals": [
-        "beluga"
-      ]
+        "beluga",
+        "jelly",
+        "blueWhale"
+      ],
+      "realm": "abyss"
     },
     "sleep": {
       "band": "floor",
       "place": 5,
       "animals": [
         "blueWhale",
-        "jelly"
-      ]
+        "jelly",
+        "spermWhale"
+      ],
+      "realm": "abyss"
     },
     "hibernation": {
       "band": "floor",
       "place": 3,
       "animals": [
         "blueWhale",
-        "jelly"
-      ]
+        "jelly",
+        "narwhal"
+      ],
+      "realm": "abyss"
+    }
+  },
+  "realms": {
+    "lagoon": {
+      "name": "Sunlit Lagoon",
+      "deep": "#05304a",
+      "mid": "#0e7a9c",
+      "top": "#86eef2",
+      "accent": "#a8fbff",
+      "rays": 1.0,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.017,
+      "islands": 9,
+      "islandStyle": "coral",
+      "kelp": 0.15,
+      "coral": 0.9,
+      "anemone": 0.45,
+      "snow": 0.25,
+      "plankton": 0.2,
+      "bubbles": 0.55,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 0,
+      "school": "silverside",
+      "schoolSize": 1.0
+    },
+    "coral": {
+      "name": "Coral Bloom",
+      "deep": "#0a2747",
+      "mid": "#196a98",
+      "top": "#9be6ea",
+      "accent": "#ff8fb6",
+      "rays": 0.85,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.019,
+      "islands": 10,
+      "islandStyle": "coral",
+      "kelp": 0.05,
+      "coral": 1.0,
+      "anemone": 1.0,
+      "snow": 0.3,
+      "plankton": 0.3,
+      "bubbles": 0.45,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "tang",
+      "schoolSize": 0.9
+    },
+    "kelp": {
+      "name": "Kelp Cathedral",
+      "deep": "#05241d",
+      "mid": "#1c5a46",
+      "top": "#bde7a2",
+      "accent": "#eaffb4",
+      "rays": 1.25,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.021,
+      "islands": 5,
+      "islandStyle": "rock",
+      "kelp": 1.0,
+      "coral": 0.25,
+      "anemone": 0.3,
+      "snow": 0.45,
+      "plankton": 0.25,
+      "bubbles": 0.35,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 0,
+      "school": "sardine",
+      "schoolSize": 0.8
+    },
+    "drift": {
+      "name": "Moon Drift",
+      "deep": "#02081d",
+      "mid": "#0a2a5c",
+      "top": "#3c7ccc",
+      "accent": "#93b6ff",
+      "rays": 0.4,
+      "stars": 0.25,
+      "vent": 0,
+      "fog": 0.016,
+      "islands": 5,
+      "islandStyle": "rock",
+      "kelp": 0.0,
+      "coral": 0.15,
+      "anemone": 0.2,
+      "snow": 0.6,
+      "plankton": 0.85,
+      "bubbles": 0.15,
+      "sparks": 0,
+      "siphon": 1.0,
+      "jellies": 8,
+      "school": "sardine",
+      "schoolSize": 0.5
+    },
+    "ember": {
+      "name": "Ember Vents",
+      "deep": "#0b0605",
+      "mid": "#1d1a22",
+      "top": "#38455e",
+      "accent": "#ff8a3d",
+      "rays": 0.12,
+      "stars": 0.1,
+      "vent": 1.0,
+      "fog": 0.02,
+      "islands": 7,
+      "islandStyle": "vent",
+      "kelp": 0.0,
+      "coral": 0.1,
+      "anemone": 0.35,
+      "snow": 0.5,
+      "plankton": 0.3,
+      "bubbles": 0.6,
+      "sparks": 1.0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "lantern",
+      "schoolSize": 0.45
+    },
+    "abyss": {
+      "name": "Starlit Abyss",
+      "deep": "#010107",
+      "mid": "#050a22",
+      "top": "#11214c",
+      "accent": "#80d8ff",
+      "rays": 0.0,
+      "stars": 1.0,
+      "vent": 0,
+      "fog": 0.012,
+      "islands": 6,
+      "islandStyle": "crystal",
+      "kelp": 0.0,
+      "coral": 0.0,
+      "anemone": 0.25,
+      "snow": 0.3,
+      "plankton": 1.0,
+      "bubbles": 0.05,
+      "sparks": 0,
+      "siphon": 0.6,
+      "jellies": 22,
+      "school": "lantern",
+      "schoolSize": 0.6
     }
   }
 }

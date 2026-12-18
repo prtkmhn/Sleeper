@@ -1,6 +1,7 @@
 // Deep Garden: the home screen is the water. Depth is the mood: the surface is awake, the sea floor is asleep.
-// No buttons or sliders. Tap to play or pause, swipe down to go deeper and up to rise, swipe sideways for
-// another sound at the same depth, draw circles for +5 minutes each, and hold for the floating words.
+// Tap to play or pause, swipe down to go deeper and up to rise, swipe sideways for another sound at the same
+// depth, circle for +5 minutes each, draw to play notes, hold for the floating words, tilt the phone to look
+// around. The bubble dock, sonar gauge, timer ring and light cords give precise control.
 // Mirrors web/src/ui/Garden.tsx.
 import LullCore
 import SwiftUI
@@ -11,30 +12,47 @@ struct GardenView: View {
     @EnvironmentObject var store: Store
     @StateObject private var bridge = GardenBridge()
     @State private var sheet: GardenSheet?
+    @State private var pane: Pane?
     @State private var words = false
+    @State private var guide = false
     @State private var toast: String?
     @State private var pickWhy: String?
     @State private var path: [TouchPoint] = []
+    @State private var trail: [Dot] = []
     @State private var holdTask: Task<Void, Never>?
     @State private var held = false
     @State private var ripples: [Ripple] = []
+    @State private var plucked = 0.0
     @State private var lastBeats = 0
     @State private var pulse = 0.0
     @State private var picked = false
+    @State private var zone: Zone?
+    @State private var tilt = TiltSource()
 
     enum GardenSheet: String, Identifiable { case library, describe, timer, mix, sensors, settings; var id: String { rawValue } }
-    struct Ripple: Identifiable { let id = UUID(); let at: CGPoint; let born: Date }
+    enum Pane { case timer, mix }
+    struct Ripple: Identifiable { let id = UUID(); let at: CGPoint; let born: Date; var size = 1.0 }
+    struct Dot { let at: CGPoint; let born: Date }
+    struct Zone: Equatable { let name: String; let feel: String; let stamp: Date }
 
     private var mode: ModeSpec { session.onBreak ? Modes.byId("relax") : session.soundingMode }
     private var baseId: String { session.mode.id }
     private var band: Band { Garden.band(of: baseId) }
-    private var animal: String { Garden.animalName(Garden.animal(for: baseId, on: Date())) }
+    private var realm: String { Garden.realm(of: baseId) }
+    private var glow: Color { mode.colors.count > 2 ? mode.colors[2] : .white }
+    private var animals: [String] { Garden.animals(for: baseId, on: Date()).map { Garden.animalName($0) } }
 
     private var scene: GardenScene {
         let h = SessionModel.hourNow()
         let day = Context.daylight(hour: h, sunrise: session.sun?.sunrise ?? 6.5, sunset: session.sun?.sunset ?? 18.5)
         return Garden.scene(for: baseId, date: Date(), daylight: day, weather: session.weather?.condition,
                             tempoBpm: session.params.tempo, playing: session.playing)
+    }
+
+    private var ocean: OceanParams {
+        let bands = Garden.bands
+        let i = Double(bands.firstIndex(of: band) ?? 0)
+        return OceanParams(amount: store.ocean, depth: i / Double(max(1, bands.count - 1)), animals: scene.species)
     }
 
     var body: some View {
@@ -58,21 +76,57 @@ struct GardenView: View {
                     .allowsHitTesting(false)
                 touchLayer(geo.size)
                 overlay
-                    .allowsHitTesting(!words)
+                if let zone {
+                    ZoneCard(name: zone.name, feel: zone.feel)
+                        .id(zone.stamp)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .padding(.top, geo.size.height * 0.28)
+                }
+                paneView
+                if guide {
+                    GhostGuide(withTilt: TiltSource.available) { closeGuide() }
+                        .transition(.opacity)
+                }
                 if words { wordsMenu.transition(.opacity) }
             }
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(session.playing)
-        .onAppear(perform: firstPick)
+        .onAppear {
+            firstPick()
+            session.setOcean(ocean)
+            if !store.gardenHints { guide = true }
+        }
+        .onDisappear { tilt.stop() }
         .onChange(of: scene) { _, s in bridge.setScene(s) }
-        .onChange(of: bridge.state) { _, s in if s == .ready { bridge.setScene(scene) } }
+        .onChange(of: ocean) { _, o in session.setOcean(o) }
+        .onChange(of: bridge.state) { _, s in
+            if s == .ready { bridge.setScene(scene); startTilt() }
+        }
+        .onChange(of: store.tilt) { _, on in
+            if on { startTilt() } else { tilt.stop(); bridge.look(0, 0) }
+        }
+        .onChange(of: bridge.arrival?.at) { _, _ in
+            guard let a = bridge.arrival else { return }
+            zone = Zone(name: a.name, feel: band.feel, stamp: a.at)
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
+        }
         .onChange(of: session.telemetry) { _, t in
             if t.beats != lastBeats { lastBeats = t.beats; pulse = 1 }
             pulse *= 0.86
             bridge.setLevel(mode.breathRate > 0 ? t.breath : 0.5 + 0.5 * t.level, beat: pulse)
         }
         .sheet(item: $sheet) { s in sheetView(s) }
+    }
+
+    private func startTilt() {
+        guard store.tilt, bridge.state == .ready, !tilt.running else { return }
+        tilt.start { yaw, pitch in bridge.look(yaw, pitch) }
+    }
+
+    private func closeGuide() {
+        withAnimation(.easeOut(duration: 0.35)) { guide = false }
+        store.gardenHints = true
     }
 
     // MARK: Smart pick
@@ -87,34 +141,66 @@ struct GardenView: View {
         }
     }
 
-    // MARK: Light over the water: the mood's colours breathing with the music
+    // MARK: Light over the water: the glow, the timer ring, the finger's trail, the loop filling, ripples
 
     private func aura(_ size: CGSize) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !session.playing && ripples.isEmpty)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !session.playing && ripples.isEmpty && trail.isEmpty && path.isEmpty)) { tl in
             Canvas { ctx, sz in
                 let t = session.telemetry
                 let breath = mode.breathRate > 0 ? t.breath : 0.5
-                let c = CGPoint(x: sz.width / 2, y: sz.height * 0.48)
-                let base = min(sz.width, sz.height) * (0.34 + 0.08 * breath + 0.06 * pulse)
+                let c = CGPoint(x: sz.width / 2, y: sz.height * 0.5)
+                let base = min(sz.width, sz.height) * 0.13 * (0.82 + 0.25 * breath + 0.04 * pulse) * (session.playing ? 1 : 0.75)
                 let cols = mode.colors
-                for (i, col) in cols.prefix(3).enumerated() {
-                    let r = base * (1.25 - Double(i) * 0.28)
-                    let a = (session.playing ? 0.16 : 0.07) * (1 - Double(i) * 0.2) * (0.7 + 0.6 * t.level)
-                    let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
-                    ctx.fill(Path(ellipseIn: rect),
-                             with: .radialGradient(Gradient(colors: [col.opacity(a), col.opacity(0)]), center: c, startRadius: 0, endRadius: r))
+                let rings: [(Double, Double)] = [(3.2, 0.07), (1.9, 0.11), (1.0, 0.22)]
+                for (i, ring) in rings.enumerated() {
+                    let col = cols[min(i == 0 ? 1 : 2, cols.count - 1)]
+                    let r = base * ring.0
+                    let k = (session.playing ? 1.4 : 0.5) * ring.1
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                             with: .radialGradient(Gradient(colors: [col.opacity(k), col.opacity(k * 0.7), col.opacity(0)]),
+                                                   center: c, startRadius: 0, endRadius: r))
                 }
-                if let left = session.remaining, case .minutes(let m) = session.timer, m > 0 {
+                // the timer ring empties as time runs out
+                if session.playing, let left = session.remaining, case .minutes(let m) = session.timer, m > 0 {
                     let f = max(0, min(1, left / (Double(m) * 60)))
-                    var ring = Path()
-                    ring.addArc(center: c, radius: base * 0.62, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * f), clockwise: false)
-                    ctx.stroke(ring, with: .color(.white.opacity(0.28)), lineWidth: 1.5)
+                    let R = base * 1.55
+                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2)),
+                               with: .color(glow.opacity(0.18)), lineWidth: 2)
+                    var arc = Path()
+                    arc.addArc(center: c, radius: R, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * f), clockwise: false)
+                    ctx.stroke(arc, with: .color(glow.opacity(0.75)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
                 let now = tl.date
+                // the finger's trail: a glowing line that fades from the tail
+                let live = trail.filter { now.timeIntervalSince($0.born) < 0.9 }
+                if live.count > 1 {
+                    for k in 1..<live.count {
+                        let a = 1 - now.timeIntervalSince(live[k].born) / 0.9
+                        var seg = Path()
+                        seg.move(to: live[k - 1].at)
+                        seg.addLine(to: live[k].at)
+                        ctx.stroke(seg, with: .color(glow.opacity(0.35 * a)), style: StrokeStyle(lineWidth: 10 * a, lineCap: .round))
+                        ctx.stroke(seg, with: .color(.white.opacity(0.8 * a)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    }
+                }
+                // circling the glow: a ring fills to show the loop
+                if path.count > 6 {
+                    let turns = abs(Gestures.turns(path, cx: c.x, cy: c.y))
+                    if turns > 0.25 {
+                        let f = turns.truncatingRemainder(dividingBy: 1)
+                        var arc = Path()
+                        arc.addArc(center: c, radius: base * 2.1, startAngle: .degrees(-90),
+                                   endAngle: .degrees(-90 + 360 * f), clockwise: false)
+                        ctx.stroke(arc, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        let loops = Int(turns)
+                        ctx.draw(Text(loops > 0 ? "+\(loops * 5) min" : "keep circling…").font(.lull(14)).foregroundColor(.white),
+                                 at: CGPoint(x: c.x, y: c.y + base * 2.1 + 22))
+                    }
+                }
                 for r in ripples {
                     let age = now.timeIntervalSince(r.born)
                     guard age < 1.6 else { continue }
-                    let rad = 12 + age * 90
+                    let rad = (12 + age * 90) * r.size
                     ctx.stroke(Path(ellipseIn: CGRect(x: r.at.x - rad, y: r.at.y - rad, width: rad * 2, height: rad * 2)),
                                with: .color(.white.opacity(0.35 * (1 - age / 1.6))), lineWidth: 1)
                 }
@@ -123,6 +209,10 @@ struct GardenView: View {
     }
 
     // MARK: Touch
+
+    private func norm(_ p: CGPoint, _ size: CGSize) -> (Double, Double) {
+        (p.x / max(1, size.width) * 2 - 1, 1 - p.y / max(1, size.height) * 2)
+    }
 
     private func touchLayer(_ size: CGSize) -> some View {
         Color.clear
@@ -133,32 +223,56 @@ struct GardenView: View {
                         let p = TouchPoint(x: v.location.x, y: v.location.y, t: v.time.timeIntervalSince1970 * 1000)
                         if path.isEmpty {
                             held = false
+                            plucked = 0
+                            trail = [Dot(at: v.location, born: Date())]
+                            startTilt()
                             holdTask?.cancel()
                             holdTask = Task { @MainActor in
                                 try? await Task.sleep(nanoseconds: 550_000_000)
-                                guard !Task.isCancelled, path.count > 0, moved < 12 else { return }
+                                guard !Task.isCancelled, let first = path.first, moved < 12 else { return }
                                 held = true
+                                let (nx, ny) = norm(CGPoint(x: first.x, y: first.y), size)
+                                bridge.touch(nx, ny, .hold)
                                 haptic(.medium)
                                 withAnimation(.easeOut(duration: 0.35)) { words = true }
                             }
+                            path.append(p)
+                            return
                         }
-                        if let last = path.last {
-                            let d = hypot(p.x - last.x, p.y - last.y)
-                            if d > 2 {
-                                bridge.stir(p.x / size.width * 2 - 1, 1 - p.y / size.height * 2, min(1, d / 30))
-                                if d > 8, ripples.count < 24 { ripples.append(Ripple(at: v.location, born: Date())) }
-                            }
-                        }
+                        guard let last = path.last else { return }
+                        let d = hypot(p.x - last.x, p.y - last.y)
+                        guard d > 3 else { return }
                         path.append(p)
+                        let (nx, ny) = norm(v.location, size)
+                        bridge.touch(nx, ny, .move)
+                        bridge.stir(nx, ny, min(1, d / 30))
+                        trail.append(Dot(at: v.location, born: Date()))
+                        if trail.count > 80 { trail.removeFirst() }
+                        // drawing on the water plays notes, one for every stretch of finger travel
+                        plucked += d
+                        if session.playing && plucked > 70 {
+                            plucked = 0
+                            session.pluck(x: nx, y: ny)
+                            ripples.append(Ripple(at: v.location, born: Date(), size: 0.7))
+                        }
                     }
                     .onEnded { v in
                         holdTask?.cancel()
-                        let pts = path
+                        var pts = path
                         path = []
                         ripples.removeAll { Date().timeIntervalSince($0.born) > 1.6 }
-                        guard !held else { return }
-                        let r = min(size.width, size.height) * 0.3
-                        act(Gestures.read(pts, cx: size.width / 2, cy: size.height * 0.48, r: r), at: v.location)
+                        if ripples.count > 24 { ripples.removeFirst(ripples.count - 24) }
+                        guard !held, let first = pts.first else { bridge.touch(0, 0, .release); return }
+                        pts.append(TouchPoint(x: v.location.x, y: v.location.y, t: v.time.timeIntervalSince1970 * 1000))
+                        let r = min(size.width, size.height) * 0.13
+                        let g = Gestures.read(pts, cx: size.width / 2, cy: size.height * 0.5, r: r)
+                        let (nx, ny) = norm(CGPoint(x: first.x, y: first.y), size)
+                        if g == .tap {
+                            ripples.append(Ripple(at: CGPoint(x: first.x, y: first.y), born: Date(), size: 1.4))
+                            bridge.touch(nx, ny, .tap)
+                        }
+                        bridge.touch(nx, ny, .release)
+                        act(g)
                     }
             )
             .accessibilityElement()
@@ -173,32 +287,41 @@ struct GardenView: View {
         return path.reduce(0) { max($0, hypot($1.x - a.x, $1.y - a.y)) }
     }
 
-    private func act(_ g: WaterGesture, at p: CGPoint) {
+    private func act(_ g: WaterGesture) {
         switch g {
         case .tap:
-            ripples.append(Ripple(at: p, born: Date()))
             haptic(.light)
             session.toggle()
         case .hold, .stir:
             break
         case .circle(let loops):
-            let now = session.remaining.map { Int(($0 / 60).rounded()) } ?? 0
-            let base = { if case .minutes = session.timer { return now } else { return 0 } }()
-            let m = min(240, base + 5 * max(1, loops))
-            session.setTimer(.minutes(m))
-            haptic(.soft)
-            show("\(m) minutes")
+            addMinutes(5 * max(1, loops))
         case .swipe(let d):
             switch d {
-            case .left, .right:
-                let id = Garden.next(inBand: baseId, d == .left ? 1 : -1)
-                session.select(Modes.byId(id), autoplay: session.playing)
-                haptic(.light)
+            case .left: side(1)
+            case .right: side(-1)
             case .down: move(1)
             case .up: move(-1)
             }
         }
         if !store.gardenHints, g != .tap { store.gardenHints = true }
+    }
+
+    private func addMinutes(_ add: Int) {
+        let now = session.remaining.map { Int(($0 / 60).rounded()) } ?? 0
+        var base = 0
+        if case .minutes = session.timer { base = now }
+        let m = min(240, base + add)
+        session.setTimer(.minutes(m))
+        haptic(.soft)
+        show("\(m) minutes")
+    }
+
+    private func side(_ dir: Int) {
+        let id = Garden.next(inBand: baseId, dir)
+        session.select(Modes.byId(id), autoplay: session.playing)
+        haptic(.light)
+        show(Modes.byId(id).name)
     }
 
     private func move(_ dir: Int) {
@@ -212,6 +335,12 @@ struct GardenView: View {
         show(Garden.band(of: id).feel)
     }
 
+    private func toBand(_ b: Band) {
+        guard b != band, let id = Garden.modes(in: b).first else { return }
+        session.select(Modes.byId(id), autoplay: session.playing)
+        haptic(.medium)
+    }
+
     private func show(_ text: String) {
         withAnimation(.easeOut(duration: 0.25)) { toast = text }
         Task { @MainActor in
@@ -222,83 +351,118 @@ struct GardenView: View {
 
     private func haptic(_ s: UIImpactFeedbackGenerator.FeedbackStyle) { UIImpactFeedbackGenerator(style: s).impactOccurred() }
 
-    // MARK: Words on the water
+    // MARK: Words and controls on the water
+
+    private var timerMinutes: Int {
+        if case .minutes(let m) = session.timer { return m }
+        return 0
+    }
+
+    private var timerFrac: Double {
+        guard let left = session.remaining, timerMinutes > 0 else { return 0 }
+        return max(0, min(1, left / (Double(timerMinutes) * 60)))
+    }
+
+    private var timerText: String {
+        guard let left = session.remaining else { return "" }
+        let m = Int((left / 60).rounded(.up))
+        if m >= 60 { return m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h\(m % 60)" }
+        return "\(m)m"
+    }
 
     private var overlay: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(pickWhy.map { "Picked for you · \($0)" } ?? band.feel)
-                    .font(.lull(13, .medium)).textCase(.uppercase).tracking(1.2)
-                    .foregroundStyle(.white.opacity(0.55))
-                Text(session.title)
-                    .font(.lull(38, .light)).lineLimit(2).minimumScaleFactor(0.6)
-                Text("\(mode.tagline) · with the \(animal) today")
-                    .font(.lull(15)).foregroundStyle(.white.opacity(0.72))
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(pickWhy.map { "Picked for you · \($0)" } ?? "\(Garden.realmName(realm)) · \(band.feel)")
+                        .font(.lull(12, .medium)).textCase(.uppercase).tracking(1.4)
+                        .foregroundStyle(.white.opacity(0.6))
+                    Text(session.title)
+                        .font(.lull(34, .light)).lineLimit(2).minimumScaleFactor(0.6)
+                    Text(session.onBreak ? "Break · look away from the screen"
+                         : "\(mode.tagline) · with the \(animals.joined(separator: " and the ")) today")
+                        .font(.lull(14)).foregroundStyle(.white.opacity(0.72))
+                }
+                .allowsHitTesting(false)
+                Spacer(minLength: 12)
+                ShellButton { withAnimation { guide = true } }
             }
-            .padding(.top, 18)
-            .allowsHitTesting(false)
+            .padding(.top, 14)
             Spacer()
-            HStack {
-                Spacer()
-                centre.allowsHitTesting(false)
-                Spacer()
-            }
+            centre.allowsHitTesting(false)
             Spacer()
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 6) {
                 if let left = session.remaining {
                     Text(Format.countdown(left)).font(.lull(22, .light)).monospacedDigit()
                 }
-                Text(session.leadingLine).font(.lull(14)).foregroundStyle(.white.opacity(0.6))
-                if !store.gardenHints {
-                    Text("Swipe down to go deeper, up to rise. Sideways for another sound. Circle for more time. Hold for more.")
-                        .font(.lull(13)).foregroundStyle(.white.opacity(0.5))
-                }
+                Text(session.playing ? session.leadingLine : " ").font(.lull(13)).foregroundStyle(.white.opacity(0.62))
+                Dock(playing: session.playing, timerFrac: timerFrac, timerText: timerText, glow: glow,
+                     onPrev: { side(-1) }, onToggle: { startTilt(); session.toggle() }, onNext: { side(1) },
+                     onTimer: { withAnimation(.easeOut(duration: 0.3)) { pane = .timer } },
+                     onMix: { withAnimation(.easeOut(duration: 0.3)) { pane = .mix } })
+                    .padding(.top, 6)
             }
-            .padding(.bottom, 24)
-            .allowsHitTesting(false)
+            .padding(.bottom, 14)
         }
-        .padding(.horizontal, 24)
-        .overlay(alignment: .trailing) { depthMarks }
+        .padding(.horizontal, 20)
+        .overlay(alignment: .trailing) {
+            SonarGauge(band: band, realmName: Garden.realmName(realm), glow: glow, onPick: toBand)
+                .padding(.trailing, 2)
+        }
         .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.35), radius: 10)
     }
 
     @ViewBuilder private var centre: some View {
         if let toast {
-            Text(toast).font(.lull(24, .light)).transition(.opacity)
+            Text(toast).font(.lull(17)).tracking(1).transition(.opacity)
         } else if bridge.state == .loading && bridge.progress < 1 {
             VStack(spacing: 10) {
                 Text("Filling the water").font(.lull(14)).foregroundStyle(.white.opacity(0.6))
                 Capsule().fill(.white.opacity(0.15)).frame(width: 120, height: 2)
                     .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.7)).frame(width: 120 * bridge.progress, height: 2) }
             }
-        } else if !session.playing {
-            Text("Tap the water").font(.lull(17)).foregroundStyle(.white.opacity(0.7))
+        } else if !session.playing && !guide {
+            Text("TAP THE WATER").font(.lull(12)).tracking(2.4).foregroundStyle(.white.opacity(0.6))
         }
     }
 
-    private var depthMarks: some View {
-        VStack(alignment: .trailing, spacing: 22) {
-            ForEach(Garden.bands, id: \.self) { b in
-                Button {
-                    if b != band, let id = Garden.modes(in: b).first {
-                        session.select(Modes.byId(id), autoplay: session.playing)
-                        haptic(.medium)
-                        show(b.feel)
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if b == band { Text(b.feel).font(.lull(12, .medium)) }
-                        Capsule().frame(width: b == band ? 18 : 8, height: 2)
-                    }
-                    .foregroundStyle(.white.opacity(b == band ? 0.9 : 0.35))
-                    .frame(minHeight: 30)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(b.feel) depth")
-            }
+    @ViewBuilder private var paneView: some View {
+        switch pane {
+        case .timer:
+            TimerDial(start: timerMinutes > 0 ? timerMinutes : 30,
+                      running: session.timer != TimerChoice.none, glow: glow,
+                      onSet: { m in
+                          if !session.playing { session.play() }
+                          session.setTimer(.minutes(m))
+                          show("Timer \(m) min")
+                      },
+                      onOff: {
+                          session.setTimer(.none)
+                          show("Plays until you stop it")
+                      },
+                      onClose: { withAnimation(.easeIn(duration: 0.25)) { pane = nil } })
+                .transition(.opacity)
+        case .mix:
+            MixCords(cords: cords, glow: glow,
+                     onMore: { pane = nil; sheet = .mix },
+                     onClose: { withAnimation(.easeIn(duration: 0.25)) { pane = nil } })
+                .transition(.opacity)
+        case nil:
+            EmptyView()
         }
-        .padding(.trailing, 14)
+    }
+
+    private var cords: [CordSpec] {
+        let layers = mode.layers
+        let top = LayerName.allCases.filter { layers[$0] > 0 }.sorted { layers[$0] > layers[$1] }.prefix(4)
+        let trims = store.layerTrims
+        var out = [CordSpec(id: "volume", label: "Volume", value: store.volume, max: 1) { session.setVolume($0) },
+                   CordSpec(id: "ocean", label: "The sea", value: store.ocean, max: 1) { store.ocean = $0 }]
+        for k in top {
+            out.append(CordSpec(id: k.rawValue, label: k.label, value: trims[k] ?? 1, max: 2) { session.setTrim(k, $0) })
+        }
+        return out
     }
 
     private struct Word: Identifiable { let id: String; let text: String; let run: () -> Void }
@@ -308,12 +472,15 @@ struct GardenView: View {
         var w: [Word] = [
             Word(id: "all", text: "All soundscapes") { sheet = .library },
             Word(id: "describe", text: "Describe a mood") { sheet = .describe },
-            Word(id: "timer", text: "Timer") { sheet = .timer },
-            Word(id: "mix", text: "Mix") { sheet = .mix },
+            Word(id: "find", text: "Find the animal") { bridge.inspect("hero") },
             Word(id: "fav", text: fav ? "Unfavorite" : "Favorite") { store.toggleFavorite("m:\(baseId)") },
             Word(id: "sensors", text: "What shapes the sound") { sheet = .sensors },
-            Word(id: "you", text: "You") { sheet = .settings },
         ]
+        if TiltSource.available {
+            w.append(Word(id: "tilt", text: store.tilt ? "Stop tilting the view" : "Tilt to look around") { store.tilt.toggle() })
+        }
+        w.append(Word(id: "guide", text: "Show the gestures") { withAnimation { guide = true } })
+        w.append(Word(id: "you", text: "You") { sheet = .settings })
         if session.playing || session.sessionSpec != nil {
             w.append(Word(id: "end", text: "End session") { session.endSession() })
         }
@@ -322,7 +489,7 @@ struct GardenView: View {
 
     private var wordsMenu: some View {
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea()
+            Color.black.opacity(0.45).ignoresSafeArea()
                 .onTapGesture { withAnimation { words = false } }
             VStack(spacing: 18) {
                 ForEach(Array(wordList.enumerated()), id: \.element.id) { i, w in
@@ -330,15 +497,14 @@ struct GardenView: View {
                         withAnimation { words = false }
                         w.run()
                     } label: {
-                        Text(w.text).font(.lull(i == 0 ? 28 : 22, .light))
+                        Text(w.text).font(.lull(i == 0 ? 26 : 22, .light))
                             .padding(.horizontal, 12).padding(.vertical, 4)
-                            .offset(x: CGFloat((i % 3) - 1) * 26)
+                            .offset(x: CGFloat((i * 37) % 60 - 30))
+                            .shadow(color: glow.opacity(0.5), radius: 12)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white)
                 }
-                Text("Abyssal Garden engine by Maksymilian Dendura (MIT)")
-                    .font(.lull(11)).foregroundStyle(.white.opacity(0.4)).padding(.top, 10)
             }
         }
     }

@@ -124,25 +124,7 @@ struct MixerSheet: View {
         }
     }
 
-    private func label(_ k: LayerName) -> String {
-        switch k {
-        case .pad: return "Pads"
-        case .bass: return "Bass"
-        case .bells: return "Bells"
-        case .pulse: return "Pulse"
-        case .arp: return "Arpeggio"
-        case .noise: return "Noise"
-        case .rain: return "Rain"
-        case .wind: return "Wind"
-        case .waves: return "Waves"
-        case .fire: return "Fire"
-        case .vinyl: return "Vinyl"
-        case .birds: return "Birds"
-        case .stream: return "Stream"
-        case .thunder: return "Thunder"
-        case .crickets: return "Forest night"
-        }
-    }
+    private func label(_ k: LayerName) -> String { k.label }
 }
 
 // MARK: What shapes the sound
@@ -350,6 +332,28 @@ struct FlowRow: Layout {
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
             x += sz.width + spacing
             rowH = max(rowH, sz.height)
+        }
+    }
+}
+
+extension LayerName {
+    var label: String {
+        switch self {
+        case .pad: return "Pads"
+        case .bass: return "Bass"
+        case .bells: return "Bells"
+        case .pulse: return "Pulse"
+        case .arp: return "Arpeggio"
+        case .noise: return "Noise"
+        case .rain: return "Rain"
+        case .wind: return "Wind"
+        case .waves: return "Waves"
+        case .fire: return "Fire"
+        case .vinyl: return "Vinyl"
+        case .birds: return "Birds"
+        case .stream: return "Stream"
+        case .thunder: return "Thunder"
+        case .crickets: return "Forest night"
         }
     }
 }

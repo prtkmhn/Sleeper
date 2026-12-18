@@ -43,15 +43,21 @@ final class Store: ObservableObject {
     @Published var recents: [String] { didSet { d.set(recents, forKey: "recents") } }
     /// True once the water gestures have been shown, so the hint stays away.
     @Published var gardenHints: Bool { didSet { d.set(gardenHints, forKey: "gardenHints") } }
+    /// Tilt the phone to look around the water.
+    @Published var tilt: Bool { didSet { d.set(tilt, forKey: "tilt") } }
+    /// How loud the sea itself is (whale song, clicks, bubbles), 0...1.
+    @Published var ocean: Double { didSet { d.set(ocean, forKey: "ocean") } }
     @Published private(set) var sessions: [SessionLog]
 
     private init() {
         d.register(defaults: [
             "volume": 0.8, "breathGuide": true, "focusWork": 25, "focusBreak": 5,
             "restingHeartRate": 62.0, "lastMode": "focus", "noise": "pink",
-            "tune": 0.3, "alarmHour": 7, "alarmMinute": 0,
+            "tune": 0.3, "alarmHour": 7, "alarmMinute": 0, "tilt": true, "ocean": 0.7,
         ])
         gardenHints = d.bool(forKey: "gardenHints")
+        tilt = d.bool(forKey: "tilt")
+        ocean = d.double(forKey: "ocean")
         onboarded = d.bool(forKey: "onboarded")
         volume = d.double(forKey: "volume")
         useLocation = d.bool(forKey: "useLocation")

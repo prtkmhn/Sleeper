@@ -37,6 +37,9 @@ public final class LullEngine {
 
     private let reverb: FdnReverb
     private let extras: Extras
+    private let ocean: Ocean
+    private let mixLpL: Svf, mixLpR: Svf
+    private var oceanDepth = 0.0
     private var dcLx = 0.0, dcLy = 0.0, dcRx = 0.0, dcRy = 0.0
 
     private var sm: [OnePole] = []          // indexed by LayerName.allCases order
@@ -50,7 +53,7 @@ public final class LullEngine {
     private var breathPhase = 0.0, wavePhaseL = 0.0, wavePhaseR = 0.42, waveRate = 1.0 / 9.0
     private var subCount = 0
     private struct QueuedNote { var at: Int; var midi: Int; var vel: Double; var pan: Double; var kind: Kind; var first: Bool
-        enum Kind { case melody, sparkle, chime } }
+        enum Kind { case melody, sparkle, chime, pluck } }
     private struct MelodyLoop { var period: Double; var next: Int; var degrees: [Int]; var gaps: [Double] }
     private var noteQueue: [QueuedNote] = []
     private var loops: [MelodyLoop] = []
@@ -99,6 +102,8 @@ public final class LullEngine {
         rev.setDamping(7000)
         reverb = rev
         extras = Extras(sr, seed: seed)
+        ocean = Ocean(sr, seed: seed)
+        mixLpL = svf(); mixLpR = svf()
         let ctl = sr / Double(LullEngine.sub)
         smBright = OnePole(ctl, 0.15); smIntensity = OnePole(ctl, 0.2); smGate = OnePole(ctl, 0.35)
         smVolume = OnePole(ctl, 4); smReverb = OnePole(ctl, 0.2); smLevel = OnePole(ctl, 3)
@@ -149,6 +154,20 @@ public final class LullEngine {
             enqueue(QueuedNote(at: sampleClock + Int((Double(i) * 0.22 * sr).rounded()), midi: Music.scaleNote(base, m.scale, step),
                                vel: 0.7, pan: Double(i - 1) * 0.3, kind: .chime, first: i == 0))
         }
+    }
+
+    /// The sea itself: whale song, whistles, clicks, pings, bubbles, the tide, and the depth's muffled light.
+    public func setOcean(_ p: OceanParams) {
+        ocean.set(p)
+        oceanDepth = Swift.max(0, Swift.min(1, p.depth))
+    }
+
+    /// A note plucked by a finger on the water: x -1...1 is left to right, y -1...1 is low to high.
+    public func pluck(x: Double, y: Double) {
+        guard let m = mode else { return }
+        let step = Int(((Swift.max(-1, Swift.min(1, y)) + 1) * 5).rounded())
+        let midi = fitToChord(Music.scaleNote(m.rootMidi + 12, m.scale, step))
+        enqueue(QueuedNote(at: sampleClock, midi: midi, vel: 0.45, pan: Swift.max(-1, Swift.min(1, x)) * 0.8, kind: .pluck, first: false))
     }
 
     // MARK: Scheduling
@@ -332,6 +351,15 @@ public final class LullEngine {
                 }
             } else {
                 playBell(q.midi, ratio: 2, index: 0.9, decay: 3.2, gain: 0.9, pan: q.pan)
+            }
+            return
+        }
+        if q.kind == .pluck {
+            let name: Instrument = bank[.glock] != nil ? .glock : (o.sparkleInstrument ?? o.melody)
+            if let z = bank[name] {
+                playSample(name, z, q.midi, vel: q.vel, attack: 0.002, hold: .infinity, release: 1.8, pan: q.pan, width: width, bus: Self.busChime)
+            } else {
+                playBell(q.midi, ratio: 3.5, index: 0.6, decay: 2.6, gain: q.vel, pan: q.pan)
             }
             return
         }
@@ -625,6 +653,12 @@ public final class LullEngine {
                 L += nl; R += nr
             }
 
+            // The sea, inside the same space as the music
+            if ocean.active {
+                let (sl, sr2) = ocean.tick()
+                L += sl; R += sr2
+            }
+
             // Orbit: the whole mix circles the head
             if extras.hasOrbit {
                 let (ol, or) = extras.spatial(L, R)
@@ -642,6 +676,16 @@ public final class LullEngine {
             if extras.hasTone {
                 let (tl, tr) = extras.tones()
                 L += tl; R += tr
+            }
+
+            // Deeper water muffles the sound; the tide opens it a little as it rises
+            if ocean.active {
+                if updateFilter {
+                    let c = 16000 * pow(0.2, oceanDepth) * (0.8 + 0.4 * ocean.tide)
+                    mixLpL.set(c, 0.6); mixLpR.set(c, 0.6)
+                }
+                mixLpL.tick(L); mixLpR.tick(R)
+                L = mixLpL.lp; R = mixLpR.lp
             }
 
             let yl = L - dcLx + 0.9975 * dcLy

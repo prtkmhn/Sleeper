@@ -34,6 +34,29 @@ describe('engine', () => {
       expect(e.telemetry.level).toBeGreaterThan(0);
     });
   }
+  for (const [id, animals, depth] of [['focus', ['humpback', 'dolphin'], 0.3], ['sleep', ['spermWhale', 'blueWhale'], 1]] as const) {
+    it(`ocean layer in ${id}: sea calls join the mix, no NaN, no clipping`, () => {
+      const on = render(id, 20, (e) => e.setOcean({ amount: 1, depth, animals: [...animals] }));
+      const off = render(id, 20);
+      const l = stats(on.L, SR * 3); const r = stats(on.R, SR * 3);
+      expect(l.nan + r.nan).toBe(0);
+      expect(Math.max(l.peak, r.peak)).toBeLessThanOrEqual(1);
+      let diff = 0;
+      for (let i = SR * 3; i < on.L.length; i++) diff += Math.abs(on.L[i] - off.L[i]);
+      expect(diff / (on.L.length - SR * 3)).toBeGreaterThan(1e-4);
+      const db = 20 * Math.log10((l.rms + r.rms) / 2);
+      expect(db).toBeGreaterThan(-45);
+      expect(db).toBeLessThan(-10);
+    });
+  }
+  it('a finger on the water plucks a note in the soundscape\'s scale', () => {
+    const { e } = render('focus', 1);
+    const before = e.telemetry.notes;
+    e.pluck(0.2, 0.5);
+    const L = new Float32Array(256); const R = new Float32Array(256);
+    e.process(L, R, 256);
+    expect(e.telemetry.notes).toBe(before + 1);
+  });
   it('is deterministic for the same seed', () => {
     const a = render('focus', 2); const b = render('focus', 2);
     expect(a.L).toEqual(b.L);

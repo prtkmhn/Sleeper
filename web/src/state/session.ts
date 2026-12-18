@@ -325,6 +325,7 @@ export function setAlarm(a: { on: boolean; hour: number; minute: number }): void
   settings.set({ alarm: a });
   set({ alarmFiredDay: '' });
 }
+export function setOceanLevel(v: number): void { settings.set({ ocean: Math.max(0, Math.min(1, v)) }); }
 export function setVolume(v: number): void { settings.set({ volume: v }); player.setVolume(v); }
 export function setTrim(layer: string, v: number): void {
   const id = state.modeId;

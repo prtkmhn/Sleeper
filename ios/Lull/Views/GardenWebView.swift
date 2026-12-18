@@ -1,5 +1,6 @@
-// The 3D underwater garden, drawn by the WebGPU engine (adapted from Abyssal Garden, MIT,
-// © 2026 Maksymilian Dendura) inside a transparent web view. Touch is handled natively on top.
+// The 3D underwater world, drawn by Lull's own WebGL2 engine (web/src/world) inside a transparent web view.
+// Touch, tilt and sound are handled natively; this bridge passes them to the page and hears back when it's
+// ready and when you arrive somewhere new.
 import LullCore
 import SwiftUI
 import WebKit
@@ -9,6 +10,8 @@ final class GardenBridge: NSObject, ObservableObject {
     enum State: Equatable { case loading, ready, flat }
     @Published private(set) var state: State = .loading
     @Published private(set) var progress = 0.0
+    /// Set each time the camera arrives in a new part of the sea, for the name card.
+    @Published private(set) var arrival: (realm: String, name: String, at: Date)?
     weak var webView: WKWebView?
     private var lastScene: GardenScene?
 
@@ -18,6 +21,8 @@ final class GardenBridge: NSObject, ObservableObject {
         case "progress": progress = (body["f"] as? Double) ?? progress
         case "ready": state = .ready
         case "flat", "lost": state = .flat
+        case "arrive":
+            if let realm = body["realm"] as? String, let name = body["name"] as? String { arrival = (realm, name, Date()) }
         default: break
         }
     }
@@ -41,6 +46,23 @@ final class GardenBridge: NSObject, ObservableObject {
         guard state == .ready else { return }
         run(String(format: "window.lullGarden && lullGarden.stir(%.3f,%.3f,%.3f)", nx, ny, s))
     }
+
+    enum TouchPhase: String { case tap, move, hold, release }
+
+    func touch(_ nx: Double, _ ny: Double, _ phase: TouchPhase) {
+        guard state == .ready else { return }
+        run(String(format: "window.lullGarden && lullGarden.touch(%.3f,%.3f,", nx, ny) + "'\(phase.rawValue)')")
+    }
+
+    private var lastLook = (0.0, 0.0)
+    func look(_ yaw: Double, _ pitch: Double) {
+        guard state == .ready, abs(yaw - lastLook.0) > 0.004 || abs(pitch - lastLook.1) > 0.004 else { return }
+        lastLook = (yaw, pitch)
+        run(String(format: "window.lullGarden && lullGarden.look(%.3f,%.3f)", yaw, pitch))
+    }
+
+    /// Glide the camera over to one of today's animals.
+    func inspect(_ kind: String) { run("window.lullGarden && lullGarden.inspect('\(kind)')") }
 
     func pause(_ on: Bool) { run(on ? "window.lullGarden && lullGarden.stop()" : "window.lullGarden && lullGarden.start()") }
 

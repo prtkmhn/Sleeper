@@ -13,7 +13,7 @@ import { MODES } from '../core/modes';
 import { Sheet } from './Sheet';
 import { clock, condLabel, tempLabel } from './format';
 
-const LAYER_LABEL: Record<LayerName, string> = {
+export const LAYER_LABEL: Record<LayerName, string> = {
   pad: 'Pads', bass: 'Bass', bells: 'Bells', pulse: 'Pulse', arp: 'Arpeggio', noise: 'Noise',
   rain: 'Rain', wind: 'Wind', waves: 'Waves', fire: 'Fire', vinyl: 'Vinyl',
   birds: 'Birds', stream: 'Stream', thunder: 'Thunder', crickets: 'Forest night',
@@ -243,7 +243,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
       </label>
       <p className="hint">Lull makes every sound live on your device. Nothing is recorded and nothing is sent anywhere, apart from asking Open-Meteo for the weather when you turn that on.</p>
-      <p className="hint">The underwater world is built on <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura (MIT licence). The animals, moods and gestures are Lull's own.</p>
+      <p className="hint">The sea, its animals and its music are drawn and played live by Lull's own code. The first version of the water was inspired by <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura.</p>
       <button className="text-btn" onClick={() => settings.set({ gardenHints: false })}>Show the water gestures again</button>
     </Sheet>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_NAMES, BANDS, animalFor, bandOf, bandStep, dayOfYear, modesInBand, nextInBand, sceneFor } from '../src/core/garden';
+import { ANIMAL_NAMES, BANDS, REALM_NAMES, animalFor, animalsFor, realmOf, zoneName, bandOf, bandStep, dayOfYear, modesInBand, nextInBand, sceneFor } from '../src/core/garden';
 import { MODES } from '../src/core/modes';
 import { smartPick } from '../src/core/smartpick';
 import { readGesture, turnsAround } from '../src/ui/gestures';
@@ -49,6 +49,26 @@ describe('Deep Garden map', () => {
     expect(sl.rain).toBe(0);
     expect(sceneFor('focus', { date: d, daylight: 1, weather: 'rain' }).rain).toBeGreaterThan(0.5);
     for (const v of fo.tint) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+  });
+});
+
+describe('realms', () => {
+  it('puts every soundscape in one of six themed worlds, all of them used', () => {
+    const used = new Set(MODES.map((m) => realmOf(m.id)));
+    expect([...used].sort()).toEqual(['abyss', 'coral', 'drift', 'ember', 'kelp', 'lagoon']);
+    for (const r of used) expect(REALM_NAMES[r].length).toBeGreaterThan(3);
+    expect(zoneName('focus')).toMatch(/· Awake$/);
+    expect(zoneName('sleep')).toMatch(/· Asleep$/);
+  });
+  it('lets two kinds of animal share the water, today\'s first', () => {
+    const d = new Date(2026, 11, 18);
+    const a = animalsFor('focus', d);
+    expect(a[0]).toBe(animalFor('focus', d));
+    expect(a.length).toBe(2);
+    expect(a[0]).not.toBe(a[1]);
+    const sc = sceneFor('focus', { date: d, daylight: 1 });
+    expect(sc.species).toEqual(a);
+    expect(sc.realm).toBe(realmOf('focus'));
   });
 });
 

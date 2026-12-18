@@ -11,13 +11,20 @@ public enum Band: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public struct GardenMode: Codable, Sendable { public var band: Band; public var place: Int; public var animals: [String] }
+public struct GardenMode: Codable, Sendable {
+    public var band: Band; public var place: Int; public var animals: [String]
+    /// The realm (theme world) the soundscape lives in: lagoon, coral, kelp, drift, ember or abyss.
+    public var realm: String?
+}
+
+private struct RealmInfo: Codable { var name: String }
 
 private struct GardenFile: Codable {
     var bands: [String: Double]
     var bandOrder: [Band]
     var animalNames: [String: String]
     var modes: [String: GardenMode]
+    var realms: [String: RealmInfo]?
 }
 
 public struct GardenScene: Codable, Equatable, Sendable {
@@ -31,6 +38,7 @@ public struct GardenScene: Codable, Equatable, Sendable {
     public var tempo: Double
     public var species: [String]
     public var seed: Int
+    public var realm: String
 }
 
 public enum Garden {
@@ -39,7 +47,7 @@ public enum Garden {
               let data = try? Data(contentsOf: url),
               let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
             assertionFailure("garden.json missing or invalid")
-            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:])
+            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil)
         }
         return f
     }()
@@ -51,6 +59,11 @@ public enum Garden {
         file.modes[id] ?? file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
     }
     public static func band(of id: String) -> Band { mode(id).band }
+    public static func realm(of id: String) -> String { mode(id).realm ?? "lagoon" }
+    public static func realmName(_ realm: String) -> String { file.realms?[realm]?.name ?? realm.capitalized }
+
+    /// The name card shown when you arrive somewhere, e.g. "Kelp Cathedral · Steady".
+    public static func zoneName(_ id: String) -> String { "\(realmName(realm(of: id))) · \(band(of: id).feel)" }
 
     /// Soundscapes in a band, in the app's usual order.
     public static func modes(in b: Band) -> [String] { Modes.all.map(\.id).filter { file.modes[$0]?.band == b } }
@@ -63,6 +76,12 @@ public enum Garden {
     public static func animal(for id: String, on d: Date, calendar: Calendar = .current) -> String {
         let a = mode(id).animals
         return a[dayOfYear(d, calendar: calendar) % a.count]
+    }
+
+    /// Today's animal first, then its neighbour in the list, so two kinds share the water.
+    public static func animals(for id: String, on d: Date, calendar: Calendar = .current) -> [String] {
+        let a = mode(id).animals, i = dayOfYear(d, calendar: calendar) % a.count
+        return a.count > 1 ? [a[i], a[(i + 1) % a.count]] : [a[i]]
     }
 
     /// The next soundscape across (+1 / -1) within the same band, wrapping round.
@@ -99,8 +118,8 @@ public enum Garden {
             place: g.place, depth: depth(g.band), night: night, glow: playing ? 0.6 : 0.25,
             tint: waterTint(rgb(m.palette[1])), tintAmt: tintAmount(deepness),
             rain: g.band == .floor ? 0 : min(1, max(wet, rainLayer * 0.8)),
-            tempo: tempo, species: [animal(for: id, on: date, calendar: calendar)],
-            seed: dayOfYear(date, calendar: calendar) * 31 + index)
+            tempo: tempo, species: animals(for: id, on: date, calendar: calendar),
+            seed: dayOfYear(date, calendar: calendar) * 31 + index, realm: realm(of: id))
     }
 
     static func tintAmount(_ deepness: Double) -> Double { 0.1 + 0.12 * deepness }
