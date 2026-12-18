@@ -4,7 +4,7 @@ import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
 import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import {
-  enableLocation, endSession, resetTrims, setAlarm, setNatureLevel, setNoise, setTimer, setTrim, setVolume, startSession,
+  enableLocation, endSession, resetTrims, setAlarm, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
   toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
@@ -119,6 +119,12 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
         <span>Volume</span>
         <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
       </label>
+      {mode.tune && (
+        <label className="slider tune">
+          <span className="tune-ends"><em>{mode.tune.low}</em><em>{mode.tune.high}</em></span>
+          <input type="range" min={0} max={1} step={0.01} value={st.tune[mode.id] ?? 0} onChange={(e) => setTune(+e.target.value)} aria-label={`${mode.tune.low} to ${mode.tune.high}`} />
+        </label>
+      )}
       <div className="divider" />
       {isNature && (
         <>
@@ -237,6 +243,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
       </label>
       <p className="hint">Lull makes every sound live on your device. Nothing is recorded and nothing is sent anywhere, apart from asking Open-Meteo for the weather when you turn that on.</p>
+      <p className="hint">The underwater world is built on <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura (MIT licence). The animals, moods and gestures are Lull's own.</p>
+      <button className="text-btn" onClick={() => settings.set({ gardenHints: false })}>Show the water gestures again</button>
     </Sheet>
   );
 }

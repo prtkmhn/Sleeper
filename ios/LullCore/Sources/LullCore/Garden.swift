@@ -1,0 +1,107 @@
+// Deep Garden: where each soundscape lives in the underwater world, which sea animal swims there today,
+// and the scene the 3D garden draws. Mirrors web/src/core/garden.ts and reads the same garden.json.
+import Foundation
+
+public enum Band: String, Codable, CaseIterable, Sendable {
+    case shallow, mid, deep, floor
+
+    /// How the band feels, shown as the depth marks at the side of the screen.
+    public var feel: String {
+        switch self { case .shallow: "Awake"; case .mid: "Steady"; case .deep: "Calm"; case .floor: "Asleep" }
+    }
+}
+
+public struct GardenMode: Codable, Sendable { public var band: Band; public var place: Int; public var animals: [String] }
+
+private struct GardenFile: Codable {
+    var bands: [String: Double]
+    var bandOrder: [Band]
+    var animalNames: [String: String]
+    var modes: [String: GardenMode]
+}
+
+public struct GardenScene: Codable, Equatable, Sendable {
+    public var place: Int
+    public var depth: Double
+    public var night: Double
+    public var glow: Double
+    public var tint: [Double]
+    public var tintAmt: Double
+    public var rain: Double
+    public var tempo: Double
+    public var species: [String]
+    public var seed: Int
+}
+
+public enum Garden {
+    private static let file: GardenFile = {
+        guard let url = Bundle.module.url(forResource: "garden", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
+            assertionFailure("garden.json missing or invalid")
+            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:])
+        }
+        return f
+    }()
+
+    public static var bands: [Band] { file.bandOrder }
+    public static func depth(_ b: Band) -> Double { file.bands[b.rawValue] ?? -16 }
+    public static func animalName(_ a: String) -> String { file.animalNames[a] ?? a }
+    public static func mode(_ id: String) -> GardenMode {
+        file.modes[id] ?? file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
+    }
+    public static func band(of id: String) -> Band { mode(id).band }
+
+    /// Soundscapes in a band, in the app's usual order.
+    public static func modes(in b: Band) -> [String] { Modes.all.map(\.id).filter { file.modes[$0]?.band == b } }
+
+    public static func dayOfYear(_ d: Date, calendar: Calendar = .current) -> Int {
+        (calendar.ordinality(of: .day, in: .year, for: d) ?? 1) - 1
+    }
+
+    /// Today's animal for a soundscape: its list rotates one step each day.
+    public static func animal(for id: String, on d: Date, calendar: Calendar = .current) -> String {
+        let a = mode(id).animals
+        return a[dayOfYear(d, calendar: calendar) % a.count]
+    }
+
+    /// The next soundscape across (+1 / -1) within the same band, wrapping round.
+    public static func next(inBand id: String, _ dir: Int) -> String {
+        let list = modes(in: band(of: id))
+        guard let i = list.firstIndex(of: id), !list.isEmpty else { return id }
+        return list[(i + dir + list.count) % list.count]
+    }
+
+    /// Rise (-1) or sink (+1) one band; nil at the surface or the floor.
+    public static func step(_ id: String, _ dir: Int) -> String? {
+        guard let i = bands.firstIndex(of: band(of: id)) else { return nil }
+        let j = i + dir
+        guard j >= 0, j < bands.count else { return nil }
+        return modes(in: bands[j]).first
+    }
+
+    public static func rgb(_ hex: String) -> [Double] {
+        let n = Int(hex.dropFirst(hex.hasPrefix("#") ? 1 : 0), radix: 16) ?? 0
+        return [Double((n >> 16) & 255) / 255, Double((n >> 8) & 255) / 255, Double(n & 255) / 255]
+    }
+
+    /// What the 3D garden shows for a soundscape: its depth and place, today's animal, night, rain and the mood colour.
+    public static func scene(for id: String, date: Date, daylight: Double, weather: WeatherCondition?, tempoBpm: Double?, playing: Bool,
+                             calendar: Calendar = .current) -> GardenScene {
+        let g = mode(id), m = Modes.byId(id)
+        let deepness = Double(bands.firstIndex(of: g.band) ?? 0) / Double(max(1, bands.count - 1))
+        let wet: Double = weather == .storm ? 1 : weather == .rain ? 0.75 : weather == .snow ? 0.3 : 0
+        let rainLayer = max(m.layers[.rain], m.layers[.thunder] * 0.8)
+        let night = min(1, max(0, 1 - daylight) * 0.85 + deepness * 0.25)
+        let tempo = tempoBpm.map { min(1.4, max(0.5, $0 / 80)) } ?? 1
+        let index = (Modes.all.firstIndex { $0.id == id } ?? 0) + 1
+        return GardenScene(
+            place: g.place, depth: depth(g.band), night: night, glow: playing ? 0.6 : 0.25,
+            tint: rgb(m.palette[1]), tintAmt: tintAmount(deepness),
+            rain: g.band == .floor ? 0 : min(1, max(wet, rainLayer * 0.8)),
+            tempo: tempo, species: [animal(for: id, on: date, calendar: calendar)],
+            seed: dayOfYear(date, calendar: calendar) * 31 + index)
+    }
+
+    static func tintAmount(_ deepness: Double) -> Double { 0.18 + 0.12 * deepness }
+}

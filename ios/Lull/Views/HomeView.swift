@@ -7,6 +7,10 @@ struct HomeView: View {
     @State private var showPlayer = false
     @State private var showSettings = false
     @State private var openSession: SessionSpec?
+    /// Set when the list is shown over the garden: picking closes the list instead of opening the player.
+    var onPick: (() -> Void)? = nil
+
+    private func open() { if let onPick { onPick() } else { showPlayer = true } }
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -17,13 +21,13 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header
                     hero
-                    PromptField { showPlayer = true }
+                    PromptField { open() }
                     EnergyCard(sunrise: session.sun?.sunrise ?? 6.5)
                     if !store.favorites.isEmpty {
-                        KeyRow(title: "Favorites", keys: store.favorites) { showPlayer = true }
+                        KeyRow(title: "Favorites", keys: store.favorites) { open() }
                     }
                     if !store.recents.isEmpty {
-                        KeyRow(title: "Recent", keys: store.recents) { showPlayer = true }
+                        KeyRow(title: "Recent", keys: store.recents) { open() }
                     }
                     ForEach(SessionGroups.order, id: \.id) { g in
                         let list = Sessions.all.filter { $0.group == g.id }
@@ -48,7 +52,7 @@ struct HomeView: View {
                                     ModeTile(mode: m, active: session.playing && session.soundingMode.id == m.id,
                                              favorite: store.favorites.contains("m:\(m.id)")) {
                                         session.select(m)
-                                        showPlayer = true
+                                        open()
                                     }
                                     .contextMenu {
                                         Button {
@@ -69,7 +73,7 @@ struct HomeView: View {
             .scrollIndicators(.hidden)
 
             if session.playing || session.endsAt != nil {
-                NowPlayingBar { showPlayer = true }
+                NowPlayingBar { open() }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -79,7 +83,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsSheet().presentationDetents([.large]) }
         .sheet(item: $openSession) { sp in
-            SessionSheet(spec: sp) { showPlayer = true }
+            SessionSheet(spec: sp) { open() }
                 .presentationDetents([.medium])
                 .presentationBackground(.ultraThinMaterial)
                 .environment(\.colorScheme, .dark)
@@ -142,7 +146,7 @@ struct HomeView: View {
         let m = Modes.byId(Format.suggestedMode())
         return Button {
             session.select(m)
-            showPlayer = true
+            open()
         } label: {
             ZStack(alignment: .bottomLeading) {
                 Visual(palette: m.colors, playing: true)

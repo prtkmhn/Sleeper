@@ -41,6 +41,8 @@ final class Store: ObservableObject {
     @Published var alarmMinute: Int { didSet { d.set(alarmMinute, forKey: "alarmMinute") } }
     @Published var favorites: [String] { didSet { d.set(favorites, forKey: "favorites") } }
     @Published var recents: [String] { didSet { d.set(recents, forKey: "recents") } }
+    /// True once the water gestures have been shown, so the hint stays away.
+    @Published var gardenHints: Bool { didSet { d.set(gardenHints, forKey: "gardenHints") } }
     @Published private(set) var sessions: [SessionLog]
 
     private init() {
@@ -49,6 +51,7 @@ final class Store: ObservableObject {
             "restingHeartRate": 62.0, "lastMode": "focus", "noise": "pink",
             "tune": 0.3, "alarmHour": 7, "alarmMinute": 0,
         ])
+        gardenHints = d.bool(forKey: "gardenHints")
         onboarded = d.bool(forKey: "onboarded")
         volume = d.double(forKey: "volume")
         useLocation = d.bool(forKey: "useLocation")

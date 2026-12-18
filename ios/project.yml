@@ -22,6 +22,11 @@ targets:
     platform: iOS
     sources:
       - path: Lull
+        excludes:
+          - "GardenWeb/**"
+      - path: Lull/GardenWeb
+        type: folder
+        buildPhase: resources
       - path: Shared
       - path: ../web/public/samples
         type: folder

@@ -31,7 +31,7 @@
 	<key>NSSupportsLiveActivities</key><true/>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Lull uses your rough location for sunrise, sunset and the weather outside, so the sound follows your day. It stays on your iPhone.</string>
 	<key>NSMotionUsageDescription</key><string>Lull uses your step pace so Move mode keeps time with you.</string>
-	<key>NSHealthShareUsageDescription</key><string>Lull reads your heart rate and resting heart rate so the tempo can follow your body. Nothing leaves your iPhone.</string>
+	<key>NSHealthShareUsageDescription</key><string>Lull reads your heart rate, resting heart rate, steps and sleep so it can pick the right sound and the tempo can follow your body. Nothing leaves your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key><string>Lull can save focus and relax sessions as Mindful Minutes.</string>
 </dict>
 </plist>

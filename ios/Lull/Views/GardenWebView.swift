@@ -1,0 +1,93 @@
+// The 3D underwater garden, drawn by the WebGPU engine (adapted from Abyssal Garden, MIT,
+// © 2026 Maksymilian Dendura) inside a transparent web view. Touch is handled natively on top.
+import LullCore
+import SwiftUI
+import WebKit
+
+@MainActor
+final class GardenBridge: NSObject, ObservableObject {
+    enum State: Equatable { case loading, ready, flat }
+    @Published private(set) var state: State = .loading
+    @Published private(set) var progress = 0.0
+    weak var webView: WKWebView?
+    private var lastScene: GardenScene?
+
+    func receive(_ body: Any) {
+        guard let body = body as? [String: Any], let type = body["type"] as? String else { return }
+        switch type {
+        case "progress": progress = (body["f"] as? Double) ?? progress
+        case "ready": state = .ready
+        case "flat", "lost": state = .flat
+        default: break
+        }
+    }
+
+    static func json(_ scene: GardenScene) -> String {
+        (try? String(data: JSONEncoder().encode(scene), encoding: .utf8)) ?? "{}"
+    }
+
+    func setScene(_ scene: GardenScene) {
+        guard scene != lastScene else { return }
+        lastScene = scene
+        run("window.lullGarden && lullGarden.setScene(\(Self.json(scene)))")
+    }
+
+    func setLevel(_ breath: Double, beat: Double) {
+        guard state == .ready else { return }
+        run(String(format: "window.lullGarden && lullGarden.setLevel(%.3f,%.3f)", breath, beat))
+    }
+
+    func stir(_ nx: Double, _ ny: Double, _ s: Double) {
+        guard state == .ready else { return }
+        run(String(format: "window.lullGarden && lullGarden.stir(%.3f,%.3f,%.3f)", nx, ny, s))
+    }
+
+    func pause(_ on: Bool) { run(on ? "window.lullGarden && lullGarden.stop()" : "window.lullGarden && lullGarden.start()") }
+
+    private func run(_ js: String) { webView?.evaluateJavaScript(js, completionHandler: nil) }
+}
+
+/// Holds the handler weakly so the web view does not keep the bridge alive.
+private final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var target: GardenBridge?
+    init(_ t: GardenBridge) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        let body = m.body
+        Task { @MainActor [weak target] in target?.receive(body) }
+    }
+}
+
+struct GardenWebView: UIViewRepresentable {
+    let bridge: GardenBridge
+    let initial: GardenScene
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        let ucc = WKUserContentController()
+        ucc.add(WeakHandler(bridge), name: "garden")
+        ucc.addUserScript(WKUserScript(source: "window.lullScene = \(GardenBridge.json(initial));",
+                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController = ucc
+        config.allowsInlineMediaPlayback = true
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
+        web.scrollView.isScrollEnabled = false
+        web.isUserInteractionEnabled = false
+        bridge.webView = web
+        if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "GardenWeb") {
+            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            Task { @MainActor in bridge.receive(["type": "flat"]) }
+        }
+        return web
+    }
+
+    func updateUIView(_ web: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ web: WKWebView, coordinator: ()) {
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "garden")
+        web.evaluateJavaScript("window.lullGarden && lullGarden.stop()", completionHandler: nil)
+    }
+}

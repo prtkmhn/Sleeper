@@ -180,3 +180,46 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .wcol span { font-size: 12px; color: var(--dim); }
 .insights { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; font-size: 14px; color: var(--dim); }
 .row .primary { flex: 1; }
+
+/* ---------- Deep Garden: the water is the app */
+.garden { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #1b5a73 0%, #082334 45%, #020a12 100%); user-select: none; -webkit-user-select: none; }
+.garden-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 2.4s ease; }
+.garden-gl.on { opacity: 1; }
+.garden-touch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.garden .g-head, .garden .g-foot, .garden .g-centre, .garden .g-depth { position: absolute; pointer-events: none; text-shadow: 0 1px 14px rgba(0, 10, 20, .55); }
+.g-head { top: calc(22px + env(safe-area-inset-top)); left: 24px; right: 84px; }
+.g-eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(225, 245, 255, .62); }
+.g-title { font-size: 34px; font-weight: 250; letter-spacing: -.02em; margin-top: 6px; color: #f3fbff; }
+.g-sub { font-size: 14px; color: rgba(225, 245, 255, .72); margin-top: 6px; line-height: 1.4; }
+.g-depth { right: 14px; top: 50%; transform: translateY(-50%); display: grid; gap: 26px; pointer-events: auto !important; }
+.g-depth::before { content: ""; position: absolute; right: 7px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(rgba(220,245,255,.4), rgba(220,245,255,.08)); }
+.g-mark { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-direction: row-reverse; padding: 4px 0; color: rgba(225, 245, 255, .38); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.g-mark i { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; }
+.g-mark i::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transition: all .6s ease; }
+.g-mark.on { color: #f3fbff; }
+.g-mark.on i::after { width: 9px; height: 9px; box-shadow: 0 0 14px 4px var(--c); background: #fff; }
+.g-mark span { opacity: 0; transform: translateX(6px); transition: all .6s ease; }
+.g-mark.on span, .g-depth:hover .g-mark span { opacity: 1; transform: none; }
+.g-centre { left: 0; right: 0; top: 58%; display: grid; place-items: center; }
+.g-toast { font-size: 15px; letter-spacing: .06em; color: #eefaff; animation: g-fade 2.6s ease both; }
+.g-toast.soft { animation: g-breathe 5s ease-in-out infinite; color: rgba(225, 245, 255, .7); letter-spacing: .2em; text-transform: uppercase; font-size: 12px; }
+.g-load { font-size: 13px; color: rgba(225, 245, 255, .75); letter-spacing: .08em; display: grid; gap: 10px; justify-items: center; }
+.g-load i { display: block; height: 1px; background: rgba(225, 245, 255, .8); max-width: 160px; transition: width .6s ease; }
+.g-foot { left: 24px; right: 24px; bottom: calc(26px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: center; text-align: center; }
+.g-timer { font-size: 22px; font-weight: 250; font-variant-numeric: tabular-nums; color: #f3fbff; }
+.g-lead { font-size: 13px; color: rgba(225, 245, 255, .62); min-height: 1em; }
+.g-hint { font-size: 12.5px; line-height: 1.5; color: rgba(225, 245, 255, .7); max-width: 340px; pointer-events: auto; margin-top: 8px; }
+@keyframes g-fade { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes g-breathe { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+
+/* the menu: words rising through the water */
+.words { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(70% 60% at 50% 50%, rgba(2, 16, 26, .55), rgba(2, 10, 18, .85)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: w-in .5s ease both; }
+.word { font-size: 24px; font-weight: 250; letter-spacing: .01em; color: #eefaff; text-shadow: 0 0 18px rgba(140, 220, 255, .45); padding: 4px 14px; opacity: 0; transform: translate(var(--x), 30px); animation: w-rise .9s cubic-bezier(.2, .8, .2, 1) both, w-sway 6s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms), calc(var(--i) * 70ms + .9s); }
+.word:active { color: #fff; text-shadow: 0 0 24px var(--c); }
+.words-note { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 10.5px; color: rgba(225, 245, 255, .35); }
+@keyframes w-in { from { opacity: 0; } }
+@keyframes w-rise { to { opacity: 1; transform: translate(var(--x), 0); } }
+@keyframes w-sway { 0%, 100% { translate: 0 0; } 50% { translate: 4px -5px; } }
+.home.in-sheet { padding: 0; max-width: none; }
+@media (prefers-reduced-motion: reduce) { .word { animation: none; opacity: 1; transform: none; } .garden-gl { transition: none; } }
+.hint a { color: inherit; }

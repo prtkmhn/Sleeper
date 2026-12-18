@@ -6,3 +6,5 @@ ios/build/
 ios/*.xcodeproj/
 ios/DerivedData/
 .swiftpm/
+ios/Lull/GardenWeb/build/
+ios/dd/

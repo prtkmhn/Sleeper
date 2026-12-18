@@ -10,7 +10,7 @@ struct LullApp: App {
         WindowGroup {
             Group {
                 if store.onboarded {
-                    HomeView()
+                    GardenView()
                 } else {
                     Onboarding()
                 }

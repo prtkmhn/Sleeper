@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "note": "Deep Garden: where each soundscape lives in the underwater world and which sea animal swims there. The animal rotates by day of the year.",
+  "bands": {
+    "shallow": -8,
+    "mid": -16,
+    "deep": -26,
+    "floor": -60
+  },
+  "bandOrder": [
+    "shallow",
+    "mid",
+    "deep",
+    "floor"
+  ],
+  "animalNames": {
+    "blueWhale": "blue whale",
+    "humpback": "humpback whale",
+    "orca": "orcas",
+    "beluga": "belugas",
+    "narwhal": "narwhals",
+    "dolphin": "dolphins",
+    "whaleShark": "whale shark",
+    "manta": "manta rays",
+    "turtle": "sea turtle",
+    "jelly": "moon jellies"
+  },
+  "modes": {
+    "focus": {
+      "band": "shallow",
+      "place": 0,
+      "animals": [
+        "dolphin",
+        "orca"
+      ]
+    },
+    "deeperfocus": {
+      "band": "shallow",
+      "place": 4,
+      "animals": [
+        "orca",
+        "dolphin"
+      ]
+    },
+    "study": {
+      "band": "mid",
+      "place": 2,
+      "animals": [
+        "turtle",
+        "manta"
+      ]
+    },
+    "move": {
+      "band": "shallow",
+      "place": 1,
+      "animals": [
+        "dolphin"
+      ]
+    },
+    "uplift": {
+      "band": "shallow",
+      "place": 5,
+      "animals": [
+        "dolphin",
+        "humpback"
+      ]
+    },
+    "wake": {
+      "band": "shallow",
+      "place": 1,
+      "animals": [
+        "humpback",
+        "dolphin"
+      ]
+    },
+    "binaural": {
+      "band": "mid",
+      "place": 3,
+      "animals": [
+        "manta",
+        "jelly"
+      ]
+    },
+    "odyssey": {
+      "band": "deep",
+      "place": 5,
+      "animals": [
+        "humpback",
+        "manta"
+      ]
+    },
+    "relax": {
+      "band": "mid",
+      "place": 0,
+      "animals": [
+        "manta",
+        "turtle"
+      ]
+    },
+    "rain": {
+      "band": "mid",
+      "place": 2,
+      "animals": [
+        "turtle",
+        "beluga"
+      ]
+    },
+    "nature": {
+      "band": "mid",
+      "place": 4,
+      "animals": [
+        "turtle",
+        "whaleShark"
+      ]
+    },
+    "ocean": {
+      "band": "deep",
+      "place": 1,
+      "animals": [
+        "humpback",
+        "blueWhale"
+      ]
+    },
+    "orbit": {
+      "band": "deep",
+      "place": 3,
+      "animals": [
+        "manta",
+        "jelly"
+      ]
+    },
+    "asmr": {
+      "band": "mid",
+      "place": 4,
+      "animals": [
+        "jelly",
+        "turtle"
+      ]
+    },
+    "solfeggio": {
+      "band": "deep",
+      "place": 2,
+      "animals": [
+        "jelly",
+        "narwhal"
+      ]
+    },
+    "noise": {
+      "band": "deep",
+      "place": 3,
+      "animals": [
+        "whaleShark",
+        "manta"
+      ]
+    },
+    "tinnitus": {
+      "band": "mid",
+      "place": 5,
+      "animals": [
+        "beluga",
+        "whaleShark"
+      ]
+    },
+    "recovery": {
+      "band": "mid",
+      "place": 0,
+      "animals": [
+        "turtle",
+        "beluga"
+      ]
+    },
+    "winddown": {
+      "band": "deep",
+      "place": 4,
+      "animals": [
+        "beluga",
+        "narwhal"
+      ]
+    },
+    "fireside": {
+      "band": "deep",
+      "place": 2,
+      "animals": [
+        "narwhal"
+      ]
+    },
+    "lullaby": {
+      "band": "floor",
+      "place": 0,
+      "animals": [
+        "beluga"
+      ]
+    },
+    "sleep": {
+      "band": "floor",
+      "place": 5,
+      "animals": [
+        "blueWhale",
+        "jelly"
+      ]
+    },
+    "hibernation": {
+      "band": "floor",
+      "place": 3,
+      "animals": [
+        "blueWhale",
+        "jelly"
+      ]
+    }
+  }
+}

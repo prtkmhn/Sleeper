@@ -1,0 +1,77 @@
+import XCTest
+@testable import LullCore
+
+final class GardenTests: XCTestCase {
+    private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
+    private func day(_ m: Int, _ d: Int, _ h: Int = 12) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: d, hour: h))! }
+
+    func testEveryModeHasAGardenHome() {
+        XCTAssertEqual(Modes.all.count, 23)
+        for m in Modes.all {
+            let g = Garden.mode(m.id)
+            XCTAssertTrue((0..<6).contains(g.place), m.id)
+            XCTAssertFalse(g.animals.isEmpty, m.id)
+            for a in g.animals { XCTAssertNotEqual(Garden.animalName(a), a, "\(m.id) \(a) has a name") }
+        }
+    }
+
+    func testAnimalsChangeByDayAndAreVaried() {
+        XCTAssertEqual(Garden.dayOfYear(day(1, 1), calendar: cal), 0)
+        XCTAssertNotEqual(Garden.animal(for: "focus", on: day(12, 18), calendar: cal), Garden.animal(for: "focus", on: day(12, 19), calendar: cal))
+        var all = Set<String>()
+        for m in Modes.all { for d in 1...2 { all.insert(Garden.animal(for: m.id, on: day(1, d), calendar: cal)) } }
+        XCTAssertGreaterThanOrEqual(all.count, 8)
+    }
+
+    func testDepthAndBands() {
+        XCTAssertEqual(Garden.band(of: "focus"), .shallow)
+        XCTAssertEqual(Garden.band(of: "sleep"), .floor)
+        XCTAssertNil(Garden.step("focus", -1))
+        XCTAssertNil(Garden.step("sleep", 1))
+        XCTAssertEqual(Garden.band(of: Garden.step("focus", 1)!), .mid)
+        XCTAssertEqual(Garden.next(inBand: Garden.next(inBand: "relax", 1), -1), "relax")
+        let sleep = Garden.scene(for: "sleep", date: day(12, 18, 22), daylight: 0, weather: nil, tempoBpm: nil, playing: true, calendar: cal)
+        let focus = Garden.scene(for: "focus", date: day(12, 18, 10), daylight: 1, weather: .rain, tempoBpm: 80, playing: true, calendar: cal)
+        XCTAssertLessThan(sleep.depth, focus.depth)
+        XCTAssertGreaterThan(sleep.night, focus.night)
+        XCTAssertEqual(sleep.rain, 0)
+        XCTAssertGreaterThan(focus.rain, 0.5)
+        XCTAssertEqual(focus.tint.count, 3)
+    }
+
+    func testSmartPickMatchesTheWebApp() {
+        let cases: [(PickInputs, String)] = [
+            (PickInputs(hour: 7, daylight: 0.8), "uplift"), (PickInputs(hour: 10, daylight: 1), "focus"),
+            (PickInputs(hour: 14, daylight: 1), "study"), (PickInputs(hour: 18, daylight: 0.3), "relax"),
+            (PickInputs(hour: 21, daylight: 0), "winddown"), (PickInputs(hour: 23.5, daylight: 0), "sleep"),
+            (PickInputs(hour: 10, daylight: 1, cadence: 120), "move"),
+            (PickInputs(hour: 11, daylight: 1, heartRate: 100, restingHeartRate: 60), "recovery"),
+            (PickInputs(hour: 11, daylight: 1, weather: .rain), "rain"),
+            (PickInputs(hour: 19, daylight: 0.2, weather: .storm), "fireside"),
+            (PickInputs(hour: 18, daylight: 0.4, stepsToday: 14000), "recovery"),
+            (PickInputs(hour: 7, daylight: 0.5, sleptMinutes: 300), "wake"),
+            (PickInputs(hour: 2, daylight: 0, sleptMinutes: 120), "hibernation"),
+        ]
+        for (i, want) in cases { XCTAssertEqual(SmartPick.pick(i).mode, want, "hour \(i.hour)") }
+    }
+}
+
+final class GestureTests: XCTestCase {
+    private func line(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ ms: Double) -> [TouchPoint] {
+        (0...8).map { i in TouchPoint(x: x0 + (x1 - x0) * Double(i) / 8, y: y0 + (y1 - y0) * Double(i) / 8, t: ms * Double(i) / 8) }
+    }
+    private func loop(_ n: Int) -> [TouchPoint] {
+        (0...(40 * n)).map { i in TouchPoint(x: 200 + 80 * cos(Double(i) / 40 * 2 * .pi), y: 400 + 80 * sin(Double(i) / 40 * 2 * .pi), t: Double(i) * 20) }
+    }
+
+    func testTapHoldSwipeCircle() {
+        XCTAssertEqual(Gestures.read([TouchPoint(x: 10, y: 10, t: 0), TouchPoint(x: 11, y: 10, t: 120)], cx: 200, cy: 400, r: 50), .tap)
+        XCTAssertEqual(Gestures.read([TouchPoint(x: 10, y: 10, t: 0), TouchPoint(x: 11, y: 10, t: 900)], cx: 200, cy: 400, r: 50), .hold)
+        XCTAssertEqual(Gestures.read(line(200, 200, 200, 500, 250), cx: 200, cy: 400, r: 50), .swipe(.down))
+        XCTAssertEqual(Gestures.read(line(200, 500, 200, 200, 250), cx: 200, cy: 400, r: 50), .swipe(.up))
+        XCTAssertEqual(Gestures.read(line(300, 300, 60, 300, 250), cx: 200, cy: 400, r: 50), .swipe(.left))
+        XCTAssertEqual(Gestures.read(line(60, 300, 300, 300, 2500), cx: 200, cy: 400, r: 50), .stir)
+        XCTAssertEqual(Gestures.turns(loop(1), cx: 200, cy: 400), 1, accuracy: 0.05)
+        XCTAssertEqual(Gestures.read(loop(2), cx: 200, cy: 400, r: 50), .circle(loops: 2))
+    }
+}

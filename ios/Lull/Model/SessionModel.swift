@@ -521,6 +521,16 @@ final class SessionModel: ObservableObject {
 
     // MARK: Words for the UI
 
+    /// The soundscape that fits right now, from the time, light, weather and, when allowed, heart, steps and sleep.
+    func smartPick() async -> Pick {
+        var steps: Double?, slept: Double?
+        if store.useHeart { steps = await heart.stepsToday(); slept = await heart.sleptLastNight() }
+        let h = Self.hourNow()
+        let day = Context.daylight(hour: h, sunrise: sun?.sunrise ?? 6.5, sunset: sun?.sunset ?? 18.5)
+        return SmartPick.pick(PickInputs(hour: h, daylight: day, weather: weather?.condition, cadence: cadence ?? 0, heartRate: heartRate,
+                                         restingHeartRate: store.restingHeartRate, stepsToday: steps, sleptMinutes: slept))
+    }
+
     var leadingLine: String {
         switch params.leading {
         case .time:

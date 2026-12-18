@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Garden engine check</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{width:100%;height:100%;display:block}#s{position:fixed;left:8px;top:8px;color:#9cf;font:12px sans-serif}</style></head>
+<body><canvas id="c"></canvas><div id="s"></div>
+<script type="module">
+// Development check page for the Deep Garden engine (not part of the app build).
+// ?species=orca&place=1&depth=-12&night=0.5&rain=1&t=8 (seconds to run before the "done" mark)
+import createGarden from 'virtual:garden-engine';
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const s = document.getElementById('s');
+const scene = { place: num('place', 0), depth: num('depth', -14), night: num('night', 0), glow: num('glow', 0.4), rain: num('rain', 0),
+  tint: (q.get('tint') || '0.16,0.58,0.9').split(',').map(Number), tintAmt: num('tintAmt', 0), species: (q.get('species') || 'dolphin').split(','), seed: num('seed', 1), tempo: num('tempo', 1) };
+const t0 = performance.now();
+createGarden(document.getElementById('c'), { scene, level: q.has('lv') ? +q.get('lv') : null, progress: (m, f) => (s.textContent = m + ' ' + Math.round(f * 100) + '%'), onLost: (m) => (s.textContent = 'lost ' + m) })
+  .then((g) => { window.garden = g; s.textContent = 'ready ' + ((performance.now() - t0) / 1000).toFixed(1) + 's'; if (q.has('inspect')) g.inspect(q.get('inspect'), num('yaw', 0.001)); g.start(); if (q.has('stir')) setInterval(() => g.stir(0, 0, 1), 500);
+    setTimeout(() => { window.done = true; console.log('DONE animals=' + g.animals.join(',')); }, num('t', 6) * 1000); })
+  .catch((e) => { s.textContent = 'error: ' + e.message; console.error('FAIL ' + e.message); window.done = true; });
+</script></body></html>

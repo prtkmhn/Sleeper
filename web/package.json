@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "fixtures": "GEN_FIXTURES=1 vitest run test/fixtures.gen.test.ts",
-    "render": "tsx scripts/render.ts"
+    "render": "tsx scripts/render.ts",
+    "build:garden": "vite build --config vite.garden.config.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

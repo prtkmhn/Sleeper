@@ -15,6 +15,8 @@ final class HeartSource {
         let read: Set<HKObjectType> = [
             HKQuantityType(.heartRate),
             HKQuantityType(.restingHeartRate),
+            HKQuantityType(.stepCount),
+            HKCategoryType(.sleepAnalysis),
         ]
         let share: Set<HKSampleType> = [HKCategoryType(.mindfulSession)]
         do {
@@ -44,6 +46,37 @@ final class HeartSource {
     func stop() {
         if let q = query { store.stop(q) }
         query = nil
+    }
+
+    /// Steps so far today, for the smart pick.
+    func stepsToday() async -> Double? {
+        guard Self.available else { return nil }
+        let start = Calendar.current.startOfDay(for: Date())
+        return await withCheckedContinuation { c in
+            let q = HKStatisticsQuery(quantityType: HKQuantityType(.stepCount),
+                                      quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: Date()),
+                                      options: .cumulativeSum) { _, stats, _ in
+                c.resume(returning: stats?.sumQuantity()?.doubleValue(for: .count()))
+            }
+            store.execute(q)
+        }
+    }
+
+    /// Minutes asleep since 6 PM yesterday, for the smart pick (nil when nothing was recorded).
+    func sleptLastNight() async -> Double? {
+        guard Self.available else { return nil }
+        let start = Calendar.current.date(byAdding: .hour, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        return await withCheckedContinuation { c in
+            let q = HKSampleQuery(sampleType: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: start, end: Date()),
+                                  limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                let asleep: Set<Int> = [HKCategoryValueSleepAnalysis.asleepCore.rawValue, HKCategoryValueSleepAnalysis.asleepDeep.rawValue,
+                                        HKCategoryValueSleepAnalysis.asleepREM.rawValue, HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue]
+                let mins = (samples as? [HKCategorySample] ?? []).filter { asleep.contains($0.value) }
+                    .reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 }
+                c.resume(returning: mins > 0 ? mins : nil)
+            }
+            store.execute(q)
+        }
     }
 
     func restingHeartRate() async -> Double? {

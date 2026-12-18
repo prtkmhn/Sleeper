@@ -22,6 +22,8 @@ export interface Settings {
   /** 'm:<mode>' or 's:<session>'. */
   favorites: string[];
   recents: string[];
+  /** The Deep Garden gesture hints were seen. */
+  gardenHints: boolean;
 }
 
 export interface Session { mode: string; start: number; minutes: number; session?: string }
@@ -43,6 +45,7 @@ const DEFAULTS: Settings = {
   alarm: { on: false, hour: 7, minute: 0 },
   favorites: [],
   recents: [],
+  gardenHints: false,
 };
 
 function load<T>(key: string, def: T): T {
