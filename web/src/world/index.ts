@@ -153,18 +153,19 @@ vec3 withSky(vec3 c, vec3 d) {
   float a = atan(d.z, d.x);
   vec2 rp = d.xz * 6.0;
   vec2 rip = vec2(vnoise(vec3(rp, uTime * 0.5)), vnoise(vec3(rp + 7.0, uTime * 0.5))) - 0.5;
-  float rim = 0.03 * sin(a * 9.0 + uTime * 0.7) + 0.02 * sin(a * 23.0 - uTime * 1.3) + rip.x * 0.04;
-  float win = smoothstep(0.6, 0.67, up + rim);
+  float rim = 0.012 * sin(a * 9.0 + uTime * 0.7) + 0.008 * sin(a * 23.0 - uTime * 1.3) + rip.x * 0.016;
+  float u2 = up + rim;
+  // Snell's window: the whole sky squeezed into a cone overhead, its rim at the critical angle
+  float win = smoothstep(0.68, 0.715, u2);
   if (win <= 0.0) return c;
-  // refraction: a ray leaving the water at angle w from straight up enters the air at asin(1.333 sin w)
+  // refraction, shaped so the horizon (shore, city, lighthouse) gets a band of its own just inside the rim
   vec2 hz = normalize(d.xz + rip * 0.08);
-  // (squeezed a touch, so the far shore sits inside the window rather than in its blurred rim)
-  float sw = sqrt(max(1.0 - up * up, 0.0)) / 0.70;
-  float sa = clamp(sw, 0.0, 0.9995);
-  vec3 air = vec3(hz.x * sa, sqrt(1.0 - sa * sa), hz.y * sa);
+  float t = clamp((u2 - 0.70) / 0.30, 0.0, 1.0);
+  float el = pow(t, 1.5) * 1.5707;
+  vec3 air = vec3(hz.x * cos(el), sin(el), hz.y * cos(el));
   vec3 sky = skyAbove(air);
   // through a little water and a moving surface: a touch dimmer at the rim, bright ripples of light
-  float edge = smoothstep(0.6, 0.95, up);
+  float edge = smoothstep(0.69, 0.95, up);
   sky *= 0.55 + 0.45 * edge;
   sky += vec3(0.7, 0.85, 1.0) * pow(max(rip.y + 0.3, 0.0), 3.0) * 0.18 * (0.3 + uDawn);
   float near = 1.0 - smoothstep(8.0, 30.0, uSurf);

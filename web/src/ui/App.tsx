@@ -88,7 +88,7 @@ function Onboarding() {
         <p className="lede">Sound that adapts to you.</p>
         <ul className="points">
           <li>Made live, never on a loop, from the time of day, daylight and weather, and your steps and heart rate when you allow them.</li>
-          <li>23 soundscapes and 16 timed sessions: focus, naps, sleep with a wake-up alarm, nature, binaural tones and more.</li>
+          <li>23 soundscapes and 17 timed sessions: focus, naps, sleep with a wake-up alarm, a journey through the history of life, and more.</li>
           <li>Free. Everything runs on your device.</li>
         </ul>
         <button className="primary" onClick={() => settings.set({ onboarded: true })}>Start listening</button>
