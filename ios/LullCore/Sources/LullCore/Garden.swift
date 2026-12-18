@@ -97,11 +97,17 @@ public enum Garden {
         let index = (Modes.all.firstIndex { $0.id == id } ?? 0) + 1
         return GardenScene(
             place: g.place, depth: depth(g.band), night: night, glow: playing ? 0.6 : 0.25,
-            tint: rgb(m.palette[1]), tintAmt: tintAmount(deepness),
+            tint: waterTint(rgb(m.palette[1])), tintAmt: tintAmount(deepness),
             rain: g.band == .floor ? 0 : min(1, max(wet, rainLayer * 0.8)),
             tempo: tempo, species: [animal(for: id, on: date, calendar: calendar)],
             seed: dayOfYear(date, calendar: calendar) * 31 + index)
     }
 
-    static func tintAmount(_ deepness: Double) -> Double { 0.18 + 0.12 * deepness }
+    static func tintAmount(_ deepness: Double) -> Double { 0.1 + 0.12 * deepness }
+
+    /// The mood colour pulled halfway toward open-water blue, so warm palettes tint the sea without turning it grey.
+    public static func waterTint(_ c: [Double]) -> [Double] {
+        let w = [0.16, 0.58, 0.9]
+        return (0..<3).map { c[$0] * 0.55 + w[$0] * 0.45 }
+    }
 }

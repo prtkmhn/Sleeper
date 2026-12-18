@@ -61,7 +61,7 @@ struct GardenWebView: UIViewRepresentable {
     let bridge: GardenBridge
     let initial: GardenScene
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: UIViewRepresentableContext<GardenWebView>) -> WKWebView {
         let config = WKWebViewConfiguration()
         let ucc = WKUserContentController()
         ucc.add(WeakHandler(bridge), name: "garden")
@@ -84,7 +84,7 @@ struct GardenWebView: UIViewRepresentable {
         return web
     }
 
-    func updateUIView(_ web: WKWebView, context: Context) {}
+    func updateUIView(_ web: WKWebView, context: UIViewRepresentableContext<GardenWebView>) {}
 
     static func dismantleUIView(_ web: WKWebView, coordinator: ()) {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "garden")

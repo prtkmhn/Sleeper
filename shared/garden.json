@@ -2,7 +2,7 @@
   "version": 1,
   "note": "Deep Garden: where each soundscape lives in the underwater world and which sea animal swims there. The animal rotates by day of the year.",
   "bands": {
-    "shallow": -8,
+    "shallow": -11,
     "mid": -16,
     "deep": -26,
     "floor": -60

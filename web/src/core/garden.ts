@@ -69,8 +69,14 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
   const tempo = inp.tempoBpm ? Math.min(1.4, Math.max(0.5, inp.tempoBpm / 80)) : 1;
   return {
     place: g.place, depth: BAND_DEPTH[band], night, glow: inp.playing ? 0.6 : 0.25,
-    tint: hexToRgb(m.palette[1]), tintAmt: 0.18 + 0.12 * deepness,
+    tint: waterTint(hexToRgb(m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     tempo, species: [animalFor(id, inp.date)], seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
   };
+}
+
+/** The mood colour pulled halfway toward open-water blue, so warm palettes tint the sea without turning it grey. */
+export function waterTint(c: [number, number, number]): [number, number, number] {
+  const w = [0.16, 0.58, 0.9];
+  return [0, 1, 2].map((i) => c[i] * 0.55 + w[i] * 0.45) as [number, number, number];
 }
