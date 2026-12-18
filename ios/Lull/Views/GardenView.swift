@@ -382,19 +382,29 @@ struct GardenView: View {
         return "\(m)m"
     }
 
+    private var eyebrow: String {
+        if let e = era { return "\(eraIndex + 1) of \(Garden.journey.count) · \(e.when)" }
+        if let why = pickWhy { return "Picked for you · \(why)" }
+        return "\(Garden.realmName(realm)) · \(band.feel)"
+    }
+
+    private var subline: String {
+        if session.onBreak { return "Break · look away from the screen" }
+        let with = animals.joined(separator: " and the ")
+        if era != nil { return "\(session.title) · with the \(with)" }
+        return "\(mode.tagline) · with the \(with) today"
+    }
+
     private var overlay: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(era.map { "\(eraIndex + 1) of \(Garden.journey.count) · \($0.when)" }
-                         ?? pickWhy.map { "Picked for you · \($0)" } ?? "\(Garden.realmName(realm)) · \(band.feel)")
+                    Text(eyebrow)
                         .font(.lull(12, .medium)).textCase(.uppercase).tracking(1.4)
                         .foregroundStyle(.white.opacity(0.6))
                     Text(era != nil ? Garden.realmName(realm) : session.title)
                         .font(.lull(34, .light)).lineLimit(2).minimumScaleFactor(0.6)
-                    Text(session.onBreak ? "Break · look away from the screen"
-                         : era != nil ? "\(session.title) · with the \(animals.joined(separator: " and the "))"
-                         : "\(mode.tagline) · with the \(animals.joined(separator: " and the ")) today")
+                    Text(subline)
                         .font(.lull(14)).foregroundStyle(.white.opacity(0.72))
                 }
                 .allowsHitTesting(false)
