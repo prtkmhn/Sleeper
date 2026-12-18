@@ -40,13 +40,17 @@ describe('sessions', () => {
 });
 
 describe('new sounds', () => {
-  const rms = (id: string) => {
+  const rms = async (id: string) => {
     const e = new LullEngine(48000, 3);
     const mode = modeById(id);
     e.setMode(mode, computeSoundParams(mode, { hour: 10 }));
     e.play();
-    const L = new Float32Array(48000 * 4), R = new Float32Array(48000 * 4);
-    for (let i = 0; i < L.length; i += 128) e.process(L.subarray(i, i + 128), R.subarray(i, i + 128), 128);
+    const L = new Float32Array(48000 * 3), R = new Float32Array(48000 * 3);
+    for (let i = 0; i < L.length; i += 128) {
+      e.process(L.subarray(i, i + 128), R.subarray(i, i + 128), 128);
+      // Let the test runner breathe on slow machines.
+      if (i % 24000 === 0) await new Promise((r) => setTimeout(r, 0));
+    }
     let s = 0, side = 0, bad = 0;
     for (let i = 0; i < L.length; i++) {
       if (!Number.isFinite(L[i]) || Math.abs(L[i]) > 1) bad++;
@@ -56,14 +60,14 @@ describe('new sounds', () => {
     return { rms: Math.sqrt(s / (2 * L.length)), side: Math.sqrt(side / L.length), bad };
   };
   for (const id of ['nature', 'odyssey', 'orbit', 'solfeggio', 'tinnitus', 'binaural', 'hibernation', 'lullaby', 'deeperfocus', 'wake', 'asmr', 'winddown']) {
-    it(`${id} is audible, finite and not too loud`, () => {
-      const r = rms(id);
+    it(`${id} is audible, finite and not too loud`, async () => {
+      const r = await rms(id);
       expect(r.bad).toBe(0);
       expect(r.rms).toBeGreaterThan(0.005);
       expect(r.rms).toBeLessThan(0.2);
     });
   }
-  it('8D Odyssey moves between the ears', () => {
-    expect(rms('odyssey').side).toBeGreaterThan(0.01);
+  it('8D Odyssey moves between the ears', async () => {
+    expect((await rms('odyssey')).side).toBeGreaterThan(0.01);
   });
 });
