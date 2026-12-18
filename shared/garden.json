@@ -59,7 +59,7 @@
     },
     "uplift": {
       "band": "shallow",
-      "place": 5,
+      "place": 1,
       "animals": [
         "dolphin",
         "humpback"
