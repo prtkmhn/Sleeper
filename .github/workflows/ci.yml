@@ -64,6 +64,8 @@ jobs:
           app=$(find dd/Build/Products -maxdepth 2 -name Lull.app | head -n 1)
           test -s "$app/GardenWeb/index.html" && test -s "$app/GardenWeb/build/garden.js"
           echo "Garden page bundled in $app"
+      - name: Build for a real iPhone with the install script (unsigned)
+        run: ios/install.sh --check
       - name: Build the Apple Watch app
         working-directory: ios
         run: |
