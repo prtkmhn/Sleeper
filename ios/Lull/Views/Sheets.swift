@@ -109,6 +109,10 @@ struct MixerSheet: View {
         case .waves: return "Waves"
         case .fire: return "Fire"
         case .vinyl: return "Vinyl"
+        case .birds: return "Birds"
+        case .stream: return "Stream"
+        case .thunder: return "Thunder"
+        case .crickets: return "Forest night"
         }
     }
 }

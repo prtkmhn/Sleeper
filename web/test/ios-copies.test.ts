@@ -14,6 +14,12 @@ describe('iOS copies of shared files', () => {
       readFileSync(join(shared, 'modes.json'), 'utf8'),
     );
   });
+  it('sessions.json matches', () => {
+    expect(readFileSync(join(ios, 'Sources/LullCore/Resources/sessions.json'), 'utf8')).toBe(
+      readFileSync(join(shared, 'sessions.json'), 'utf8'),
+    );
+  });
+
   it('fixtures match', () => {
     const names = readdirSync(join(shared, 'fixtures')).filter((f) => f.endsWith('.json'));
     expect(names.length).toBeGreaterThanOrEqual(4);

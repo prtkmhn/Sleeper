@@ -36,6 +36,7 @@ public final class LullEngine {
     private var bassPhase = 0.0, bassFreq = 55.0, bassTarget = 55.0, bassEnv = 0.0
 
     private let reverb: FdnReverb
+    private let extras: Extras
     private var dcLx = 0.0, dcLy = 0.0, dcRx = 0.0, dcRy = 0.0
 
     private var sm: [OnePole] = []          // indexed by LayerName.allCases order
@@ -97,6 +98,7 @@ public final class LullEngine {
         let rev = FdnReverb(sr)
         rev.setDamping(7000)
         reverb = rev
+        extras = Extras(sr, seed: seed)
         let ctl = sr / Double(LullEngine.sub)
         smBright = OnePole(ctl, 0.15); smIntensity = OnePole(ctl, 0.2); smGate = OnePole(ctl, 0.35)
         smVolume = OnePole(ctl, 4); smReverb = OnePole(ctl, 0.2); smLevel = OnePole(ctl, 3)
@@ -124,6 +126,8 @@ public final class LullEngine {
         chordIndex = 0
         noteQueue.removeAll { $0.kind != .chime }
         initLoops()
+        extras.setTone(m.tone)
+        extras.setOrbit(m.orbit)
         if first { smBright.y = p.brightness; smReverb.y = m.reverb }
     }
     public func setParams(_ p: SoundParams) { params = p }
@@ -615,11 +619,29 @@ public final class LullEngine {
                 }
             }
 
+            // Nature: birds, stream, thunder, crickets
+            if lv.birds > 0.0005 || lv.stream > 0.0005 || lv.thunder > 0.0005 || lv.crickets > 0.0005 {
+                let (nl, nr) = extras.nature(NatureLevels(birds: lv.birds, stream: lv.stream, thunder: lv.thunder, crickets: lv.crickets))
+                L += nl; R += nr
+            }
+
+            // Orbit: the whole mix circles the head
+            if extras.hasOrbit {
+                let (ol, or) = extras.spatial(L, R)
+                L = ol; R = or
+            }
+
             let rm = revMix
             if rm > 0.001 {
                 let (rl, rr) = reverb.tick((L + R) * 0.5)
                 L = L * (1 - rm * 0.35) + rl * rm * 0.9
                 R = R * (1 - rm * 0.35) + rr * rm * 0.9
+            }
+
+            // Steady tones stay dry so the beat is clean
+            if extras.hasTone {
+                let (tl, tr) = extras.tones()
+                L += tl; R += tr
             }
 
             let yl = L - dcLx + 0.9975 * dcLy

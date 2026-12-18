@@ -8,6 +8,7 @@ import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '.
 import { LAYER_NAMES } from '../core/types';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
+import { Extras } from './extras';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
 
 /** Mixer buses for sampled notes. */
@@ -93,6 +94,8 @@ export class LullEngine {
 
   // fx
   private reverb: FdnReverb;
+  private extras: Extras;
+  private ex = new Float64Array(2);
   private rev = new Float64Array(2);
   private dcL = { x: 0, y: 0 };
   private dcR = { x: 0, y: 0 };
@@ -205,6 +208,7 @@ export class LullEngine {
     this.smVolume = new OnePole(ctlRate, 4);
     this.smReverb = new OnePole(ctlRate, 0.2);
     this.smLevel = new OnePole(ctlRate, 3);
+    this.extras = new Extras(sr, seed);
   }
 
   setMode(mode: ModeSpec, params: SoundParams): void {
@@ -218,6 +222,8 @@ export class LullEngine {
     this.chordIndex = 0;
     this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
     this.initLoops();
+    this.extras.setTone(mode.tone ?? null);
+    this.extras.setOrbit(mode.orbit ?? null);
     if (first) {
       this.smBright.y = params.brightness;
       this.smReverb.y = mode.reverb;
@@ -806,12 +812,39 @@ export class LullEngine {
         }
       }
 
+      // Nature: birds, stream, thunder, crickets
+      if (lv.birds > 0.0005 || lv.stream > 0.0005 || lv.thunder > 0.0005 || lv.crickets > 0.0005) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.extras.nature(lv, ex);
+        L += ex[0];
+        R += ex[1];
+      }
+
+      // Orbit: the whole mix circles the head
+      if (this.extras.hasOrbit) {
+        this.extras.spatial(L, R, this.ex);
+        L = this.ex[0];
+        R = this.ex[1];
+      }
+
       // Space
       const rm = this.revMix;
       if (rm > 0.001) {
         this.reverb.tick((L + R) * 0.5, this.rev);
         L = L * (1 - rm * 0.35) + this.rev[0] * rm * 0.9;
         R = R * (1 - rm * 0.35) + this.rev[1] * rm * 0.9;
+      }
+
+      // Steady tones stay dry so the beat is clean
+      if (this.extras.hasTone) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.extras.tones(ex);
+        L += ex[0];
+        R += ex[1];
       }
 
       // DC block, gain, soft limit

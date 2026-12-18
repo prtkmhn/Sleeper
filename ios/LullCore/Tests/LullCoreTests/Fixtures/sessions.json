@@ -1,0 +1,2534 @@
+{
+ "shapes": [
+  {
+   "id": "deepwork",
+   "total": 5400,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": -0.05,
+      "tempo": 0.95
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.005555555555555556,
+      "level": 0.7148148148148148,
+      "bright": -0.0462962962962963,
+      "tempo": 0.9537037037037036
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.016666666666666666,
+      "level": 0.8,
+      "bright": -0.025,
+      "tempo": 0.975
+     }
+    },
+    {
+     "elapsed": 1080,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2700,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 4320,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 5340,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9888888888888889,
+      "level": 0.7888888888888889,
+      "bright": -0.029629629629629627,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 5395,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9990740740740741,
+      "level": 0.75034079218107,
+      "bright": -0.03990912208504801,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 5400,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.75,
+      "bright": -0.04,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 5410,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.75,
+      "bright": -0.04,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "focustimer",
+   "total": 3000,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.01,
+      "level": 0.8500000000000001,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.03,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1500,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2400,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2940,
+     "shape": {
+      "phase": "body",
+      "progress": 0.98,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2995,
+     "shape": {
+      "phase": "body",
+      "progress": 0.9983333333333333,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 3000,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 3010,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "quicktask",
+   "total": 900,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1.08
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.03333333333333333,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1.04
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.1,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 180,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 450,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 720,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 840,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9333333333333333,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 895,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9944444444444445,
+      "level": 0.9019675925925926,
+      "bright": 0.058819444444444445,
+      "tempo": 1.117638888888889
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0.06,
+      "tempo": 1.12
+     }
+    },
+    {
+     "elapsed": 910,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0.06,
+      "tempo": 1.12
+     }
+    }
+   ]
+  },
+  {
+   "id": "read",
+   "total": 1800,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.65,
+      "bright": -0.06,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.016666666666666666,
+      "level": 0.6734375,
+      "bright": -0.050624999999999996,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.05,
+      "level": 0.7765625,
+      "bright": -0.009375,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 360,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1440,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1740,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9666666666666667,
+      "level": 0.75,
+      "bright": -0.04,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1795,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9972222222222222,
+      "level": 0.7005063657407407,
+      "bright": -0.07959490740740742,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1800,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": -0.08,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1810,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": -0.08,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "create",
+   "total": 2700,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.011111111111111112,
+      "level": 0.73125,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.03333333333333333,
+      "level": 0.86875,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 540,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1350,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2160,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2640,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9777777777777777,
+      "level": 0.8500000000000001,
+      "bright": 0.02,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2695,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9981481481481481,
+      "level": 0.8005063657407407,
+      "bright": 0.03979745370370371,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2700,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.8,
+      "bright": 0.04,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2710,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.8,
+      "bright": 0.04,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "chores",
+   "total": 1800,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.016666666666666666,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.05,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 360,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1440,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1740,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9666666666666667,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1795,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9972222222222222,
+      "level": 0.9019675925925926,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1800,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1810,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "powernap",
+   "total": 1200,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.6,
+      "bright": -0.08,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.025,
+      "level": 0.63125,
+      "bright": -0.0675,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.075,
+      "level": 0.76875,
+      "bright": -0.0125,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 240,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 960,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1140,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.95,
+      "level": 0.9481481481481482,
+      "bright": 0.13333333333333333,
+      "tempo": 1.1851851851851851
+     }
+    },
+    {
+     "elapsed": 1195,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9958333333333333,
+      "level": 0.99954561042524,
+      "bright": 0.17959104938271603,
+      "tempo": 1.2494320130315502
+     }
+    },
+    {
+     "elapsed": 1200,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 1,
+      "bright": 0.18,
+      "tempo": 1.25
+     }
+    },
+    {
+     "elapsed": 1210,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 1,
+      "bright": 0.18,
+      "tempo": 1.25
+     }
+    }
+   ]
+  },
+  {
+   "id": "wakeup",
+   "total": 900,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.3,
+      "bright": -0.2,
+      "tempo": 0.8
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.03333333333333333,
+      "level": 0.32400548696844994,
+      "bright": -0.19314128943758574,
+      "tempo": 0.8068587105624143
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.1,
+      "level": 0.48148148148148145,
+      "bright": -0.14814814814814814,
+      "tempo": 0.8518518518518519
+     }
+    },
+    {
+     "elapsed": 180,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.2,
+      "level": 0.8185185185185184,
+      "bright": -0.051851851851851864,
+      "tempo": 0.9481481481481482
+     }
+    },
+    {
+     "elapsed": 450,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 720,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 840,
+     "shape": {
+      "phase": "body",
+      "progress": 0.9333333333333333,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 895,
+     "shape": {
+      "phase": "body",
+      "progress": 0.9944444444444445,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 910,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 1,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "meditate",
+   "total": 600,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.6,
+      "bright": -0.04,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.05,
+      "level": 0.6388888888888888,
+      "bright": -0.029629629629629627,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.15,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 120,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 300,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 480,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 540,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9,
+      "level": 0.6981481481481482,
+      "bright": -0.025925925925925925,
+      "tempo": 0.9740740740740741
+     }
+    },
+    {
+     "elapsed": 595,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9916666666666667,
+      "level": 0.5517832647462277,
+      "bright": -0.09910836762688616,
+      "tempo": 0.9008916323731139
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.55,
+      "bright": -0.1,
+      "tempo": 0.9
+     }
+    },
+    {
+     "elapsed": 610,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.55,
+      "bright": -0.1,
+      "tempo": 0.9
+     }
+    }
+   ]
+  },
+  {
+   "id": "selfcare",
+   "total": 1200,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.65,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.025,
+      "level": 0.6734375,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.075,
+      "level": 0.7765625,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 240,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 960,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1140,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.95,
+      "level": 0.7250000000000001,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1195,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9958333333333333,
+      "level": 0.6507595486111111,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1200,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.65,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1210,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.65,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "anxiety",
+   "total": 900,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.03333333333333333,
+      "level": 0.725,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.1,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 180,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 450,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 720,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.8,
+      "level": 0.71875,
+      "bright": -0.01875,
+      "tempo": 0.971875
+     }
+    },
+    {
+     "elapsed": 840,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9333333333333333,
+      "level": 0.58125,
+      "bright": -0.10124999999999999,
+      "tempo": 0.848125
+     }
+    },
+    {
+     "elapsed": 895,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9944444444444445,
+      "level": 0.5502567997685186,
+      "bright": -0.1198459201388889,
+      "tempo": 0.8202311197916666
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.55,
+      "bright": -0.12,
+      "tempo": 0.82
+     }
+    },
+    {
+     "elapsed": 910,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.55,
+      "bright": -0.12,
+      "tempo": 0.82
+     }
+    }
+   ]
+  },
+  {
+   "id": "babysleep",
+   "total": 2700,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.011111111111111112,
+      "level": 0.825,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.03333333333333333,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 540,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1350,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 2160,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.8,
+      "level": 0.8402,
+      "bright": -0.0022400000000000002,
+      "tempo": 0.9972
+     }
+    },
+    {
+     "elapsed": 2640,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9777777777777777,
+      "level": 0.5098,
+      "bright": -0.07776,
+      "tempo": 0.9028
+     }
+    },
+    {
+     "elapsed": 2695,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9981481481481481,
+      "level": 0.5000725115740741,
+      "bright": -0.07998342592592593,
+      "tempo": 0.9000207175925926
+     }
+    },
+    {
+     "elapsed": 2700,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.5,
+      "bright": -0.08,
+      "tempo": 0.9
+     }
+    },
+    {
+     "elapsed": 2710,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.5,
+      "bright": -0.08,
+      "tempo": 0.9
+     }
+    }
+   ]
+  },
+  {
+   "id": "tinnitus",
+   "total": 1800,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.016666666666666666,
+      "level": 0.8500000000000001,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.05,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 360,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1440,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1740,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9666666666666667,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1795,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9972222222222222,
+      "level": 0.7010127314814814,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1800,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1810,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "gamma40",
+   "total": 1800,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.016666666666666666,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.05,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 360,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 900,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1440,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1740,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9666666666666667,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1795,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9972222222222222,
+      "level": 0.7039351851851852,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1800,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1810,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "brainmassage",
+   "total": 1200,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.025,
+      "level": 0.73125,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.075,
+      "level": 0.86875,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 240,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 960,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1140,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.95,
+      "level": 0.8,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1195,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9958333333333333,
+      "level": 0.7010127314814814,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1200,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1210,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "asmr",
+   "total": 1200,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.7,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.025,
+      "level": 0.7749999999999999,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.075,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 240,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 600,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 960,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.85,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1140,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.95,
+      "level": 0.75,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1195,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9958333333333333,
+      "level": 0.6510127314814815,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1200,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.65,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1210,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.65,
+      "bright": 0,
+      "tempo": 1
+     }
+    }
+   ]
+  }
+ ],
+ "prompts": [
+  {
+   "text": "calm rainy reading",
+   "expected": {
+    "sessionId": "read",
+    "modeId": "study",
+    "minutes": null,
+    "layers": {
+     "rain": 0.35
+    },
+    "label": "Calm rainy reading"
+   }
+  },
+  {
+   "text": "deep work for 2 hours",
+   "expected": {
+    "sessionId": "deepwork",
+    "modeId": "focus",
+    "minutes": 120,
+    "layers": {},
+    "label": "Deep work for 2 hours"
+   }
+  },
+  {
+   "text": "power nap 25 min",
+   "expected": {
+    "sessionId": "powernap",
+    "modeId": "relax",
+    "minutes": 25,
+    "layers": {},
+    "label": "Power nap 25 min"
+   }
+  },
+  {
+   "text": "help me sleep",
+   "expected": {
+    "sessionId": null,
+    "modeId": "sleep",
+    "minutes": null,
+    "layers": {},
+    "label": "Help me sleep"
+   }
+  },
+  {
+   "text": "stormy night by the fire",
+   "expected": {
+    "sessionId": null,
+    "modeId": "sleep",
+    "minutes": null,
+    "layers": {
+     "rain": 0.35,
+     "thunder": 0.35,
+     "crickets": 0.35,
+     "fire": 0.35
+    },
+    "label": "Stormy night by the fire"
+   }
+  },
+  {
+   "text": "quick task, emails",
+   "expected": {
+    "sessionId": "quicktask",
+    "modeId": "focus",
+    "minutes": null,
+    "layers": {},
+    "label": "Quick task, emails"
+   }
+  },
+  {
+   "text": "I feel anxious",
+   "expected": {
+    "sessionId": "anxiety",
+    "modeId": "relax",
+    "minutes": null,
+    "layers": {},
+    "label": "I feel anxious"
+   }
+  },
+  {
+   "text": "baby bedtime lullaby",
+   "expected": {
+    "sessionId": "babysleep",
+    "modeId": "lullaby",
+    "minutes": null,
+    "layers": {},
+    "label": "Baby bedtime lullaby"
+   }
+  },
+  {
+   "text": "morning run",
+   "expected": {
+    "sessionId": null,
+    "modeId": "move",
+    "minutes": null,
+    "layers": {
+     "birds": 0.35
+    },
+    "label": "Morning run"
+   }
+  },
+  {
+   "text": "birds and a stream in the forest",
+   "expected": {
+    "sessionId": null,
+    "modeId": "relax",
+    "minutes": null,
+    "layers": {
+     "birds": 0.35,
+     "stream": 0.35,
+     "crickets": 0.35
+    },
+    "label": "Birds and a stream in the forest"
+   }
+  },
+  {
+   "text": "40hz gamma focus",
+   "expected": {
+    "sessionId": "gamma40",
+    "modeId": "binaural",
+    "minutes": null,
+    "layers": {},
+    "label": "40hz gamma focus"
+   }
+  },
+  {
+   "text": "ASMR crackle 30 mins",
+   "expected": {
+    "sessionId": "asmr",
+    "modeId": "asmr",
+    "minutes": 30,
+    "layers": {},
+    "label": "ASMR crackle 30 mins"
+   }
+  },
+  {
+   "text": "something happy and bright",
+   "expected": {
+    "sessionId": null,
+    "modeId": "uplift",
+    "minutes": null,
+    "layers": {},
+    "label": "Something happy and bright"
+   }
+  },
+  {
+   "text": "ocean waves to unwind 1.5h",
+   "expected": {
+    "sessionId": null,
+    "modeId": "ocean",
+    "minutes": 90,
+    "layers": {
+     "waves": 0.35
+    },
+    "label": "Ocean waves to unwind 1.5h"
+   }
+  },
+  {
+   "text": "tinnitus",
+   "expected": {
+    "sessionId": "tinnitus",
+    "modeId": "tinnitus",
+    "minutes": null,
+    "layers": {},
+    "label": "Tinnitus"
+   }
+  },
+  {
+   "text": "",
+   "expected": {
+    "sessionId": null,
+    "modeId": "relax",
+    "minutes": null,
+    "layers": {},
+    "label": "Your session"
+   }
+  },
+  {
+   "text": "cook dinner",
+   "expected": {
+    "sessionId": "chores",
+    "modeId": "move",
+    "minutes": null,
+    "layers": {},
+    "label": "Cook dinner"
+   }
+  },
+  {
+   "text": "lofi vinyl study",
+   "expected": {
+    "sessionId": "deepwork",
+    "modeId": "focus",
+    "minutes": null,
+    "layers": {
+     "vinyl": 0.35
+    },
+    "label": "Lofi vinyl study"
+   }
+  },
+  {
+   "text": "sunset wind down",
+   "expected": {
+    "sessionId": null,
+    "modeId": "winddown",
+    "minutes": null,
+    "layers": {
+     "wind": 0.35
+    },
+    "label": "Sunset wind down"
+   }
+  },
+  {
+   "text": "hibernate long",
+   "expected": {
+    "sessionId": null,
+    "modeId": "hibernation",
+    "minutes": null,
+    "layers": {},
+    "label": "Hibernate long"
+   }
+  },
+  {
+   "text": "meditate 10m",
+   "expected": {
+    "sessionId": "meditate",
+    "modeId": "relax",
+    "minutes": 10,
+    "layers": {},
+    "label": "Meditate 10m"
+   }
+  },
+  {
+   "text": "spatial orbit",
+   "expected": {
+    "sessionId": "brainmassage",
+    "modeId": "orbit",
+    "minutes": null,
+    "layers": {},
+    "label": "Spatial orbit"
+   }
+  }
+ ],
+ "energy": [
+  {
+   "sunrise": 5.5,
+   "values": [
+    {
+     "hour": 0,
+     "energy": 0.08301515190165015
+    },
+    {
+     "hour": 0.5,
+     "energy": 0.046791597077681324
+    },
+    {
+     "hour": 1,
+     "energy": 0.01626933041053591
+    },
+    {
+     "hour": 1.5,
+     "energy": 0
+    },
+    {
+     "hour": 2,
+     "energy": 0
+    },
+    {
+     "hour": 2.5,
+     "energy": 0
+    },
+    {
+     "hour": 3,
+     "energy": 0.08003650482985365
+    },
+    {
+     "hour": 3.5,
+     "energy": 0.08371689390597058
+    },
+    {
+     "hour": 4,
+     "energy": 0.09469154202069661
+    },
+    {
+     "hour": 4.5,
+     "energy": 0.1130311911874555
+    },
+    {
+     "hour": 5,
+     "energy": 0.13895133446771654
+    },
+    {
+     "hour": 5.5,
+     "energy": 0.17294276778443515
+    },
+    {
+     "hour": 6,
+     "energy": 0.21581027763863
+    },
+    {
+     "hour": 6.5,
+     "energy": 0.26845922690409507
+    },
+    {
+     "hour": 7,
+     "energy": 0.331303167677329
+    },
+    {
+     "hour": 7.5,
+     "energy": 0.4033695736507148
+    },
+    {
+     "hour": 8,
+     "energy": 0.4815098262679611
+    },
+    {
+     "hour": 8.5,
+     "energy": 0.5603346387697359
+    },
+    {
+     "hour": 9,
+     "energy": 0.6332911146761602
+    },
+    {
+     "hour": 9.5,
+     "energy": 0.6946058457006503
+    },
+    {
+     "hour": 10,
+     "energy": 0.7410189932078824
+    },
+    {
+     "hour": 10.5,
+     "energy": 0.7720066181764655
+    },
+    {
+     "hour": 11,
+     "energy": 0.7881226015214376
+    },
+    {
+     "hour": 11.5,
+     "energy": 0.7891372396293426
+    },
+    {
+     "hour": 12,
+     "energy": 0.7751437726454236
+    },
+    {
+     "hour": 12.5,
+     "energy": 0.7515050853635442
+    },
+    {
+     "hour": 13,
+     "energy": 0.7322296099560657
+    },
+    {
+     "hour": 13.5,
+     "energy": 0.7341805743620174
+    },
+    {
+     "hour": 14,
+     "energy": 0.7640746657153614
+    },
+    {
+     "hour": 14.5,
+     "energy": 0.8116250917152967
+    },
+    {
+     "hour": 15,
+     "energy": 0.8572361417447569
+    },
+    {
+     "hour": 15.5,
+     "energy": 0.8858913462576251
+    },
+    {
+     "hour": 16,
+     "energy": 0.8936335319171725
+    },
+    {
+     "hour": 16.5,
+     "energy": 0.8841578892428628
+    },
+    {
+     "hour": 17,
+     "energy": 0.8627197622947044
+    },
+    {
+     "hour": 17.5,
+     "energy": 0.8329937696219915
+    },
+    {
+     "hour": 18,
+     "energy": 0.796947794938424
+    },
+    {
+     "hour": 18.5,
+     "energy": 0.7505183498061829
+    },
+    {
+     "hour": 19,
+     "energy": 0.6912494068317678
+    },
+    {
+     "hour": 19.5,
+     "energy": 0.622758236650484
+    },
+    {
+     "hour": 20,
+     "energy": 0.5487039948182497
+    },
+    {
+     "hour": 20.5,
+     "energy": 0.472789750482684
+    },
+    {
+     "hour": 21,
+     "energy": 0.3987499999879812
+    },
+    {
+     "hour": 21.5,
+     "energy": 0.33033524926714075
+    },
+    {
+     "hour": 22,
+     "energy": 0.271296001056932
+    },
+    {
+     "hour": 22.5,
+     "energy": 0.21927295840666278
+    },
+    {
+     "hour": 23,
+     "energy": 0.16999999999999998
+    },
+    {
+     "hour": 23.5,
+     "energy": 0.12432019981633768
+    }
+   ]
+  },
+  {
+   "sunrise": 6.5,
+   "values": [
+    {
+     "hour": 0,
+     "energy": 0.16999999999999998
+    },
+    {
+     "hour": 0.5,
+     "energy": 0.12432019981633768
+    },
+    {
+     "hour": 1,
+     "energy": 0.08301515190165015
+    },
+    {
+     "hour": 1.5,
+     "energy": 0.046791597077681324
+    },
+    {
+     "hour": 2,
+     "energy": 0.01626933041053591
+    },
+    {
+     "hour": 2.5,
+     "energy": 0
+    },
+    {
+     "hour": 3,
+     "energy": 0
+    },
+    {
+     "hour": 3.5,
+     "energy": 0
+    },
+    {
+     "hour": 4,
+     "energy": 0.08003650482985365
+    },
+    {
+     "hour": 4.5,
+     "energy": 0.08371689390597058
+    },
+    {
+     "hour": 5,
+     "energy": 0.09469154202069661
+    },
+    {
+     "hour": 5.5,
+     "energy": 0.1130311911874555
+    },
+    {
+     "hour": 6,
+     "energy": 0.13895133446771654
+    },
+    {
+     "hour": 6.5,
+     "energy": 0.17294276778443515
+    },
+    {
+     "hour": 7,
+     "energy": 0.21581027763863
+    },
+    {
+     "hour": 7.5,
+     "energy": 0.26845922690409507
+    },
+    {
+     "hour": 8,
+     "energy": 0.331303167677329
+    },
+    {
+     "hour": 8.5,
+     "energy": 0.4033695736507148
+    },
+    {
+     "hour": 9,
+     "energy": 0.4815098262679611
+    },
+    {
+     "hour": 9.5,
+     "energy": 0.5603346387697359
+    },
+    {
+     "hour": 10,
+     "energy": 0.6332911146761602
+    },
+    {
+     "hour": 10.5,
+     "energy": 0.6946058457006503
+    },
+    {
+     "hour": 11,
+     "energy": 0.7410189932078824
+    },
+    {
+     "hour": 11.5,
+     "energy": 0.7720066181764655
+    },
+    {
+     "hour": 12,
+     "energy": 0.7881226015214376
+    },
+    {
+     "hour": 12.5,
+     "energy": 0.7891372396293426
+    },
+    {
+     "hour": 13,
+     "energy": 0.7751437726454236
+    },
+    {
+     "hour": 13.5,
+     "energy": 0.7515050853635442
+    },
+    {
+     "hour": 14,
+     "energy": 0.7322296099560657
+    },
+    {
+     "hour": 14.5,
+     "energy": 0.7341805743620174
+    },
+    {
+     "hour": 15,
+     "energy": 0.7640746657153614
+    },
+    {
+     "hour": 15.5,
+     "energy": 0.8116250917152967
+    },
+    {
+     "hour": 16,
+     "energy": 0.8572361417447569
+    },
+    {
+     "hour": 16.5,
+     "energy": 0.8858913462576251
+    },
+    {
+     "hour": 17,
+     "energy": 0.8936335319171725
+    },
+    {
+     "hour": 17.5,
+     "energy": 0.8841578892428628
+    },
+    {
+     "hour": 18,
+     "energy": 0.8627197622947044
+    },
+    {
+     "hour": 18.5,
+     "energy": 0.8329937696219915
+    },
+    {
+     "hour": 19,
+     "energy": 0.796947794938424
+    },
+    {
+     "hour": 19.5,
+     "energy": 0.7505183498061829
+    },
+    {
+     "hour": 20,
+     "energy": 0.6912494068317678
+    },
+    {
+     "hour": 20.5,
+     "energy": 0.622758236650484
+    },
+    {
+     "hour": 21,
+     "energy": 0.5487039948182497
+    },
+    {
+     "hour": 21.5,
+     "energy": 0.472789750482684
+    },
+    {
+     "hour": 22,
+     "energy": 0.3987499999879812
+    },
+    {
+     "hour": 22.5,
+     "energy": 0.33033524926714075
+    },
+    {
+     "hour": 23,
+     "energy": 0.271296001056932
+    },
+    {
+     "hour": 23.5,
+     "energy": 0.21927295840666278
+    }
+   ]
+  },
+  {
+   "sunrise": 7.25,
+   "values": [
+    {
+     "hour": 0,
+     "energy": 0.2449954245726716
+    },
+    {
+     "hour": 0.5,
+     "energy": 0.19423875010801972
+    },
+    {
+     "hour": 1,
+     "energy": 0.14666050213176723
+    },
+    {
+     "hour": 1.5,
+     "energy": 0.10307475765797103
+    },
+    {
+     "hour": 2,
+     "energy": 0.06422728085882945
+    },
+    {
+     "hour": 2.5,
+     "energy": 0.030782762832931243
+    },
+    {
+     "hour": 3,
+     "energy": 0.0033134485562709703
+    },
+    {
+     "hour": 3.5,
+     "energy": 0
+    },
+    {
+     "hour": 4,
+     "energy": 0
+    },
+    {
+     "hour": 4.5,
+     "energy": 0
+    },
+    {
+     "hour": 5,
+     "energy": 0.0809672859397657
+    },
+    {
+     "hour": 5.5,
+     "energy": 0.08828979770435941
+    },
+    {
+     "hour": 6,
+     "energy": 0.10293231487488498
+    },
+    {
+     "hour": 6.5,
+     "energy": 0.12502073313269915
+    },
+    {
+     "hour": 7,
+     "energy": 0.15489435520254416
+    },
+    {
+     "hour": 7.5,
+     "energy": 0.19320782424383273
+    },
+    {
+     "hour": 8,
+     "energy": 0.240865071411623
+    },
+    {
+     "hour": 8.5,
+     "energy": 0.298623905641788
+    },
+    {
+     "hour": 9,
+     "energy": 0.3663235205098364
+    },
+    {
+     "hour": 9.5,
+     "energy": 0.44197156185360986
+    },
+    {
+     "hour": 10,
+     "energy": 0.5212393883643655
+    },
+    {
+     "hour": 10.5,
+     "energy": 0.5979503223479897
+    },
+    {
+     "hour": 11,
+     "energy": 0.6656789666911114
+    },
+    {
+     "hour": 11.5,
+     "energy": 0.7197602061501758
+    },
+    {
+     "hour": 12,
+     "energy": 0.7584034849163895
+    },
+    {
+     "hour": 12.5,
+     "energy": 0.7819104743757768
+    },
+    {
+     "hour": 13,
+     "energy": 0.7905642776418333
+    },
+    {
+     "hour": 13.5,
+     "energy": 0.7838741279790349
+    },
+    {
+     "hour": 14,
+     "energy": 0.7638456001278815
+    },
+    {
+     "hour": 14.5,
+     "energy": 0.7401917308431729
+    },
+    {
+     "hour": 15,
+     "energy": 0.7297464222294935
+    },
+    {
+     "hour": 15.5,
+     "energy": 0.745901574155754
+    },
+    {
+     "hour": 16,
+     "energy": 0.7868212822091893
+    },
+    {
+     "hour": 16.5,
+     "energy": 0.8358531934344878
+    },
+    {
+     "hour": 17,
+     "energy": 0.8741844628396922
+    },
+    {
+     "hour": 17.5,
+     "energy": 0.8922463074502391
+    },
+    {
+     "hour": 18,
+     "energy": 0.8906998599805435
+    },
+    {
+     "hour": 18.5,
+     "energy": 0.8746564049215728
+    },
+    {
+     "hour": 19,
+     "energy": 0.8487392296865933
+    },
+    {
+     "hour": 19.5,
+     "energy": 0.8156812033996019
+    },
+    {
+     "hour": 20,
+     "energy": 0.775563340637413
+    },
+    {
+     "hour": 20.5,
+     "energy": 0.722263476600612
+    },
+    {
+     "hour": 21,
+     "energy": 0.6579290333397831
+    },
+    {
+     "hour": 21.5,
+     "energy": 0.5861959662194539
+    },
+    {
+     "hour": 22,
+     "energy": 0.5107465279535964
+    },
+    {
+     "hour": 22.5,
+     "energy": 0.43530134547018373
+    },
+    {
+     "hour": 23,
+     "energy": 0.3636049044709503
+    },
+    {
+     "hour": 23.5,
+     "energy": 0.2994097210031546
+    }
+   ]
+  }
+ ]
+}

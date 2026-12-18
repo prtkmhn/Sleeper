@@ -7,9 +7,12 @@ private func fixture<T: Decodable>(_ name: String, as: T.Type) throws -> T {
 }
 
 final class ModesTests: XCTestCase {
-    func testElevenModes() {
-        XCTAssertEqual(Modes.all.count, 11)
-        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 11)
+    func testAllModes() {
+        XCTAssertEqual(Modes.all.count, 23)
+        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 23)
+        XCTAssertNotNil(Modes.byId("binaural").tone)
+        XCTAssertNotNil(Modes.byId("odyssey").orbit)
+        XCTAssertNotNil(Modes.byId("deeperfocus").tune)
         XCTAssertEqual(Modes.byId("nope").id, Modes.all[0].id)
         for m in Modes.all {
             XCTAssertEqual(m.palette.count, 3)
@@ -235,6 +238,108 @@ final class EngineTests: XCTestCase {
                 L.withUnsafeMutableBufferPointer { l in R.withUnsafeMutableBufferPointer { r in e.render(left: l.baseAddress!, right: r.baseAddress!, frames: 512) } }
             }
             XCTAssertLessThan(Date().timeIntervalSince(t0), 1.5, id)
+        }
+    }
+}
+
+
+final class SessionsTests: XCTestCase {
+    struct Case: Decodable { let elapsed: Double; let shape: SessionShape }
+    struct Shapes: Decodable { let id: String; let total: Double; let cases: [Case] }
+    struct Expected: Decodable { let sessionId: String?; let modeId: String; let minutes: Int?; let layers: [String: Double]; let label: String }
+    struct Prompt: Decodable { let text: String; let expected: Expected }
+    struct EnergyPoint: Decodable { let hour: Double; let energy: Double }
+    struct Energy: Decodable { let sunrise: Double; let values: [EnergyPoint] }
+    struct F: Decodable { let shapes: [Shapes]; let prompts: [Prompt]; let energy: [Energy] }
+
+    func testSixteenSessionsPointAtRealModes() {
+        XCTAssertEqual(Sessions.all.count, 16)
+        for s in Sessions.all {
+            XCTAssertEqual(Modes.byId(s.mode).id, s.mode, s.id)
+            if let o = s.outroMode { XCTAssertEqual(Modes.byId(o).id, o, s.id) }
+            XCTAssertLessThanOrEqual(s.minMinutes, s.defaultMinutes)
+            XCTAssertLessThanOrEqual(s.defaultMinutes, s.maxMinutes)
+        }
+    }
+
+    func testMatchesWebFixtures() throws {
+        let f = try fixture("sessions", as: F.self)
+        for sh in f.shapes {
+            let spec = try XCTUnwrap(Sessions.byId(sh.id))
+            for c in sh.cases {
+                let got = Sessions.shape(spec, elapsed: c.elapsed, total: sh.total)
+                let tag = "\(sh.id) @\(c.elapsed)"
+                XCTAssertEqual(got.phase, c.shape.phase, tag)
+                XCTAssertEqual(got.level, c.shape.level, accuracy: 1e-9, tag)
+                XCTAssertEqual(got.bright, c.shape.bright, accuracy: 1e-9, tag)
+                XCTAssertEqual(got.tempo, c.shape.tempo, accuracy: 1e-9, tag)
+                XCTAssertEqual(got.progress, c.shape.progress, accuracy: 1e-9, tag)
+            }
+        }
+        for p in f.prompts {
+            let got = Sessions.parsePrompt(p.text)
+            XCTAssertEqual(got.sessionId, p.expected.sessionId, p.text)
+            XCTAssertEqual(got.modeId, p.expected.modeId, p.text)
+            XCTAssertEqual(got.minutes, p.expected.minutes, p.text)
+            XCTAssertEqual(got.label, p.expected.label, p.text)
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: got.layers.map { ($0.key.rawValue, $0.value) }), p.expected.layers, p.text)
+        }
+        for e in f.energy {
+            for v in e.values {
+                XCTAssertEqual(Sessions.energy(hour: v.hour, sunrise: e.sunrise), v.energy, accuracy: 1e-9, "\(e.sunrise) \(v.hour)")
+            }
+        }
+    }
+
+    func testTuneAndLayerAdds() {
+        let mode = Modes.byId("deeperfocus")
+        let p = Context.soundParams(mode, ContextInputs(hour: 10))
+        let techno = Sessions.applyTune(p, mode, 1)
+        XCTAssertGreaterThan(techno.tempo, p.tempo * 1.5)
+        XCTAssertGreaterThan(techno.layers.pulse, p.layers.pulse)
+        let plain = Sessions.applyTune(p, Modes.byId("focus"), 1)
+        XCTAssertEqual(plain, p)
+        let added = Sessions.applyLayerAdds(p, [.birds: 0.35])
+        XCTAssertEqual(added.layers.birds, 0.35, accuracy: 1e-12)
+    }
+}
+
+final class ExtrasTests: XCTestCase {
+    struct G: Decodable {
+        let mode: String; let seed: UInt32; let sampleRate: Double; let seconds: Double; let hour: Double
+        let extra: [String: Double]; let notes: Int; let windowRms: [Double]; let sideRms: [Double]
+    }
+
+    /// Nature, orbit and tones sound the same as on the web.
+    func testMatchesWebGolden() throws {
+        for g in try fixture("engine-extras", as: [G].self) {
+            let mode = Modes.byId(g.mode)
+            let e = LullEngine(sampleRate: g.sampleRate, seed: g.seed)
+            var p = Context.soundParams(mode, ContextInputs(hour: g.hour))
+            for (k, v) in g.extra { if let name = LayerName(rawValue: k) { p.layers[name] = v } }
+            e.setMode(mode, p)
+            e.play()
+            let n = Int(g.sampleRate * g.seconds)
+            var L = [Float](repeating: 0, count: n), R = [Float](repeating: 0, count: n)
+            L.withUnsafeMutableBufferPointer { lp in
+                R.withUnsafeMutableBufferPointer { rp in
+                    var i = 0
+                    while i < n { let k = min(128, n - i); e.render(left: lp.baseAddress! + i, right: rp.baseAddress! + i, frames: k); i += k }
+                }
+            }
+            XCTAssertEqual(e.telemetry.notes, g.notes, "\(g.mode) notes")
+            let w = Int(g.sampleRate / 2)
+            for k in 0..<g.windowRms.count {
+                var acc = 0.0, side = 0.0
+                for i in (k * w)..<((k + 1) * w) {
+                    acc += Double(L[i] * L[i] + R[i] * R[i])
+                    let d = Double(L[i] - R[i]); side += d * d
+                }
+                let rms = (acc / Double(2 * w)).squareRoot()
+                let srms = (side / Double(w)).squareRoot()
+                XCTAssertEqual(rms, g.windowRms[k], accuracy: max(1e-6, g.windowRms[k] * 0.05), "\(g.mode) window \(k)")
+                XCTAssertEqual(srms, g.sideRms[k], accuracy: max(1e-5, g.sideRms[k] * 0.08), "\(g.mode) side \(k)")
+            }
         }
     }
 }

@@ -2,11 +2,25 @@
 
 export type LayerName =
   | 'pad' | 'bass' | 'bells' | 'pulse' | 'arp' | 'noise'
-  | 'rain' | 'wind' | 'waves' | 'fire' | 'vinyl';
+  | 'rain' | 'wind' | 'waves' | 'fire' | 'vinyl'
+  | 'birds' | 'stream' | 'thunder' | 'crickets';
 
 export const LAYER_NAMES: LayerName[] = [
   'pad', 'bass', 'bells', 'pulse', 'arp', 'noise', 'rain', 'wind', 'waves', 'fire', 'vinyl',
+  'birds', 'stream', 'thunder', 'crickets',
 ];
+
+/** Nature layers the user can mix freely (Nature Elements). */
+export const NATURE_LAYERS: LayerName[] = ['birds', 'stream', 'thunder', 'wind', 'rain', 'fire', 'waves', 'crickets'];
+
+/** A steady tone under the music: binaural beat (beat > 0), masking tone or Solfeggio. */
+export interface ToneSpec { freqs: number[]; beat: number; level: number; amRate: number; amDepth: number }
+
+/** Moves the music around the head. rate in turns per second, depth 0..1. */
+export interface OrbitSpec { rate: number; depth: number }
+
+/** A user slider on the mode (e.g. soft to techno): what each end is called. */
+export interface TuneSpec { low: string; high: string }
 
 export type Layers = Record<LayerName, number>;
 
@@ -58,6 +72,13 @@ export interface ModeSpec {
   weatherTexture: boolean;
   dipBoost: number;
   orchestra: Orchestra;
+  /** 'music' | 'nature' | 'tones' | 'artist': where the mode sits on the home screen. */
+  group: string;
+  /** Wear headphones for this one (binaural or spatial). */
+  headphones?: boolean;
+  tone?: ToneSpec;
+  orbit?: OrbitSpec;
+  tune?: TuneSpec;
 }
 
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';

@@ -3,13 +3,17 @@ import { useSyncExternalStore } from 'react';
 import { computeSoundParams } from '../core/context';
 import { modeById } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
-import type { ContextInputs, SoundParams } from '../core/types';
+import type { ContextInputs, LayerName, SoundParams } from '../core/types';
+import { NATURE_LAYERS } from '../core/types';
+import {
+  applyLayerAdds, applyShape, applyTune, parsePrompt, sessionById, sessionShape, type SessionPhase,
+} from '../core/sessions';
 import { player } from '../audio/player';
 import { connectHeartRate } from '../inputs/heart';
 import { cachedPlace, requestPlace, type Place } from '../inputs/location';
 import { startSteps } from '../inputs/steps';
 import { fetchWeather, type Weather } from '../inputs/weather';
-import { logSession, settings } from './store';
+import { addRecent, logSession, settings } from './store';
 
 export type TimerKind = 'none' | 'fixed' | 'intervals';
 
@@ -32,6 +36,16 @@ export interface SessionState {
   stepsOn: boolean;
   params: SoundParams;
   now: number;
+  /** A timed session (Deep Work, Power Nap...) or null for a plain soundscape. */
+  sessionId: string | null;
+  sessionStartedAt: number;
+  sessionMinutes: number;
+  sessionPhase: SessionPhase | null;
+  sessionProgress: number;
+  /** Words the user typed, shown as the session's name. */
+  label: string | null;
+  layerAdds: Partial<Record<LayerName, number>>;
+  alarmFiredDay: string;
 }
 
 const initialMode = settings.get().lastMode;
@@ -50,6 +64,14 @@ let state: SessionState = {
   stepsOn: false,
   params: computeSoundParams(modeById(initialMode), { hour: new Date().getHours() }),
   now: Date.now(),
+  sessionId: null,
+  sessionStartedAt: 0,
+  sessionMinutes: 0,
+  sessionPhase: null,
+  sessionProgress: 0,
+  label: null,
+  layerAdds: {},
+  alarmFiredDay: '',
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<SessionState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
@@ -63,8 +85,30 @@ let fadeTimer = 0;
 
 function hourNow(d = new Date()): number { return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
 
-/** The mode actually sounding: focus breaks borrow Relax. */
-function soundingModeId(): string { return state.onBreak ? 'relax' : state.modeId; }
+/** The mode actually sounding: focus breaks borrow Relax; a session's last stretch may hand over (Power Nap wakes you). */
+function soundingModeId(): string {
+  if (state.onBreak) return 'relax';
+  const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
+  if (sp?.outroMode && (state.sessionPhase === 'outro' || state.sessionPhase === 'done')) return sp.outroMode;
+  return state.modeId;
+}
+
+/** Everything on top of the context: the tune slider, the nature mix, prompt layers and the session arc. */
+function shapeParams(base: SoundParams, modeId: string): { params: SoundParams; phase: SessionPhase | null; progress: number } {
+  const st = settings.get();
+  const mode = modeById(modeId);
+  let p = applyTune(base, mode, st.tune[state.modeId] ?? 0);
+  if (mode.id === 'nature') {
+    const layers = { ...p.layers };
+    for (const k of NATURE_LAYERS) if (st.nature[k] !== undefined) layers[k] = st.nature[k];
+    p = { ...p, layers };
+  }
+  p = applyLayerAdds(p, state.layerAdds);
+  const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
+  if (!sp || !state.playing || sp.intervals) return { params: p, phase: null, progress: 0 };
+  const sh = sessionShape(sp, (Date.now() - state.sessionStartedAt) / 1000, state.sessionMinutes * 60);
+  return { params: applyShape(p, sh), phase: sh.phase, progress: sh.progress };
+}
 
 function contextInputs(): ContextInputs {
   const s = state;
@@ -78,8 +122,14 @@ function contextInputs(): ContextInputs {
 }
 
 function recompute(sendMode = false): void {
-  const mode = modeById(soundingModeId());
-  const params = computeSoundParams(mode, contextInputs());
+  const before = soundingModeId();
+  const base = computeSoundParams(modeById(before), contextInputs());
+  const shaped = shapeParams(base, before);
+  set({ sessionPhase: shaped.phase, sessionProgress: shaped.progress });
+  const now = soundingModeId();
+  if (now !== before) sendMode = true; // a session handed over to its outro mode
+  const mode = modeById(now);
+  const params = now === before ? shaped.params : shapeParams(computeSoundParams(mode, contextInputs()), now).params;
   set({ params, now: Date.now() });
   if (!player.ready) return;
   if (sendMode) {
@@ -133,10 +183,40 @@ export async function toggleHeart(): Promise<void> {
 }
 
 function finishRun(): void {
-  if (state.playing && state.startedAt) logSession(state.modeId, state.startedAt, (Date.now() - state.startedAt) / 60000);
+  if (state.playing && state.startedAt) logSession(state.modeId, state.startedAt, (Date.now() - state.startedAt) / 60000, state.sessionId ?? undefined);
 }
 
-export async function play(modeId = state.modeId): Promise<void> {
+/** Starts a timed session: its mode, its length and its arc. */
+export async function startSession(id: string, minutes?: number, extra?: { layers?: Partial<Record<LayerName, number>>; label?: string }): Promise<void> {
+  const sp = sessionById(id);
+  if (!sp) return;
+  const mins = Math.round(Math.max(sp.minMinutes, Math.min(sp.maxMinutes, minutes ?? sp.defaultMinutes)));
+  if (state.playing) finishRun();
+  set({
+    sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
+    layerAdds: extra?.layers ?? {}, label: extra?.label ?? null, playing: false,
+    timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins,
+  });
+  addRecent(`s:${id}`);
+  await play(sp.mode, true);
+}
+
+/** "Calm rainy reading for 45 min": understood on the device, no AI service. */
+export async function startPrompt(text: string): Promise<void> {
+  const r = parsePrompt(text);
+  if (r.sessionId) return startSession(r.sessionId, r.minutes ?? undefined, { layers: r.layers, label: r.label });
+  if (state.playing) finishRun();
+  set({ sessionId: null, layerAdds: r.layers, label: r.label, playing: false });
+  if (r.minutes) set({ timerKind: 'fixed', timerMinutes: r.minutes });
+  await play(r.modeId, true);
+}
+
+export async function play(modeId = state.modeId, keepSession = false): Promise<void> {
+  if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
+    if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
+    set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
+  }
+  if (!keepSession && modeId !== state.modeId) addRecent(`m:${modeId}`);
   window.clearTimeout(fadeTimer);
   await player.start();
   player.setVolume(settings.get().volume);
@@ -158,8 +238,14 @@ export function pause(): void {
   window.clearTimeout(fadeTimer);
   finishRun();
   player.pause();
-  set({ playing: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false });
+  set({ playing: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: null });
   updateMediaSession();
+}
+
+/** Ends the timed session but keeps the music going. */
+export function endSession(): void {
+  set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null, timerKind: 'none', timerEndsAt: 0, phaseEndsAt: 0, onBreak: false });
+  recompute(true);
 }
 
 export function toggle(): void { if (state.playing) pause(); else void play(); }
@@ -179,7 +265,8 @@ function armTimer(): void {
 
 /** Gentle stop: 30 s fade, then pause. */
 function fadeOutAndStop(): void {
-  player.chime();
+  const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
+  if (!sp || sp.endChime) player.chime();
   const v0 = settings.get().volume;
   const t0 = Date.now();
   const step = () => {
@@ -192,8 +279,26 @@ function fadeOutAndStop(): void {
   step();
 }
 
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** Wake-up alarm: 20 minutes before your time, Sleep slowly becomes Wake Up. On the web the tab must stay open. */
+function checkAlarm(now: number): void {
+  const a = settings.get().alarm;
+  if (!a.on) return;
+  const d = new Date(now);
+  const wake = new Date(d);
+  wake.setHours(a.hour, a.minute, 0, 0);
+  const from = wake.getTime() - 20 * 60000;
+  const key = dayKey(wake);
+  if (now >= from && now < wake.getTime() + 30 * 60000 && state.alarmFiredDay !== key) {
+    set({ alarmFiredDay: key });
+    void startSession('wakeup', 30);
+  }
+}
+
 function tick(): void {
   const now = Date.now();
+  checkAlarm(now);
   const s = state;
   if (s.playing && s.timerEndsAt && now >= s.timerEndsAt) fadeOutAndStop();
   if (s.playing && s.phaseEndsAt && now >= s.phaseEndsAt) {
@@ -207,6 +312,19 @@ function tick(): void {
   recompute();
 }
 
+export function setTune(v: number): void {
+  const id = state.modeId;
+  settings.set((s) => ({ tune: { ...s.tune, [id]: v } }));
+  recompute();
+}
+export function setNatureLevel(layer: LayerName, v: number): void {
+  settings.set((s) => ({ nature: { ...s.nature, [layer]: v } }));
+  recompute();
+}
+export function setAlarm(a: { on: boolean; hour: number; minute: number }): void {
+  settings.set({ alarm: a });
+  set({ alarmFiredDay: '' });
+}
 export function setVolume(v: number): void { settings.set({ volume: v }); player.setVolume(v); }
 export function setTrim(layer: string, v: number): void {
   const id = state.modeId;
@@ -235,7 +353,7 @@ function updateMediaSession(): void {
   const m = modeById(state.modeId);
   try {
     ms.metadata = new MediaMetadata({
-      title: state.onBreak ? `${m.name} · break` : m.name,
+      title: state.onBreak ? `${m.name} · break` : state.label ?? (state.sessionId ? sessionById(state.sessionId)?.name ?? m.name : m.name),
       artist: 'Lull',
       album: m.tagline,
       artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],

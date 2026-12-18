@@ -134,3 +134,49 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .bar em { font-style: normal; color: var(--dim); text-align: right; }
 
 @media (prefers-reduced-motion: reduce) { .hero-glow, .tile-orb, .now-bar .dot { animation: none; } }
+
+/* Round 2: sessions, prompt, energy, insights */
+.prompt { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 6px 6px 6px 14px; border-radius: 24px; background: var(--glass); border: 1px solid var(--faint); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.prompt input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--fg); font-size: 16px; height: 40px; }
+.prompt button { height: 40px; padding: 0 18px; border-radius: 20px; background: var(--fg); color: #0b0b0e; font-weight: 600; }
+.prompt button:disabled { opacity: .35; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin-top: 10px; padding-bottom: 4px; scrollbar-width: none; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chips.scroll .chip { flex: none; }
+.keychip { display: inline-flex; align-items: center; gap: 8px; }
+.keychip .dot { width: 8px; height: 8px; border-radius: 50%; }
+.energy { margin-top: 18px; padding: 16px; border-radius: var(--r); background: var(--glass); border: 1px solid var(--faint); }
+.energy-head { display: flex; justify-content: space-between; align-items: center; }
+.trend { font-size: 13px; text-transform: capitalize; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.08); }
+.trend.rising { color: #FFD27A; }
+.trend.falling { color: #9EB0FF; }
+.energy-svg { width: 100%; height: 74px; margin: 8px 0 4px; display: block; }
+.energy-line { font-size: 14px; color: var(--dim); }
+.section.small { font-size: 16px; margin: 22px 2px 4px; }
+.srow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 44%); gap: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.srow::-webkit-scrollbar { display: none; }
+.scard { position: relative; height: 150px; border-radius: var(--r); overflow: hidden; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; isolation: isolate; background: linear-gradient(160deg, var(--b), var(--a)); }
+.scard:active { transform: scale(.98); }
+.scard-min { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 8px; opacity: .85; }
+.tile-fav { position: absolute; top: 12px; right: 12px; opacity: .85; }
+.tile-fav svg { width: 18px; height: 18px; }
+.now-bar { position: relative; overflow: hidden; }
+.now-prog { position: absolute; left: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.6); }
+.now-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-note { position: absolute; bottom: 12px; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--dim); }
+.sess-bar { position: relative; width: min(420px, calc(100% - 44px)); margin: 0 auto 10px; }
+.sess-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+.sess-track i { display: block; height: 100%; background: rgba(255,255,255,.85); transition: width 1s linear; }
+.sess-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--dim); margin-top: 6px; }
+.text-btn.tight { margin-top: 0; }
+.tune { position: relative; width: min(420px, calc(100% - 44px)); margin: 0 auto 6px; }
+.tune-ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); }
+.tune-ends em { font-style: normal; }
+.toggle.grow { flex: 1; }
+.time { background: transparent; color: var(--fg); border: 1px solid var(--faint); border-radius: 12px; padding: 8px 10px; font-size: 16px; color-scheme: dark; }
+.week { display: flex; align-items: flex-end; justify-content: space-between; height: 92px; gap: 6px; }
+.wcol { flex: 1; display: grid; justify-items: center; gap: 6px; }
+.wcol i { width: 100%; max-width: 28px; border-radius: 6px; background: linear-gradient(180deg, #FFD27A, #6E7FD9); }
+.wcol span { font-size: 12px; color: var(--dim); }
+.insights { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; font-size: 14px; color: var(--dim); }
+.row .primary { flex: 1; }

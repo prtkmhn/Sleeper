@@ -10,6 +10,15 @@ import { sunTimes } from '../src/core/solar';
 import type { ContextInputs, WeatherCondition } from '../src/core/types';
 import { LullEngine } from '../src/dsp/engine';
 import { testBank } from '../src/dsp/testbank';
+import { SESSIONS, energyAt, parsePrompt, sessionShape } from '../src/core/sessions';
+
+export const PROMPTS = [
+  'calm rainy reading', 'deep work for 2 hours', 'power nap 25 min', 'help me sleep',
+  'stormy night by the fire', 'quick task, emails', 'I feel anxious', 'baby bedtime lullaby',
+  'morning run', 'birds and a stream in the forest', '40hz gamma focus', 'ASMR crackle 30 mins',
+  'something happy and bright', 'ocean waves to unwind 1.5h', 'tinnitus', '', 'cook dinner',
+  'lofi vinyl study', 'sunset wind down', 'hibernate long', 'meditate 10m', 'spatial orbit',
+];
 
 const dir = join(__dirname, '..', '..', 'shared', 'fixtures');
 const gen = process.env.GEN_FIXTURES === '1';
@@ -58,6 +67,54 @@ describe('fixtures', () => {
     ].map((c) => ({ ...c, expected: sunTimes(c.lat, c.lon, c.day, c.utc) }));
     if (gen) writeFileSync(join(dir, 'solar.json'), JSON.stringify(cases, null, 1));
     expect(cases[3].expected).toBeNull();
+  });
+
+  it('sessions, prompts and energy fixture', () => {
+    const shapes = SESSIONS.map((sp) => {
+      const total = sp.defaultMinutes * 60;
+      const at = [0, 30, 90, total * 0.2, total * 0.5, total * 0.8, total - 60, total - 5, total, total + 10];
+      return { id: sp.id, total, cases: at.map((t) => ({ elapsed: t, shape: sessionShape(sp, t, total) })) };
+    });
+    const prompts = PROMPTS.map((text) => ({ text, expected: parsePrompt(text) }));
+    const energy = [5.5, 6.5, 7.25].map((sunrise) => ({
+      sunrise, values: Array.from({ length: 48 }, (_, i) => ({ hour: i / 2, energy: energyAt(i / 2, sunrise) })),
+    }));
+    if (gen) writeFileSync(join(dir, 'sessions.json'), JSON.stringify({ shapes, prompts, energy }, null, 1));
+    expect(prompts[0].expected.sessionId).toBe('read');
+  });
+
+  it('engine golden for the new sounds', () => {
+    const sr = 48000;
+    const seconds = 8;
+    const golden = ['nature', 'odyssey', 'binaural', 'tinnitus', 'solfeggio', 'wake'].map((id) => {
+      const mode = modeById(id);
+      const e = new LullEngine(sr, 7);
+      const p = computeSoundParams(mode, { hour: 10 });
+      if (id === 'nature') { p.layers.thunder = 0.6; p.layers.crickets = 0.4; }
+      e.setMode(mode, p);
+      e.play();
+      const L = new Float32Array(sr * seconds);
+      const R = new Float32Array(sr * seconds);
+      for (let i = 0; i < L.length; i += 128) e.process(L.subarray(i, i + 128), R.subarray(i, i + 128), 128);
+      const n = sr / 2;
+      return {
+        mode: id, seed: 7, sampleRate: sr, seconds, hour: 10,
+        extra: id === 'nature' ? { thunder: 0.6, crickets: 0.4 } : {},
+        notes: e.telemetry.notes,
+        windowRms: Array.from({ length: seconds * 2 }, (_, w) => {
+          let acc = 0;
+          for (let i = w * n; i < (w + 1) * n; i++) acc += L[i] * L[i] + R[i] * R[i];
+          return Math.sqrt(acc / (2 * n));
+        }),
+        sideRms: Array.from({ length: seconds * 2 }, (_, w) => {
+          let acc = 0;
+          for (let i = w * n; i < (w + 1) * n; i++) { const d = L[i] - R[i]; acc += d * d; }
+          return Math.sqrt(acc / n);
+        }),
+      };
+    });
+    if (gen) writeFileSync(join(dir, 'engine-extras.json'), JSON.stringify(golden, null, 1));
+    expect(golden.every((g) => g.windowRms[15] > 1e-4)).toBe(true);
   });
 
   it('engine golden samples', () => {

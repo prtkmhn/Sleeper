@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { modeById, NOISE_COLORS } from '../core/modes';
-import { LAYER_NAMES, type LayerName } from '../core/types';
+import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
+import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import {
-  enableLocation, resetTrims, setNoise, setTimer, setTrim, setVolume, toggleHeart, toggleSteps, useSession,
+  enableLocation, endSession, resetTrims, setAlarm, setNatureLevel, setNoise, setTimer, setTrim, setVolume, startSession,
+  toggleHeart, toggleSteps, useSession,
 } from '../state/session';
-import { minutesByMode, settings, streak, useSettings, useStats } from '../state/store';
+import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
+import { Headphones, Heart } from './icons';
 import { MODES } from '../core/modes';
 import { Sheet } from './Sheet';
 import { clock, condLabel, tempLabel } from './format';
@@ -12,12 +16,46 @@ import { clock, condLabel, tempLabel } from './format';
 const LAYER_LABEL: Record<LayerName, string> = {
   pad: 'Pads', bass: 'Bass', bells: 'Bells', pulse: 'Pulse', arp: 'Arpeggio', noise: 'Noise',
   rain: 'Rain', wind: 'Wind', waves: 'Waves', fire: 'Fire', vinyl: 'Vinyl',
+  birds: 'Birds', stream: 'Stream', thunder: 'Thunder', crickets: 'Forest night',
 };
+
+const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`);
+
+/** Pick a length, then start. */
+export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: () => void; onStarted: () => void }) {
+  const sp = sessionById(id);
+  const st = useSettings();
+  const [mins, setMins] = useState(sp?.defaultMinutes ?? 30);
+  if (!sp) return null;
+  const mode = modeById(sp.mode);
+  const key = `s:${sp.id}`;
+  return (
+    <Sheet title={sp.name} onClose={onClose}>
+      <p className="hint">{sp.tagline}. Plays {mode.name}{sp.outroMode ? `, then ${modeById(sp.outroMode).name} to finish` : ''}.</p>
+      {sp.headphones && <p className="hint"><Headphones /> Use headphones: each ear hears something different.</p>}
+      {sp.intervals ? (
+        <p className="hint">Work {st.focusWork} min, break {st.focusBreak} min, repeating. Change the blocks in Timer.</p>
+      ) : (
+        <label className="slider">
+          <span>Length · {fmtMin(mins)}</span>
+          <input type="range" min={sp.minMinutes} max={sp.maxMinutes} step={sp.maxMinutes > 60 ? 5 : 1} value={mins} onChange={(e) => setMins(+e.target.value)} />
+        </label>
+      )}
+      <div className="row">
+        <button className="primary" onClick={() => { void startSession(sp.id, mins); onStarted(); }}>Start</button>
+        <button className="icon-btn" aria-label="Favorite" onClick={() => toggleFavorite(key)}><Heart on={st.favorites.includes(key)} /></button>
+      </div>
+    </Sheet>
+  );
+}
 
 export function TimerSheet({ onClose }: { onClose: () => void }) {
   const s = useSession();
   const st = useSettings();
-  const opts = [15, 30, 45, 60, 90, 120];
+  const opts = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+  const custom = s.timerKind === 'fixed' ? s.timerMinutes : 30;
+  const a = st.alarm;
+  const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   return (
     <Sheet title="Timer" onClose={onClose}>
       <div className="chips">
@@ -28,7 +66,22 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      <label className="slider">
+        <span>Custom · {fmtMin(custom)}</span>
+        <input type="range" min={5} max={240} step={5} value={custom} onChange={(e) => setTimer('fixed', +e.target.value)} />
+      </label>
       <p className="hint">The sound fades out gently over 30 seconds when the timer ends.</p>
+      {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
+      <div className="divider" />
+      <h3>Wake-up alarm</h3>
+      <p className="hint">Sleep plays through the night. 20 minutes before your time it slowly turns into Wake Up, with morning birds. On the web this needs the tab left open; the iPhone app keeps playing in the background.</p>
+      <div className="row">
+        <label className="toggle grow"><span>Alarm</span>
+          <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
+        </label>
+        <input className="time" type="time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
+          onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
+      </div>
       <div className="divider" />
       <h3>Focus intervals</h3>
       <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>
@@ -56,7 +109,8 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
   const st = useSettings();
   const mode = modeById(s.modeId);
   const trims = st.trims[s.modeId] ?? {};
-  const layers = LAYER_NAMES.filter((k) => mode.layers[k] > 0 || (k === 'rain' && mode.weatherTexture));
+  const isNature = mode.id === 'nature';
+  const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && (mode.layers[k] > 0 || (k === 'rain' && mode.weatherTexture)));
   const noiseOn = mode.layers.noise > 0;
   const current = st.noise[s.modeId] ?? mode.noiseColor;
   return (
@@ -66,6 +120,18 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
         <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
       </label>
       <div className="divider" />
+      {isNature && (
+        <>
+          <h3>Nature elements</h3>
+          {NATURE_LAYERS.map((k) => (
+            <label className="slider" key={k}>
+              <span>{LAYER_LABEL[k]}</span>
+              <input type="range" min={0} max={1} step={0.01} value={st.nature[k] ?? mode.layers[k]} onChange={(e) => setNatureLevel(k, +e.target.value)} />
+            </label>
+          ))}
+          <h3>Music</h3>
+        </>
+      )}
       {layers.map((k) => (
         <label className="slider" key={k}>
           <span>{LAYER_LABEL[k]}</span>
@@ -82,7 +148,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
-      <button className="text-btn" onClick={resetTrims}>Reset mix</button>
+      <button className="text-btn" onClick={() => { resetTrims(); if (isNature) settings.set({ nature: {} }); }}>Reset mix</button>
     </Sheet>
   );
 }
@@ -131,6 +197,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const st = useSettings();
   const stats = useStats();
   const week = minutesByMode(stats.sessions, Date.now() - 7 * 86400000);
+  const ins = weekInsights(stats.sessions);
+  const dayMax = Math.max(1, ...ins.days);
+  const delta = ins.minutes - ins.lastWeekMinutes;
   const total = Object.values(week).reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...Object.values(week));
   return (
@@ -140,6 +209,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         <div><b>{Math.round(total)}</b><span>minutes this week</span></div>
         <div><b>{stats.sessions.length}</b><span>sessions</span></div>
       </div>
+      <h3>This week</h3>
+      <div className="week">
+        {ins.days.map((m, i) => (
+          <div key={i} className="wcol"><i style={{ height: `${Math.max(3, (m / dayMax) * 64)}px` }} /><span>{ins.dayLabels[i]}</span></div>
+        ))}
+      </div>
+      <ul className="insights">
+        {ins.minutes > 0 && <li>{ins.lastWeekMinutes > 0 ? `${Math.abs(delta)} minutes ${delta >= 0 ? 'more' : 'less'} than last week.` : `${ins.minutes} minutes over ${ins.sessions} sessions.`}</li>}
+        {ins.topMode && <li>Most played: {modeById(ins.topMode).name}{ins.topSession ? `, and ${sessionById(ins.topSession)?.name ?? ins.topSession} as a session` : ''}.</li>}
+        {ins.usualHour !== null && <li>You usually start around {clock(ins.usualHour)}.</li>}
+        {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
+      </ul>
       <div className="bars">
         {MODES.filter((m) => week[m.id]).map((m) => (
           <div className="bar" key={m.id}>

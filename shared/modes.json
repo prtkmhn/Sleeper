@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "noiseColors": [
     "white",
     "pink",
@@ -72,7 +72,11 @@
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.34,
@@ -91,7 +95,8 @@
         "loops": 4,
         "loopSeconds": 7.5,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "relax",
@@ -155,7 +160,11 @@
         "wind": 0.04,
         "waves": 0.1,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.5,
@@ -174,7 +183,8 @@
         "loops": 4,
         "loopSeconds": 10,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "sleep",
@@ -235,7 +245,11 @@
         "wind": 0,
         "waves": 0.06,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "brown",
       "reverb": 0.55,
@@ -254,7 +268,8 @@
         "loops": 3,
         "loopSeconds": 14,
         "melodyOctave": -1
-      }
+      },
+      "group": "music"
     },
     {
       "id": "move",
@@ -317,7 +332,11 @@
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "white",
       "reverb": 0.24,
@@ -336,7 +355,8 @@
         "loops": 4,
         "loopSeconds": 5,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "study",
@@ -399,7 +419,11 @@
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0.1
+        "vinyl": 0.1,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.3,
@@ -418,7 +442,8 @@
         "loops": 4,
         "loopSeconds": 8,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "recovery",
@@ -479,7 +504,11 @@
         "wind": 0.03,
         "waves": 0.12,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.5,
@@ -498,7 +527,8 @@
         "loops": 3,
         "loopSeconds": 12,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "uplift",
@@ -561,7 +591,11 @@
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "white",
       "reverb": 0.36,
@@ -580,7 +614,8 @@
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
-      }
+      },
+      "group": "music"
     },
     {
       "id": "rain",
@@ -641,7 +676,11 @@
         "wind": 0.08,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "brown",
       "reverb": 0.45,
@@ -660,7 +699,8 @@
         "loops": 3,
         "loopSeconds": 13,
         "melodyOctave": 0
-      }
+      },
+      "group": "nature"
     },
     {
       "id": "fireside",
@@ -721,7 +761,11 @@
         "wind": 0.1,
         "waves": 0,
         "fire": 0.6,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "brown",
       "reverb": 0.4,
@@ -740,7 +784,8 @@
         "loops": 3,
         "loopSeconds": 12,
         "melodyOctave": 0
-      }
+      },
+      "group": "nature"
     },
     {
       "id": "ocean",
@@ -801,7 +846,11 @@
         "wind": 0.06,
         "waves": 0.62,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.42,
@@ -820,7 +869,8 @@
         "loops": 3,
         "loopSeconds": 13,
         "melodyOctave": 0
-      }
+      },
+      "group": "nature"
     },
     {
       "id": "noise",
@@ -875,7 +925,11 @@
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
       },
       "noiseColor": "pink",
       "reverb": 0.0,
@@ -894,7 +948,1073 @@
         "loops": 2,
         "loopSeconds": 20,
         "melodyOctave": 0
+      },
+      "group": "tones"
+    },
+    {
+      "id": "hibernation",
+      "name": "Hibernation",
+      "tagline": "Very deep, very slow, for long sleep",
+      "palette": [
+        "#03050A",
+        "#13203A",
+        "#4A6A8F"
+      ],
+      "rootMidi": 40,
+      "scale": [
+        0,
+        2,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        2,
+        4,
+        1
+      ],
+      "chordSeconds": 32,
+      "tempo": {
+        "base": 44,
+        "min": 40,
+        "max": 50,
+        "heartRateGain": 0.15
+      },
+      "brightness": {
+        "base": 0.14,
+        "min": 0.06,
+        "max": 0.24,
+        "daylight": 0.03
+      },
+      "density": {
+        "base": 0.08,
+        "min": 0.03,
+        "max": 0.16,
+        "daylight": 0.02
+      },
+      "intensity": {
+        "base": 0.68,
+        "night": 1.0,
+        "sleepFadeMinutes": 60,
+        "sleepFloor": 0.3
+      },
+      "layers": {
+        "pad": 0.66,
+        "bass": 0.34,
+        "bells": 0.06,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.16,
+        "rain": 0,
+        "wind": 0.03,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "brown",
+      "reverb": 0.6,
+      "padShape": 0.12,
+      "pulseFollows": "none",
+      "breathRate": 3.5,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.7,
+        "melody": "harp",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 2,
+        "loopSeconds": 20,
+        "melodyOctave": -1
+      },
+      "group": "music"
+    },
+    {
+      "id": "nature",
+      "name": "Nature Elements",
+      "tagline": "Mix birds, water, thunder and more",
+      "palette": [
+        "#0B1A12",
+        "#25523A",
+        "#9CCB86"
+      ],
+      "rootMidi": 52,
+      "scale": [
+        0,
+        2,
+        4,
+        6,
+        7,
+        9,
+        11
+      ],
+      "progression": [
+        0,
+        3,
+        5,
+        1,
+        4
+      ],
+      "chordSeconds": 20,
+      "tempo": {
+        "base": 60,
+        "min": 50,
+        "max": 72,
+        "heartRateGain": 0.35
+      },
+      "brightness": {
+        "base": 0.44,
+        "min": 0.25,
+        "max": 0.62,
+        "daylight": 0.14
+      },
+      "density": {
+        "base": 0.32,
+        "min": 0.14,
+        "max": 0.5,
+        "daylight": 0.08
+      },
+      "intensity": {
+        "base": 0.76,
+        "night": 0.85,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.18,
+        "bass": 0.08,
+        "bells": 0.06,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0,
+        "rain": 0.0,
+        "wind": 0.12,
+        "waves": 0.0,
+        "fire": 0.0,
+        "vinyl": 0,
+        "birds": 0.5,
+        "stream": 0.45,
+        "thunder": 0.0,
+        "crickets": 0.0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.5,
+      "padShape": 0.3,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.6,
+        "melody": "harp",
+        "sparkle": "flute",
+        "arp": "harp",
+        "loops": 2,
+        "loopSeconds": 16,
+        "melodyOctave": 0
+      },
+      "group": "nature"
+    },
+    {
+      "id": "solfeggio",
+      "name": "Solfeggio Tones",
+      "tagline": "528 Hz under a slow, warm pad",
+      "palette": [
+        "#140A1E",
+        "#4B2A6E",
+        "#D9A6FF"
+      ],
+      "rootMidi": 48,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        3,
+        5,
+        1,
+        4
+      ],
+      "chordSeconds": 24,
+      "tempo": {
+        "base": 60,
+        "min": 50,
+        "max": 72,
+        "heartRateGain": 0.35
+      },
+      "brightness": {
+        "base": 0.44,
+        "min": 0.25,
+        "max": 0.62,
+        "daylight": 0.14
+      },
+      "density": {
+        "base": 0.32,
+        "min": 0.14,
+        "max": 0.5,
+        "daylight": 0.08
+      },
+      "intensity": {
+        "base": 0.76,
+        "night": 0.85,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.5,
+        "bass": 0.18,
+        "bells": 0.08,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.02,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.5,
+      "padShape": 0.3,
+      "pulseFollows": "none",
+      "breathRate": 5,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.7,
+        "melody": "harp",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 2,
+        "loopSeconds": 18,
+        "melodyOctave": 0
+      },
+      "group": "tones",
+      "tone": {
+        "freqs": [
+          528,
+          396
+        ],
+        "beat": 0,
+        "level": 0.5,
+        "amRate": 0.07,
+        "amDepth": 0.45
       }
+    },
+    {
+      "id": "odyssey",
+      "name": "8D Odyssey",
+      "tagline": "Music that circles your head",
+      "palette": [
+        "#0A0820",
+        "#3A2A9E",
+        "#5EE1FF"
+      ],
+      "rootMidi": 50,
+      "scale": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ],
+      "progression": [
+        0,
+        4,
+        5,
+        3
+      ],
+      "chordSeconds": 10,
+      "tempo": {
+        "base": 92,
+        "min": 80,
+        "max": 108,
+        "heartRateGain": 0.3
+      },
+      "brightness": {
+        "base": 0.72,
+        "min": 0.5,
+        "max": 0.92,
+        "daylight": 0.16
+      },
+      "density": {
+        "base": 0.58,
+        "min": 0.36,
+        "max": 0.82,
+        "daylight": 0.1
+      },
+      "intensity": {
+        "base": 0.82,
+        "night": 0.88,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.46,
+        "bass": 0.28,
+        "bells": 0.36,
+        "pulse": 0.1,
+        "arp": 0.24,
+        "noise": 0.02,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "white",
+      "reverb": 0.36,
+      "padShape": 0.55,
+      "pulseFollows": "heartRate",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0.1,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.25,
+        "melody": "piano",
+        "sparkle": "glock",
+        "arp": "harp",
+        "loops": 5,
+        "loopSeconds": 6,
+        "melodyOctave": 0
+      },
+      "group": "artist",
+      "headphones": true,
+      "orbit": {
+        "rate": 0.11,
+        "depth": 0.85
+      }
+    },
+    {
+      "id": "orbit",
+      "name": "Spatial Orbit",
+      "tagline": "Slow sound moving around you",
+      "palette": [
+        "#06121C",
+        "#1D4E6E",
+        "#8FE3D9"
+      ],
+      "rootMidi": 55,
+      "scale": [
+        0,
+        2,
+        4,
+        6,
+        7,
+        9,
+        11
+      ],
+      "progression": [
+        0,
+        3,
+        5,
+        1,
+        4
+      ],
+      "chordSeconds": 18,
+      "tempo": {
+        "base": 60,
+        "min": 50,
+        "max": 72,
+        "heartRateGain": 0.35
+      },
+      "brightness": {
+        "base": 0.44,
+        "min": 0.25,
+        "max": 0.62,
+        "daylight": 0.14
+      },
+      "density": {
+        "base": 0.32,
+        "min": 0.14,
+        "max": 0.5,
+        "daylight": 0.08
+      },
+      "intensity": {
+        "base": 0.76,
+        "night": 0.85,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.56,
+        "bass": 0.24,
+        "bells": 0.3,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.03,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0.06,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.5,
+      "padShape": 0.3,
+      "pulseFollows": "none",
+      "breathRate": 5.5,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.3,
+        "melody": "piano",
+        "sparkle": "harp",
+        "arp": "harp",
+        "loops": 4,
+        "loopSeconds": 10,
+        "melodyOctave": 0
+      },
+      "group": "artist",
+      "headphones": true,
+      "orbit": {
+        "rate": 0.04,
+        "depth": 0.7
+      }
+    },
+    {
+      "id": "winddown",
+      "name": "Wind Down",
+      "tagline": "The day lets go, slowly",
+      "palette": [
+        "#140C10",
+        "#5A2E3A",
+        "#F2A07B"
+      ],
+      "rootMidi": 48,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        2,
+        4,
+        1
+      ],
+      "chordSeconds": 18,
+      "tempo": {
+        "base": 58,
+        "min": 50,
+        "max": 66,
+        "heartRateGain": 0.25
+      },
+      "brightness": {
+        "base": 0.22,
+        "min": 0.1,
+        "max": 0.34,
+        "daylight": 0.06
+      },
+      "density": {
+        "base": 0.16,
+        "min": 0.06,
+        "max": 0.28,
+        "daylight": 0.04
+      },
+      "intensity": {
+        "base": 0.74,
+        "night": 0.95,
+        "sleepFadeMinutes": 30,
+        "sleepFloor": 0.5
+      },
+      "layers": {
+        "pad": 0.56,
+        "bass": 0.24,
+        "bells": 0.22,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.04,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0.08,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0.1
+      },
+      "noiseColor": "brown",
+      "reverb": 0.55,
+      "padShape": 0.12,
+      "pulseFollows": "none",
+      "breathRate": 4.5,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.45,
+        "melody": "piano",
+        "sparkle": "harp",
+        "arp": "harp",
+        "loops": 3,
+        "loopSeconds": 11,
+        "melodyOctave": 0
+      },
+      "group": "artist"
+    },
+    {
+      "id": "lullaby",
+      "name": "Lullaby",
+      "tagline": "Soft music box for little ones",
+      "palette": [
+        "#0E0A1A",
+        "#3E2F6B",
+        "#FFD3E8"
+      ],
+      "rootMidi": 60,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        2,
+        4,
+        1
+      ],
+      "chordSeconds": 16,
+      "tempo": {
+        "base": 60,
+        "min": 54,
+        "max": 66,
+        "heartRateGain": 0
+      },
+      "brightness": {
+        "base": 0.22,
+        "min": 0.1,
+        "max": 0.34,
+        "daylight": 0.06
+      },
+      "density": {
+        "base": 0.16,
+        "min": 0.06,
+        "max": 0.28,
+        "daylight": 0.04
+      },
+      "intensity": {
+        "base": 0.7,
+        "night": 1.0,
+        "sleepFadeMinutes": 40,
+        "sleepFloor": 0.55
+      },
+      "layers": {
+        "pad": 0.4,
+        "bass": 0.12,
+        "bells": 0.32,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.14,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.55,
+      "padShape": 0.12,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.7,
+        "melody": "glock",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 3,
+        "loopSeconds": 9,
+        "melodyOctave": 0
+      },
+      "group": "artist"
+    },
+    {
+      "id": "deeperfocus",
+      "name": "Deeper Focus",
+      "tagline": "From soft to techno, you set it",
+      "palette": [
+        "#08080C",
+        "#262A44",
+        "#7CF0B5"
+      ],
+      "rootMidi": 50,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        3,
+        1,
+        4,
+        2
+      ],
+      "chordSeconds": 10,
+      "tempo": {
+        "base": 72,
+        "min": 60,
+        "max": 92,
+        "heartRateGain": 0.5
+      },
+      "brightness": {
+        "base": 0.56,
+        "min": 0.32,
+        "max": 0.82,
+        "daylight": 0.24
+      },
+      "density": {
+        "base": 0.5,
+        "min": 0.22,
+        "max": 0.8,
+        "daylight": 0.14
+      },
+      "intensity": {
+        "base": 0.82,
+        "night": 0.88,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.42,
+        "bass": 0.32,
+        "bells": 0.3,
+        "pulse": 0.26,
+        "arp": 0.12,
+        "noise": 0.03,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.34,
+      "padShape": 0.45,
+      "pulseFollows": "heartRate",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0.12,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.35,
+        "melody": "piano",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 4,
+        "loopSeconds": 7.5,
+        "melodyOctave": 0
+      },
+      "group": "artist",
+      "tune": {
+        "low": "Soft",
+        "high": "Techno"
+      }
+    },
+    {
+      "id": "tinnitus",
+      "name": "Tinnitus Relief",
+      "tagline": "A soft 4500 Hz masking band",
+      "palette": [
+        "#0A1014",
+        "#24414D",
+        "#B5E3F0"
+      ],
+      "rootMidi": 50,
+      "scale": [
+        0,
+        7
+      ],
+      "progression": [
+        0
+      ],
+      "chordSeconds": 24,
+      "tempo": {
+        "base": 60,
+        "min": 60,
+        "max": 60,
+        "heartRateGain": 0.0
+      },
+      "brightness": {
+        "base": 0.5,
+        "min": 0.5,
+        "max": 0.5,
+        "daylight": 0.0
+      },
+      "density": {
+        "base": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "daylight": 0.0
+      },
+      "intensity": {
+        "base": 0.8,
+        "night": 1.0,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.3,
+        "bass": 0,
+        "bells": 0,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.22,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "soft",
+      "reverb": 0.4,
+      "padShape": 0,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "piano",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 1,
+        "loopSeconds": 30,
+        "melodyOctave": 0
+      },
+      "group": "tones",
+      "tone": {
+        "freqs": [
+          4500
+        ],
+        "beat": 0,
+        "level": 0.22,
+        "amRate": 0.09,
+        "amDepth": 0.5
+      }
+    },
+    {
+      "id": "binaural",
+      "name": "40 Hz Binaural",
+      "tagline": "Gamma beats for focus, needs headphones",
+      "palette": [
+        "#0C0A14",
+        "#3A2450",
+        "#FF9EC7"
+      ],
+      "rootMidi": 43,
+      "scale": [
+        0,
+        7
+      ],
+      "progression": [
+        0
+      ],
+      "chordSeconds": 24,
+      "tempo": {
+        "base": 60,
+        "min": 60,
+        "max": 60,
+        "heartRateGain": 0.0
+      },
+      "brightness": {
+        "base": 0.5,
+        "min": 0.5,
+        "max": 0.5,
+        "daylight": 0.0
+      },
+      "density": {
+        "base": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "daylight": 0.0
+      },
+      "intensity": {
+        "base": 0.8,
+        "night": 1.0,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.32,
+        "bass": 0,
+        "bells": 0,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.08,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "brown",
+      "reverb": 0.3,
+      "padShape": 0,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "piano",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 1,
+        "loopSeconds": 30,
+        "melodyOctave": 0
+      },
+      "group": "tones",
+      "headphones": true,
+      "tone": {
+        "freqs": [
+          200
+        ],
+        "beat": 40,
+        "level": 0.3,
+        "amRate": 0.05,
+        "amDepth": 0.2
+      }
+    },
+    {
+      "id": "wake",
+      "name": "Wake Up",
+      "tagline": "Morning light, rising gently",
+      "palette": [
+        "#1A0F08",
+        "#C2672E",
+        "#FFE29A"
+      ],
+      "rootMidi": 55,
+      "scale": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ],
+      "progression": [
+        0,
+        4,
+        5,
+        3
+      ],
+      "chordSeconds": 10,
+      "tempo": {
+        "base": 84,
+        "min": 70,
+        "max": 100,
+        "heartRateGain": 0.2
+      },
+      "brightness": {
+        "base": 0.72,
+        "min": 0.5,
+        "max": 0.92,
+        "daylight": 0.16
+      },
+      "density": {
+        "base": 0.58,
+        "min": 0.36,
+        "max": 0.82,
+        "daylight": 0.1
+      },
+      "intensity": {
+        "base": 0.82,
+        "night": 0.88,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.44,
+        "bass": 0.24,
+        "bells": 0.34,
+        "pulse": 0.06,
+        "arp": 0.18,
+        "noise": 0,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0.25,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "white",
+      "reverb": 0.36,
+      "padShape": 0.55,
+      "pulseFollows": "heartRate",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": false,
+      "dipBoost": 0.1,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.25,
+        "melody": "piano",
+        "sparkle": "glock",
+        "arp": "harp",
+        "loops": 5,
+        "loopSeconds": 6,
+        "melodyOctave": 0
+      },
+      "group": "music"
+    },
+    {
+      "id": "asmr",
+      "name": "ASMR",
+      "tagline": "Close, soft, crackly textures",
+      "palette": [
+        "#100C0A",
+        "#4A3426",
+        "#E8C9A8"
+      ],
+      "rootMidi": 50,
+      "scale": [
+        0,
+        2,
+        4,
+        6,
+        7,
+        9,
+        11
+      ],
+      "progression": [
+        0,
+        3,
+        5,
+        1,
+        4
+      ],
+      "chordSeconds": 22,
+      "tempo": {
+        "base": 60,
+        "min": 50,
+        "max": 72,
+        "heartRateGain": 0.35
+      },
+      "brightness": {
+        "base": 0.44,
+        "min": 0.25,
+        "max": 0.62,
+        "daylight": 0.14
+      },
+      "density": {
+        "base": 0.32,
+        "min": 0.14,
+        "max": 0.5,
+        "daylight": 0.08
+      },
+      "intensity": {
+        "base": 0.76,
+        "night": 0.85,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.22,
+        "bass": 0.08,
+        "bells": 0.08,
+        "pulse": 0,
+        "arp": 0,
+        "noise": 0.02,
+        "rain": 0.18,
+        "wind": 0,
+        "waves": 0,
+        "fire": 0.22,
+        "vinyl": 0.5,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0.0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.22,
+      "padShape": 0.3,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0,
+      "weatherTexture": true,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "strings",
+        "padBlend": 0.6,
+        "melody": "harp",
+        "sparkle": "none",
+        "arp": "harp",
+        "loops": 2,
+        "loopSeconds": 17,
+        "melodyOctave": 0
+      },
+      "group": "nature"
     }
   ]
 }
