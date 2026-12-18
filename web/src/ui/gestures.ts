@@ -26,7 +26,8 @@ export function readGesture(pts: { x: number; y: number; t: number }[], cx: numb
   const turns = turnsAround(pts, cx, cy);
   const near = pts.every((p) => Math.hypot(p.x - cx, p.y - cy) < r * 3.2);
   if (near && Math.abs(turns) >= 0.8) return { kind: 'circle', loops: Math.max(1, Math.round(Math.abs(turns))) };
-  if (dist > 60 && dt < 700 && len < dist * 1.6) {
+  // a quick flick, or a long, straight, unhurried stroke
+  if (dist > 60 && len < dist * 1.6 && (dt < 700 || (dist > 120 && dt < 1500))) {
     if (Math.abs(dy) > Math.abs(dx) * 1.2) return { kind: 'swipe', dir: dy > 0 ? 'down' : 'up' };
     if (Math.abs(dx) > Math.abs(dy) * 1.2) return { kind: 'swipe', dir: dx > 0 ? 'right' : 'left' };
   }

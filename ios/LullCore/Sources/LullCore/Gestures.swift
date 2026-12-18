@@ -35,7 +35,8 @@ public enum Gestures {
         let tr = turns(pts, cx: cx, cy: cy)
         let near = pts.allSatisfy { hypot($0.x - cx, $0.y - cy) < r * 3.2 }
         if near && abs(tr) >= 0.8 { return .circle(loops: max(1, Int(abs(tr).rounded()))) }
-        if dist > 60 && dt < 700 && len < dist * 1.6 {
+        // a quick flick, or a long, straight, unhurried stroke
+        if dist > 60 && len < dist * 1.6 && (dt < 700 || (dist > 120 && dt < 1500)) {
             if abs(dy) > abs(dx) * 1.2 { return .swipe(dy > 0 ? .down : .up) }
             if abs(dx) > abs(dy) * 1.2 { return .swipe(dx > 0 ? .right : .left) }
         }

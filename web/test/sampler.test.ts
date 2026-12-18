@@ -88,12 +88,14 @@ describe('engine with samples', () => {
       const [L, R] = render(e, 8);
       let acc = 0;
       let peak = 0;
+      let bad = 0;
       for (let i = sr * 3; i < L.length; i++) {
-        expect(Number.isFinite(L[i]) && Number.isFinite(R[i])).toBe(true);
+        if (!Number.isFinite(L[i]) || !Number.isFinite(R[i])) bad++;
         acc += L[i] * L[i] + R[i] * R[i];
         peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
       }
       const db = 20 * Math.log10(Math.sqrt(acc / (2 * (L.length - sr * 3))));
+      expect(bad).toBe(0);
       expect(peak).toBeLessThanOrEqual(1);
       expect(db).toBeGreaterThan(-45);
       expect(db).toBeLessThan(-10);
