@@ -130,7 +130,7 @@ struct GardenView: View {
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .local)
                     .onChanged { v in
-                        let p = TouchPoint(x: v.location.x, y: v.location.y, t: Date().timeIntervalSince1970 * 1000)
+                        let p = TouchPoint(x: v.location.x, y: v.location.y, t: v.time.timeIntervalSince1970 * 1000)
                         if path.isEmpty {
                             held = false
                             holdTask?.cancel()

@@ -150,7 +150,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const onDown = (e: React.PointerEvent) => {
     if (menu) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    path.current = [{ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: performance.now() }];
+    path.current = [{ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp }];
     window.clearTimeout(holdTimer.current);
     holdTimer.current = window.setTimeout(() => {
       const p = path.current; if (!p.length) return;
@@ -162,7 +162,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const p = path.current; if (!p.length) return;
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY, last = p[p.length - 1];
     if (Math.hypot(x - last.x, y - last.y) < 3) return;
-    p.push({ x, y, t: performance.now() });
+    p.push({ x, y, t: e.timeStamp });
     const el = overlay.current!;
     if (p.length % 3 === 0) {
       ripples.current.push({ x, y, t: performance.now(), s: 0.5 });
@@ -173,7 +173,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     window.clearTimeout(holdTimer.current);
     const p = path.current; path.current = [];
     if (!p.length) return;
-    p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: performance.now() });
+    p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp });
     const { cx, cy, r } = centre();
     const g = readGesture(p, cx, cy, r);
     if (g.kind === 'tap') ripples.current.push({ x: p[0].x, y: p[0].y, t: performance.now(), s: 1.4 });
