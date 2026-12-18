@@ -356,6 +356,29 @@
     "tempoEnd": 1
    },
    "endChime": false
+  },
+  {
+   "id": "journey",
+   "name": "Journey of Life",
+   "tagline": "From the first cells to us, in one long dive up",
+   "mode": "hibernation",
+   "group": "calm",
+   "defaultMinutes": 21,
+   "minMinutes": 7,
+   "maxMinutes": 70,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 2,
+    "start": 0.75,
+    "body": 0.9,
+    "end": 0.8,
+    "brightStart": -0.06,
+    "brightEnd": 0.04,
+    "tempoStart": 0.95,
+    "tempoEnd": 1
+   },
+   "endChime": true,
+   "journey": true
   }
  ],
  "prompt": {
@@ -513,6 +536,18 @@
      "asmr",
      "tingles",
      "crackle"
+    ]
+   },
+   {
+    "id": "journey",
+    "words": [
+     "evolution",
+     "journey",
+     "origin",
+     "origins",
+     "dinosaurs",
+     "prehistoric",
+     "ancient"
     ]
    }
   ],

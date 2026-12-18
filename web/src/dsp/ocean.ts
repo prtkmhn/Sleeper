@@ -16,13 +16,18 @@ export interface OceanParams {
 }
 
 /** Which call each animal makes. */
-const CALLS: Record<string, 'song' | 'low' | 'whistle' | 'click' | 'none'> = {
+const CALLS: Record<string, 'song' | 'low' | 'whistle' | 'click' | 'chime' | 'horn' | 'none'> = {
   humpback: 'song', blueWhale: 'low', spermWhale: 'click', orca: 'whistle', dolphin: 'whistle', beluga: 'whistle',
   narwhal: 'click', whaleShark: 'none', manta: 'none', turtle: 'none', jelly: 'none', hammerhead: 'none',
   mola: 'none', sailfish: 'none', eagleRay: 'none',
+  // the Journey of Life: the first cells tinkle like glass, trilobites tick, sea reptiles call, and at the very end
+  // a lighthouse foghorn sounds far off across the water
+  cell: 'chime', trilobite: 'click', ichthyosaur: 'whistle', plesiosaur: 'low', lighthouse: 'horn',
+  anomalocaris: 'none', dunkleosteus: 'none', coelacanth: 'none', tiktaalik: 'none', ammonite: 'none',
 };
 
 const TIDE_SECONDS = 240;
+const CHIME_STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2];
 
 /** A sung, gliding tone with a few soft harmonics: one whale phrase or one dolphin whistle. */
 class Glide {
@@ -107,6 +112,8 @@ export class Ocean {
   private clickNext = 0;
   private clickPan = 0;
   private nextPing = 0;
+  /** Notes of a glassy chime waiting to ring, counted down in samples; -1 is a free slot. */
+  private chimes = Array.from({ length: 6 }, () => ({ at: -1, f: 0, pan: 0 }));
   private tidePh = 0;
   private sr: number;
   /** 0..1, the slow swell of the tide, also read by the engine to lift the music's brightness. */
@@ -175,6 +182,22 @@ export class Ocean {
         const f = r.range(5000, 9000);
         g.start(f, f * r.range(1.1, 1.5), f * r.range(0.7, 1.05), r.range(0.25, 0.7), 0.018, 0.05, 0.02, r.range(14, 30), pan, i * r.range(0.3, 0.6));
       }
+    } else if (kind === 'chime') {
+      // a little cluster of glassy notes from a high pentatonic, each ringing out slowly
+      const n = 3 + r.int(3);
+      const root = r.range(1500, 2100);
+      for (let i = 0; i < n; i++) {
+        const c = this.chimes[i];
+        c.at = Math.round(this.sr * (i * r.range(0.18, 0.42)));
+        c.f = root * CHIME_STEPS[r.int(CHIME_STEPS.length)];
+        c.pan = Math.max(-1, Math.min(1, pan + r.range(-0.3, 0.3)));
+      }
+    } else if (kind === 'horn') {
+      // a foghorn far across the water: one long, low, reedy note, then a lower answer
+      const d1 = r.range(3.2, 4.2);
+      this.glide()?.start(131, 129, 127, d1, 0.05, 0.9, 0.002, 0.6, pan * 0.5);
+      const d2 = r.range(3.0, 3.8), delay = r.range(4.4, 5.2);
+      this.glide()?.start(98, 97, 96, d2, 0.045, 0.9, 0.002, 0.6, pan * 0.5, delay);
     } else {
       // a train of soft clicks that speeds up, like a sperm whale or narwhal echolocating
       this.clickLeft = 10 + Math.floor(r.next() * 14);
@@ -198,6 +221,10 @@ export class Ocean {
     if (--this.nextCall <= 0) {
       this.call();
       this.nextCall = Math.round(sr * r.range(14, 34) * (1.3 - 0.5 * this.tide));
+    }
+    for (const c of this.chimes) {
+      if (c.at < 0) continue;
+      if (c.at-- === 0) this.blip().start(c.f, 0, r.range(1.2, 2.2), 0.022, c.pan);
     }
     if (this.clickLeft > 0 && --this.clickNext <= 0) {
       this.blip().start(r.range(2400, 3400), 0, 0.012, 0.05, this.clickPan);

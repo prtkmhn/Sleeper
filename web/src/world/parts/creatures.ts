@@ -4,13 +4,13 @@ import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
-import { type FinSpec, type Species, SCHOOLS, SPECIES } from './species';
+import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
 
 // ---------------------------------------------------------------- geometry
 
 interface Geo { pos: number[]; nrm: number[]; uv: number[]; idx: number[] }
 
-const PART = { body: 0, tail: 1, side: 2, top: 3, tusk: 4, head: 5 } as const;
+const PART = { body: 0, tail: 1, side: 2, top: 3, tusk: 4, head: 5, shell: 6 } as const;
 
 /** Body station at u, smoothly interpolated (Catmull-Rom) between the listed stations. */
 function station(sp: Species, u: number): [number, number, number] {
@@ -127,6 +127,44 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         addFlat(g, f.shape.map(([a, b]) => [o[0] - a * L, o[1] - b * 0.3 * L, o[2] + s * b * 0.4 * L] as V3), [0, 1, 0], 0, PART.head);
       }
       break;
+    case 'claw': {
+      // two spiny grasping arms under the head, reaching forward and curling down and back
+      const length = f.shape[1][0] * L, r0 = f.shape[1][1] * L, segs = f.count ?? 12;
+      const R = length / 2.6;
+      for (const s of [-1, 1]) {
+        const o: V3 = [x0 - 0.02 * L, (yo - hh * 0.4) * L, s * hw * 0.35 * L];
+        const pts: V3[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const th = (i / segs) * 2.6;
+          pts.push([o[0] + R * Math.sin(th), o[1] - R * (1 - Math.cos(th)), o[2] + s * (i / segs) * 0.04 * L]);
+        }
+        addTube(g, pts, (t) => r0 * (1 - 0.65 * t) * (0.85 + 0.15 * Math.cos(t * segs * Math.PI * 2)), 0, PART.tusk, 6);
+        // a spine under every segment
+        for (let i = 2; i < segs; i++) {
+          const p = pts[i], d = norm(sub(pts[i + 1], pts[i - 1]));
+          const dn: V3 = norm(cross(d, [0, 0, s]));
+          const tip = add(p, add(scale(dn, -r0 * 2.6), scale(d, -r0)));
+          const nn: V3 = [0, 0, s];
+          addFlat(g, [add(p, scale(d, r0 * 0.6)), tip, add(p, scale(d, -r0 * 0.6))], nn, 0, PART.tusk);
+        }
+      }
+      break;
+    }
+    case 'tentacles': {
+      // arms trailing forward from the head, spread in a loose cone
+      const n = f.count ?? 8, length = f.shape[1][0] * L, r0 = f.shape[1][1] * L;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const o: V3 = [x0, yo * L + Math.sin(a) * hh * 0.6 * L, Math.cos(a) * hw * 0.6 * L];
+        const spread = 0.35 + 0.1 * Math.sin(k * 2.3);
+        const d: V3 = norm([1, Math.sin(a) * spread - 0.12, Math.cos(a) * spread]);
+        const len2 = length * (0.75 + 0.25 * Math.abs(Math.sin(k * 1.7)));
+        const pts: V3[] = [];
+        for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(add(o, add(scale(d, t * len2), [0, -t * t * 0.05 * L, 0]))); }
+        addTube(g, pts, (t) => r0 * (1 - 0.85 * t), 0, PART.tusk, 4);
+      }
+      break;
+    }
     case 'tusk': {
       const length = f.shape[1][0] * L, r = f.shape[1][1] * L;
       const base = g.pos.length / 3, sides = 6;
@@ -142,10 +180,59 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
   }
 }
 
+/** A tapering tube through a list of points (arms, tentacles), its rings facing along the path. */
+function addTube(g: Geo, pts: V3[], radius: (t: number) => number, u: number, part: number, sides = 5): void {
+  const base = g.pos.length / 3;
+  for (let i = 0; i < pts.length; i++) {
+    const t = i / (pts.length - 1);
+    const d = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
+    const a = norm(cross(d, Math.abs(d[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1]));
+    const b = cross(d, a);
+    const r = radius(t);
+    for (let j = 0; j < sides; j++) {
+      const ang = (j / sides) * Math.PI * 2;
+      const n = add(scale(a, Math.cos(ang)), scale(b, Math.sin(ang)));
+      const q = add(pts[i], scale(n, r));
+      g.pos.push(q[0], q[1], q[2]); g.nrm.push(n[0], n[1], n[2]); g.uv.push(u, part);
+    }
+  }
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) {
+    const a = base + i * sides + j, b = base + i * sides + (j + 1) % sides;
+    g.idx.push(a, a + sides, b, b, a + sides, b + sides);
+  }
+}
+
+/** A coiled shell: a tube wound in a logarithmic spiral, growing a little over three times wider each turn. */
+function addShell(g: Geo, sp: Species, sh: ShellSpec, detail: number): void {
+  const L = sp.length;
+  const turns = sh.turns, tMax = turns * Math.PI * 2, b = Math.log(3.2) / (Math.PI * 2);
+  const rings = Math.round(60 + 90 * detail), sides = Math.round(10 + 8 * detail);
+  const base = g.pos.length / 3;
+  for (let i = 0; i <= rings; i++) {
+    const th = 0.8 + (tMax - 0.8) * (i / rings);
+    const k = Math.exp(b * (th - tMax));
+    const r = sh.r * k, rho = r * 0.5, w = sh.width * k;
+    const phi = -0.6 + (tMax - th);
+    const rad: V3 = [Math.cos(phi), Math.sin(phi), 0];
+    const c: V3 = [(sh.cx + rad[0] * r) * L, (sh.cy + rad[1] * r) * L, 0];
+    for (let j = 0; j < sides; j++) {
+      const ps = (j / sides) * Math.PI * 2;
+      const q = add(c, add(scale(rad, Math.cos(ps) * rho * L), [0, 0, Math.sin(ps) * w * L]));
+      const n = norm(add(scale(rad, Math.cos(ps) / rho), [0, 0, Math.sin(ps) / w]));
+      g.pos.push(q[0], q[1], q[2]); g.nrm.push(n[0], n[1], n[2]); g.uv.push(0.5, PART.shell);
+    }
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
+    const a = base + i * sides + j, bb = base + i * sides + (j + 1) % sides;
+    g.idx.push(a, bb, a + sides, bb, bb + sides, a + sides);
+  }
+}
+
 export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   const g: Geo = { pos: [], nrm: [], uv: [], idx: [] };
   addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
   for (const f of sp.fins) addFin(g, sp, f);
+  if (sp.shell) addShell(g, sp, sp.shell, detail);
   return mesh(gl, [
     { loc: 0, size: 3, data: new Float32Array(g.pos) },
     { loc: 1, size: 3, data: new Float32Array(g.nrm) },
@@ -204,6 +291,14 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.y += sin(ph + 1.0) * uLen * 0.008;
   } else {
     if (part > 2.5 && part < 3.5) p.z += sin(ph) * abs(p.y) * 0.45;
+    if (part > 3.5 && part < 4.5) {
+      float reach = max(0.0, p.x / uLen - 0.45);
+      p.y += sin(ph * 1.7 - p.x / uLen * 14.0) * uLen * 0.5 * reach * reach;
+      p.z += cos(ph * 1.3 - p.x / uLen * 11.0 + p.z * 9.0) * uLen * 0.35 * reach * reach;
+    }
+    // drifters pulse: a slow swell, like a cell breathing or a shell jetting
+    float pulse = 1.0 + sin(ph * 0.5) * 0.03 * step(part, 0.5);
+    p.yz *= pulse;
     p.z += sin(ph * 0.3 - u * 2.0) * uLen * 0.01;
   }
   if (part > 1.5 && part < 2.5 && style < 1.5) p.y += sin(ph * 0.5 + 1.0) * abs(p.z) * 0.12;
@@ -348,6 +443,84 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p == 23) {
     float dots = spot(vec2(lp.x * 70.0, (lp.y + 0.035) * 70.0), 0.32) * (1.0 - smoothstep(0.0, 0.012, abs(lp.y + 0.035)));
     emit = dots * 3.0;
+  } else if (p == 24) {
+    // trilobite: a head shield with crescent eyes, then ribbed segments split into three lobes
+    float side = abs(lp.z);
+    float axial = 1.0 - smoothstep(0.075, 0.095, side);
+    float groove = 1.0 - smoothstep(0.0, 0.018, abs(side - 0.085));
+    float seg = smoothstep(0.32, 0.5, abs(fract(lp.x * 26.0) - 0.5)) * step(0.18, u);
+    c = mix(uTopC * 0.8, uAccentC, axial * 0.45 + seg * 0.25);
+    c *= 1.0 - groove * 0.45 - seg * 0.2 * (1.0 - axial);
+    float eye = (1.0 - smoothstep(0.0, 0.02, length(vec2((u - 0.1) * 1.4, side - 0.13)) - 0.02)) * step(0.0, ln.y);
+    c = mix(c, vec3(0.05, 0.04, 0.03), eye * 0.85);
+    if (ln.y < -0.2) c = uBellyC;
+    shine *= 1.5;
+  } else if (p == 30) {
+    if (part > 5.5) {
+      // ammonite shell: ribs that follow the coil, brown flame bands, and a mother-of-pearl sheen
+      vec2 q = lp.xy - vec2(-0.16, 0.04);
+      float ang = atan(q.y, q.x), rr = length(q);
+      float ribs = 0.5 + 0.5 * sin(ang * 26.0 + log(rr + 0.01) * 3.0);
+      float bands = smoothstep(0.55, 0.8, sin(ang * 7.0 + rr * 30.0 + sin(ang * 3.0)));
+      c = mix(uTopC, uAccentC, bands * 0.75) * (0.78 + 0.3 * ribs);
+      emit = 0.04 * ribs;
+      shine *= 2.4;
+    } else {
+      c = mix(uBellyC, uAccentC, 0.4 + 0.4 * vnoise(lp * 40.0));
+      if (part > 3.5 && part < 4.5) c = mix(uBellyC, uTopC, 0.3);
+    }
+  } else if (p == 31) {
+    c = uTopC;
+  } else if (p == 32) {
+    // anomalocaris: banded back, see-through flaps with veins, black stalked eyes, orange spiny arms
+    float bands = smoothstep(0.3, 0.5, abs(fract(lp.x * 20.0) - 0.5));
+    c = mix(uTopC, uTopC * 0.6, bands * step(0.08, u));
+    if (part > 1.5 && part < 2.5) { c = mix(uBellyC, uAccentC, 0.4); c *= 0.8 + 0.3 * smoothstep(0.85, 1.0, abs(sin(atan(lp.z, lp.x) * 30.0))); emit = 0.05; }
+    if (part > 3.5 && part < 4.5) { c = uAccentC * (0.7 + 0.3 * sin(lp.x * 160.0)); shine *= 1.5; }
+    float eye = 1.0 - smoothstep(0.02, 0.035, length(vec2((u - 0.05) * 1.0, abs(lp.z) - 0.085)));
+    c = mix(c, vec3(0.02), eye * step(0.0, ln.y + 0.3));
+  } else if (p == 33) {
+    // dunkleosteus: a head of bony plates with dark seams and a shine like old bronze; mottled body behind
+    if (u < 0.3) {
+      vec2 d = cells(vec2(lp.x, lp.y + lp.z) * 11.0);
+      float seam = 1.0 - smoothstep(0.0, 0.06, d.y - d.x);
+      c = mix(uTopC * 1.25, uBellyC, smoothstep(0.1, -0.4, ln.y) * 0.6) * (0.9 + 0.2 * vnoise(lp * 50.0));
+      c = mix(c, uAccentC, seam * 0.8);
+      float jaw = 1.0 - smoothstep(0.0, 0.012, abs(lp.y + 0.02 - (0.08 - u) * 0.3));
+      c = mix(c, vec3(0.9, 0.85, 0.7), jaw * step(u, 0.12) * 0.8);
+      shine *= 2.6;
+    } else {
+      c *= 0.8 + 0.35 * fbm(lp * 16.0);
+    }
+    float eye = 1.0 - smoothstep(0.012, 0.022, length(vec2(u - 0.1, lp.y - 0.04)));
+    c = mix(c, vec3(0.9, 0.8, 0.4), eye * step(0.04, abs(lp.z)));
+  } else if (p == 34) {
+    // coelacanth: deep blue with white blotches, and fleshy fin lobes
+    float bl = smoothstep(0.62, 0.78, fbm(vec3(lp.x * 9.0, lp.y * 9.0, abs(lp.z) * 9.0) + 3.0));
+    c = mix(uTopC, uAccentC, bl * 0.85) * (0.85 + 0.25 * vnoise(lp * 70.0));
+    if (part > 1.5 && part < 2.5) c = mix(uBellyC, uTopC, 0.5);
+    float eye = 1.0 - smoothstep(0.012, 0.022, length(vec2(u - 0.07, lp.y - 0.025)));
+    c = mix(c, vec3(0.75, 0.85, 0.5), eye * step(0.03, abs(lp.z)));
+    shine *= 1.4;
+  } else if (p == 35) {
+    // ichthyosaur: counter-shaded, faint stripes, and a huge eye ringed with bone
+    float st = smoothstep(0.45, 0.5, abs(fract(lp.x * 9.0 + lp.y * 3.0) - 0.5)) * smoothstep(0.0, 0.5, ln.y);
+    c = mix(c, uTopC * 0.7, st * 0.3);
+    float e = length(vec2((u - 0.2) * 1.2, lp.y - 0.025));
+    c = mix(c, uAccentC, (1.0 - smoothstep(0.024, 0.03, e)) * step(0.025, abs(lp.z)));
+    c = mix(c, vec3(0.02), (1.0 - smoothstep(0.012, 0.016, e)) * step(0.025, abs(lp.z)));
+    shine *= 1.3;
+  } else if (p == 36) {
+    // plesiosaur: dappled back, pale belly
+    float dap = smoothstep(0.55, 0.7, fbm(lp * 22.0)) * smoothstep(-0.2, 0.4, ln.y);
+    c = mix(c, uAccentC, dap * 0.6);
+  } else if (p == 37) {
+    // tiktaalik: rough scales, mottled olive, eyes on top of a flat head
+    vec2 d = cells(vec2(lp.x * 60.0, (lp.y + lp.z) * 60.0));
+    c *= 0.75 + 0.35 * smoothstep(0.0, 0.25, d.y - d.x);
+    c = mix(c, uAccentC, smoothstep(0.6, 0.75, fbm(lp * 14.0)) * 0.5);
+    float eye = 1.0 - smoothstep(0.01, 0.018, length(vec2(u - 0.09, abs(lp.z) - 0.04)));
+    c = mix(c, vec3(0.85, 0.75, 0.3), eye * step(0.2, ln.y));
   }
   return c;
 }
@@ -365,6 +538,13 @@ void main() {
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uTop * spec * 1.2 + water(-v) * fres * 0.12;
   col += uAccent * (emit * (0.7 + 0.6 * uBeat) + uGlow * fres);
+  if (uPattern == 31) {
+    // a living cell: you see through the membrane to a bright nucleus and drifting grains
+    float facing = max(dot(n, v), 0.0);
+    float grains = smoothstep(0.72, 0.9, vnoise(vLp * 26.0 + vec3(0.0, uTime * 0.4, 0.0)));
+    col = uBellyC * 0.35 + uTopC * pow(1.0 - facing, 2.5) * 1.6;
+    col += uAccentC * (pow(facing, 7.0) * 1.4 + grains * 0.35 * facing) * (0.75 + 0.5 * uBeat);
+  }
   // animals stay a little clearer than the water around them, so they read from further away
   outColor = vec4(fogged(col, uCam + (vWp - uCam) * 0.72), 1.0);
 }`;

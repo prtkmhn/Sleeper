@@ -33,18 +33,26 @@ struct GardenView: View {
     enum Pane { case timer, mix }
     struct Ripple: Identifiable { let id = UUID(); let at: CGPoint; let born: Date; var size = 1.0 }
     struct Dot { let at: CGPoint; let born: Date }
-    struct Zone: Equatable { let name: String; let feel: String; let stamp: Date }
+    struct Zone: Equatable { let name: String; let feel: String; var line: String = ""; let stamp: Date }
 
     private var mode: ModeSpec { session.onBreak ? Modes.byId("relax") : session.soundingMode }
     private var baseId: String { session.mode.id }
-    private var band: Band { Garden.band(of: baseId) }
-    private var realm: String { Garden.realm(of: baseId) }
+    /// In the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place.
+    private var era: Era? { session.currentEra }
+    private var eraIndex: Int { era.flatMap { e in Garden.journey.firstIndex(of: e) } ?? 0 }
+    private var band: Band { era.map { Garden.band(atDepth: $0.depth) } ?? Garden.band(of: baseId) }
+    private var realm: String { era?.realm ?? Garden.realm(of: baseId) }
     private var glow: Color { mode.colors.count > 2 ? mode.colors[2] : .white }
-    private var animals: [String] { Garden.animals(for: baseId, on: Date()).map { Garden.animalName($0) } }
+    private var animals: [String] { (era?.species ?? Garden.animals(for: baseId, on: Date())).map { Garden.animalName($0) } }
 
     private var scene: GardenScene {
         let h = SessionModel.hourNow()
         let day = Context.daylight(hour: h, sunrise: session.sun?.sunrise ?? 6.5, sunset: session.sun?.sunset ?? 18.5)
+        if era != nil, let p = session.sessionShape?.progress,
+           let j = Garden.journeyScene(progress: p, date: Date(), daylight: day, weather: session.weather?.condition,
+                                       tempoBpm: session.params.tempo, playing: session.playing) {
+            return j
+        }
         return Garden.scene(for: baseId, date: Date(), daylight: day, weather: session.weather?.condition,
                             tempoBpm: session.params.tempo, playing: session.playing)
     }
@@ -52,7 +60,7 @@ struct GardenView: View {
     private var ocean: OceanParams {
         let bands = Garden.bands
         let i = Double(bands.firstIndex(of: band) ?? 0)
-        return OceanParams(amount: store.ocean, depth: i / Double(max(1, bands.count - 1)), animals: scene.species)
+        return OceanParams(amount: store.ocean, depth: i / Double(max(1, bands.count - 1)), animals: era?.voices ?? scene.species)
     }
 
     var body: some View {
@@ -77,7 +85,7 @@ struct GardenView: View {
                 touchLayer(geo.size)
                 overlay
                 if let zone {
-                    ZoneCard(name: zone.name, feel: zone.feel)
+                    ZoneCard(name: zone.name, feel: zone.feel, line: zone.line)
                         .id(zone.stamp)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .padding(.top, geo.size.height * 0.28)
@@ -108,7 +116,11 @@ struct GardenView: View {
         }
         .onChange(of: bridge.arrival?.at) { _, _ in
             guard let a = bridge.arrival else { return }
-            zone = Zone(name: a.name, feel: band.feel, stamp: a.at)
+            if let e = era, e.realm == a.realm {
+                zone = Zone(name: a.name, feel: e.when, line: e.line, stamp: a.at)
+            } else {
+                zone = Zone(name: a.name, feel: band.feel, stamp: a.at)
+            }
             UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
         }
         .onChange(of: session.telemetry) { _, t in
@@ -374,12 +386,14 @@ struct GardenView: View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(pickWhy.map { "Picked for you · \($0)" } ?? "\(Garden.realmName(realm)) · \(band.feel)")
+                    Text(era.map { "\(eraIndex + 1) of \(Garden.journey.count) · \($0.when)" }
+                         ?? pickWhy.map { "Picked for you · \($0)" } ?? "\(Garden.realmName(realm)) · \(band.feel)")
                         .font(.lull(12, .medium)).textCase(.uppercase).tracking(1.4)
                         .foregroundStyle(.white.opacity(0.6))
-                    Text(session.title)
+                    Text(era != nil ? Garden.realmName(realm) : session.title)
                         .font(.lull(34, .light)).lineLimit(2).minimumScaleFactor(0.6)
                     Text(session.onBreak ? "Break · look away from the screen"
+                         : era != nil ? "\(session.title) · with the \(animals.joined(separator: " and the "))"
                          : "\(mode.tagline) · with the \(animals.joined(separator: " and the ")) today")
                         .font(.lull(14)).foregroundStyle(.white.opacity(0.72))
                 }
@@ -469,7 +483,11 @@ struct GardenView: View {
 
     private var wordList: [Word] {
         let fav = store.favorites.contains("m:\(baseId)")
-        var w: [Word] = [
+        var w: [Word] = []
+        if era == nil {
+            w.append(Word(id: "journey", text: "Journey of life") { startTilt(); session.startSession("journey") })
+        }
+        w += [
             Word(id: "all", text: "All soundscapes") { sheet = .library },
             Word(id: "describe", text: "Describe a mood") { sheet = .describe },
             Word(id: "find", text: "Find the animal") { bridge.inspect("hero") },

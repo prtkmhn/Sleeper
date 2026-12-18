@@ -28,7 +28,15 @@
     "mola": "ocean sunfish",
     "sailfish": "sailfish",
     "eagleRay": "spotted eagle rays",
-    "spermWhale": "sperm whale"
+    "spermWhale": "sperm whale",
+    "cell": "first cells",
+    "anomalocaris": "anomalocaris",
+    "dunkleosteus": "dunkleosteus",
+    "coelacanth": "coelacanth",
+    "tiktaalik": "tiktaalik",
+    "ammonite": "ammonites",
+    "ichthyosaur": "ichthyosaurs",
+    "plesiosaur": "plesiosaur"
   },
   "modes": {
     "focus": {
@@ -405,6 +413,278 @@
       "jellies": 22,
       "school": "lantern",
       "schoolSize": 0.6
+    },
+    "dawn": {
+      "rays": 0,
+      "stars": 0.15,
+      "vent": 0.9,
+      "fog": 0.024,
+      "islands": 7,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0,
+      "snow": 0.5,
+      "plankton": 1.0,
+      "bubbles": 0.55,
+      "sparks": 0.9,
+      "siphon": 0.15,
+      "jellies": 0,
+      "school": "none",
+      "schoolSize": 0,
+      "name": "First Light",
+      "deep": "#020608",
+      "mid": "#06252a",
+      "top": "#1d5a55",
+      "accent": "#ffb066",
+      "islandStyle": "dawn"
+    },
+    "ediacara": {
+      "rays": 0.35,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.022,
+      "islands": 8,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0,
+      "snow": 0.6,
+      "plankton": 0.5,
+      "bubbles": 0.15,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 5,
+      "school": "none",
+      "schoolSize": 0,
+      "name": "The Quiet Garden",
+      "deep": "#06121c",
+      "mid": "#1f4b55",
+      "top": "#7fb7a8",
+      "accent": "#f2c6a0",
+      "islandStyle": "frond",
+      "fronds": 1.0
+    },
+    "cambrian": {
+      "rays": 0.6,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.02,
+      "islands": 9,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0.6,
+      "snow": 0.35,
+      "plankton": 0.45,
+      "bubbles": 0.25,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 3,
+      "school": "trilobite",
+      "schoolSize": 0.35,
+      "name": "The Cambrian Bloom",
+      "deep": "#061a2a",
+      "mid": "#1b5f76",
+      "top": "#8fd9d0",
+      "accent": "#ffb35c",
+      "islandStyle": "reef",
+      "crinoids": 0.6
+    },
+    "devonian": {
+      "rays": 0.75,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.019,
+      "islands": 9,
+      "kelp": 0.15,
+      "coral": 0.7,
+      "anemone": 0.6,
+      "snow": 0.25,
+      "plankton": 0.35,
+      "bubbles": 0.3,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 1,
+      "school": "silverside",
+      "schoolSize": 0.6,
+      "name": "The Age of Fishes",
+      "deep": "#08202e",
+      "mid": "#1d6276",
+      "top": "#a3dcc9",
+      "accent": "#e7c36a",
+      "islandStyle": "coral",
+      "crinoids": 0.8
+    },
+    "mesozoic": {
+      "rays": 0.85,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.017,
+      "islands": 9,
+      "kelp": 0.4,
+      "coral": 0.35,
+      "anemone": 0.4,
+      "snow": 0.2,
+      "plankton": 0.3,
+      "bubbles": 0.35,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "sardine",
+      "schoolSize": 0.7,
+      "name": "Sea Dragons",
+      "deep": "#082036",
+      "mid": "#1e6a92",
+      "top": "#a6e1ee",
+      "accent": "#ffd27a",
+      "islandStyle": "rock",
+      "crinoids": 0.5
+    },
+    "whales": {
+      "rays": 0.95,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.016,
+      "islands": 8,
+      "kelp": 0.2,
+      "coral": 0.8,
+      "anemone": 0.6,
+      "snow": 0.15,
+      "plankton": 0.25,
+      "bubbles": 0.4,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "sardine",
+      "schoolSize": 0.9,
+      "name": "Song of the Whales",
+      "deep": "#08243f",
+      "mid": "#1a73a8",
+      "top": "#b6ecf6",
+      "accent": "#9fd8ff",
+      "islandStyle": "coral"
+    },
+    "surface": {
+      "rays": 0.8,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.015,
+      "islands": 7,
+      "kelp": 0.3,
+      "coral": 0.4,
+      "anemone": 0.3,
+      "snow": 0.08,
+      "plankton": 0.35,
+      "bubbles": 0.55,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 1,
+      "school": "silverside",
+      "schoolSize": 0.6,
+      "name": "Us",
+      "deep": "#06152b",
+      "mid": "#18507e",
+      "top": "#8fcde6",
+      "accent": "#ffd08a",
+      "islandStyle": "rock",
+      "sky": 1,
+      "lookUp": 0.55
     }
-  }
+  },
+  "journey": [
+    {
+      "realm": "dawn",
+      "mode": "hibernation",
+      "depth": -78,
+      "species": [
+        "cell"
+      ],
+      "voices": [
+        "cell"
+      ],
+      "when": "3.8 billion years ago",
+      "line": "Warm water seeps from the sea floor. In its glow, the first cells begin to copy themselves."
+    },
+    {
+      "realm": "ediacara",
+      "mode": "solfeggio",
+      "depth": -68,
+      "species": [
+        "jelly"
+      ],
+      "voices": [],
+      "when": "560 million years ago",
+      "line": "Soft, quilted lives lie still on the mud. Nothing hunts yet. The sea is a quiet garden."
+    },
+    {
+      "realm": "cambrian",
+      "mode": "orbit",
+      "depth": -55,
+      "species": [
+        "anomalocaris"
+      ],
+      "voices": [
+        "trilobite"
+      ],
+      "when": "520 million years ago",
+      "line": "Eyes, shells and legs appear almost at once. The first hunter glides over the reef."
+    },
+    {
+      "realm": "devonian",
+      "mode": "relax",
+      "depth": -40,
+      "species": [
+        "dunkleosteus",
+        "coelacanth",
+        "tiktaalik"
+      ],
+      "voices": [],
+      "when": "380 million years ago",
+      "line": "Fish grow jaws and armour. Lobe-finned fish grow wrists, and one of them is about to try the land."
+    },
+    {
+      "realm": "mesozoic",
+      "mode": "odyssey",
+      "depth": -28,
+      "species": [
+        "ichthyosaur",
+        "plesiosaur",
+        "ammonite"
+      ],
+      "voices": [
+        "ichthyosaur",
+        "plesiosaur"
+      ],
+      "when": "180 million years ago",
+      "line": "Reptiles return to the sea and rule it. Coiled ammonites drift through sunlit water."
+    },
+    {
+      "realm": "whales",
+      "mode": "uplift",
+      "depth": -15,
+      "species": [
+        "humpback",
+        "dolphin"
+      ],
+      "voices": [
+        "humpback",
+        "dolphin"
+      ],
+      "when": "30 million years ago to today",
+      "line": "Mammals that once walked come home to the water, and the sea fills with song."
+    },
+    {
+      "realm": "surface",
+      "mode": "wake",
+      "depth": -4,
+      "species": [
+        "dolphin",
+        "turtle"
+      ],
+      "voices": [
+        "dolphin",
+        "lighthouse"
+      ],
+      "when": "Now",
+      "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again."
+    }
+  ]
 }

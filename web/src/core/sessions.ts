@@ -16,6 +16,8 @@ export interface SessionSpec {
   defaultMinutes: number; minMinutes: number; maxMinutes: number;
   arc: SessionArc; endChime: boolean;
   outroMode?: string; headphones?: boolean; intervals?: boolean;
+  /** The Journey of Life: the music and the sea move through the eras of life as the session goes on. */
+  journey?: boolean;
 }
 
 interface Keywords { id: string; words: string[] }

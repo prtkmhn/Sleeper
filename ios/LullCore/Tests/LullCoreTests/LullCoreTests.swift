@@ -253,7 +253,7 @@ final class SessionsTests: XCTestCase {
     struct F: Decodable { let shapes: [Shapes]; let prompts: [Prompt]; let energy: [Energy] }
 
     func testSixteenSessionsPointAtRealModes() {
-        XCTAssertEqual(Sessions.all.count, 16)
+        XCTAssertEqual(Sessions.all.count, 17)
         for s in Sessions.all {
             XCTAssertEqual(Modes.byId(s.mode).id, s.mode, s.id)
             if let o = s.outroMode { XCTAssertEqual(Modes.byId(o).id, o, s.id) }

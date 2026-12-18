@@ -1695,6 +1695,112 @@
      }
     }
    ]
+  },
+  {
+   "id": "journey",
+   "total": 1260,
+   "cases": [
+    {
+     "elapsed": 0,
+     "shape": {
+      "phase": "intro",
+      "progress": 0,
+      "level": 0.75,
+      "bright": -0.06,
+      "tempo": 0.95
+     }
+    },
+    {
+     "elapsed": 30,
+     "shape": {
+      "phase": "intro",
+      "progress": 0.023809523809523808,
+      "level": 0.825,
+      "bright": -0.03,
+      "tempo": 0.975
+     }
+    },
+    {
+     "elapsed": 90,
+     "shape": {
+      "phase": "body",
+      "progress": 0.07142857142857142,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 252,
+     "shape": {
+      "phase": "body",
+      "progress": 0.2,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 630,
+     "shape": {
+      "phase": "body",
+      "progress": 0.5,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1008,
+     "shape": {
+      "phase": "body",
+      "progress": 0.8,
+      "level": 0.9,
+      "bright": 0,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1200,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.9523809523809523,
+      "level": 0.8500000000000001,
+      "bright": 0.02,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1255,
+     "shape": {
+      "phase": "outro",
+      "progress": 0.996031746031746,
+      "level": 0.8005063657407407,
+      "bright": 0.03979745370370371,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1260,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.8,
+      "bright": 0.04,
+      "tempo": 1
+     }
+    },
+    {
+     "elapsed": 1270,
+     "shape": {
+      "phase": "done",
+      "progress": 1,
+      "level": 0.8,
+      "bright": 0.04,
+      "tempo": 1
+     }
+    }
+   ]
   }
  ],
  "prompts": [

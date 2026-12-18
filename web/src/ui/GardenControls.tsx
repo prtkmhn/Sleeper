@@ -220,13 +220,14 @@ export function ShellButton({ onClick }: { onClick: () => void }) {
 
 // ---------------------------------------------------------------- the name card
 
-export function ZoneCard({ name, feel, stamp }: { name: string; feel: string; stamp: number }) {
+export function ZoneCard({ name, feel, line, stamp }: { name: string; feel: string; line?: string; stamp: number }) {
   if (!stamp) return null;
   return (
-    <div className="zone" key={stamp} aria-live="polite">
+    <div className={`zone ${line ? 'era' : ''}`} key={stamp} aria-live="polite">
       <i />
       <h2>{name}</h2>
       <p>{feel}</p>
+      {line && <blockquote>{line}</blockquote>}
     </div>
   );
 }

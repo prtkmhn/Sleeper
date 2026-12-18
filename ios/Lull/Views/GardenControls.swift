@@ -520,15 +520,23 @@ struct ShellButton: View {
 struct ZoneCard: View {
     let name: String
     let feel: String
+    /// A line about the era, in the Journey of Life; the card then stays up longer so it can be read.
+    var line: String = ""
     @State private var shown = false
 
     var body: some View {
         VStack(spacing: 8) {
             LinearGradient(colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing)
                 .frame(width: shown ? 220 : 0, height: 1)
-            Text(name.uppercased()).font(.lull(36, .ultraLight)).tracking(shown ? 3 : 10)
+            Text(name.uppercased()).font(.lull(line.isEmpty ? 36 : 30, .ultraLight)).tracking(shown ? 3 : 10)
+                .lineLimit(2).minimumScaleFactor(0.7)
             Text(feel.uppercased()).font(.lull(13)).tracking(4).foregroundStyle(.white.opacity(0.75))
+            if !line.isEmpty {
+                Text(line).font(.lull(16, .light)).italic().foregroundStyle(.white.opacity(0.92))
+                    .frame(maxWidth: 330).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .padding(.horizontal, 24)
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
         .opacity(shown ? 1 : 0)
@@ -539,7 +547,7 @@ struct ZoneCard: View {
         .accessibilityElement(children: .combine)
         .task {
             withAnimation(.easeOut(duration: 1.0)) { shown = true }
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(nanoseconds: line.isEmpty ? 4_000_000_000 : 7_500_000_000)
             withAnimation(.easeIn(duration: 1.1)) { shown = false }
         }
     }

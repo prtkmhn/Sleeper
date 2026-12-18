@@ -4,7 +4,7 @@
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
 
 export type SwimStyle = 'vertical' | 'lateral' | 'wing' | 'paddle' | 'drift';
-export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns';
+export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles';
 
 export interface FinSpec {
   kind: FinKind;
@@ -12,7 +12,11 @@ export interface FinSpec {
   shape: [number, number][];  // outline: [back along the body, out from the body], in body lengths
   droop?: number;             // pectorals: angle below horizontal, radians
   sweep?: number;             // pectorals: angle swept back, radians
+  count?: number;             // tentacles: how many
 }
+
+/** A coiled shell (ammonites), in body lengths: the coil's centre, its outer radius, turns and thickness. */
+export interface ShellSpec { cx: number; cy: number; r: number; turns: number; width: number }
 
 export interface Species {
   id: string;
@@ -29,6 +33,7 @@ export interface Species {
   top: string; belly: string; accent: string;
   group: [number, number];    // how many swim together: min, max
   glow?: number;              // bioluminescent accents
+  shell?: ShellSpec;
 }
 
 // Fin outlines reused by several animals
@@ -205,6 +210,110 @@ export const SPECIES: Record<string, Species> = {
     swim: 'lateral', freq: 1.4, amp: 0.05, wave: 3.6, speed: 3.5, pattern: 11,
     top: '#0d2a5a', belly: '#c9d6e0', accent: '#5fb4ff', group: [1, 3],
   },
+
+  // ---------------------------------------------------------------- the journey of life: animals from deep time
+
+  cell: {
+    // a protocell, drawn the size of a hand so you can see it: a glowing membrane around a bright nucleus
+    id: 'cell', length: 0.7,
+    body: [[0, 0.04, 0.04, 0], [0.06, 0.2, 0.19, 0], [0.22, 0.34, 0.32, 0], [0.5, 0.37, 0.35, 0], [0.78, 0.33, 0.32, 0], [0.94, 0.19, 0.18, 0], [1, 0.04, 0.04, 0]],
+    fins: [],
+    swim: 'drift', freq: 0.5, amp: 0.03, wave: 1, speed: 0.22, pattern: 31,
+    top: '#7fffd4', belly: '#1f6e66', accent: '#d8fff4', group: [7, 12], glow: 1,
+  },
+  anomalocaris: {
+    // the first great hunter: a flat body rowed by a wave of side flaps, two spiny grasping arms, stalked eyes
+    id: 'anomalocaris', length: 1.0, flat: 0.55,
+    body: [[0, 0.035, 0.025, 0], [0.04, 0.08, 0.045, 0], [0.12, 0.1, 0.055, 0], [0.3, 0.11, 0.06, 0], [0.5, 0.1, 0.055, 0], [0.7, 0.075, 0.045, 0], [0.86, 0.045, 0.03, 0], [1, 0.02, 0.014, 0]],
+    fins: [
+      ...[0.15, 0.22, 0.29, 0.36, 0.43, 0.5, 0.57, 0.64, 0.71, 0.78].map((at, i): FinSpec => {
+        const k = 1 - i * 0.06;
+        return { kind: 'pectoral', at, shape: [[0, 0], [0.012 * k, 0.07 * k], [0.04 * k, 0.12 * k], [0.075 * k, 0.12 * k], [0.08 * k, 0.06 * k], [0.065, 0]], droop: 0.08, sweep: 0.35 };
+      }),
+      { kind: 'claw', at: 0.02, shape: [[0, 0], [0.26, 0.018]], count: 13 },
+      { kind: 'fluke', at: 0.9, shape: mirror([[0, 0], [0.04, 0.05], [0.09, 0.11], [0.07, 0.05], [0.12, 0.09], [0.1, 0.03], [0.14, 0.05], [0.12, 0]]) },
+    ],
+    swim: 'wing', freq: 0.9, amp: 0.55, wave: 10, speed: 0.9, pattern: 32,
+    top: '#a5442f', belly: '#e9b08c', accent: '#ffcf9e', group: [1, 2],
+  },
+  dunkleosteus: {
+    // an armoured fish the size of a van, its head and jaws made of bony plates that slice like shears
+    id: 'dunkleosteus', length: 6, flat: 0.2,
+    body: [[0, 0.05, 0.06, -0.01], [0.03, 0.09, 0.1, -0.006], [0.1, 0.115, 0.13, 0], [0.22, 0.125, 0.14, 0.005], [0.4, 0.1, 0.11, 0.005],
+      [0.6, 0.07, 0.08, 0], [0.8, 0.038, 0.045, 0], [0.93, 0.016, 0.02, 0], [1, 0.006, 0.008, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.42, shape: SHARK_DORSAL.map(([a, b]) => [a * 0.9, b * 0.8] as [number, number]) },
+      { kind: 'anal', at: 0.68, shape: [[0, 0], [0.03, 0.04], [0.06, 0.05], [0.06, 0.02], [0.08, 0]] },
+      { kind: 'pectoral', at: 0.3, shape: [[0, 0], [0.04, 0.06], [0.09, 0.12], [0.1, 0.12], [0.08, 0.05], [0.07, 0]], droop: 0.4, sweep: 0.7 },
+      { kind: 'caudal', at: 0.94, shape: SHARK_TAIL },
+    ],
+    swim: 'lateral', freq: 0.6, amp: 0.05, wave: 3, speed: 1.3, pattern: 33,
+    top: '#4d4636', belly: '#bdb294', accent: '#1f1b14', group: [1, 1],
+  },
+  coelacanth: {
+    // a lobe-finned fish, cousin of the fish that walked: fleshy fins that move like legs, white blotches on blue
+    id: 'coelacanth', length: 1.9, flat: 0.1,
+    body: [[0, 0.03, 0.05, 0], [0.05, 0.07, 0.1, 0], [0.15, 0.1, 0.15, 0.005], [0.35, 0.11, 0.16, 0.005], [0.6, 0.08, 0.12, 0], [0.8, 0.05, 0.08, 0], [0.9, 0.035, 0.055, 0], [1, 0.03, 0.06, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.3, shape: [[0, 0], [0.01, 0.1], [0.04, 0.13], [0.08, 0.1], [0.1, 0]] },
+      { kind: 'dorsal', at: 0.6, shape: [[0, 0], [0.02, 0.06], [0.06, 0.1], [0.1, 0.07], [0.11, 0]] },
+      { kind: 'anal', at: 0.62, shape: [[0, 0], [0.02, 0.06], [0.06, 0.1], [0.1, 0.07], [0.11, 0]] },
+      { kind: 'flipper', at: 0.2, shape: [[0, 0], [0.03, 0.06], [0.07, 0.12], [0.11, 0.15], [0.12, 0.12], [0.09, 0.04], [0.07, 0]], droop: 0.85, sweep: 0.6 },
+      { kind: 'flipper', at: 0.5, shape: [[0, 0], [0.03, 0.05], [0.06, 0.1], [0.09, 0.11], [0.09, 0.07], [0.06, 0]], droop: 1.05, sweep: 0.6 },
+      { kind: 'caudal', at: 0.88, shape: [[0, 0.07], [0.06, 0.13], [0.12, 0.12], [0.12, 0.03], [0.17, 0.02], [0.17, -0.02], [0.12, -0.03], [0.12, -0.12], [0.06, -0.13], [0, -0.07]] },
+    ],
+    swim: 'lateral', freq: 0.5, amp: 0.03, wave: 2.5, speed: 0.6, pattern: 34,
+    top: '#22375a', belly: '#3b5378', accent: '#e8f0f8', group: [1, 2],
+  },
+  tiktaalik: {
+    // the fish with wrists: a flat head with eyes on top, and front fins that could prop it up in the shallows
+    id: 'tiktaalik', length: 2.7, flat: 0.55,
+    body: [[0, 0.03, 0.012, 0], [0.05, 0.075, 0.025, 0], [0.12, 0.095, 0.04, 0.004], [0.2, 0.095, 0.055, 0.006], [0.4, 0.08, 0.06, 0.006],
+      [0.6, 0.06, 0.05, 0], [0.8, 0.035, 0.035, 0], [1, 0.008, 0.01, 0]],
+    fins: [
+      { kind: 'flipper', at: 0.22, shape: [[0, 0], [0.03, 0.06], [0.06, 0.13], [0.08, 0.18], [0.11, 0.19], [0.1, 0.14], [0.07, 0.05], [0.05, 0]], droop: 0.95, sweep: 0.35 },
+      { kind: 'flipper', at: 0.58, shape: [[0, 0], [0.03, 0.05], [0.06, 0.09], [0.08, 0.08], [0.06, 0]], droop: 0.9, sweep: 0.6 },
+      { kind: 'dorsal', at: 0.62, shape: [[0, 0], [0.05, 0.02], [0.15, 0.03], [0.3, 0.025], [0.38, 0]] },
+      { kind: 'caudal', at: 0.85, shape: [[0, 0.03], [0.08, 0.06], [0.16, 0.04], [0.18, 0], [0.16, -0.04], [0.08, -0.05], [0, -0.03]] },
+    ],
+    swim: 'lateral', freq: 0.7, amp: 0.06, wave: 3.5, speed: 0.8, pattern: 37,
+    top: '#5c5a38', belly: '#cbbf98', accent: '#2b2a1a', group: [1, 1],
+  },
+  ammonite: {
+    // a squid in a coiled, ribbed shell, jetting slowly with its arms trailing in front
+    id: 'ammonite', length: 0.9,
+    body: [[0, 0.02, 0.02, -0.02], [0.08, 0.07, 0.07, -0.03], [0.18, 0.1, 0.1, -0.04], [0.3, 0.11, 0.11, -0.04], [0.42, 0.06, 0.06, -0.02], [1, 0.02, 0.02, 0]],
+    fins: [{ kind: 'tentacles', at: 0.02, shape: [[0, 0], [0.32, 0.012]], count: 10 }],
+    shell: { cx: -0.16, cy: 0.04, r: 0.36, turns: 3, width: 0.16 },
+    swim: 'drift', freq: 0.8, amp: 0.02, wave: 1, speed: 0.5, pattern: 30,
+    top: '#e9d8b4', belly: '#9c6a42', accent: '#5b3a22', group: [3, 6],
+  },
+  ichthyosaur: {
+    // a reptile shaped like a dolphin long before dolphins: a long beak, the largest eyes of any animal, a crescent tail
+    id: 'ichthyosaur', length: 4, flat: 0.15,
+    body: [[0, 0.004, 0.004, -0.004], [0.12, 0.013, 0.013, -0.004], [0.18, 0.042, 0.048, 0.002], [0.25, 0.085, 0.095, 0.006], [0.42, 0.1, 0.11, 0.006],
+      [0.6, 0.075, 0.085, 0], [0.78, 0.035, 0.045, 0], [0.9, 0.018, 0.022, 0], [1, 0.008, 0.01, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.4, shape: DOLPHIN_DORSAL },
+      { kind: 'flipper', at: 0.27, shape: PADDLE.map(([a, b]) => [a * 1.1, b * 1.15] as [number, number]), droop: 0.55, sweep: 0.6 },
+      { kind: 'flipper', at: 0.56, shape: PADDLE.map(([a, b]) => [a * 0.7, b * 0.7] as [number, number]), droop: 0.7, sweep: 0.6 },
+      { kind: 'caudal', at: 0.94, shape: [[0, 0.02], [0.08, 0.14], [0.14, 0.24], [0.15, 0.2], [0.1, 0.05], [0.12, 0], [0.1, -0.05], [0.15, -0.2], [0.14, -0.24], [0.08, -0.14], [0, -0.02]] },
+    ],
+    swim: 'lateral', freq: 1.2, amp: 0.05, wave: 3.4, speed: 3.0, pattern: 35,
+    top: '#47525e', belly: '#d8d3c3', accent: '#e9c46a', group: [2, 4],
+  },
+  plesiosaur: {
+    // a long neck, a small head, and four great flippers that row it through the water like wings
+    id: 'plesiosaur', length: 5.2, flat: 0.4,
+    body: [[0, 0.02, 0.018, 0], [0.035, 0.032, 0.026, 0], [0.07, 0.022, 0.022, 0], [0.2, 0.027, 0.027, 0], [0.33, 0.045, 0.042, 0], [0.42, 0.1, 0.075, 0],
+      [0.55, 0.13, 0.09, 0], [0.68, 0.11, 0.08, 0], [0.8, 0.05, 0.045, 0], [0.92, 0.02, 0.02, 0], [1, 0.006, 0.006, 0]],
+    fins: [
+      { kind: 'flipper', at: 0.46, shape: [[0, 0], [0.04, 0.1], [0.08, 0.24], [0.1, 0.34], [0.11, 0.33], [0.09, 0.2], [0.07, 0.06], [0.06, 0]], droop: 0.12, sweep: 0.8 },
+      { kind: 'flipper', at: 0.7, shape: [[0, 0], [0.04, 0.09], [0.07, 0.21], [0.09, 0.3], [0.1, 0.29], [0.08, 0.17], [0.06, 0.05], [0.05, 0]], droop: 0.1, sweep: 0.9 },
+    ],
+    swim: 'paddle', freq: 0.35, amp: 0.3, wave: 0.5, speed: 1.3, pattern: 36,
+    top: '#3c4a44', belly: '#d2ccb6', accent: '#7c916b', group: [1, 2],
+  },
 };
 
 /** Little fish that fill the water in schools. */
@@ -232,6 +341,13 @@ export const SCHOOLS: Record<string, Species> = {
     body: [[0, 0.015, 0.02, 0], [0.1, 0.04, 0.06, 0], [0.4, 0.045, 0.07, 0], [0.7, 0.03, 0.045, 0], [0.88, 0.012, 0.016, 0], [1, 0.004, 0.005, 0]],
     fins: [{ kind: 'caudal', at: 0.87, shape: FISH_TAIL }],
     swim: 'lateral', freq: 2.5, amp: 0.07, wave: 3.5, speed: 0.8, pattern: 23, top: '#0c1016', belly: '#1d2630', accent: '#7fe8ff', group: [0, 0], glow: 1,
+  },
+  trilobite: {
+    // three-lobed and armoured, with a curved shield over the head: once the most common animals in the sea
+    id: 'trilobite', length: 0.42, flat: 0.85,
+    body: [[0, 0.17, 0.025, 0], [0.04, 0.29, 0.045, 0.005], [0.16, 0.33, 0.07, 0.01], [0.32, 0.29, 0.08, 0.01], [0.56, 0.23, 0.07, 0.008], [0.8, 0.14, 0.05, 0.004], [0.95, 0.06, 0.03, 0], [1, 0.02, 0.01, 0]],
+    fins: [{ kind: 'horns', at: 0.06, shape: [[0, 0], [0.16, 0.05], [0.34, 0.07], [0.16, 0.02]] }],
+    swim: 'lateral', freq: 1.4, amp: 0.012, wave: 2, speed: 0.55, pattern: 24, top: '#6e5b43', belly: '#3a2f25', accent: '#d4b07c', group: [0, 0],
   },
 };
 

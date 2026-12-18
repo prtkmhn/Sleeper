@@ -114,3 +114,27 @@ describe('water gestures', () => {
     expect(readGesture(loop(2), 200, 400, 50)).toEqual({ kind: 'circle', loops: 2 });
   });
 });
+
+describe('journey of life', () => {
+  it('rises from the first cells to us through seven eras, each with its own music and animals', async () => {
+    const { JOURNEY, eraAt, journeyScene } = await import('../src/core/garden');
+    const { modeById } = await import('../src/core/modes');
+    const { SPECIES, SCHOOLS } = await import('../src/world/parts/species');
+    expect(JOURNEY.map((e) => e.realm)).toEqual(['dawn', 'ediacara', 'cambrian', 'devonian', 'mesozoic', 'whales', 'surface']);
+    for (let i = 0; i < JOURNEY.length; i++) {
+      const e = JOURNEY[i];
+      expect(modeById(e.mode).id).toBe(e.mode);
+      expect(REALM_NAMES[e.realm].length).toBeGreaterThan(1);
+      for (const a of e.species) { expect(a === 'jelly' || !!SPECIES[a], a).toBe(true); expect(ANIMAL_NAMES[a], a).toBeTruthy(); }
+      if (i > 0) expect(e.depth).toBeGreaterThan(JOURNEY[i - 1].depth);
+    }
+    expect(SCHOOLS.trilobite).toBeTruthy();
+    expect(eraAt(0).index).toBe(0);
+    expect(eraAt(0.5).index).toBe(3);
+    expect(eraAt(1).index).toBe(6);
+    const d = { date: new Date(2026, 11, 18), daylight: 1 };
+    expect(journeyScene(0, d).realm).toBe('dawn');
+    expect(journeyScene(0, d).species).toEqual(['cell']);
+    expect(journeyScene(0.99, d).night).toBeLessThan(journeyScene(6.05 / 7, d).night);
+  });
+});

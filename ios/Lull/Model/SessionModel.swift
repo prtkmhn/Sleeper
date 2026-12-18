@@ -98,7 +98,14 @@ final class SessionModel: ObservableObject {
         if let sp = sessionSpec, let out = sp.outroMode, let sh = sessionShape, sh.phase == .outro || sh.phase == .done {
             return Modes.byId(out)
         }
+        if let era = currentEra { return Modes.byId(era.mode) }
         return mode
+    }
+
+    /// The era of the Journey of Life that is playing now, or nil outside it.
+    var currentEra: Era? {
+        guard sessionSpec?.journey == true, let sh = sessionShape, sh.phase != .done else { return nil }
+        return Garden.era(at: sh.progress)?.era
     }
 
     var title: String { onBreak ? "Break" : (label ?? sessionSpec?.name ?? mode.name) }

@@ -17,6 +17,8 @@ public struct SessionSpec: Codable, Equatable, Identifiable, Sendable {
     public var outroMode: String?
     public var headphones: Bool?
     public var intervals: Bool?
+    /// The Journey of Life: the music and the sea move through the eras of life as the session goes on.
+    public var journey: Bool?
 }
 
 public enum SessionPhase: String, Codable, Sendable { case intro, body, outro, done }

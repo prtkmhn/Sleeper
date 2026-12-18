@@ -14,7 +14,7 @@ import { Post } from './post';
 export interface WorldSceneInput {
   place?: number; depth?: number; night?: number; glow?: number; tint?: number[]; tintAmt?: number;
   rain?: number; tempo?: number; species?: string[]; seed?: number;
-  /** The realm (theme world): lagoon, coral, kelp, drift, ember or abyss. */
+  /** The realm (theme world): lagoon, coral, kelp, drift, ember, abyss, or one of the journey's eras. */
   realm?: string;
 }
 
@@ -50,8 +50,20 @@ export interface World {
   destroy(): void;
 }
 
-type Realm = typeof data.realms.lagoon;
-const REALMS = data.realms as Record<string, Realm>;
+/** A realm as written in shared/garden.json. The journey's eras add ancient plants and, at the top, the sky. */
+interface Realm {
+  name: string; deep: string; mid: string; top: string; accent: string;
+  rays: number; stars: number; vent: number; fog: number;
+  islands: number; islandStyle: string; kelp: number; coral: number; anemone: number;
+  snow: number; plankton: number; bubbles: number; sparks: number; siphon: number; jellies: number;
+  school: string; schoolSize: number;
+  fronds?: number; crinoids?: number;
+  /** 1 where the sky shows through the surface (the last era, "Us"). */
+  sky?: number;
+  /** How far the camera tips its gaze upward here, radians. */
+  lookUp?: number;
+}
+const REALMS = data.realms as unknown as Record<string, Realm>;
 export const REALM_IDS = Object.keys(REALMS);
 export const realmName = (id: string): string => REALMS[id]?.name ?? id;
 
@@ -67,16 +79,110 @@ const QUALITY = [
 const BACKDROP_FS = `#version 300 es
 ${COMMON}
 uniform mat4 uInvViewProj;
+uniform float uSky;   // 0..1: how much of the world above shows through the surface
+uniform float uDawn;  // 0 deep night .. 1 sunrise
+
+// The world above, seen through Snell's window: every direction in the sky squeezed into a circle overhead.
+// d is the direction out of the water (y up). Night fades into dawn; on the far shore a city glows, a lighthouse
+// turns, a satellite crosses and now and then a rocket climbs: the newest thing life has learned to do.
+vec3 skyAbove(vec3 d) {
+  float el = max(d.y, 0.0);
+  float az = atan(d.z, d.x);
+  vec3 night = mix(vec3(0.010, 0.016, 0.045), vec3(0.03, 0.05, 0.12), 1.0 - el);
+  vec3 dawnTop = vec3(0.18, 0.32, 0.62), dawnLow = vec3(1.0, 0.55, 0.28);
+  float sunAz = 0.6;
+  float toSun = 0.5 + 0.5 * cos(az - sunAz);
+  vec3 dawn = mix(dawnLow * (0.55 + 0.6 * toSun), dawnTop, smoothstep(0.0, 0.55, el));
+  vec3 c = mix(night, dawn, uDawn);
+  // the sun coming up, a soft disc on the horizon
+  vec3 sunD = normalize(vec3(cos(sunAz), mix(-0.08, 0.06, uDawn), sin(sunAz)));
+  float s = max(dot(d, sunD), 0.0);
+  c += vec3(1.0, 0.7, 0.4) * (pow(s, 90.0) * 2.5 + pow(s, 8.0) * 0.35) * smoothstep(0.2, 0.9, uDawn);
+  // stars and the moon, fading as the sky brightens
+  float dark = 1.0 - smoothstep(0.15, 0.75, uDawn);
+  vec3 sp = d * 150.0, cell = floor(sp), f = fract(sp) - 0.5;
+  float h = hash1(cell);
+  c += vec3(0.85, 0.9, 1.0) * step(0.985, h) * smoothstep(0.38, 0.0, length(f)) * (0.6 + 0.4 * sin(uTime * (1.0 + h * 3.0) + h * 50.0)) * dark * smoothstep(0.05, 0.3, el) * 1.6;
+  vec3 moonD = normalize(vec3(-0.5, 0.62, -0.6));
+  float m = dot(d, moonD);
+  c += vec3(0.95, 0.93, 0.85) * (smoothstep(0.9993, 0.9996, m) * (0.85 + 0.15 * vnoise(d * 300.0)) * 1.6 + pow(max(m, 0.0), 40.0) * 0.12) * (0.35 + 0.65 * dark);
+  // a satellite sliding across
+  float st = fract(uTime / 70.0);
+  vec3 satD = normalize(vec3(cos(st * 3.0 - 1.5), 0.5 + 0.35 * sin(st * 3.14), sin(st * 3.0 - 1.5)));
+  c += vec3(1.0) * smoothstep(0.99996, 1.0, dot(d, satD)) * dark * 3.0;
+  // a rocket climbing on a thin bright trail, about once a minute
+  float rt = fract(uTime / 58.0);
+  if (rt < 0.5) {
+    float k = rt / 0.5;
+    float ra = -2.2;
+    vec2 base = vec2(ra, 0.0);
+    vec2 here = vec2(az, el);
+    vec2 head = base + vec2(k * 0.22 + k * k * 0.18, k * 0.75);
+    vec2 pa = here - base, ba = head - base;
+    float hh = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float line = length(pa - ba * hh);
+    float trail = smoothstep(0.012, 0.0, line) * hh * (1.0 - k * 0.6);
+    float flame = smoothstep(0.02, 0.0, length(here - head));
+    c += vec3(1.0, 0.78, 0.5) * (trail * 0.9 + flame * 4.0) * (1.0 - smoothstep(0.85, 1.0, k));
+  }
+  // the far shore: hills, and a city along the water
+  float land = 0.035 + 0.05 * fbm(vec3(az * 2.2, 0.0, 1.0)) + 0.03 * smoothstep(0.4, 0.9, sin(az * 1.3 + 0.7));
+  float under = 1.0 - smoothstep(land - 0.004, land, el);
+  vec3 hill = mix(vec3(0.004, 0.006, 0.014), vec3(0.09, 0.07, 0.09), uDawn);
+  c = mix(c, hill, under);
+  float cityBand = smoothstep(0.2, 0.75, cos(az + 2.5));
+  vec2 g = vec2(az * 260.0, el * 420.0);
+  float lit = step(0.8, hash1(vec3(floor(g), 3.0))) * under * step(el, land * 0.9) * cityBand;
+  lit *= 0.7 + 0.3 * sin(uTime * 0.5 + hash1(vec3(floor(g), 9.0)) * 30.0);
+  c += vec3(1.0, 0.72, 0.38) * lit * (1.2 - uDawn * 0.8);
+  c += vec3(1.0, 0.6, 0.3) * cityBand * exp(-el * 30.0) * 0.12 * (1.0 - uDawn * 0.5);
+  // the lighthouse on its point, its beam sweeping round
+  float lhAz = 1.9;
+  float lh = smoothstep(0.012, 0.0, abs(az - lhAz)) * step(el, land + 0.02) * (1.0 - under * 0.6);
+  float beamA = uTime * 0.6;
+  float facing = pow(max(cos(beamA - lhAz + 3.14159), 0.0), 18.0);
+  c += vec3(1.0, 0.92, 0.7) * (lh * (0.8 + 2.0 * facing) + exp(-abs(az - lhAz) * 40.0) * exp(-el * 25.0) * facing * 0.8) * (1.0 - uDawn * 0.6);
+  float sweep = pow(max(cos(az - (lhAz + sin(beamA) * 1.2)), 0.0), 120.0) * exp(-abs(el - land - 0.01) * 60.0);
+  c += vec3(0.9, 0.85, 0.65) * sweep * 0.5 * (1.0 - uDawn);
+  return c;
+}
+
+vec3 withSky(vec3 c, vec3 d) {
+  float up = d.y;
+  // the surface ripples, which bends the window's edge and shakes the picture through it
+  float a = atan(d.z, d.x);
+  vec2 rp = d.xz * 6.0;
+  vec2 rip = vec2(vnoise(vec3(rp, uTime * 0.5)), vnoise(vec3(rp + 7.0, uTime * 0.5))) - 0.5;
+  float rim = 0.03 * sin(a * 9.0 + uTime * 0.7) + 0.02 * sin(a * 23.0 - uTime * 1.3) + rip.x * 0.04;
+  float win = smoothstep(0.6, 0.67, up + rim);
+  if (win <= 0.0) return c;
+  // refraction: a ray leaving the water at angle w from straight up enters the air at asin(1.333 sin w)
+  vec2 hz = normalize(d.xz + rip * 0.08);
+  // (squeezed a touch, so the far shore sits inside the window rather than in its blurred rim)
+  float sw = sqrt(max(1.0 - up * up, 0.0)) / 0.70;
+  float sa = clamp(sw, 0.0, 0.9995);
+  vec3 air = vec3(hz.x * sa, sqrt(1.0 - sa * sa), hz.y * sa);
+  vec3 sky = skyAbove(air);
+  // through a little water and a moving surface: a touch dimmer at the rim, bright ripples of light
+  float edge = smoothstep(0.6, 0.95, up);
+  sky *= 0.55 + 0.45 * edge;
+  sky += vec3(0.7, 0.85, 1.0) * pow(max(rip.y + 0.3, 0.0), 3.0) * 0.18 * (0.3 + uDawn);
+  float near = 1.0 - smoothstep(8.0, 30.0, uSurf);
+  return mix(c, sky * 1.15, win * near * uSky) + vec3(0.25, 0.45, 0.6) * (1.0 - edge) * win * near * uSky * 0.12;
+}
 in vec2 vUv; out vec4 o;
 void main() {
   vec4 a = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
   vec4 b = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
-  o = vec4(water(d), 1.0);
+  vec3 c = water(d);
+  if (uSky > 0.001) c = withSky(c, d);
+  o = vec4(c, 1.0);
 }`;
 
 interface Look {
   deep: V3; mid: V3; top: V3; accent: V3; light: number; rays: number; stars: number; vent: number; fog: number;
+  sky: number; dawn: number; lookUp: number;
 }
 
 function guessLevel(gl: GL): number {
@@ -149,6 +255,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       stars: R.stars + [0, 0, 0.25, 0.5][bandIdx] * s.night,
       vent: R.vent,
       fog: R.fog * (1 + bandIdx * 0.15) * (1 + s.rain * 0.4),
+      sky: R.sky ?? 0, dawn: 1 - s.night, lookUp: R.lookUp ?? 0,
     };
   }
 
@@ -158,7 +265,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const floor = shown.depth <= -60;
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
-    scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, mid: R.mid }, shown.depth, floor, seed, q.detail);
+    scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, mid: R.mid, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, floor, seed, q.detail);
     const hasJelly = scene.species.includes('jelly');
     const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon, rays: R.rays };
     const acc = hex(R.accent);
@@ -222,6 +329,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         deep: mix3(shownLook.deep, look.deep, k), mid: mix3(shownLook.mid, look.mid, k), top: mix3(shownLook.top, look.top, k),
         accent: mix3(shownLook.accent, look.accent, k), light: mix(shownLook.light, look.light, k), rays: mix(shownLook.rays, look.rays, k),
         stars: mix(shownLook.stars, look.stars, k), vent: mix(shownLook.vent, look.vent, k), fog: mix(shownLook.fog, look.fog, k),
+        sky: mix(shownLook.sky, look.sky, k), dawn: mix(shownLook.dawn, look.dawn, k * 0.5), lookUp: mix(shownLook.lookUp, look.lookUp, k * 0.6),
       };
     }
     const L = shownLook;
@@ -234,7 +342,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const h = creatures.heroPos();
       if (h) { const want = Math.atan2(h[0] - cam[0], -(h[2] - cam[2])); yaw += angleDiff(want, yaw) * (1 - Math.exp(-dt * 1.5)); }
     }
-    pitch = Math.sin(time * 0.05) * 0.06 + 0.04;
+    pitch = Math.sin(time * 0.05) * 0.06 + 0.04 + L.lookUp;
     const ly = yaw + dragYaw + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.1, 1.1);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
@@ -269,6 +377,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
+    if (backdrop.u.uSky) gl.uniform1f(backdrop.u.uSky, L.sky);
+    if (backdrop.u.uDawn) gl.uniform1f(backdrop.u.uDawn, L.dawn);
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);

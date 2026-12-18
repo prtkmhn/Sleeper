@@ -5,12 +5,12 @@
 // precise control. Tilt the phone to look around.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, REALM_NAMES, bandOf, bandStep, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
+import { ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
-import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, toggle, useSession } from '../state/session';
+import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -89,10 +89,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const sRef = useRef(s); sRef.current = s;
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const [zone, setZone] = useState({ name: '', feel: '', stamp: 0 });
+  const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
-    const id = sRef.current.modeId;
-    setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(id)], stamp: Date.now() });
+    const ss = sRef.current;
+    const era = journeyEra(ss);
+    if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
+    setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
   }, []);
   const { api, status, ok } = useWorld(canvas, showZone);
   const [menu, setMenu] = useState(false);
@@ -110,15 +112,20 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const tiltStop = useRef<(() => void) | null>(null);
   const apiRef = useRef(api); apiRef.current = api;
 
-  const mode = modeById(s.onBreak ? 'relax' : s.modeId);
+  const era = journeyEra(s);
+  const eraIdx = era ? JOURNEY.indexOf(era) : -1;
+  const mode = modeById(s.onBreak ? 'relax' : era ? era.mode : s.modeId);
   const base = modeById(s.modeId);
-  const band = bandOf(base.id);
-  const realm = realmOf(base.id);
   const date = new Date(now);
   const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
-  const scene = sceneFor(base.id, { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo, playing: s.playing });
+  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo, playing: s.playing };
+  // in the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place
+  const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(base.id, sceneIn);
+  const band = era ? bandAtDepth(era.depth) : bandOf(base.id);
+  const realm = era ? era.realm : realmOf(base.id);
   sceneSource = () => scene;
   const animals = scene.species.map((a) => ANIMAL_NAMES[a]);
+  const voices = era ? era.voices : scene.species;
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   const title = s.label ?? sp?.name ?? base.name;
 
@@ -141,9 +148,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
 
   // The sea sings with the music: today's animals, at this depth.
-  const speciesKey = scene.species.join(',');
+  const speciesKey = voices.join(',');
   useEffect(() => {
-    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: scene.species });
+    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [band, speciesKey, st.ocean]);
 
@@ -362,9 +369,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} />
 
       <header className="g-head">
-        <p className="g-eyebrow">{pickWhy ? `Picked for you · ${pickWhy}` : `${REALM_NAMES[realm]} · ${BAND_FEEL[band]}`}</p>
-        <h1 className="g-title">{title}</h1>
-        <p className="g-sub">{s.onBreak ? 'Break · look away from the screen' : `${mode.tagline} · with the ${animals.join(' and the ')} today`}</p>
+        <p className="g-eyebrow">{era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : pickWhy ? `Picked for you · ${pickWhy}` : `${REALM_NAMES[realm]} · ${BAND_FEEL[band]}`}</p>
+        <h1 className="g-title">{era ? REALM_NAMES[realm] : title}</h1>
+        <p className="g-sub">{s.onBreak ? 'Break · look away from the screen' : era ? `${title} · with the ${animals.join(' and the ')}` : `${mode.tagline} · with the ${animals.join(' and the ')} today`}</p>
       </header>
       <ShellButton onClick={() => setGuide(true)} />
 
@@ -375,7 +382,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {toast ? <p className="g-toast">{toast}</p> : !s.playing && status.state !== 'loading' && !guide ? <p className="g-toast soft">Tap the water</p> : null}
       </div>
 
-      <ZoneCard name={zone.name} feel={zone.feel} stamp={zone.stamp} />
+      <ZoneCard name={zone.name} feel={zone.feel} line={zone.line} stamp={zone.stamp} />
+      {era && <EraTrail at={s.sessionProgress} />}
 
       <footer className="g-foot">
         {timerLabel && <p className="g-timer">{timerLabel}</p>}
@@ -395,7 +403,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
       {menu && (
         <Words
-          fav={st.favorites.includes(favKey)} hasSession={!!(s.sessionId && s.sessionPhase)} tilt={tiltSupported() ? st.tilt : null}
+          fav={st.favorites.includes(favKey)} hasSession={!!(s.sessionId && s.sessionPhase)} tilt={tiltSupported() ? st.tilt : null} inJourney={!!era}
           onPick={(w) => {
             setMenu(false); settings.set({ gardenHints: true });
             if (w === 'fav') toggleFavorite(favKey);
@@ -403,6 +411,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             else if (w === 'guide') setGuide(true);
             else if (w === 'find') api?.inspect('hero');
             else if (w === 'tilt') settings.set({ tilt: !settings.get().tilt });
+            else if (w === 'journey') { ensureTilt(); void startSession('journey'); }
             else if (w !== 'close') onSheet(w);
           }} />
       )}
@@ -410,11 +419,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   );
 }
 
-type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt';
+type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt' | 'journey';
 
 /** The menu: words that drift up through the water. */
-function Words({ fav, hasSession, tilt, onPick }: { fav: boolean; hasSession: boolean; tilt: boolean | null; onPick: (w: Word) => void }) {
+function Words({ fav, hasSession, tilt, inJourney, onPick }: { fav: boolean; hasSession: boolean; tilt: boolean | null; inJourney: boolean; onPick: (w: Word) => void }) {
   const words: [Word, string][] = [
+    ...(inJourney ? [] : [['journey', 'Journey of life'] as [Word, string]]),
     ['library', 'All soundscapes'], ['describe', 'Describe a mood'], ['find', 'Find the animal'],
     ['fav', fav ? 'Unfavorite' : 'Favorite'], ['sensors', 'What shapes the sound'],
     ...(tilt === null ? [] : [['tilt', tilt ? 'Stop tilting the view' : 'Tilt to look around'] as [Word, string]]),
@@ -428,6 +438,27 @@ function Words({ fav, hasSession, tilt, onPick }: { fav: boolean; hasSession: bo
           onClick={(e) => { e.stopPropagation(); onPick(id); }}>{label}</button>
       ))}
     </div>
+  );
+}
+
+/** The era of the Journey of Life that is showing, or null outside it. */
+function journeyEra(s: { sessionId: string | null; sessionPhase: string | null; sessionProgress: number }): Era | null {
+  if (!s.sessionId || !s.sessionPhase || !sessionById(s.sessionId)?.journey) return null;
+  return eraAt(s.sessionProgress).era;
+}
+
+function bandAtDepth(d: number): Band { return d > -12 ? 'shallow' : d > -30 ? 'mid' : d > -60 ? 'deep' : 'floor'; }
+
+/** A thin line of seven beads up the side: the eras of life, with a glow where you are now. */
+function EraTrail({ at }: { at: number }) {
+  const { index } = eraAt(at);
+  return (
+    <ol className="era-trail" aria-label={`Era ${index + 1} of ${JOURNEY.length}`}>
+      {JOURNEY.map((e, i) => (
+        <li key={e.realm} className={i < index ? 'past' : i === index ? 'now' : ''} title={`${REALM_NAMES[e.realm]} · ${e.when}`} />
+      )).reverse()}
+      <i style={{ height: `${Math.min(100, at * 100)}%` }} />
+    </ol>
   );
 }
 

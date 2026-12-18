@@ -1,6 +1,7 @@
 // The live session: which mode plays, the timer, and the context the sound adapts to.
 import { useSyncExternalStore } from 'react';
 import { computeSoundParams } from '../core/context';
+import { eraAt } from '../core/garden';
 import { modeById } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
@@ -90,6 +91,8 @@ function soundingModeId(): string {
   if (state.onBreak) return 'relax';
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (sp?.outroMode && (state.sessionPhase === 'outro' || state.sessionPhase === 'done')) return sp.outroMode;
+  // the Journey of Life: each era of life has its own music, crossfading as the sea rises through time
+  if (sp?.journey && state.playing && state.sessionPhase) return eraAt(state.sessionProgress).era.mode;
   return state.modeId;
 }
 

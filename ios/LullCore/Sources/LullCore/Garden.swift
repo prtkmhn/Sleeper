@@ -25,6 +25,19 @@ private struct GardenFile: Codable {
     var animalNames: [String: String]
     var modes: [String: GardenMode]
     var realms: [String: RealmInfo]?
+    var journey: [Era]?
+}
+
+/// One era of the Journey of Life: where in the sea it is, what lives there, what the music plays, and what to read.
+public struct Era: Codable, Equatable, Sendable {
+    public var realm: String
+    public var mode: String
+    public var depth: Double
+    public var species: [String]
+    /// Ocean voices heard in this era (animal calls, and "lighthouse" for the foghorn at the end).
+    public var voices: [String]
+    public var when: String
+    public var line: String
 }
 
 public struct GardenScene: Codable, Equatable, Sendable {
@@ -47,7 +60,7 @@ public enum Garden {
               let data = try? Data(contentsOf: url),
               let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
             assertionFailure("garden.json missing or invalid")
-            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil)
+            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil)
         }
         return f
     }()
@@ -123,6 +136,37 @@ public enum Garden {
     }
 
     static func tintAmount(_ deepness: Double) -> Double { 0.1 + 0.12 * deepness }
+
+    // MARK: The Journey of Life
+
+    /// From the first cells at a deep vent up to people on the shore, rising toward the light as time goes on.
+    public static var journey: [Era] { file.journey ?? [] }
+
+    /// Which era a journey session is in at progress p (0..1), and how far through that era it is.
+    public static func era(at p: Double) -> (index: Int, era: Era, within: Double)? {
+        let list = journey
+        guard !list.isEmpty else { return nil }
+        let x = min(0.999999, max(0, p)) * Double(list.count)
+        let i = Int(x.rounded(.down))
+        return (i, list[i], x - Double(i))
+    }
+
+    /// The band an era's depth sits in, for the depth marks and the ocean's colour.
+    public static func band(atDepth d: Double) -> Band { d > -12 ? .shallow : d > -30 ? .mid : d > -60 ? .deep : .floor }
+
+    /// The garden for a moment of the journey. The last era's night turns to dawn as it ends.
+    public static func journeyScene(progress p: Double, date: Date, daylight: Double, weather: WeatherCondition?, tempoBpm: Double?,
+                                    playing: Bool, calendar: Calendar = .current) -> GardenScene? {
+        guard let at = era(at: p) else { return nil }
+        let e = at.era, index = at.index
+        var s = scene(for: e.mode, date: date, daylight: daylight, weather: weather, tempoBpm: tempoBpm, playing: playing, calendar: calendar)
+        let deepness = min(1, max(0, -e.depth / 80))
+        let last = index == journey.count - 1
+        s.place = index; s.depth = e.depth; s.realm = e.realm; s.species = e.species
+        s.night = last ? 0.92 - 0.75 * min(1, at.within * 1.4) : min(1, 0.25 + deepness * 0.7)
+        s.rain = 0; s.seed = 7_000 + index * 97; s.tintAmt = 0.05
+        return s
+    }
 
     /// The mood colour pulled halfway toward open-water blue, so warm palettes tint the sea without turning it grey.
     public static func waterTint(_ c: [Double]) -> [Double] {

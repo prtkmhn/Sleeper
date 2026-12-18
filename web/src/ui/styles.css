@@ -324,3 +324,15 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 @keyframes z-line { 0% { width: 0; } 30% { width: 220px; } 78% { width: 220px; opacity: 1; } 100% { width: 0; opacity: 0; } }
 @media (max-width: 380px) { .bubble { width: 44px; height: 44px; } .bubble.big { width: 62px; height: 62px; } .dock { gap: 10px; } .zone h2 { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .bubble, .sonar-sub b, .zone, .zone i, .ghost-stage * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+
+/* The Journey of Life: an era's card stays longer and carries a line about what lives there now. */
+.zone.era { animation-duration: 9s; top: 26%; padding: 0 28px; }
+.zone.era i { animation-duration: 9s; }
+.zone.era h2 { font-size: 34px; letter-spacing: .06em; }
+.zone blockquote { margin: 10px 0 0; max-width: 340px; font-size: 16px; line-height: 1.5; font-weight: 300; font-style: italic; color: rgba(240,250,255,.92); letter-spacing: .01em; text-transform: none; }
+.era-trail { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; pointer-events: none; }
+.era-trail li { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(220,245,255,.45); background: transparent; transition: all 1.2s ease; }
+.era-trail li.past { background: rgba(220,245,255,.55); border-color: transparent; }
+.era-trail li.now { background: #fff; box-shadow: 0 0 10px 3px var(--c, #9be6ea); transform: scale(1.35); }
+.era-trail i { display: none; }
+@media (max-width: 380px) { .zone.era h2 { font-size: 27px; } .zone blockquote { font-size: 14px; } }

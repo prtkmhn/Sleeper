@@ -5,8 +5,8 @@ import { computeSoundParams } from '../src/core/context';
 import { LullEngine } from '../src/dsp/engine';
 
 describe('sessions', () => {
-  it('has 16 sessions pointing at real modes', () => {
-    expect(SESSIONS.length).toBe(16);
+  it('has 17 sessions pointing at real modes', () => {
+    expect(SESSIONS.length).toBe(17);
     const ids = new Set(MODES.map((m) => m.id));
     for (const s of SESSIONS) {
       expect(ids.has(s.mode)).toBe(true);

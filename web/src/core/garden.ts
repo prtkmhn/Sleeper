@@ -6,8 +6,10 @@ import type { WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
 export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly'
-  | 'hammerhead' | 'mola' | 'sailfish' | 'eagleRay' | 'spermWhale';
-export type Realm = 'lagoon' | 'coral' | 'kelp' | 'drift' | 'ember' | 'abyss';
+  | 'hammerhead' | 'mola' | 'sailfish' | 'eagleRay' | 'spermWhale'
+  | 'cell' | 'anomalocaris' | 'dunkleosteus' | 'coelacanth' | 'tiktaalik' | 'ammonite' | 'ichthyosaur' | 'plesiosaur';
+export type Realm = 'lagoon' | 'coral' | 'kelp' | 'drift' | 'ember' | 'abyss'
+  | 'dawn' | 'ediacara' | 'cambrian' | 'devonian' | 'mesozoic' | 'whales' | 'surface';
 
 interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Realm }
 
@@ -96,4 +98,39 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
 export function waterTint(c: [number, number, number]): [number, number, number] {
   const w = [0.16, 0.58, 0.9];
   return [0, 1, 2].map((i) => c[i] * 0.55 + w[i] * 0.45) as [number, number, number];
+}
+
+// ---------------------------------------------------------------- the journey of life
+/** One era of the journey: where in the sea it is, what lives there, what the music plays, and what to read. */
+export interface Era {
+  realm: Realm; mode: string; depth: number; species: Animal[];
+  /** Ocean voices heard in this era (animal calls, and 'lighthouse' for the foghorn at the end). */
+  voices: string[];
+  when: string; line: string;
+}
+
+/** From the first cells at a deep vent up to people on the shore, rising toward the light as time goes on. */
+export const JOURNEY: Era[] = (data as unknown as { journey: Era[] }).journey;
+
+/** Which era a journey session is in at progress p (0..1), and how far through that era it is. */
+export function eraAt(p: number): { index: number; era: Era; within: number } {
+  const n = JOURNEY.length;
+  const x = Math.min(0.999999, Math.max(0, p)) * n;
+  const index = Math.floor(x);
+  return { index, era: JOURNEY[index], within: x - index };
+}
+
+/** The garden for a moment of the journey. The last era's night turns to dawn as it ends. */
+export function journeyScene(p: number, inp: SceneInputs): GardenScene {
+  const { index, era, within } = eraAt(p);
+  const base = sceneFor(era.mode, inp);
+  const deepness = Math.min(1, Math.max(0, -era.depth / 80));
+  const last = index === JOURNEY.length - 1;
+  return {
+    ...base,
+    place: index, depth: era.depth, realm: era.realm, species: era.species,
+    night: last ? 0.92 - 0.75 * Math.min(1, within * 1.4) : Math.min(1, 0.25 + deepness * 0.7),
+    rain: 0, seed: 7_000 + index * 97,
+    tintAmt: 0.05,
+  };
 }

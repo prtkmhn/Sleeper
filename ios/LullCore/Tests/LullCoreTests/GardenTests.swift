@@ -75,6 +75,47 @@ final class GardenTests: XCTestCase {
         XCTAssertEqual(e.telemetry.notes, n + 1)
     }
 
+    func testJourneyOfLifeRisesThroughTheEras() {
+        let eras = Garden.journey
+        XCTAssertEqual(eras.count, 7)
+        XCTAssertEqual(eras.first?.realm, "dawn")
+        XCTAssertEqual(eras.last?.realm, "surface")
+        for (i, e) in eras.enumerated() {
+            XCTAssertNotEqual(Garden.realmName(e.realm), e.realm.capitalized, "\(e.realm) has a name")
+            XCTAssertEqual(Modes.byId(e.mode).id, e.mode, "\(e.realm) plays a real soundscape")
+            XCTAssertFalse(e.species.isEmpty)
+            XCTAssertFalse(e.line.isEmpty)
+            if i > 0 { XCTAssertGreaterThan(e.depth, eras[i - 1].depth, "the sea rises toward the light") }
+        }
+        XCTAssertEqual(Garden.era(at: 0)?.index, 0)
+        XCTAssertEqual(Garden.era(at: 0.5)?.index, 3)
+        XCTAssertEqual(Garden.era(at: 1)?.index, 6)
+        let start = Garden.journeyScene(progress: 0, date: Date(), daylight: 1, weather: nil, tempoBpm: nil, playing: true)
+        XCTAssertEqual(start?.realm, "dawn")
+        XCTAssertEqual(start?.species, ["cell"])
+        let late = Garden.journeyScene(progress: 0.99, date: Date(), daylight: 1, weather: nil, tempoBpm: nil, playing: true)
+        let early = Garden.journeyScene(progress: 6.05 / 7, date: Date(), daylight: 1, weather: nil, tempoBpm: nil, playing: true)
+        XCTAssertLessThan(late!.night, early!.night, "night turns to dawn at the end")
+        XCTAssertEqual(Sessions.byId("journey")?.journey, true)
+        XCTAssertEqual(Garden.band(atDepth: -78), .floor)
+        XCTAssertEqual(Garden.band(atDepth: -4), .shallow)
+    }
+
+    func testJourneyVoicesRender() {
+        let e = LullEngine(sampleRate: 48000, seed: 3)
+        e.setMode(Modes.byId("hibernation"), Context.soundParams(Modes.byId("hibernation"), ContextInputs(hour: 23)))
+        e.setOcean(OceanParams(amount: 1, depth: 0.2, animals: ["cell", "lighthouse", "trilobite", "plesiosaur"]))
+        e.play()
+        var l = [Float](repeating: 0, count: 512), r = l
+        var peak: Float = 0, bad = 0
+        for _ in 0..<(48000 * 40 / 512) {
+            l.withUnsafeMutableBufferPointer { lp in r.withUnsafeMutableBufferPointer { rp in e.render(left: lp.baseAddress!, right: rp.baseAddress!, frames: 512) } }
+            for v in l + r { if !v.isFinite { bad += 1 }; peak = max(peak, abs(v)) }
+        }
+        XCTAssertEqual(bad, 0)
+        XCTAssertLessThanOrEqual(peak, 1)
+    }
+
     func testSmartPickMatchesTheWebApp() {
         let cases: [(PickInputs, String)] = [
             (PickInputs(hour: 7, daylight: 0.8), "uplift"), (PickInputs(hour: 10, daylight: 1), "focus"),

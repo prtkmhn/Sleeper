@@ -15,12 +15,16 @@ public struct OceanParams: Equatable, Sendable {
     }
 }
 
-private enum Call { case song, low, whistle, click }
+private enum Call { case song, low, whistle, click, chime, horn }
 
 private let calls: [String: Call] = [
     "humpback": .song, "blueWhale": .low, "spermWhale": .click, "orca": .whistle, "dolphin": .whistle,
     "beluga": .whistle, "narwhal": .click,
+    // the Journey of Life: glassy first cells, ticking trilobites, sea reptiles, and a far foghorn at the end
+    "cell": .chime, "trilobite": .click, "ichthyosaur": .whistle, "plesiosaur": .low, "lighthouse": .horn,
 ]
+
+private let chimeSteps: [Double] = [1, 9.0 / 8, 5.0 / 4, 3.0 / 2, 5.0 / 3, 2]
 
 @inline(__always) private func smoothstep(_ x: Double) -> Double { x * x * (3 - 2 * x) }
 
@@ -86,6 +90,10 @@ final class Ocean {
     private var kinds: [Call] = []
     private var nextCall = 0, clickLeft = 0, clickNext = 0, nextPing = 0
     private var clickGap = 0.0, clickPan = 0.0, tidePh = 0.0
+    /// Notes of a glassy chime waiting to ring, counted down in samples; -1 is a free slot.
+    private var chimeAt = [Int](repeating: -1, count: 6)
+    private var chimeF = [Double](repeating: 0, count: 6)
+    private var chimePan = [Double](repeating: 0, count: 6)
     /// 0..1, the slow swell of the tide.
     private(set) var tide = 0.5
     private static let tideSeconds = 240.0
@@ -138,6 +146,19 @@ final class Ocean {
                 let m = f * rng.range(1.1, 1.5), e = f * rng.range(0.7, 1.05), d = rng.range(0.25, 0.7), vr = rng.range(14, 30)
                 g.start(f, m, e, dur: d, gain: 0.018, harm: 0.05, vib: 0.02, vibRate: vr, pan: pan, delay: Double(i) * rng.range(0.3, 0.6))
             }
+        case .chime:
+            let n = 3 + rng.int(3)
+            let root = rng.range(1500, 2100)
+            for i in 0..<n {
+                chimeAt[i] = Int((sr * (Double(i) * rng.range(0.18, 0.42))).rounded())
+                chimeF[i] = root * chimeSteps[rng.int(chimeSteps.count)]
+                chimePan[i] = max(-1, min(1, pan + rng.range(-0.3, 0.3)))
+            }
+        case .horn:
+            let d1 = rng.range(3.2, 4.2)
+            freeGlide()?.start(131, 129, 127, dur: d1, gain: 0.05, harm: 0.9, vib: 0.002, vibRate: 0.6, pan: pan * 0.5)
+            let d2 = rng.range(3.0, 3.8), delay = rng.range(4.4, 5.2)
+            freeGlide()?.start(98, 97, 96, dur: d2, gain: 0.045, harm: 0.9, vib: 0.002, vibRate: 0.6, pan: pan * 0.5, delay: delay)
         case .click:
             clickLeft = 10 + rng.int(14)
             clickGap = rng.range(0.25, 0.45)
@@ -160,6 +181,10 @@ final class Ocean {
         if nextCall <= 0 {
             call()
             nextCall = Int(sr * rng.range(14, 34) * (1.3 - 0.5 * tide))
+        }
+        for i in 0..<6 where chimeAt[i] >= 0 {
+            if chimeAt[i] == 0 { freeBlip().start(chimeF[i], rise: 0, seconds: rng.range(1.2, 2.2), gain: 0.022, pan: chimePan[i]) }
+            chimeAt[i] -= 1
         }
         if clickLeft > 0 {
             clickNext -= 1
