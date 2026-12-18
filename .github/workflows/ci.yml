@@ -60,7 +60,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Lull.xcodeproj -scheme Lull -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -80; tail -n 25 build.log; exit 1; }
           app=$(find dd/Build/Products -maxdepth 2 -name Lull.app | head -n 1)
           test -s "$app/GardenWeb/index.html" && test -s "$app/GardenWeb/build/garden.js"
           echo "Garden page bundled in $app"
@@ -72,4 +72,4 @@ jobs:
           set -o pipefail
           xcodebuild -project Lull.xcodeproj -scheme LullWatch -configuration Debug \
             -destination 'generic/platform=watchOS' \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+            CODE_SIGNING_ALLOWED=NO build > watch.log 2>&1 || { grep -E "error:" watch.log | sort -u | head -80; tail -n 25 watch.log; exit 1; }

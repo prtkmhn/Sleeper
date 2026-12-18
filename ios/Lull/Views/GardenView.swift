@@ -223,7 +223,7 @@ struct GardenView: View {
     // MARK: Touch
 
     private func norm(_ p: CGPoint, _ size: CGSize) -> (Double, Double) {
-        (p.x / max(1, size.width) * 2 - 1, 1 - p.y / max(1, size.height) * 2)
+        (Double(p.x / max(1, size.width)) * 2 - 1, 1 - Double(p.y / max(1, size.height)) * 2)
     }
 
     private func touchLayer(_ size: CGSize) -> some View {

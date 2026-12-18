@@ -61,7 +61,8 @@ if [ "$check" = 1 ]; then
   set -o pipefail
   xcodebuild -project "$here/Lull.xcodeproj" -scheme Lull -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$here/dd-device" \
-    CODE_SIGNING_ALLOWED=NO ${extra[@]+"${extra[@]}"} build | tail -n 40
+    CODE_SIGNING_ALLOWED=NO ${extra[@]+"${extra[@]}"} build > "$here/dd-device.log" 2>&1 \
+    || { grep -E "error:" "$here/dd-device.log" | sort -u | head -80; tail -n 25 "$here/dd-device.log"; die "iPhone build failed."; }
   app="$here/dd-device/Build/Products/Release-iphoneos/Lull.app"
   test -s "$app/GardenWeb/build/garden.js" || die "Built, but the garden page is missing from the app."
   say "OK: $app"
