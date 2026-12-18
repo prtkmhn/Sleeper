@@ -11,7 +11,7 @@ final class GardenTests: XCTestCase {
             let g = Garden.mode(m.id)
             XCTAssertTrue((0..<6).contains(g.place), m.id)
             XCTAssertFalse(g.animals.isEmpty, m.id)
-            for a in g.animals { XCTAssertNotEqual(Garden.animalName(a), a, "\(m.id) \(a) has a name") }
+            for a in g.animals { XCTAssertTrue(Garden.hasAnimalName(a), "\(m.id) \(a) has a name") }
         }
     }
 

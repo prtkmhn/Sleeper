@@ -68,6 +68,7 @@ public enum Garden {
     public static var bands: [Band] { file.bandOrder }
     public static func depth(_ b: Band) -> Double { file.bands[b.rawValue] ?? -16 }
     public static func animalName(_ a: String) -> String { file.animalNames[a] ?? a }
+    public static func hasAnimalName(_ a: String) -> Bool { file.animalNames[a] != nil }
     public static func mode(_ id: String) -> GardenMode {
         file.modes[id] ?? file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
     }
