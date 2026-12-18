@@ -19,7 +19,8 @@ struct TimerSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
-    private let presets = [15, 30, 45, 60, 90]
+    private let presets = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240]
+    @State private var custom: Double = 30
 
     var body: some View {
         ScrollView {
@@ -29,9 +30,19 @@ struct TimerSheet: View {
                     .font(.lull(14)).foregroundStyle(.secondary)
                 FlowRow {
                     ForEach(presets, id: \.self) { m in
-                        Chip(text: "\(m) min", on: session.timer == .minutes(m)) { session.setTimer(.minutes(m)); dismiss() }
+                        Chip(text: Format.length(m), on: session.timer == .minutes(m)) { session.setTimer(.minutes(m)); dismiss() }
                     }
                     Chip(text: "Off", on: session.timer == .none) { session.setTimer(.none); dismiss() }
+                }
+                HStack {
+                    Text("Custom · \(Format.length(Int(custom)))").font(.lull(14)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Set") { session.setTimer(.minutes(Int(custom))); dismiss() }.font(.lull(15, .medium))
+                }
+                Slider(value: $custom, in: 5...240, step: 5)
+                if let sp = session.sessionSpec {
+                    Button("End \(sp.name) session, keep playing") { session.endSession(); dismiss() }
+                        .font(.lull(15))
                 }
                 Divider().overlay(.white.opacity(0.1))
                 Text("Focus intervals").font(.lull(17, .medium))
@@ -50,6 +61,8 @@ struct TimerSheet: View {
                         .background(.white, in: Capsule())
                         .foregroundStyle(.black)
                 }
+                Divider().overlay(.white.opacity(0.1))
+                AlarmSection()
             }
             .padding(24)
         }
@@ -62,8 +75,12 @@ struct MixerSheet: View {
     @EnvironmentObject var session: SessionModel
     @EnvironmentObject var store: Store
 
+    private var isNature: Bool { session.soundingMode.id == "nature" }
+
     private var layers: [LayerName] {
-        LayerName.allCases.filter { session.mode.layers[$0] > 0 || (session.params.layers[$0] > 0) }
+        LayerName.allCases.filter { k in
+            !(isNature && LayerName.nature.contains(k)) && (session.soundingMode.layers[k] > 0 || session.params.layers[k] > 0)
+        }
     }
 
     var body: some View {
@@ -73,6 +90,17 @@ struct MixerSheet: View {
                 VStack(alignment: .leading) {
                     Text("Volume").font(.lull(14)).foregroundStyle(.secondary)
                     Slider(value: Binding(get: { store.volume }, set: { session.setVolume($0) }), in: 0...1)
+                }
+                if isNature {
+                    Text("Nature elements").font(.lull(17, .medium))
+                    ForEach(LayerName.nature, id: \.self) { k in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label(k)).font(.lull(14)).foregroundStyle(.secondary)
+                            Slider(value: Binding(get: { store.nature[k.rawValue] ?? session.soundingMode.layers[k] },
+                                                  set: { session.setNatureLevel(k, $0) }), in: 0...1)
+                        }
+                    }
+                    Text("Music").font(.lull(17, .medium))
                 }
                 ForEach(layers, id: \.self) { k in
                     VStack(alignment: .leading, spacing: 2) {
@@ -88,7 +116,7 @@ struct MixerSheet: View {
                         }
                     }
                 }
-                Button("Reset mix") { session.resetTrims() }
+                Button("Reset mix") { session.resetTrims(); if isNature { session.resetNature() } }
                     .font(.lull(15))
                     .padding(.top, 6)
             }
@@ -247,6 +275,7 @@ struct SettingsSheet: View {
                     }
                     .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
                     .frame(height: 120)
+                    InsightsList()
                 } header: { Text("Your listening") }
 
                 Section {

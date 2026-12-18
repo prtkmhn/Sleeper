@@ -82,6 +82,18 @@ enum Format {
         case "fireside": return "flame"
         case "ocean": return "water.waves"
         case "noise": return "waveform"
+        case "hibernation": return "moon.zzz"
+        case "nature": return "bird"
+        case "solfeggio": return "tuningfork"
+        case "odyssey": return "headphones"
+        case "orbit": return "circle.dotted"
+        case "winddown": return "sunset"
+        case "lullaby": return "star"
+        case "deeperfocus": return "dial.medium"
+        case "tinnitus": return "ear"
+        case "binaural": return "brain.head.profile"
+        case "wake": return "alarm"
+        case "asmr": return "hand.tap"
         default: return "circle"
         }
     }

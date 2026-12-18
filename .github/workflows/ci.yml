@@ -50,3 +50,10 @@ jobs:
           xcodebuild -project Lull.xcodeproj -scheme Lull -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 80
+      - name: Build the Apple Watch app
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Lull.xcodeproj -scheme LullWatch -configuration Debug \
+            -destination 'generic/platform=watchOS' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80

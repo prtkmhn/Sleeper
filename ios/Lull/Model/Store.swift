@@ -7,6 +7,14 @@ struct SessionLog: Codable, Identifiable, Equatable {
     var modeId: String
     var start: Date
     var minutes: Double
+    var sessionId: String? = nil
+}
+
+struct WeekInsights {
+    var minutes = 0, lastWeekMinutes = 0, sessions = 0
+    var topMode: String?, topSession: String?
+    var usualHour: Double?
+    var longest = 0
 }
 
 final class Store: ObservableObject {
@@ -26,12 +34,20 @@ final class Store: ObservableObject {
     @Published var lastMode: String { didSet { d.set(lastMode, forKey: "lastMode") } }
     @Published var noise: NoiseColor { didSet { d.set(noise.rawValue, forKey: "noise") } }
     @Published var trims: [String: Double] { didSet { d.set(trims, forKey: "trims") } }
+    @Published var tune: Double { didSet { d.set(tune, forKey: "tune") } }
+    @Published var nature: [String: Double] { didSet { d.set(nature, forKey: "nature") } }
+    @Published var alarmOn: Bool { didSet { d.set(alarmOn, forKey: "alarmOn") } }
+    @Published var alarmHour: Int { didSet { d.set(alarmHour, forKey: "alarmHour") } }
+    @Published var alarmMinute: Int { didSet { d.set(alarmMinute, forKey: "alarmMinute") } }
+    @Published var favorites: [String] { didSet { d.set(favorites, forKey: "favorites") } }
+    @Published var recents: [String] { didSet { d.set(recents, forKey: "recents") } }
     @Published private(set) var sessions: [SessionLog]
 
     private init() {
         d.register(defaults: [
             "volume": 0.8, "breathGuide": true, "focusWork": 25, "focusBreak": 5,
             "restingHeartRate": 62.0, "lastMode": "focus", "noise": "pink",
+            "tune": 0.3, "alarmHour": 7, "alarmMinute": 0,
         ])
         onboarded = d.bool(forKey: "onboarded")
         volume = d.double(forKey: "volume")
@@ -46,6 +62,13 @@ final class Store: ObservableObject {
         lastMode = d.string(forKey: "lastMode") ?? "focus"
         noise = NoiseColor(rawValue: d.string(forKey: "noise") ?? "pink") ?? .pink
         trims = (d.dictionary(forKey: "trims") as? [String: Double]) ?? [:]
+        tune = d.double(forKey: "tune")
+        nature = (d.dictionary(forKey: "nature") as? [String: Double]) ?? [:]
+        alarmOn = d.bool(forKey: "alarmOn")
+        alarmHour = d.integer(forKey: "alarmHour")
+        alarmMinute = d.integer(forKey: "alarmMinute")
+        favorites = d.stringArray(forKey: "favorites") ?? []
+        recents = d.stringArray(forKey: "recents") ?? []
         if let data = d.data(forKey: "sessions"), let s = try? JSONDecoder().decode([SessionLog].self, from: data) {
             sessions = s
         } else {
@@ -66,7 +89,49 @@ final class Store: ObservableObject {
         if let data = try? JSONEncoder().encode(sessions) { d.set(data, forKey: "sessions") }
     }
 
+    // MARK: Favorites and recents ("m:focus" for a mode, "s:deepwork" for a session)
+
+    func toggleFavorite(_ key: String) {
+        if let i = favorites.firstIndex(of: key) { favorites.remove(at: i) } else { favorites.insert(key, at: 0) }
+    }
+
+    func addRecent(_ key: String) {
+        var r = recents.filter { $0 != key }
+        r.insert(key, at: 0)
+        recents = Array(r.prefix(8))
+    }
+
     // MARK: Stats
+
+    var weekInsights: WeekInsights {
+        let now = Date()
+        let week = sessions.filter { now.timeIntervalSince($0.start) < 7 * 86400 }
+        let prior = sessions.filter { let a = now.timeIntervalSince($0.start); return a >= 7 * 86400 && a < 14 * 86400 }
+        var w = WeekInsights()
+        w.minutes = Int(week.reduce(0) { $0 + $1.minutes })
+        w.lastWeekMinutes = Int(prior.reduce(0) { $0 + $1.minutes })
+        w.sessions = week.count
+        var byMode: [String: Double] = [:], bySession: [String: Double] = [:]
+        for s in week {
+            byMode[s.modeId, default: 0] += s.minutes
+            if let id = s.sessionId { bySession[id, default: 0] += s.minutes }
+        }
+        w.topMode = byMode.max { $0.value < $1.value }?.key
+        w.topSession = bySession.max { $0.value < $1.value }?.key
+        if !week.isEmpty {
+            // Average start time on a circle, so 11 PM and 1 AM average to midnight.
+            var x = 0.0, y = 0.0
+            for s in week {
+                let a = SessionModel.hourNow(s.start) / 24 * 2 * Double.pi
+                x += cos(a); y += sin(a)
+            }
+            var h = atan2(y, x) / (2 * Double.pi) * 24
+            if h < 0 { h += 24 }
+            w.usualHour = h
+        }
+        w.longest = Int(week.map(\.minutes).max() ?? 0)
+        return w
+    }
 
     var totalMinutes: Int { Int(sessions.reduce(0) { $0 + $1.minutes }) }
 

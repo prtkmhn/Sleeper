@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.prtkmhn
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -33,7 +34,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prtkmhn.lull
         PRODUCT_NAME: Lull
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: Lull/Lull.entitlements
@@ -53,13 +55,31 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prtkmhn.lull.widgets
         PRODUCT_NAME: LullWidgets
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_FILE: LullWidgets/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
+  LullWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: LullWatch
+    dependencies:
+      - package: LullCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prtkmhn.lull.watch
+        PRODUCT_NAME: LullWatch
+        TARGETED_DEVICE_FAMILY: "4"
+        INFOPLIST_FILE: LullWatch/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
 schemes:
   Lull:
     build:
       targets:
         Lull: all
         LullWidgets: all
+  LullWatch:
+    build:
+      targets:
+        LullWatch: all

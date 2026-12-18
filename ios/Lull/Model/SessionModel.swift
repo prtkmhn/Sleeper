@@ -33,6 +33,16 @@ final class SessionModel: ObservableObject {
     @Published private(set) var telemetry = EngineTelemetry()
     @Published var lastError: String?
 
+    // A timed session (Endel's scenarios) or a "describe it" prompt.
+    @Published private(set) var sessionSpec: SessionSpec?
+    @Published private(set) var sessionShape: SessionShape?
+    @Published private(set) var label: String?
+    private var sessionBegan: Date?
+    private var sessionTotal: Double = 0
+    private var layerAdds: [LayerName: Double] = [:]
+    private var engineModeId = ""
+    private var alarmFiredDay = -1
+
     let store = Store.shared
     private let audio = AudioPlayer.shared
     private let location = LocationProvider()
@@ -82,13 +92,40 @@ final class SessionModel: ObservableObject {
         )
     }
 
+    /// What the engine should be playing: the session's closing mode near its end (Power Nap ends in Wake Up).
+    var soundingMode: ModeSpec {
+        if let sp = sessionSpec, let out = sp.outroMode, let sh = sessionShape, sh.phase == .outro || sh.phase == .done {
+            return Modes.byId(out)
+        }
+        return mode
+    }
+
+    var title: String { onBreak ? "Break" : (label ?? sessionSpec?.name ?? mode.name) }
+
+    private func updateShape() {
+        guard let sp = sessionSpec, let began = sessionBegan, sessionTotal > 0 else { sessionShape = nil; return }
+        sessionShape = Sessions.shape(sp, elapsed: Date().timeIntervalSince(began), total: sessionTotal)
+    }
+
     func recompute(push: Bool = true) {
-        params = Context.soundParams(mode, inputs)
-        if push { let p = params; audio.apply { $0.setParams(p) } }
+        updateShape()
+        let m = soundingMode
+        var p = Context.soundParams(m, inputs)
+        p = Sessions.applyTune(p, m, store.tune)
+        if m.id == "nature" {
+            for k in LayerName.nature { if let v = store.nature[k.rawValue] { p.layers[k] = v } }
+        }
+        p = Sessions.applyLayerAdds(p, layerAdds)
+        if let sh = sessionShape { p = Sessions.apply(p, sh) }
+        params = p
+        guard push else { return }
+        if playing && !onBreak && m.id != engineModeId { pushMode(); return }
+        audio.apply { $0.setParams(p) }
     }
 
     private func tick() {
         recompute()
+        checkAlarm()
         checkTimer()
         refreshSunAndWeatherIfStale()
         updateNowPlaying()
@@ -98,7 +135,9 @@ final class SessionModel: ObservableObject {
 
     func select(_ m: ModeSpec, autoplay: Bool = true) {
         let wasPlaying = playing
-        if wasPlaying && m.id != mode.id { logCurrent() }
+        if wasPlaying && (m.id != mode.id || sessionSpec != nil) { logCurrent() }
+        clearSession()
+        store.addRecent("m:\(m.id)")
         mode = m
         store.lastMode = m.id
         onBreak = false
@@ -111,7 +150,8 @@ final class SessionModel: ObservableObject {
     }
 
     private func pushMode() {
-        let m = mode, p = params, noise = m.id == "noise" ? store.noise : m.noiseColor
+        let m = soundingMode, p = params, noise = m.id == "noise" ? store.noise : m.noiseColor
+        engineModeId = m.id
         let trims = store.layerTrims, vol = store.volume
         audio.apply {
             $0.setMode(m, p)
@@ -165,10 +205,10 @@ final class SessionModel: ObservableObject {
     func toggle() { playing ? pause() : play() }
 
     /// Stops gently over `seconds`, with a soft chime at the start.
-    func fadeOutAndStop(seconds: Double = 30) {
+    func fadeOutAndStop(seconds: Double = 30, chime: Bool = true) {
         guard playing, fadeTask == nil else { return }
         fadingOut = true
-        audio.apply { $0.chime() }
+        if chime { audio.apply { $0.chime() } }
         let start = store.volume
         fadeTask = Task { @MainActor in
             let steps = 60
@@ -185,8 +225,112 @@ final class SessionModel: ObservableObject {
             self.fadeTask = nil
             self.timer = .none
             self.endsAt = nil
+            self.clearSession()
             self.endActivity()
         }
+    }
+
+    // MARK: Sessions
+
+    func startSession(_ id: String, minutes: Int? = nil, label: String? = nil, adds: [LayerName: Double] = [:]) {
+        guard let sp = Sessions.byId(id) else { return }
+        if playing { logCurrent() }
+        fadeTask?.cancel(); fadeTask = nil; fadingOut = false
+        let want = Double(minutes ?? Int(sp.defaultMinutes))
+        let mins = Int(Swift.min(sp.maxMinutes, Swift.max(sp.minMinutes, want)))
+        sessionSpec = sp
+        self.label = label
+        layerAdds = adds
+        let began = Date()
+        sessionBegan = began
+        onBreak = false
+        playModeBeforeBreak = nil
+        if sp.intervals == true {
+            sessionTotal = 0
+            timer = .intervals(work: store.focusWork, rest: store.focusBreak)
+            endsAt = began.addingTimeInterval(Double(store.focusWork) * 60)
+        } else {
+            sessionTotal = Double(mins) * 60
+            timer = .minutes(mins)
+            endsAt = began.addingTimeInterval(sessionTotal)
+        }
+        store.addRecent("s:\(sp.id)")
+        let m = Modes.byId(sp.mode)
+        mode = m
+        store.lastMode = m.id
+        recompute(push: false)
+        pushMode()
+        play()
+        updateActivity()
+    }
+
+    /// "Calm rainy reading for 45 min" → a session or a mode, extra layers and a length. All on the device.
+    func startPrompt(_ text: String) {
+        let r = Sessions.parsePrompt(text)
+        if let sid = r.sessionId {
+            startSession(sid, minutes: r.minutes, label: r.label, adds: r.layers)
+            return
+        }
+        select(Modes.byId(r.modeId))
+        label = r.label
+        layerAdds = r.layers
+        if let m = r.minutes { setTimer(.minutes(m)) }
+        recompute()
+        updateNowPlaying()
+    }
+
+    /// Leaves the session but keeps the music playing.
+    func endSession() {
+        clearSession()
+        timer = .none
+        endsAt = nil
+        recompute()
+        updateActivity()
+    }
+
+    private func clearSession() {
+        sessionSpec = nil
+        sessionShape = nil
+        label = nil
+        layerAdds = [:]
+        sessionBegan = nil
+        sessionTotal = 0
+    }
+
+    func setTune(_ v: Double) {
+        store.tune = v
+        recompute()
+    }
+
+    func setNatureLevel(_ k: LayerName, _ v: Double) {
+        store.nature[k.rawValue] = v
+        recompute()
+    }
+
+    func resetNature() {
+        store.nature = [:]
+        recompute()
+    }
+
+    /// From 20 minutes before the wake time, Sleep slowly turns into Wake Up. Keeps working in the
+    /// background because the app is already playing audio.
+    private func checkAlarm() {
+        guard store.alarmOn else { return }
+        let now = Date()
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: now) ?? 0
+        guard day != alarmFiredDay else { return }
+        var diff = Self.hourNow(now) - (Double(store.alarmHour) + Double(store.alarmMinute) / 60)
+        if diff < -12 { diff += 24 } else if diff > 12 { diff -= 24 }
+        guard diff >= -20.0 / 60, diff <= 0.5 else { return }
+        alarmFiredDay = day
+        startSession("wakeup", minutes: 30)
+    }
+
+    func setAlarm(on: Bool, hour: Int, minute: Int) {
+        store.alarmOn = on
+        store.alarmHour = hour
+        store.alarmMinute = minute
+        alarmFiredDay = -1
     }
 
     func setVolume(_ v: Double) {
@@ -215,6 +359,7 @@ final class SessionModel: ObservableObject {
         pause()
         timer = .none
         endsAt = nil
+        clearSession()
         endActivity()
     }
 
@@ -235,7 +380,7 @@ final class SessionModel: ObservableObject {
         guard playing, let end = endsAt, Date() >= end else { return }
         switch timer {
         case .none: endsAt = nil
-        case .minutes: fadeOutAndStop()
+        case .minutes: fadeOutAndStop(chime: sessionSpec?.endChime ?? true)
         case .intervals(let w, let r):
             audio.apply { $0.chime() }
             if onBreak {
@@ -256,6 +401,7 @@ final class SessionModel: ObservableObject {
     /// Changes the sound for a focus break without touching the user's chosen mode.
     private func switchSound(to m: ModeSpec) {
         let p = Context.soundParams(m, inputs)
+        engineModeId = m.id
         audio.apply { $0.setMode(m, p) }
     }
 
@@ -366,7 +512,7 @@ final class SessionModel: ObservableObject {
         guard let start = sessionStart else { return }
         let end = Date()
         let minutes = end.timeIntervalSince(start) / 60
-        store.log(SessionLog(modeId: mode.id, start: start, minutes: minutes))
+        store.log(SessionLog(modeId: mode.id, start: start, minutes: minutes, sessionId: sessionSpec?.id))
         if store.saveMindful && ["focus", "relax", "recovery", "study"].contains(mode.id) {
             heart.saveMindful(start: start, end: end)
         }
@@ -447,7 +593,7 @@ final class SessionModel: ObservableObject {
             return
         }
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: onBreak ? "Break" : mode.name,
+            MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: leadingLine,
             MPMediaItemPropertyAlbumTitle: "Lull",
             MPMediaItemPropertyArtwork: artwork(),

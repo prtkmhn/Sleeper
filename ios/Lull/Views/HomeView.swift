@@ -6,6 +6,7 @@ struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var showPlayer = false
     @State private var showSettings = false
+    @State private var openSession: SessionSpec?
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -16,17 +17,47 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header
                     hero
-                    Text("Modes")
-                        .font(.lull(13, .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .textCase(.uppercase)
-                        .tracking(1.2)
-                        .padding(.top, 4)
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(Modes.all) { m in
-                            ModeTile(mode: m, active: session.playing && session.mode.id == m.id) {
-                                session.select(m)
-                                showPlayer = true
+                    PromptField { showPlayer = true }
+                    EnergyCard(sunrise: session.sun?.sunrise ?? 6.5)
+                    if !store.favorites.isEmpty {
+                        KeyRow(title: "Favorites", keys: store.favorites) { showPlayer = true }
+                    }
+                    if !store.recents.isEmpty {
+                        KeyRow(title: "Recent", keys: store.recents) { showPlayer = true }
+                    }
+                    ForEach(SessionGroups.order, id: \.id) { g in
+                        let list = Sessions.all.filter { $0.group == g.id }
+                        if !list.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionTitle(text: g.title)
+                                ScrollView(.horizontal) {
+                                    HStack(spacing: 12) {
+                                        ForEach(list) { sp in SessionCard(spec: sp) { openSession = sp } }
+                                    }
+                                }
+                                .scrollIndicators(.hidden)
+                            }
+                        }
+                    }
+                    ForEach(SessionGroups.modeGroups, id: \.id) { g in
+                        let list = Modes.all.filter { $0.group == g.id }
+                        if !list.isEmpty {
+                            SectionTitle(text: g.title).padding(.top, 4)
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(list) { m in
+                                    ModeTile(mode: m, active: session.playing && session.soundingMode.id == m.id,
+                                             favorite: store.favorites.contains("m:\(m.id)")) {
+                                        session.select(m)
+                                        showPlayer = true
+                                    }
+                                    .contextMenu {
+                                        Button {
+                                            store.toggleFavorite("m:\(m.id)")
+                                        } label: {
+                                            Label(store.favorites.contains("m:\(m.id)") ? "Remove from favorites" : "Add to favorites", systemImage: "heart")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -47,6 +78,12 @@ struct HomeView: View {
         .animation(.spring(duration: 0.4), value: session.playing)
         .fullScreenCover(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsSheet().presentationDetents([.large]) }
+        .sheet(item: $openSession) { sp in
+            SessionSheet(spec: sp) { showPlayer = true }
+                .presentationDetents([.medium])
+                .presentationBackground(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+        }
         .alert("Something went wrong", isPresented: Binding(get: { session.lastError != nil }, set: { if !$0 { session.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -143,6 +180,7 @@ struct HomeView: View {
 struct ModeTile: View {
     let mode: ModeSpec
     let active: Bool
+    var favorite = false
     let action: () -> Void
 
     var body: some View {
@@ -152,6 +190,8 @@ struct ModeTile: View {
                     Image(systemName: Format.symbol(forMode: mode.id))
                         .font(.system(size: 18, weight: .light))
                     Spacer()
+                    if favorite { Image(systemName: "heart.fill").font(.system(size: 12)).opacity(0.8) }
+                    if mode.headphones == true { Image(systemName: "headphones").font(.system(size: 12)).opacity(0.8) }
                     if active {
                         Image(systemName: "waveform")
                             .symbolEffect(.variableColor.iterative, options: .repeating)
@@ -200,8 +240,9 @@ struct NowPlayingBar: View {
                 .frame(width: 40, height: 40)
                 .scaleEffect(1 + 0.12 * session.telemetry.breath)
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.onBreak ? "Break" : session.mode.name)
+                Text(session.title)
                     .font(.lull(16, .medium))
+                    .lineLimit(1)
                 if let r = session.remaining {
                     Text(Format.countdown(r)).font(.lull(13).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
                 } else {

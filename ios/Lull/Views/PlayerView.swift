@@ -12,7 +12,8 @@ struct PlayerView: View {
         var id: String { rawValue }
     }
 
-    private var shownMode: ModeSpec { session.onBreak ? Modes.byId("relax") : session.mode }
+    private var shownMode: ModeSpec { session.onBreak ? Modes.byId("relax") : session.soundingMode }
+    private var favKey: String { session.sessionSpec.map { "s:\($0.id)" } ?? "m:\(session.mode.id)" }
 
     var body: some View {
         ZStack {
@@ -29,8 +30,10 @@ struct PlayerView: View {
                 breathText
                 Spacer()
                 VStack(spacing: 8) {
-                    Text(session.onBreak ? "Break" : session.mode.name)
+                    Text(session.title)
                         .font(.lull(40, .light))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
                     Text(session.leadingLine)
                         .font(.lull(15))
                         .foregroundStyle(.white.opacity(0.7))
@@ -47,6 +50,23 @@ struct PlayerView: View {
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
+                if let sh = session.sessionShape { sessionBar(sh) }
+                if let tune = shownMode.tune {
+                    VStack(spacing: 4) {
+                        Slider(value: Binding(get: { store.tune }, set: { session.setTune($0) }), in: 0...1)
+                            .tint(.white)
+                        HStack { Text(tune.low); Spacer(); Text(tune.high) }
+                            .font(.lull(13)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 18)
+                }
+                if shownMode.headphones == true {
+                    Label("Best with headphones", systemImage: "headphones")
+                        .font(.lull(13)).foregroundStyle(.white.opacity(0.6))
+                        .padding(.top, 12)
+                }
                 controls
                     .padding(.top, 36)
                 Button { sheet = .sensors } label: {
@@ -91,6 +111,12 @@ struct PlayerView: View {
                 .font(.lull(13))
                 .foregroundStyle(.white.opacity(0.6))
             Spacer()
+            Button { store.toggleFavorite(favKey) } label: {
+                Image(systemName: store.favorites.contains(favKey) ? "heart.fill" : "heart")
+                    .font(.system(size: 16))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Favorite")
             Button { session.stopAll(); dismiss() } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 14))
@@ -99,6 +125,39 @@ struct PlayerView: View {
             .accessibilityLabel("Stop")
         }
         .padding(.horizontal, 12)
+    }
+
+    private func sessionBar(_ sh: SessionShape) -> some View {
+        VStack(spacing: 6) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.14))
+                    Capsule().fill(.white.opacity(0.85)).frame(width: g.size.width * min(1, max(0, sh.progress)))
+                }
+            }
+            .frame(height: 4)
+            HStack {
+                Text(phaseText(sh.phase))
+                Spacer()
+                Button("End session") { session.endSession() }
+                    .font(.lull(13, .medium))
+            }
+            .font(.lull(13))
+            .foregroundStyle(.white.opacity(0.65))
+        }
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 28)
+        .padding(.top, 18)
+        .animation(.linear(duration: 1), value: sh.progress)
+    }
+
+    private func phaseText(_ p: SessionPhase) -> String {
+        switch p {
+        case .intro: return "Easing in"
+        case .body: return "In the flow"
+        case .outro: return session.sessionSpec?.outroMode != nil ? "Bringing you back" : "Easing out"
+        case .done: return "Done"
+        }
     }
 
     @ViewBuilder private var breathText: some View {
