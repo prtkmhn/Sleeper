@@ -340,3 +340,4 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 /* ---- the ocean map: the water's own controls step aside ---- */
 .garden .g-head, .garden .g-foot, .garden .sonar, .garden .shell, .garden .era-trail { transition: opacity .6s ease; }
 .garden.mapview .g-head, .garden.mapview .g-foot, .garden.mapview .sonar, .garden.mapview .shell, .garden.mapview .era-trail, .garden.mapview .zone { opacity: 0; pointer-events: none; }
+.garden.mapview .g-toast.soft { opacity: 0; }

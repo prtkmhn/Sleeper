@@ -764,9 +764,11 @@ export class Creatures {
     const a: V3 = [mid[0] - side[0] * w * dir, y, mid[2] - side[2] * w * dir];
     const b: V3 = [mid[0] + side[0] * w * dir, y, mid[2] + side[2] * w * dir];
     // start just outside the edge of the view, so the pass begins at once and nobody sees the jump
-    const start = add(a, scale(side, -dir * 3));
+    // slow drifters (the first cells, jellies) would take minutes to cross, so they appear already in view
+    const slow = pod.sp.speed < 0.6;
+    const start = slow ? add(mid, add(scale(side, -dir * w * 0.25), [0, this.rnd.range(-0.5, 0.5), 0])) : add(a, scale(side, -dir * 3));
     const shift = sub(start, pod.leader.pos);
-    if (len(shift) > 6) {
+    if (len(shift) > (slow ? 2 : 6)) {
       pod.leader.pos = start;
       pod.leader.dir = norm(sub(b, a));
       for (const m of pod.members) { m.sw.pos = add(m.sw.pos, shift); m.sw.dir = pod.leader.dir; }
