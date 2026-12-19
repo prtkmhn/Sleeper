@@ -10,3 +10,4 @@ ios/Lull/GardenWeb/build/
 ios/dd/
 ios/dd-device/
 ios/dd-device.log
+.build/

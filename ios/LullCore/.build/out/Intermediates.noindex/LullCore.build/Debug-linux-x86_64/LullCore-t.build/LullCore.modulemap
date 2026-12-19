@@ -1,4 +1,0 @@
-module LullCore {
-header "LullCore-Swift.h"
-export *
-}
