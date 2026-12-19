@@ -14,8 +14,8 @@ final class GardenBridge: NSObject, ObservableObject {
     @Published private(set) var arrival: (realm: String, name: String, at: Date)?
     /// A world picked on the ocean map, and when.
     @Published private(set) var picked: (realm: String, at: Date)?
-    /// Set when a tap on open water closes the map.
-    @Published private(set) var mapClosedAt: Date?
+    /// A world tapped on the ocean map ("" for open water), and when.
+    @Published private(set) var peeked: (realm: String, at: Date)?
     weak var webView: WKWebView?
     private var lastScene: GardenScene?
 
@@ -29,7 +29,7 @@ final class GardenBridge: NSObject, ObservableObject {
         case "flat", "lost": state = .flat
         case "pick":
             if let realm = body["realm"] as? String { picked = (realm, Date()) }
-        case "mapClosed": mapClosedAt = Date()
+        case "peek": peeked = ((body["realm"] as? String) ?? "", Date())
         case "arrive":
             if let realm = body["realm"] as? String, let name = body["name"] as? String { arrival = (realm, name, Date()) }
         default: break
@@ -80,6 +80,8 @@ final class GardenBridge: NSObject, ObservableObject {
     }
     func mapHover(_ nx: Double, _ ny: Double) { run(String(format: "window.lullGarden && lullGarden.mapHover(%.3f,%.3f)", nx, ny)) }
     func mapTap(_ nx: Double, _ ny: Double) { run(String(format: "window.lullGarden && lullGarden.mapTap(%.3f,%.3f)", nx, ny)) }
+    /// Dive into a world picked from its songs.
+    func mapGo(_ realm: String) { run("window.lullGarden && lullGarden.mapGo('\(realm)')") }
     func mapDive(_ nx: Double, _ ny: Double, fallback: String) {
         run(String(format: "window.lullGarden && lullGarden.mapDive(%.3f,%.3f,", nx, ny) + "'\(fallback)')")
     }

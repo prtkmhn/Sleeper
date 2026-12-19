@@ -30,7 +30,7 @@ interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: nu
 const ARP_PATTERNS = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]];
 /** Neighbouring keys the music can move to, in semitones. */
 const KEY_MOVES = [7, -5, 5, -7, 2, -2];
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number }
 
 const SUB = 32; // samples per control update
 
@@ -42,6 +42,8 @@ export interface EngineTelemetry {
   beats: number;      // count of beats so far
   wave: number;       // 0..1 wave envelope
   key: number;        // semitones the music has moved from the mode's home key
+  echoes: number;     // count of drawn-melody notes played back so far
+  echoAt: number;     // which drawn note sounded last (0 = the first)
 }
 
 export class LullEngine {
@@ -50,7 +52,11 @@ export class LullEngine {
   /** Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence. */
   private mrng: Rng;
   mode!: ModeSpec;
+  /** What is heard now: the goal, or a glide toward it after a swipe to a neighbouring soundscape. */
   private params!: SoundParams;
+  private goal!: SoundParams;
+  private blendFrom: SoundParams | null = null;
+  private blendLeft = 0;
   private trims: LayerTrims = {};
   private volume = 0.8;
   private gateTarget = 0;
@@ -151,7 +157,7 @@ export class LullEngine {
   private noteQueue: QueuedNote[] = [];
   private sampleClock = 0;
 
-  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0 };
+  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0 };
 
   constructor(sampleRate: number, seed = 1) {
     this.sr = sampleRate;
@@ -242,8 +248,12 @@ export class LullEngine {
 
   setMode(mode: ModeSpec, params: SoundParams): void {
     const first = !this.mode;
+    // while sounding, the old soundscape's tempo, light, density and layers glide into the new one
+    this.blendFrom = !first && this.gateTarget > 0 ? this.params : null;
+    this.blendLeft = this.blendFrom ? BLEND_SECONDS : 0;
     this.mode = mode;
-    this.params = params;
+    this.goal = params;
+    if (!this.blendFrom) this.params = params;
     this.noiseColor = mode.noiseColor;
     this.noiseL.setColor(mode.noiseColor);
     this.noiseR.setColor(mode.noiseColor);
@@ -262,8 +272,12 @@ export class LullEngine {
   }
 
   setParams(p: SoundParams): void {
-    this.params = p;
+    this.goal = p;
+    if (!this.blendFrom) this.params = p;
   }
+
+  /** Seconds left of the glide between soundscapes; 0 when settled. */
+  get blending(): number { return this.blendLeft; }
 
   /** Recorded instruments. Until they arrive the engine plays its synth voices in their place. */
   setBank(bank: SampleBank): void {
@@ -543,7 +557,7 @@ export class LullEngine {
       if (n.fit) midi = this.fitToChord(midi);
       while (midi > 100) midi -= 12;
       while (midi < 28) midi += 12;
-      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold });
+      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold, echo: n.echo });
     }
   }
 
@@ -567,6 +581,7 @@ export class LullEngine {
   }
 
   private playQueued(q: QueuedNote): void {
+    if (q.echo !== undefined) { this.telemetry.echoes++; this.telemetry.echoAt = q.echo; }
     const m = this.mode;
     const o = m.orchestra;
     const density = this.params.density;
@@ -684,6 +699,11 @@ export class LullEngine {
   // ---------------------------------------------------------------- control
 
   private control(): void {
+    if (this.blendFrom) {
+      this.blendLeft -= SUB / this.sr;
+      if (this.blendLeft <= 0) { this.blendFrom = null; this.blendLeft = 0; this.params = this.goal; }
+      else this.params = blendParams(this.blendFrom, this.goal, 1 - this.blendLeft / BLEND_SECONDS);
+    }
     const p = this.params;
     const m = this.mode;
     const tr = this.trims;
@@ -1073,4 +1093,20 @@ export function voiceLead(prev: number[], chord: number[], lo: number, hi: numbe
   };
   perm(pcs.map(() => false), []);
   return best.slice().sort((a, b) => a - b);
+}
+
+/** How long a swipe between neighbouring soundscapes glides, in seconds. */
+export const BLEND_SECONDS = 6;
+
+/** The sound part way from one soundscape to the next (k 0..1, eased so it leaves and lands gently). */
+export function blendParams(a: SoundParams, b: SoundParams, k: number): SoundParams {
+  const e = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+  const mix = (x: number, y: number) => x + (y - x) * e;
+  const layers = { ...b.layers };
+  for (const n of LAYER_NAMES) layers[n] = mix(a.layers[n] ?? 0, b.layers[n] ?? 0);
+  return {
+    ...b, layers,
+    tempo: mix(a.tempo, b.tempo), brightness: mix(a.brightness, b.brightness), density: mix(a.density, b.density),
+    intensity: mix(a.intensity, b.intensity), warmth: mix(a.warmth, b.warmth),
+  };
 }

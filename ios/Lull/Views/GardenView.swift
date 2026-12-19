@@ -24,6 +24,10 @@ struct GardenView: View {
     @State private var holdTask: Task<Void, Never>?
     @State private var held = false
     @State private var ripples: [Ripple] = []
+    /// The notes you drew, where you drew them: the composer plays them back and each lights up again.
+    @State private var drawn: [Drawn] = []
+    @State private var echoGlow: [Dot] = []
+    @State private var lastEchoes = 0
     @State private var plucked = 0.0
     @State private var lastBeats = 0
     @State private var pulse = 0.0
@@ -32,6 +36,9 @@ struct GardenView: View {
     @State private var tilt = TiltSource()
     // the ocean map, and two-finger gestures
     @State private var mapOn = false
+    /// The world tapped on the map: its songs show, and a second tap dives in.
+    @State private var peek = ""
+    @State private var grownCount = 0
     @State private var pinchFrom: Double?
     @State private var pinchZ = 0.0
     @State private var pinchAt = CGPoint.zero
@@ -43,6 +50,7 @@ struct GardenView: View {
     enum GardenSheet: String, Identifiable { case library, describe, timer, mix, sensors, settings; var id: String { rawValue } }
     enum Pane { case timer, mix }
     struct Ripple: Identifiable { let id = UUID(); let at: CGPoint; let born: Date; var size = 1.0 }
+    struct Drawn { let at: CGPoint; let nx: Double; let ny: Double; let born: Date }
     struct Dot { let at: CGPoint; let born: Date }
     struct Zone: Equatable { let name: String; let feel: String; var line: String = ""; let stamp: Date }
 
@@ -98,6 +106,15 @@ struct GardenView: View {
                     .opacity(mapOn ? 0 : 1)
                     .allowsHitTesting(!mapOn)
                     .animation(.easeInOut(duration: 0.6), value: mapOn)
+                if mapOn, !peek.isEmpty {
+                    WorldCard(name: Garden.realmName(peek),
+                              songs: Garden.songs(inRealm: peek).map { WorldCard.Song(id: $0, name: Modes.byId($0).name, why: Garden.why($0)) },
+                              current: baseId, grown: grownCount,
+                              onPick: { id in goTo(peek, song: id) }, onGrow: { grow(peek) },
+                              onDive: { goTo(peek, song: nil) }, onClose: { peek = "" })
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 if let zone, !mapOn {
                     ZoneCard(name: zone.name, feel: zone.feel, line: zone.line)
                         .id(zone.stamp)
@@ -144,7 +161,17 @@ struct GardenView: View {
             session.select(Modes.byId(id), autoplay: session.playing)
             haptic(.soft)
         }
-        .onChange(of: bridge.mapClosedAt) { _, _ in mapOn = false }
+        .onChange(of: bridge.peeked?.at) { _, _ in
+            guard let p = bridge.peeked, mapOn else { return }
+            if p.realm.isEmpty {
+                if peek.isEmpty { setMap(false) } else { withAnimation { peek = "" } }
+            } else if p.realm == peek {
+                goTo(p.realm, song: nil)
+            } else {
+                withAnimation(.easeOut(duration: 0.3)) { peek = p.realm }
+                haptic(.light)
+            }
+        }
         .onChange(of: bridge.state) { _, s in
             if s == .ready { bridge.setScene(scene); bridge.fps(gardenFps); startTilt() }
         }
@@ -162,6 +189,16 @@ struct GardenView: View {
         }
         .onChange(of: session.telemetry) { _, t in
             if t.beats != lastBeats { lastBeats = t.beats; pulse = 1 }
+            // your melody coming back: each note lights the spot where you drew it, and the water there
+            if t.echoes != lastEchoes {
+                lastEchoes = t.echoes
+                if t.echoAt < drawn.count {
+                    let d = drawn[t.echoAt]
+                    echoGlow.removeAll { Date().timeIntervalSince($0.born) > 2.4 }
+                    echoGlow.append(Dot(at: d.at, born: Date()))
+                    bridge.touch(d.nx, d.ny, .move)
+                }
+            }
             pulse *= 0.86
             bridge.setLevel(mode.breathRate > 0 ? t.breath : 0.5 + 0.5 * t.level, beat: pulse)
         }
@@ -200,7 +237,7 @@ struct GardenView: View {
     // MARK: Light over the water: the glow, the timer ring, the finger's trail, the loop filling, ripples
 
     private func aura(_ size: CGSize) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !session.playing && ripples.isEmpty && trail.isEmpty && path.isEmpty)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !session.playing && ripples.isEmpty && trail.isEmpty && path.isEmpty && echoGlow.isEmpty)) { tl in
             Canvas { ctx, sz in
                 let t = session.telemetry
                 let breath = mode.breathRate > 0 ? t.breath : 0.5
@@ -252,6 +289,22 @@ struct GardenView: View {
                         ctx.draw(Text(loops > 0 ? "+\(loops * 5) min" : "keep circling…").font(.lull(14)).foregroundColor(.white),
                                  at: CGPoint(x: c.x, y: c.y + base * 2.1 + 22))
                     }
+                }
+                let echoes = echoGlow.filter { now.timeIntervalSince($0.born) < 2.4 }
+                for (i, q) in echoes.enumerated() {
+                    let a = 1 - now.timeIntervalSince(q.born) / 2.4
+                    if i > 0 {
+                        let pa = min(a, 1 - now.timeIntervalSince(echoes[i - 1].born) / 2.4)
+                        var seg = Path(); seg.move(to: echoes[i - 1].at); seg.addLine(to: q.at)
+                        ctx.stroke(seg, with: .color(glow.opacity(0.3 * pa)), style: StrokeStyle(lineWidth: 8 * pa, lineCap: .round))
+                        ctx.stroke(seg, with: .color(.white.opacity(0.5 * pa)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    }
+                    let r = 10 + 26 * (1 - a * a)
+                    ctx.fill(Path(ellipseIn: CGRect(x: q.at.x - r, y: q.at.y - r, width: r * 2, height: r * 2)),
+                             with: .radialGradient(Gradient(stops: [.init(color: .white.opacity(0.9 * a), location: 0),
+                                                                    .init(color: glow.opacity(0.55 * a), location: 0.35),
+                                                                    .init(color: glow.opacity(0), location: 1)]),
+                                                   center: q.at, startRadius: 0, endRadius: r))
                 }
                 for r in ripples {
                     let age = now.timeIntervalSince(r.born)
@@ -310,6 +363,10 @@ struct GardenView: View {
                             plucked = 0
                             session.pluck(x: nx, y: ny)
                             ripples.append(Ripple(at: v.location, born: Date(), size: 0.7))
+                            // the same rule the composer keeps: a pause of 6 s starts a new melody, and it holds the last 8 notes
+                            if let l = drawn.last, Date().timeIntervalSince(l.born) > 6 { drawn.removeAll() }
+                            drawn.append(Drawn(at: v.location, nx: nx, ny: ny, born: Date()))
+                            if drawn.count > 8 { drawn.removeFirst() }
                         }
                     }
                     .onEnded { v in
@@ -436,8 +493,25 @@ struct GardenView: View {
 
     private func setMap(_ on: Bool) {
         bridge.zoom(on ? 1 : 0)
-        withAnimation(.easeInOut(duration: 0.5)) { mapOn = on }
+        withAnimation(.easeInOut(duration: 0.5)) { mapOn = on; peek = "" }
         if on { show("The ocean") }
+    }
+
+    /// Dive into a world from the map, to one of its songs or (with none) to its first soundscape if it's a new world.
+    private func goTo(_ r: String, song: String?) {
+        bridge.mapGo(r)
+        withAnimation(.easeInOut(duration: 0.5)) { mapOn = false; peek = "" }
+        guard let id = song ?? (r == realm ? nil : Garden.modes(inRealm: r).first), id != baseId else { return }
+        if era != nil { session.endSession() }
+        session.select(Modes.byId(id), autoplay: song != nil || session.playing)
+        haptic(.soft)
+    }
+
+    private func grow(_ r: String) {
+        guard let c = SoundComposer.grow(inRealm: r) else { return }
+        grownCount += 1
+        haptic(.soft)
+        show("New: \(c.mode.name)")
     }
 
     private var textureWord: String {

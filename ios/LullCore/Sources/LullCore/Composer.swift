@@ -39,6 +39,8 @@ public struct WorldNote: Sendable {
     public var pan: Double
     public var hold: Double
     public var fit: Bool
+    /// Set on a melody you drew when it comes back: which of your notes this is (0 = the first).
+    public var echo: Int? = nil
 }
 
 public final class Composer {
@@ -112,7 +114,7 @@ public final class Composer {
         if heard.count >= 3 && heardAgo > 3.5 {
             let m = Motif(deg: heard, dur: heard.indices.map { cellDur(w, $0) })
             heard = []
-            let len = play(m, w.lead, lift: 0, beat: beat, vel: 0.62, w)
+            let len = play(m, w.lead, lift: 0, beat: beat, vel: 0.62, w, echo: true)
             if section == 1 { motifB = m } else { motifA = m }
             nextPhrase = len + beat * 2
             return
@@ -148,7 +150,7 @@ public final class Composer {
     }
 
     /// Queues a motif; returns how long it lasts in seconds.
-    private func play(_ m: Motif, _ inst: Instrument, lift: Int, beat: Double, vel: Double, _ w: WorldMusic, delay: Double = 0) -> Double {
+    private func play(_ m: Motif, _ inst: Instrument, lift: Int, beat: Double, vel: Double, _ w: WorldMusic, delay: Double = 0, echo: Bool = false) -> Double {
         var at = delay
         let pan = rng.range(-0.45, 0.45)
         let grace = texture > 0.6
@@ -161,7 +163,7 @@ public final class Composer {
             let accent = i == 0 ? 1 : 0.86 + 0.1 * sin(Double(i) * 2.1)
             out.append(WorldNote(at: at, deg: m.deg[i], chord: false, octave: w.register + lift, inst: inst, vel: vel * accent,
                                  pan: pan + (i % 2 == 1 ? 0.08 : -0.08), hold: Swift.min(w.sustain, d * 1.6),
-                                 fit: i == m.deg.count - 1 || d >= beat * 2))
+                                 fit: i == m.deg.count - 1 || d >= beat * 2, echo: echo ? i : nil))
             at += d
         }
         return at - delay

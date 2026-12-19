@@ -33,6 +33,8 @@ export interface WorldMusic {
 /** One note for the engine to play. `deg` counts scale steps from the lead's root, or chord tones for the bed. */
 export interface WorldNote {
   at: number;           // seconds from now
+  /** Set on a melody you drew when it comes back: which of your notes this is (0 = the first). */
+  echo?: number;
   deg: number;
   chord: boolean;       // deg indexes the current chord (0..3) plus 4 per octave
   octave: number;       // octaves above the soundscape's root
@@ -116,7 +118,7 @@ export class Composer {
     if (this.heard.length >= 3 && this.heardAgo > 3.5) {
       const m: Motif = { deg: this.heard.slice(), dur: this.heard.map((_, i) => this.cellDur(w, i)) };
       this.heard = [];
-      const len = this.play(m, w.lead, 0, beat, 0.62, w);
+      const len = this.play(m, w.lead, 0, beat, 0.62, w, 0, true);
       if (this.section === 1) this.motifB = m; else this.motifA = m;
       this.nextPhrase = len + beat * 2;
       return;
@@ -150,7 +152,7 @@ export class Composer {
   }
 
   /** Queues a motif; returns how long it lasts in seconds. */
-  private play(m: Motif, inst: InstrumentName, lift: number, beat: number, vel: number, w: WorldMusic, delay = 0): number {
+  private play(m: Motif, inst: InstrumentName, lift: number, beat: number, vel: number, w: WorldMusic, delay = 0, echo = false): number {
     let at = delay;
     const pan = this.rng.range(-0.45, 0.45);
     const grace = this.texture > 0.6;
@@ -160,7 +162,7 @@ export class Composer {
         this.out.push({ at: Math.max(0, at - beat * 0.12), deg: m.deg[i] + 1, chord: false, octave: w.register + lift, inst, vel: vel * 0.45, pan, hold: 0.25, fit: false });
       }
       const accent = i === 0 ? 1 : 0.86 + 0.1 * Math.sin(i * 2.1);
-      this.out.push({ at, deg: m.deg[i], chord: false, octave: w.register + lift, inst, vel: vel * accent, pan: pan + (i % 2 ? 0.08 : -0.08), hold: Math.min(w.sustain, d * 1.6), fit: i === m.deg.length - 1 || d >= beat * 2 });
+      this.out.push({ at, deg: m.deg[i], chord: false, octave: w.register + lift, inst, vel: vel * accent, pan: pan + (i % 2 ? 0.08 : -0.08), hold: Math.min(w.sustain, d * 1.6), fit: i === m.deg.length - 1 || d >= beat * 2, ...(echo ? { echo: i } : {}) });
       at += d;
     }
     return at - delay;

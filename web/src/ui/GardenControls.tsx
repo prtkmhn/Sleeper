@@ -231,3 +231,32 @@ export function ZoneCard({ name, feel, line, stamp }: { name: string; feel: stri
     </div>
   );
 }
+
+/** A world picked on the ocean map: every song that lives there and why, and a way to grow another from them. */
+export function WorldCard({ name, songs, current, onPick, onGrow, onDive, onClose }: {
+  name: string; songs: { id: string; name: string; why: string }[]; current: string;
+  onPick: (id: string) => void; onGrow: () => void; onDive: () => void; onClose: () => void;
+}) {
+  return (
+    <section className="world-card" aria-label={`${name}: ${songs.length} soundscapes`}>
+      <header>
+        <h2>{name}</h2>
+        <p>{songs.length} soundscapes live here</p>
+        <button type="button" className="wc-x" aria-label="Close" onClick={onClose}>×</button>
+      </header>
+      <ol>
+        {songs.map((s) => (
+          <li key={s.id}>
+            <button type="button" className={s.id === current ? 'on' : ''} onClick={() => onPick(s.id)}>
+              <b>{s.name}</b><span>{s.why}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <footer>
+        <button type="button" onClick={onGrow}>Grow another from these</button>
+        <button type="button" className="go" onClick={onDive}>Dive in</button>
+      </footer>
+    </section>
+  );
+}

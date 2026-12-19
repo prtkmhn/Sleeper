@@ -2,8 +2,9 @@
 // and the scene the 3D engine draws for it. Pure functions, mirrored in Swift (LullCore/Garden.swift).
 import type { WorldMusic } from '../dsp/composer';
 import data from '../../../shared/garden.json';
-import { MODES, composedMode, modeById } from './modes';
-import type { WeatherCondition } from './types';
+import { MODES, composedMode, composedModes, modeById, registerMode } from './modes';
+import { RECIPE_KEYS, type Recipe, recipeToMode } from './recipe';
+import type { LayerName, WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
 export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly' | 'freediver'
@@ -12,7 +13,7 @@ export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 
 export type Realm = 'lagoon' | 'coral' | 'kelp' | 'drift' | 'ember' | 'abyss'
   | 'dawn' | 'ediacara' | 'cambrian' | 'devonian' | 'mesozoic' | 'whales' | 'surface';
 
-interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Realm }
+interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Realm; why?: string }
 
 export const BANDS: Band[] = data.bandOrder as Band[];
 export const BAND_DEPTH: Record<Band, number> = data.bands as Record<Band, number>;
@@ -45,6 +46,75 @@ export function worldMusicFor(realm: string): WorldMusic | null {
   const key = (data.realms as Record<string, { music?: string }>)[realm]?.music;
   return key ? ((data as unknown as { worldMusic: Record<string, WorldMusic> }).worldMusic[key] ?? null) : null;
 }
+// ---------------------------------------------------------------- each world's songs
+/** One of a world's own songs (shared/garden.json realmSongs): the few choices that give it its sound, and why it lives there. */
+export interface SongSeed {
+  name: string; why: string; base: string; key: string; scale: string; tempo: number; melody: string;
+  sparkle?: string; arp?: string; pad?: string; brightness?: number; density?: number; chordSeconds?: number;
+  layers?: Partial<Record<LayerName, number>>;
+}
+const SEEDS = (data as unknown as { realmSongs: Record<string, SongSeed[]> }).realmSongs;
+const REALM_COLOURS = data.realms as Record<string, { deep: string; mid: string; top: string }>;
+
+/** A world's song as a recipe: what it doesn't say comes from its base mode, and it wears the world's colours. */
+export function songRecipe(realm: string, s: SongSeed): Recipe {
+  const b = modeById(s.base), c = REALM_COLOURS[realm];
+  return {
+    name: s.name, tagline: s.why, base: s.base, key: s.key, scale: s.scale, tempo: s.tempo,
+    chordSeconds: s.chordSeconds ?? b.chordSeconds, brightness: s.brightness ?? b.brightness.base, density: s.density ?? b.density.base,
+    melody: s.melody as Recipe['melody'], sparkle: (s.sparkle ?? b.orchestra.sparkle) as Recipe['sparkle'],
+    arp: (s.arp ?? b.orchestra.arp) as Recipe['arp'], pad: (s.pad ?? b.orchestra.pad) as Recipe['pad'],
+    layers: { ...(s.layers ?? {}) }, realm, palette: c ? [c.deep, c.mid, c.top] : b.palette.slice(),
+  };
+}
+
+// The songs are registered once, so they play like any other soundscape.
+const SONG_IDS: Record<string, string[]> = {};
+for (const [r, list] of Object.entries(SEEDS)) {
+  SONG_IDS[r] = list.map((s) => { const c = recipeToMode(songRecipe(r, s)); registerMode(c); return c.mode.id; });
+}
+
+/** Everything that plays in a world: its soundscapes, its own songs, then the ones grown or composed there. */
+export function songsInRealm(r: string): string[] {
+  const own = [...modesInRealm(r), ...(SONG_IDS[r] ?? [])];
+  const grown = composedModes().filter((c) => c.realm === r && !own.includes(c.mode.id)).map((c) => c.mode.id);
+  return [...own, ...grown];
+}
+
+/** Why a soundscape lives where it does. */
+export const whyOf = (id: string): string => GM[id]?.why ?? modeById(id).tagline;
+
+/** The n-th song grown from a world's own: one song's tune and pace blended with another's voice and textures,
+ *  moved up a fifth each time round the list. Pure, so the same n always grows the same song. */
+export function growSong(realm: string, n: number): Recipe | null {
+  const list = SEEDS[realm];
+  if (!list?.length) return null;
+  const ia = n % list.length;
+  let ib = (n * 5 + 3) % list.length;
+  if (ib === ia) ib = (ia + 1) % list.length;
+  const a = songRecipe(realm, list[ia]), b = songRecipe(realm, list[ib]);
+  const key = RECIPE_KEYS[(RECIPE_KEYS.indexOf(a.key) + 7 * (1 + Math.floor(n / list.length))) % 12];
+  const layers: Recipe['layers'] = {};
+  for (const k of new Set([...Object.keys(a.layers), ...Object.keys(b.layers)]) as Set<LayerName>) {
+    layers[k] = Math.max(a.layers[k] ?? 0, b.layers[k] ?? 0) * 0.8;
+  }
+  return {
+    ...a, name: `${a.name} in ${key}`, tagline: `Grown from ${a.name} and ${b.name}`, key,
+    tempo: Math.round((a.tempo + b.tempo) / 2), brightness: (a.brightness + b.brightness) / 2, density: (a.density + b.density) / 2,
+    melody: b.melody, layers,
+  };
+}
+
+/** The next song a world can grow that isn't playing in it yet. */
+export function nextGrowth(realm: string): Recipe | null {
+  for (let n = 0; n < 240; n++) {
+    const r = growSong(realm, n);
+    if (!r) return null;
+    if (!composedMode(recipeToMode(r).mode.id)) return r;
+  }
+  return null;
+}
+
 export const modesInBand = (b: Band): string[] => MODES.filter((m) => GM[m.id]?.band === b).map((m) => m.id);
 
 export function dayOfYear(d: Date): number {

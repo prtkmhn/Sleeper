@@ -141,6 +141,18 @@ final class GardenTests: XCTestCase {
         XCTAssertEqual(back, [7, 5, 3, 1])
     }
 
+    func testDrawnMelodyIsMarkedAsItComesBack() {
+        let c = Composer(seed: 5)
+        c.setWorld(Garden.worldMusic(for: "lagoon"))
+        var t = 0.0
+        while t < 3 { c.step(0.01, tempo: 72); t += 0.01 }
+        for d in [7, 5, 3, 1] { c.hear(d) }
+        var echo: [Int] = []
+        t = 0
+        while t < 5 { c.step(0.01, tempo: 72); if echo.isEmpty { echo = c.out.compactMap(\.echo) }; t += 0.01 }
+        XCTAssertEqual(echo, [0, 1, 2, 3])
+    }
+
     func testWorldVoicesRender() {
         for r in ["lagoon", "drift", "abyss"] {
             let m = Modes.byId(Garden.modes(inRealm: r)[0])
@@ -195,5 +207,27 @@ final class GestureTests: XCTestCase {
         XCTAssertEqual(Gestures.read(line(60, 300, 300, 300, 2500), cx: 200, cy: 400, r: 50), .stir)
         XCTAssertEqual(Gestures.turns(loop(1), cx: 200, cy: 400), 1, accuracy: 0.05)
         XCTAssertEqual(Gestures.read(loop(2), cx: 200, cy: 400, r: 50), .circle(loops: 2))
+    }
+
+    struct SongsCase: Decodable { struct Grown: Decodable { let n: Int; let recipe: Recipe; let id: String }; let realm: String; let songs: [String]; let grown: [Grown] }
+
+    /// Each world has the same twelve songs, and grows the same new ones, on iPhone and on the web.
+    func testWorldSongsMatchTheWeb() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "songs", withExtension: "json", subdirectory: "Fixtures"))
+        let cases = try JSONDecoder().decode([SongsCase].self, from: Data(contentsOf: url))
+        XCTAssertEqual(cases.count, 6)
+        Garden.registerSongs()
+        for c in cases {
+            XCTAssertEqual(Array(Garden.songs(inRealm: c.realm).prefix(12)), c.songs, c.realm)
+            for id in c.songs {
+                XCTAssertEqual(Garden.realm(of: id), c.realm, id)
+                XCTAssertGreaterThan(Garden.why(id).count, 10, id)
+            }
+            for g in c.grown {
+                let r = try XCTUnwrap(Garden.growSong(c.realm, g.n))
+                XCTAssertEqual(r, g.recipe, "\(c.realm) \(g.n)")
+                XCTAssertEqual(Recipes.toMode(r).mode.id, g.id, "\(c.realm) \(g.n)")
+            }
+        }
     }
 }

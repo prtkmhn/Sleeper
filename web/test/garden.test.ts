@@ -138,3 +138,38 @@ describe('journey of life', () => {
     expect(journeyScene(0.99, d).night).toBeLessThan(journeyScene(6.05 / 7, d).night);
   });
 });
+
+describe('each world has its songs', () => {
+  it('twelve songs a world, each with a reason, and every one plays', async () => {
+    const { songsInRealm, whyOf, realmOf: realmOfId } = await import('../src/core/garden');
+    const { RECIPE_REALMS } = await import('../src/core/recipe');
+    const { modeById: byId } = await import('../src/core/modes');
+    const seen = new Set<string>();
+    for (const r of RECIPE_REALMS) {
+      const ids = songsInRealm(r);
+      expect(ids.length).toBe(12);
+      for (const id of ids) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+        expect(realmOfId(id)).toBe(r);
+        expect(whyOf(id).length).toBeGreaterThan(10);
+        expect(byId(id).id).toBe(id);
+      }
+    }
+  });
+
+  it('a world grows new songs from its own, each one new', async () => {
+    const { growSong, nextGrowth, songsInRealm } = await import('../src/core/garden');
+    const { recipeToMode } = await import('../src/core/recipe');
+    const { registerMode } = await import('../src/core/modes');
+    const ids = new Set<string>();
+    for (let n = 0; n < 30; n++) ids.add(recipeToMode(growSong('kelp', n)!).mode.id);
+    expect(ids.size).toBe(30);
+    const g = nextGrowth('kelp')!;
+    expect(g.realm).toBe('kelp');
+    expect(g.tagline).toMatch(/^Grown from /);
+    registerMode(recipeToMode(g));
+    expect(songsInRealm('kelp').length).toBe(13);
+    expect(recipeToMode(nextGrowth('kelp')!).mode.id).not.toBe(recipeToMode(g).mode.id);
+  });
+});

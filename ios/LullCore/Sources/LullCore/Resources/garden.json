@@ -48,7 +48,8 @@
         "sailfish",
         "orca"
       ],
-      "realm": "lagoon"
+      "realm": "lagoon",
+      "why": "Bright, clear reef light keeps your mind awake and on task"
     },
     "deeperfocus": {
       "band": "shallow",
@@ -58,7 +59,8 @@
         "sailfish",
         "dolphin"
       ],
-      "realm": "lagoon"
+      "realm": "lagoon",
+      "why": "Shallow water and a firm pulse for long, deep work"
     },
     "study": {
       "band": "mid",
@@ -68,7 +70,8 @@
         "eagleRay",
         "manta"
       ],
-      "realm": "kelp"
+      "realm": "kelp",
+      "why": "Steady green light and warm lo-fi piano for reading"
     },
     "move": {
       "band": "shallow",
@@ -78,7 +81,8 @@
         "sailfish",
         "eagleRay"
       ],
-      "realm": "coral"
+      "realm": "coral",
+      "why": "Up at the surface, waves and a quick beat to move with"
     },
     "uplift": {
       "band": "shallow",
@@ -88,7 +92,8 @@
         "dolphin",
         "humpback"
       ],
-      "realm": "coral"
+      "realm": "coral",
+      "why": "Open sky and bright piano to lift your mood"
     },
     "wake": {
       "band": "shallow",
@@ -98,7 +103,8 @@
         "dolphin",
         "eagleRay"
       ],
-      "realm": "lagoon"
+      "realm": "lagoon",
+      "why": "Sunlight and birds at the top of the reef to start the day"
     },
     "binaural": {
       "band": "mid",
@@ -108,7 +114,8 @@
         "mola",
         "jelly"
       ],
-      "realm": "drift"
+      "realm": "drift",
+      "why": "Still, cold cave air: a clean beat with nothing else"
     },
     "odyssey": {
       "band": "deep",
@@ -118,7 +125,8 @@
         "spermWhale",
         "manta"
       ],
-      "realm": "drift"
+      "realm": "drift",
+      "why": "Echoing ice walls send the music circling your head"
     },
     "relax": {
       "band": "mid",
@@ -128,7 +136,8 @@
         "turtle",
         "eagleRay"
       ],
-      "realm": "kelp"
+      "realm": "kelp",
+      "why": "Swaying kelp and soft lydian chords feel safe"
     },
     "rain": {
       "band": "mid",
@@ -138,7 +147,8 @@
         "beluga",
         "mola"
       ],
-      "realm": "kelp"
+      "realm": "kelp",
+      "why": "Rain on the water far above, muffled and close"
     },
     "nature": {
       "band": "mid",
@@ -148,7 +158,8 @@
         "whaleShark",
         "eagleRay"
       ],
-      "realm": "kelp"
+      "realm": "kelp",
+      "why": "Birds from the shore, water moving through the leaves"
     },
     "ocean": {
       "band": "deep",
@@ -158,7 +169,8 @@
         "blueWhale",
         "whaleShark"
       ],
-      "realm": "drift"
+      "realm": "drift",
+      "why": "Waves rolling into the cave mouth, slow as breathing"
     },
     "orbit": {
       "band": "deep",
@@ -168,7 +180,8 @@
         "jelly",
         "spermWhale"
       ],
-      "realm": "abyss"
+      "realm": "abyss",
+      "why": "Weightless in the dark, the sound drifting round you"
     },
     "asmr": {
       "band": "mid",
@@ -178,7 +191,8 @@
         "turtle",
         "jelly"
       ],
-      "realm": "kelp"
+      "realm": "kelp",
+      "why": "Close, crackly little sounds in a quiet forest"
     },
     "solfeggio": {
       "band": "deep",
@@ -188,7 +202,8 @@
         "jelly",
         "beluga"
       ],
-      "realm": "drift"
+      "realm": "drift",
+      "why": "A pure tone rings clean in the stillness of the ice"
     },
     "noise": {
       "band": "deep",
@@ -198,7 +213,8 @@
         "hammerhead",
         "spermWhale"
       ],
-      "realm": "ember"
+      "realm": "ember",
+      "why": "The steady rumble of the vents hides the outside world"
     },
     "tinnitus": {
       "band": "mid",
@@ -208,7 +224,8 @@
         "whaleShark",
         "mola"
       ],
-      "realm": "drift"
+      "realm": "drift",
+      "why": "A soft hiss of meltwater to cover the ringing"
     },
     "recovery": {
       "band": "mid",
@@ -218,7 +235,8 @@
         "manta",
         "beluga"
       ],
-      "realm": "coral"
+      "realm": "coral",
+      "why": "Floating on the swell: slow waves set slow breathing"
     },
     "winddown": {
       "band": "deep",
@@ -228,7 +246,8 @@
         "narwhal",
         "mola"
       ],
-      "realm": "ember"
+      "realm": "ember",
+      "why": "Warm light from the vents as the day lets go"
     },
     "fireside": {
       "band": "deep",
@@ -237,7 +256,8 @@
         "narwhal",
         "hammerhead"
       ],
-      "realm": "ember"
+      "realm": "ember",
+      "why": "Fire at the bottom of the sea: crackle on a cold night"
     },
     "lullaby": {
       "band": "floor",
@@ -247,7 +267,8 @@
         "jelly",
         "blueWhale"
       ],
-      "realm": "abyss"
+      "realm": "abyss",
+      "why": "Glowing creatures like a night light, and a music box"
     },
     "sleep": {
       "band": "floor",
@@ -257,7 +278,8 @@
         "jelly",
         "spermWhale"
       ],
-      "realm": "abyss"
+      "realm": "abyss",
+      "why": "The deepest, darkest water: everything slows and fades"
     },
     "hibernation": {
       "band": "floor",
@@ -267,7 +289,8 @@
         "jelly",
         "narwhal"
       ],
-      "realm": "abyss"
+      "realm": "abyss",
+      "why": "As deep as it goes: very low and slow, for long sleep"
     }
   },
   "realms": {
@@ -896,5 +919,587 @@
       "bedEvery": 16,
       "sustain": 5
     }
+  },
+  "realmSongs": {
+    "lagoon": [
+      {
+        "name": "Parrotfish Morning",
+        "why": "Bright marimba for a clear head at the start of the day",
+        "base": "wake",
+        "key": "D",
+        "scale": "major pentatonic",
+        "tempo": 88,
+        "melody": "marimba",
+        "sparkle": "glock"
+      },
+      {
+        "name": "Tide Pool",
+        "why": "Busy but never loud: reef life ticking along with you",
+        "base": "focus",
+        "key": "G",
+        "scale": "major pentatonic",
+        "tempo": 76,
+        "melody": "marimba",
+        "layers": {
+          "pulse": 0.15
+        }
+      },
+      {
+        "name": "Clownfish Games",
+        "why": "Playful hops and leaps, the reef's own rhythm",
+        "base": "uplift",
+        "key": "A",
+        "scale": "mixolydian",
+        "tempo": 96,
+        "melody": "marimba",
+        "sparkle": "glock",
+        "layers": {
+          "arp": 0.2
+        }
+      },
+      {
+        "name": "Sun Shafts",
+        "why": "Light through warm water: wide chords to wake up slowly",
+        "base": "wake",
+        "key": "F",
+        "scale": "lydian",
+        "tempo": 80,
+        "melody": "glock",
+        "brightness": 0.75
+      },
+      {
+        "name": "Coral Clock",
+        "why": "A steady pulse for long work, sunlit and unhurried",
+        "base": "focus",
+        "key": "E",
+        "scale": "major pentatonic",
+        "tempo": 72,
+        "melody": "piano",
+        "layers": {
+          "pulse": 0.22
+        }
+      },
+      {
+        "name": "Turquoise Shallows",
+        "why": "Waves lap over the reef while you think",
+        "base": "focus",
+        "key": "C",
+        "scale": "major pentatonic",
+        "tempo": 70,
+        "melody": "harp",
+        "layers": {
+          "waves": 0.2
+        }
+      },
+      {
+        "name": "Reef Market",
+        "why": "Small voices everywhere at once, for chores and quick jobs",
+        "base": "move",
+        "key": "D",
+        "scale": "mixolydian",
+        "tempo": 104,
+        "melody": "marimba",
+        "layers": {
+          "pulse": 0.25,
+          "arp": 0.25
+        }
+      },
+      {
+        "name": "Glass Bottom Boat",
+        "why": "Glockenspiel sparkles like light dancing on the sand",
+        "base": "uplift",
+        "key": "A",
+        "scale": "major",
+        "tempo": 90,
+        "melody": "glock",
+        "sparkle": "bells"
+      },
+      {
+        "name": "Snorkel Break",
+        "why": "Slow, even breaths between busy hours",
+        "base": "recovery",
+        "key": "G",
+        "scale": "major pentatonic",
+        "tempo": 64,
+        "melody": "marimba",
+        "layers": {
+          "waves": 0.15
+        }
+      }
+    ],
+    "coral": [
+      {
+        "name": "Open Sky",
+        "why": "Piano under a wide sky: room to breathe and plan",
+        "base": "uplift",
+        "key": "C",
+        "scale": "major",
+        "tempo": 88,
+        "melody": "piano",
+        "sparkle": "flute"
+      },
+      {
+        "name": "Sea Breeze",
+        "why": "Wind off the water, a gentle lift for the afternoon",
+        "base": "uplift",
+        "key": "G",
+        "scale": "mixolydian",
+        "tempo": 84,
+        "melody": "flute",
+        "layers": {
+          "wind": 0.18
+        }
+      },
+      {
+        "name": "Morning Swim",
+        "why": "Even strokes: a pace you can walk or swim to",
+        "base": "move",
+        "key": "D",
+        "scale": "major pentatonic",
+        "tempo": 108,
+        "melody": "marimba",
+        "layers": {
+          "waves": 0.15,
+          "pulse": 0.3
+        }
+      },
+      {
+        "name": "Gull Light",
+        "why": "Bright flute calls over slow strings",
+        "base": "wake",
+        "key": "A",
+        "scale": "major pentatonic",
+        "tempo": 86,
+        "melody": "flute",
+        "layers": {
+          "birds": 0.15
+        }
+      },
+      {
+        "name": "Floating",
+        "why": "Lie back on the swell and let your breath slow",
+        "base": "recovery",
+        "key": "F",
+        "scale": "major pentatonic",
+        "tempo": 54,
+        "melody": "piano",
+        "layers": {
+          "waves": 0.35
+        }
+      },
+      {
+        "name": "Salt and Sun",
+        "why": "Warm and open, like a holiday afternoon",
+        "base": "uplift",
+        "key": "E",
+        "scale": "major",
+        "tempo": 92,
+        "melody": "piano",
+        "sparkle": "bells"
+      },
+      {
+        "name": "Long Paddle",
+        "why": "A steady beat for a long walk or run",
+        "base": "move",
+        "key": "A",
+        "scale": "dorian",
+        "tempo": 120,
+        "melody": "marimba",
+        "layers": {
+          "pulse": 0.32,
+          "arp": 0.25
+        }
+      },
+      {
+        "name": "Rain on the Swell",
+        "why": "Soft rain on open water: calm, not sleepy",
+        "base": "rain",
+        "key": "D",
+        "scale": "major pentatonic",
+        "tempo": 60,
+        "melody": "piano",
+        "layers": {
+          "rain": 0.35,
+          "waves": 0.25
+        }
+      },
+      {
+        "name": "Horizon Line",
+        "why": "Slow strings and space for thinking big",
+        "base": "relax",
+        "key": "C",
+        "scale": "lydian",
+        "tempo": 66,
+        "melody": "strings",
+        "sparkle": "flute"
+      }
+    ],
+    "kelp": [
+      {
+        "name": "Otter Raft",
+        "why": "Flute floating over harp, cosy and safe",
+        "base": "relax",
+        "key": "G",
+        "scale": "major pentatonic",
+        "tempo": 62,
+        "melody": "flute",
+        "sparkle": "harp"
+      },
+      {
+        "name": "Green Cathedral",
+        "why": "Tall kelp, dappled light, long slow chords",
+        "base": "relax",
+        "key": "D",
+        "scale": "lydian",
+        "tempo": 58,
+        "melody": "harp",
+        "chordSeconds": 18
+      },
+      {
+        "name": "Swaying Stems",
+        "why": "Slow waves of sound to read or write by",
+        "base": "study",
+        "key": "F",
+        "scale": "dorian",
+        "tempo": 72,
+        "melody": "flute",
+        "layers": {
+          "stream": 0.15
+        }
+      },
+      {
+        "name": "Kelp Rain",
+        "why": "Rain on the surface above, muffled and soft",
+        "base": "rain",
+        "key": "A",
+        "scale": "minor pentatonic",
+        "tempo": 58,
+        "melody": "harp",
+        "layers": {
+          "rain": 0.4
+        }
+      },
+      {
+        "name": "Woodland Tide",
+        "why": "Birds on the shore, water through the leaves",
+        "base": "nature",
+        "key": "E",
+        "scale": "major pentatonic",
+        "tempo": 62,
+        "melody": "flute",
+        "layers": {
+          "birds": 0.35,
+          "stream": 0.3
+        }
+      },
+      {
+        "name": "Sea Garden Notes",
+        "why": "Lo-fi piano for homework, warm and steady",
+        "base": "study",
+        "key": "C",
+        "scale": "dorian",
+        "tempo": 78,
+        "melody": "piano",
+        "layers": {
+          "vinyl": 0.15,
+          "pulse": 0.15
+        }
+      },
+      {
+        "name": "Bamboo Kelp",
+        "why": "A Japanese scale on flute: quiet, still, focused",
+        "base": "relax",
+        "key": "D",
+        "scale": "in sen",
+        "tempo": 60,
+        "melody": "flute",
+        "sparkle": "harp",
+        "layers": {
+          "stream": 0.12
+        }
+      }
+    ],
+    "drift": [
+      {
+        "name": "Frost Light",
+        "why": "Glockenspiel like light through ice: clear and calm",
+        "base": "relax",
+        "key": "E",
+        "scale": "lydian",
+        "tempo": 58,
+        "melody": "glock",
+        "sparkle": "bells",
+        "layers": {
+          "wind": 0.1
+        }
+      },
+      {
+        "name": "Snow Globe",
+        "why": "Tiny bells falling slowly, for winding down",
+        "base": "sleep",
+        "key": "A",
+        "scale": "major pentatonic",
+        "tempo": 54,
+        "melody": "glock",
+        "sparkle": "harp"
+      },
+      {
+        "name": "Glacier Breath",
+        "why": "Long cold chords and wind, very slow",
+        "base": "recovery",
+        "key": "D",
+        "scale": "major pentatonic",
+        "tempo": 50,
+        "melody": "harp",
+        "chordSeconds": 22,
+        "layers": {
+          "wind": 0.25
+        }
+      },
+      {
+        "name": "Crystal Study",
+        "why": "Clean, cool and quiet: focus without warmth",
+        "base": "focus",
+        "key": "B",
+        "scale": "lydian",
+        "tempo": 70,
+        "melody": "glock",
+        "layers": {
+          "pulse": 0.12
+        }
+      },
+      {
+        "name": "Aurora",
+        "why": "A whole-tone shimmer, strange and beautiful",
+        "base": "relax",
+        "key": "C",
+        "scale": "whole tone",
+        "tempo": 56,
+        "melody": "bells",
+        "sparkle": "glock"
+      },
+      {
+        "name": "Ice Melt",
+        "why": "Drips and a stream as the cave thaws",
+        "base": "nature",
+        "key": "F",
+        "scale": "major pentatonic",
+        "tempo": 60,
+        "melody": "harp",
+        "layers": {
+          "stream": 0.35,
+          "wind": 0.1
+        }
+      },
+      {
+        "name": "Polar Night",
+        "why": "Dark blue minor and still air for deep calm",
+        "base": "sleep",
+        "key": "D",
+        "scale": "minor pentatonic",
+        "tempo": 50,
+        "melody": "harp",
+        "brightness": 0.25,
+        "layers": {
+          "wind": 0.15
+        }
+      }
+    ],
+    "ember": [
+      {
+        "name": "Hearth Glow",
+        "why": "Warm strings and crackle at the end of a long day",
+        "base": "fireside",
+        "key": "F",
+        "scale": "major pentatonic",
+        "tempo": 56,
+        "melody": "strings",
+        "layers": {
+          "fire": 0.4
+        }
+      },
+      {
+        "name": "Basalt Pulse",
+        "why": "A low heartbeat under the rock, grounding",
+        "base": "relax",
+        "key": "D",
+        "scale": "dorian",
+        "tempo": 60,
+        "melody": "pizz",
+        "layers": {
+          "pulse": 0.12
+        }
+      },
+      {
+        "name": "Ember Study",
+        "why": "Warm lo-fi for late-night work",
+        "base": "study",
+        "key": "A",
+        "scale": "dorian",
+        "tempo": 74,
+        "melody": "piano",
+        "layers": {
+          "fire": 0.15,
+          "vinyl": 0.15
+        }
+      },
+      {
+        "name": "Desert Vent",
+        "why": "Phrygian flute, ancient and warm",
+        "base": "relax",
+        "key": "E",
+        "scale": "phrygian",
+        "tempo": 62,
+        "melody": "flute",
+        "layers": {
+          "fire": 0.15,
+          "wind": 0.12
+        }
+      },
+      {
+        "name": "Smoulder",
+        "why": "Embers fading slowly, ready for bed",
+        "base": "sleep",
+        "key": "C",
+        "scale": "minor pentatonic",
+        "tempo": 52,
+        "melody": "strings",
+        "layers": {
+          "fire": 0.3
+        }
+      },
+      {
+        "name": "Cabin Storm",
+        "why": "Thunder outside, fire inside, and you are safe",
+        "base": "fireside",
+        "key": "G",
+        "scale": "minor pentatonic",
+        "tempo": 54,
+        "melody": "piano",
+        "layers": {
+          "fire": 0.35,
+          "rain": 0.3,
+          "thunder": 0.2
+        }
+      },
+      {
+        "name": "Lava Lamp",
+        "why": "Slow warm shapes of sound, gently hypnotic",
+        "base": "relax",
+        "key": "A",
+        "scale": "mixolydian",
+        "tempo": 64,
+        "melody": "marimba",
+        "pad": "synth"
+      },
+      {
+        "name": "Black Smoker",
+        "why": "Deep rumble and slow strings from the vents",
+        "base": "hibernation",
+        "key": "D",
+        "scale": "minor",
+        "tempo": 48,
+        "melody": "strings",
+        "layers": {
+          "noise": 0.2
+        }
+      },
+      {
+        "name": "Crickets at Dusk",
+        "why": "A summer evening's warmth as the day cools",
+        "base": "fireside",
+        "key": "E",
+        "scale": "major pentatonic",
+        "tempo": 58,
+        "melody": "harp",
+        "layers": {
+          "crickets": 0.3,
+          "fire": 0.15
+        }
+      }
+    ],
+    "abyss": [
+      {
+        "name": "Lantern Fish",
+        "why": "Tiny bells of light in the dark, for falling asleep",
+        "base": "sleep",
+        "key": "A",
+        "scale": "major pentatonic",
+        "tempo": 50,
+        "melody": "bells",
+        "sparkle": "harp"
+      },
+      {
+        "name": "Deep Hush",
+        "why": "Almost nothing: a drone and the odd harp note",
+        "base": "hibernation",
+        "key": "D",
+        "scale": "major pentatonic",
+        "tempo": 44,
+        "melody": "harp",
+        "density": 0.15
+      },
+      {
+        "name": "Whale Fall",
+        "why": "Slow, low and kind: a song from far below",
+        "base": "sleep",
+        "key": "F",
+        "scale": "dorian",
+        "tempo": 48,
+        "melody": "strings"
+      },
+      {
+        "name": "Bioluminescence",
+        "why": "A soft lydian glow, dreamy and weightless",
+        "base": "relax",
+        "key": "C",
+        "scale": "lydian",
+        "tempo": 52,
+        "melody": "glock",
+        "sparkle": "bells",
+        "brightness": 0.3
+      },
+      {
+        "name": "Starless",
+        "why": "A dark minor drone for very deep sleep",
+        "base": "hibernation",
+        "key": "C",
+        "scale": "minor",
+        "tempo": 42,
+        "melody": "harp"
+      },
+      {
+        "name": "Midnight Zone",
+        "why": "Big slow chords and no rhythm at all",
+        "base": "sleep",
+        "key": "G",
+        "scale": "major pentatonic",
+        "tempo": 46,
+        "melody": "strings",
+        "chordSeconds": 26
+      },
+      {
+        "name": "Jelly Drift",
+        "why": "Floating whole-tone bells, slow as a jellyfish",
+        "base": "sleep",
+        "key": "E",
+        "scale": "whole tone",
+        "tempo": 48,
+        "melody": "bells"
+      },
+      {
+        "name": "Abyssal Rain",
+        "why": "Rain far above, a gentle hiss to sleep under",
+        "base": "sleep",
+        "key": "A",
+        "scale": "minor pentatonic",
+        "tempo": 50,
+        "melody": "harp",
+        "layers": {
+          "rain": 0.25,
+          "noise": 0.12
+        }
+      }
+    ]
   }
 }

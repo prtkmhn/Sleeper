@@ -15,9 +15,20 @@ public struct GardenMode: Codable, Sendable {
     public var band: Band; public var place: Int; public var animals: [String]
     /// The realm (theme world) the soundscape lives in: lagoon, coral, kelp, drift, ember or abyss.
     public var realm: String?
+    /// Why it lives in that world.
+    public var why: String?
 }
 
-private struct RealmInfo: Codable { var name: String; var music: String? }
+/// One of a world's own songs (shared/garden.json realmSongs): the few choices that give it its sound, and why it lives there.
+public struct SongSeed: Codable, Sendable {
+    public var name: String; public var why: String; public var base: String; public var key: String; public var scale: String
+    public var tempo: Double; public var melody: String
+    public var sparkle: String?; public var arp: String?; public var pad: String?
+    public var brightness: Double?; public var density: Double?; public var chordSeconds: Double?
+    public var layers: [String: Double]?
+}
+
+private struct RealmInfo: Codable { var name: String; var music: String?; var deep: String?; var mid: String?; var top: String? }
 
 private struct GardenFile: Codable {
     var bands: [String: Double]
@@ -27,6 +38,7 @@ private struct GardenFile: Codable {
     var realms: [String: RealmInfo]?
     var journey: [Era]?
     var worldMusic: [String: WorldMusic]?
+    var realmSongs: [String: [SongSeed]]?
 }
 
 /// One era of the Journey of Life: where in the sea it is, what lives there, what the music plays, and what to read.
@@ -61,7 +73,7 @@ public enum Garden {
               let data = try? Data(contentsOf: url),
               let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
             assertionFailure("garden.json missing or invalid")
-            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil, worldMusic: nil)
+            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil, worldMusic: nil, realmSongs: nil)
         }
         return f
     }()
@@ -92,6 +104,71 @@ public enum Garden {
     /// The soundscapes that live in a world, the calmest place first.
     public static func modes(inRealm r: String) -> [String] {
         Modes.all.map(\.id).filter { file.modes[$0]?.realm == r }.sorted { (file.modes[$0]?.place ?? 0) < (file.modes[$1]?.place ?? 0) }
+    }
+
+    // MARK: each world's songs
+
+    /// A world's song as a recipe: what it doesn't say comes from its base mode, and it wears the world's colours.
+    public static func songRecipe(_ realm: String, _ s: SongSeed) -> Recipe {
+        let b = Modes.byId(s.base)
+        let c = file.realms?[realm]
+        let palette = c.flatMap { r in r.deep.flatMap { d in r.mid.flatMap { m in r.top.map { [d, m, $0] } } } } ?? b.palette
+        return Recipe(name: s.name, tagline: s.why, base: s.base, key: s.key, scale: s.scale, tempo: s.tempo,
+                      chordSeconds: s.chordSeconds ?? b.chordSeconds, brightness: s.brightness ?? b.brightness.base,
+                      density: s.density ?? b.density.base, melody: s.melody, sparkle: s.sparkle ?? b.orchestra.sparkle,
+                      arp: s.arp ?? b.orchestra.arp.rawValue, pad: s.pad ?? b.orchestra.pad.rawValue,
+                      layers: s.layers ?? [:], realm: realm, palette: palette)
+    }
+
+    /// The songs, registered once so they play like any other soundscape.
+    private static let songIds: [String: [String]] = {
+        var out: [String: [String]] = [:]
+        for (r, list) in file.realmSongs ?? [:] {
+            out[r] = list.map { s in let c = Recipes.toMode(songRecipe(r, s)); Modes.register(c); return c.mode.id }
+        }
+        return out
+    }()
+
+    /// Registers every world's songs; call once at launch, before a saved soundscape is looked up by id.
+    public static func registerSongs() { _ = songIds }
+
+    /// Everything that plays in a world: its soundscapes, its own songs, then the ones grown or composed there.
+    public static func songs(inRealm r: String) -> [String] {
+        let own = modes(inRealm: r) + (songIds[r] ?? [])
+        let grown = Modes.allComposed().filter { $0.realm == r && !own.contains($0.mode.id) }.map(\.mode.id)
+        return own + grown
+    }
+
+    /// Why a soundscape lives where it does.
+    public static func why(_ id: String) -> String { file.modes[id]?.why ?? Modes.byId(id).tagline }
+
+    /// The n-th song grown from a world's own: one song's tune and pace blended with another's voice and textures,
+    /// moved up a fifth each time round the list. Pure, so the same n always grows the same song. Mirrors growSong.
+    public static func growSong(_ realm: String, _ n: Int) -> Recipe? {
+        guard let list = file.realmSongs?[realm], !list.isEmpty else { return nil }
+        _ = songIds
+        let ia = n % list.count
+        var ib = (n * 5 + 3) % list.count
+        if ib == ia { ib = (ia + 1) % list.count }
+        let a = songRecipe(realm, list[ia]), b = songRecipe(realm, list[ib])
+        let key = Recipes.keys[((Recipes.keys.firstIndex(of: a.key) ?? 0) + 7 * (1 + n / list.count)) % 12]
+        var layers: [String: Double] = [:]
+        for k in Set(a.layers.keys).union(b.layers.keys) { layers[k] = Swift.max(a.layers[k] ?? 0, b.layers[k] ?? 0) * 0.8 }
+        var r = a
+        r.name = "\(a.name) in \(key)"; r.tagline = "Grown from \(a.name) and \(b.name)"; r.key = key
+        r.tempo = ((a.tempo + b.tempo) / 2).rounded(.toNearestOrAwayFromZero)
+        r.brightness = (a.brightness + b.brightness) / 2; r.density = (a.density + b.density) / 2
+        r.melody = b.melody; r.layers = layers
+        return r
+    }
+
+    /// The next song a world can grow that isn't playing in it yet.
+    public static func nextGrowth(_ realm: String) -> Recipe? {
+        for n in 0..<240 {
+            guard let r = growSong(realm, n) else { return nil }
+            if Modes.composed(Recipes.toMode(r).mode.id) == nil { return r }
+        }
+        return nil
     }
 
     /// The six worlds on the ocean map, from the surface down.

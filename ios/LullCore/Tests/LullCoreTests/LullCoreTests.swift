@@ -244,6 +244,26 @@ final class EngineTests: XCTestCase {
 }
 
 
+final class BlendTests: XCTestCase {
+    func testGlidesIntoTheNeighbour() {
+        let study = Modes.byId("study"), sleep = Modes.byId("sleep")
+        let e = LullEngine(sampleRate: 48000, seed: 11)
+        e.setMode(study, Context.soundParams(study, ContextInputs(hour: 11)))
+        e.play()
+        var L = [Float](repeating: 0, count: 128), R = L
+        func run(_ s: Double) { for _ in 0..<Int(48000 * s / 128) { L.withUnsafeMutableBufferPointer { l in R.withUnsafeMutableBufferPointer { r in e.render(left: l.baseAddress!, right: r.baseAddress!, frames: 128) } } } }
+        run(1)
+        e.setMode(sleep, Context.soundParams(sleep, ContextInputs(hour: 23)))
+        XCTAssertEqual(e.blending, 6, accuracy: 0.001)
+        run(3)
+        XCTAssertGreaterThan(e.blending, 2.5); XCTAssertLessThan(e.blending, 3.5)
+        run(4)
+        XCTAssertEqual(e.blending, 0)
+        let a = Context.soundParams(study, ContextInputs(hour: 11)), b = Context.soundParams(sleep, ContextInputs(hour: 23))
+        XCTAssertEqual(blendParams(a, b, 0.5).tempo, (a.tempo + b.tempo) / 2, accuracy: 1e-9)
+    }
+}
+
 final class SessionsTests: XCTestCase {
     struct Case: Decodable { let elapsed: Double; let shape: SessionShape }
     struct Shapes: Decodable { let id: String; let total: Double; let cases: [Case] }

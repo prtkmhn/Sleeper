@@ -2,11 +2,12 @@
 // writes the recipe; otherwise the words are sketched into one on the spot. Either way recipeToMode keeps every value
 // safe, and the soundscape is kept so it can come back later.
 import { RECIPE_INSTRUCTIONS, type Recipe, recipeSchema, recipeToMode, sketchRecipe } from '../core/recipe';
+import { nextGrowth } from '../core/garden';
 import { registerMode, type ComposedMode } from '../core/modes';
 import { createStore } from './store';
 
 const kept = createStore<{ recipes: Recipe[] }>('lull.composed', { recipes: [] });
-const KEEP = 24;
+const KEEP = 48;
 
 // Soundscapes composed before come back with the app, before anything asks for them by id.
 for (const r of kept.get().recipes) registerMode(recipeToMode(r));
@@ -49,10 +50,20 @@ export async function composeFromWords(words: string): Promise<Composed> {
   const sketch = sketchRecipe(words);
   const fromModel = await askModel(words);
   const recipe: Recipe = fromModel ? { ...sketch, ...fromModel, layers: { ...sketch.layers, ...(fromModel.layers ?? {}) } } : sketch;
+  return { ...keep(recipe), recipe, by: fromModel ? 'model' : 'sketch' };
+}
+
+function keep(recipe: Recipe): ComposedMode {
   const c = recipeToMode(recipe);
   registerMode(c);
   kept.set((s) => ({ recipes: [recipe, ...s.recipes.filter((r) => recipeToMode(r).mode.id !== c.mode.id)].slice(0, KEEP) }));
-  return { ...c, recipe, by: fromModel ? 'model' : 'sketch' };
+  return c;
+}
+
+/** A new song grown from a world's own (registered and kept), or null if the world has none to grow from. */
+export function growInRealm(realm: string): ComposedMode | null {
+  const r = nextGrowth(realm);
+  return r ? keep(r) : null;
 }
 
 export const composedRecipes = (): Recipe[] => kept.get().recipes;

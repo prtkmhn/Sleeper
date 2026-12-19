@@ -12,6 +12,8 @@ import type { ContextInputs, WeatherCondition } from '../src/core/types';
 import { LullEngine } from '../src/dsp/engine';
 import { testBank } from '../src/dsp/testbank';
 import { SESSIONS, energyAt, parsePrompt, sessionShape } from '../src/core/sessions';
+import { growSong, songsInRealm } from '../src/core/garden';
+import { RECIPE_REALMS } from '../src/core/recipe';
 import { applyTaste, describeTaste, learn, newTaste, nightReward, nightSeed, planNight } from '../src/core/taste';
 
 export const PROMPTS = [
@@ -65,6 +67,16 @@ describe('fixtures', () => {
     });
     if (gen) writeFileSync(join(dir, 'recipes.json'), JSON.stringify(out, null, 1));
     expect(out.length).toBe(11);
+  });
+
+  it('world songs fixture', () => {
+    const out = RECIPE_REALMS.map((realm) => ({
+      realm,
+      songs: songsInRealm(realm),
+      grown: Array.from({ length: 14 }, (_, n) => { const recipe = growSong(realm, n)!; return { n, recipe, id: recipeToMode(recipe).mode.id }; }),
+    }));
+    if (gen) writeFileSync(join(dir, 'songs.json'), JSON.stringify(out, null, 1));
+    expect(out.every((r) => r.songs.length === 12)).toBe(true);
   });
 
   it('taste fixture', () => {

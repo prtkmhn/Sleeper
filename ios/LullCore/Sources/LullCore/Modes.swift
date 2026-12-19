@@ -21,13 +21,21 @@ public enum Modes {
     /// Soundscapes composed from words (see Recipe.swift), added at run time.
     public static func register(_ c: ComposedMode) { registry.set(c) }
     public static func composed(_ id: String) -> ComposedMode? { registry.get(id) }
+    /// Every composed soundscape, oldest first.
+    public static func allComposed() -> [ComposedMode] { registry.all() }
     private static let registry = ComposedRegistry()
 }
 
 /// Thread-safe store of composed modes: the audio thread and the UI both look modes up.
 private final class ComposedRegistry: @unchecked Sendable {
     private var map: [String: ComposedMode] = [:]
+    private var order: [String] = []
     private let lock = NSLock()
-    func set(_ c: ComposedMode) { lock.lock(); map[c.mode.id] = c; lock.unlock() }
+    func set(_ c: ComposedMode) {
+        lock.lock(); defer { lock.unlock() }
+        if map[c.mode.id] == nil { order.append(c.mode.id) }
+        map[c.mode.id] = c
+    }
+    func all() -> [ComposedMode] { lock.lock(); defer { lock.unlock() }; return order.compactMap { map[$0] } }
     func get(_ id: String) -> ComposedMode? { lock.lock(); defer { lock.unlock() }; return map[id] }
 }

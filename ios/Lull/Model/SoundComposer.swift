@@ -9,7 +9,7 @@ import FoundationModels
 
 enum SoundComposer {
     private static let key = "lull.composed"
-    private static let keep = 24
+    private static let keep = 48
 
     /// Composed soundscapes come back with the app, before anything asks for them by id.
     static func restore() {
@@ -36,12 +36,21 @@ enum SoundComposer {
             byModel = true
         }
         #endif
+        return (keepRecipe(recipe), byModel)
+    }
+
+    /// A new song grown from a world's own (registered and kept), or nil if the world has none to grow from.
+    static func grow(inRealm realm: String) -> ComposedMode? {
+        Garden.nextGrowth(realm).map(keepRecipe)
+    }
+
+    private static func keepRecipe(_ recipe: Recipe) -> ComposedMode {
         let c = Recipes.toMode(recipe)
         Modes.register(c)
         var list = saved().filter { Recipes.toMode($0).mode.id != c.mode.id }
         list.insert(recipe, at: 0)
         if let data = try? JSONEncoder().encode(Array(list.prefix(keep))) { UserDefaults.standard.set(data, forKey: key) }
-        return (c, byModel)
+        return c
     }
 
     private static func saved() -> [Recipe] {

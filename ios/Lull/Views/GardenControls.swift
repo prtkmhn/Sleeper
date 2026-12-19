@@ -552,3 +552,68 @@ struct ZoneCard: View {
         }
     }
 }
+
+/// A world picked on the ocean map: every song that lives there and why, and a way to grow another from them.
+struct WorldCard: View {
+    struct Song: Identifiable { let id: String; let name: String; let why: String }
+    let name: String
+    let songs: [Song]
+    let current: String
+    /// Bumped when a song is grown, so the list redraws.
+    let grown: Int
+    let onPick: (String) -> Void
+    let onGrow: () -> Void
+    let onDive: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.lull(22, .regular))
+                    Text("\(songs.count) soundscapes live here").font(.lull(13)).foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer()
+                Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44) }
+                    .accessibilityLabel("Close")
+            }
+            .padding(.leading, 18).padding(.trailing, 6).padding(.top, 10)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(songs) { s in
+                        Button { onPick(s.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s.name).font(.lull(15, .medium))
+                                Text(s.why).font(.lull(13)).foregroundStyle(.white.opacity(0.72)).multilineTextAlignment(.leading)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                            .background(s.id == current ? Color.white.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .accessibilityHint(s.why)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .id(grown)
+            }
+            HStack(spacing: 8) {
+                Button(action: onGrow) {
+                    Text("Grow another from these").font(.lull(14)).frame(maxWidth: .infinity, minHeight: 44)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.2)))
+                }
+                Button(action: onDive) {
+                    Text("Dive in").font(.lull(14)).frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+            .padding(12)
+        }
+        .foregroundStyle(.white)
+        .buttonStyle(.plain)
+        .frame(maxWidth: 420, maxHeight: 460)
+        .background(.ultraThinMaterial.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.14)))
+        .padding(.horizontal, 14).padding(.bottom, 18)
+        .environment(\.colorScheme, .dark)
+    }
+}

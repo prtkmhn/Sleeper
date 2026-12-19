@@ -8,4 +8,6 @@ export interface ComposedMode { mode: ModeSpec; realm: string; base: string }
 const composed = new Map<string, ComposedMode>();
 export function registerMode(c: ComposedMode): void { composed.set(c.mode.id, c); }
 export const composedMode = (id: string): ComposedMode | undefined => composed.get(id);
+/** Every composed soundscape, oldest first. */
+export const composedModes = (): ComposedMode[] => [...composed.values()];
 export const modeById = (id: string): ModeSpec => composed.get(id)?.mode ?? MODES.find((m) => m.id === id) ?? MODES[0];

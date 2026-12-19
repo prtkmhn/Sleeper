@@ -19,7 +19,7 @@ export class LullPlayer {
   private fallback?: LullEngine;
   private listeners = new Set<Listener>();
   private starting?: Promise<void>;
-  telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0 };
+  telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0 };
   usingWorklet = false;
   /** Number of recorded instruments loaded so far (the engine uses synth voices for the rest). */
   instrumentsLoaded = 0;

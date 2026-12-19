@@ -3,7 +3,7 @@
 import { type TouchPhase, type World, type WorldSceneInput, canRunWorld, createWorld } from './world';
 
 type Msg = { type: 'progress'; text: string; f: number } | { type: 'ready'; level: number } | { type: 'flat'; reason: string }
-  | { type: 'lost'; reason: string } | { type: 'arrive'; realm: string; name: string } | { type: 'pick'; realm: string } | { type: 'mapClosed' };
+  | { type: 'lost'; reason: string } | { type: 'arrive'; realm: string; name: string } | { type: 'pick'; realm: string } | { type: 'peek'; realm: string };
 interface Bridge { messageHandlers?: { garden?: { postMessage(m: Msg): void } } }
 const post = (m: Msg) => { (window as unknown as { webkit?: Bridge }).webkit?.messageHandlers?.garden?.postMessage(m); };
 
@@ -21,12 +21,15 @@ const api = {
   /** The ocean map: 0 in the water .. 1 the whole ocean. */
   zoom(z: number, now = false) { world?.zoom(z, now); },
   mapHover(nx: number, ny: number) { world?.mapHover(world.mapHit(nx, ny)); },
-  /** A tap on the map: dive into the world under it, or close the map over open water. */
+  /** A tap on the map: light up the world under it ('' over open water); the app shows its songs or closes the map. */
   mapTap(nx: number, ny: number) {
     if (!world) return;
     const hit = world.mapHit(nx, ny);
-    if (hit) { world.diveInto(hit); post({ type: 'pick', realm: hit }); } else { world.zoom(0); post({ type: 'mapClosed' }); }
+    world.mapHover(hit);
+    post({ type: 'peek', realm: hit });
   },
+  /** Dive into a world picked from its songs. */
+  mapGo(id: string) { world?.diveInto(id); },
   /** Pinching back in: dive into the world under the fingers, or the one you came from. */
   mapDive(nx: number, ny: number, fallback: string) {
     if (!world) return;

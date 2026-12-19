@@ -9,6 +9,8 @@ public struct EngineTelemetry: Equatable, Sendable {
     public var wave = 0.0
     /// Semitones the music has moved from the mode's home key.
     public var key = 0
+    /// Drawn-melody notes played back so far, and which drawn note sounded last (0 = the first).
+    public var echoes = 0, echoAt = 0
     public init() {}
 }
 
@@ -20,7 +22,13 @@ public final class LullEngine {
     /// Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence.
     private var mrng: Rng
     public private(set) var mode: ModeSpec?
+    /// What is heard now: the goal, or a glide toward it after a swipe to a neighbouring soundscape.
     private var params: SoundParams?
+    private var goal: SoundParams?
+    private var blendFrom: SoundParams?
+    private var blendLeft = 0.0
+    /// Seconds left of the glide between soundscapes; 0 when settled.
+    public var blending: Double { blendLeft }
     private var trims: LayerTrims = [:]
     private var volume = 0.8
     private var gateTarget = 0.0
@@ -58,7 +66,7 @@ public final class LullEngine {
     private var breathPhase = 0.0, wavePhaseL = 0.0, wavePhaseR = 0.42, waveRate = 1.0 / 9.0
     private var subCount = 0
     private struct QueuedNote { var at: Int; var midi: Int; var vel: Double; var pan: Double; var kind: Kind; var first: Bool
-        var inst: Instrument? = nil; var hold: Double = 2
+        var inst: Instrument? = nil; var hold: Double = 2; var echo: Int? = nil
         enum Kind { case melody, sparkle, chime, pluck, world } }
     private struct MelodyLoop { var period: Double; var next: Int; var degrees: [Int]; var gaps: [Double]; var pan: Double; var arc: Double }
     /// Arpeggio shapes over the chord's four tones; a new one is picked with each chord.
@@ -141,8 +149,12 @@ public final class LullEngine {
 
     public func setMode(_ m: ModeSpec, _ p: SoundParams) {
         let first = mode == nil
+        // while sounding, the old soundscape's tempo, light, density and layers glide into the new one
+        blendFrom = !first && gateTarget > 0 ? params : nil
+        blendLeft = blendFrom != nil ? blendSeconds : 0
         mode = m
-        params = p
+        goal = p
+        if blendFrom == nil { params = p }
         noiseColor = m.noiseColor
         noiseL.setColor(m.noiseColor); noiseR.setColor(m.noiseColor)
         chordTimer = 0
@@ -155,7 +167,7 @@ public final class LullEngine {
         extras.setOrbit(m.orbit)
         if first { smBright.y = p.brightness; smReverb.y = m.reverb }
     }
-    public func setParams(_ p: SoundParams) { params = p }
+    public func setParams(_ p: SoundParams) { goal = p; if blendFrom == nil { params = p } }
     /// Recorded instruments. Until they arrive the engine plays its synth voices in their place.
     public func setBank(_ b: SampleBank) { for (k, v) in b { bank[k] = v } }
     public var hasSamples: Bool { !bank.isEmpty }
@@ -401,7 +413,7 @@ public final class LullEngine {
             while midi > 100 { midi -= 12 }
             while midi < 28 { midi += 12 }
             enqueue(QueuedNote(at: sampleClock + Int((n.at * sr).rounded()), midi: midi, vel: n.vel, pan: n.pan, kind: .world, first: false,
-                               inst: n.inst, hold: n.hold))
+                               inst: n.inst, hold: n.hold, echo: n.echo))
         }
     }
 
@@ -425,6 +437,7 @@ public final class LullEngine {
     }
 
     private func playQueued(_ q: QueuedNote) {
+        if let e = q.echo { telemetry.echoes += 1; telemetry.echoAt = e }
         guard let m = mode, let p = params else { return }
         let o = m.orchestra
         let density = p.density
@@ -527,6 +540,11 @@ public final class LullEngine {
     }
 
     private func control() {
+        if let a = blendFrom, let b = goal {
+            blendLeft -= Double(Self.sub) / sr
+            if blendLeft <= 0 { blendFrom = nil; blendLeft = 0; params = b }
+            else { params = blendParams(a, b, 1 - blendLeft / blendSeconds) }
+        }
         guard let m = mode, let p = params else { return }
         for (i, k) in LayerName.allCases.enumerated() {
             lv[k] = sm[i].tick(p.layers[k] * (trims[k] ?? 1))
@@ -800,4 +818,18 @@ public final class LullEngine {
             if updateFilter { telemetry.level = smLevel.tick(abs(ol) + abs(or)) }
         }
     }
+}
+
+/// How long a swipe between neighbouring soundscapes glides, in seconds.
+public let blendSeconds = 6.0
+
+/// The sound part way from one soundscape to the next (k 0...1, eased so it leaves and lands gently).
+public func blendParams(_ a: SoundParams, _ b: SoundParams, _ k: Double) -> SoundParams {
+    let e = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)
+    func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * e }
+    var r = b
+    for n in LayerName.allCases { r.layers[n] = mix(a.layers[n], b.layers[n]) }
+    r.tempo = mix(a.tempo, b.tempo); r.brightness = mix(a.brightness, b.brightness); r.density = mix(a.density, b.density)
+    r.intensity = mix(a.intensity, b.intensity); r.warmth = mix(a.warmth, b.warmth)
+    return r
 }

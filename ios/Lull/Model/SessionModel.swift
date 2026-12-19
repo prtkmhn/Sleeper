@@ -69,6 +69,7 @@ final class SessionModel: ObservableObject {
     private var lastWeatherFetch: Date?
 
     private init() {
+        Garden.registerSongs()
         SoundComposer.restore()
         let m = Modes.byId(Store.shared.lastMode)
         mode = m

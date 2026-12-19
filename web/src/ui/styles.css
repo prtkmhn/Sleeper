@@ -345,3 +345,19 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .garden .g-head, .garden .g-foot, .garden .sonar, .garden .shell, .garden .era-trail { transition: opacity .6s ease; }
 .garden.mapview .g-head, .garden.mapview .g-foot, .garden.mapview .sonar, .garden.mapview .shell, .garden.mapview .era-trail, .garden.mapview .zone { opacity: 0; pointer-events: none; }
 .garden.mapview .g-toast.soft { opacity: 0; }
+
+/* ---- a world picked on the map: its songs ---- */
+.world-card { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 28px)); max-height: 58vh; display: flex; flex-direction: column; border-radius: 22px; background: rgba(4, 18, 36, .72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(200, 240, 255, .14); color: #eefaff; animation: g-fade .5s ease both; z-index: 5; }
+.world-card header { position: relative; padding: 16px 18px 8px; }
+.world-card h2 { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: .02em; }
+.world-card header p { margin: 2px 0 0; font-size: 13px; letter-spacing: .06em; color: rgba(220, 245, 255, .7); }
+.world-card .wc-x { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 22px; cursor: pointer; }
+.world-card ol { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; }
+.world-card li button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; }
+.world-card li button:hover, .world-card li button:focus-visible { background: rgba(200, 240, 255, .08); }
+.world-card li button.on { background: rgba(200, 240, 255, .14); }
+.world-card li b { display: block; font-size: 15px; font-weight: 500; }
+.world-card li span { display: block; font-size: 13px; line-height: 1.35; color: rgba(220, 245, 255, .72); }
+.world-card footer { display: flex; gap: 8px; padding: 10px 12px 14px; }
+.world-card footer button { flex: 1; min-height: 44px; border-radius: 14px; border: 1px solid rgba(200, 240, 255, .2); background: transparent; color: inherit; font-size: 14px; cursor: pointer; }
+.world-card footer button.go { background: rgba(200, 240, 255, .16); }

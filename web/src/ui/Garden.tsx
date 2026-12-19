@@ -5,11 +5,12 @@
 // precise control. Tilt the phone to look around.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { modesInRealm, worldMusicFor, ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
+import { modesInRealm, songsInRealm, whyOf, worldMusicFor, ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
+import { growInRealm } from '../state/compose';
 import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
@@ -17,7 +18,7 @@ import type { World } from '../world';
 import { countdown, leadingLine } from './format';
 import { Visual } from './Visual';
 import { type Gesture, readGesture, turnsAround } from './gestures';
-import { type Cord, Dock, GhostGuide, MixCords, ShellButton, SonarGauge, TimerDial, ZoneCard, topLayers } from './GardenControls';
+import { type Cord, Dock, GhostGuide, MixCords, ShellButton, SonarGauge, TimerDial, WorldCard, ZoneCard, topLayers } from './GardenControls';
 import { LAYER_LABEL } from './Sheets';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
@@ -107,6 +108,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const path = useRef<Pt[]>([]);
   const trail = useRef<Pt[]>([]);
   const plucked = useRef(0);
+  /** The notes you drew, where you drew them: the composer plays them back and each lights up again. */
+  const drawn = useRef<Pt[]>([]);
+  const echoGlow = useRef<Pt[]>([]);
   const holdTimer = useRef(0);
   const toastTimer = useRef(0);
   const tiltStop = useRef<(() => void) | null>(null);
@@ -117,6 +121,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d0: number; a0: number; from: number; z: number; kind: '' | 'zoom' | 'stir'; turn: number } | null>(null);
   const [mapOn, setMapOn] = useState(false);
+  /** The world tapped on the map: its songs show, and a second tap dives in. */
+  const [peek, setPeek] = useState('');
+  const [, setGrown] = useState(0);
   const tapTimer = useRef(0);
   const lastTap = useRef(0);
   const wheel = useRef({ z: 0, t: 0 });
@@ -244,17 +251,25 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const openMap = useCallback((on: boolean) => {
     apiRef.current?.zoom(on ? 1 : 0);
     setMapOn(on);
+    setPeek('');
     if (on) say('The ocean');
   }, [say]);
-  const pickRealm = useCallback((id: string) => {
+  const pickRealm = useCallback((id: string, song?: string) => {
     apiRef.current?.diveInto(id);
     setMapOn(false);
-    if (id === realm) return;
-    const ids = modesInRealm(id);
-    if (!ids.length) return;
+    setPeek('');
+    const target = song ?? (id === realm ? '' : modesInRealm(id)[0]);
+    if (!target || target === sRef.current.modeId) return;
     if (journeyEra(sRef.current)) endSession();
-    selectMode(ids[0]);
+    if (song) void play(song); else selectMode(target);
   }, [realm]);
+  const peekRealm = useCallback((id: string) => { setPeek(id); apiRef.current?.mapHover(id); if (id) say(REALM_NAMES[id as keyof typeof REALM_NAMES] ?? id); }, [say]);
+  const grow = useCallback((id: string) => {
+    const c = growInRealm(id);
+    if (!c) return;
+    setGrown((n) => n + 1);
+    say(`New: ${c.mode.name}`);
+  }, [say]);
   // Pointer handling on the water
   const centre = () => { const el = overlay.current!; return { cx: el.clientWidth / 2, cy: el.clientHeight * 0.5, r: Math.min(el.clientWidth, el.clientHeight) * 0.13 }; };
   const norm = (x: number, y: number) => { const el = overlay.current!; return [(x / el.clientWidth) * 2 - 1, 1 - (y / el.clientHeight) * 2] as const; };
@@ -323,7 +338,15 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     api?.touch(nx, ny, 'move');
     // drawing on the water plays notes, one for every stretch of finger travel
     plucked.current += d;
-    if (sRef.current.playing && plucked.current > 70) { plucked.current = 0; player.pluck(nx, ny); ripples.current.push({ x, y, t: performance.now(), s: 0.7 }); }
+    if (sRef.current.playing && plucked.current > 70) {
+      plucked.current = 0; player.pluck(nx, ny);
+      const t = performance.now();
+      ripples.current.push({ x, y, t, s: 0.7 });
+      // the same rule the composer keeps: a pause of 6 s starts a new melody, and it holds the last 8 notes
+      const d = drawn.current;
+      if (d.length && t - d[d.length - 1].t > 6000) d.length = 0;
+      d.push({ x, y, t }); if (d.length > 8) d.shift();
+    }
   };
   const onUp = (e: React.PointerEvent) => {
     window.clearTimeout(holdTimer.current);
@@ -350,7 +373,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
       const hit = apiRef.current?.mapHit(nx, ny) ?? '';
       path.current = [];
-      if (hit) pickRealm(hit); else openMap(false);
+      if (hit) { if (hit === peek) pickRealm(hit); else peekRealm(hit); } else if (peek) peekRealm(''); else openMap(false);
       return;
     }
     const p = path.current; path.current = [];
@@ -378,7 +401,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => {
     const el = overlay.current; if (!el) return;
     const ctx = el.getContext('2d')!;
-    let raf = 0, beats = 0, pulse = 0, glow = 0;
+    let raf = 0, beats = 0, pulse = 0, glow = 0, echoes = player.telemetry.echoes;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
@@ -438,6 +461,27 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           ctx.fillStyle = 'rgba(240,252,255,.92)'; ctx.font = '300 15px system-ui, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(whole > 0 ? `+${whole * 5} min` : 'keep circling…', cx, cy - rr - 14);
         }
+      }
+      // your melody coming back: each note lights the spot where you drew it, and the water there
+      if (tel.echoes !== echoes) {
+        echoes = tel.echoes;
+        const d = drawn.current[tel.echoAt];
+        if (d) {
+          echoGlow.current.push({ x: d.x, y: d.y, t: now2 });
+          apiRef.current?.touch((d.x / w) * 2 - 1, 1 - (d.y / h) * 2, 'move');
+        }
+      }
+      const eg = echoGlow.current = echoGlow.current.filter((q) => now2 - q.t < 2400);
+      for (let i = 0; i < eg.length; i++) {
+        const q = eg[i], a = 1 - (now2 - q.t) / 2400, r = 10 + 26 * (1 - a * a);
+        if (i > 0) {
+          const pa = Math.min(a, 1 - (now2 - eg[i - 1].t) / 2400);
+          ctx.strokeStyle = hexA(c2, pa * 0.5); ctx.lineWidth = 1 + 2 * pa; ctx.shadowColor = hexA(c2, pa); ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.moveTo(eg[i - 1].x, eg[i - 1].y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.shadowBlur = 0;
+        }
+        const gr = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+        gr.addColorStop(0, `rgba(245,253,255,${(0.9 * a).toFixed(3)})`); gr.addColorStop(0.35, hexA(c2, 0.55 * a)); gr.addColorStop(1, hexA(c2, 0));
+        ctx.fillStyle = gr; ctx.fillRect(q.x - r, q.y - r, r * 2, r * 2);
       }
       ripples.current = ripples.current.filter((r) => now2 - r.t < 1600);
       for (const r of ripples.current) {
@@ -501,6 +545,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
       <ZoneCard name={zone.name} feel={zone.feel} line={zone.line} stamp={zone.stamp} />
       {era && <EraTrail at={s.sessionProgress} />}
+      {mapOn && peek && (
+        <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: modeById(id).name, why: whyOf(id) }))}
+          current={s.modeId} onPick={(id) => pickRealm(peek, id)} onGrow={() => grow(peek)} onDive={() => pickRealm(peek)} onClose={() => peekRealm('')} />
+      )}
 
       <footer className="g-foot">
         {timerLabel && <p className="g-timer">{timerLabel}</p>}

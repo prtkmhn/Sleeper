@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../src/core/context';
 import { MODES, NOISE_COLORS } from '../src/core/modes';
-import { LullEngine } from '../src/dsp/engine';
+import { LullEngine, blendParams } from '../src/dsp/engine';
 
 const SR = 48000;
 function render(id: string, seconds: number, setup?: (e: LullEngine) => void) {
@@ -106,5 +106,29 @@ describe('engine', () => {
   it('volume 0 makes it silent after the ramp', () => {
     const { L } = render('focus', 2, (e) => e.setVolume(0));
     expect(stats(L, SR).peak).toBeLessThan(1e-3);
+  });
+});
+
+describe('depth blend', () => {
+  it('glides from one soundscape into its neighbour instead of switching', () => {
+    const { e } = render('study', 1);
+    const sleep = MODES.find((m) => m.id === 'sleep')!;
+    e.setMode(sleep, computeSoundParams(sleep, { hour: 23 }));
+    expect(e.blending).toBeCloseTo(6, 3);
+    const L = new Float32Array(128); const R = new Float32Array(128);
+    for (let i = 0; i < SR * 3; i += 128) e.process(L, R, 128);
+    expect(e.blending).toBeGreaterThan(2.5);
+    expect(e.blending).toBeLessThan(3.5);
+    for (let i = 0; i < SR * 4; i += 128) e.process(L, R, 128);
+    expect(e.blending).toBe(0);
+  });
+
+  it('blendParams eases between the two ends', () => {
+    const a = computeSoundParams(MODES.find((m) => m.id === 'study')!, { hour: 11 });
+    const b = computeSoundParams(MODES.find((m) => m.id === 'sleep')!, { hour: 23 });
+    expect(blendParams(a, b, 0).tempo).toBe(a.tempo);
+    expect(blendParams(a, b, 1).tempo).toBe(b.tempo);
+    expect(blendParams(a, b, 0.5).tempo).toBeCloseTo((a.tempo + b.tempo) / 2, 6);
+    expect(blendParams(a, b, 0.5).layers.pad).toBeCloseTo((a.layers.pad + b.layers.pad) / 2, 6);
   });
 });
