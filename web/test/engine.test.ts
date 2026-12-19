@@ -57,6 +57,29 @@ describe('engine', () => {
     e.process(L, R, 256);
     expect(e.telemetry.notes).toBe(before + 1);
   });
+  it('moves to a neighbouring key after a long stretch, and stays near home', () => {
+    const base = MODES.find((m) => m.id === 'focus')!;
+    const mode = { ...base, chordSeconds: 0.25 };
+    const e = new LullEngine(SR, 4);
+    e.setMode(mode, computeSoundParams(mode, { hour: 11 }));
+    e.play();
+    const L = new Float32Array(128); const R = new Float32Array(128);
+    const keys = new Set<number>();
+    for (let i = 0; i < SR * 60; i += 128) { e.process(L, R, 128); keys.add(e.telemetry.key); }
+    expect(keys.size).toBeGreaterThan(1);
+    for (const k of keys) expect(Math.abs(k)).toBeLessThanOrEqual(7);
+  });
+
+  it('a settled sleep session keeps its key', () => {
+    const base = MODES.find((m) => m.id === 'sleep')!;
+    const mode = { ...base, chordSeconds: 0.25 };
+    const e = new LullEngine(SR, 4);
+    e.setMode(mode, computeSoundParams(mode, { hour: 23, sessionMinutes: 60 }));
+    e.play();
+    const L = new Float32Array(128); const R = new Float32Array(128);
+    for (let i = 0; i < SR * 40; i += 128) { e.process(L, R, 128); expect(e.telemetry.key).toBe(0); }
+  });
+
   it('is deterministic for the same seed', () => {
     const a = render('focus', 2); const b = render('focus', 2);
     expect(a.L).toEqual(b.L);

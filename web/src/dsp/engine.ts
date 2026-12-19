@@ -24,7 +24,12 @@ const BUS_WORLD = 5;
 /** Loop lengths relative to the shortest: chosen so they almost never line up (Eno, Music for Airports). */
 const LOOP_RATIOS = [1, 1.27, 1.61, 2.03, 2.57, 3.19];
 
-interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[] }
+interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[]; pan: number; arc: number }
+
+/** Arpeggio shapes over the chord's four tones; a new one is picked with each chord. */
+const ARP_PATTERNS = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]];
+/** Neighbouring keys the music can move to, in semitones. */
+const KEY_MOVES = [7, -5, 5, -7, 2, -2];
 interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number }
 
 const SUB = 32; // samples per control update
@@ -36,11 +41,14 @@ export interface EngineTelemetry {
   notes: number;      // count of bell/arp notes so far
   beats: number;      // count of beats so far
   wave: number;       // 0..1 wave envelope
+  key: number;        // semitones the music has moved from the mode's home key
 }
 
 export class LullEngine {
   readonly sr: number;
   private rng: Rng;
+  /** Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence. */
+  private mrng: Rng;
   mode!: ModeSpec;
   private params!: SoundParams;
   private trims: LayerTrims = {};
@@ -67,6 +75,12 @@ export class LullEngine {
   private composer: Composer;
   private loops: MelodyLoop[] = [];
   private voiced: number[] = [];
+  private padMidi: number[] = [];
+  private samplerMidi: number[] = [];
+  /** Semitones away from the mode's home key, after the music has moved. */
+  private keyShift = 0;
+  private chordsToModulate = 0;
+  private arpPattern: number[] = ARP_PATTERNS[0];
 
   // continuous sources
   private noiseL: ColoredNoise;
@@ -137,15 +151,17 @@ export class LullEngine {
   private noteQueue: QueuedNote[] = [];
   private sampleClock = 0;
 
-  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0 };
+  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0 };
 
   constructor(sampleRate: number, seed = 1) {
     this.sr = sampleRate;
     this.rng = new Rng(seed);
+    this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
     const sr = sampleRate;
     for (let i = 0; i < 12; i++) {
       this.pads.push(new PadVoice(sr));
       this.padPan.push(new Float64Array(2));
+      this.padMidi.push(-1);
     }
     for (let i = 0; i < 24; i++) {
       this.bells.push(new BellVoice(sr));
@@ -167,6 +183,7 @@ export class LullEngine {
     for (let i = 0; i < 40; i++) {
       this.samplers.push(new SamplerVoice(sr));
       this.samplerBus.push(0);
+      this.samplerMidi.push(-1);
     }
     this.noiseL = new ColoredNoise(sr, seed * 7 + 1);
     this.noiseR = new ColoredNoise(sr, seed * 7 + 2);
@@ -233,6 +250,8 @@ export class LullEngine {
     this.chordTimer = 0; // new chord right away, old one releases slowly
     this.chordIndex = 0;
     this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
+    this.keyShift = 0;
+    this.chordsToModulate = 30 + this.mrng.int(40);
     this.initLoops();
     this.extras.setTone(mode.tone ?? null);
     this.extras.setOrbit(mode.orbit ?? null);
@@ -289,7 +308,7 @@ export class LullEngine {
   /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
   chime(): void {
     if (!this.mode) return;
-    const base = this.mode.rootMidi + 24;
+    const base = this.mode.rootMidi + this.keyShift + 24;
     [0, 2, 4].forEach((step, i) => {
       this.enqueue({
         at: this.sampleClock + Math.round(i * 0.22 * this.sr), midi: scaleNote(base, this.mode.scale, step),
@@ -308,7 +327,7 @@ export class LullEngine {
   pluck(x: number, y: number): void {
     if (!this.mode) return;
     const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
-    const midi = this.fitToChord(scaleNote(this.mode.rootMidi + 12, this.mode.scale, step));
+    const midi = this.fitToChord(scaleNote(this.mode.rootMidi + this.keyShift + 12, this.mode.scale, step));
     this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
     this.composer.hear(step);
   }
@@ -325,41 +344,82 @@ export class LullEngine {
 
   private newChord(): void {
     const m = this.mode;
+    // After a long stretch in one key the music moves to a neighbouring one and arrives on its home chord.
+    // Not in tones modes, and not once a sleep session has settled.
+    let moved = false;
+    if (m.scale.length >= 5 && m.progression.length > 1) {
+      this.chordsToModulate--;
+      if (this.chordsToModulate <= 0 && (this.params.settle || 0) < 0.3) {
+        const opts = KEY_MOVES.filter((k) => Math.abs(this.keyShift + k) <= 7);
+        this.keyShift += opts[this.mrng.int(opts.length)];
+        this.chordsToModulate = 30 + this.mrng.int(40);
+        moved = true;
+      }
+    }
     this.chordIndex = nextChordIndex(this.chordIndex, m.progression.length, this.rng);
+    if (moved) this.chordIndex = 0;
     if (this.telemetry.beats === 0 && this.telemetry.notes === 0) this.chordIndex = 0;
+    const root = m.rootMidi + this.keyShift;
     const degree = m.progression[this.chordIndex];
-    const notes = chordNotes(m.rootMidi + 12, m.scale, degree, 4);
+    const notes = chordNotes(root + 12, m.scale, degree, 4);
     for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
-    this.voiced = voiceLead(this.voiced, notes, m.rootMidi + 5, m.rootMidi + 31);
+    this.voiced = voiceLead(this.voiced, notes, root + 5, root + 31);
     const voiced = this.voiced;
-    for (const p of this.pads) if (p.active && !p.releasing) p.release();
-    this.stopBus(BUS_PAD);
+    // Notes the old and new chords share keep ringing; only the voices that move let go and come back in.
+    const padKept: boolean[] = voiced.map(() => false);
+    for (let j = 0; j < this.pads.length; j++) {
+      const p = this.pads[j];
+      if (!p.active || p.releasing) continue;
+      const i = voiced.findIndex((v, k) => !padKept[k] && v === this.padMidi[j]);
+      if (i >= 0) padKept[i] = true; else p.release();
+    }
+    const strKept: boolean[] = voiced.map(() => false);
+    for (let j = 0; j < this.samplers.length; j++) {
+      const v = this.samplers[j];
+      if (this.samplerBus[j] !== BUS_PAD || !v.active || v.releasing) continue;
+      const i = voiced.findIndex((x, k) => !strKept[k] && x === this.samplerMidi[j]);
+      if (i >= 0) strKept[i] = true; else v.stop();
+    }
     this.stopBus(BUS_BASS);
     const attack = m.chordSeconds * 0.42;
     const release = m.chordSeconds * 0.75;
     const padLevel = m.layers.pad;
     const strings = m.orchestra.pad === 'strings' ? this.bank.strings : undefined;
     if (padLevel > 0) {
+      let stagger = 0;
       for (let i = 0; i < voiced.length; i++) {
-        const v = this.freePad();
         const pan = (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
-        v.start(midiToHz(voiced[i]), attack, release, this.rng.range(5, 11), pan, this.rng.next());
-        panGains(Math.max(-1, Math.min(1, pan)), this.padPan[this.pads.indexOf(v)]);
+        const det = this.rng.range(5, 11);
+        const ph = this.rng.next();
+        if (!padKept[i]) {
+          const v = this.freePad();
+          v.start(midiToHz(voiced[i]), attack, release, det, pan, ph);
+          const vi = this.pads.indexOf(v);
+          panGains(Math.max(-1, Math.min(1, pan)), this.padPan[vi]);
+          this.padMidi[vi] = voiced[i];
+        }
         const width = this.rng.range(6, 14);
-        if (strings) {
+        if (strings && !strKept[i]) {
+          // the string players come in one after another, not all on the same bow stroke
           const clamped = Math.max(-1, Math.min(1, pan * 0.8));
-          this.playSample('strings', strings, voiced[i], 0.55, m.chordSeconds * 0.35, Infinity, m.chordSeconds * 0.55, clamped, width, 0, BUS_PAD);
+          this.playSample('strings', strings, voiced[i], 0.55, m.chordSeconds * 0.35, Infinity, m.chordSeconds * 0.55, clamped, width, stagger, BUS_PAD);
+          stagger += this.mrng.range(0.25, 0.9);
         }
       }
     }
-    const bassMidi = scaleNote(m.rootMidi - 12, m.scale, degree);
+    const bassMidi = scaleNote(root - 12, m.scale, degree);
     this.bassTarget = midiToHz(bassMidi);
     const bassWidth = this.rng.range(3, 7);
     if (m.layers.bass > 0 && strings) {
       this.playSample('strings', strings, bassMidi, 0.5, m.chordSeconds * 0.3, Infinity, m.chordSeconds * 0.5, 0, bassWidth, 0, BUS_BASS);
     }
-    this.chordTimer = Math.round(m.chordSeconds * this.sr * this.rng.range(0.85, 1.15));
+    // Chords don't all last the same: some linger, a few pass quickly; a settled sleep session slows them right down.
+    const linger = [1, 1, 1, 0.75, 1.5, 2][this.mrng.int(6)] * (1 + 1.5 * (this.params.settle || 0));
+    this.chordTimer = Math.round(m.chordSeconds * this.sr * this.rng.range(0.85, 1.15) * linger);
+    this.arpPattern = ARP_PATTERNS[this.mrng.int(ARP_PATTERNS.length)];
+    this.arpIndex = 0;
     this.telemetry.chord = this.chordIndex;
+    this.telemetry.key = this.keyShift;
   }
 
   private freePad(): PadVoice {
@@ -404,6 +464,7 @@ export class LullEngine {
     const i = this.freeSampler();
     this.samplers[i].start(inst, pickZone(zones, midi), midi, vel, attack, hold, release, pan, this.bright, widthMs, delay);
     this.samplerBus[i] = bus;
+    this.samplerMidi[i] = midi;
   }
 
   /** Eno-style tape loops: each loop repeats a short phrase on its own period, so the music never quite repeats. */
@@ -428,7 +489,9 @@ export class LullEngine {
         at += this.rng.range(0.35, 1.1);
       }
       const next = this.sampleClock + Math.round((0.15 + i * 0.6 + this.rng.range(0, 0.5)) * o.loopSeconds * this.sr * 0.5);
-      this.loops.push({ period, next, degrees, gaps });
+      // each loop has its own seat in the room, alternating sides and spreading outwards
+      const pan = (i % 2 === 0 ? 1 : -1) * (0.12 + 0.43 * (i / Math.max(1, n - 1)));
+      this.loops.push({ period, next, degrees, gaps, pan, arc: this.mrng.range(0, 6.283185307179586) });
     }
   }
 
@@ -438,7 +501,7 @@ export class LullEngine {
     const density = this.params.density;
     const active = Math.max(1, Math.round(this.loops.length * (0.35 + 0.65 * density)));
     const stretch = Math.max(0.6, Math.min(1.6, 72 / this.params.tempo));
-    const base = m.rootMidi + 12 * (1 + o.melodyOctave);
+    const base = m.rootMidi + this.keyShift + 12 * (1 + o.melodyOctave);
     for (let i = 0; i < this.loops.length; i++) {
       const lp = this.loops[i];
       if (this.sampleClock < lp.next) continue;
@@ -449,11 +512,16 @@ export class LullEngine {
         const k = this.rng.int(lp.degrees.length);
         lp.degrees[k] += this.rng.chance(0.5) ? 1 : -1;
       }
+      // a slow swell over the loop's repeats, so its phrases rise and fall instead of landing at random levels
+      lp.arc += 0.9;
+      const swell = 0.8 + 0.2 * Math.sin(lp.arc);
       for (let k = 0; k < lp.degrees.length; k++) {
         const midi = this.fitToChord(scaleNote(base, m.scale, lp.degrees[k]));
-        const vel = this.rng.range(0.45, 0.8) * (k === 0 ? 1 : 0.85);
-        const pan = this.rng.range(-0.6, 0.6);
-        const at = this.sampleClock + Math.round(lp.gaps[k] * stretch * this.sr);
+        const vel = this.rng.range(0.55, 0.75) * swell * (k === 0 ? 1 : 0.85 - 0.05 * k);
+        const pan = Math.max(-0.9, Math.min(0.9, lp.pan + this.mrng.range(-0.08, 0.08)));
+        // played by hand: notes after the first sit a touch early or late
+        const feel = k === 0 ? 0 : Math.round(this.mrng.range(-0.012, 0.02) * this.sr);
+        const at = this.sampleClock + Math.round(lp.gaps[k] * stretch * this.sr) + feel;
         this.enqueue({ at, midi, vel, pan, kind: 'melody', first: k === 0 });
       }
       if (o.sparkle !== 'none' && this.rng.chance(0.18 * density + 0.04)) {
@@ -471,7 +539,7 @@ export class LullEngine {
     for (const n of this.composer.out) {
       let midi: number;
       if (n.chord) midi = this.chord[n.deg % 4] + 12 * Math.floor(n.deg / 4) + 12 * n.octave;
-      else midi = scaleNote(m.rootMidi + 12 * (1 + n.octave), m.scale, n.deg);
+      else midi = scaleNote(m.rootMidi + this.keyShift + 12 * (1 + n.octave), m.scale, n.deg);
       if (n.fit) midi = this.fitToChord(midi);
       while (midi > 100) midi -= 12;
       while (midi < 28) midi += 12;
@@ -568,8 +636,9 @@ export class LullEngine {
     const lv = this.lv;
 
     // Arpeggio
-    if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance(0.55 + density * 0.4)) {
-      const n = this.chord[this.arpIndex % 4] + (Math.floor(this.arpIndex / 4) % 2 === 0 ? 12 : 24);
+    if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance((0.55 + density * 0.4) * (1 - 0.7 * (p.settle || 0)))) {
+      const pat = this.arpPattern;
+      const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24);
       this.arpIndex++;
       const pan = Math.sin(this.arpIndex * 0.9) * 0.6;
       const zones = this.bank[m.orchestra.arp];

@@ -63,6 +63,7 @@ final class ContextTests: XCTestCase {
             XCTAssertEqual(got.intensity, e.intensity, accuracy: 1e-9, tag)
             XCTAssertEqual(got.warmth, e.warmth, accuracy: 1e-9, tag)
             XCTAssertEqual(got.daylight, e.daylight, accuracy: 1e-9, tag)
+            XCTAssertEqual(got.settle, e.settle, accuracy: 1e-9, tag)
             XCTAssertEqual(got.phase, e.phase, tag)
             XCTAssertEqual(got.leading, e.leading, tag)
             for k in LayerName.allCases { XCTAssertEqual(got.layers[k], e.layers[k], accuracy: 1e-9, "\(tag) \(k)") }

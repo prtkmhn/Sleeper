@@ -105,6 +105,8 @@ public struct ModeSpec: Codable, Equatable, Identifiable, Sendable {
     public var tone: ToneSpec?
     public var orbit: OrbitSpec?
     public var tune: TuneSpec?
+    /// Calming modes: meet the heart rate, then lead it down instead of following it up.
+    public var entrain: Bool?
 }
 
 /// A steady tone under the music: binaural beat (beat > 0), masking tone or Solfeggio.
@@ -173,6 +175,8 @@ public struct SoundParams: Codable, Equatable, Sendable {
     public var intensity: Double
     public var warmth: Double
     public var daylight: Double
+    /// 0...1 how far a sleep session has settled: slower harmony, softer and darker.
+    public var settle: Double
     public var layers: Layers
     public var phase: CircadianPhase
     public var leading: LeadingInput

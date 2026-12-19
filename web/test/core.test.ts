@@ -129,6 +129,31 @@ describe('context mapping', () => {
     const wet = computeSoundParams(m, { hour: 12, condition: 'rain' });
     expect(wet.layers.rain).toBeGreaterThan(dry.layers.rain);
   });
+  it('calming modes meet a racing heart, then lead it down', () => {
+    const relax = modeById('relax');
+    const early = computeSoundParams(relax, { hour: 21, heartRate: 92, restingHeartRate: 62, sessionMinutes: 0 });
+    const later = computeSoundParams(relax, { hour: 21, heartRate: 92, restingHeartRate: 62, sessionMinutes: 20 });
+    expect(early.tempo).toBeGreaterThan(relax.tempo.base);
+    expect(later.tempo).toBeLessThan(relax.tempo.base);
+    expect(later.tempo).toBeGreaterThanOrEqual(relax.tempo.min);
+    // focus has no entrainment: it still follows
+    const focus = modeById('focus');
+    const f = computeSoundParams(focus, { hour: 10, heartRate: 92, restingHeartRate: 62, sessionMinutes: 20 });
+    expect(f.tempo).toBeGreaterThan(focus.tempo.base);
+  });
+
+  it('sleep settles: slower, darker, sparser as the session goes on', () => {
+    const sleep = modeById('sleep');
+    const a = computeSoundParams(sleep, { hour: 23, sessionMinutes: 0 });
+    const b = computeSoundParams(sleep, { hour: 23, sessionMinutes: sleep.intensity.sleepFadeMinutes });
+    expect(a.settle).toBe(0);
+    expect(b.settle).toBeCloseTo(1);
+    expect(b.tempo).toBeLessThan(a.tempo);
+    expect(b.brightness).toBeLessThanOrEqual(a.brightness);
+    expect(b.density).toBeLessThan(a.density);
+    expect(computeSoundParams(modeById('focus'), { hour: 10, sessionMinutes: 90 }).settle).toBe(0);
+  });
+
   it('sleep fades down to its floor', () => {
     const s = modeById('sleep');
     const a = computeSoundParams(s, { hour: 23, sessionMinutes: 0 });

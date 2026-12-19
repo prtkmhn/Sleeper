@@ -184,7 +184,8 @@
         "loopSeconds": 10,
         "melodyOctave": 0
       },
-      "group": "music"
+      "group": "music",
+      "entrain": true
     },
     {
       "id": "sleep",
@@ -269,7 +270,8 @@
         "loopSeconds": 14,
         "melodyOctave": -1
       },
-      "group": "music"
+      "group": "music",
+      "entrain": true
     },
     {
       "id": "move",
@@ -528,7 +530,8 @@
         "loopSeconds": 12,
         "melodyOctave": 0
       },
-      "group": "music"
+      "group": "music",
+      "entrain": true
     },
     {
       "id": "uplift",
@@ -700,7 +703,8 @@
         "loopSeconds": 13,
         "melodyOctave": 0
       },
-      "group": "nature"
+      "group": "nature",
+      "entrain": true
     },
     {
       "id": "fireside",
@@ -785,7 +789,8 @@
         "loopSeconds": 12,
         "melodyOctave": 0
       },
-      "group": "nature"
+      "group": "nature",
+      "entrain": true
     },
     {
       "id": "ocean",
@@ -870,7 +875,8 @@
         "loopSeconds": 13,
         "melodyOctave": 0
       },
-      "group": "nature"
+      "group": "nature",
+      "entrain": true
     },
     {
       "id": "noise",
@@ -1033,7 +1039,8 @@
         "loopSeconds": 20,
         "melodyOctave": -1
       },
-      "group": "music"
+      "group": "music",
+      "entrain": true
     },
     {
       "id": "nature",
@@ -1487,7 +1494,8 @@
         "loopSeconds": 11,
         "melodyOctave": 0
       },
-      "group": "artist"
+      "group": "artist",
+      "entrain": true
     },
     {
       "id": "lullaby",

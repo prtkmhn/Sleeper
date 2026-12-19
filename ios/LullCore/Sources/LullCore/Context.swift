@@ -90,15 +90,26 @@ public enum Context {
             let rest = inp.restingHeartRate ?? 62
             let delta = mode.tempo.heartRateGain * (hr - rest)
             tempo = mode.tempo.base + delta
+            if mode.entrain == true, let mins = inp.sessionMinutes {
+                // meet the heart where it is, then lead it: after a few minutes the pace settles below the mode's own
+                let lead = smoothstep(2, 14, mins)
+                tempo = lerp(tempo, Swift.min(tempo, mode.tempo.base) * 0.92, lead)
+            }
             contrib[.heartRate] = abs(delta) / Swift.max(1, mode.tempo.max - mode.tempo.min) + 0.05
         }
         tempo = clamp(tempo, mode.tempo.min, mode.tempo.max)
 
         var intensity = mode.intensity.base * lerp(1, mode.intensity.night, 1 - dl)
+        var settle = 0.0
         if mode.intensity.sleepFadeMinutes > 0, let mins = inp.sessionMinutes {
             let f = clamp01(mins / mode.intensity.sleepFadeMinutes)
             intensity *= lerp(1, mode.intensity.sleepFloor, f)
             contrib[.session] = f * (1 - mode.intensity.sleepFloor)
+            // falling asleep with you: the pace slows toward the bottom of its range, the light dims, notes thin out
+            settle = f * f * (3 - 2 * f)
+            tempo = lerp(tempo, mode.tempo.min, settle * 0.8)
+            brightness -= 0.12 * settle
+            density -= 0.2 * settle
         }
 
         for k in LayerName.allCases { layers[k] = clamp01(layers[k]) }
@@ -117,6 +128,7 @@ public enum Context {
             intensity: clamp01(intensity),
             warmth: warmth,
             daylight: dl,
+            settle: settle,
             layers: layers,
             phase: ph,
             leading: leading

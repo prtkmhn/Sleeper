@@ -7,6 +7,8 @@ public struct EngineTelemetry: Equatable, Sendable {
     public var level = 0.0, breath = 0.0
     public var chord = 0, notes = 0, beats = 0
     public var wave = 0.0
+    /// Semitones the music has moved from the mode's home key.
+    public var key = 0
     public init() {}
 }
 
@@ -15,6 +17,8 @@ public final class LullEngine {
 
     public let sr: Double
     private var rng: Rng
+    /// Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence.
+    private var mrng: Rng
     public private(set) var mode: ModeSpec?
     private var params: SoundParams?
     private var trims: LayerTrims = [:]
@@ -56,7 +60,17 @@ public final class LullEngine {
     private struct QueuedNote { var at: Int; var midi: Int; var vel: Double; var pan: Double; var kind: Kind; var first: Bool
         var inst: Instrument? = nil; var hold: Double = 2
         enum Kind { case melody, sparkle, chime, pluck, world } }
-    private struct MelodyLoop { var period: Double; var next: Int; var degrees: [Int]; var gaps: [Double] }
+    private struct MelodyLoop { var period: Double; var next: Int; var degrees: [Int]; var gaps: [Double]; var pan: Double; var arc: Double }
+    /// Arpeggio shapes over the chord's four tones; a new one is picked with each chord.
+    private static let arpPatterns: [[Int]] = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]]
+    /// Neighbouring keys the music can move to, in semitones.
+    private static let keyMoves = [7, -5, 5, -7, 2, -2]
+    private var padMidi: [Int] = []
+    private var samplerMidi: [Int] = []
+    /// Semitones away from the mode's home key, after the music has moved.
+    private var keyShift = 0
+    private var chordsToModulate = 0
+    private var arpPattern: [Int] = [0, 1, 2, 3]
     private var noteQueue: [QueuedNote] = []
     private var loops: [MelodyLoop] = []
     private var voiced: [Int] = []
@@ -77,6 +91,7 @@ public final class LullEngine {
         let sr = sampleRate
         self.sr = sr
         rng = Rng(seed: seed)
+        mrng = Rng(seed: seed ^ 0x9E37_79B9)
         let s = seed &* 7
         func noise(_ k: UInt32, _ c: NoiseColor? = nil) -> ColoredNoise {
             let n = ColoredNoise(sr, s &+ k)
@@ -112,13 +127,13 @@ public final class LullEngine {
         smVolume = OnePole(ctl, 4); smReverb = OnePole(ctl, 0.2); smLevel = OnePole(ctl, 3)
         // All stored properties are set; now the voice pools.
         for _ in LayerName.allCases { sm.append(OnePole(ctl, 0.25)) }
-        for _ in 0..<12 { pads.append(PadVoice(sr)); padPan.append((0, 0)) }
+        for _ in 0..<12 { pads.append(PadVoice(sr)); padPan.append((0, 0)); padMidi.append(-1) }
         for _ in 0..<24 { bells.append(BellVoice(sr)); bellPan.append((0, 0)) }
         for _ in 0..<2 { kicks.append(KickVoice(sr)) }
         for i in 0..<4 { shakers.append(BurstVoice(sr, seed: UInt32(1000 + i))); shakerPan.append((0, 0)) }
         for _ in 0..<24 { drops.append(DropVoice(sr)); dropPan.append((0, 0)) }
         for i in 0..<16 { crackles.append(BurstVoice(sr, seed: UInt32(2000 + i))); cracklePan.append((0, 0)) }
-        for _ in 0..<40 { samplers.append(SamplerVoice(sr)); samplerBus.append(0) }
+        for _ in 0..<40 { samplers.append(SamplerVoice(sr)); samplerBus.append(0); samplerMidi.append(-1) }
         noteQueue.reserveCapacity(64)
     }
 
@@ -133,6 +148,8 @@ public final class LullEngine {
         chordTimer = 0
         chordIndex = 0
         noteQueue.removeAll { $0.kind != .chime }
+        keyShift = 0
+        chordsToModulate = 30 + mrng.int(40)
         initLoops()
         extras.setTone(m.tone)
         extras.setOrbit(m.orbit)
@@ -158,7 +175,7 @@ public final class LullEngine {
     /// Three soft rising bells: marks a focus break, its end, or a timer.
     public func chime() {
         guard let m = mode else { return }
-        let base = m.rootMidi + 24
+        let base = m.rootMidi + keyShift + 24
         for (i, step) in [0, 2, 4].enumerated() {
             enqueue(QueuedNote(at: sampleClock + Int((Double(i) * 0.22 * sr).rounded()), midi: Music.scaleNote(base, m.scale, step),
                                vel: 0.7, pan: Double(i - 1) * 0.3, kind: .chime, first: i == 0))
@@ -175,7 +192,7 @@ public final class LullEngine {
     public func pluck(x: Double, y: Double) {
         guard let m = mode else { return }
         let step = Int(((Swift.max(-1, Swift.min(1, y)) + 1) * 5).rounded())
-        let midi = fitToChord(Music.scaleNote(m.rootMidi + 12, m.scale, step))
+        let midi = fitToChord(Music.scaleNote(m.rootMidi + keyShift + 12, m.scale, step))
         enqueue(QueuedNote(at: sampleClock, midi: midi, vel: 0.45, pan: Swift.max(-1, Swift.min(1, x)) * 0.8, kind: .pluck, first: false))
         composer.hear(step)
     }
@@ -183,44 +200,76 @@ public final class LullEngine {
     // MARK: Scheduling
 
     private func newChord() {
-        guard let m = mode else { return }
+        guard let m = mode, let p = params else { return }
+        // After a long stretch in one key the music moves to a neighbouring one and arrives on its home chord.
+        // Not in tones modes, and not once a sleep session has settled.
+        var moved = false
+        if m.scale.count >= 5 && m.progression.count > 1 {
+            chordsToModulate -= 1
+            if chordsToModulate <= 0 && p.settle < 0.3 {
+                let opts = Self.keyMoves.filter { abs(keyShift + $0) <= 7 }
+                keyShift += opts[mrng.int(opts.count)]
+                chordsToModulate = 30 + mrng.int(40)
+                moved = true
+            }
+        }
         chordIndex = Music.nextChordIndex(chordIndex, m.progression.count, &rng)
+        if moved { chordIndex = 0 }
         if telemetry.beats == 0 && telemetry.notes == 0 { chordIndex = 0 }
+        let root = m.rootMidi + keyShift
         let degree = m.progression[chordIndex]
-        let notes = Music.chordNotes(m.rootMidi + 12, m.scale, degree, size: 4)
+        let notes = Music.chordNotes(root + 12, m.scale, degree, size: 4)
         for i in 0..<4 { chord[i] = notes[i % notes.count] }
-        voiced = voiceLead(voiced, notes, m.rootMidi + 5, m.rootMidi + 31)
-        for p in pads where p.active && !p.releasing { p.release() }
-        stopBus(Self.busPad)
+        voiced = voiceLead(voiced, notes, root + 5, root + 31)
+        // Notes the old and new chords share keep ringing; only the voices that move let go and come back in.
+        var padKept = [Bool](repeating: false, count: voiced.count)
+        for j in 0..<pads.count where pads[j].active && !pads[j].releasing {
+            if let i = voiced.indices.first(where: { !padKept[$0] && voiced[$0] == padMidi[j] }) { padKept[i] = true } else { pads[j].release() }
+        }
+        var strKept = [Bool](repeating: false, count: voiced.count)
+        for j in 0..<samplers.count where samplerBus[j] == Self.busPad && samplers[j].active && !samplers[j].releasing {
+            if let i = voiced.indices.first(where: { !strKept[$0] && voiced[$0] == samplerMidi[j] }) { strKept[i] = true } else { samplers[j].stop() }
+        }
         stopBus(Self.busBass)
         let attack = m.chordSeconds * 0.42
         let release = m.chordSeconds * 0.75
         let strings = m.orchestra.pad == .strings ? bank[.strings] : nil
         if m.layers.pad > 0 {
+            var stagger = 0.0
             for i in 0..<voiced.count {
-                let vi = freePad()
                 let pan = (Double(i) / Double(Swift.max(1, voiced.count - 1)) - 0.5) * 1.5 + rng.range(-0.15, 0.15)
                 let det = rng.range(5, 11)
                 let ph = rng.next()
-                pads[vi].start(freq: Music.midiToHz(Double(voiced[i])), attack: attack, release: release, detuneCents: det, pan: pan, seedPhase: ph)
-                padPan[vi] = panGains(Swift.max(-1, Swift.min(1, pan)))
+                if !padKept[i] {
+                    let vi = freePad()
+                    pads[vi].start(freq: Music.midiToHz(Double(voiced[i])), attack: attack, release: release, detuneCents: det, pan: pan, seedPhase: ph)
+                    padPan[vi] = panGains(Swift.max(-1, Swift.min(1, pan)))
+                    padMidi[vi] = voiced[i]
+                }
                 let width = rng.range(6, 14)
-                if let strings {
+                if let strings, !strKept[i] {
+                    // the string players come in one after another, not all on the same bow stroke
                     let cl = Swift.max(-1, Swift.min(1, pan * 0.8))
                     playSample(.strings, strings, voiced[i], vel: 0.55, attack: m.chordSeconds * 0.35, hold: .infinity,
-                               release: m.chordSeconds * 0.55, pan: cl, width: width, bus: Self.busPad)
+                               release: m.chordSeconds * 0.55, pan: cl, width: width, bus: Self.busPad, delay: stagger)
+                    stagger += mrng.range(0.25, 0.9)
                 }
             }
         }
-        let bassMidi = Music.scaleNote(m.rootMidi - 12, m.scale, degree)
+        let bassMidi = Music.scaleNote(root - 12, m.scale, degree)
         bassTarget = Music.midiToHz(Double(bassMidi))
         let bassWidth = rng.range(3, 7)
         if m.layers.bass > 0, let strings {
             playSample(.strings, strings, bassMidi, vel: 0.5, attack: m.chordSeconds * 0.3, hold: .infinity,
                        release: m.chordSeconds * 0.5, pan: 0, width: bassWidth, bus: Self.busBass)
         }
-        chordTimer = Int((m.chordSeconds * sr * rng.range(0.85, 1.15)).rounded())
+        // Chords don't all last the same: some linger, a few pass quickly; a settled sleep session slows them right down.
+        let linger = [1.0, 1, 1, 0.75, 1.5, 2][mrng.int(6)] * (1 + 1.5 * p.settle)
+        chordTimer = Int((m.chordSeconds * sr * rng.range(0.85, 1.15) * linger).rounded())
+        arpPattern = Self.arpPatterns[mrng.int(Self.arpPatterns.count)]
+        arpIndex = 0
         telemetry.chord = chordIndex
+        telemetry.key = keyShift
     }
 
     private func freePad() -> Int {
@@ -265,11 +314,12 @@ public final class LullEngine {
     }
 
     private func playSample(_ inst: Instrument, _ zones: [SampleZone], _ midi: Int, vel: Double, attack: Double, hold: Double,
-                            release: Double, pan: Double, width: Double, bus: Int) {
+                            release: Double, pan: Double, width: Double, bus: Int, delay: Double = 0) {
         let i = freeSampler()
         samplers[i].start(inst, zones[pickZone(zones, midi)], midi: midi, velocity: vel, attack: attack, hold: hold,
-                          release: release, pan: pan, bright: bright, widthMs: width, delaySec: 0)
+                          release: release, pan: pan, bright: bright, widthMs: width, delaySec: delay)
         samplerBus[i] = bus
+        samplerMidi[i] = midi
     }
 
     /// Eno-style tape loops: each repeats a short phrase on its own period, so the music never quite repeats.
@@ -292,7 +342,9 @@ public final class LullEngine {
                 at += rng.range(0.35, 1.1)
             }
             let next = sampleClock + Int(((0.15 + Double(i) * 0.6 + rng.range(0, 0.5)) * o.loopSeconds * sr * 0.5).rounded())
-            loops.append(MelodyLoop(period: period, next: next, degrees: degrees, gaps: gaps))
+            // each loop has its own seat in the room, alternating sides and spreading outwards
+            let pan = (i % 2 == 0 ? 1.0 : -1.0) * (0.12 + 0.43 * (Double(i) / Double(Swift.max(1, n - 1))))
+            loops.append(MelodyLoop(period: period, next: next, degrees: degrees, gaps: gaps, pan: pan, arc: mrng.range(0, twoPi)))
         }
     }
 
@@ -302,7 +354,7 @@ public final class LullEngine {
         let density = p.density
         let active = Swift.max(1, Int((Double(loops.count) * (0.35 + 0.65 * density)).rounded()))
         let stretch = Swift.max(0.6, Swift.min(1.6, 72 / p.tempo))
-        let base = m.rootMidi + 12 * (1 + o.melodyOctave)
+        let base = m.rootMidi + keyShift + 12 * (1 + o.melodyOctave)
         for i in 0..<loops.count {
             if sampleClock < loops[i].next { continue }
             loops[i].next += Int((loops[i].period * stretch * sr).rounded())
@@ -312,11 +364,16 @@ public final class LullEngine {
                 let k = rng.int(loops[i].degrees.count)
                 loops[i].degrees[k] += rng.chance(0.5) ? 1 : -1
             }
+            // a slow swell over the loop's repeats, so its phrases rise and fall instead of landing at random levels
+            loops[i].arc += 0.9
+            let swell = 0.8 + 0.2 * sin(loops[i].arc)
             for k in 0..<loops[i].degrees.count {
                 let midi = fitToChord(Music.scaleNote(base, m.scale, loops[i].degrees[k]))
-                let vel = rng.range(0.45, 0.8) * (k == 0 ? 1 : 0.85)
-                let pan = rng.range(-0.6, 0.6)
-                let at = sampleClock + Int((loops[i].gaps[k] * stretch * sr).rounded())
+                let vel = rng.range(0.55, 0.75) * swell * (k == 0 ? 1 : 0.85 - 0.05 * Double(k))
+                let pan = Swift.max(-0.9, Swift.min(0.9, loops[i].pan + mrng.range(-0.08, 0.08)))
+                // played by hand: notes after the first sit a touch early or late
+                let feel = k == 0 ? 0 : Int((mrng.range(-0.012, 0.02) * sr).rounded())
+                let at = sampleClock + Int((loops[i].gaps[k] * stretch * sr).rounded()) + feel
                 enqueue(QueuedNote(at: at, midi: midi, vel: vel, pan: pan, kind: .melody, first: k == 0))
             }
             if o.sparkle != "none" && rng.chance(0.18 * density + 0.04) {
@@ -338,7 +395,7 @@ public final class LullEngine {
             if n.chord {
                 midi = chord[n.deg % 4] + 12 * (n.deg / 4) + 12 * n.octave
             } else {
-                midi = Music.scaleNote(m.rootMidi + 12 * (1 + n.octave), m.scale, n.deg)
+                midi = Music.scaleNote(m.rootMidi + keyShift + 12 * (1 + n.octave), m.scale, n.deg)
             }
             if n.fit { midi = fitToChord(midi) }
             while midi > 100 { midi -= 12 }
@@ -429,8 +486,9 @@ public final class LullEngine {
         let t = tick
         let density = p.density
 
-        if m.layers.arp > 0 && lv.arp > 0.002 && rng.chance(0.55 + density * 0.4) {
-            let n = chord[arpIndex % 4] + ((arpIndex / 4) % 2 == 0 ? 12 : 24)
+        if m.layers.arp > 0 && lv.arp > 0.002 && rng.chance((0.55 + density * 0.4) * (1 - 0.7 * p.settle)) {
+            let pat = arpPattern
+            let n = chord[pat[arpIndex % pat.count]] + ((arpIndex / pat.count) % 2 == 0 ? 12 : 24)
             arpIndex += 1
             let pan = sin(Double(arpIndex) * 0.9) * 0.6
             if let zones = bank[m.orchestra.arp] {

@@ -79,6 +79,8 @@ export interface ModeSpec {
   tone?: ToneSpec;
   orbit?: OrbitSpec;
   tune?: TuneSpec;
+  /** Calming modes: meet the heart rate, then lead it down instead of following it up. */
+  entrain?: boolean;
 }
 
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';
@@ -111,6 +113,8 @@ export interface SoundParams {
   intensity: number;    // 0..1 -> master gain
   warmth: number;       // 0..1 -> softer oscillator shape
   daylight: number;     // 0..1
+  /** 0..1 how far a sleep session has settled: slower harmony, softer and darker. */
+  settle: number;
   layers: Layers;       // final per-layer levels
   phase: CircadianPhase;
   leading: LeadingInput;

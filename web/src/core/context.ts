@@ -98,16 +98,27 @@ export function computeSoundParams(mode: ModeSpec, inp: ContextInputs): SoundPar
     const rest = inp.restingHeartRate ?? 62;
     const delta = mode.tempo.heartRateGain * (inp.heartRate - rest);
     tempo = mode.tempo.base + delta;
+    if (mode.entrain && inp.sessionMinutes !== undefined) {
+      // meet the heart where it is, then lead it: after a few minutes the pace settles below the mode's own
+      const lead = smoothstep(2, 14, inp.sessionMinutes);
+      tempo = lerp(tempo, Math.min(tempo, mode.tempo.base) * 0.92, lead);
+    }
     contrib.heartRate = Math.abs(delta) / Math.max(1, mode.tempo.max - mode.tempo.min) + 0.05;
   }
   tempo = clamp(tempo, mode.tempo.min, mode.tempo.max);
 
   // Loudness: a touch softer at night, and sleep fades over the session.
   let intensity = mode.intensity.base * lerp(1, mode.intensity.night, 1 - daylight);
+  let settle = 0;
   if (mode.intensity.sleepFadeMinutes > 0 && inp.sessionMinutes !== undefined) {
     const f = clamp01(inp.sessionMinutes / mode.intensity.sleepFadeMinutes);
     intensity *= lerp(1, mode.intensity.sleepFloor, f);
     contrib.session = f * (1 - mode.intensity.sleepFloor);
+    // falling asleep with you: the pace slows toward the bottom of its range, the light dims, notes thin out
+    settle = f * f * (3 - 2 * f);
+    tempo = lerp(tempo, mode.tempo.min, settle * 0.8);
+    brightness -= 0.12 * settle;
+    density -= 0.2 * settle;
   }
 
   for (const k of LAYER_NAMES) layers[k] = clamp01(layers[k]);
@@ -125,6 +136,7 @@ export function computeSoundParams(mode: ModeSpec, inp: ContextInputs): SoundPar
     intensity: clamp01(intensity),
     warmth,
     daylight,
+    settle,
     layers,
     phase,
     leading,
