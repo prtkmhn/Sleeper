@@ -80,6 +80,53 @@ struct StopIntent: AudioPlaybackIntent {
     }
 }
 
+/// "Compose rain on a tin roof with a slow cello": the on-device model writes a new soundscape and it plays.
+struct ComposeSoundscapeIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Compose a soundscape"
+    static var description = IntentDescription("Describe a place, a mood or a memory. Lull composes a new soundscape from it, on your iPhone, and plays it.")
+
+    @Parameter(title: "Description", requestValueDialog: "What should it sound like?")
+    var words: String
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let (c, _) = await SoundComposer.compose(words)
+        SessionModel.shared.select(c.mode)
+        return .result(dialog: "Playing \(c.mode.name).")
+    }
+}
+
+/// A Focus filter: pick what Lull plays when a Focus turns on (Sleep Focus → Sleep until you're asleep).
+struct LullFocusFilter: SetFocusFilterIntent {
+    static var title: LocalizedStringResource = "Set Lull's sound"
+    static var description: IntentDescription? = IntentDescription("Lull switches to this sound when the Focus turns on.")
+
+    @Parameter(title: "Sound", default: .sleep)
+    var mode: LullModeOption
+
+    @Parameter(title: "Start playing", default: true)
+    var autoplay: Bool
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(autoplay ? "Play" : "Switch to") \(LullModeOption.caseDisplayRepresentations[mode]?.title ?? "Sleep")")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let s = SessionModel.shared
+        let m = Modes.byId(mode.rawValue)
+        if autoplay || s.playing {
+            s.select(m)
+            if mode == .sleep || mode == .hibernation || mode == .lullaby { s.setTimer(.untilAsleep) }
+        } else {
+            Store.shared.lastMode = m.id
+        }
+        return .result()
+    }
+}
+
 struct LullShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: PlayModeIntent(), phrases: [
@@ -91,6 +138,14 @@ struct LullShortcuts: AppShortcutsProvider {
             "Start \(\.$session) session in \(.applicationName)",
             "\(.applicationName) \(\.$session) session",
         ], shortTitle: "Start a session", systemImageName: "timer")
+        AppShortcut(intent: ComposeSoundscapeIntent(), phrases: [
+            "Compose a soundscape in \(.applicationName)",
+            "\(.applicationName) compose something",
+        ], shortTitle: "Compose", systemImageName: "sparkles")
+        AppShortcut(intent: LullSleepIntent(), phrases: [
+            "Sleep with \(.applicationName)",
+            "\(.applicationName) help me sleep",
+        ], shortTitle: "Sleep", systemImageName: "moon.zzz")
         AppShortcut(intent: StopIntent(), phrases: [
             "Stop \(.applicationName)",
         ], shortTitle: "Stop", systemImageName: "stop.fill")

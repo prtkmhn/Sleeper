@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import LullCore
 import SwiftUI
 import WidgetKit
@@ -8,6 +9,38 @@ struct LullWidgetBundle: WidgetBundle {
     var body: some Widget {
         ModesWidget()
         LullLiveActivity()
+        if #available(iOSApplicationExtension 18.0, *) {
+            LullPlayControl()
+            LullSleepControl()
+        }
+    }
+}
+
+// MARK: Control Center, Lock Screen and Action button
+
+@available(iOSApplicationExtension 18.0, *)
+struct LullPlayControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "LullPlayPause") {
+            ControlWidgetButton(action: LullToggleIntent()) {
+                Label("Lull", systemImage: "waveform")
+            }
+        }
+        .displayName("Play or pause Lull")
+        .description("Pauses the sound, or plays it again.")
+    }
+}
+
+@available(iOSApplicationExtension 18.0, *)
+struct LullSleepControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "LullSleep") {
+            ControlWidgetButton(action: LullSleepIntent()) {
+                Label("Sleep", systemImage: "moon.zzz")
+            }
+        }
+        .displayName("Sleep with Lull")
+        .description("Plays Sleep until you fall asleep.")
     }
 }
 
@@ -176,10 +209,7 @@ struct LullLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Link(destination: LullLink.toggle) {
-                        Label(ctx.state.playing ? "Pause" : "Play", systemImage: ctx.state.playing ? "pause.fill" : "play.fill")
-                            .font(.subheadline.weight(.medium))
-                    }
+                    ActivityButtons(playing: ctx.state.playing)
                 }
             } compactLeading: {
                 Orb(colors: ctx.attributes.palette).frame(width: 18, height: 18)
@@ -216,12 +246,38 @@ struct LockScreenActivity: View {
                     .font(.title3.monospacedDigit())
                     .multilineTextAlignment(.trailing)
                     .frame(width: 80)
-            } else {
-                Image(systemName: ctx.state.playing ? "waveform" : "pause.fill").font(.title3)
             }
+            ActivityButtons(playing: ctx.state.playing, compact: true)
         }
         .foregroundStyle(.white)
         .padding(16)
+    }
+}
+
+/// Play/pause and stop, right on the Lock Screen and in the Dynamic Island; they run without opening the app.
+struct ActivityButtons: View {
+    let playing: Bool
+    var compact = false
+    var body: some View {
+        HStack(spacing: compact ? 8 : 16) {
+            Button(intent: LullToggleIntent()) {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .frame(width: 36, height: 36)
+                    .background(.white.opacity(0.18), in: Circle())
+            }
+            .accessibilityLabel(playing ? "Pause" : "Play")
+            if !compact {
+                Button(intent: LullStopIntent()) {
+                    Image(systemName: "stop.fill")
+                        .frame(width: 36, height: 36)
+                        .background(.white.opacity(0.12), in: Circle())
+                }
+                .accessibilityLabel("Stop")
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(.white)
     }
 }
 

@@ -48,6 +48,7 @@ final class SessionModel: ObservableObject {
     private var worldRealm = ""
     private var alarmFiredDay = -1
     private var calmSince: Date?
+    private var asleepCap: Date?
     private var hiddenSince: Date?
 
     let store = Store.shared
@@ -190,6 +191,10 @@ final class SessionModel: ObservableObject {
         }
         fadeTask?.cancel(); fadeTask = nil; fadingOut = false
         if sessionStart == nil { sessionStart = Date() }
+        if store.alarmOn, sessionSpec?.id != "wakeup" {
+            let h = store.alarmHour, m = store.alarmMinute
+            Task { await WakeAlarm.ensure(hour: h, minute: m) }
+        }
         audio.apply { $0.play() }
         playing = true
         startTelemetry()
@@ -201,6 +206,8 @@ final class SessionModel: ObservableObject {
     }
 
     func pause() {
+        // Stopping the morning music means you're up: call off today's backstop alarm.
+        if sessionSpec?.id == "wakeup" { WakeAlarm.cancel() }
         audio.apply { $0.pause() }
         markPaused()
     }
@@ -343,7 +350,11 @@ final class SessionModel: ObservableObject {
         guard day != alarmFiredDay else { return }
         var diff = Self.hourNow(now) - (Double(store.alarmHour) + Double(store.alarmMinute) / 60)
         if diff < -12 { diff += 24 } else if diff > 12 { diff -= 24 }
-        guard diff >= -20.0 / 60, diff <= 0.5 else { return }
+        // Smart wake: the window opens 30 minutes early. A heart beating above resting means light sleep,
+        // the easiest moment to surface, so the morning music starts then; otherwise 20 minutes before.
+        guard diff >= -30.0 / 60, diff <= 0.5 else { return }
+        let light = heartRate.map { $0 >= (store.restingHeartRate ?? 62) + 6 } ?? false
+        guard light || diff >= -20.0 / 60 else { return }
         alarmFiredDay = day
         startSession("wakeup", minutes: 30)
     }
@@ -353,6 +364,7 @@ final class SessionModel: ObservableObject {
         store.alarmHour = hour
         store.alarmMinute = minute
         alarmFiredDay = -1
+        Task { if on { await WakeAlarm.schedule(hour: hour, minute: minute) } else { WakeAlarm.cancel() } }
     }
 
     func setVolume(_ v: Double) {
@@ -426,7 +438,7 @@ final class SessionModel: ObservableObject {
         case .none: endsAt = nil
         case .minutes(let m): endsAt = Date().addingTimeInterval(Double(m) * 60)
         case .intervals(let w, _): endsAt = Date().addingTimeInterval(Double(w) * 60)
-        case .untilAsleep: endsAt = Date().addingTimeInterval(90 * 60); calmSince = nil
+        case .untilAsleep: endsAt = nil; asleepCap = Date().addingTimeInterval(90 * 60); calmSince = nil
         }
         if !playing { play() } else { updateActivity() }
     }
@@ -448,16 +460,16 @@ final class SessionModel: ObservableObject {
     }
 
     private func checkTimer() {
-        if playing, timer == .untilAsleep, fadeTask == nil, fellAsleep {
-            UserDefaults.standard.set(Date(), forKey: "lull.fellAsleepAt")
-            fadeOutAndStop(seconds: 120, chime: false)
+        if playing, timer == .untilAsleep, fadeTask == nil {
+            if fellAsleep { UserDefaults.standard.set(Date(), forKey: "lull.fellAsleepAt") }
+            if fellAsleep || asleepCap.map({ Date() >= $0 }) == true { fadeOutAndStop(seconds: 120, chime: false) }
             return
         }
         guard playing, let end = endsAt, Date() >= end else { return }
         switch timer {
         case .none: endsAt = nil
         case .minutes: fadeOutAndStop(chime: sessionSpec?.endChime ?? true)
-        case .untilAsleep: fadeOutAndStop(seconds: 120, chime: false)
+        case .untilAsleep: break
         case .intervals(let w, let r):
             audio.apply { $0.chime() }
             if onBreak {
@@ -744,6 +756,18 @@ final class SessionModel: ObservableObject {
             toggle()
         default:
             break
+        }
+    }
+
+    /// Live Activity and Control Center buttons, Siri and the Focus filter.
+    func remote(_ action: String) {
+        switch action {
+        case "toggle": toggle()
+        case "stop": stopAll()
+        case "sleep":
+            select(Modes.byId("sleep"))
+            setTimer(.untilAsleep)
+        default: break
         }
     }
 }

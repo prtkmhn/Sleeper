@@ -6,6 +6,10 @@ struct LullApp: App {
     @StateObject private var session = SessionModel.shared
     @StateObject private var store = Store.shared
 
+    init() {
+        LullRemote.handle = { SessionModel.shared.remote($0) }
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

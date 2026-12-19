@@ -29,6 +29,7 @@
 	<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 	<key>UIUserInterfaceStyle</key><string>Dark</string>
 	<key>NSSupportsLiveActivities</key><true/>
+	<key>NSAlarmKitUsageDescription</key><string>A backup alarm rings at your wake time, even if Lull was closed overnight.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Lull uses your rough location for sunrise, sunset and the weather outside, so the sound follows your day. It stays on your iPhone.</string>
 	<key>NSMotionUsageDescription</key><string>Lull uses your step pace so Move mode keeps time with you.</string>
 	<key>NSHealthShareUsageDescription</key><string>Lull reads your heart rate, resting heart rate, steps and sleep so it can pick the right sound and the tempo can follow your body. Nothing leaves your iPhone.</string>
