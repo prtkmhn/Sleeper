@@ -33,8 +33,11 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Xcode version
-        run: xcodebuild -version
+      - name: Use the newest Xcode (26+ brings Apple's on-device Foundation Models)
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x"; fi
+          xcodebuild -version
       - name: Sound engine tests (LullCore, optimized like the app)
         working-directory: ios/LullCore
         run: swift test -c release -Xswiftc -enable-testing
