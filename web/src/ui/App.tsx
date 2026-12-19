@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { MODES, modeById } from '../core/modes';
 import { SESSIONS, sessionById } from '../core/sessions';
 import { player } from '../audio/player';
-import { boot, play, selectMode, startPrompt, toggle, useSession } from '../state/session';
+import { boot, play, rateNight, selectMode, startPrompt, toggle, useSession } from '../state/session';
+import { describeTaste } from '../core/taste';
 import { settings, streak, useSettings, useStats } from '../state/store';
 import { clock, condLabel, greeting, suggestedMode, tempLabel } from './format';
 import { Headphones, Heart, Pause, Play, Spark } from './icons';
@@ -141,6 +142,8 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
         </button>
       )}
 
+      {st.lastSleep && now - st.lastSleep.at < 18 * 3600000 && hour >= 4 && hour < 14 && <MorningCard />}
+
       <EnergyCard hour={hour} sunrise={s.sunrise} />
 
       {st.favorites.length > 0 && <KeyRow title="Favorites" keys={st.favorites} name={keyName} color={keyColor} open={openKey} />}
@@ -181,6 +184,24 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
         </section>
       ))}
       {days > 0 && <p className="hint center">{days === 1 ? 'You listened today.' : `${days} days in a row.`}</p>}
+    </div>
+  );
+}
+
+/** The morning: one tap teaches tonight's music. */
+function MorningCard() {
+  const st = useSettings();
+  const words = st.taste ? describeTaste(st.taste) : [];
+  return (
+    <div className="energy morning">
+      <span className="eyebrow">Good morning</span>
+      <p className="morning-q">How did you sleep?</p>
+      <div className="morning-row">
+        <button onClick={() => rateNight(-1)}>Rough</button>
+        <button onClick={() => rateNight(0)}>Okay</button>
+        <button onClick={() => rateNight(1)}>Rested</button>
+      </div>
+      <p className="energy-line">{words.length ? `Your nights are leaning ${words.join(', ')}.` : 'Each answer shapes tonight\'s music for you.'}</p>
     </div>
   );
 }

@@ -1,0 +1,900 @@
+{
+  "version": 2,
+  "note": "Lull's water world: each soundscape lives in a realm (its own corner of the sea) at a depth that sets the mood. The animal you meet rotates by day of the year.",
+  "bands": {
+    "shallow": -8,
+    "mid": -22,
+    "deep": -45,
+    "floor": -80
+  },
+  "bandOrder": [
+    "shallow",
+    "mid",
+    "deep",
+    "floor"
+  ],
+  "animalNames": {
+    "blueWhale": "blue whale",
+    "humpback": "humpback whale",
+    "orca": "orcas",
+    "beluga": "belugas",
+    "narwhal": "narwhals",
+    "dolphin": "dolphins",
+    "whaleShark": "whale shark",
+    "manta": "manta rays",
+    "turtle": "sea turtle",
+    "jelly": "moon jellies",
+    "hammerhead": "hammerhead sharks",
+    "mola": "ocean sunfish",
+    "sailfish": "sailfish",
+    "eagleRay": "spotted eagle rays",
+    "spermWhale": "sperm whale",
+    "cell": "first cells",
+    "anomalocaris": "anomalocaris",
+    "dunkleosteus": "dunkleosteus",
+    "coelacanth": "coelacanth",
+    "tiktaalik": "tiktaalik",
+    "ammonite": "ammonites",
+    "ichthyosaur": "ichthyosaurs",
+    "plesiosaur": "plesiosaur",
+    "freediver": "freediver"
+  },
+  "modes": {
+    "focus": {
+      "band": "shallow",
+      "place": 0,
+      "animals": [
+        "dolphin",
+        "sailfish",
+        "orca"
+      ],
+      "realm": "lagoon"
+    },
+    "deeperfocus": {
+      "band": "shallow",
+      "place": 4,
+      "animals": [
+        "orca",
+        "sailfish",
+        "dolphin"
+      ],
+      "realm": "lagoon"
+    },
+    "study": {
+      "band": "mid",
+      "place": 2,
+      "animals": [
+        "turtle",
+        "eagleRay",
+        "manta"
+      ],
+      "realm": "kelp"
+    },
+    "move": {
+      "band": "shallow",
+      "place": 1,
+      "animals": [
+        "dolphin",
+        "sailfish",
+        "eagleRay"
+      ],
+      "realm": "coral"
+    },
+    "uplift": {
+      "band": "shallow",
+      "place": 1,
+      "animals": [
+        "turtle",
+        "dolphin",
+        "humpback"
+      ],
+      "realm": "coral"
+    },
+    "wake": {
+      "band": "shallow",
+      "place": 1,
+      "animals": [
+        "humpback",
+        "dolphin",
+        "eagleRay"
+      ],
+      "realm": "lagoon"
+    },
+    "binaural": {
+      "band": "mid",
+      "place": 3,
+      "animals": [
+        "manta",
+        "mola",
+        "jelly"
+      ],
+      "realm": "drift"
+    },
+    "odyssey": {
+      "band": "deep",
+      "place": 5,
+      "animals": [
+        "humpback",
+        "spermWhale",
+        "manta"
+      ],
+      "realm": "drift"
+    },
+    "relax": {
+      "band": "mid",
+      "place": 0,
+      "animals": [
+        "manta",
+        "turtle",
+        "eagleRay"
+      ],
+      "realm": "kelp"
+    },
+    "rain": {
+      "band": "mid",
+      "place": 2,
+      "animals": [
+        "turtle",
+        "beluga",
+        "mola"
+      ],
+      "realm": "kelp"
+    },
+    "nature": {
+      "band": "mid",
+      "place": 4,
+      "animals": [
+        "turtle",
+        "whaleShark",
+        "eagleRay"
+      ],
+      "realm": "kelp"
+    },
+    "ocean": {
+      "band": "deep",
+      "place": 1,
+      "animals": [
+        "humpback",
+        "blueWhale",
+        "whaleShark"
+      ],
+      "realm": "drift"
+    },
+    "orbit": {
+      "band": "deep",
+      "place": 3,
+      "animals": [
+        "manta",
+        "jelly",
+        "spermWhale"
+      ],
+      "realm": "abyss"
+    },
+    "asmr": {
+      "band": "mid",
+      "place": 4,
+      "animals": [
+        "mola",
+        "turtle",
+        "jelly"
+      ],
+      "realm": "kelp"
+    },
+    "solfeggio": {
+      "band": "deep",
+      "place": 2,
+      "animals": [
+        "narwhal",
+        "jelly",
+        "beluga"
+      ],
+      "realm": "drift"
+    },
+    "noise": {
+      "band": "deep",
+      "place": 3,
+      "animals": [
+        "whaleShark",
+        "hammerhead",
+        "spermWhale"
+      ],
+      "realm": "ember"
+    },
+    "tinnitus": {
+      "band": "mid",
+      "place": 5,
+      "animals": [
+        "beluga",
+        "whaleShark",
+        "mola"
+      ],
+      "realm": "drift"
+    },
+    "recovery": {
+      "band": "mid",
+      "place": 0,
+      "animals": [
+        "turtle",
+        "manta",
+        "beluga"
+      ],
+      "realm": "coral"
+    },
+    "winddown": {
+      "band": "deep",
+      "place": 4,
+      "animals": [
+        "beluga",
+        "narwhal",
+        "mola"
+      ],
+      "realm": "ember"
+    },
+    "fireside": {
+      "band": "deep",
+      "place": 2,
+      "animals": [
+        "narwhal",
+        "hammerhead"
+      ],
+      "realm": "ember"
+    },
+    "lullaby": {
+      "band": "floor",
+      "place": 0,
+      "animals": [
+        "beluga",
+        "jelly",
+        "blueWhale"
+      ],
+      "realm": "abyss"
+    },
+    "sleep": {
+      "band": "floor",
+      "place": 5,
+      "animals": [
+        "blueWhale",
+        "jelly",
+        "spermWhale"
+      ],
+      "realm": "abyss"
+    },
+    "hibernation": {
+      "band": "floor",
+      "place": 3,
+      "animals": [
+        "blueWhale",
+        "jelly",
+        "narwhal"
+      ],
+      "realm": "abyss"
+    }
+  },
+  "realms": {
+    "lagoon": {
+      "name": "Sunlit Reef",
+      "deep": "#003a5c",
+      "mid": "#009fb7",
+      "top": "#a6fff0",
+      "accent": "#ffd36b",
+      "rays": 1.35,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.014,
+      "islands": 9,
+      "islandStyle": "coral",
+      "kelp": 0.15,
+      "coral": 1.0,
+      "anemone": 0.8,
+      "snow": 0.25,
+      "plankton": 0.35,
+      "bubbles": 0.55,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 0,
+      "school": "tang",
+      "schoolSize": 1.0,
+      "music": "reef"
+    },
+    "coral": {
+      "name": "The Surface",
+      "deep": "#08314f",
+      "mid": "#1a86b8",
+      "top": "#c4f3ff",
+      "accent": "#ffb36b",
+      "rays": 1.4,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.016,
+      "islands": 10,
+      "islandStyle": "rock",
+      "kelp": 0.35,
+      "coral": 0.55,
+      "anemone": 0.5,
+      "snow": 0.3,
+      "plankton": 0.3,
+      "bubbles": 0.45,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 1,
+      "school": "silverside",
+      "schoolSize": 0.9,
+      "sky": 1,
+      "lookUp": 0.28,
+      "music": "surface"
+    },
+    "kelp": {
+      "name": "Kelp Forest",
+      "deep": "#032b1a",
+      "mid": "#1f7a4a",
+      "top": "#e3f59a",
+      "accent": "#ffe27a",
+      "rays": 1.7,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.022,
+      "islands": 5,
+      "islandStyle": "rock",
+      "kelp": 1.0,
+      "coral": 0.25,
+      "anemone": 0.3,
+      "snow": 0.45,
+      "plankton": 0.25,
+      "bubbles": 0.35,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 0,
+      "school": "sardine",
+      "schoolSize": 0.8,
+      "music": "kelp"
+    },
+    "drift": {
+      "name": "Ice Cave",
+      "deep": "#021a33",
+      "mid": "#0a5c8c",
+      "top": "#bdf3ff",
+      "accent": "#b7a8ff",
+      "rays": 0.75,
+      "stars": 0.1,
+      "vent": 0,
+      "fog": 0.016,
+      "islands": 5,
+      "islandStyle": "ice",
+      "kelp": 0.0,
+      "coral": 0.7,
+      "anemone": 0.0,
+      "snow": 1.0,
+      "plankton": 0.45,
+      "bubbles": 0.15,
+      "sparks": 0,
+      "siphon": 0.4,
+      "jellies": 4,
+      "school": "sardine",
+      "schoolSize": 0.6,
+      "music": "ice"
+    },
+    "ember": {
+      "name": "Fire Vents",
+      "deep": "#120302",
+      "mid": "#3a0d08",
+      "top": "#a8401a",
+      "accent": "#ff6a1a",
+      "rays": 0.12,
+      "stars": 0.1,
+      "vent": 1.0,
+      "fog": 0.024,
+      "islands": 7,
+      "islandStyle": "vent",
+      "kelp": 0.0,
+      "coral": 0.1,
+      "anemone": 0.35,
+      "snow": 0.5,
+      "plankton": 0.3,
+      "bubbles": 0.6,
+      "sparks": 1.2,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "lantern",
+      "schoolSize": 0.45,
+      "music": "vents"
+    },
+    "abyss": {
+      "name": "Glowing Abyss",
+      "deep": "#0a0220",
+      "mid": "#2c0a66",
+      "top": "#7a34d0",
+      "accent": "#3ef2ff",
+      "rays": 0.0,
+      "stars": 1.2,
+      "vent": 0,
+      "fog": 0.012,
+      "islands": 6,
+      "islandStyle": "crystal",
+      "kelp": 0.0,
+      "coral": 0.6,
+      "anemone": 0.8,
+      "snow": 0.3,
+      "plankton": 1.4,
+      "bubbles": 0.05,
+      "sparks": 0,
+      "siphon": 0.6,
+      "jellies": 26,
+      "school": "lantern",
+      "schoolSize": 0.6,
+      "music": "abyss"
+    },
+    "dawn": {
+      "rays": 0,
+      "stars": 0.15,
+      "vent": 0.9,
+      "fog": 0.024,
+      "islands": 7,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0,
+      "snow": 0.5,
+      "plankton": 1.0,
+      "bubbles": 0.55,
+      "sparks": 0.9,
+      "siphon": 0.15,
+      "jellies": 0,
+      "school": "none",
+      "schoolSize": 0,
+      "name": "First Light",
+      "deep": "#020608",
+      "mid": "#06252a",
+      "top": "#1d5a55",
+      "accent": "#ffb066",
+      "islandStyle": "dawn",
+      "music": "abyss"
+    },
+    "ediacara": {
+      "rays": 0.35,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.022,
+      "islands": 8,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0,
+      "snow": 0.6,
+      "plankton": 0.5,
+      "bubbles": 0.15,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 5,
+      "school": "none",
+      "schoolSize": 0,
+      "name": "The Quiet Garden",
+      "deep": "#06121c",
+      "mid": "#1f4b55",
+      "top": "#7fb7a8",
+      "accent": "#f2c6a0",
+      "islandStyle": "frond",
+      "fronds": 1.0,
+      "music": "ice"
+    },
+    "cambrian": {
+      "rays": 0.6,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.02,
+      "islands": 9,
+      "kelp": 0,
+      "coral": 0,
+      "anemone": 0.6,
+      "snow": 0.35,
+      "plankton": 0.45,
+      "bubbles": 0.25,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 3,
+      "school": "trilobite",
+      "schoolSize": 0.35,
+      "name": "The Cambrian Bloom",
+      "deep": "#061a2a",
+      "mid": "#1b5f76",
+      "top": "#8fd9d0",
+      "accent": "#ffb35c",
+      "islandStyle": "reef",
+      "crinoids": 0.6,
+      "music": "reef"
+    },
+    "devonian": {
+      "rays": 0.75,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.019,
+      "islands": 9,
+      "kelp": 0.15,
+      "coral": 0.7,
+      "anemone": 0.6,
+      "snow": 0.25,
+      "plankton": 0.35,
+      "bubbles": 0.3,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 1,
+      "school": "silverside",
+      "schoolSize": 0.6,
+      "name": "The Age of Fishes",
+      "deep": "#08202e",
+      "mid": "#1d6276",
+      "top": "#a3dcc9",
+      "accent": "#e7c36a",
+      "islandStyle": "coral",
+      "crinoids": 0.8,
+      "music": "kelp"
+    },
+    "mesozoic": {
+      "rays": 0.85,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.017,
+      "islands": 9,
+      "kelp": 0.4,
+      "coral": 0.35,
+      "anemone": 0.4,
+      "snow": 0.2,
+      "plankton": 0.3,
+      "bubbles": 0.35,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "sardine",
+      "schoolSize": 0.7,
+      "name": "Sea Dragons",
+      "deep": "#082036",
+      "mid": "#1e6a92",
+      "top": "#a6e1ee",
+      "accent": "#ffd27a",
+      "islandStyle": "rock",
+      "crinoids": 0.5,
+      "music": "surface"
+    },
+    "whales": {
+      "rays": 0.95,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.016,
+      "islands": 8,
+      "kelp": 0.2,
+      "coral": 0.8,
+      "anemone": 0.6,
+      "snow": 0.15,
+      "plankton": 0.25,
+      "bubbles": 0.4,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 2,
+      "school": "sardine",
+      "schoolSize": 0.9,
+      "name": "Song of the Whales",
+      "deep": "#08243f",
+      "mid": "#1a73a8",
+      "top": "#b6ecf6",
+      "accent": "#9fd8ff",
+      "islandStyle": "coral",
+      "music": "abyss"
+    },
+    "surface": {
+      "rays": 0.8,
+      "stars": 0,
+      "vent": 0,
+      "fog": 0.015,
+      "islands": 7,
+      "kelp": 0.3,
+      "coral": 0.4,
+      "anemone": 0.3,
+      "snow": 0.08,
+      "plankton": 0.35,
+      "bubbles": 0.55,
+      "sparks": 0,
+      "siphon": 0,
+      "jellies": 1,
+      "school": "silverside",
+      "schoolSize": 0.6,
+      "name": "Us",
+      "deep": "#06152b",
+      "mid": "#18507e",
+      "top": "#8fcde6",
+      "accent": "#ffd08a",
+      "islandStyle": "rock",
+      "sky": 1,
+      "lookUp": 0.34,
+      "music": "surface"
+    }
+  },
+  "journey": [
+    {
+      "realm": "dawn",
+      "mode": "hibernation",
+      "depth": -78,
+      "species": [
+        "cell"
+      ],
+      "voices": [
+        "cell"
+      ],
+      "when": "3.8 billion years ago",
+      "line": "Warm water seeps from the sea floor. In its glow, the first cells begin to copy themselves."
+    },
+    {
+      "realm": "ediacara",
+      "mode": "solfeggio",
+      "depth": -68,
+      "species": [
+        "jelly"
+      ],
+      "voices": [],
+      "when": "560 million years ago",
+      "line": "Soft, quilted lives lie still on the mud. Nothing hunts yet. The sea is a quiet garden."
+    },
+    {
+      "realm": "cambrian",
+      "mode": "orbit",
+      "depth": -55,
+      "species": [
+        "anomalocaris"
+      ],
+      "voices": [
+        "trilobite"
+      ],
+      "when": "520 million years ago",
+      "line": "Eyes, shells and legs appear almost at once. The first hunter glides over the reef."
+    },
+    {
+      "realm": "devonian",
+      "mode": "relax",
+      "depth": -40,
+      "species": [
+        "dunkleosteus",
+        "coelacanth",
+        "tiktaalik"
+      ],
+      "voices": [],
+      "when": "380 million years ago",
+      "line": "Fish grow jaws and armour. Lobe-finned fish grow wrists, and one of them is about to try the land."
+    },
+    {
+      "realm": "mesozoic",
+      "mode": "odyssey",
+      "depth": -28,
+      "species": [
+        "ichthyosaur",
+        "plesiosaur",
+        "ammonite"
+      ],
+      "voices": [
+        "ichthyosaur",
+        "plesiosaur"
+      ],
+      "when": "180 million years ago",
+      "line": "Reptiles return to the sea and rule it. Coiled ammonites drift through sunlit water."
+    },
+    {
+      "realm": "whales",
+      "mode": "uplift",
+      "depth": -15,
+      "species": [
+        "humpback",
+        "dolphin"
+      ],
+      "voices": [
+        "humpback",
+        "dolphin"
+      ],
+      "when": "30 million years ago to today",
+      "line": "Mammals that once walked come home to the water, and the sea fills with song."
+    },
+    {
+      "realm": "surface",
+      "mode": "wake",
+      "depth": -4,
+      "species": [
+        "freediver",
+        "dolphin",
+        "turtle"
+      ],
+      "voices": [
+        "dolphin",
+        "lighthouse"
+      ],
+      "when": "Now",
+      "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again."
+    }
+  ],
+  "worldMusic": {
+    "reef": {
+      "lead": "marimba",
+      "answer": "glock",
+      "bed": "marimba",
+      "register": 1,
+      "pace": 1.0,
+      "space": 3,
+      "cells": [
+        [
+          0.5,
+          0.5,
+          1,
+          0.5,
+          1.5
+        ],
+        [
+          0.75,
+          0.25,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1,
+          1
+        ]
+      ],
+      "contour": "leap",
+      "bedKind": "ostinato",
+      "bedEvery": 8,
+      "sustain": 1.6
+    },
+    "surface": {
+      "lead": "piano",
+      "answer": "flute",
+      "bed": "strings",
+      "register": 1,
+      "pace": 0.9,
+      "space": 4,
+      "cells": [
+        [
+          1,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          1.5,
+          0.5,
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "swell",
+      "bedEvery": 16,
+      "sustain": 3.5
+    },
+    "kelp": {
+      "lead": "flute",
+      "answer": "harp",
+      "bed": "harp",
+      "register": 1,
+      "pace": 0.8,
+      "space": 5,
+      "cells": [
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          1,
+          2
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "roll",
+      "bedEvery": 12,
+      "sustain": 2.6
+    },
+    "ice": {
+      "lead": "glock",
+      "answer": "harp",
+      "bed": "glock",
+      "register": 2,
+      "pace": 0.7,
+      "space": 7,
+      "cells": [
+        [
+          0.25,
+          0.25,
+          0.25,
+          2
+        ],
+        [
+          0.5,
+          0.25,
+          0.25,
+          3
+        ],
+        [
+          0.5,
+          0.5,
+          3
+        ]
+      ],
+      "contour": "stars",
+      "bedKind": "shimmer",
+      "bedEvery": 6,
+      "sustain": 2.2
+    },
+    "vents": {
+      "lead": "strings",
+      "answer": "marimba",
+      "bed": "pizz",
+      "register": 0,
+      "pace": 0.75,
+      "space": 5,
+      "cells": [
+        [
+          1.5,
+          0.5,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "low",
+      "bedKind": "pulse",
+      "bedEvery": 2,
+      "sustain": 3
+    },
+    "abyss": {
+      "lead": "harp",
+      "answer": "bells",
+      "bed": "strings",
+      "register": 0,
+      "pace": 0.5,
+      "space": 6,
+      "cells": [
+        [
+          3,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          4
+        ],
+        [
+          1,
+          1,
+          2,
+          4
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "drone",
+      "bedEvery": 16,
+      "sustain": 5
+    }
+  }
+}

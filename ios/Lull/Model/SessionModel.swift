@@ -135,6 +135,7 @@ final class SessionModel: ObservableObject {
             for k in LayerName.nature { if let v = store.nature[k.rawValue] { p.layers[k] = v } }
         }
         p = Sessions.applyLayerAdds(p, layerAdds)
+        if let t = store.taste, isSleepy(m.id) { p = t.apply(p) }
         if let until = snoreMaskUntil, Date() < until { p = Sessions.applyLayerAdds(p, [.noise: 0.25]) }
         if let sh = sessionShape { p = Sessions.apply(p, sh) }
         params = p
@@ -185,6 +186,8 @@ final class SessionModel: ObservableObject {
     }
 
     func play() {
+        if isSleepy(mode.id) { store.taste = myTaste.planned() }
+        audio.reseed(myTaste.nightSeed)
         do {
             let fresh = !audio.hasEngine
             try audio.start()
@@ -382,7 +385,55 @@ final class SessionModel: ObservableObject {
         updateListener()
     }
 
-    private var sleepy: Bool { ["sleep", "hibernation", "lullaby", "winddown"].contains(soundingMode.id) || timer == .untilAsleep }
+    private var sleepy: Bool { isSleepy(soundingMode.id) || timer == .untilAsleep }
+
+    // MARK: Your taste
+
+    /// Soundscapes for falling asleep: these learn your taste.
+    static let sleepyModes: Set<String> = ["sleep", "hibernation", "lullaby", "winddown"]
+    func isSleepy(_ id: String) -> Bool { Self.sleepyModes.contains(id) || id == store.tonightId }
+
+    var myTaste: Taste {
+        if let t = store.taste { return t }
+        let t = Taste(seed: .random(in: 1...UInt32.max))
+        store.taste = t
+        return t
+    }
+
+    /// The morning card's tap (-1 rough, 0 okay, 1 rested) plus what Health saw. Teaches tonight's music.
+    func rateNight(_ rating: Double, night: NightSummary?) {
+        let last = store.lastSleep
+        var r = NightResult(rating: rating, listenedMin: last?.minutes)
+        if let n = night {
+            r.asleepMin = n.asleep
+            // Health often has no "in bed" sample; lights out is when Lull started playing.
+            if let last, n.fellAsleep > last.start, n.fellAsleep.timeIntervalSince(last.start) < 3 * 3600 {
+                r.latencyMin = n.fellAsleep.timeIntervalSince(last.start) / 60
+            } else if n.latency > 0 { r.latencyMin = n.latency }
+        }
+        if r.latencyMin == nil, let last, let at = UserDefaults.standard.object(forKey: "lull.fellAsleepAt") as? Date, at > last.start, at <= last.end.addingTimeInterval(60) {
+            r.latencyMin = at.timeIntervalSince(last.start) / 60
+        }
+        if let reward = Taste.reward(r) { store.taste = myTaste.learned(reward) }
+        store.lastSleep = nil
+    }
+
+    /// Last night from Health, when you allowed it.
+    func lastNight() async -> NightSummary? {
+        guard store.useHeart else { return nil }
+        return await heart.lastNight()
+    }
+
+    /// Tonight's sleep soundscape, composed for you from what Lull has learned and what's outside.
+    func composeTonight() async {
+        var words = ["a sleep soundscape for tonight"]
+        words += myTaste.words
+        if let w = weather { words.append(w.condition.rawValue + " outside") }
+        let (c, _) = await SoundComposer.compose(words.joined(separator: ", "))
+        store.tonightId = c.mode.id
+        select(c.mode)
+        setTimer(.untilAsleep)
+    }
 
     private func updateListener() {
         let want = store.listenNight && playing && sleepy
@@ -649,6 +700,11 @@ final class SessionModel: ObservableObject {
         let end = Date()
         let minutes = end.timeIntervalSince(start) / 60
         store.log(SessionLog(modeId: mode.id, start: start, minutes: minutes, sessionId: sessionSpec?.id))
+        if isSleepy(mode.id) && minutes >= 5 {
+            // Keep the start of the night across pauses, so the morning knows when lights went out.
+            let first = store.lastSleep.flatMap { start.timeIntervalSince($0.end) < 3600 ? $0.start : nil } ?? start
+            store.lastSleep = LastSleep(start: first, end: end)
+        }
         if store.saveMindful && ["focus", "relax", "recovery", "study"].contains(mode.id) {
             heart.saveMindful(start: start, end: end)
         }

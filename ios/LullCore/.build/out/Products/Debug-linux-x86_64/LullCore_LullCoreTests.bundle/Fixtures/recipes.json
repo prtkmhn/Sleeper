@@ -1,0 +1,1087 @@
+[
+ {
+  "prompt": "rain on a tin roof in kyoto at 2am, a little lonely",
+  "recipe": {
+   "name": "Rain on a Tin Roof",
+   "tagline": "Composed from your words",
+   "base": "rain",
+   "key": "A#",
+   "scale": "dorian",
+   "tempo": 50,
+   "chordSeconds": 18,
+   "brightness": 0.09999999999999999,
+   "density": 0.18,
+   "melody": "harp",
+   "sparkle": "bells",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "rain": 0.4
+   },
+   "realm": "kelp",
+   "palette": [
+    "#070B1A",
+    "#26355E",
+    "#7C8DB8"
+   ]
+  },
+  "id": "ai-1ikax6w",
+  "realm": "kelp",
+  "base": "rain",
+  "rootMidi": 46,
+  "scale": [
+   0,
+   2,
+   3,
+   5,
+   7,
+   9,
+   10
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 50,
+   "min": 43,
+   "max": 57,
+   "heartRateGain": 0.2
+  },
+  "chordSeconds": 18,
+  "brightness": {
+   "base": 0.1,
+   "min": 0,
+   "max": 0.35,
+   "daylight": 0.08
+  },
+  "density": {
+   "base": 0.18,
+   "min": 0,
+   "max": 0.43,
+   "daylight": 0.04
+  },
+  "layers": {
+   "pad": 0.42,
+   "bass": 0.22,
+   "bells": 0.1,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.02,
+   "rain": 0.4,
+   "wind": 0.08,
+   "waves": 0,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.4,
+   "melody": "harp",
+   "sparkle": "bells",
+   "arp": "harp",
+   "loops": 3,
+   "loopSeconds": 13,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#070B1A",
+   "#26355E",
+   "#7C8DB8"
+  ],
+  "name": "Rain on a Tin Roof"
+ },
+ {
+  "prompt": "floating through a nebula",
+  "recipe": {
+   "name": "Floating Through a Nebula",
+   "tagline": "Composed from your words",
+   "base": "relax",
+   "key": "E",
+   "scale": "lydian",
+   "tempo": 60,
+   "chordSeconds": 28,
+   "brightness": 0.44,
+   "density": 0.22,
+   "melody": "flute",
+   "sparkle": "bells",
+   "arp": "harp",
+   "pad": "synth",
+   "layers": {},
+   "realm": "abyss",
+   "palette": [
+    "#05061A",
+    "#3B2A8C",
+    "#B9A8FF"
+   ]
+  },
+  "id": "ai-1iu1dgd",
+  "realm": "abyss",
+  "base": "relax",
+  "rootMidi": 52,
+  "scale": [
+   0,
+   2,
+   4,
+   6,
+   7,
+   9,
+   11
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 60,
+   "min": 51,
+   "max": 69,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 28,
+  "brightness": {
+   "base": 0.44,
+   "min": 0.19,
+   "max": 0.69,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.22,
+   "min": 0,
+   "max": 0.47,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.6,
+   "bass": 0.26,
+   "bells": 0.26,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.03,
+   "rain": 0,
+   "wind": 0.04,
+   "waves": 0.1,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "synth",
+   "padBlend": 0.3,
+   "melody": "flute",
+   "sparkle": "bells",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 10,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#05061A",
+   "#3B2A8C",
+   "#B9A8FF"
+  ],
+  "name": "Floating Through a Nebula"
+ },
+ {
+  "prompt": "cozy cabin, snow outside, fire crackling",
+  "recipe": {
+   "name": "Cozy Cabin Snow Outside Fire",
+   "tagline": "Composed from your words",
+   "base": "fireside",
+   "key": "F",
+   "scale": "minor pentatonic",
+   "tempo": 54,
+   "chordSeconds": 18,
+   "brightness": 0.28,
+   "density": 0.16,
+   "melody": "piano",
+   "sparkle": "glock",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "fire": 0.35,
+    "wind": 0.25
+   },
+   "realm": "drift",
+   "palette": [
+    "#06141F",
+    "#3C7A9E",
+    "#D9F3FF"
+   ]
+  },
+  "id": "ai-v7gpus",
+  "realm": "drift",
+  "base": "fireside",
+  "rootMidi": 53,
+  "scale": [
+   0,
+   3,
+   5,
+   7,
+   10
+  ],
+  "progression": [
+   0,
+   3,
+   1,
+   4,
+   2
+  ],
+  "tempo": {
+   "base": 54,
+   "min": 46,
+   "max": 62,
+   "heartRateGain": 0.2
+  },
+  "chordSeconds": 18,
+  "brightness": {
+   "base": 0.28,
+   "min": 0.030000000000000027,
+   "max": 0.53,
+   "daylight": 0.08
+  },
+  "density": {
+   "base": 0.16,
+   "min": 0,
+   "max": 0.41000000000000003,
+   "daylight": 0.04
+  },
+  "layers": {
+   "pad": 0.4,
+   "bass": 0.24,
+   "bells": 0.1,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.02,
+   "rain": 0,
+   "wind": 0.25,
+   "waves": 0,
+   "fire": 0.35,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.45,
+   "melody": "piano",
+   "sparkle": "glock",
+   "arp": "harp",
+   "loops": 3,
+   "loopSeconds": 12,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#06141F",
+   "#3C7A9E",
+   "#D9F3FF"
+  ],
+  "name": "Cozy Cabin Snow Outside Fire"
+ },
+ {
+  "prompt": "sunny cafe with a record playing",
+  "recipe": {
+   "name": "Sunny Cafe with a Record",
+   "tagline": "Composed from your words",
+   "base": "relax",
+   "key": "D#",
+   "scale": "dorian",
+   "tempo": 68,
+   "chordSeconds": 16,
+   "brightness": 0.59,
+   "density": 0.32,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "vinyl": 0.35,
+    "pulse": 0.18
+   },
+   "realm": "coral",
+   "palette": [
+    "#3A1C05",
+    "#F29E38",
+    "#FFE7A3"
+   ]
+  },
+  "id": "ai-1h8smf0",
+  "realm": "coral",
+  "base": "relax",
+  "rootMidi": 51,
+  "scale": [
+   0,
+   2,
+   3,
+   5,
+   7,
+   9,
+   10
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 68,
+   "min": 58,
+   "max": 78,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 16,
+  "brightness": {
+   "base": 0.59,
+   "min": 0.33999999999999997,
+   "max": 0.84,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.32,
+   "min": 0.07,
+   "max": 0.5700000000000001,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.6,
+   "bass": 0.26,
+   "bells": 0.26,
+   "pulse": 0.18,
+   "arp": 0,
+   "noise": 0.03,
+   "rain": 0,
+   "wind": 0.04,
+   "waves": 0.1,
+   "fire": 0,
+   "vinyl": 0.35,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.3,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 10,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#3A1C05",
+   "#F29E38",
+   "#FFE7A3"
+  ],
+  "name": "Sunny Cafe with a Record"
+ },
+ {
+  "prompt": "desert temple at dusk",
+  "recipe": {
+   "name": "Desert Temple at Dusk",
+   "tagline": "Composed from your words",
+   "base": "relax",
+   "key": "B",
+   "scale": "phrygian",
+   "tempo": 60,
+   "chordSeconds": 16,
+   "brightness": 0.44,
+   "density": 0.32,
+   "melody": "flute",
+   "sparkle": "bells",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {},
+   "realm": "ember",
+   "palette": [
+    "#1A0F2E",
+    "#7B4FD8",
+    "#F2A7D8"
+   ]
+  },
+  "id": "ai-187xrr9",
+  "realm": "ember",
+  "base": "relax",
+  "rootMidi": 47,
+  "scale": [
+   0,
+   1,
+   3,
+   5,
+   7,
+   8,
+   10
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 60,
+   "min": 51,
+   "max": 69,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 16,
+  "brightness": {
+   "base": 0.44,
+   "min": 0.19,
+   "max": 0.69,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.32,
+   "min": 0.07,
+   "max": 0.5700000000000001,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.6,
+   "bass": 0.26,
+   "bells": 0.26,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.03,
+   "rain": 0,
+   "wind": 0.04,
+   "waves": 0.1,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.3,
+   "melody": "flute",
+   "sparkle": "bells",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 10,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#1A0F2E",
+   "#7B4FD8",
+   "#F2A7D8"
+  ],
+  "name": "Desert Temple at Dusk"
+ },
+ {
+  "prompt": "running in the forest at sunrise",
+  "recipe": {
+   "name": "Running in the Forest",
+   "tagline": "Composed from your words",
+   "base": "move",
+   "key": "C#",
+   "scale": "major",
+   "tempo": 154,
+   "chordSeconds": 8,
+   "brightness": 0.79,
+   "density": 0.62,
+   "melody": "marimba",
+   "sparkle": "glock",
+   "arp": "marimba",
+   "pad": "strings",
+   "layers": {
+    "crickets": 0.35,
+    "birds": 0.35,
+    "stream": 0.2,
+    "pulse": 0.3,
+    "arp": 0.25
+   },
+   "realm": "lagoon",
+   "palette": [
+    "#3A1C05",
+    "#F29E38",
+    "#FFE7A3"
+   ]
+  },
+  "id": "ai-mqmt7j",
+  "realm": "lagoon",
+  "base": "move",
+  "rootMidi": 49,
+  "scale": [
+   0,
+   2,
+   4,
+   5,
+   7,
+   9,
+   11
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 140,
+   "min": 119,
+   "max": 161,
+   "heartRateGain": 0
+  },
+  "chordSeconds": 8,
+  "brightness": {
+   "base": 0.79,
+   "min": 0.54,
+   "max": 1,
+   "daylight": 0.2
+  },
+  "density": {
+   "base": 0.62,
+   "min": 0.37,
+   "max": 0.87,
+   "daylight": 0.1
+  },
+  "layers": {
+   "pad": 0.38,
+   "bass": 0.34,
+   "bells": 0.16,
+   "pulse": 0.3,
+   "arp": 0.25,
+   "noise": 0.02,
+   "rain": 0,
+   "wind": 0,
+   "waves": 0,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0.35,
+   "stream": 0.2,
+   "thunder": 0,
+   "crickets": 0.35
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.25,
+   "melody": "marimba",
+   "sparkle": "glock",
+   "arp": "marimba",
+   "loops": 4,
+   "loopSeconds": 5,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#3A1C05",
+   "#F29E38",
+   "#FFE7A3"
+  ],
+  "name": "Running in the Forest"
+ },
+ {
+  "prompt": "whimsical fairy garden",
+  "recipe": {
+   "name": "Whimsical Fairy Garden",
+   "tagline": "Composed from your words",
+   "base": "nature",
+   "key": "A#",
+   "scale": "whole tone",
+   "tempo": 60,
+   "chordSeconds": 20,
+   "brightness": 0.44,
+   "density": 0.32,
+   "melody": "glock",
+   "sparkle": "harp",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "birds": 0.35,
+    "stream": 0.2
+   },
+   "realm": "kelp",
+   "palette": [
+    "#0B1A12",
+    "#25523A",
+    "#9CCB86"
+   ]
+  },
+  "id": "ai-9irkt4",
+  "realm": "kelp",
+  "base": "nature",
+  "rootMidi": 46,
+  "scale": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10
+  ],
+  "progression": [
+   0,
+   2,
+   4,
+   1,
+   3
+  ],
+  "tempo": {
+   "base": 60,
+   "min": 51,
+   "max": 69,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 20,
+  "brightness": {
+   "base": 0.44,
+   "min": 0.19,
+   "max": 0.69,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.32,
+   "min": 0.07,
+   "max": 0.5700000000000001,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.18,
+   "bass": 0.08,
+   "bells": 0.06,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0,
+   "rain": 0,
+   "wind": 0.12,
+   "waves": 0,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0.35,
+   "stream": 0.2,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.6,
+   "melody": "glock",
+   "sparkle": "harp",
+   "arp": "harp",
+   "loops": 2,
+   "loopSeconds": 16,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#0B1A12",
+   "#25523A",
+   "#9CCB86"
+  ],
+  "name": "Whimsical Fairy Garden"
+ },
+ {
+  "prompt": "stormy night at sea",
+  "recipe": {
+   "name": "Stormy Night at Sea",
+   "tagline": "Composed from your words",
+   "base": "sleep",
+   "key": "G",
+   "scale": "minor pentatonic",
+   "tempo": 46,
+   "chordSeconds": 22,
+   "brightness": 0.020000000000000004,
+   "density": 0.16,
+   "melody": "harp",
+   "sparkle": "none",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "rain": 0.4,
+    "thunder": 0.35,
+    "crickets": 0.35,
+    "waves": 0.4,
+    "wind": 0.2
+   },
+   "realm": "coral",
+   "palette": [
+    "#070B1A",
+    "#26355E",
+    "#7C8DB8"
+   ]
+  },
+  "id": "ai-1w4o3w9",
+  "realm": "coral",
+  "base": "sleep",
+  "rootMidi": 55,
+  "scale": [
+   0,
+   3,
+   5,
+   7,
+   10
+  ],
+  "progression": [
+   0,
+   3,
+   1,
+   4,
+   2
+  ],
+  "tempo": {
+   "base": 46,
+   "min": 39,
+   "max": 53,
+   "heartRateGain": 0.3
+  },
+  "chordSeconds": 22,
+  "brightness": {
+   "base": 0.1,
+   "min": 0,
+   "max": 0.35,
+   "daylight": 0.06
+  },
+  "density": {
+   "base": 0.16,
+   "min": 0,
+   "max": 0.41000000000000003,
+   "daylight": 0.04
+  },
+  "layers": {
+   "pad": 0.62,
+   "bass": 0.3,
+   "bells": 0.12,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.1,
+   "rain": 0.4,
+   "wind": 0.2,
+   "waves": 0.4,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0.35,
+   "crickets": 0.35
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.6,
+   "melody": "harp",
+   "sparkle": "none",
+   "arp": "harp",
+   "loops": 3,
+   "loopSeconds": 14,
+   "melodyOctave": -1
+  },
+  "palette": [
+   "#070B1A",
+   "#26355E",
+   "#7C8DB8"
+  ],
+  "name": "Stormy Night at Sea"
+ },
+ {
+  "prompt": "deep focus coding session",
+  "recipe": {
+   "name": "Deep Focus Coding Session",
+   "tagline": "Composed from your words",
+   "base": "focus",
+   "key": "B",
+   "scale": "major pentatonic",
+   "tempo": 72,
+   "chordSeconds": 12,
+   "brightness": 0.56,
+   "density": 0.6,
+   "melody": "piano",
+   "sparkle": "none",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {
+    "pulse": 0.15
+   },
+   "realm": "lagoon",
+   "palette": [
+    "#0B1B3A",
+    "#2D6CDF",
+    "#8FD3FF"
+   ]
+  },
+  "id": "ai-zonrit",
+  "realm": "lagoon",
+  "base": "focus",
+  "rootMidi": 47,
+  "scale": [
+   0,
+   2,
+   4,
+   7,
+   9
+  ],
+  "progression": [
+   0,
+   3,
+   1,
+   4,
+   2
+  ],
+  "tempo": {
+   "base": 72,
+   "min": 61,
+   "max": 83,
+   "heartRateGain": 0.5
+  },
+  "chordSeconds": 12,
+  "brightness": {
+   "base": 0.56,
+   "min": 0.31000000000000005,
+   "max": 0.81,
+   "daylight": 0.24
+  },
+  "density": {
+   "base": 0.6,
+   "min": 0.35,
+   "max": 0.85,
+   "daylight": 0.14
+  },
+  "layers": {
+   "pad": 0.5,
+   "bass": 0.28,
+   "bells": 0.34,
+   "pulse": 0.15,
+   "arp": 0,
+   "noise": 0.035,
+   "rain": 0,
+   "wind": 0,
+   "waves": 0,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.35,
+   "melody": "piano",
+   "sparkle": "none",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 7.5,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#0B1B3A",
+   "#2D6CDF",
+   "#8FD3FF"
+  ],
+  "name": "Deep Focus Coding Session"
+ },
+ {
+  "prompt": "something",
+  "recipe": {
+   "name": "Something",
+   "tagline": "Composed from your words",
+   "base": "relax",
+   "key": "D#",
+   "scale": "lydian",
+   "tempo": 60,
+   "chordSeconds": 16,
+   "brightness": 0.44,
+   "density": 0.32,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {},
+   "realm": "ember",
+   "palette": [
+    "#1A0F2E",
+    "#7B4FD8",
+    "#F2A7D8"
+   ]
+  },
+  "id": "ai-1tp448i",
+  "realm": "ember",
+  "base": "relax",
+  "rootMidi": 51,
+  "scale": [
+   0,
+   2,
+   4,
+   6,
+   7,
+   9,
+   11
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 60,
+   "min": 51,
+   "max": 69,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 16,
+  "brightness": {
+   "base": 0.44,
+   "min": 0.19,
+   "max": 0.69,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.32,
+   "min": 0.07,
+   "max": 0.5700000000000001,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.6,
+   "bass": 0.26,
+   "bells": 0.26,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.03,
+   "rain": 0,
+   "wind": 0.04,
+   "waves": 0.1,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.3,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 10,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#1A0F2E",
+   "#7B4FD8",
+   "#F2A7D8"
+  ],
+  "name": "Something"
+ },
+ {
+  "prompt": "",
+  "recipe": {
+   "name": "Your soundscape",
+   "tagline": "Composed from your words",
+   "base": "relax",
+   "key": "C#",
+   "scale": "lydian",
+   "tempo": 60,
+   "chordSeconds": 16,
+   "brightness": 0.44,
+   "density": 0.32,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "pad": "strings",
+   "layers": {},
+   "realm": "kelp",
+   "palette": [
+    "#1A0F2E",
+    "#7B4FD8",
+    "#F2A7D8"
+   ]
+  },
+  "id": "ai-g94tmy",
+  "realm": "kelp",
+  "base": "relax",
+  "rootMidi": 49,
+  "scale": [
+   0,
+   2,
+   4,
+   6,
+   7,
+   9,
+   11
+  ],
+  "progression": [
+   0,
+   5,
+   3,
+   4,
+   1
+  ],
+  "tempo": {
+   "base": 60,
+   "min": 51,
+   "max": 69,
+   "heartRateGain": 0.35
+  },
+  "chordSeconds": 16,
+  "brightness": {
+   "base": 0.44,
+   "min": 0.19,
+   "max": 0.69,
+   "daylight": 0.14
+  },
+  "density": {
+   "base": 0.32,
+   "min": 0.07,
+   "max": 0.5700000000000001,
+   "daylight": 0.08
+  },
+  "layers": {
+   "pad": 0.6,
+   "bass": 0.26,
+   "bells": 0.26,
+   "pulse": 0,
+   "arp": 0,
+   "noise": 0.03,
+   "rain": 0,
+   "wind": 0.04,
+   "waves": 0.1,
+   "fire": 0,
+   "vinyl": 0,
+   "birds": 0,
+   "stream": 0,
+   "thunder": 0,
+   "crickets": 0
+  },
+  "orchestra": {
+   "pad": "strings",
+   "padBlend": 0.3,
+   "melody": "piano",
+   "sparkle": "harp",
+   "arp": "harp",
+   "loops": 4,
+   "loopSeconds": 10,
+   "melodyOctave": 0
+  },
+  "palette": [
+   "#1A0F2E",
+   "#7B4FD8",
+   "#F2A7D8"
+  ],
+  "name": "Your soundscape"
+ }
+]

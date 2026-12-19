@@ -22,6 +22,8 @@ struct HomeView: View {
                     header
                     hero
                     PromptField { open() }
+                    if showMorning { MorningCard() }
+                    if showTonight { TonightCard { open() } }
                     EnergyCard(sunrise: session.sun?.sunrise ?? 6.5)
                     if !store.favorites.isEmpty {
                         KeyRow(title: "Favorites", keys: store.favorites) { open() }
@@ -112,6 +114,17 @@ struct HomeView: View {
             }
             .accessibilityLabel("Profile and settings")
         }
+    }
+
+    private var showMorning: Bool {
+        guard let last = store.lastSleep else { return false }
+        let h = SessionModel.hourNow()
+        return h >= 4 && h < 14 && Date().timeIntervalSince(last.end) < 18 * 3600
+    }
+
+    private var showTonight: Bool {
+        let h = SessionModel.hourNow()
+        return (h >= 19 || h < 3) && !session.playing
     }
 
     private var contextLine: some View {

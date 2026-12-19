@@ -1,0 +1,199 @@
+{
+  "" : {
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/LullCore-primary.dia",
+    "emit-module-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/LullCore-primary-emit-module.d",
+    "emit-module-diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/LullCore-primary-emit-module.dia",
+    "pch" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/LullCore-primary-Bridging-header.pch",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/LullCore-primary.swiftdeps"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/DerivedSources/resource_bundle_accessor.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/resource_bundle_accessor~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Composer.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Composer~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Context.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Context~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/DSP.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/DSP~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Engine.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Engine~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Extras.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Extras~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Garden.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Garden~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Gestures.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Gestures~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Modes.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Modes~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Music.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Music~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Ocean.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Ocean~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Recipe.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Recipe~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Rng.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Rng~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Sampler.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sampler~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Sessions.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Sessions~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/SmartPick.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/SmartPick~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Solar.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Solar~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Taste.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Taste~partial.swiftmodule"
+  },
+  "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/Sources/LullCore/Types.swift" : {
+    "const-values" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.swiftconstvalues",
+    "dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.d",
+    "diagnostics" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.dia",
+    "index-unit-output-path" : "/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.o",
+    "llvm-bc" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.bc",
+    "object" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.o",
+    "swift-dependencies" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types.swiftdeps",
+    "swiftmodule" : "/mnt/d/Coding/LULLSLEEPER/ios/LullCore/.build/out/Intermediates.noindex/LullCore.build/Debug-linux-x86_64/LullCore-t.build/Objects-normal/x86_64/Types~partial.swiftmodule"
+  }
+}

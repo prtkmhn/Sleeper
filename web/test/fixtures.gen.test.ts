@@ -12,6 +12,7 @@ import type { ContextInputs, WeatherCondition } from '../src/core/types';
 import { LullEngine } from '../src/dsp/engine';
 import { testBank } from '../src/dsp/testbank';
 import { SESSIONS, energyAt, parsePrompt, sessionShape } from '../src/core/sessions';
+import { applyTaste, describeTaste, learn, newTaste, nightReward, nightSeed, planNight } from '../src/core/taste';
 
 export const PROMPTS = [
   'calm rainy reading', 'deep work for 2 hours', 'power nap 25 min', 'help me sleep',
@@ -64,6 +65,24 @@ describe('fixtures', () => {
     });
     if (gen) writeFileSync(join(dir, 'recipes.json'), JSON.stringify(out, null, 1));
     expect(out.length).toBe(11);
+  });
+
+  it('taste fixture', () => {
+    const base = computeSoundParams(modeById('sleep'), { hour: 23, sunrise: 7, sunset: 17 });
+    const rng = new Rng(77);
+    const out = [];
+    for (const seed of [1, 424242, 0xdeadbeef]) {
+      let t = newTaste(seed);
+      for (let n = 0; n < 14; n++) {
+        t = planNight(t);
+        const night = { latencyMin: rng.int(60), asleepMin: 240 + rng.int(300), rating: rng.int(3) - 1, listenedMin: rng.int(90) };
+        const reward = nightReward(n % 3 === 0 ? { listenedMin: night.listenedMin } : night);
+        out.push({ seed, n, taste: t, engineSeed: nightSeed(t), params: applyTaste(base, t), night, reward, words: describeTaste(t) });
+        if (reward !== null) t = learn(t, reward);
+      }
+    }
+    if (gen) writeFileSync(join(dir, 'taste.json'), JSON.stringify({ base, cases: out }, null, 1));
+    expect(out.length).toBe(42);
   });
 
   it('rng fixture', () => {

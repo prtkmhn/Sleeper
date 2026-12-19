@@ -1,5 +1,6 @@
 // Tiny persisted store (localStorage) with a React hook.
 import { useSyncExternalStore } from 'react';
+import type { Taste } from '../core/taste';
 import type { LayerTrims, NoiseColor } from '../core/types';
 
 export interface Settings {
@@ -32,6 +33,10 @@ export interface Settings {
   texture: number;
   /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
   ocean: number;
+  /** What Lull has learned about you (null until the first sleep). */
+  taste: Taste | null;
+  /** The last sleep listen, until the morning card scores it. */
+  lastSleep: { at: number; minutes: number } | null;
 }
 
 export interface Session { mode: string; start: number; minutes: number; session?: string }
@@ -57,6 +62,8 @@ const DEFAULTS: Settings = {
   tilt: true,
   texture: 0.5,
   ocean: 0.7,
+  taste: null,
+  lastSleep: null,
 };
 
 function load<T>(key: string, def: T): T {

@@ -100,7 +100,7 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
     }
 
     private func build(sampleRate: Double) {
-        let engine = LullEngine(sampleRate: sampleRate, seed: UInt32.random(in: 1...UInt32.max))
+        let engine = LullEngine(sampleRate: sampleRate, seed: seed != 0 ? seed : UInt32.random(in: 1...UInt32.max))
         engine.setBank(bank)
         lull = engine
         if !bankRequested {
@@ -207,6 +207,19 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
                 self.onInterruption?(false)
             }
         }
+    }
+
+    /// The listener's seed for the engine: their own family of music, a new piece each night.
+    private(set) var seed: UInt32 = 0
+
+    /// Uses a new seed from the next start. Never interrupts playback.
+    func reseed(_ s: UInt32) {
+        guard s != seed else { return }
+        seed = s
+        guard !isRunning, let src = source else { return }
+        avEngine.detach(src)
+        source = nil
+        lull = nil
     }
 
     /// Lets the session model re-send mode and params after a rebuild.

@@ -16,6 +16,23 @@ import { cachedPlace, requestPlace, type Place } from '../inputs/location';
 import { startSteps } from '../inputs/steps';
 import { fetchWeather, type Weather } from '../inputs/weather';
 import { addRecent, logSession, settings } from './store';
+import { applyTaste, learn, newTaste, nightReward, nightSeed, planNight, type Taste } from '../core/taste';
+
+/** Soundscapes for falling asleep: these learn your taste. */
+export const SLEEPY = new Set(['sleep', 'hibernation', 'lullaby', 'winddown']);
+
+function myTaste(): Taste {
+  let t = settings.get().taste;
+  if (!t) { t = newTaste((Math.random() * 4294967296) >>> 0); settings.set({ taste: t }); }
+  return t;
+}
+
+/** The morning tap: -1 rough, 0 okay, 1 rested. Teaches tonight's music. */
+export function rateNight(rating: number): void {
+  const last = settings.get().lastSleep;
+  const r = nightReward({ rating, listenedMin: last?.minutes });
+  settings.set({ taste: r === null ? myTaste() : learn(myTaste(), r), lastSleep: null });
+}
 
 export type TimerKind = 'none' | 'fixed' | 'intervals';
 
@@ -108,6 +125,8 @@ function shapeParams(base: SoundParams, modeId: string): { params: SoundParams; 
     p = { ...p, layers };
   }
   p = applyLayerAdds(p, state.layerAdds);
+  const taste = settings.get().taste;
+  if (taste && SLEEPY.has(mode.id)) p = applyTaste(p, taste);
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || !state.playing || sp.intervals) return { params: p, phase: null, progress: 0 };
   const sh = sessionShape(sp, (Date.now() - state.sessionStartedAt) / 1000, state.sessionMinutes * 60);
@@ -187,7 +206,10 @@ export async function toggleHeart(): Promise<void> {
 }
 
 function finishRun(): void {
-  if (state.playing && state.startedAt) logSession(state.modeId, state.startedAt, (Date.now() - state.startedAt) / 60000, state.sessionId ?? undefined);
+  if (!state.playing || !state.startedAt) return;
+  const minutes = (Date.now() - state.startedAt) / 60000;
+  logSession(state.modeId, state.startedAt, minutes, state.sessionId ?? undefined);
+  if (SLEEPY.has(state.modeId) && minutes >= 5) settings.set({ lastSleep: { at: Date.now(), minutes } });
 }
 
 /** Starts a timed session: its mode, its length and its arc. */
@@ -224,6 +246,8 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   }
   if (!keepSession && modeId !== state.modeId) addRecent(`m:${modeId}`);
   window.clearTimeout(fadeTimer);
+  if (SLEEPY.has(modeId)) settings.set({ taste: planNight(myTaste()) });
+  player.seed = nightSeed(myTaste());
   await player.start();
   player.setVolume(settings.get().volume);
   const changed = modeId !== state.modeId || !state.playing;

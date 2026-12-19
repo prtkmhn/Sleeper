@@ -12,6 +12,8 @@ type Listener = (t: EngineTelemetry, silent: boolean) => void;
 interface AudioSessionLike { type: string }
 
 export class LullPlayer {
+  /** The listener's own seed for the engine; set before the first start. */
+  seed = 0;
   private ctx?: AudioContext;
   private node?: AudioWorkletNode | ScriptProcessorNode;
   private fallback?: LullEngine;
@@ -48,14 +50,14 @@ export class LullPlayer {
     try {
       if (!ctx.audioWorklet) throw new Error('no worklet');
       await ctx.audioWorklet.addModule(workletUrl);
-      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 0, outputChannelCount: [2] });
+      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { seed: this.seed } });
       node.port.onmessage = (ev: MessageEvent<FromEngine>) => this.emit(ev.data.t, ev.data.silent);
       node.connect(ctx.destination);
       this.node = node;
       this.usingWorklet = true;
     } catch {
       // Fallback for old browsers: run the engine on the main thread.
-      const engine = new LullEngine(ctx.sampleRate, (Math.random() * 1e9) >>> 0);
+      const engine = new LullEngine(ctx.sampleRate, this.seed || ((Math.random() * 1e9) >>> 0));
       const sp = ctx.createScriptProcessor(2048, 0, 2);
       let frames = 0;
       sp.onaudioprocess = (ev) => {

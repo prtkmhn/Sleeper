@@ -29,6 +29,12 @@ final class Store: ObservableObject {
     @Published var breathGuide: Bool { didSet { d.set(breathGuide, forKey: "breathGuide") } }
     @Published var headTracking: Bool { didSet { d.set(headTracking, forKey: "headTracking") } }
     @Published var listenNight: Bool { didSet { d.set(listenNight, forKey: "listenNight") } }
+    /// What Lull has learned about you (nil until the first sleep).
+    @Published var taste: Taste? { didSet { d.set(try? JSONEncoder().encode(taste), forKey: "taste") } }
+    /// The last sleep listen, until the morning card scores it.
+    @Published var lastSleep: LastSleep? { didSet { d.set(try? JSONEncoder().encode(lastSleep), forKey: "lastSleep") } }
+    /// Tonight's soundscape, composed for you (a registered composed mode id).
+    @Published var tonightId: String? { didSet { d.set(tonightId, forKey: "tonightId") } }
     @Published var saveMindful: Bool { didSet { d.set(saveMindful, forKey: "saveMindful") } }
     @Published var focusWork: Int { didSet { d.set(focusWork, forKey: "focusWork") } }
     @Published var focusBreak: Int { didSet { d.set(focusBreak, forKey: "focusBreak") } }
@@ -71,6 +77,9 @@ final class Store: ObservableObject {
         breathGuide = d.bool(forKey: "breathGuide")
         headTracking = d.bool(forKey: "headTracking")
         listenNight = d.bool(forKey: "listenNight")
+        taste = d.data(forKey: "taste").flatMap { try? JSONDecoder().decode(Taste.self, from: $0) }
+        lastSleep = d.data(forKey: "lastSleep").flatMap { try? JSONDecoder().decode(LastSleep.self, from: $0) }
+        tonightId = d.string(forKey: "tonightId")
         saveMindful = d.bool(forKey: "saveMindful")
         focusWork = d.integer(forKey: "focusWork")
         focusBreak = d.integer(forKey: "focusBreak")
@@ -183,4 +192,10 @@ final class Store: ObservableObject {
         for s in sessions { by[s.modeId, default: 0] += s.minutes }
         return by.max { $0.value < $1.value }?.key
     }
+}
+
+struct LastSleep: Codable, Equatable {
+    var start: Date
+    var end: Date
+    var minutes: Double { end.timeIntervalSince(start) / 60 }
 }

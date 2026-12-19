@@ -400,3 +400,46 @@ final class RecipeTests: XCTestCase {
         XCTAssertEqual(Garden.band(of: c.mode.id), Garden.band(of: c.base))
     }
 }
+
+final class TasteTests: XCTestCase {
+    struct Case: Decodable {
+        let seed: UInt32; let n: Int; let taste: Taste; let engineSeed: UInt32; let params: SoundParams
+        let night: NightResult; let reward: Double?; let words: [String]
+    }
+    struct File: Decodable { let base: SoundParams; let cases: [Case] }
+
+    /// Replays the web's fourteen nights for three listeners: same experiments, same learning, same sound.
+    func testMatchesWebFixture() throws {
+        let f = try fixture("taste", as: File.self)
+        XCTAssertEqual(f.cases.count, 42)
+        var t = Taste(seed: 1)
+        for c in f.cases {
+            if c.n == 0 { t = Taste(seed: c.seed) }
+            t = t.planned()
+            let tag = "seed \(c.seed) night \(c.n)"
+            XCTAssertEqual(t.nights, c.taste.nights, tag)
+            XCTAssertEqual(t.nightSeed, c.engineSeed, tag)
+            for i in 0..<5 {
+                XCTAssertEqual(t.lean[i], c.taste.lean[i], accuracy: 1e-9, tag)
+                XCTAssertEqual(t.trial?[i] ?? 9, c.taste.trial?[i] ?? 9, accuracy: 1e-9, tag)
+            }
+            XCTAssertEqual(t.baseline, c.taste.baseline, accuracy: 1e-9, tag)
+            let p = t.apply(f.base)
+            XCTAssertEqual(p.tempo, c.params.tempo, accuracy: 1e-9, tag)
+            XCTAssertEqual(p.brightness, c.params.brightness, accuracy: 1e-9, tag)
+            XCTAssertEqual(p.warmth, c.params.warmth, accuracy: 1e-9, tag)
+            XCTAssertEqual(p.density, c.params.density, accuracy: 1e-9, tag)
+            for k in LayerName.allCases { XCTAssertEqual(p.layers[k], c.params.layers[k], accuracy: 1e-9, "\(tag) \(k)") }
+            XCTAssertEqual(t.words, c.words, tag)
+            let night = c.n % 3 == 0 ? NightResult(listenedMin: c.night.listenedMin) : c.night
+            let r = Taste.reward(night)
+            XCTAssertEqual(r ?? -1, c.reward ?? -1, accuracy: 1e-9, tag)
+            if let r { t = t.learned(r) }
+        }
+    }
+
+    func testNewListenerHearsTheDesign() {
+        let p = Context.soundParams(Modes.byId("sleep"), ContextInputs(hour: 23))
+        XCTAssertEqual(Taste(seed: 5).apply(p), p)
+    }
+}

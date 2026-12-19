@@ -9,11 +9,12 @@ declare class AudioWorkletProcessor {
 }
 
 class LullProcessor extends AudioWorkletProcessor {
-  private engine = new LullEngine(sampleRate, (Math.random() * 1e9) >>> 0);
+  private engine: LullEngine;
   private sinceTelemetry = 0;
 
-  constructor() {
+  constructor(options?: { processorOptions?: { seed?: number } }) {
     super();
+    this.engine = new LullEngine(sampleRate, options?.processorOptions?.seed || ((Math.random() * 1e9) >>> 0));
     this.port.onmessage = (ev: MessageEvent<ToEngine>) => applyMessage(this.engine, ev.data);
   }
 
