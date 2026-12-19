@@ -52,6 +52,11 @@ jobs:
         run: |
           app=dd/Build/Products/Release-iphoneos/Lull.app
           test -s "$app/GardenWeb/build/garden.js"
+          # Ad-hoc sign so the app carries its entitlements (HealthKit); xtool re-signs with the real team
+          # and asks Apple for the matching capabilities.
+          for x in "$app"/PlugIns/*.appex; do [ -e "$x" ] && codesign --force --sign - "$x"; done
+          codesign --force --sign - --entitlements Lull/Lull.entitlements "$app"
+          codesign -d --entitlements - "$app" | head -20
           mkdir -p out/Payload
           cp -R "$app" out/Payload/
           (cd out && zip -qry Lull.ipa Payload)

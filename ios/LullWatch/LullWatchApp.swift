@@ -30,6 +30,12 @@ final class WatchPlayer: ObservableObject {
     @Published private(set) var playing = false
     @Published private(set) var endsAt: Date?
     @Published var error: String?
+    @Published private(set) var heartRate: Double?
+    @Published private(set) var breathing = false
+    @Published private(set) var inhaling = false
+
+    private let heart = WorkoutHeart()
+    private let pacer = BreathPacer()
 
     private let av = AVAudioEngine()
     private var engine: LullEngine?
@@ -52,7 +58,8 @@ final class WatchPlayer: ObservableObject {
             if let out = s.outroMode, sh.phase == .outro || sh.phase == .done { m = Modes.byId(out) }
         }
         let hour = Double(Calendar.current.component(.hour, from: Date())) + Double(Calendar.current.component(.minute, from: Date())) / 60
-        var p = Context.soundParams(m, ContextInputs(hour: hour))
+        let mins = playing ? Date().timeIntervalSince(began) / 60 : nil
+        var p = Context.soundParams(m, ContextInputs(hour: hour, heartRate: heartRate, restingHeartRate: heart.resting, sessionMinutes: mins))
         if let sh = shape { p = Sessions.apply(p, sh) }
         return p
     }
@@ -88,6 +95,7 @@ final class WatchPlayer: ObservableObject {
         total = 0
         endsAt = nil
         mode = m
+        began = Date()
         start()
     }
 
@@ -129,6 +137,9 @@ final class WatchPlayer: ObservableObject {
         engineMode = m.id
         withEngine { $0.setMode(m, p); $0.setVolume(0.8); $0.play() }
         playing = true
+        if !heart.running {
+            Task { await heart.start { [weak self] v in self?.heartRate = v } }
+        }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -156,6 +167,9 @@ final class WatchPlayer: ObservableObject {
         if spec?.endChime ?? true { withEngine { $0.chime() } }
         withEngine { $0.pause() }
         playing = false
+        heart.stop()
+        heartRate = nil
+        setBreathing(false)
         timer?.invalidate()
         timer = nil
         endsAt = nil
@@ -170,6 +184,17 @@ final class WatchPlayer: ObservableObject {
     }
 
     var title: String { spec?.name ?? mode.name }
+
+    /// Haptic breathing: a tap up to breathe in, a tap down to breathe out.
+    func setBreathing(_ on: Bool) {
+        breathing = on
+        if on {
+            pacer.onPhase = { [weak self] i in self?.inhaling = i }
+            pacer.start { [weak self] in self?.heartRate }
+        } else {
+            pacer.stop()
+        }
+    }
 }
 
 struct WatchHome: View {
@@ -186,6 +211,14 @@ struct WatchHome: View {
                                 Text(end, style: .timer).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                             }
                         }
+                        if let hr = player.heartRate {
+                            Label("\(Int(hr)) bpm", systemImage: "heart.fill").font(.caption).foregroundStyle(.pink)
+                        }
+                        Toggle(isOn: Binding(get: { player.breathing }, set: { player.setBreathing($0) })) {
+                            Text(player.breathing ? (player.inhaling ? "Breathe in" : "Breathe out") : "Breathing taps")
+                                .animation(.easeInOut, value: player.inhaling)
+                        }
+                        .accessibilityHint("Taps your wrist to pace slow breathing")
                         Button(role: .destructive) { player.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                     }
                 }

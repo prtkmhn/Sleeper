@@ -78,6 +78,7 @@ targets:
         PRODUCT_NAME: LullWatch
         TARGETED_DEVICE_FAMILY: "4"
         INFOPLIST_FILE: LullWatch/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LullWatch/LullWatch.entitlements
         GENERATE_INFOPLIST_FILE: NO
 schemes:
   Lull:

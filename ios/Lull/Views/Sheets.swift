@@ -32,6 +32,8 @@ struct TimerSheet: View {
                     ForEach(presets, id: \.self) { m in
                         Chip(text: Format.length(m), on: session.timer == .minutes(m)) { session.setTimer(.minutes(m)); dismiss() }
                     }
+                    Chip(text: "Until I'm asleep", on: session.timer == .untilAsleep) { session.setTimer(.untilAsleep); dismiss() }
+                        .accessibilityHint("Fades out once your heart settles or the phone has been locked a while")
                     Chip(text: "Off", on: session.timer == .none) { session.setTimer(.none); dismiss() }
                 }
                 HStack {

@@ -14,5 +14,8 @@
 	<key>WKApplication</key><true/>
 	<key>WKWatchOnly</key><true/>
 	<key>UIBackgroundModes</key><array><string>audio</string></array>
+	<key>WKBackgroundModes</key><array><string>workout-processing</string></array>
+	<key>NSHealthShareUsageDescription</key><string>Lull reads your heart rate to slow the music with you and pace your breathing.</string>
+	<key>NSHealthUpdateUsageDescription</key><string>Lull saves your sessions as Mind &amp; Body workouts so the watch can keep measuring your heart.</string>
 </dict>
 </plist>

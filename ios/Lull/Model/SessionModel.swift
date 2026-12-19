@@ -11,6 +11,8 @@ enum TimerChoice: Equatable {
     case none
     case minutes(Int)
     case intervals(work: Int, rest: Int)
+    /// Plays until you fall asleep (heart settles near resting, or the phone sits locked), at most 90 minutes.
+    case untilAsleep
 }
 
 @MainActor
@@ -45,6 +47,8 @@ final class SessionModel: ObservableObject {
     private var world: WorldMusic?
     private var worldRealm = ""
     private var alarmFiredDay = -1
+    private var calmSince: Date?
+    private var hiddenSince: Date?
 
     let store = Store.shared
     private let audio = AudioPlayer.shared
@@ -189,7 +193,7 @@ final class SessionModel: ObservableObject {
         audio.apply { $0.play() }
         playing = true
         startTelemetry()
-        if store.useHeart { heart.start { [weak self] v in self?.heartRate = v; self?.recompute() } }
+        if store.useHeart { heart.start { [weak self] v in self?.onHeart(v) } }
         if mode.pulseFollows == .cadence && store.useSteps { startSteps() }
         refreshSunAndWeatherIfStale()
         updateNowPlaying()
@@ -422,15 +426,38 @@ final class SessionModel: ObservableObject {
         case .none: endsAt = nil
         case .minutes(let m): endsAt = Date().addingTimeInterval(Double(m) * 60)
         case .intervals(let w, _): endsAt = Date().addingTimeInterval(Double(w) * 60)
+        case .untilAsleep: endsAt = Date().addingTimeInterval(90 * 60); calmSince = nil
         }
         if !playing { play() } else { updateActivity() }
     }
 
+    private func onHeart(_ v: Double) {
+        heartRate = v
+        let rest = store.restingHeartRate ?? 62
+        if v <= rest + 3 { calmSince = calmSince ?? Date() } else { calmSince = nil }
+        recompute()
+    }
+
+    /// True once you've likely fallen asleep: heart near resting for 8 minutes, or (no heart data)
+    /// the phone locked for 25 minutes. Never in the first 10 minutes.
+    var fellAsleep: Bool {
+        guard let s = sessionStart, Date().timeIntervalSince(s) > 600 else { return false }
+        if let c = calmSince, Date().timeIntervalSince(c) >= 480 { return true }
+        if heartRate == nil, let h = hiddenSince, Date().timeIntervalSince(h) >= 1500 { return true }
+        return false
+    }
+
     private func checkTimer() {
+        if playing, timer == .untilAsleep, fadeTask == nil, fellAsleep {
+            UserDefaults.standard.set(Date(), forKey: "lull.fellAsleepAt")
+            fadeOutAndStop(seconds: 120, chime: false)
+            return
+        }
         guard playing, let end = endsAt, Date() >= end else { return }
         switch timer {
         case .none: endsAt = nil
         case .minutes: fadeOutAndStop(chime: sessionSpec?.endChime ?? true)
+        case .untilAsleep: fadeOutAndStop(seconds: 120, chime: false)
         case .intervals(let w, let r):
             audio.apply { $0.chime() }
             if onBreak {
@@ -486,7 +513,7 @@ final class SessionModel: ObservableObject {
             }
             store.useHeart = true
             if let rest = await heart.restingHeartRate() { store.restingHeartRate = rest.rounded() }
-            if playing { heart.start { [weak self] v in self?.heartRate = v; self?.recompute() } }
+            if playing { heart.start { [weak self] v in self?.onHeart(v) } }
         } else {
             store.useHeart = false
             heart.stop()
@@ -546,6 +573,7 @@ final class SessionModel: ObservableObject {
 
     func setVisible(_ v: Bool) {
         visible = v
+        hiddenSince = v ? nil : (hiddenSince ?? Date())
         if v { if playing { startTelemetry() } } else { stopTelemetry() }
     }
 
