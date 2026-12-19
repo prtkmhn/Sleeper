@@ -76,7 +76,7 @@ public enum Garden {
     public static func realm(of id: String) -> String { mode(id).realm ?? "lagoon" }
     public static func realmName(_ realm: String) -> String { file.realms?[realm]?.name ?? realm.capitalized }
 
-    /// The name card shown when you arrive somewhere, e.g. "Kelp Cathedral · Steady".
+    /// The name card shown when you arrive somewhere, e.g. "Kelp Forest · Steady".
     public static func zoneName(_ id: String) -> String { "\(realmName(realm(of: id))) · \(band(of: id).feel)" }
 
     /// Soundscapes in a band, in the app's usual order.

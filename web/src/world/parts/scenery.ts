@@ -6,13 +6,13 @@ import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math';
 
 export interface RealmLook {
-  islands: number; islandStyle: 'coral' | 'rock' | 'vent' | 'crystal' | 'dawn' | 'frond' | 'reef';
+  islands: number; islandStyle: 'coral' | 'rock' | 'vent' | 'crystal' | 'dawn' | 'frond' | 'reef' | 'ice';
   kelp: number; coral: number; anemone: number; accent: string; mid: string;
   /** Ancient life (the journey's eras): Ediacaran fronds, sea lilies on their stalks. 0..1. */
   fronds?: number; crinoids?: number;
 }
 
-const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6, mat: 7 } as const;
+const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6, mat: 7, ice: 8 } as const;
 
 /** A growing pile of triangles with a colour and a material on every vertex. */
 class Geo {
@@ -63,7 +63,7 @@ interface Spot { p: V3; n: V3 }
 
 const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
   coral: ['#b89c86', '#e8cfa5'], rock: ['#3e4a43', '#6f7f57'], vent: ['#201a1a', '#3d2a22'], crystal: ['#252b3f', '#3c4566'],
-  dawn: ['#14191b', '#2c3634'], frond: ['#7d6e5f', '#bfae93'], reef: ['#4f5d5c', '#93a08f'],
+  dawn: ['#14191b', '#2c3634'], frond: ['#7d6e5f', '#bfae93'], reef: ['#4f5d5c', '#93a08f'], ice: ['#6f97b8', '#d6ecf8'],
 };
 
 /** A floating island: a lumpy rock with a flattened top, its underside drawn down into hanging spires. */
@@ -79,7 +79,7 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
     if (y > 0.25) y = 0.25 + (y - 0.25) * 0.35;                       // plateau on top
     let xz = 1;
     if (y < 0) {
-      const spike = Math.pow(fbm3(u[0] * 4 + seed, 0, u[2] * 4, 3), 2.2) * 3.2;
+      const spike = Math.pow(fbm3(u[0] * 4 + seed, 0, u[2] * 4, 3), 2.2) * (style === 'ice' ? 5.2 : 3.2);
       y *= 1.25 + spike;                                               // hanging spires below
       xz = 1 + y * 0.18;
     }
@@ -91,7 +91,8 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
     if (style === 'rock' && top > 0.55) c = mix3(c, hex('#4f7a3a'), 0.55);
     if (style === 'frond' && top > 0.5) c = mix3(c, hex('#8f8a62'), 0.5);  // the old microbial mat, like elephant skin
     if (style === 'reef' && top > 0.6) c = mix3(c, hex('#c9c2a4'), 0.4);
-    let m: number = MAT.rock;
+    if (style === 'ice' && top > 0.45) c = mix3(c, hex('#f4fbff'), 0.75);   // snow on the ice
+    let m: number = style === 'ice' ? MAT.ice : MAT.rock;
     if ((style === 'vent' || style === 'dawn') && fbm3(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9, 3) > (style === 'dawn' ? 0.66 : 0.62)) m = MAT.vent;
     if (style === 'dawn' && top > 0.6 && m !== MAT.vent) { m = MAT.mat; c = mix3(c, hex('#6fa89a'), 0.55); }
     g.v(p, u, c, m);
@@ -248,7 +249,7 @@ function cup(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
 }
 
 const BED: Partial<Record<RealmLook['islandStyle'], [string, string]>> = {
-  dawn: ['#2b3a37', '#0d1112'], frond: ['#a89a73', '#5d5640'], reef: ['#b7b39a', '#5f6a5c'],
+  dawn: ['#2b3a37', '#0d1112'], frond: ['#a89a73', '#5d5640'], reef: ['#b7b39a', '#5f6a5c'], ice: ['#eaf5fd', '#8aa9c2'],
 };
 
 function seabed(g: Geo, y: number, seed: number, style: RealmLook['islandStyle']): void {
@@ -321,6 +322,14 @@ void main() {
     // living mat: thin layers laid down over ages, glowing faintly as it breathes
     alb *= 0.72 + 0.32 * sin(vWp.y * 26.0 + detail * 5.0);
     emit = alb * uAccent * (0.25 + 0.35 * sin(uTime * 0.5 + vWp.x * 0.6 + vWp.z * 0.4)) * (1.2 - uLight) * (0.6 + 0.6 * uGlow);
+  } else if (vMat == 8) {
+    // ice: frosted on top, glassy blue inside, a cold rim of light, and glints that catch as you move
+    float f = 1.0 - abs(dot(n, normalize(uCam - vWp)));
+    alb *= 0.82 + 0.3 * detail;
+    vec3 inner = mix(vec3(0.35, 0.78, 1.0), uAccent, 0.3);
+    emit = inner * (0.1 + 0.55 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
+    float glint = step(0.993, hash1(floor(vWp * 18.0))) * (0.5 + 0.5 * sin(uTime * 2.0 + hash1(floor(vWp * 18.0) + 3.0) * 30.0));
+    emit += vec3(1.0) * glint * 1.6;
   }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
@@ -507,7 +516,8 @@ export class Scenery {
         if (look.crinoids && roll > 0.82) { crinoid(s.p, r.range(1.2, 3.2) * (R / 5)); continue; }
         if (roll < look.coral * 0.55) {
           const c = r.pick(coralCols), kind = r.next(), sz = r.range(0.6, 1.5) * (R / 5);
-          if (look.islandStyle === 'crystal' || (look.islandStyle === 'vent' && kind < 0.5)) crystal(g, r, s.p, sz * (look.islandStyle === 'vent' ? 0.7 : 1), look.islandStyle === 'vent' ? hex('#ff7a3a') : acc);
+          if (look.islandStyle === 'ice') crystal(g, r, s.p, sz * 1.3, mix3(hex('#d9f6ff'), acc, 0.25));
+          else if (look.islandStyle === 'crystal' || (look.islandStyle === 'vent' && kind < 0.5)) crystal(g, r, s.p, sz * (look.islandStyle === 'vent' ? 0.7 : 1), look.islandStyle === 'vent' ? hex('#ff7a3a') : acc);
           else if (kind < 0.45) branchCoral(g, r, s.p, sz * 1.4, c);
           else if (kind < 0.75) brainCoral(g, r, s.p, sz * 0.45, c);
           else fanCoral(g, r, s.p, sz * 1.1, c);
@@ -578,7 +588,7 @@ export class Scenery {
     ], new Uint32Array(g.idx));
     this.plantCount = plants[0].length / 4;
     if (this.plantCount) this.plants = this.instanced(plants);
-    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' ? ['#1d2d4a', '#6fc0d8']
+    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
       : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
     this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
   }

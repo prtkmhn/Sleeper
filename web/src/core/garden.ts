@@ -29,7 +29,7 @@ export const realmOf = (id: string): Realm => gardenMode(id).realm;
 export const REALM_NAMES: Record<Realm, string> = Object.fromEntries(
   Object.entries(data.realms).map(([k, v]) => [k, (v as { name: string }).name])) as Record<Realm, string>;
 
-/** The name card shown when you arrive somewhere, e.g. "Kelp Cathedral · Steady". */
+/** The name card shown when you arrive somewhere, e.g. "Kelp Forest · Steady". */
 export const zoneName = (id: string): string => `${REALM_NAMES[realmOf(id)]} · ${BAND_FEEL[bandOf(id)]}`;
 
 /** Soundscapes in a band, in the app's usual order. */
