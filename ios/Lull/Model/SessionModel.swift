@@ -61,6 +61,7 @@ final class SessionModel: ObservableObject {
     private var lastWeatherFetch: Date?
 
     private init() {
+        SoundComposer.restore()
         let m = Modes.byId(Store.shared.lastMode)
         mode = m
         params = Context.soundParams(m, ContextInputs(hour: SessionModel.hourNow()))
@@ -284,12 +285,16 @@ final class SessionModel: ObservableObject {
             startSession(sid, minutes: r.minutes, label: r.label, adds: r.layers)
             return
         }
-        select(Modes.byId(r.modeId))
-        label = r.label
-        layerAdds = r.layers
-        if let m = r.minutes { setTimer(.minutes(m)) }
-        recompute()
-        updateNowPlaying()
+        // Anything that isn't one of the guided sessions becomes a soundscape of its own, composed from the words.
+        Task { @MainActor in
+            let (c, _) = await SoundComposer.compose(text)
+            select(c.mode)
+            label = c.mode.name
+            layerAdds = [:]
+            if let m = r.minutes { setTimer(.minutes(m)) }
+            recompute()
+            updateNowPlaying()
+        }
     }
 
     /// Leaves the session but keeps the music playing.

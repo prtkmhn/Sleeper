@@ -344,3 +344,59 @@ final class ExtrasTests: XCTestCase {
         }
     }
 }
+
+final class RecipeTests: XCTestCase {
+    struct Case: Decodable {
+        let prompt: String; let recipe: Recipe; let id: String; let realm: String; let base: String; let rootMidi: Int
+        let scale: [Int]; let progression: [Int]; let tempo: TempoSpec; let chordSeconds: Double; let brightness: ParamRange
+        let density: ParamRange; let layers: Layers; let orchestra: Orchestra; let palette: [String]; let name: String
+    }
+
+    /// The same words compose the same soundscape on iPhone and on the web.
+    func testMatchesWebFixture() throws {
+        let cases = try fixture("recipes", as: [Case].self)
+        XCTAssertEqual(cases.count, 11)
+        for c in cases {
+            let r = Recipes.sketch(c.prompt)
+            XCTAssertEqual(r, c.recipe, "recipe for '\(c.prompt)'")
+            let m = Recipes.toMode(c.recipe)
+            XCTAssertEqual(m.mode.id, c.id, c.prompt)
+            XCTAssertEqual(m.realm, c.realm, c.prompt)
+            XCTAssertEqual(m.base, c.base, c.prompt)
+            XCTAssertEqual(m.mode.name, c.name, c.prompt)
+            XCTAssertEqual(m.mode.rootMidi, c.rootMidi, c.prompt)
+            XCTAssertEqual(m.mode.scale, c.scale, c.prompt)
+            XCTAssertEqual(m.mode.progression, c.progression, c.prompt)
+            XCTAssertEqual(m.mode.tempo, c.tempo, c.prompt)
+            XCTAssertEqual(m.mode.chordSeconds, c.chordSeconds, c.prompt)
+            XCTAssertEqual(m.mode.brightness, c.brightness, c.prompt)
+            XCTAssertEqual(m.mode.density, c.density, c.prompt)
+            XCTAssertEqual(m.mode.layers, c.layers, c.prompt)
+            XCTAssertEqual(m.mode.orchestra, c.orchestra, c.prompt)
+            XCTAssertEqual(m.mode.palette, c.palette, c.prompt)
+        }
+    }
+
+    func testNonsenseStillPlaysSafely() {
+        let bad = Recipe(name: String(repeating: "x", count: 200), tagline: "", base: "binaural", key: "H", scale: "banana", tempo: 9999,
+                         chordSeconds: -3, brightness: .nan, density: 7, melody: "kazoo", sparkle: "none", arp: "x", pad: "y",
+                         layers: ["rain": 5, "pulse": 1, "thunder": -2], realm: "moon", palette: ["red", "#000000", "#ffffff"])
+        let c = Recipes.toMode(bad)
+        XCTAssertLessThanOrEqual(c.mode.name.count, 28)
+        XCTAssertEqual(c.mode.tempo.base, 140)
+        XCTAssertEqual(c.mode.chordSeconds, 5)
+        XCTAssertEqual(c.mode.layers.rain, 0.6)
+        XCTAssertEqual(c.mode.layers.pulse, 0.35)
+        XCTAssertEqual(c.mode.layers.thunder, 0)
+        XCTAssertEqual(c.realm, "lagoon")
+        XCTAssertNil(c.mode.tone)
+    }
+
+    func testRegisteredModeLivesInItsRealm() {
+        let c = Recipes.toMode(Recipes.sketch("floating through a nebula"))
+        Modes.register(c)
+        XCTAssertEqual(Modes.byId(c.mode.id), c.mode)
+        XCTAssertEqual(Garden.realm(of: c.mode.id), "abyss")
+        XCTAssertEqual(Garden.band(of: c.mode.id), Garden.band(of: c.base))
+    }
+}

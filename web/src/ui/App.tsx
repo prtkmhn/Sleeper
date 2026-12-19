@@ -21,7 +21,7 @@ const GROUPS: { id: string; title: string }[] = [
 const SESSION_GROUPS: { id: string; title: string }[] = [
   { id: 'focus', title: 'Focus sessions' }, { id: 'rest', title: 'Rest and wake' }, { id: 'calm', title: 'Calm and care' },
 ];
-const PROMPT_IDEAS = ['Calm rainy reading', 'Deep work for 2 hours', 'Power nap 20 min', 'Birds and a stream', 'Stormy night by the fire'];
+const PROMPT_IDEAS = ['Rain on a tin roof in Kyoto, 2am', 'Floating through a nebula', 'Cozy cabin, snow outside', 'Sunny café, a record playing', 'Deep work for 2 hours', 'Power nap 20 min'];
 
 export function useNow(ms: number): number {
   const [n, setN] = useState(Date.now());
@@ -60,7 +60,7 @@ function DescribeSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="Describe a mood" onClose={onClose}>
       <form className="prompt" onSubmit={(e) => { e.preventDefault(); go(prompt); }}>
         <Spark />
-        <input autoFocus value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe what you need" aria-label="Describe what you need" />
+        <input autoFocus value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A place, a feeling, a moment" aria-label="Describe a place, a feeling or a moment" />
         <button type="submit" disabled={!prompt.trim()}>Go</button>
       </form>
       <div className="chips">

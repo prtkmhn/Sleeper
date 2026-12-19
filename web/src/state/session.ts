@@ -1,5 +1,6 @@
 // The live session: which mode plays, the timer, and the context the sound adapts to.
 import { useSyncExternalStore } from 'react';
+import { composeFromWords } from './compose';
 import { computeSoundParams } from '../core/context';
 import { eraAt } from '../core/garden';
 import { modeById } from '../core/modes';
@@ -208,10 +209,12 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
 export async function startPrompt(text: string): Promise<void> {
   const r = parsePrompt(text);
   if (r.sessionId) return startSession(r.sessionId, r.minutes ?? undefined, { layers: r.layers, label: r.label });
+  // Anything that isn't one of the guided sessions becomes a soundscape of its own, composed from the words.
+  const c = await composeFromWords(text);
   if (state.playing) finishRun();
-  set({ sessionId: null, layerAdds: r.layers, label: r.label, playing: false });
+  set({ sessionId: null, layerAdds: {}, label: c.mode.name, playing: false });
   if (r.minutes) set({ timerKind: 'fixed', timerMinutes: r.minutes });
-  await play(r.modeId, true);
+  await play(c.mode.id, true);
 }
 
 export async function play(modeId = state.modeId, keepSession = false): Promise<void> {

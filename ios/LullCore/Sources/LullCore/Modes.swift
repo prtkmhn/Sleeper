@@ -14,5 +14,20 @@ public enum Modes {
         return file.modes
     }()
 
-    public static func byId(_ id: String) -> ModeSpec { all.first { $0.id == id } ?? all[0] }
+    public static func byId(_ id: String) -> ModeSpec { composed(id)?.mode ?? builtIn(id) }
+    /// Only the modes that ship with the app (composed ones grow from these).
+    public static func builtIn(_ id: String) -> ModeSpec { all.first { $0.id == id } ?? all[0] }
+
+    /// Soundscapes composed from words (see Recipe.swift), added at run time.
+    public static func register(_ c: ComposedMode) { registry.set(c) }
+    public static func composed(_ id: String) -> ComposedMode? { registry.get(id) }
+    private static let registry = ComposedRegistry()
+}
+
+/// Thread-safe store of composed modes: the audio thread and the UI both look modes up.
+private final class ComposedRegistry: @unchecked Sendable {
+    private var map: [String: ComposedMode] = [:]
+    private let lock = NSLock()
+    func set(_ c: ComposedMode) { lock.lock(); map[c.mode.id] = c; lock.unlock() }
+    func get(_ id: String) -> ComposedMode? { lock.lock(); defer { lock.unlock() }; return map[id] }
 }

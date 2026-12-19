@@ -1,5 +1,6 @@
 // Generates shared/fixtures/*.json, the contract the Swift port is tested against.
 // Run with: GEN_FIXTURES=1 npx vitest run test/fixtures.gen.test.ts
+import { recipeToMode, sketchRecipe } from '../src/core/recipe';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,6 +49,21 @@ describe('fixtures', () => {
     const out = contextCases().map((c) => ({ ...c, expected: computeSoundParams(modeById(c.mode), c.input) }));
     expect(out.length).toBeGreaterThan(100);
     if (gen) writeFileSync(join(dir, 'context-cases.json'), JSON.stringify(out, null, 1));
+  });
+
+  it('composed soundscapes fixture', () => {
+    const prompts = ['rain on a tin roof in kyoto at 2am, a little lonely', 'floating through a nebula', 'cozy cabin, snow outside, fire crackling',
+      'sunny cafe with a record playing', 'desert temple at dusk', 'running in the forest at sunrise', 'whimsical fairy garden',
+      'stormy night at sea', 'deep focus coding session', 'something', ''];
+    const out = prompts.map((p) => {
+      const recipe = sketchRecipe(p);
+      const c = recipeToMode(recipe);
+      return { prompt: p, recipe, id: c.mode.id, realm: c.realm, base: c.base, rootMidi: c.mode.rootMidi, scale: c.mode.scale,
+        progression: c.mode.progression, tempo: c.mode.tempo, chordSeconds: c.mode.chordSeconds, brightness: c.mode.brightness,
+        density: c.mode.density, layers: c.mode.layers, orchestra: c.mode.orchestra, palette: c.mode.palette, name: c.mode.name };
+    });
+    if (gen) writeFileSync(join(dir, 'recipes.json'), JSON.stringify(out, null, 1));
+    expect(out.length).toBe(11);
   });
 
   it('rng fixture', () => {

@@ -2,7 +2,7 @@
 // and the scene the 3D engine draws for it. Pure functions, mirrored in Swift (LullCore/Garden.swift).
 import type { WorldMusic } from '../dsp/composer';
 import data from '../../../shared/garden.json';
-import { MODES, modeById } from './modes';
+import { MODES, composedMode, modeById } from './modes';
 import type { WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
@@ -22,7 +22,11 @@ const GM = data.modes as Record<string, GardenMode>;
 /** How each band feels, shown as the depth marks on the side of the screen. */
 export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady', deep: 'Calm', floor: 'Asleep' };
 
-export const gardenMode = (id: string): GardenMode => GM[id] ?? GM.focus;
+export const gardenMode = (id: string): GardenMode => {
+  if (GM[id]) return GM[id];
+  const c = composedMode(id);
+  return c ? { ...(GM[c.base] ?? GM.focus), realm: c.realm as Realm } : GM.focus;
+};
 export const bandOf = (id: string): Band => gardenMode(id).band;
 export const realmOf = (id: string): Realm => gardenMode(id).realm;
 

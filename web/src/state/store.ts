@@ -66,7 +66,7 @@ function load<T>(key: string, def: T): T {
   } catch { return def; }
 }
 
-function createStore<T extends object>(key: string, def: T) {
+export function createStore<T extends object>(key: string, def: T) {
   let state = load(key, def);
   const subs = new Set<() => void>();
   return {

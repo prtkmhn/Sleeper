@@ -71,7 +71,10 @@ public enum Garden {
     public static func animalName(_ a: String) -> String { file.animalNames[a] ?? a }
     public static func hasAnimalName(_ a: String) -> Bool { file.animalNames[a] != nil }
     public static func mode(_ id: String) -> GardenMode {
-        file.modes[id] ?? file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
+        if let g = file.modes[id] { return g }
+        // a composed soundscape sits at its base mode's depth, in the realm it was composed for
+        if let c = Modes.composed(id), var g = file.modes[c.base] { g.realm = c.realm; return g }
+        return file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
     }
     public static func band(of id: String) -> Band { mode(id).band }
     public static func realm(of id: String) -> String { mode(id).realm ?? "lagoon" }

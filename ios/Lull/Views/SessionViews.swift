@@ -7,7 +7,7 @@ enum SessionGroups {
     static let modeGroups: [(id: String, title: String)] = [
         ("music", "Soundscapes"), ("nature", "Nature"), ("tones", "Tones and noise"), ("artist", "Original series"),
     ]
-    static let ideas = ["Calm rainy reading", "Deep work for 2 hours", "Power nap 25 min", "Stormy night by the fire", "I feel anxious", "Birds and a stream"]
+    static let ideas = ["Rain on a tin roof in Kyoto, 2am", "Floating through a nebula", "Cozy cabin, snow outside", "Sunny café, a record playing", "Deep work for 2 hours", "Power nap 25 min", "I feel anxious"]
 }
 
 extension Format {
@@ -52,7 +52,7 @@ struct PromptField: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "sparkles").foregroundStyle(.white.opacity(0.6))
-                TextField("", text: $text, prompt: Text("Describe what you need").foregroundColor(.white.opacity(0.45)))
+                TextField("", text: $text, prompt: Text("A place, a feeling, a moment").foregroundColor(.white.opacity(0.45)))
                     .font(.lull(16))
                     .foregroundStyle(.white)
                     .focused($focused)
