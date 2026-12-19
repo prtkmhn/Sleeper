@@ -225,8 +225,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const act = useCallback((g: Gesture) => {
     if (g.kind === 'tap') {
       const t = performance.now();
+      // a double tap calls an animal past you; a single tap starts the sound at once, or pauses it a moment later
       if (t - lastTap.current < 320) { window.clearTimeout(tapTimer.current); lastTap.current = 0; callAnimal(); return; }
       lastTap.current = t;
+      if (!sRef.current.playing) { toggle(); return; }
       tapTimer.current = window.setTimeout(() => toggle(), 300);
       return;
     }

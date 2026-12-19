@@ -376,7 +376,7 @@ struct GardenView: View {
     private func act(_ g: WaterGesture) {
         switch g {
         case .tap:
-            // a double tap calls an animal past you; a single tap plays or pauses a moment later
+            // a double tap calls an animal past you; a single tap starts the sound at once, or pauses it a moment later
             if Date().timeIntervalSince(lastTap) < 0.32 {
                 tapTask?.cancel()
                 lastTap = .distantPast
@@ -387,6 +387,11 @@ struct GardenView: View {
             }
             lastTap = Date()
             tapTask?.cancel()
+            if !session.playing {
+                haptic(.light)
+                session.toggle()
+                return
+            }
             tapTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 guard !Task.isCancelled else { return }
