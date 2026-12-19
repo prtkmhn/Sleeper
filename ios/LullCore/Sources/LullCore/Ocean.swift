@@ -114,6 +114,9 @@ final class Ocean {
 
     var active: Bool { amount > 0 || amountS > 0.0005 }
 
+    /// The next animal call comes now.
+    func callSoon() { nextCall = Swift.min(nextCall, Int((sr * 0.25).rounded())) }
+
     func set(_ p: OceanParams) {
         amount = max(0, min(1, p.amount))
         depth = max(0, min(1, p.depth))

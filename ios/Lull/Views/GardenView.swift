@@ -28,6 +28,15 @@ struct GardenView: View {
     @State private var picked = false
     @State private var zone: Zone?
     @State private var tilt = TiltSource()
+    // the ocean map, and two-finger gestures
+    @State private var mapOn = false
+    @State private var pinchFrom: Double?
+    @State private var pinchZ = 0.0
+    @State private var pinchAt = CGPoint.zero
+    @State private var twoFingersEnded = Date.distantPast
+    @State private var turnLast = 0.0
+    @State private var lastTap = Date.distantPast
+    @State private var tapTask: Task<Void, Never>?
 
     enum GardenSheet: String, Identifiable { case library, describe, timer, mix, sensors, settings; var id: String { rawValue } }
     enum Pane { case timer, mix }
@@ -84,7 +93,10 @@ struct GardenView: View {
                     .allowsHitTesting(false)
                 touchLayer(geo.size)
                 overlay
-                if let zone {
+                    .opacity(mapOn ? 0 : 1)
+                    .allowsHitTesting(!mapOn)
+                    .animation(.easeInOut(duration: 0.6), value: mapOn)
+                if let zone, !mapOn {
                     ZoneCard(name: zone.name, feel: zone.feel, line: zone.line)
                         .id(zone.stamp)
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -103,11 +115,22 @@ struct GardenView: View {
         .onAppear {
             firstPick()
             session.setOcean(ocean)
+            session.setWorld(realm: realm)
             if !store.gardenHints { guide = true }
         }
         .onDisappear { tilt.stop() }
         .onChange(of: scene) { _, s in bridge.setScene(s) }
         .onChange(of: ocean) { _, o in session.setOcean(o) }
+        .onChange(of: realm) { _, r in session.setWorld(realm: r) }
+        .onChange(of: bridge.picked?.at) { _, _ in
+            guard let p = bridge.picked else { return }
+            mapOn = false
+            guard p.realm != realm, let id = Garden.modes(inRealm: p.realm).first else { return }
+            if era != nil { session.endSession() }
+            session.select(Modes.byId(id), autoplay: session.playing)
+            haptic(.soft)
+        }
+        .onChange(of: bridge.mapClosedAt) { _, _ in mapOn = false }
         .onChange(of: bridge.state) { _, s in
             if s == .ready { bridge.setScene(scene); startTilt() }
         }
@@ -272,6 +295,14 @@ struct GardenView: View {
                         holdTask?.cancel()
                         var pts = path
                         path = []
+                        // a finger lifting from a pinch or a turn is not a swipe
+                        if pinchFrom != nil || Date().timeIntervalSince(twoFingersEnded) < 0.4 { bridge.touch(0, 0, .release); return }
+                        // on the map, a tap picks a world or, over open water, goes back in
+                        if mapOn {
+                            let (nx, ny) = norm(v.location, size)
+                            bridge.mapTap(nx, ny)
+                            return
+                        }
                         ripples.removeAll { Date().timeIntervalSince($0.born) > 1.6 }
                         if ripples.count > 24 { ripples.removeFirst(ripples.count - 24) }
                         guard !held, let first = pts.first else { bridge.touch(0, 0, .release); return }
@@ -285,6 +316,49 @@ struct GardenView: View {
                         }
                         bridge.touch(nx, ny, .release)
                         act(g)
+                    }
+            )
+            .simultaneousGesture(
+                MagnifyGesture(minimumScaleDelta: 0.04)
+                    .onChanged { v in
+                        if pinchFrom == nil {
+                            pinchFrom = mapOn ? 1 : 0
+                            holdTask?.cancel()
+                            path = []
+                            bridge.touch(0, 0, .release)
+                        }
+                        let from = pinchFrom ?? 0, mag = Double(v.magnification)
+                        let z = from < 0.5 ? Swift.max(0, Swift.min(1, (1 - mag) / 0.45)) : Swift.max(0, Swift.min(1, 1 - (mag - 1) / 0.7))
+                        pinchZ = z
+                        pinchAt = v.startLocation
+                        bridge.zoom(z, now: true)
+                        if from >= 0.5 { let (nx, ny) = norm(v.startLocation, size); bridge.mapHover(nx, ny) }
+                    }
+                    .onEnded { _ in
+                        let from = pinchFrom ?? 0
+                        pinchFrom = nil
+                        twoFingersEnded = Date()
+                        if from < 0.5 { setMap(pinchZ > 0.3) }
+                        else if pinchZ < 0.75 { let (nx, ny) = norm(pinchAt, size); mapOn = false; bridge.mapDive(nx, ny, fallback: realm) }
+                        else { setMap(true) }
+                    }
+            )
+            .simultaneousGesture(
+                RotateGesture(minimumAngleDelta: .degrees(10))
+                    .onChanged { v in
+                        guard pinchFrom == nil else { return }
+                        let a = v.rotation.radians, step = a - turnLast
+                        guard abs(step) > 0.05 else { return }
+                        turnLast = a
+                        holdTask?.cancel()
+                        path = []
+                        session.setTexture(store.texture + step * 0.35)
+                        bridge.stir(0, 0, Swift.min(1, abs(step) * 3))
+                    }
+                    .onEnded { _ in
+                        turnLast = 0
+                        twoFingersEnded = Date()
+                        show(textureWord)
                     }
             )
             .accessibilityElement()
@@ -302,8 +376,23 @@ struct GardenView: View {
     private func act(_ g: WaterGesture) {
         switch g {
         case .tap:
-            haptic(.light)
-            session.toggle()
+            // a double tap calls an animal past you; a single tap plays or pauses a moment later
+            if Date().timeIntervalSince(lastTap) < 0.32 {
+                tapTask?.cancel()
+                lastTap = .distantPast
+                bridge.inspect("hero")
+                session.callAnimal()
+                haptic(.soft)
+                return
+            }
+            lastTap = Date()
+            tapTask?.cancel()
+            tapTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                haptic(.light)
+                session.toggle()
+            }
         case .hold, .stir:
             break
         case .circle(let loops):
@@ -317,6 +406,17 @@ struct GardenView: View {
             }
         }
         if !store.gardenHints, g != .tap { store.gardenHints = true }
+    }
+
+    private func setMap(_ on: Bool) {
+        bridge.zoom(on ? 1 : 0)
+        withAnimation(.easeInOut(duration: 0.5)) { mapOn = on }
+        if on { show("The ocean") }
+    }
+
+    private var textureWord: String {
+        let t = store.texture
+        return t < 0.2 ? "Very sparse" : t < 0.42 ? "Sparer" : t < 0.6 ? "Balanced" : t < 0.82 ? "Fuller" : "Very full"
     }
 
     private func addMinutes(_ add: Int) {
@@ -494,6 +594,7 @@ struct GardenView: View {
     private var wordList: [Word] {
         let fav = store.favorites.contains("m:\(baseId)")
         var w: [Word] = []
+        w.append(Word(id: "map", text: "The ocean map") { setMap(true) })
         if era == nil {
             w.append(Word(id: "journey", text: "Journey of life") { startTilt(); session.startSession("journey") })
         }

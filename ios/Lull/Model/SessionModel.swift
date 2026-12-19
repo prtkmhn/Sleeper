@@ -42,6 +42,8 @@ final class SessionModel: ObservableObject {
     private var layerAdds: [LayerName: Double] = [:]
     private var engineModeId = ""
     private var ocean = OceanParams(amount: 0, depth: 0, animals: [])
+    private var world: WorldMusic?
+    private var worldRealm = ""
     private var alarmFiredDay = -1
 
     let store = Store.shared
@@ -160,13 +162,15 @@ final class SessionModel: ObservableObject {
     private func pushMode() {
         let m = soundingMode, p = params, noise = m.id == "noise" ? store.noise : m.noiseColor
         engineModeId = m.id
-        let trims = store.layerTrims, vol = store.volume, sea = ocean
+        let trims = store.layerTrims, vol = store.volume, sea = ocean, w = world, tex = store.texture
         audio.apply {
             $0.setMode(m, p)
             $0.setNoiseColor(noise)
             $0.setTrims(trims)
             $0.setVolume(vol)
             $0.setOcean(sea)
+            $0.setTexture(tex)
+            $0.setWorld(w)
         }
     }
 
@@ -361,6 +365,25 @@ final class SessionModel: ObservableObject {
     }
 
     /// A note from drawing on the water, in the current key.
+    /// Each world of the sea gives the music its own voice.
+    func setWorld(realm: String) {
+        guard realm != worldRealm else { return }
+        worldRealm = realm
+        world = Garden.worldMusic(for: realm)
+        let w = world
+        audio.apply { $0.setWorld(w) }
+    }
+
+    /// Two fingers turning on the water: the world's voice plays sparer or fuller.
+    func setTexture(_ t: Double) {
+        store.texture = Swift.max(0, Swift.min(1, t))
+        let v = store.texture
+        audio.apply { $0.setTexture(v) }
+    }
+
+    /// A double tap on the water: an animal calls out.
+    func callAnimal() { audio.apply { $0.callAnimal() } }
+
     func pluck(x: Double, y: Double) {
         guard playing else { return }
         audio.apply { $0.pluck(x: x, y: y) }

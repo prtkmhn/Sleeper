@@ -116,6 +116,51 @@ final class GardenTests: XCTestCase {
         XCTAssertLessThanOrEqual(peak, 1)
     }
 
+    func testEachWorldHasItsOwnVoice() {
+        let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss"]
+        let ws = realms.compactMap { Garden.worldMusic(for: $0) }
+        XCTAssertEqual(ws.count, 6)
+        XCTAssertEqual(Set(ws.map { "\($0.lead.rawValue)/\($0.bedKind.rawValue)" }).count, 6)
+        for r in realms { XCTAssertFalse(Garden.modes(inRealm: r).isEmpty, r) }
+        XCTAssertEqual(Garden.modes(inRealm: "kelp").first, "relax")
+    }
+
+    func testComposerPlaysBackWhatYouDrew() {
+        let c = Composer(seed: 5)
+        c.setWorld(Garden.worldMusic(for: "lagoon"))
+        var t = 0.0
+        while t < 3 { c.step(0.01, tempo: 72); t += 0.01 }
+        for d in [7, 5, 3, 1] { c.hear(d) }
+        var back: [Int] = []
+        t = 0
+        while t < 5 {
+            c.step(0.01, tempo: 72)
+            if t > 3.4 && back.isEmpty { back = c.out.filter { !$0.chord && $0.hold > 0.3 }.map(\.deg) }
+            t += 0.01
+        }
+        XCTAssertEqual(back, [7, 5, 3, 1])
+    }
+
+    func testWorldVoicesRender() {
+        for r in ["lagoon", "drift", "abyss"] {
+            let m = Modes.byId(Garden.modes(inRealm: r)[0])
+            let e = LullEngine(sampleRate: 48000, seed: 9)
+            e.setMode(m, Context.soundParams(m, ContextInputs(hour: 14)))
+            e.setWorld(Garden.worldMusic(for: r))
+            e.setTexture(0.9)
+            e.play()
+            var l = [Float](repeating: 0, count: 512), rr = l
+            var peak: Float = 0, bad = 0
+            for _ in 0..<(48000 * 20 / 512) {
+                l.withUnsafeMutableBufferPointer { lp in rr.withUnsafeMutableBufferPointer { rp in e.render(left: lp.baseAddress!, right: rp.baseAddress!, frames: 512) } }
+                for v in l + rr { if !v.isFinite { bad += 1 }; peak = max(peak, abs(v)) }
+            }
+            XCTAssertEqual(bad, 0, r)
+            XCTAssertLessThanOrEqual(peak, 1, r)
+            XCTAssertGreaterThan(peak, 0.01, r)
+        }
+    }
+
     func testSmartPickMatchesTheWebApp() {
         let cases: [(PickInputs, String)] = [
             (PickInputs(hour: 7, daylight: 0.8), "uplift"), (PickInputs(hour: 10, daylight: 1), "focus"),

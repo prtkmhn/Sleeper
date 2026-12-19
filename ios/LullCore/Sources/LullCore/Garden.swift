@@ -17,7 +17,7 @@ public struct GardenMode: Codable, Sendable {
     public var realm: String?
 }
 
-private struct RealmInfo: Codable { var name: String }
+private struct RealmInfo: Codable { var name: String; var music: String? }
 
 private struct GardenFile: Codable {
     var bands: [String: Double]
@@ -26,6 +26,7 @@ private struct GardenFile: Codable {
     var modes: [String: GardenMode]
     var realms: [String: RealmInfo]?
     var journey: [Era]?
+    var worldMusic: [String: WorldMusic]?
 }
 
 /// One era of the Journey of Life: where in the sea it is, what lives there, what the music plays, and what to read.
@@ -60,7 +61,7 @@ public enum Garden {
               let data = try? Data(contentsOf: url),
               let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
             assertionFailure("garden.json missing or invalid")
-            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil)
+            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil, worldMusic: nil)
         }
         return f
     }()
@@ -78,6 +79,20 @@ public enum Garden {
 
     /// The name card shown when you arrive somewhere, e.g. "Kelp Forest · Steady".
     public static func zoneName(_ id: String) -> String { "\(realmName(realm(of: id))) · \(band(of: id).feel)" }
+
+    /// The voice a world gives the music, by realm (shared/garden.json worldMusic).
+    public static func worldMusic(for realm: String) -> WorldMusic? {
+        guard let key = file.realms?[realm]?.music else { return nil }
+        return file.worldMusic?[key]
+    }
+
+    /// The soundscapes that live in a world, the calmest place first.
+    public static func modes(inRealm r: String) -> [String] {
+        Modes.all.map(\.id).filter { file.modes[$0]?.realm == r }.sorted { (file.modes[$0]?.place ?? 0) < (file.modes[$1]?.place ?? 0) }
+    }
+
+    /// The six worlds on the ocean map, from the surface down.
+    public static let mapRealms = ["coral", "lagoon", "kelp", "drift", "ember", "abyss"]
 
     /// Soundscapes in a band, in the app's usual order.
     public static func modes(in b: Band) -> [String] { Modes.all.map(\.id).filter { file.modes[$0]?.band == b } }

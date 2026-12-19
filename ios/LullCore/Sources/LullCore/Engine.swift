@@ -38,6 +38,7 @@ public final class LullEngine {
     private let reverb: FdnReverb
     private let extras: Extras
     private let ocean: Ocean
+    private let composer: Composer
     private let mixLpL: Svf, mixLpR: Svf
     private var oceanDepth = 0.0
     private var dcLx = 0.0, dcLy = 0.0, dcRx = 0.0, dcRy = 0.0
@@ -53,7 +54,8 @@ public final class LullEngine {
     private var breathPhase = 0.0, wavePhaseL = 0.0, wavePhaseR = 0.42, waveRate = 1.0 / 9.0
     private var subCount = 0
     private struct QueuedNote { var at: Int; var midi: Int; var vel: Double; var pan: Double; var kind: Kind; var first: Bool
-        enum Kind { case melody, sparkle, chime, pluck } }
+        var inst: Instrument? = nil; var hold: Double = 2
+        enum Kind { case melody, sparkle, chime, pluck, world } }
     private struct MelodyLoop { var period: Double; var next: Int; var degrees: [Int]; var gaps: [Double] }
     private var noteQueue: [QueuedNote] = []
     private var loops: [MelodyLoop] = []
@@ -61,8 +63,8 @@ public final class LullEngine {
     private var samplers: [SamplerVoice] = []
     private var samplerBus: [Int] = []
     private var bank: SampleBank = [:]
-    private var busGain = [Double](repeating: 0, count: 5)
-    private static let busPad = 0, busBass = 1, busMelody = 2, busArp = 3, busChime = 4
+    private var busGain = [Double](repeating: 0, count: 6)
+    private static let busPad = 0, busBass = 1, busMelody = 2, busArp = 3, busChime = 4, busWorld = 5
     /// Loop lengths relative to the shortest, chosen so they almost never line up (Eno, Music for Airports).
     private static let loopRatios: [Double] = [1, 1.27, 1.61, 2.03, 2.57, 3.19]
     private var sampleClock = 0
@@ -103,6 +105,7 @@ public final class LullEngine {
         reverb = rev
         extras = Extras(sr, seed: seed)
         ocean = Ocean(sr, seed: seed)
+        composer = Composer(seed: seed)
         mixLpL = svf(); mixLpR = svf()
         let ctl = sr / Double(LullEngine.sub)
         smBright = OnePole(ctl, 0.15); smIntensity = OnePole(ctl, 0.2); smGate = OnePole(ctl, 0.35)
@@ -144,6 +147,12 @@ public final class LullEngine {
     public func setNoiseColor(_ c: NoiseColor) { noiseColor = c; noiseL.setColor(c); noiseR.setColor(c) }
     public func play() { gateTarget = 1 }
     public func pause() { gateTarget = 0 }
+    /// The world of the sea you're in gives the music its own voice on top; nil for none.
+    public func setWorld(_ w: WorldMusic?) { composer.setWorld(w) }
+    /// 0 sparse ... 1 full: how much the world's voice plays, from two fingers turning on the water.
+    public func setTexture(_ t: Double) { composer.texture = Swift.max(0, Swift.min(1, t)) }
+    /// An animal calls out now (a double tap on the water).
+    public func callAnimal() { ocean.callSoon() }
     public var isSilent: Bool { gateTarget == 0 && smGate.y < 0.0005 }
 
     /// Three soft rising bells: marks a focus break, its end, or a timer.
@@ -168,6 +177,7 @@ public final class LullEngine {
         let step = Int(((Swift.max(-1, Swift.min(1, y)) + 1) * 5).rounded())
         let midi = fitToChord(Music.scaleNote(m.rootMidi + 12, m.scale, step))
         enqueue(QueuedNote(at: sampleClock, midi: midi, vel: 0.45, pan: Swift.max(-1, Swift.min(1, x)) * 0.8, kind: .pluck, first: false))
+        composer.hear(step)
     }
 
     // MARK: Scheduling
@@ -297,7 +307,7 @@ public final class LullEngine {
             if sampleClock < loops[i].next { continue }
             loops[i].next += Int((loops[i].period * stretch * sr).rounded())
             if i >= active || m.layers.bells <= 0 { continue }
-            if !rng.chance(0.62 + 0.3 * density) { continue }
+            if !rng.chance((0.62 + 0.3 * density) * (composer.active ? 0.55 : 1)) { continue }
             if rng.chance(0.15) {
                 let k = rng.int(loops[i].degrees.count)
                 loops[i].degrees[k] += rng.chance(0.5) ? 1 : -1
@@ -316,6 +326,25 @@ public final class LullEngine {
                 let pan = rng.range(-0.8, 0.8)
                 enqueue(QueuedNote(at: at, midi: midi, vel: 0.4, pan: pan, kind: .sparkle, first: false))
             }
+        }
+    }
+
+    /// The world's own voice: turns the composer's notes into pitches in this soundscape's key and harmony.
+    private func runComposer() {
+        guard let m = mode, let p = params else { return }
+        composer.step(Double(Self.sub) / sr, tempo: p.tempo)
+        for n in composer.out {
+            var midi: Int
+            if n.chord {
+                midi = chord[n.deg % 4] + 12 * (n.deg / 4) + 12 * n.octave
+            } else {
+                midi = Music.scaleNote(m.rootMidi + 12 * (1 + n.octave), m.scale, n.deg)
+            }
+            if n.fit { midi = fitToChord(midi) }
+            while midi > 100 { midi -= 12 }
+            while midi < 28 { midi += 12 }
+            enqueue(QueuedNote(at: sampleClock + Int((n.at * sr).rounded()), midi: midi, vel: n.vel, pan: n.pan, kind: .world, first: false,
+                               inst: n.inst, hold: n.hold))
         }
     }
 
@@ -352,6 +381,18 @@ public final class LullEngine {
             } else {
                 playBell(q.midi, ratio: 2, index: 0.9, decay: 3.2, gain: 0.9, pan: q.pan)
             }
+            return
+        }
+        if q.kind == .world {
+            let inst = q.inst ?? o.melody
+            if let z = bank[inst] {
+                let sustained = inst == .flute || inst == .strings
+                playSample(inst, z, q.midi, vel: q.vel, attack: sustained ? 0.15 : 0.002, hold: q.hold, release: sustained ? 1.8 : 1.6,
+                           pan: q.pan, width: width, bus: Self.busWorld)
+            } else {
+                playBell(q.midi, ratio: 3.5, index: 0.5, decay: 2.4, gain: q.vel * 0.9, pan: q.pan)
+            }
+            telemetry.notes += 1
             return
         }
         if q.kind == .pluck {
@@ -444,6 +485,7 @@ public final class LullEngine {
         busGain[Self.busMelody] = pow(lv.bells, 0.6) * 0.9
         busGain[Self.busArp] = lv.arp * 0.38
         busGain[Self.busChime] = Swift.max(lv.bells + lv.arp, 0.3) * 0.5
+        busGain[Self.busWorld] = (mode?.layers.bells ?? 0) > 0 ? 0.62 : 0.3
         let wc = windCenter.tick(&rng)
         windBp.set(220 + 820 * wc, 1.4)
         windBp2.set(500 + 1400 * wc, 3)
@@ -476,6 +518,7 @@ public final class LullEngine {
                 subCount = Self.sub - 1
                 control()
                 runLoops()
+                if composer.active && gateTarget > 0 { runComposer() }
                 while let q = noteQueue.first, q.at <= sampleClock { noteQueue.removeFirst(); playQueued(q) }
             }
             sampleClock += 1

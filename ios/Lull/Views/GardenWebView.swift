@@ -12,6 +12,10 @@ final class GardenBridge: NSObject, ObservableObject {
     @Published private(set) var progress = 0.0
     /// Set each time the camera arrives in a new part of the sea, for the name card.
     @Published private(set) var arrival: (realm: String, name: String, at: Date)?
+    /// A world picked on the ocean map, and when.
+    @Published private(set) var picked: (realm: String, at: Date)?
+    /// Set when a tap on open water closes the map.
+    @Published private(set) var mapClosedAt: Date?
     weak var webView: WKWebView?
     private var lastScene: GardenScene?
 
@@ -21,6 +25,9 @@ final class GardenBridge: NSObject, ObservableObject {
         case "progress": progress = (body["f"] as? Double) ?? progress
         case "ready": state = .ready
         case "flat", "lost": state = .flat
+        case "pick":
+            if let realm = body["realm"] as? String { picked = (realm, Date()) }
+        case "mapClosed": mapClosedAt = Date()
         case "arrive":
             if let realm = body["realm"] as? String, let name = body["name"] as? String { arrival = (realm, name, Date()) }
         default: break
@@ -63,6 +70,17 @@ final class GardenBridge: NSObject, ObservableObject {
 
     /// Glide the camera over to one of today's animals.
     func inspect(_ kind: String) { run("window.lullGarden && lullGarden.inspect('\(kind)')") }
+
+    /// The ocean map: 0 in the water ... 1 the whole ocean.
+    func zoom(_ z: Double, now: Bool = false) {
+        guard state == .ready else { return }
+        run(String(format: "window.lullGarden && lullGarden.zoom(%.3f,", z) + (now ? "true)" : "false)"))
+    }
+    func mapHover(_ nx: Double, _ ny: Double) { run(String(format: "window.lullGarden && lullGarden.mapHover(%.3f,%.3f)", nx, ny)) }
+    func mapTap(_ nx: Double, _ ny: Double) { run(String(format: "window.lullGarden && lullGarden.mapTap(%.3f,%.3f)", nx, ny)) }
+    func mapDive(_ nx: Double, _ ny: Double, fallback: String) {
+        run(String(format: "window.lullGarden && lullGarden.mapDive(%.3f,%.3f,", nx, ny) + "'\(fallback)')")
+    }
 
     func pause(_ on: Bool) { run(on ? "window.lullGarden && lullGarden.stop()" : "window.lullGarden && lullGarden.start()") }
 
