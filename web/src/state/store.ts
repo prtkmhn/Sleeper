@@ -28,6 +28,8 @@ export interface Settings {
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
   tiltV?: number;
+  /** How full the world's voice plays, 0 sparse .. 1 full: two fingers turning on the water. */
+  texture: number;
   /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
   ocean: number;
 }
@@ -53,6 +55,7 @@ const DEFAULTS: Settings = {
   recents: [],
   gardenHints: false,
   tilt: true,
+  texture: 0.5,
   ocean: 0.7,
 };
 

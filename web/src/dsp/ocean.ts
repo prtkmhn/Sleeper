@@ -141,6 +141,9 @@ export class Ocean {
     return this.amount > 0 || this.amountS > 0.0005;
   }
 
+  /** The next animal call comes now. */
+  callSoon(): void { this.nextCall = Math.min(this.nextCall, Math.round(this.sr * 0.25)); }
+
   set(p: OceanParams): void {
     this.amount = Math.max(0, Math.min(1, p.amount));
     this.depth = Math.max(0, Math.min(1, p.depth));

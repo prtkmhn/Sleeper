@@ -10,6 +10,7 @@ import { Creatures, type Disturbance } from './parts/creatures';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
+import { MAP_LAYOUT, OceanMap } from './map';
 
 export interface WorldSceneInput {
   place?: number; depth?: number; night?: number; glow?: number; tint?: number[]; tintAmt?: number;
@@ -27,6 +28,9 @@ export interface WorldHost {
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
 }
+
+/** The feel of each world on the ocean map, from the surface down. */
+const MAP_FEEL: Record<string, string> = { coral: 'Awake', lagoon: 'Awake', kelp: 'Steady', drift: 'Calm', ember: 'Calm', abyss: 'Asleep' };
 
 export type TouchPhase = 'tap' | 'move' | 'hold' | 'release';
 
@@ -47,6 +51,15 @@ export interface World {
   readonly realm: string;
   /** Turns the camera toward the main animal (for pictures and the "find the animal" word). */
   inspect(kind: string, yaw?: number): void;
+  /** How far out you've pinched, 0 (in the water) .. 1 (the whole ocean map). Eases there unless `now`. */
+  zoom(z: number, now?: boolean): void;
+  readonly zoomed: number;
+  /** The world on the map under a screen point (-1..1, y up), or ''. */
+  mapHit(nx: number, ny: number): string;
+  /** Glow a world on the map while a finger is over it. */
+  mapHover(id: string): void;
+  /** Zoom into a world on the map: the map grows into it while the water dives there. */
+  diveInto(id: string): void;
   destroy(): void;
 }
 
@@ -299,6 +312,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   rebuild();
   say('Ready', 1);
 
+  // the ocean map over the water
+  const map = new OceanMap(canvas.parentElement);
+  canvas.after(map.canvas);
+  map.setIslands(Object.keys(MAP_LAYOUT).filter((id) => REALMS[id]).map((id) => ({
+    id, name: REALMS[id].name, feel: MAP_FEEL[id] ?? '', x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
+    deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
+  })));
+  let zoomTo = 0;
+
   // ---------------------------------------------------------------- the frame
   function frame(nowMs: number): void {
     if (!running || lost) return;
@@ -308,6 +330,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     time += dt;
     adapt(dt);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
+    map.zoom = damp(map.zoom, zoomTo, 1.6, dt);
+    if (Math.abs(map.zoom - zoomTo) < 0.002) map.zoom = zoomTo;
+    map.current = MAP_LAYOUT[scene.realm] ? scene.realm : map.current;
+    if (map.zoom === 0 && zoomTo === 0) map.focus = map.current;
+    map.draw(dt, beatS);
     flash = Math.max(0, flash - dt * 2.5);
 
     // dives and drifts between realms
@@ -362,6 +389,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 2.4), [0, -gyro.pitch * 1.6, 0]);
     cam = add(add([offX * Math.cos(yaw), shown.depth + offY, offX * Math.sin(yaw)], bob), par);
+    // pinching out pulls you back from the island before the map takes over
+    const zk = map.zoom;
+    if (zk > 0) cam = add(cam, add(scale([fwd[0], 0, fwd[2]], -zk * 30), [0, zk * 6, 0]));
     const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
@@ -404,7 +434,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     creatures.render(f, glow);
     fx.render(f, current, glow, [1, 0.75, 0.5, 0.3][level]);
     post.finish(time, {
-      bloom: 0.55 + 0.35 * glow, exposure: 1.05 + 0.25 * L.light, veil, veilColor: veilColor(L), wobble: 1, aberr: 1, grain: 0.035, flash: flash * 0.35,
+      bloom: 0.55 + 0.35 * glow, exposure: 1.05 + 0.25 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 1, aberr: 1, grain: 0.035, flash: flash * 0.35,
     }, canvas.width, canvas.height);
   }
   let current: V3 = [0.5, 0, 0.3];
@@ -473,10 +503,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get level() { return level; },
     get animals() { return creatures.animals; },
     get realm() { return shown.realm; },
+    zoom(z, now) { zoomTo = clamp(z); if (now) map.zoom = zoomTo; if (zoomTo === 0 && map.zoom < 0.01) map.focus = ''; },
+    get zoomed() { return map.zoom; },
+    mapHit(nx, ny) { return map.zoom > 0.6 ? map.hit(nx, ny) : ''; },
+    mapHover(id) { map.highlight(id); },
+    diveInto(id) { map.focus = id; map.highlight(''); zoomTo = 0; },
     inspect(kind, y) { if (y !== undefined) yaw = y; if (kind === 'hero') nextPass = 0; else if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();
-      scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy();
+      scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteVertexArray(emptyVao);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },

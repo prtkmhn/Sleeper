@@ -336,3 +336,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .era-trail li.now { background: #fff; box-shadow: 0 0 10px 3px var(--c, #9be6ea); transform: scale(1.35); }
 .era-trail i { display: none; }
 @media (max-width: 380px) { .zone.era h2 { font-size: 27px; } .zone blockquote { font-size: 14px; } }
+
+/* ---- the ocean map: the water's own controls step aside ---- */
+.garden .g-head, .garden .g-foot, .garden .sonar, .garden .shell, .garden .era-trail { transition: opacity .6s ease; }
+.garden.mapview .g-head, .garden.mapview .g-foot, .garden.mapview .sonar, .garden.mapview .shell, .garden.mapview .era-trail, .garden.mapview .zone { opacity: 0; pointer-events: none; }

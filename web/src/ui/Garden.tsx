@@ -5,7 +5,7 @@
 // precise control. Tilt the phone to look around.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
+import { modesInRealm, worldMusicFor, ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
@@ -113,6 +113,24 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const asking = useRef(false);
   const toldDenied = useRef(false);
   const apiRef = useRef(api); apiRef.current = api;
+  // two fingers: pinch out to the ocean map and back in, or turn them to stir
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; a0: number; from: number; z: number; kind: '' | 'zoom' | 'stir'; turn: number } | null>(null);
+  const [mapOn, setMapOn] = useState(false);
+  const tapTimer = useRef(0);
+  const lastTap = useRef(0);
+  const wheel = useRef({ z: 0, t: 0 });
+  const callAnimal = useCallback(() => {
+    apiRef.current?.inspect('hero');
+    player.callAnimal();
+  }, []);
+  const stirTexture = (step: number) => {
+    const t = Math.max(0, Math.min(1, settings.get().texture + step * 0.35));
+    settings.set({ texture: t });
+    player.setTexture(t);
+    apiRef.current?.stir(0, 0, Math.min(1, Math.abs(step) * 3));
+  };
+  const textureWord = () => { const t = settings.get().texture; return t < 0.2 ? 'Very sparse' : t < 0.42 ? 'Sparer' : t < 0.6 ? 'Balanced' : t < 0.82 ? 'Fuller' : 'Very full'; };
 
   const era = journeyEra(s);
   const eraIdx = era ? JOURNEY.indexOf(era) : -1;
@@ -148,6 +166,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   // Without the 3D water, still show where you are when you move.
   useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
+
+  // Each world gives the music its own voice.
+  useEffect(() => { player.setWorld(worldMusicFor(realm)); }, [realm]);
+  useEffect(() => { player.setTexture(settings.get().texture); }, []);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -201,20 +223,50 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   }, [say]);
 
   const act = useCallback((g: Gesture) => {
-    if (g.kind === 'tap') { toggle(); return; }
+    if (g.kind === 'tap') {
+      const t = performance.now();
+      if (t - lastTap.current < 320) { window.clearTimeout(tapTimer.current); lastTap.current = 0; callAnimal(); return; }
+      lastTap.current = t;
+      tapTimer.current = window.setTimeout(() => toggle(), 300);
+      return;
+    }
     if (g.kind === 'hold') { setMenu(true); return; }
     if (g.kind === 'circle') { addLoops(g.loops); return; }
     if (g.kind === 'swipe') {
       if (g.dir === 'left' || g.dir === 'right') side(g.dir === 'left' ? 1 : -1);
       else sink(g.dir === 'down' ? 1 : -1);
     }
-  }, [addLoops, side, sink]);
+  }, [addLoops, side, sink, callAnimal]);
 
+  // The ocean map
+  const openMap = useCallback((on: boolean) => {
+    apiRef.current?.zoom(on ? 1 : 0);
+    setMapOn(on);
+    if (on) say('The ocean');
+  }, [say]);
+  const pickRealm = useCallback((id: string) => {
+    apiRef.current?.diveInto(id);
+    setMapOn(false);
+    if (id === realm) return;
+    const ids = modesInRealm(id);
+    if (!ids.length) return;
+    if (journeyEra(sRef.current)) endSession();
+    selectMode(ids[0]);
+  }, [realm]);
   // Pointer handling on the water
   const centre = () => { const el = overlay.current!; return { cx: el.clientWidth / 2, cy: el.clientHeight * 0.5, r: Math.min(el.clientWidth, el.clientHeight) * 0.13 }; };
   const norm = (x: number, y: number) => { const el = overlay.current!; return [(x / el.clientWidth) * 2 - 1, 1 - (y / el.clientHeight) * 2] as const; };
   const onDown = (e: React.PointerEvent) => {
     if (menu) return;
+    pointers.current.set(e.pointerId, { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      window.clearTimeout(holdTimer.current);
+      path.current = [];
+      pinch.current = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a0: Math.atan2(b.y - a.y, b.x - a.x), from: apiRef.current?.zoomed ?? 0, z: apiRef.current?.zoomed ?? 0, kind: '', turn: 0 };
+      return;
+    }
+    if (pointers.current.size > 2) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
     path.current = [{ x, y, t: e.timeStamp }];
@@ -233,6 +285,26 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const onMove = (e: React.PointerEvent) => {
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x, y });
+    const pz = pinch.current;
+    if (pz && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()];
+      const ratio = Math.hypot(a.x - b.x, a.y - b.y) / pz.d0;
+      let da = Math.atan2(b.y - a.y, b.x - a.x) - pz.a0;
+      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      if (!pz.kind) pz.kind = Math.abs(Math.log(ratio)) > 0.07 ? 'zoom' : Math.abs(da) > 0.25 ? 'stir' : '';
+      if (pz.kind === 'zoom') {
+        pz.z = pz.from < 0.5 ? Math.max(0, Math.min(1, (1 - ratio) / 0.45)) : Math.max(0, Math.min(1, 1 - (ratio - 1) / 0.7));
+        apiRef.current?.zoom(pz.z, true);
+        const [mx, my] = norm((a.x + b.x) / 2, (a.y + b.y) / 2);
+        if (pz.from >= 0.5) apiRef.current?.mapHover(apiRef.current.mapHit(mx, my));
+      } else if (pz.kind === 'stir') {
+        // turning two fingers stirs the texture of the music: clockwise fuller, back the other way sparer
+        const step = da - pz.turn;
+        if (Math.abs(step) > 0.05) { pz.turn = da; stirTexture(step); }
+      }
+      return;
+    }
     const p = path.current;
     if (!p.length) {
       // a mouse resting over the water leans the view a little, like tilting a phone
@@ -255,6 +327,30 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     window.clearTimeout(holdTimer.current);
     // iOS only lets a tap's end ask for motion
     ensureTilt();
+    pointers.current.delete(e.pointerId);
+    const pz = pinch.current;
+    if (pz) {
+      if (pointers.current.size === 0) {
+        pinch.current = null;
+        if (pz.kind === 'zoom') {
+          if (pz.from < 0.5) openMap(pz.z > 0.3);
+          else if (pz.z < 0.75) {
+            const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+            pickRealm(apiRef.current?.mapHit(nx, ny) || realm);
+          } else openMap(true);
+        } else if (pz.kind === 'stir') say(textureWord());
+      }
+      path.current = [];
+      return;
+    }
+    // on the map, a tap picks a world or, on open water, goes back in
+    if ((apiRef.current?.zoomed ?? 0) > 0.6) {
+      const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+      const hit = apiRef.current?.mapHit(nx, ny) ?? '';
+      path.current = [];
+      if (hit) pickRealm(hit); else openMap(false);
+      return;
+    }
     const p = path.current; path.current = [];
     if (!p.length) { api?.touch(0, 0, 'release'); return; }
     p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp });
@@ -270,6 +366,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       ' ': { kind: 'tap' }, Enter: { kind: 'hold' }, ArrowUp: { kind: 'swipe', dir: 'up' }, ArrowDown: { kind: 'swipe', dir: 'down' },
       ArrowLeft: { kind: 'swipe', dir: 'right' }, ArrowRight: { kind: 'swipe', dir: 'left' }, t: { kind: 'circle', loops: 1 },
     };
+    if (e.key === 'm') { e.preventDefault(); openMap(!mapOn); return; }
+    if (e.key === 'c') { e.preventDefault(); callAnimal(); return; }
     const g = k[e.key]; if (!g) return;
     e.preventDefault(); act(g);
   };
@@ -368,12 +466,20 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const closeGuide = useCallback(() => { setGuide(false); settings.set({ gardenHints: true }); }, []);
 
   return (
-    <main className={`garden ${status.state}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+    <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
       {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" tabIndex={0} aria-label={`${title}. ${s.playing ? 'Playing' : 'Paused'}. Space to play or pause, arrows to move, Enter for more.`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-        onPointerCancel={() => { path.current = []; window.clearTimeout(holdTimer.current); api?.touch(0, 0, 'release'); }}
+        onPointerCancel={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; path.current = []; window.clearTimeout(holdTimer.current); api?.touch(0, 0, 'release'); }}
+        onWheel={(e) => {
+          // a trackpad pinch or a wheel: out to the map, in to the water
+          const w = wheel.current, now2 = performance.now();
+          if (now2 - w.t > 400) w.z = 0;
+          w.t = now2; w.z += e.deltaY;
+          if (w.z > 120 && !mapOn) { w.z = 0; openMap(true); }
+          else if (w.z < -120 && mapOn) { w.z = 0; pickRealm(realm); }
+        }}
         onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !path.current.length) api?.look(0, 0); }}
         onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} />
 
@@ -421,6 +527,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             else if (w === 'find') api?.inspect('hero');
             else if (w === 'tilt') settings.set({ tilt: !settings.get().tilt });
             else if (w === 'journey') { ensureTilt(); void startSession('journey'); }
+            else if (w === 'map') openMap(true);
             else if (w !== 'close') onSheet(w);
           }} />
       )}
@@ -428,11 +535,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   );
 }
 
-type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt' | 'journey';
+type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt' | 'journey' | 'map';
 
 /** The menu: words that drift up through the water. */
 function Words({ fav, hasSession, tilt, inJourney, onPick }: { fav: boolean; hasSession: boolean; tilt: boolean | null; inJourney: boolean; onPick: (w: Word) => void }) {
   const words: [Word, string][] = [
+    ['map', 'The ocean map'],
     ...(inJourney ? [] : [['journey', 'Journey of life'] as [Word, string]]),
     ['library', 'All soundscapes'], ['describe', 'Describe a mood'], ['find', 'Find the animal'],
     ['fav', fav ? 'Unfavorite' : 'Favorite'], ['sensors', 'What shapes the sound'],

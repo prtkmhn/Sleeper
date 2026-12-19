@@ -293,7 +293,8 @@
       "siphon": 0,
       "jellies": 0,
       "school": "tang",
-      "schoolSize": 1.0
+      "schoolSize": 1.0,
+      "music": "reef"
     },
     "coral": {
       "name": "The Surface",
@@ -319,7 +320,8 @@
       "school": "silverside",
       "schoolSize": 0.9,
       "sky": 1,
-      "lookUp": 0.28
+      "lookUp": 0.28,
+      "music": "surface"
     },
     "kelp": {
       "name": "Kelp Forest",
@@ -343,7 +345,8 @@
       "siphon": 0,
       "jellies": 0,
       "school": "sardine",
-      "schoolSize": 0.8
+      "schoolSize": 0.8,
+      "music": "kelp"
     },
     "drift": {
       "name": "Ice Cave",
@@ -367,7 +370,8 @@
       "siphon": 0.4,
       "jellies": 4,
       "school": "sardine",
-      "schoolSize": 0.6
+      "schoolSize": 0.6,
+      "music": "ice"
     },
     "ember": {
       "name": "Fire Vents",
@@ -391,7 +395,8 @@
       "siphon": 0,
       "jellies": 2,
       "school": "lantern",
-      "schoolSize": 0.45
+      "schoolSize": 0.45,
+      "music": "vents"
     },
     "abyss": {
       "name": "Glowing Abyss",
@@ -415,7 +420,8 @@
       "siphon": 0.6,
       "jellies": 26,
       "school": "lantern",
-      "schoolSize": 0.6
+      "schoolSize": 0.6,
+      "music": "abyss"
     },
     "dawn": {
       "rays": 0,
@@ -439,7 +445,8 @@
       "mid": "#06252a",
       "top": "#1d5a55",
       "accent": "#ffb066",
-      "islandStyle": "dawn"
+      "islandStyle": "dawn",
+      "music": "abyss"
     },
     "ediacara": {
       "rays": 0.35,
@@ -464,7 +471,8 @@
       "top": "#7fb7a8",
       "accent": "#f2c6a0",
       "islandStyle": "frond",
-      "fronds": 1.0
+      "fronds": 1.0,
+      "music": "ice"
     },
     "cambrian": {
       "rays": 0.6,
@@ -489,7 +497,8 @@
       "top": "#8fd9d0",
       "accent": "#ffb35c",
       "islandStyle": "reef",
-      "crinoids": 0.6
+      "crinoids": 0.6,
+      "music": "reef"
     },
     "devonian": {
       "rays": 0.75,
@@ -514,7 +523,8 @@
       "top": "#a3dcc9",
       "accent": "#e7c36a",
       "islandStyle": "coral",
-      "crinoids": 0.8
+      "crinoids": 0.8,
+      "music": "kelp"
     },
     "mesozoic": {
       "rays": 0.85,
@@ -539,7 +549,8 @@
       "top": "#a6e1ee",
       "accent": "#ffd27a",
       "islandStyle": "rock",
-      "crinoids": 0.5
+      "crinoids": 0.5,
+      "music": "surface"
     },
     "whales": {
       "rays": 0.95,
@@ -563,7 +574,8 @@
       "mid": "#1a73a8",
       "top": "#b6ecf6",
       "accent": "#9fd8ff",
-      "islandStyle": "coral"
+      "islandStyle": "coral",
+      "music": "abyss"
     },
     "surface": {
       "rays": 0.8,
@@ -589,7 +601,8 @@
       "accent": "#ffd08a",
       "islandStyle": "rock",
       "sky": 1,
-      "lookUp": 0.34
+      "lookUp": 0.34,
+      "music": "surface"
     }
   },
   "journey": [
@@ -690,5 +703,198 @@
       "when": "Now",
       "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again."
     }
-  ]
+  ],
+  "worldMusic": {
+    "reef": {
+      "lead": "marimba",
+      "answer": "glock",
+      "bed": "marimba",
+      "register": 1,
+      "pace": 1.0,
+      "space": 3,
+      "cells": [
+        [
+          0.5,
+          0.5,
+          1,
+          0.5,
+          1.5
+        ],
+        [
+          0.75,
+          0.25,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1,
+          1
+        ]
+      ],
+      "contour": "leap",
+      "bedKind": "ostinato",
+      "bedEvery": 8,
+      "sustain": 1.6
+    },
+    "surface": {
+      "lead": "piano",
+      "answer": "flute",
+      "bed": "strings",
+      "register": 1,
+      "pace": 0.9,
+      "space": 4,
+      "cells": [
+        [
+          1,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          1.5,
+          0.5,
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "swell",
+      "bedEvery": 16,
+      "sustain": 3.5
+    },
+    "kelp": {
+      "lead": "flute",
+      "answer": "harp",
+      "bed": "harp",
+      "register": 1,
+      "pace": 0.8,
+      "space": 5,
+      "cells": [
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          1,
+          2
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "roll",
+      "bedEvery": 12,
+      "sustain": 2.6
+    },
+    "ice": {
+      "lead": "glock",
+      "answer": "harp",
+      "bed": "glock",
+      "register": 2,
+      "pace": 0.7,
+      "space": 7,
+      "cells": [
+        [
+          0.25,
+          0.25,
+          0.25,
+          2
+        ],
+        [
+          0.5,
+          0.25,
+          0.25,
+          3
+        ],
+        [
+          0.5,
+          0.5,
+          3
+        ]
+      ],
+      "contour": "stars",
+      "bedKind": "shimmer",
+      "bedEvery": 6,
+      "sustain": 2.2
+    },
+    "vents": {
+      "lead": "strings",
+      "answer": "marimba",
+      "bed": "pizz",
+      "register": 0,
+      "pace": 0.75,
+      "space": 5,
+      "cells": [
+        [
+          1.5,
+          0.5,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "low",
+      "bedKind": "pulse",
+      "bedEvery": 2,
+      "sustain": 3
+    },
+    "abyss": {
+      "lead": "harp",
+      "answer": "bells",
+      "bed": "strings",
+      "register": 0,
+      "pace": 0.5,
+      "space": 6,
+      "cells": [
+        [
+          3,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          4
+        ],
+        [
+          1,
+          1,
+          2,
+          4
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "drone",
+      "bedEvery": 16,
+      "sustain": 5
+    }
+  }
 }

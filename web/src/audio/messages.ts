@@ -2,6 +2,7 @@ import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/type
 import type { EngineTelemetry } from '../dsp/engine';
 import type { SampleBank } from '../dsp/sampler';
 import type { OceanParams } from '../dsp/ocean';
+import type { WorldMusic } from '../dsp/composer';
 
 export type ToEngine =
   | { type: 'mode'; mode: ModeSpec; params: SoundParams }
@@ -14,7 +15,10 @@ export type ToEngine =
   | { type: 'chime' }
   | { type: 'bank'; bank: SampleBank }
   | { type: 'ocean'; ocean: OceanParams }
-  | { type: 'pluck'; x: number; y: number };
+  | { type: 'pluck'; x: number; y: number }
+  | { type: 'world'; world: WorldMusic | null }
+  | { type: 'texture'; t: number }
+  | { type: 'call' };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
 
@@ -32,5 +36,8 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'bank': e.setBank(m.bank); break;
     case 'ocean': e.setOcean(m.ocean); break;
     case 'pluck': e.pluck(m.x, m.y); break;
+    case 'world': e.setWorld(m.world); break;
+    case 'texture': e.setTexture(m.t); break;
+    case 'call': e.callAnimal(); break;
   }
 }

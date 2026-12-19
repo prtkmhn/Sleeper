@@ -10,6 +10,7 @@ import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } fro
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
 import { Ocean, type OceanParams } from './ocean';
+import { Composer, type WorldMusic } from './composer';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
 
 /** Mixer buses for sampled notes. */
@@ -18,12 +19,13 @@ const BUS_BASS = 1;
 const BUS_MELODY = 2;
 const BUS_ARP = 3;
 const BUS_CHIME = 4;
+const BUS_WORLD = 5;
 
 /** Loop lengths relative to the shortest: chosen so they almost never line up (Eno, Music for Airports). */
 const LOOP_RATIOS = [1, 1.27, 1.61, 2.03, 2.57, 3.19];
 
 interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[] }
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck'; first: boolean }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number }
 
 const SUB = 32; // samples per control update
 
@@ -61,7 +63,8 @@ export class LullEngine {
   private samplers: SamplerVoice[] = [];
   private samplerBus: number[] = [];
   private bank: SampleBank = {};
-  private busGain = new Float64Array(5);
+  private busGain = new Float64Array(6);
+  private composer: Composer;
   private loops: MelodyLoop[] = [];
   private voiced: number[] = [];
 
@@ -215,6 +218,7 @@ export class LullEngine {
     this.smLevel = new OnePole(ctlRate, 3);
     this.extras = new Extras(sr, seed);
     this.ocean = new Ocean(sr, seed);
+    this.composer = new Composer(seed);
     this.mixLpL = new Svf(sr);
     this.mixLpR = new Svf(sr);
   }
@@ -273,6 +277,15 @@ export class LullEngine {
     this.gateTarget = 0;
   }
 
+  /** The world of the sea you're in gives the music its own voice on top; null for none. */
+  setWorld(w: WorldMusic | null): void { this.composer.setWorld(w); }
+
+  /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
+  setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
+
+  /** An animal calls out now (a double tap on the water). */
+  callAnimal(): void { this.ocean.callSoon(); }
+
   /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
   chime(): void {
     if (!this.mode) return;
@@ -297,6 +310,7 @@ export class LullEngine {
     const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
     const midi = this.fitToChord(scaleNote(this.mode.rootMidi + 12, this.mode.scale, step));
     this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
+    this.composer.hear(step);
   }
 
   get currentNoiseColor(): NoiseColor {
@@ -430,7 +444,7 @@ export class LullEngine {
       if (this.sampleClock < lp.next) continue;
       lp.next += Math.round(lp.period * stretch * this.sr);
       if (i >= active || m.layers.bells <= 0) continue;
-      if (!this.rng.chance(0.62 + 0.3 * density)) continue;
+      if (!this.rng.chance((0.62 + 0.3 * density) * (this.composer.active ? 0.55 : 1))) continue;
       if (this.rng.chance(0.15)) {
         const k = this.rng.int(lp.degrees.length);
         lp.degrees[k] += this.rng.chance(0.5) ? 1 : -1;
@@ -447,6 +461,21 @@ export class LullEngine {
         const at = this.sampleClock + Math.round(this.rng.range(0.6, 1.8) * this.sr);
         this.enqueue({ at, midi, vel: 0.4, pan: this.rng.range(-0.8, 0.8), kind: 'sparkle', first: false });
       }
+    }
+  }
+
+  /** The world's own voice: turns the composer's notes into pitches in this soundscape's key and harmony. */
+  private runComposer(): void {
+    const m = this.mode;
+    this.composer.step(SUB / this.sr, this.params.tempo);
+    for (const n of this.composer.out) {
+      let midi: number;
+      if (n.chord) midi = this.chord[n.deg % 4] + 12 * Math.floor(n.deg / 4) + 12 * n.octave;
+      else midi = scaleNote(m.rootMidi + 12 * (1 + n.octave), m.scale, n.deg);
+      if (n.fit) midi = this.fitToChord(midi);
+      while (midi > 100) midi -= 12;
+      while (midi < 28) midi += 12;
+      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold });
     }
   }
 
@@ -485,6 +514,18 @@ export class LullEngine {
       } else {
         this.playBell(q.midi, 2, 0.9, 3.2, 0.9, q.pan);
       }
+      return;
+    }
+    if (q.kind === 'world') {
+      const inst = q.inst ?? o.melody;
+      const z = this.bank[inst];
+      if (z) {
+        const sustained = inst === 'flute' || inst === 'strings';
+        this.playSample(inst, z, q.midi, q.vel, sustained ? 0.15 : 0.002, q.hold ?? 2, sustained ? 1.8 : 1.6, q.pan, width, 0, BUS_WORLD);
+      } else {
+        this.playBell(q.midi, 3.5, 0.5, 2.4, q.vel * 0.9, q.pan);
+      }
+      this.telemetry.notes++;
       return;
     }
     if (q.kind === 'pluck') {
@@ -594,6 +635,7 @@ export class LullEngine {
     bg[BUS_MELODY] = Math.pow(this.lv.bells, 0.6) * 0.9;
     bg[BUS_ARP] = this.lv.arp * 0.38;
     bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
+    bg[BUS_WORLD] = m.layers.bells > 0 ? 0.62 : 0.3;
 
     // wind filter
     const wc = this.windCenter.tick();
@@ -637,6 +679,7 @@ export class LullEngine {
         this.subCount = SUB - 1;
         this.control();
         this.runLoops();
+        if (this.composer.active && this.gateTarget > 0) this.runComposer();
         while (this.noteQueue.length && this.noteQueue[0].at <= this.sampleClock) this.playQueued(this.noteQueue.shift()!);
       }
       this.sampleClock++;

@@ -1,5 +1,6 @@
 // Deep Garden: where each soundscape lives in the underwater world, which sea animal swims there today,
 // and the scene the 3D engine draws for it. Pure functions, mirrored in Swift (LullCore/Garden.swift).
+import type { WorldMusic } from '../dsp/composer';
 import data from '../../../shared/garden.json';
 import { MODES, modeById } from './modes';
 import type { WeatherCondition } from './types';
@@ -33,6 +34,13 @@ export const REALM_NAMES: Record<Realm, string> = Object.fromEntries(
 export const zoneName = (id: string): string => `${REALM_NAMES[realmOf(id)]} · ${BAND_FEEL[bandOf(id)]}`;
 
 /** Soundscapes in a band, in the app's usual order. */
+/** The soundscapes that live in a world, the calmest place first. */
+export const modesInRealm = (r: string): string[] => MODES.filter((m) => GM[m.id]?.realm === r).sort((a, b) => (GM[a.id].place ?? 0) - (GM[b.id].place ?? 0)).map((m) => m.id);
+/** The voice a world gives the music (shared/garden.json worldMusic), by realm. */
+export function worldMusicFor(realm: string): WorldMusic | null {
+  const key = (data.realms as Record<string, { music?: string }>)[realm]?.music;
+  return key ? ((data as unknown as { worldMusic: Record<string, WorldMusic> }).worldMusic[key] ?? null) : null;
+}
 export const modesInBand = (b: Band): string[] => MODES.filter((m) => GM[m.id]?.band === b).map((m) => m.id);
 
 export function dayOfYear(d: Date): number {

@@ -5,6 +5,7 @@ import { applyMessage, type FromEngine, type ToEngine } from './messages';
 import workletUrl from './lull-worklet.ts?worker&url';
 import { loadBank } from './bank';
 import type { OceanParams } from '../dsp/ocean';
+import type { WorldMusic } from '../dsp/composer';
 
 type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
@@ -69,6 +70,8 @@ export class LullPlayer {
       this.fallback = engine;
     }
     await resumed;
+    if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
+    this.send({ type: 'texture', t: this.lastTexture });
     loadBank(ctx, (bank, buffers) => {
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
       else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage({ type: 'bank', bank } satisfies ToEngine, buffers);
@@ -109,6 +112,12 @@ export class LullPlayer {
   chime(): void { this.send({ type: 'chime' }); }
   setOcean(ocean: OceanParams): void { this.send({ type: 'ocean', ocean }); }
   pluck(x: number, y: number): void { this.send({ type: 'pluck', x, y }); }
+  /** The world of the sea gives the music its own voice. */
+  setWorld(world: WorldMusic | null): void { this.lastWorld = world; this.send({ type: 'world', world }); }
+  setTexture(t: number): void { this.lastTexture = t; this.send({ type: 'texture', t }); }
+  private lastTexture = 0.5;
+  callAnimal(): void { this.send({ type: 'call' }); }
+  private lastWorld: WorldMusic | null = null;
 
   get ready(): boolean { return !!this.node; }
   get state(): AudioContextState | 'idle' { return this.ctx?.state ?? 'idle'; }
