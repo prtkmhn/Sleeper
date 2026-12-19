@@ -49,6 +49,8 @@ final class SessionModel: ObservableObject {
     private var alarmFiredDay = -1
     private var calmSince: Date?
     private var asleepCap: Date?
+    private var snoreMaskUntil: Date?
+    private var night: NightListener?
     private var hiddenSince: Date?
 
     let store = Store.shared
@@ -56,6 +58,7 @@ final class SessionModel: ObservableObject {
     private let location = LocationProvider()
     private let steps = StepPace()
     private let heart = HeartSource()
+    private lazy var head: HeadTracker = HeadTracker(turn: audio.turn)
 
     private var sessionStart: Date?
     private var playModeBeforeBreak: ModeSpec?
@@ -132,6 +135,7 @@ final class SessionModel: ObservableObject {
             for k in LayerName.nature { if let v = store.nature[k.rawValue] { p.layers[k] = v } }
         }
         p = Sessions.applyLayerAdds(p, layerAdds)
+        if let until = snoreMaskUntil, Date() < until { p = Sessions.applyLayerAdds(p, [.noise: 0.25]) }
         if let sh = sessionShape { p = Sessions.apply(p, sh) }
         params = p
         guard push else { return }
@@ -198,6 +202,8 @@ final class SessionModel: ObservableObject {
         audio.apply { $0.play() }
         playing = true
         startTelemetry()
+        if store.headTracking { head.start() }
+        updateListener()
         if store.useHeart { heart.start { [weak self] v in self?.onHeart(v) } }
         if mode.pulseFollows == .cadence && store.useSteps { startSteps() }
         refreshSunAndWeatherIfStale()
@@ -218,6 +224,8 @@ final class SessionModel: ObservableObject {
         logCurrent()
         steps.stop()
         heart.stop()
+        head.stop()
+        updateListener()
         updateNowPlaying()
         updateActivity()
         // Let the fade finish, then release the audio hardware so other apps can play.
@@ -365,6 +373,36 @@ final class SessionModel: ObservableObject {
         store.alarmMinute = minute
         alarmFiredDay = -1
         Task { if on { await WakeAlarm.schedule(hour: hour, minute: minute) } else { WakeAlarm.cancel() } }
+    }
+
+    /// Snore and cough listening while a sleep sound plays. Asks for the microphone the first time.
+    func setListenNight(_ on: Bool) async {
+        if on, !(await NightListener.requestMic()) { store.listenNight = false; return }
+        store.listenNight = on
+        updateListener()
+    }
+
+    private var sleepy: Bool { ["sleep", "hibernation", "lullaby", "winddown"].contains(soundingMode.id) || timer == .untilAsleep }
+
+    private func updateListener() {
+        let want = store.listenNight && playing && sleepy
+        if want, night == nil {
+            let l = NightListener()
+            l.onSound = { [weak self] kind in
+                NightSounds.add(kind)
+                if kind == "snoring" { self?.snoreMaskUntil = Date().addingTimeInterval(600); self?.recompute() }
+            }
+            night = l
+            audio.setListener(l)
+        } else if !want, night != nil {
+            night = nil
+            audio.setListener(nil)
+        }
+    }
+
+    func setHeadTracking(_ on: Bool) {
+        store.headTracking = on
+        if on && playing { head.start() } else { head.stop() }
     }
 
     func setVolume(_ v: Double) {

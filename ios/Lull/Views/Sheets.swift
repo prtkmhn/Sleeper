@@ -264,6 +264,10 @@ struct SettingsSheet: View {
 
                 Section {
                     Toggle("Breathing guide", isOn: $store.breathGuide)
+                    Toggle("Sound stays put when you turn your head", isOn: Binding(get: { store.headTracking }, set: { session.setHeadTracking($0) }))
+                        .accessibilityHint("With AirPods, the music stays where it is as you move your head")
+                    Toggle("Listen for snoring at night", isOn: Binding(get: { store.listenNight }, set: { on in Task { await session.setListenNight(on) } }))
+                        .accessibilityHint("On your iPhone only. Softens snoring with gentle noise and counts it for your morning. Nothing is recorded.")
                     Toggle("Save sessions as Mindful Minutes", isOn: $store.saveMindful)
                     Stepper("Resting heart rate: \(Int(store.restingHeartRate))", value: $store.restingHeartRate, in: 40...100)
                 } header: { Text("Sound") }

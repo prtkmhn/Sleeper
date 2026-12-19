@@ -28,6 +28,8 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
     /// Recorded instruments loaded so far; kept so a rebuilt engine gets them back at once.
     private var bank: SampleBank = [:]
     private var bankRequested = false
+    /// Head-tracked rotation of the stereo field (0 when off or without motion headphones).
+    let turn = StereoTurn()
 
     /// Called on the main queue when the system pauses us (a call, unplugged headphones)
     /// or lets us resume.
@@ -52,14 +54,49 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
     func start() throws {
         if isRunning { return }
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [])
+        if listener != nil {
+            // Listening for snores needs the microphone; keep AirPods in high quality and the speaker loud.
+            try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP, .defaultToSpeaker])
+        } else {
+            try session.setCategory(.playback, mode: .default, options: [])
+        }
         // ~40 ms buffers: drawn notes still feel instant, and the CPU wakes far less often through a long night.
         try? session.setPreferredIOBufferDuration(0.04)
         try session.setActive(true)
         if source == nil { build(sampleRate: session.sampleRate > 0 ? session.sampleRate : 48_000) }
+        if let l = listener, !tapped { tapInput(l) }
         avEngine.prepare()
         try avEngine.start()
         isRunning = true
+    }
+
+    // MARK: Night listening (opt-in)
+
+    private var listener: NightListener?
+    private var tapped = false
+
+    /// Turns snore and cough listening on or off. Takes effect at once if playing.
+    func setListener(_ l: NightListener?) {
+        if let old = listener, l == nil || l !== old {
+            if tapped { avEngine.inputNode.removeTap(onBus: 0); tapped = false }
+            old.stop()
+        }
+        listener = l
+        guard isRunning else { return }
+        let wasRunning = avEngine.isRunning
+        avEngine.stop()
+        isRunning = false
+        if wasRunning { try? start() }
+    }
+
+    private func tapInput(_ l: NightListener) {
+        let input = avEngine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, l.start(format: format) else { return }
+        input.installTap(onBus: 0, bufferSize: 8192, format: format) { buf, when in
+            l.analyze(buf, at: when.sampleTime)
+        }
+        tapped = true
     }
 
     private func build(sampleRate: Double) {
@@ -78,6 +115,7 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
         }
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
         let lock = self.lock
+        let turn = self.turn
         let node = AVAudioSourceNode(format: format) { isSilence, _, frameCount, audioBufferList -> OSStatus in
             let abl = UnsafeMutableAudioBufferListPointer(audioBufferList)
             let frames = Int(frameCount)
@@ -88,6 +126,7 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
                 engine.render(left: l, right: r, frames: frames)
                 let silent = engine.isSilent
                 lock.unlock()
+                if r != l { turn.apply(l, r, frames) }
                 isSilence.pointee = ObjCBool(silent)
             } else {
                 for i in 0..<frames { l[i] = 0; r[i] = 0 }

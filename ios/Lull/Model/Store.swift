@@ -27,6 +27,8 @@ final class Store: ObservableObject {
     @Published var useHeart: Bool { didSet { d.set(useHeart, forKey: "useHeart") } }
     @Published var useSteps: Bool { didSet { d.set(useSteps, forKey: "useSteps") } }
     @Published var breathGuide: Bool { didSet { d.set(breathGuide, forKey: "breathGuide") } }
+    @Published var headTracking: Bool { didSet { d.set(headTracking, forKey: "headTracking") } }
+    @Published var listenNight: Bool { didSet { d.set(listenNight, forKey: "listenNight") } }
     @Published var saveMindful: Bool { didSet { d.set(saveMindful, forKey: "saveMindful") } }
     @Published var focusWork: Int { didSet { d.set(focusWork, forKey: "focusWork") } }
     @Published var focusBreak: Int { didSet { d.set(focusBreak, forKey: "focusBreak") } }
@@ -53,7 +55,7 @@ final class Store: ObservableObject {
 
     private init() {
         d.register(defaults: [
-            "volume": 0.8, "breathGuide": true, "focusWork": 25, "focusBreak": 5,
+            "volume": 0.8, "breathGuide": true, "headTracking": true, "focusWork": 25, "focusBreak": 5,
             "restingHeartRate": 62.0, "lastMode": "focus", "noise": "pink",
             "tune": 0.3, "alarmHour": 7, "alarmMinute": 0, "tilt": true, "ocean": 0.7, "texture": 0.5,
         ])
@@ -67,6 +69,8 @@ final class Store: ObservableObject {
         useHeart = d.bool(forKey: "useHeart")
         useSteps = d.bool(forKey: "useSteps")
         breathGuide = d.bool(forKey: "breathGuide")
+        headTracking = d.bool(forKey: "headTracking")
+        listenNight = d.bool(forKey: "listenNight")
         saveMindful = d.bool(forKey: "saveMindful")
         focusWork = d.integer(forKey: "focusWork")
         focusBreak = d.integer(forKey: "focusBreak")
