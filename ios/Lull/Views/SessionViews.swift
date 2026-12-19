@@ -207,7 +207,7 @@ struct SessionSheet: View {
                         Image(systemName: store.favorites.contains("s:\(spec.id)") ? "heart.fill" : "heart")
                             .font(.system(size: 20)).frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel("Favorite")
+                    .accessibilityLabel(store.favorites.contains("s:\(spec.id)") ? "Remove from favorites" : "Add to favorites")
                 }
                 Text("\(spec.tagline). Plays \(m.name)\(spec.outroMode.map { ", then \(Modes.byId($0).name) to finish" } ?? "").")
                     .font(.lull(15)).foregroundStyle(.secondary)

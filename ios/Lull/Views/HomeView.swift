@@ -242,6 +242,7 @@ struct NowPlayingBar: View {
             Circle()
                 .fill(RadialGradient(colors: [session.mode.colors[2], session.mode.colors[1]], center: .center, startRadius: 0, endRadius: 22))
                 .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
                 .scaleEffect(1 + 0.12 * session.telemetry.breath)
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
@@ -268,6 +269,8 @@ struct NowPlayingBar: View {
         .environment(\.colorScheme, .dark)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Open player", open)
     }
 }
 

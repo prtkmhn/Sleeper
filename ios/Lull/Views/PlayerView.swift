@@ -116,7 +116,7 @@ struct PlayerView: View {
                     .font(.system(size: 16))
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Favorite")
+            .accessibilityLabel(store.favorites.contains(favKey) ? "Remove from favorites" : "Add to favorites")
             Button { session.stopAll(); dismiss() } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 14))
