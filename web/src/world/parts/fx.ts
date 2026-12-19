@@ -1,0 +1,406 @@
+// Everything that glows or drifts in the water around you: marine snow, plankton, bubbles and embers that answer
+// your touch, jellyfish pulsing past, strings of glowing siphonophores in the deep, and shafts of light from above.
+// All of it is placed by the GPU from fixed random seeds, and wraps around the camera so the water never runs out.
+import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
+import { applyCommon, type Frame } from '../frame';
+import { COMMON } from '../shaders/common';
+import { type V3, Rand } from '../math';
+
+const WRAP = /* glsl */ `
+vec3 wrapAround(vec3 p, float box) { return uCam + mod(p - uCam + 0.5 * box, box) - 0.5 * box; }
+`;
+
+// ---------------------------------------------------------------- particles
+
+const PART_VS = `#version 300 es
+${COMMON}
+${WRAP}
+layout(location = 0) in vec4 aSeed;
+uniform mat4 uViewProj;
+uniform vec2 uViewport;
+uniform float uKind;       // 0 snow, 1 plankton, 2 bubbles, 3 sparks
+uniform float uBox;
+uniform float uSize;
+uniform vec3 uCurrent;
+uniform float uRush;       // how fast you are diving, -1..1
+uniform vec4 uStir[4];     // touches in the water: xyz, start time
+uniform vec4 uHold;        // a held finger: xyz, strength
+out float vAlpha; out float vKind; out float vTw;
+void main() {
+  vec3 s = aSeed.xyz;
+  float ph = aSeed.w * 6.2831;
+  vec3 drift;
+  if (uKind < 0.5) drift = vec3(0.0, -0.18, 0.0) + uCurrent * 0.5;
+  else if (uKind < 1.5) drift = uCurrent * 0.3;
+  else if (uKind < 2.5) drift = vec3(0.0, 1.1 + aSeed.w * 0.9, 0.0) + uCurrent * 0.2;
+  else drift = vec3(0.0, 0.7 + aSeed.w * 0.6, 0.0) + uCurrent * 0.4;
+  vec3 p = s * uBox + drift * uTime;
+  p += vec3(sin(uTime * 0.31 + ph), sin(uTime * 0.23 + ph * 1.3), cos(uTime * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
+  p = wrapAround(p, uBox);
+  for (int i = 0; i < 4; i++) {
+    float age = uTime - uStir[i].w;
+    if (age < 0.0 || age > 4.0) continue;
+    vec3 d = p - uStir[i].xyz;
+    float r = length(d);
+    float wave = exp(-pow(r - age * 4.5, 2.0) * 0.35) + exp(-r * r / 6.0);
+    p += normalize(d + 1e-4) * wave * exp(-age * 1.1) * 2.2;
+  }
+  if (uHold.w > 0.0) {
+    vec3 d = uHold.xyz - p;
+    float r = length(d);
+    float pull = uHold.w * exp(-r * r / 60.0);
+    float a = uTime * 1.4 + ph;
+    vec3 orbit = uHold.xyz + vec3(cos(a), sin(a * 0.7) * 0.5, sin(a)) * (1.2 + aSeed.w * 2.5);
+    p = mix(p, orbit, clamp(pull, 0.0, 0.92));
+  }
+  vec4 clip = uViewProj * vec4(p, 1.0);
+  gl_Position = clip;
+  float dist = max(clip.w, 0.1);
+  float size = uSize * (0.5 + aSeed.w);
+  if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
+  gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 64.0);
+  float near = smoothstep(0.4, 2.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
+  vAlpha = near * far;
+  vKind = uKind;
+  vTw = 0.55 + 0.45 * sin(uTime * (1.0 + aSeed.w * 3.0) + ph * 7.0);
+}`;
+
+const PART_FS = `#version 300 es
+${COMMON}
+uniform float uAmount;
+in float vAlpha; in float vKind; in float vTw;
+out vec4 outColor;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = length(q);
+  if (r > 1.0) discard;
+  vec3 c; float a;
+  if (vKind < 0.5) { c = mix(uTop, vec3(1.0), 0.5) * (0.5 + 0.6 * uLight) + uAccent * 0.08; a = (1.0 - r) * 0.35; }
+  else if (vKind < 1.5) { c = uAccent * (1.2 + 1.8 * uBeat) * vTw; a = pow(1.0 - r, 2.0); }
+  else if (vKind < 2.5) {
+    float ring = smoothstep(0.65, 0.9, r) * (1.0 - smoothstep(0.9, 1.0, r));
+    float spec = smoothstep(0.35, 0.0, length(q - vec2(-0.35, 0.35)));
+    c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
+    a = ring * 0.4 + spec * 0.5;
+  } else { c = vec3(1.0, 0.45, 0.12) * (1.6 + uBeat) * vTw; a = pow(1.0 - r, 1.6); }
+  outColor = vec4(c * a * vAlpha * uAmount, 0.0);
+}`;
+
+// ---------------------------------------------------------------- jellyfish
+
+const JELLY_VS = `#version 300 es
+${COMMON}
+${WRAP}
+layout(location = 0) in vec3 aPos;      // bell: unit dome; tentacle: x across, y along
+layout(location = 4) in vec4 iSeed;     // xyz in 0..1, size
+layout(location = 5) in vec4 iMore;     // phase, hue, tentacle index (-1 for the bell), speed
+uniform mat4 uViewProj;
+uniform float uBox;
+uniform float uTouchT;
+uniform vec3 uTouchP;
+out vec3 vWp; out vec3 vN; out vec2 vUv; out float vHue; out float vPart;
+void main() {
+  float ph = iMore.x, size = iSeed.w, sp = iMore.w;
+  float t = uTime * sp + ph;
+  float pulse = pow(0.5 + 0.5 * sin(t * 1.6), 3.0);
+  vec3 c = iSeed.xyz * uBox + vec3(sin(t * 0.13) * 3.0, t * 0.35 - pulse * 0.2, cos(t * 0.11) * 3.0);
+  c = wrapAround(c, uBox);
+  // a touch nearby makes them pulse away
+  float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
+  c += normalize(c - uTouchP + 1e-4) * near * 3.0;
+  vec3 p;
+  if (iMore.z < 0.0) {
+    vec3 q = aPos;
+    float squeeze = 1.0 - pulse * 0.28;
+    q.xz *= squeeze * (1.0 + 0.06 * sin(atan(q.z, q.x) * 8.0 + t * 2.0) * (1.0 - q.y));
+    q.y *= 1.0 + pulse * 0.2;
+    p = c + q * size;
+    vN = normalize(vec3(aPos.x, aPos.y * 1.4, aPos.z));
+    vUv = vec2(atan(aPos.z, aPos.x), aPos.y);
+    vPart = 0.0;
+  } else {
+    float k = iMore.z, along = aPos.y;
+    float a = k * 0.785 + ph;
+    vec3 root = c + vec3(cos(a), -0.05, sin(a)) * size * 0.7 * (1.0 - pulse * 0.25);
+    float L = size * (3.0 + 2.0 * fract(k * 0.37));
+    vec3 wave = vec3(sin(t * 1.2 - along * 5.0 + k), 0.0, cos(t * 1.1 - along * 4.0 + k * 2.0)) * along * size * 0.5;
+    p = root + vec3(0.0, -along * L, 0.0) + wave;
+    p.x += aPos.x * 0.012 * size * (1.0 - along);
+    vN = vec3(0.0, 0.0, 1.0);
+    vUv = vec2(aPos.x, along);
+    vPart = 1.0;
+  }
+  vHue = iMore.y;
+  vWp = p;
+  gl_Position = uViewProj * vec4(p, 1.0);
+}`;
+
+const JELLY_FS = `#version 300 es
+${COMMON}
+uniform vec3 uJellyA; uniform vec3 uJellyB;
+uniform float uGlow;
+in vec3 vWp; in vec3 vN; in vec2 vUv; in float vHue; in float vPart;
+out vec4 outColor;
+void main() {
+  vec3 v = normalize(uCam - vWp);
+  vec3 tint = mix(uJellyA, uJellyB, vHue);
+  float dist = length(uCam - vWp);
+  float k = exp(-dist * uFog * 0.8);
+  float near = smoothstep(2.0, 7.0, dist);
+  if (vPart < 0.5) {
+    vec3 n = normalize(vN);
+    float rim = pow(1.0 - abs(dot(n, v)), 2.2);
+    float canals = smoothstep(0.85, 1.0, abs(sin(vUv.x * 4.0))) * (1.0 - vUv.y);
+    float gonads = smoothstep(0.35, 0.1, abs(vUv.y - 0.55)) * (0.5 + 0.5 * sin(vUv.x * 2.0)) * 0.6;
+    float edge = smoothstep(0.12, 0.0, vUv.y);
+    vec3 c = tint * (rim * 1.2 + canals * 0.35 + gonads * 0.7 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
+    outColor = vec4(c * k * near, 0.0);
+  } else {
+    float a = (1.0 - abs(vUv.x)) * (1.0 - vUv.y) * 0.5;
+    outColor = vec4(tint * a * (0.35 + 0.6 * uGlow) * k * near, 0.0);
+  }
+}`;
+
+// ---------------------------------------------------------------- siphonophores: long strings of glowing beads
+
+const BEAD_VS = `#version 300 es
+${COMMON}
+${WRAP}
+layout(location = 0) in vec4 aBead;     // chain seed xyz (0..1), bead index
+layout(location = 1) in vec4 aChain;    // heading, phase, length, hue
+uniform mat4 uViewProj;
+uniform vec2 uViewport;
+uniform float uBox;
+out float vA; out float vHue; out float vI;
+void main() {
+  float t = uTime * 0.25 + aChain.y;
+  vec3 dir = normalize(vec3(cos(aChain.x + sin(t * 0.2) * 0.5), sin(t * 0.13) * 0.25, sin(aChain.x + sin(t * 0.2) * 0.5)));
+  vec3 head = wrapAround(aBead.xyz * uBox + dir * t * 2.0, uBox);
+  float i = aBead.w;
+  vec3 side = normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
+  vec3 p = head - dir * i * 0.32 + side * sin(i * 0.25 - uTime * 1.3 + aChain.y) * 0.6 + vec3(0.0, cos(i * 0.18 - uTime) * 0.35, 0.0);
+  vec4 clip = uViewProj * vec4(p, 1.0);
+  gl_Position = clip;
+  gl_PointSize = clamp(0.35 * uViewport.y / max(clip.w, 0.1), 1.0, 40.0);
+  vA = (1.0 - i / aChain.z) * smoothstep(0.5, 2.0, clip.w) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, clip.w));
+  vHue = aChain.w; vI = i;
+}`;
+
+const BEAD_FS = `#version 300 es
+${COMMON}
+in float vA; in float vHue; in float vI;
+out vec4 outColor;
+void main() {
+  float r = length(gl_PointCoord * 2.0 - 1.0);
+  if (r > 1.0) discard;
+  float wave = 0.5 + 0.5 * sin(vI * 0.4 - uTime * 3.0);
+  vec3 c = mix(uAccent, vec3(0.55, 0.85, 1.0), vHue) * (0.6 + 1.6 * wave) * (0.8 + 0.6 * uBeat);
+  outColor = vec4(c * pow(1.0 - r, 2.0) * vA, 0.0);
+}`;
+
+// ---------------------------------------------------------------- light shafts
+
+const SHAFT_VS = `#version 300 es
+${COMMON}
+layout(location = 0) in vec2 aQuad;     // x -1..1, y 0..1 (top)
+layout(location = 4) in vec4 iShaft;    // x, z offset (0..1), width, phase
+uniform mat4 uViewProj;
+uniform float uBox;
+out vec2 vQ; out float vPh; out float vDist;
+void main() {
+  vec2 off = (iShaft.xy - 0.5) * uBox;
+  vec2 base = uCam.xz + mod(off - uCam.xz + 0.5 * uBox + uTime * vec2(0.08, 0.03), uBox) - 0.5 * uBox;
+  float top = uCam.y + 26.0, bottom = uCam.y - 30.0;
+  vec3 axis = normalize(vec3(-uSunDir.x, -1.0, -uSunDir.z));
+  vec3 a0 = vec3(base.x, top, base.y);
+  vec3 a = a0 + axis * (1.0 - aQuad.y) * (top - bottom);
+  vec3 toCam = normalize(uCam - a);
+  vec3 side = normalize(cross(axis, toCam));
+  float w = iShaft.z * (1.0 + (1.0 - aQuad.y) * 0.8);
+  vec3 p = a + side * aQuad.x * w;
+  vQ = aQuad; vPh = iShaft.w; vDist = length(uCam - p);
+  gl_Position = uViewProj * vec4(p, 1.0);
+}`;
+
+const SHAFT_FS = `#version 300 es
+${COMMON}
+in vec2 vQ; in float vPh; in float vDist;
+out vec4 outColor;
+void main() {
+  float across = 1.0 - smoothstep(0.0, 1.0, abs(vQ.x));
+  float flick = 0.6 + 0.4 * sin(uTime * 0.7 + vPh * 6.0 + vQ.y * 3.0);
+  float a = across * across * pow(vQ.y, 1.5) * flick * smoothstep(1.0, 6.0, vDist) * (1.0 - smoothstep(30.0, 55.0, vDist));
+  outColor = vec4(uTop * a * 0.11 * uRays * uLight, 0.0);
+}`;
+
+export interface FxLook {
+  snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number; rays: number;
+}
+
+export interface Stir { p: V3; t: number }
+
+function dome(gl: GL): Mesh {
+  const rings = 10, seg = 24, p: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const a = (i / rings) * Math.PI * 0.5;
+    for (let j = 0; j <= seg; j++) {
+      const b = (j / seg) * Math.PI * 2;
+      p.push(Math.sin(a) * Math.cos(b), Math.cos(a) * 0.75, Math.sin(a) * Math.sin(b));
+    }
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const a = i * (seg + 1) + j;
+    idx.push(a, a + seg + 1, a + 1, a + 1, a + seg + 1, a + seg + 2);
+  }
+  return mesh(gl, [{ loc: 0, size: 3, data: new Float32Array(p) }], new Uint16Array(idx));
+}
+
+function ribbon(gl: GL, segs: number): Mesh {
+  const p: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= segs; i++) p.push(-1, i / segs, 0, 1, i / segs, 0);
+  for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  return mesh(gl, [{ loc: 0, size: 3, data: new Float32Array(p) }], new Uint16Array(idx));
+}
+
+function withInstances(gl: GL, base: Mesh, size: number, data: number[][]): Mesh {
+  const vao = gl.createVertexArray()!;
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, base.buffers[0]);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, size, gl.FLOAT, false, 0, 0);
+  if (base.index) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, base.index);
+  const buffers: Record<number, WebGLBuffer> = {};
+  data.forEach((d, i) => {
+    const b = gl.createBuffer()!, loc = 4 + i;
+    gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(loc, 1);
+    buffers[loc] = b;
+  });
+  gl.bindVertexArray(null);
+  return { vao, count: base.count, index: base.index, indexType: base.indexType, buffers };
+}
+
+function freeInstances(gl: GL, m: Mesh | null): void {
+  if (!m) return;
+  for (const [loc, b] of Object.entries(m.buffers)) if (+loc >= 4) gl.deleteBuffer(b);
+  gl.deleteVertexArray(m.vao);
+}
+
+export class Fx {
+  private part: Program; private jelly: Program; private bead: Program; private shaft: Program;
+  private seeds: Mesh; private maxParticles: number;
+  private bell: Mesh; private strand: Mesh; private quad: Mesh;
+  private bells: Mesh | null = null; private strands: Mesh | null = null; private jellyN = 0;
+  private beads: Mesh | null = null;
+  private shafts: Mesh | null = null; private shaftN = 0;
+  private look: FxLook = { snow: 0.5, plankton: 0.3, bubbles: 0.3, sparks: 0, jellies: 0, siphon: 0, rays: 1 };
+  private jellyCols: [V3, V3] = [[0.6, 0.8, 1], [1, 0.6, 0.9]];
+  stirs: Stir[] = [];
+  hold: [number, number, number, number] = [0, 0, 0, 0];
+  touch = { p: [0, -999, 0] as V3, t: -99 };
+  rush = 0;
+
+  constructor(private gl: GL, maxParticles: number) {
+    this.part = program(gl, PART_VS, PART_FS, 'particles');
+    this.jelly = program(gl, JELLY_VS, JELLY_FS, 'jelly');
+    this.bead = program(gl, BEAD_VS, BEAD_FS, 'beads');
+    this.shaft = program(gl, SHAFT_VS, SHAFT_FS, 'shafts');
+    this.maxParticles = maxParticles;
+    const r = new Rand(99), s = new Float32Array(maxParticles * 4);
+    for (let i = 0; i < s.length; i++) s[i] = r.next();
+    this.seeds = mesh(gl, [{ loc: 0, size: 4, data: s }]);
+    this.bell = dome(gl); this.strand = ribbon(gl, 16);
+    this.quad = mesh(gl, [{ loc: 0, size: 2, data: new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]) }]);
+  }
+
+  build(look: FxLook, jellyA: V3, jellyB: V3, seed: number, detail: number): void {
+    this.free();
+    this.look = look; this.jellyCols = [jellyA, jellyB];
+    const r = new Rand(seed + 5), gl = this.gl;
+    this.jellyN = Math.round(look.jellies * (4 + 7 * detail));
+    if (this.jellyN) {
+      const bs: number[][] = [[], []], ts: number[][] = [[], []];
+      for (let i = 0; i < this.jellyN; i++) {
+        const seedV = [r.next(), r.next(), r.next(), r.range(0.35, 1.1)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.7, 1.2);
+        bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
+        for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
+      }
+      this.bells = withInstances(gl, this.bell, 3, bs);
+      this.strands = withInstances(gl, this.strand, 3, ts);
+    }
+    const chains = Math.round(look.siphon * (2 + 3 * detail));
+    if (chains) {
+      const a: number[] = [], b: number[] = [];
+      for (let c = 0; c < chains; c++) {
+        const s = [r.next(), r.next(), r.next()], L = Math.round(r.range(40, 90)), head = r.range(0, 6.28), ph = r.range(0, 40), hue = r.next();
+        for (let i = 0; i < L; i++) { a.push(s[0], s[1], s[2], i); b.push(head, ph, L, hue); }
+      }
+      this.beads = mesh(gl, [{ loc: 0, size: 4, data: new Float32Array(a) }, { loc: 1, size: 4, data: new Float32Array(b) }]);
+    }
+    this.shaftN = look.rays > 0.05 ? 14 : 0;
+    if (this.shaftN) {
+      const d: number[] = [];
+      for (let i = 0; i < this.shaftN; i++) d.push(r.next(), r.next(), r.range(0.6, 2.6), r.next());
+      this.shafts = withInstances(gl, this.quad, 2, [d]);
+    }
+  }
+
+  render(f: Frame, current: V3, glow: number, amount: number): void {
+    const gl = this.gl;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.depthMask(false);
+    if (this.shafts && f.light > 0.05) {
+      const p = this.shaft; p.use(); applyCommon(gl, p, f);
+      gl.uniform1f(p.u.uBox, 60);
+      gl.bindVertexArray(this.shafts.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.shaftN);
+    }
+    if (this.bells) {
+      const p = this.jelly; p.use(); applyCommon(gl, p, f);
+      gl.uniform1f(p.u.uBox, 46);
+      gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
+      gl.uniform1f(p.u.uGlow, glow);
+      gl.uniform3fv(p.u.uTouchP, this.touch.p); gl.uniform1f(p.u.uTouchT, this.touch.t);
+      draw(gl, this.bells, gl.TRIANGLES, this.jellyN);
+      draw(gl, this.strands!, gl.TRIANGLES, this.jellyN * 8);
+    }
+    if (this.beads) {
+      const p = this.bead; p.use(); applyCommon(gl, p, f);
+      gl.uniform1f(p.u.uBox, 70);
+      draw(gl, this.beads, gl.POINTS);
+    }
+    const p = this.part; p.use(); applyCommon(gl, p, f);
+    gl.uniform3fv(p.u.uCurrent, current);
+    gl.uniform1f(p.u.uRush, this.rush);
+    gl.uniform4fv(p.u.uHold, this.hold);
+    const st = new Float32Array(16).fill(-99);
+    this.stirs.slice(-4).forEach((s, i) => st.set([s.p[0], s.p[1], s.p[2], s.t], i * 4));
+    gl.uniform4fv(p.u.uStir, st);
+    const N = this.maxParticles * amount;
+    const kinds: [number, number, number, number][] = [
+      [0, this.look.snow, 34, 0.06], [1, this.look.plankton, 26, 0.09], [2, this.look.bubbles * 0.35 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.08],
+    ];
+    let offset = 0;
+    for (const [kind, share, box, size] of kinds) {
+      const n = Math.floor(N * 0.4 * Math.min(1.5, share));
+      if (n <= 0) continue;
+      const start = offset % Math.max(1, this.maxParticles - n);
+      offset += n;
+      gl.uniform1f(p.u.uKind, kind); gl.uniform1f(p.u.uBox, box); gl.uniform1f(p.u.uSize, size);
+      gl.uniform1f(p.u.uAmount, 1);
+      gl.bindVertexArray(this.seeds.vao);
+      gl.drawArrays(gl.POINTS, start, Math.min(n, this.maxParticles - start));
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  free(): void {
+    const gl = this.gl;
+    freeInstances(gl, this.bells); freeInstances(gl, this.strands); freeInstances(gl, this.shafts);
+    if (this.beads) freeMesh(gl, this.beads);
+    this.bells = this.strands = this.shafts = this.beads = null; this.jellyN = this.shaftN = 0;
+  }
+
+  destroy(): void { this.free(); for (const m of [this.seeds, this.bell, this.strand, this.quad]) freeMesh(this.gl, m); }
+}

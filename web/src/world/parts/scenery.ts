@@ -1,0 +1,640 @@
+// The places you float past: rock and coral islands drifting in open water, their gardens of coral, anemones and
+// kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
+import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
+import { applyCommon, type Frame, hex } from '../frame';
+import { COMMON } from '../shaders/common';
+import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math';
+
+export interface RealmLook {
+  islands: number; islandStyle: 'coral' | 'rock' | 'vent' | 'crystal' | 'dawn' | 'frond' | 'reef' | 'ice';
+  kelp: number; coral: number; anemone: number; accent: string; mid: string;
+  /** Ancient life (the journey's eras): Ediacaran fronds, sea lilies on their stalks. 0..1. */
+  fronds?: number; crinoids?: number;
+}
+
+const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6, mat: 7, ice: 8 } as const;
+
+/** A growing pile of triangles with a colour and a material on every vertex. */
+class Geo {
+  pos: number[] = []; nrm: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
+  get n(): number { return this.pos.length / 3; }
+  v(p: V3, n: V3, c: V3, m: number): number {
+    this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]); this.col.push(c[0], c[1], c[2]); this.mat.push(m);
+    return this.n - 1;
+  }
+  tri(a: number, b: number, c: number): void { this.idx.push(a, b, c); }
+  /** Recomputes smooth normals for vertices from `from` on. */
+  smooth(from: number, fromIdx: number): void {
+    for (let i = from * 3; i < this.nrm.length; i++) this.nrm[i] = 0;
+    for (let k = fromIdx; k < this.idx.length; k += 3) {
+      const [a, b, c] = [this.idx[k], this.idx[k + 1], this.idx[k + 2]];
+      const P = (i: number): V3 => [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]];
+      const f = cross(sub(P(b), P(a)), sub(P(c), P(a)));
+      for (const i of [a, b, c]) { this.nrm[i * 3] += f[0]; this.nrm[i * 3 + 1] += f[1]; this.nrm[i * 3 + 2] += f[2]; }
+    }
+    for (let i = from; i < this.n; i++) {
+      const q = norm([this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]);
+      this.nrm[i * 3] = q[0]; this.nrm[i * 3 + 1] = q[1]; this.nrm[i * 3 + 2] = q[2];
+    }
+  }
+}
+
+/** Unit icosphere, subdivided; shared edges reuse vertices so the surface can be smoothed after shaping. */
+function icosphere(sub: number): { v: V3[]; f: [number, number, number][] } {
+  const t = (1 + Math.sqrt(5)) / 2;
+  let v: V3[] = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => norm(p as V3));
+  let f: [number, number, number][] = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let s = 0; s < sub; s++) {
+    const cache = new Map<string, number>();
+    const mid = (a: number, b: number) => {
+      const k = a < b ? `${a},${b}` : `${b},${a}`;
+      let i = cache.get(k);
+      if (i === undefined) { i = v.length; v.push(norm(scale(add(v[a], v[b]), 0.5))); cache.set(k, i); }
+      return i;
+    };
+    const nf: [number, number, number][] = [];
+    for (const [a, b, c] of f) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); nf.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+    f = nf; v = [...v];
+  }
+  return { v, f };
+}
+
+interface Spot { p: V3; n: V3 }
+
+const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
+  coral: ['#b89c86', '#e8cfa5'], rock: ['#3e4a43', '#6f7f57'], vent: ['#201a1a', '#3d2a22'], crystal: ['#252b3f', '#3c4566'],
+  dawn: ['#14191b', '#2c3634'], frond: ['#7d6e5f', '#bfae93'], reef: ['#4f5d5c', '#93a08f'], ice: ['#6f97b8', '#d6ecf8'],
+};
+
+/** A floating island: a lumpy rock with a flattened top, its underside drawn down into hanging spires. */
+function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number): Spot[] {
+  const ico = icosphere(R > 6 ? 4 : 3);
+  const base = g.n, baseIdx = g.idx.length;
+  const [cA, cB] = ROCK[style].map(hex);
+  const tops: Spot[] = [];
+  for (const u of ico.v) {
+    const lump = fbm3(u[0] * 1.7 + seed, u[1] * 1.7, u[2] * 1.7 + seed * 0.3, 5);
+    let rad = R * (0.72 + 0.62 * lump);
+    let y = u[1];
+    if (y > 0.25) y = 0.25 + (y - 0.25) * 0.35;                       // plateau on top
+    let xz = 1;
+    if (y < 0) {
+      const spike = Math.pow(fbm3(u[0] * 4 + seed, 0, u[2] * 4, 3), 2.2) * (style === 'ice' ? 5.2 : 3.2);
+      y *= 1.25 + spike;                                               // hanging spires below
+      xz = 1 + y * 0.18;
+    }
+    const p: V3 = [at[0] + u[0] * rad * xz, at[1] + y * rad, at[2] + u[2] * rad * xz];
+    const strata = 0.5 + 0.5 * Math.sin(p[1] * 2.3 + lump * 6);
+    const top = Math.max(0, u[1]);
+    let c = mix3(cA, cB, strata * 0.6 + top * 0.4);
+    if (style === 'coral' && top > 0.6) c = mix3(c, hex('#f2e2c4'), 0.6);
+    if (style === 'rock' && top > 0.55) c = mix3(c, hex('#4f7a3a'), 0.55);
+    if (style === 'frond' && top > 0.5) c = mix3(c, hex('#8f8a62'), 0.5);  // the old microbial mat, like elephant skin
+    if (style === 'reef' && top > 0.6) c = mix3(c, hex('#c9c2a4'), 0.4);
+    if (style === 'ice' && top > 0.45) c = mix3(c, hex('#f4fbff'), 0.75);   // snow on the ice
+    let m: number = style === 'ice' ? MAT.ice : MAT.rock;
+    if ((style === 'vent' || style === 'dawn') && fbm3(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9, 3) > (style === 'dawn' ? 0.66 : 0.62)) m = MAT.vent;
+    if (style === 'dawn' && top > 0.6 && m !== MAT.vent) { m = MAT.mat; c = mix3(c, hex('#6fa89a'), 0.55); }
+    g.v(p, u, c, m);
+    if (u[1] > 0.55) tops.push({ p, n: u });
+  }
+  for (const [a, b, c] of ico.f) g.tri(base + a, base + c, base + b);
+  g.smooth(base, baseIdx);
+  // use the smoothed normals for the planting spots
+  return tops.map((s) => s).filter((_, i) => i % 2 === 0).map((s) => ({ p: s.p, n: [0, 1, 0] as V3 }));
+}
+
+/** Tube along a list of points, radius tapering, used for branching coral, vent chimneys and stalks. */
+function tube(g: Geo, pts: V3[], r0: number, r1: number, c: V3, m: number, sides = 6): void {
+  const base = g.n, baseIdx = g.idx.length;
+  for (let i = 0; i < pts.length; i++) {
+    const d = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
+    const a = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const b = cross(d, a);
+    const r = r0 + (r1 - r0) * (i / (pts.length - 1));
+    for (let j = 0; j < sides; j++) {
+      const t = (j / sides) * Math.PI * 2;
+      const n = add(scale(a, Math.cos(t)), scale(b, Math.sin(t)));
+      g.v(add(pts[i], scale(n, r)), n, c, m);
+    }
+  }
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) {
+    const a = base + i * sides + j, b = base + i * sides + (j + 1) % sides;
+    g.tri(a, b, a + sides); g.tri(b, b + sides, a + sides);
+  }
+  const tip = g.v(pts[pts.length - 1], norm(sub(pts[pts.length - 1], pts[pts.length - 2])), c, m);
+  const last = base + (pts.length - 1) * sides;
+  for (let j = 0; j < sides; j++) g.tri(last + j, last + (j + 1) % sides, tip);
+  g.smooth(base, baseIdx);
+}
+
+function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir: V3 = [0, 1, 0]): void {
+  const len = size * r.range(0.5, 0.9);
+  const pts: V3[] = [p];
+  let cur = p, d = dir;
+  for (let i = 0; i < 4; i++) {
+    d = norm(add(d, [r.range(-0.25, 0.25), 0.12, r.range(-0.25, 0.25)]));
+    cur = add(cur, scale(d, len / 4));
+    pts.push(cur);
+  }
+  const rad = size * 0.07 * Math.pow(0.72, depth);
+  tube(g, pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, depth > 1 ? 4 : 5);
+  if (depth < 2) {
+    const kids = 2 + (r.next() < 0.5 ? 1 : 0);
+    for (let k = 0; k < kids; k++) {
+      const at = pts[2 + (k % 2)];
+      const nd = norm(add(d, [r.range(-0.9, 0.9), r.range(0, 0.5), r.range(-0.9, 0.9)]));
+      branchCoral(g, r, at, size * 0.68, c, depth + 1, nd);
+    }
+  }
+}
+
+function brainCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  const ico = icosphere(2), base = g.n, baseIdx = g.idx.length, k = r.range(5, 9);
+  for (const u of ico.v) {
+    const ridges = 0.92 + 0.08 * Math.sin(u[0] * k * 3 + Math.sin(u[2] * k * 2) * 2) * Math.cos(u[2] * k * 3);
+    const y = Math.max(u[1], -0.15);
+    g.v([p[0] + u[0] * size * ridges, p[1] + y * size * 0.7 * ridges, p[2] + u[2] * size * ridges], u, mix3(c, [0.95, 0.9, 0.7], 0.3), MAT.coral);
+  }
+  for (const [a, b, cc] of ico.f) g.tri(base + a, base + cc, base + b);
+  g.smooth(base, baseIdx);
+}
+
+function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  const yaw = r.range(0, Math.PI), d: V3 = [Math.cos(yaw), 0, Math.sin(yaw)], n: V3 = [-d[2], 0, d[0]];
+  const base = g.n, rings = 6, seg = 10;
+  for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
+    const a = (j / seg - 0.5) * 2.4, rr = (i / rings) * size;
+    const q = add(p, add(scale(d, Math.sin(a) * rr), [0, Math.cos(a) * rr * 0.95 + 0.05, 0]));
+    const curl = Math.sin(a * 2 + i) * 0.06 * size;
+    g.v(add(q, scale(n, curl)), n, c, MAT.fan);
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const a = base + i * (seg + 1) + j;
+    g.tri(a, a + 1, a + seg + 1); g.tri(a + 1, a + seg + 2, a + seg + 1);
+  }
+}
+
+function crystal(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  for (let k = 0; k < 5; k++) {
+    const tilt: V3 = norm([r.range(-0.6, 0.6), 1, r.range(-0.6, 0.6)]);
+    const h = size * r.range(0.6, 1.6), w = size * r.range(0.12, 0.22);
+    const a = norm(cross(tilt, [1, 0, 0])), b = cross(tilt, a);
+    const base = g.n;
+    const ring = (t: number, rad: number) => { for (let j = 0; j < 6; j++) { const ang = (j / 6) * Math.PI * 2; const nn = add(scale(a, Math.cos(ang)), scale(b, Math.sin(ang))); g.v(add(add(p, scale(tilt, t)), scale(nn, rad)), nn, c, MAT.crystal); } };
+    ring(0, w); ring(h * 0.8, w);
+    const tip = g.v(add(p, scale(tilt, h)), tilt, c, MAT.crystal);
+    for (let j = 0; j < 6; j++) {
+      const i0 = base + j, i1 = base + (j + 1) % 6;
+      g.tri(i0, i1, i0 + 6); g.tri(i1, i1 + 6, i0 + 6); g.tri(i0 + 6, i1 + 6, tip);
+    }
+  }
+}
+
+/** Stromatolites: domes of living mat laid down layer on layer, the oldest buildings on Earth. */
+function mound(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  const ico = icosphere(2), n = 2 + Math.floor(r.next() * 3);
+  for (let k = 0; k < n; k++) {
+    const base = g.n, baseIdx = g.idx.length, rad = size * (1 - k * 0.2), off: V3 = [r.range(-0.15, 0.15) * size, k * size * 0.42, r.range(-0.15, 0.15) * size];
+    for (const u of ico.v) {
+      const y = Math.max(u[1], -0.1) * 0.75;
+      const wob = 1 + 0.08 * Math.sin(u[0] * 9 + k) * Math.cos(u[2] * 7);
+      g.v([p[0] + off[0] + u[0] * rad * wob, p[1] + off[1] + y * rad, p[2] + off[2] + u[2] * rad * wob], u, mix3(c, [0.9, 0.95, 0.9], k * 0.08), MAT.mat);
+    }
+    for (const [a, b, cc] of ico.f) g.tri(base + a, base + cc, base + b);
+    g.smooth(base, baseIdx);
+  }
+}
+
+/** Dickinsonia: a flat, quilted oval lying on the sea floor, one of the first animals. Its ribs are painted into the vertex colours. */
+function disc(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  const A = 36, B = 10, base = g.n, yaw = r.range(0, Math.PI), ca = Math.cos(yaw), sa = Math.sin(yaw);
+  for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) {
+    const s = (i / A) * 2 - 1, t = (j / B) * 2 - 1;
+    const w = Math.sqrt(Math.max(0, 1 - s * s)) * 0.68;
+    const x = s * size, z = t * w * size;
+    const y = 0.05 + 0.07 * size * (1 - s * s) * (1 - t * t);
+    const rib = 0.72 + 0.28 * Math.cos(s * 22 + Math.abs(t) * 2.5);
+    const mid = 1 - 0.35 * Math.exp(-t * t * 60);
+    g.v([p[0] + x * ca - z * sa, p[1] + y, p[2] + x * sa + z * ca], [0, 1, 0], scale(c, rib * mid), MAT.sand);
+  }
+  for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) {
+    const a = base + i * (B + 1) + j;
+    g.tri(a, a + B + 1, a + 1); g.tri(a + 1, a + B + 1, a + B + 2);
+  }
+}
+
+/** Archaeocyath: a double-walled sponge cup, among the first reef builders. */
+function cup(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
+  const sides = 10, rings = 5, base = g.n, h = size * r.range(0.8, 1.4), tilt: V3 = [r.range(-0.2, 0.2), 1, r.range(-0.2, 0.2)];
+  for (const wall of [1, 0.78]) {
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings, rad = size * (0.12 + 0.36 * Math.pow(t, 0.8)) * wall;
+      for (let j = 0; j < sides; j++) {
+        const a = (j / sides) * Math.PI * 2, n: V3 = [Math.cos(a), 0.25, Math.sin(a)];
+        g.v([p[0] + tilt[0] * h * t + Math.cos(a) * rad, p[1] + h * t * (wall === 1 ? 1 : 0.98), p[2] + tilt[2] * h * t + Math.sin(a) * rad], wall === 1 ? n : scale(n, -1), wall === 1 ? c : scale(c, 0.55), MAT.sponge);
+      }
+    }
+  }
+  const per = (rings + 1) * sides;
+  for (let w = 0; w < 2; w++) for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
+    const a = base + w * per + i * sides + j, b = base + w * per + i * sides + (j + 1) % sides;
+    g.tri(a, b, a + sides); g.tri(b, b + sides, a + sides);
+  }
+  // the rim joins the two walls
+  for (let j = 0; j < sides; j++) {
+    const o = base + rings * sides + j, o2 = base + rings * sides + (j + 1) % sides;
+    g.tri(o, o + per, o2); g.tri(o2, o + per, o2 + per);
+  }
+}
+
+const BED: Partial<Record<RealmLook['islandStyle'], [string, string]>> = {
+  dawn: ['#2b3a37', '#0d1112'], frond: ['#a89a73', '#5d5640'], reef: ['#b7b39a', '#5f6a5c'], ice: ['#eaf5fd', '#8aa9c2'],
+};
+
+function seabed(g: Geo, y: number, seed: number, style: RealmLook['islandStyle']): void {
+  const N = 90, S = 220, base = g.n, baseIdx = g.idx.length;
+  const [sandC, darkC] = BED[style] ?? ['#c9b48c', '#6f6250'];
+  const sand = hex(sandC), dark = hex(darkC);
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const x = (i / N - 0.5) * S, z = (j / N - 0.5) * S;
+    const dune = Math.sin(x * 0.18 + Math.sin(z * 0.05) * 2) * 0.5 + fbm3(x * 0.03 + seed, 0, z * 0.03, 4) * 6;
+    const g0 = fbm3(x * 0.2, 1, z * 0.2, 2);
+    g.v([x, y + dune - 3, z], [0, 1, 0], mix3(dark, sand, 0.4 + 0.6 * g0), MAT.sand);
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const a = base + i * (N + 1) + j;
+    g.tri(a, a + 1, a + N + 1); g.tri(a + 1, a + N + 2, a + N + 1);
+  }
+  g.smooth(base, baseIdx);
+}
+
+// ---------------------------------------------------------------- swaying plants (kelp ribbons, anemone tentacles)
+
+const STATIC_VS = `#version 300 es
+${COMMON}
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNrm;
+layout(location = 2) in vec3 aCol;
+layout(location = 3) in float aMat;
+uniform mat4 uViewProj;
+out vec3 vWp; out vec3 vN; out vec3 vCol; flat out int vMat;
+void main() {
+  vWp = aPos; vN = aNrm; vCol = aCol; vMat = int(aMat + 0.5);
+  gl_Position = uViewProj * vec4(aPos, 1.0);
+}`;
+
+const STATIC_FS = `#version 300 es
+${COMMON}
+uniform float uGlow;
+in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
+out vec4 outColor;
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 alb = vCol;
+  vec3 emit = vec3(0.0);
+  float detail = fbm(vWp * 1.7);
+  if (vMat == 0) alb *= 0.75 + 0.5 * detail;
+  else if (vMat == 1) alb *= 0.85 + 0.25 * vnoise(vWp * 6.0);
+  else if (vMat == 2) {
+    alb *= 0.8 + 0.35 * vnoise(vWp * 14.0);
+    // corals glow softly in the dark, the way they do under blue light
+    emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (1.0 - uLight) * 1.6;
+  } else if (vMat == 3) {
+    float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
+    emit = uAccent * (0.6 + 1.4 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
+    alb *= 0.4;
+  } else if (vMat == 4) {
+    float crack = smoothstep(0.55, 0.75, fbm(vWp * 0.9 + vec3(0.0, -uTime * 0.05, 0.0)));
+    emit = vec3(1.0, 0.36, 0.08) * crack * (1.4 + 0.6 * sin(uTime * 1.3 + vWp.x)) * (0.8 + 0.4 * uBeat);
+  } else if (vMat == 5) {
+    vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
+    float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
+    if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
+    emit = alb * uAccent * uGlow * 0.4 * (1.0 - uLight);
+  } else if (vMat == 6) {
+    // sponge: a skin full of pores
+    alb *= 0.55 + 0.45 * smoothstep(0.28, 0.42, vnoise(vWp * 24.0));
+    // pale and a little translucent, so the reef reads even in the half-light
+    emit = alb * mix(uTop, vec3(1.0), 0.35) * (0.16 + 0.22 * uGlow) * (0.6 + 0.4 * n.y);
+  } else if (vMat == 7) {
+    // living mat: thin layers laid down over ages, glowing faintly as it breathes
+    alb *= 0.72 + 0.32 * sin(vWp.y * 26.0 + detail * 5.0);
+    emit = alb * uAccent * (0.25 + 0.35 * sin(uTime * 0.5 + vWp.x * 0.6 + vWp.z * 0.4)) * (1.2 - uLight) * (0.6 + 0.6 * uGlow);
+  } else if (vMat == 8) {
+    // ice: frosted on top, glassy blue inside, a cold rim of light, and glints that catch as you move
+    float f = 1.0 - abs(dot(n, normalize(uCam - vWp)));
+    alb *= 0.82 + 0.3 * detail;
+    vec3 inner = mix(vec3(0.35, 0.78, 1.0), uAccent, 0.3);
+    emit = inner * (0.1 + 0.55 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
+    float glint = step(0.993, hash1(floor(vWp * 18.0))) * (0.5 + 0.5 * sin(uTime * 2.0 + hash1(floor(vWp * 18.0) + 3.0) * 30.0));
+    emit += vec3(1.0) * glint * 1.6;
+  }
+  float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
+  vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
+  outColor = vec4(fogged(col, vWp), 1.0);
+}`;
+
+const FLORA_VS = `#version 300 es
+${COMMON}
+layout(location = 0) in vec3 aPos;      // x across (-1..1), y along (0..1)
+layout(location = 4) in vec4 iBase;     // xyz, length
+layout(location = 5) in vec4 iDir;      // grow direction xyz, phase
+layout(location = 6) in vec4 iLook;     // width, hue mix, kind (0 kelp, 1 tentacle, 2 frond, 3 sea-lily stalk, 4 arm), -
+uniform mat4 uViewProj;
+uniform vec3 uCurrent;
+uniform vec4 uTouch;                    // xyz, strength
+out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
+void main() {
+  float t = aPos.y, L = iBase.w, ph = iDir.w;
+  vec3 up = normalize(iDir.xyz);
+  vec3 side = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+  float kind = iLook.z;
+  // kinds: 0 kelp ribbon, 1 anemone tentacle, 2 Ediacaran frond, 3 sea-lily stalk, 4 sea-lily arm
+  bool kelp = kind < 0.5, frond = kind > 1.5 && kind < 2.5, stalk = kind > 2.5 && kind < 3.5, arm = kind > 3.5;
+  // ribbons twist slowly along their length; fronds turn a little
+  float tw = kelp ? sin(t * 3.0 + ph) * 1.1 : frond ? sin(ph) * 0.6 + t * 0.4 : 0.0;
+  vec3 s2 = side * cos(tw) + cross(up, side) * sin(tw);
+  float w = iLook.x * (kelp ? (0.55 + 0.45 * sin(t * 3.14159)) * (0.75 + 0.25 * sin(t * 40.0 + ph))
+    : frond ? (t < 0.12 ? 0.08 : pow(sin(3.14159 * (t - 0.12) / 0.88), 0.75))
+    : stalk ? 1.0 - t * 0.3 : arm ? 1.0 - t * 0.55 : (1.0 - t * 0.7));
+  vec3 p = iBase.xyz + up * t * L + s2 * aPos.x * w;
+  // the current bends them; the bend grows toward the tip
+  float bendT = pow(t, kelp ? 1.6 : 1.2);
+  float sway = sin(uTime * (kelp ? 0.55 : frond || stalk ? 0.4 : 1.4) + ph + t * 2.2);
+  float give = kelp ? 0.22 : frond ? 0.07 : stalk ? 0.1 : 0.4;
+  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.35 * sin(uTime * 0.9 + ph * 1.7 + t * 3.0)) * bendT * L * give;
+  // sea-lily arms curl inward as they feed, and open again
+  if (arm) bend += (-up * 0.6 + vec3(0.0, -1.0, 0.0) * 0.4) * t * t * L * (0.35 + 0.25 * sin(uTime * 0.5 + ph));
+  bend.y -= length(bend) * 0.3;
+  // touch pushes them away
+  vec3 away = p - uTouch.xyz;
+  float d = length(away);
+  bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 18.0);
+  p += bend;
+  vWp = p; vN = normalize(cross(up, s2)); vT = t; vKind = kind; vHue = iLook.y; vAcross = aPos.x;
+  gl_Position = uViewProj * vec4(p, 1.0);
+}`;
+
+const FLORA_FS = `#version 300 es
+${COMMON}
+uniform vec3 uKelpA; uniform vec3 uKelpB; uniform vec3 uAnemA; uniform vec3 uAnemB;
+uniform float uGlow;
+in vec3 vWp; in vec3 vN; in float vT; in float vKind; in float vHue; in float vAcross;
+out vec4 outColor;
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 v = normalize(uCam - vWp);
+  vec3 alb, emit = vec3(0.0);
+  if (vKind < 0.5) {
+    alb = mix(uKelpA, uKelpB, vT * 0.7 + vHue * 0.3);
+    alb *= 0.8 + 0.3 * vnoise(vec3(vAcross * 3.0, vT * 40.0, vHue * 10.0));
+    float vein = 1.0 - smoothstep(0.0, 0.12, abs(vAcross));
+    alb = mix(alb, alb * 1.4, vein * 0.4);
+    // light shining through the blade from above
+    float back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * uLight;
+    emit = uKelpB * back * 1.2;
+  } else if (vKind > 1.5 && vKind < 2.5) {
+    // a frond: quilted into chevron segments down a central seam, pale and lit through from above
+    float seg = abs(fract(vT * 18.0 + abs(vAcross) * 1.2) - 0.5);
+    float seam = 1.0 - smoothstep(0.0, 0.08, abs(vAcross));
+    alb = mix(uKelpA, uKelpB, 0.45 + 0.35 * vHue + 0.25 * vT) * (0.72 + 0.4 * smoothstep(0.05, 0.35, seg));
+    alb *= 1.0 - seam * 0.35;
+    float back = pow(max(dot(-v, uSunDir), 0.0), 2.0) * (0.3 + uLight);
+    emit = uKelpB * back * 0.7 + uAccent * 0.06 * (0.5 + uGlow);
+  } else if (vKind > 2.5) {
+    // a sea lily: a stalk of stacked discs, then feathery arms with a fringe of little branches
+    vec3 c1 = mix(vec3(0.75, 0.25, 0.2), vec3(0.95, 0.75, 0.35), vHue);
+    vec3 c2 = mix(vec3(0.55, 0.3, 0.6), c1, 0.5);
+    if (vKind < 3.5) {
+      alb = mix(c2 * 0.6, c1 * 0.8, vT) * (0.75 + 0.35 * step(0.5, fract(vT * 70.0)));
+    } else {
+      float pin = step(0.35, abs(vAcross)) * step(0.45, fract(vT * 26.0));
+      if (pin > 0.5) discard;
+      alb = mix(c1, vec3(1.0, 0.9, 0.7), vT * 0.5);
+      emit = c1 * smoothstep(0.6, 1.0, vT) * 0.3 * (0.5 + uGlow);
+    }
+  } else {
+    alb = mix(uAnemA, uAnemB, vT);
+    emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.6 + 0.6 * uBeat);
+  }
+  vec3 col = alb * underwaterLight(vWp, n, 0.7 + 0.3 * vT) + emit;
+  outColor = vec4(fogged(col, vWp), 1.0);
+}`;
+
+/** One strip of quads, x across -1..1 and y along 0..1, shared by every kelp blade and tentacle. */
+function strip(gl: GL, segs: number): Mesh {
+  const p: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= segs; i++) p.push(-1, i / segs, 0, 1, i / segs, 0);
+  for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  return mesh(gl, [{ loc: 0, size: 3, data: new Float32Array(p) }], new Uint16Array(idx));
+}
+
+export class Scenery {
+  private stat: Program; private flora: Program;
+  private rocks: Mesh | null = null;
+  private blades: Mesh;
+  private plants: Mesh | null = null; private plantCount = 0;
+  private colors = { kelpA: hex('#2e4d1a'), kelpB: hex('#a8b545'), anemA: hex('#f0a0c0'), anemB: hex('#ffe3f0') };
+  /** Where the islands are, so animals and the camera can keep clear of them. */
+  solids: { p: V3; r: number }[] = [];
+  touch: [number, number, number, number] = [0, -999, 0, 0];
+
+  constructor(private gl: GL) {
+    this.stat = program(gl, STATIC_VS, STATIC_FS, 'scenery');
+    this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
+    this.blades = strip(gl, 18);
+  }
+
+  build(look: RealmLook, bandY: number, floor: boolean, seed: number, detail: number): void {
+    this.free();
+    const r = new Rand(seed), g = new Geo();
+    const acc = hex(look.accent);
+    const coralCols = [hex('#ff8a6b'), hex('#ff6fa8'), hex('#ffc65c'), hex('#b48cff'), hex('#6fe0d0'), mix3(acc, [1, 0.6, 0.6], 0.3)];
+    const plants: number[][] = [[], [], []];
+    const addPlant = (base: V3, dir: V3, L: number, w: number, hue: number, kind: number) => {
+      plants[0].push(base[0], base[1], base[2], L); plants[1].push(dir[0], dir[1], dir[2], r.range(0, 20)); plants[2].push(w, hue, kind, 0);
+    };
+    /** A sea lily: a jointed stalk with a crown of feathery arms. */
+    const crinoid = (p: V3, L: number) => {
+      const lean: V3 = norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]);
+      const hue = r.next();
+      addPlant(p, lean, L, 0.04, hue, 3);
+      const top = add(p, scale(lean, L * 0.97));
+      const arms = 6 + Math.floor(r.next() * 4);
+      for (let k = 0; k < arms; k++) {
+        const a = (k / arms) * Math.PI * 2 + r.range(-0.2, 0.2);
+        addPlant(top, norm([Math.cos(a) * 0.8, 0.9, Math.sin(a) * 0.8]), L * r.range(0.28, 0.38), 0.09, hue, 4);
+      }
+    };
+    /** A frond of the Ediacaran garden: a quilted leaf on a short stalk, rooted by a little disc. */
+    const frond = (p: V3, L: number) => addPlant(p, norm([r.range(-0.12, 0.12), 1, r.range(-0.12, 0.12)]), L, L * r.range(0.13, 0.2), r.next(), 2);
+    const discCols = [hex('#d9b9a0'), hex('#c9a58c'), hex('#e3cdb0')];
+    const spongeCols = [hex('#d9c48a'), hex('#c48a62'), hex('#b8a77a'), hex('#e0b07a')];
+    const plantAncient = (p: V3, roll: number, R: number) => {
+      const k = R / 5;
+      if (look.islandStyle === 'dawn') {
+        if (roll < 0.35) mound(g, r, p, r.range(0.5, 1.1) * k, mix3(hex('#4f8a7c'), acc, 0.2));
+        else if (roll < 0.55) tube(g, [p, add(p, [r.range(-0.2, 0.2), 1.2 * k, 0]), add(p, [r.range(-0.3, 0.3), 2.4 * k, r.range(-0.2, 0.2)])], 0.45 * k, 0.22 * k, hex('#2a2320'), MAT.vent, 7);
+      } else if (look.islandStyle === 'frond') {
+        if (roll < (look.fronds ?? 0.6) * 0.7) frond(p, r.range(0.8, 2.2) * k);
+        else if (roll < 0.85) disc(g, r, p, r.range(0.25, 0.55) * k, r.pick(discCols));
+      } else {
+        if (roll < 0.22) cup(g, r, p, r.range(0.45, 0.9) * k, r.pick(spongeCols));
+        else if (roll < 0.45) branchCoral(g, r, p, r.range(0.9, 1.8) * k, r.pick(spongeCols), 1);
+        else if (roll < 0.62 && look.crinoids) crinoid(p, r.range(1.2, 2.6) * k);
+        else if (roll < 0.8) {
+          const hue = r.next();
+          for (let q = 0; q < 16; q++) {
+            const a = (q / 16) * Math.PI * 2, rr = r.range(0.05, 0.2);
+            addPlant([p[0] + Math.cos(a) * rr, p[1], p[2] + Math.sin(a) * rr], norm([Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6]), r.range(0.35, 0.7), 0.03, hue, 1);
+          }
+        }
+      }
+    };
+    this.solids = [];
+    const count = Math.round(look.islands * (0.6 + 0.4 * detail));
+    const groundY = bandY - 9;
+    if (floor) seabed(g, groundY, seed, look.islandStyle);
+    for (let i = 0; i < count; i++) {
+      // islands sit around you, a few in view at any time, never on top of you
+      // the first one starts in front of you (the camera begins looking along -z)
+      const ang = -Math.PI / 2 + (i / count) * Math.PI * 2 + (i === 0 ? r.range(-0.25, 0.25) : r.range(-0.3, 0.3));
+      const dist = i === 0 ? r.range(20, 28) : r.range(16, 52);
+      const R = r.range(3, 8) * (i === 0 ? 1.3 : 1);
+      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.3 : bandY + r.range(-9, 7), Math.sin(ang) * dist];
+      this.solids.push({ p: at, r: R * 1.4 });
+      const tops = island(g, at, R, look.islandStyle, seed + i * 7.3);
+      for (const s of tops) {
+        const roll = r.next();
+        if (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef') {
+          plantAncient(s.p, roll, R);
+          continue;
+        }
+        if (look.crinoids && roll > 0.82) { crinoid(s.p, r.range(1.2, 3.2) * (R / 5)); continue; }
+        if (roll < look.coral * 0.55) {
+          const c = r.pick(coralCols), kind = r.next(), sz = r.range(0.6, 1.5) * (R / 5);
+          if (look.islandStyle === 'ice') crystal(g, r, s.p, sz * 1.3, mix3(hex('#d9f6ff'), acc, 0.25));
+          else if (look.islandStyle === 'crystal' || (look.islandStyle === 'vent' && kind < 0.5)) crystal(g, r, s.p, sz * (look.islandStyle === 'vent' ? 0.7 : 1), look.islandStyle === 'vent' ? hex('#ff7a3a') : acc);
+          else if (kind < 0.45) branchCoral(g, r, s.p, sz * 1.4, c);
+          else if (kind < 0.75) brainCoral(g, r, s.p, sz * 0.45, c);
+          else fanCoral(g, r, s.p, sz * 1.1, c);
+        } else if (roll < look.coral * 0.55 + look.anemone * 0.35) {
+          const hue = r.next(), n = 20;
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2, rr = r.range(0.05, 0.25);
+            addPlant([s.p[0] + Math.cos(a) * rr, s.p[1], s.p[2] + Math.sin(a) * rr], norm([Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6]), r.range(0.4, 0.8), 0.035, hue, 1);
+          }
+        } else if (roll < look.coral * 0.55 + look.anemone * 0.35 + look.kelp * 0.5) {
+          addPlant(s.p, norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), r.range(4, 11) * (R / 5), r.range(0.18, 0.32), r.next(), 0);
+        }
+      }
+      if (look.islandStyle === 'vent') {
+        const top = add(at, [0, R * 0.25, 0]);
+        tube(g, [top, add(top, [0.2, 1.6, 0]), add(top, [0.1, 3.1, 0.3]), add(top, [0.4, 4.2, 0.2])], 0.9, 0.45, hex('#2b1f1b'), MAT.vent, 8);
+      }
+    }
+    // far islands: big, misty shapes hanging in the distance, so the water feels deep in every direction
+    const far = Math.round(4 + 4 * detail);
+    for (let i = 0; i < far; i++) {
+      const ang = (i / far) * Math.PI * 2 + r.range(0, 0.6);
+      const dist = r.range(75, 135), R = r.range(9, 20);
+      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.2 : bandY + r.range(-28, 22), Math.sin(ang) * dist];
+      island(g, at, R, look.islandStyle, seed + 500 + i * 3.1);
+    }
+    // a kelp cathedral: tall stems rising from far below, all around you
+    if (look.kelp >= 0.8 && !floor) {
+      for (let i = 0; i < 150 * detail + 40; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(7, 75);
+        addPlant([Math.cos(a) * d, bandY - r.range(22, 34), Math.sin(a) * d], [r.range(-0.05, 0.05), 1, r.range(-0.05, 0.05)], r.range(26, 44), r.range(0.3, 0.5), r.next(), 0);
+      }
+    }
+    if (floor && (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef')) {
+      // the ancient sea floor: a field of vents and mats, an Ediacaran meadow, or a sponge reef
+      const n = Math.round((look.islandStyle === 'frond' ? 140 : 70) * (0.4 + 0.6 * detail));
+      for (let i = 0; i < n; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(6, 70);
+        const p: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d];
+        if (look.islandStyle === 'dawn' && i % 5 === 0) {
+          const h = r.range(3, 9);
+          tube(g, [p, add(p, [r.range(-0.4, 0.4), h * 0.35, 0]), add(p, [r.range(-0.6, 0.6), h * 0.7, r.range(-0.4, 0.4)]), add(p, [r.range(-0.5, 0.5), h, r.range(-0.5, 0.5)])], r.range(0.7, 1.3), 0.35, hex('#231d1b'), MAT.vent, 8);
+        } else plantAncient(p, r.next(), r.range(3.5, 6));
+      }
+    }
+    if (floor && look.crinoids) for (let i = 0; i < 40 * look.crinoids * detail; i++) {
+      const a = r.range(0, Math.PI * 2), d = r.range(6, 50);
+      crinoid([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(2, 5));
+    }
+    if (floor && look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
+      // a kelp forest or a coral garden across the sand
+      for (let i = 0; i < 260 * look.kelp * detail; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(8, 90);
+        addPlant([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], [0, 1, 0], r.range(6, 22), r.range(0.25, 0.4), r.next(), 0);
+      }
+      for (let i = 0; i < 70 * look.coral * detail; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(7, 60);
+        const p: V3 = [Math.cos(a) * d, groundY - 1.2, Math.sin(a) * d];
+        const c = r.pick(coralCols), k = r.next();
+        if (k < 0.4) branchCoral(g, r, p, r.range(1, 2.2), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
+      }
+    }
+    this.rocks = mesh(this.gl, [
+      { loc: 0, size: 3, data: new Float32Array(g.pos) },
+      { loc: 1, size: 3, data: new Float32Array(g.nrm) },
+      { loc: 2, size: 3, data: new Float32Array(g.col) },
+      { loc: 3, size: 1, data: new Float32Array(g.mat) },
+    ], new Uint32Array(g.idx));
+    this.plantCount = plants[0].length / 4;
+    if (this.plantCount) this.plants = this.instanced(plants);
+    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
+      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
+    this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
+  }
+
+  private instanced(data: number[][]): Mesh {
+    const gl = this.gl, vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.blades.buffers[0]);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.blades.index!);
+    const buffers: Record<number, WebGLBuffer> = {};
+    data.forEach((d, i) => {
+      const b = gl.createBuffer()!, loc = 4 + i;
+      gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(loc, 1);
+      buffers[loc] = b;
+    });
+    gl.bindVertexArray(null);
+    return { vao, count: this.blades.count, index: this.blades.index, indexType: this.blades.indexType, buffers };
+  }
+
+  render(f: Frame, glow: number, current: V3): void {
+    const gl = this.gl;
+    gl.disable(gl.CULL_FACE);
+    if (this.rocks) {
+      const p = this.stat; p.use(); applyCommon(gl, p, f);
+      gl.uniform1f(p.u.uGlow, glow);
+      draw(gl, this.rocks, gl.TRIANGLES);
+    }
+    if (this.plants) {
+      const p = this.flora; p.use(); applyCommon(gl, p, f);
+      gl.uniform3fv(p.u.uCurrent, current);
+      gl.uniform4fv(p.u.uTouch, this.touch);
+      gl.uniform3fv(p.u.uKelpA, this.colors.kelpA); gl.uniform3fv(p.u.uKelpB, this.colors.kelpB);
+      gl.uniform3fv(p.u.uAnemA, this.colors.anemA); gl.uniform3fv(p.u.uAnemB, this.colors.anemB);
+      gl.uniform1f(p.u.uGlow, glow);
+      draw(gl, this.plants, gl.TRIANGLES, this.plantCount);
+    }
+  }
+
+  free(): void {
+    const gl = this.gl;
+    if (this.rocks) freeMesh(gl, this.rocks);
+    if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
+    this.rocks = null; this.plants = null; this.plantCount = 0;
+  }
+
+  destroy(): void { this.free(); freeMesh(this.gl, this.blades); }
+}

@@ -1,0 +1,179 @@
+// The lens: the scene is drawn into a bright (HDR) image, its brightest light spills into a soft bloom, and a final
+// pass tones it down to the screen with a gentle underwater wobble, vignette, grain, and the veil used when you
+// dive from one realm into another.
+import { FULLSCREEN_VS, type GL, type Program, type Target, freeTarget, program, target } from './gl';
+import type { V3 } from './math';
+
+const PREFILTER = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uThreshold;
+in vec2 vUv; out vec4 o;
+void main() {
+  vec3 c = vec3(0.0);
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
+  c *= 0.25;
+  float b = max(c.r, max(c.g, c.b));
+  float soft = clamp(b - uThreshold + 0.5, 0.0, 1.0);
+  soft = soft * soft * 0.5;
+  float w = max(soft, b - uThreshold) / max(b, 1e-4);
+  o = vec4(c * w, 1.0);
+}`;
+
+const DOWN = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec2 uTexel;
+in vec2 vUv; out vec4 o;
+void main() {
+  vec3 c = texture(uSrc, vUv).rgb * 4.0;
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
+  o = vec4(c / 8.0, 1.0);
+}`;
+
+const UP = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uSpread;
+in vec2 vUv; out vec4 o;
+void main() {
+  vec2 d = uTexel * uSpread;
+  vec3 c = texture(uSrc, vUv).rgb * 4.0;
+  c += (texture(uSrc, vUv + vec2(d.x, 0.0)).rgb + texture(uSrc, vUv - vec2(d.x, 0.0)).rgb + texture(uSrc, vUv + vec2(0.0, d.y)).rgb + texture(uSrc, vUv - vec2(0.0, d.y)).rgb) * 2.0;
+  c += texture(uSrc, vUv + d).rgb + texture(uSrc, vUv - d).rgb + texture(uSrc, vUv + vec2(d.x, -d.y)).rgb + texture(uSrc, vUv + vec2(-d.x, d.y)).rgb;
+  o = vec4(c / 16.0, 1.0);
+}`;
+
+const COMPOSITE = `#version 300 es
+precision highp float;
+uniform sampler2D uScene; uniform sampler2D uBloom;
+uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
+uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
+in vec2 vUv; out vec4 o;
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec2 uv = vUv;
+  // the water bends the view slightly
+  uv += uWobble * vec2(sin(uv.y * 14.0 + uTime * 0.9) + sin(uv.y * 31.0 - uTime * 1.3) * 0.4, cos(uv.x * 12.0 + uTime * 0.7)) * 0.0016;
+  vec2 c = uv - 0.5;
+  vec3 col;
+  if (uLow > 0.5) col = texture(uScene, uv).rgb;
+  else {
+    vec2 sh = c * uAberr * 0.006;
+    col = vec3(texture(uScene, uv + sh).r, texture(uScene, uv).g, texture(uScene, uv - sh).b);
+  }
+  col += texture(uBloom, uv).rgb * uBloomAmt;
+  col *= uExposure * (1.0 + uFlash);
+  col = aces(col);
+  float vig = smoothstep(1.05, 0.25, length(c * vec2(1.0, 0.85)));
+  col *= mix(0.55, 1.0, vig);
+  col = pow(col, vec3(1.0 / 2.2));
+  col = mix(col, uVeilColor, uVeil);
+  col += (h(uv * uRes + fract(uTime * 13.1)) - 0.5) * uGrain;
+  o = vec4(col, 1.0);
+}`;
+
+export interface PostSettings {
+  bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
+}
+
+export class Post {
+  hdr: boolean;
+  scene: Target | null = null;
+  private mips: Target[] = [];
+  private pre: Program; private down: Program; private up: Program; private comp: Program;
+  private vao: WebGLVertexArrayObject;
+  w = 0; h = 0;
+
+  constructor(private gl: GL, private levels = 5) {
+    this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    this.pre = program(gl, FULLSCREEN_VS, PREFILTER, 'bloom-pre');
+    this.down = program(gl, FULLSCREEN_VS, DOWN, 'bloom-down');
+    this.up = program(gl, FULLSCREEN_VS, UP, 'bloom-up');
+    this.comp = program(gl, FULLSCREEN_VS, COMPOSITE, 'composite');
+    this.vao = gl.createVertexArray()!;
+  }
+
+  resize(w: number, h: number, levels: number): void {
+    if (w === this.w && h === this.h && levels === this.levels && this.scene) return;
+    this.free();
+    this.w = w; this.h = h; this.levels = levels;
+    try { this.scene = target(this.gl, w, h, this.hdr, true); }
+    catch { this.hdr = false; this.scene = target(this.gl, w, h, false, true); }
+    let mw = w, mh = h;
+    for (let i = 0; i < levels; i++) {
+      mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1);
+      this.mips.push(target(this.gl, mw, mh, this.hdr, false));
+    }
+  }
+
+  /** Binds the scene image so the world can draw into it. */
+  begin(): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene!.fb);
+    gl.viewport(0, 0, this.w, this.h);
+  }
+
+  private pass(p: Program, src: WebGLTexture, dst: Target | null, w: number, h: number, sw: number, sh: number): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
+    gl.viewport(0, 0, w, h);
+    p.use();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.uniform1i(p.u.uSrc, 0);
+    if (p.u.uTexel) gl.uniform2f(p.u.uTexel, 1 / sw, 1 / sh);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  finish(time: number, s: PostSettings, outW: number, outH: number): void {
+    const gl = this.gl;
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    const sc = this.scene!;
+    let bloomTex = this.mips[0]?.tex;
+    if (this.mips.length && s.bloom > 0) {
+      this.pre.use(); gl.uniform1f(this.pre.u.uThreshold, this.hdr ? 0.9 : 0.6);
+      this.pass(this.pre, sc.tex, this.mips[0], this.mips[0].w, this.mips[0].h, sc.w, sc.h);
+      for (let i = 1; i < this.mips.length; i++) this.pass(this.down, this.mips[i - 1].tex, this.mips[i], this.mips[i].w, this.mips[i].h, this.mips[i - 1].w, this.mips[i - 1].h);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      for (let i = this.mips.length - 1; i > 0; i--) {
+        this.up.use(); gl.uniform1f(this.up.u.uSpread, 1.0);
+        this.pass(this.up, this.mips[i].tex, this.mips[i - 1], this.mips[i - 1].w, this.mips[i - 1].h, this.mips[i].w, this.mips[i].h);
+      }
+      gl.disable(gl.BLEND);
+      bloomTex = this.mips[0].tex;
+    }
+    const p = this.comp;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, outW, outH);
+    p.use();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sc.tex); gl.uniform1i(p.u.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTex ?? sc.tex); gl.uniform1i(p.u.uBloom, 1);
+    gl.uniform1f(p.u.uTime, time);
+    gl.uniform1f(p.u.uBloomAmt, bloomTex ? s.bloom : 0);
+    gl.uniform1f(p.u.uExposure, s.exposure);
+    gl.uniform1f(p.u.uVeil, s.veil);
+    gl.uniform3fv(p.u.uVeilColor, s.veilColor);
+    gl.uniform1f(p.u.uWobble, s.wobble);
+    gl.uniform1f(p.u.uAberr, s.aberr);
+    gl.uniform1f(p.u.uGrain, s.grain);
+    gl.uniform1f(p.u.uFlash, s.flash);
+    gl.uniform1f(p.u.uLow, this.levels < 3 ? 1 : 0);
+    gl.uniform2f(p.u.uRes, outW, outH);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  free(): void {
+    if (this.scene) freeTarget(this.gl, this.scene);
+    for (const m of this.mips) freeTarget(this.gl, m);
+    this.scene = null; this.mips = []; this.w = this.h = 0;
+  }
+
+  destroy(): void { this.free(); this.gl.deleteVertexArray(this.vao); }
+}

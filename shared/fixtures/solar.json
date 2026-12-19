@@ -1,0 +1,54 @@
+[
+ {
+  "name": "Redmond Dec 17",
+  "lat": 47.674,
+  "lon": -122.121,
+  "day": 351,
+  "utc": -8,
+  "expected": {
+   "sunrise": 7.856266827459233,
+   "sunset": 16.29259100030695
+  }
+ },
+ {
+  "name": "Redmond Jun 21",
+  "lat": 47.674,
+  "lon": -122.121,
+  "day": 172,
+  "utc": -7,
+  "expected": {
+   "sunrise": 5.164155960915405,
+   "sunset": 21.16291859909201
+  }
+ },
+ {
+  "name": "Bengaluru Mar 1",
+  "lat": 12.97,
+  "lon": 77.59,
+  "day": 60,
+  "utc": 5.5,
+  "expected": {
+   "sunrise": 6.6066051622917925,
+   "sunset": 18.478152562366546
+  }
+ },
+ {
+  "name": "Tromso Dec 21",
+  "lat": 69.65,
+  "lon": 18.96,
+  "day": 355,
+  "utc": 1,
+  "expected": null
+ },
+ {
+  "name": "Sydney Jan 10",
+  "lat": -33.87,
+  "lon": 151.21,
+  "day": 10,
+  "utc": 11,
+  "expected": {
+   "sunrise": 5.903409926635469,
+   "sunset": 20.159882651358537
+  }
+ }
+]

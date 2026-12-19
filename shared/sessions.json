@@ -1,0 +1,774 @@
+{
+ "version": 1,
+ "sessions": [
+  {
+   "id": "deepwork",
+   "name": "Deep Work",
+   "tagline": "Long, steady focus with a soft start",
+   "mode": "focus",
+   "group": "focus",
+   "defaultMinutes": 90,
+   "minMinutes": 25,
+   "maxMinutes": 240,
+   "arc": {
+    "introMinutes": 3,
+    "outroMinutes": 3,
+    "start": 0.7,
+    "body": 0.9,
+    "end": 0.75,
+    "brightStart": -0.05,
+    "brightEnd": -0.04,
+    "tempoStart": 0.95,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "focustimer",
+   "name": "Focus Timer",
+   "tagline": "Work and break blocks, chime between",
+   "mode": "focus",
+   "group": "focus",
+   "defaultMinutes": 50,
+   "minMinutes": 25,
+   "maxMinutes": 240,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 0,
+    "start": 0.8,
+    "body": 0.9,
+    "end": 0.9,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true,
+   "intervals": true
+  },
+  {
+   "id": "quicktask",
+   "name": "Quick Task",
+   "tagline": "A short push to get one thing done",
+   "mode": "focus",
+   "group": "focus",
+   "defaultMinutes": 15,
+   "minMinutes": 5,
+   "maxMinutes": 45,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 1,
+    "start": 0.8,
+    "body": 1,
+    "end": 0.9,
+    "brightStart": 0,
+    "brightEnd": 0.06,
+    "tempoStart": 1.08,
+    "tempoEnd": 1.12
+   },
+   "endChime": true
+  },
+  {
+   "id": "read",
+   "name": "Read",
+   "tagline": "Quiet room tone for reading",
+   "mode": "study",
+   "group": "focus",
+   "defaultMinutes": 30,
+   "minMinutes": 10,
+   "maxMinutes": 180,
+   "arc": {
+    "introMinutes": 2,
+    "outroMinutes": 2,
+    "start": 0.65,
+    "body": 0.8,
+    "end": 0.7,
+    "brightStart": -0.06,
+    "brightEnd": -0.08,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "create",
+   "name": "Create",
+   "tagline": "Bright, open music for ideas",
+   "mode": "uplift",
+   "group": "focus",
+   "defaultMinutes": 45,
+   "minMinutes": 15,
+   "maxMinutes": 180,
+   "arc": {
+    "introMinutes": 2,
+    "outroMinutes": 2,
+    "start": 0.7,
+    "body": 0.9,
+    "end": 0.8,
+    "brightStart": 0,
+    "brightEnd": 0.04,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "chores",
+   "name": "Chores",
+   "tagline": "A beat to keep you moving",
+   "mode": "move",
+   "group": "focus",
+   "defaultMinutes": 30,
+   "minMinutes": 10,
+   "maxMinutes": 120,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 1,
+    "start": 0.8,
+    "body": 1,
+    "end": 0.9,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "powernap",
+   "name": "Power Nap",
+   "tagline": "Drift off, then a gentle lift back up",
+   "mode": "relax",
+   "group": "rest",
+   "defaultMinutes": 20,
+   "minMinutes": 10,
+   "maxMinutes": 45,
+   "arc": {
+    "introMinutes": 2,
+    "outroMinutes": 3,
+    "start": 0.6,
+    "body": 0.8,
+    "end": 1.0,
+    "brightStart": -0.08,
+    "brightEnd": 0.18,
+    "tempoStart": 1,
+    "tempoEnd": 1.25
+   },
+   "endChime": true,
+   "outroMode": "wake"
+  },
+  {
+   "id": "wakeup",
+   "name": "Wake Up",
+   "tagline": "Light rises slowly, so do you",
+   "mode": "wake",
+   "group": "rest",
+   "defaultMinutes": 15,
+   "minMinutes": 5,
+   "maxMinutes": 60,
+   "arc": {
+    "introMinutes": 8,
+    "outroMinutes": 0,
+    "start": 0.3,
+    "body": 1,
+    "end": 1,
+    "brightStart": -0.2,
+    "brightEnd": 0,
+    "tempoStart": 0.8,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "meditate",
+   "name": "Meditate",
+   "tagline": "Breathe with the swell, then a bell",
+   "mode": "relax",
+   "group": "calm",
+   "defaultMinutes": 10,
+   "minMinutes": 5,
+   "maxMinutes": 60,
+   "arc": {
+    "introMinutes": 1.5,
+    "outroMinutes": 1.5,
+    "start": 0.6,
+    "body": 0.75,
+    "end": 0.55,
+    "brightStart": -0.04,
+    "brightEnd": -0.1,
+    "tempoStart": 1,
+    "tempoEnd": 0.9
+   },
+   "endChime": true
+  },
+  {
+   "id": "selfcare",
+   "name": "Self Care",
+   "tagline": "Slow, kind music for looking after you",
+   "mode": "recovery",
+   "group": "calm",
+   "defaultMinutes": 20,
+   "minMinutes": 10,
+   "maxMinutes": 90,
+   "arc": {
+    "introMinutes": 2,
+    "outroMinutes": 2,
+    "start": 0.65,
+    "body": 0.8,
+    "end": 0.65,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true
+  },
+  {
+   "id": "anxiety",
+   "name": "Anxiety Relief",
+   "tagline": "Slower and softer as you breathe out",
+   "mode": "relax",
+   "group": "calm",
+   "defaultMinutes": 15,
+   "minMinutes": 5,
+   "maxMinutes": 60,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 4,
+    "start": 0.7,
+    "body": 0.75,
+    "end": 0.55,
+    "brightStart": 0,
+    "brightEnd": -0.12,
+    "tempoStart": 1,
+    "tempoEnd": 0.82
+   },
+   "endChime": true
+  },
+  {
+   "id": "babysleep",
+   "name": "Baby Sleep",
+   "tagline": "Music box over soft pink noise",
+   "mode": "lullaby",
+   "group": "rest",
+   "defaultMinutes": 45,
+   "minMinutes": 15,
+   "maxMinutes": 240,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 10,
+    "start": 0.8,
+    "body": 0.85,
+    "end": 0.5,
+    "brightStart": 0,
+    "brightEnd": -0.08,
+    "tempoStart": 1,
+    "tempoEnd": 0.9
+   },
+   "endChime": false
+  },
+  {
+   "id": "tinnitus",
+   "name": "Tinnitus Relief",
+   "tagline": "Masking band around 4500 Hz",
+   "mode": "tinnitus",
+   "group": "calm",
+   "defaultMinutes": 30,
+   "minMinutes": 10,
+   "maxMinutes": 240,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 2,
+    "start": 0.8,
+    "body": 0.9,
+    "end": 0.7,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": false
+  },
+  {
+   "id": "gamma40",
+   "name": "40 Hz Binaural",
+   "tagline": "Gamma beats for focus, use headphones",
+   "mode": "binaural",
+   "group": "focus",
+   "defaultMinutes": 30,
+   "minMinutes": 10,
+   "maxMinutes": 90,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 1,
+    "start": 0.7,
+    "body": 0.9,
+    "end": 0.7,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true,
+   "headphones": true
+  },
+  {
+   "id": "brainmassage",
+   "name": "Brain Massage",
+   "tagline": "Sound slowly circles your head",
+   "mode": "orbit",
+   "group": "calm",
+   "defaultMinutes": 20,
+   "minMinutes": 5,
+   "maxMinutes": 60,
+   "arc": {
+    "introMinutes": 2,
+    "outroMinutes": 2,
+    "start": 0.7,
+    "body": 0.9,
+    "end": 0.7,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": true,
+   "headphones": true
+  },
+  {
+   "id": "asmr",
+   "name": "ASMR",
+   "tagline": "Close crackle, soft rain, little music",
+   "mode": "asmr",
+   "group": "calm",
+   "defaultMinutes": 20,
+   "minMinutes": 5,
+   "maxMinutes": 120,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 2,
+    "start": 0.7,
+    "body": 0.85,
+    "end": 0.65,
+    "brightStart": 0,
+    "brightEnd": 0,
+    "tempoStart": 1,
+    "tempoEnd": 1
+   },
+   "endChime": false
+  },
+  {
+   "id": "journey",
+   "name": "Journey of Life",
+   "tagline": "From the first cells to us, in one long dive up",
+   "mode": "hibernation",
+   "group": "calm",
+   "defaultMinutes": 21,
+   "minMinutes": 7,
+   "maxMinutes": 70,
+   "arc": {
+    "introMinutes": 1,
+    "outroMinutes": 2,
+    "start": 0.75,
+    "body": 0.9,
+    "end": 0.8,
+    "brightStart": -0.06,
+    "brightEnd": 0.04,
+    "tempoStart": 0.95,
+    "tempoEnd": 1
+   },
+   "endChime": true,
+   "journey": true
+  }
+ ],
+ "prompt": {
+  "sessions": [
+   {
+    "id": "deepwork",
+    "words": [
+     "deep",
+     "work",
+     "working",
+     "code",
+     "coding",
+     "write",
+     "writing",
+     "study",
+     "studying",
+     "exam"
+    ]
+   },
+   {
+    "id": "quicktask",
+    "words": [
+     "quick",
+     "task",
+     "email",
+     "emails",
+     "inbox",
+     "short"
+    ]
+   },
+   {
+    "id": "read",
+    "words": [
+     "read",
+     "reading",
+     "book",
+     "books"
+    ]
+   },
+   {
+    "id": "create",
+    "words": [
+     "create",
+     "creative",
+     "design",
+     "draw",
+     "drawing",
+     "paint",
+     "ideas",
+     "brainstorm"
+    ]
+   },
+   {
+    "id": "chores",
+    "words": [
+     "chores",
+     "clean",
+     "cleaning",
+     "cook",
+     "cooking",
+     "dishes",
+     "laundry",
+     "tidy"
+    ]
+   },
+   {
+    "id": "powernap",
+    "words": [
+     "nap",
+     "power"
+    ]
+   },
+   {
+    "id": "wakeup",
+    "words": [
+     "wake",
+     "alarm",
+     "waking"
+    ]
+   },
+   {
+    "id": "meditate",
+    "words": [
+     "meditate",
+     "meditation",
+     "mindful",
+     "breathe",
+     "breathing"
+    ]
+   },
+   {
+    "id": "selfcare",
+    "words": [
+     "self",
+     "care",
+     "bath",
+     "skincare",
+     "spa",
+     "yoga",
+     "stretch"
+    ]
+   },
+   {
+    "id": "anxiety",
+    "words": [
+     "anxious",
+     "anxiety",
+     "stress",
+     "stressed",
+     "panic",
+     "worried",
+     "overwhelmed"
+    ]
+   },
+   {
+    "id": "babysleep",
+    "words": [
+     "baby",
+     "babies",
+     "kid",
+     "kids",
+     "child",
+     "toddler",
+     "lullaby"
+    ]
+   },
+   {
+    "id": "tinnitus",
+    "words": [
+     "tinnitus",
+     "ringing",
+     "ears"
+    ]
+   },
+   {
+    "id": "gamma40",
+    "words": [
+     "gamma",
+     "40hz",
+     "binaural"
+    ]
+   },
+   {
+    "id": "brainmassage",
+    "words": [
+     "massage",
+     "orbit",
+     "spatial",
+     "8d"
+    ]
+   },
+   {
+    "id": "asmr",
+    "words": [
+     "asmr",
+     "tingles",
+     "crackle"
+    ]
+   },
+   {
+    "id": "journey",
+    "words": [
+     "evolution",
+     "journey",
+     "origin",
+     "origins",
+     "dinosaurs",
+     "prehistoric",
+     "ancient"
+    ]
+   }
+  ],
+  "modes": [
+   {
+    "id": "sleep",
+    "words": [
+     "sleep",
+     "sleeping",
+     "bed",
+     "bedtime",
+     "night",
+     "insomnia",
+     "tired"
+    ]
+   },
+   {
+    "id": "hibernation",
+    "words": [
+     "hibernate",
+     "hibernation",
+     "deeper",
+     "long"
+    ]
+   },
+   {
+    "id": "relax",
+    "words": [
+     "relax",
+     "relaxing",
+     "calm",
+     "chill",
+     "unwind",
+     "soft",
+     "gentle"
+    ]
+   },
+   {
+    "id": "focus",
+    "words": [
+     "focus",
+     "concentrate",
+     "productive"
+    ]
+   },
+   {
+    "id": "move",
+    "words": [
+     "run",
+     "running",
+     "walk",
+     "walking",
+     "gym",
+     "workout",
+     "exercise",
+     "move"
+    ]
+   },
+   {
+    "id": "uplift",
+    "words": [
+     "happy",
+     "energy",
+     "energize",
+     "uplift",
+     "bright",
+     "motivated"
+    ]
+   },
+   {
+    "id": "winddown",
+    "words": [
+     "wind",
+     "evening",
+     "dinner",
+     "sunset"
+    ]
+   },
+   {
+    "id": "nature",
+    "words": [
+     "nature",
+     "outdoors",
+     "outside",
+     "park",
+     "garden"
+    ]
+   },
+   {
+    "id": "ocean",
+    "words": [
+     "ocean",
+     "beach",
+     "sea",
+     "waves"
+    ]
+   },
+   {
+    "id": "fireside",
+    "words": [
+     "fire",
+     "fireplace",
+     "cozy",
+     "cosy",
+     "cabin"
+    ]
+   },
+   {
+    "id": "rain",
+    "words": [
+     "rain",
+     "rainy",
+     "storm",
+     "stormy"
+    ]
+   },
+   {
+    "id": "solfeggio",
+    "words": [
+     "solfeggio",
+     "528",
+     "healing"
+    ]
+   },
+   {
+    "id": "noise",
+    "words": [
+     "noise",
+     "white",
+     "pink",
+     "brown"
+    ]
+   }
+  ],
+  "layers": [
+   {
+    "id": "rain",
+    "words": [
+     "rain",
+     "rainy",
+     "drizzle",
+     "storm",
+     "stormy"
+    ]
+   },
+   {
+    "id": "thunder",
+    "words": [
+     "thunder",
+     "storm",
+     "stormy",
+     "thunderstorm"
+    ]
+   },
+   {
+    "id": "birds",
+    "words": [
+     "bird",
+     "birds",
+     "birdsong",
+     "morning",
+     "spring"
+    ]
+   },
+   {
+    "id": "stream",
+    "words": [
+     "stream",
+     "river",
+     "creek",
+     "brook",
+     "water"
+    ]
+   },
+   {
+    "id": "crickets",
+    "words": [
+     "crickets",
+     "forest",
+     "summer",
+     "woods",
+     "night"
+    ]
+   },
+   {
+    "id": "wind",
+    "words": [
+     "wind",
+     "windy",
+     "breeze",
+     "mountain"
+    ]
+   },
+   {
+    "id": "fire",
+    "words": [
+     "fire",
+     "fireplace",
+     "cozy",
+     "cosy",
+     "crackling"
+    ]
+   },
+   {
+    "id": "waves",
+    "words": [
+     "ocean",
+     "beach",
+     "sea",
+     "waves"
+    ]
+   },
+   {
+    "id": "vinyl",
+    "words": [
+     "vinyl",
+     "record",
+     "lofi",
+     "lo-fi"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,91 @@
+name: Lull
+options:
+  bundleIdPrefix: com.prtkmhn
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    LULL_ID: com.prtkmhn.lull
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  LullCore:
+    path: LullCore
+targets:
+  Lull:
+    type: application
+    platform: iOS
+    sources:
+      - path: Lull
+        excludes:
+          - "GardenWeb/**"
+      - path: Lull/GardenWeb
+        type: folder
+        buildPhase: resources
+      - path: Shared
+      - path: ../web/public/samples
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: LullCore
+      - target: LullWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LULL_ID)
+        PRODUCT_NAME: Lull
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Lull/Lull.entitlements
+        INFOPLIST_FILE: Lull/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+  LullWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LullWidgets
+      - path: Shared
+    dependencies:
+      - package: LullCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LULL_ID).widgets
+        PRODUCT_NAME: LullWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: LullWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+  LullWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: LullWatch
+    dependencies:
+      - package: LullCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LULL_ID).watch
+        PRODUCT_NAME: LullWatch
+        TARGETED_DEVICE_FAMILY: "4"
+        INFOPLIST_FILE: LullWatch/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+schemes:
+  Lull:
+    build:
+      targets:
+        Lull: all
+        LullWidgets: all
+  LullWatch:
+    build:
+      targets:
+        LullWatch: all

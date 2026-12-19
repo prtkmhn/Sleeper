@@ -1,0 +1,585 @@
+// Deep Garden: the whole app is one world of open water. You float among drifting islands; each soundscape is its
+// own realm (a sunlit lagoon, a kelp cathedral, an ember rift...), depth is the mood (shallow to wake and focus,
+// the sea floor to sleep), today's animals swim through it, and the sea sings along with the music.
+// Gestures on the water do everything, and glass bubbles, a sonar gauge, a timer ring and light cords give
+// precise control. Tilt the phone to look around.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { player } from '../audio/player';
+import { modesInRealm, worldMusicFor, ANIMAL_NAMES, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, bandStep, eraAt, journeyScene, modesInBand, nextInBand, realmOf, sceneFor } from '../core/garden';
+import { daylightAt } from '../core/context';
+import { modeById } from '../core/modes';
+import { sessionById } from '../core/sessions';
+import { smartPick } from '../core/smartpick';
+import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
+import { settings, toggleFavorite, useSettings } from '../state/store';
+import { canRunWorld } from '../world/support';
+import type { World } from '../world';
+import { countdown, leadingLine } from './format';
+import { Visual } from './Visual';
+import { type Gesture, readGesture, turnsAround } from './gestures';
+import { type Cord, Dock, GhostGuide, MixCords, ShellButton, SonarGauge, TimerDial, ZoneCard, topLayers } from './GardenControls';
+import { LAYER_LABEL } from './Sheets';
+import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
+
+export type GardenSheet = 'library' | 'timer' | 'mix' | 'sensors' | 'settings' | 'describe';
+
+const getTelemetry = () => player.telemetry;
+const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
+
+type Status = { state: 'loading' | 'ready' | 'flat'; text: string; f: number };
+/** One world per canvas, kept across React's double mount in development. */
+let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
+
+/** Keeps the 3D water alive for the life of the screen. */
+function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void) {
+  const [api, setApi] = useState<World | null>(null);
+  const [ok] = useState(worldOk);
+  const [status, setStatus] = useState<Status>(ok ? { state: 'loading', text: 'Filling the water…', f: 0 } : { state: 'flat', text: '', f: 1 });
+  const arrive = useRef(onArrive); arrive.current = onArrive;
+  useEffect(() => {
+    const el = canvas.current;
+    if (!ok || !el) return;
+    let dead = false;
+    if (!shared || shared.canvas !== el) {
+      const sh = { canvas: el, refs: 0, timer: 0, listen: (_s: Status) => {}, arrive: (_r: string) => {} } as NonNullable<typeof shared>;
+      sh.promise = import('../world').then(({ createWorld }) => createWorld(el, {
+        scene: getSessionScene(),
+        level: urlLevel(),
+        progress: (text, f) => sh.listen({ state: 'loading', text, f }),
+        onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
+        onArrive: (realm) => sh.arrive(realm),
+      })).then((w) => { sh.world = w; w.start(); return w; });
+      shared = sh;
+    }
+    const sh = shared;
+    sh.refs++; window.clearTimeout(sh.timer);
+    sh.listen = (st) => { if (!dead) setStatus(st); };
+    sh.arrive = (r) => { if (!dead) arrive.current(r); };
+    sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); } })
+      .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
+    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop(); else w.start(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      dead = true; document.removeEventListener('visibilitychange', vis);
+      sh.refs--;
+      sh.timer = window.setTimeout(() => {
+        if (sh.refs > 0) return;
+        if (shared === sh) shared = null;
+        void sh.promise.then((w) => w.destroy()).catch(() => {});
+      }, 200);
+    };
+  }, [canvas, ok]);
+  return { api, status, ok };
+}
+
+const urlLevel = (): number | null => { const v = new URLSearchParams(location.search).get('lv'); return v === null ? null : +v; };
+
+let sceneSource: () => ReturnType<typeof sceneFor> = () => sceneFor('focus', { date: new Date(), daylight: 1 });
+const getSessionScene = () => sceneSource();
+
+function hourNow(): number { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+
+interface Ripple { x: number; y: number; t: number; s: number }
+interface Pt { x: number; y: number; t: number }
+type Pane = 'timer' | 'mix' | null;
+
+export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session: string }) => void }) {
+  const s = useSession();
+  const st = useSettings();
+  const sRef = useRef(s); sRef.current = s;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
+  const showZone = useCallback((realm: string) => {
+    const ss = sRef.current;
+    const era = journeyEra(ss);
+    if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
+    setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
+  }, []);
+  const { api, status, ok } = useWorld(canvas, showZone);
+  const [menu, setMenu] = useState(false);
+  const [pane, setPane] = useState<Pane>(null);
+  const [guide, setGuide] = useState(false);
+  const [toast, setToast] = useState<string>('');
+  const [pickWhy, setPickWhy] = useState<string>('');
+  const [now, setNow] = useState(Date.now());
+  const ripples = useRef<Ripple[]>([]);
+  const path = useRef<Pt[]>([]);
+  const trail = useRef<Pt[]>([]);
+  const plucked = useRef(0);
+  const holdTimer = useRef(0);
+  const toastTimer = useRef(0);
+  const tiltStop = useRef<(() => void) | null>(null);
+  const asking = useRef(false);
+  const toldDenied = useRef(false);
+  const apiRef = useRef(api); apiRef.current = api;
+  // two fingers: pinch out to the ocean map and back in, or turn them to stir
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; a0: number; from: number; z: number; kind: '' | 'zoom' | 'stir'; turn: number } | null>(null);
+  const [mapOn, setMapOn] = useState(false);
+  const tapTimer = useRef(0);
+  const lastTap = useRef(0);
+  const wheel = useRef({ z: 0, t: 0 });
+  const callAnimal = useCallback(() => {
+    apiRef.current?.inspect('hero');
+    player.callAnimal();
+  }, []);
+  const stirTexture = (step: number) => {
+    const t = Math.max(0, Math.min(1, settings.get().texture + step * 0.35));
+    settings.set({ texture: t });
+    player.setTexture(t);
+    apiRef.current?.stir(0, 0, Math.min(1, Math.abs(step) * 3));
+  };
+  const textureWord = () => { const t = settings.get().texture; return t < 0.2 ? 'Very sparse' : t < 0.42 ? 'Sparer' : t < 0.6 ? 'Balanced' : t < 0.82 ? 'Fuller' : 'Very full'; };
+
+  const era = journeyEra(s);
+  const eraIdx = era ? JOURNEY.indexOf(era) : -1;
+  const mode = modeById(s.onBreak ? 'relax' : era ? era.mode : s.modeId);
+  const base = modeById(s.modeId);
+  const date = new Date(now);
+  const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
+  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo, playing: s.playing };
+  // in the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place
+  const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(base.id, sceneIn);
+  const band = era ? bandAtDepth(era.depth) : bandOf(base.id);
+  const realm = era ? era.realm : realmOf(base.id);
+  sceneSource = () => scene;
+  const animals = scene.species.map((a) => ANIMAL_NAMES[a]);
+  const voices = era ? era.voices : scene.species;
+  const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
+  const title = s.label ?? sp?.name ?? base.name;
+
+  useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
+
+  // Smart pick: open on the soundscape that fits right now, unless something is already playing.
+  useEffect(() => {
+    if (!settings.get().gardenHints) setGuide(true);
+    if (sRef.current.playing) return;
+    const p = smartPick({ hour: hourNow(), daylight, weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate, restingHeartRate: settings.get().restingHeartRate });
+    selectMode(p.mode); setPickWhy(p.why);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Feed the 3D world whenever the scene changes.
+  const key = JSON.stringify(scene);
+  useEffect(() => { api?.setScene(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
+
+  // Without the 3D water, still show where you are when you move.
+  useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
+
+  // Each world gives the music its own voice.
+  useEffect(() => { player.setWorld(worldMusicFor(realm)); }, [realm]);
+  useEffect(() => { player.setTexture(settings.get().texture); }, []);
+
+  // The sea sings with the music: today's animals, at this depth.
+  const speciesKey = voices.join(',');
+  useEffect(() => {
+    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [band, speciesKey, st.ocean]);
+
+  // Tilt to look around. Started on the first touch, because iPhone asks inside a tap.
+  const wantTilt = st.tilt && tiltSupported();
+  const ensureTilt = useCallback(() => {
+    if (!wantTilt || tiltStop.current) return;
+    const go = () => { tiltStop.current = startTilt((y, p) => apiRef.current?.look(y, p)); };
+    if (!tiltNeedsAsk()) { go(); return; }
+    if (asking.current) return;
+    asking.current = true;
+    void askTilt().then((r) => {
+      asking.current = false;
+      if (r === 'granted') { if (!tiltStop.current) go(); }
+      else if (r === 'denied' && !toldDenied.current) { toldDenied.current = true; setToast('Motion is off for this site: Settings, Safari, Motion & Orientation Access'); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 6000); }
+    });
+  }, [wantTilt]);
+  useEffect(() => { if (!wantTilt && tiltStop.current) { tiltStop.current(); tiltStop.current = null; } }, [wantTilt]);
+  useEffect(() => () => { tiltStop.current?.(); tiltStop.current = null; }, []);
+
+  const say = useCallback((t: string) => {
+    setToast(t); window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2600);
+  }, []);
+
+  const goMode = useCallback((id: string) => {
+    if (sRef.current.playing) void play(id); else selectMode(id);
+    setPickWhy('');
+  }, []);
+
+  const side = useCallback((dir: 1 | -1) => goMode(nextInBand(sRef.current.modeId, dir)), [goMode]);
+  const sink = useCallback((dir: 1 | -1) => {
+    const next = bandStep(sRef.current.modeId, dir);
+    if (!next) { say(dir > 0 ? 'This is the sea floor' : 'This is the surface'); return; }
+    goMode(next);
+  }, [goMode, say]);
+  const toBand = useCallback((b: Band) => { if (b !== bandOf(sRef.current.modeId)) goMode(modesInBand(b)[0]); }, [goMode]);
+
+  const addLoops = useCallback((loops: number) => {
+    const st0 = sRef.current;
+    const left = st0.timerEndsAt ? Math.max(0, Math.round((st0.timerEndsAt - Date.now()) / 60000)) : 0;
+    const minutes = Math.min(240, left + 5 * loops);
+    if (!st0.playing) void play();
+    setTimer('fixed', minutes);
+    say(`Timer ${minutes} min`);
+  }, [say]);
+
+  const act = useCallback((g: Gesture) => {
+    if (g.kind === 'tap') {
+      const t = performance.now();
+      if (t - lastTap.current < 320) { window.clearTimeout(tapTimer.current); lastTap.current = 0; callAnimal(); return; }
+      lastTap.current = t;
+      tapTimer.current = window.setTimeout(() => toggle(), 300);
+      return;
+    }
+    if (g.kind === 'hold') { setMenu(true); return; }
+    if (g.kind === 'circle') { addLoops(g.loops); return; }
+    if (g.kind === 'swipe') {
+      if (g.dir === 'left' || g.dir === 'right') side(g.dir === 'left' ? 1 : -1);
+      else sink(g.dir === 'down' ? 1 : -1);
+    }
+  }, [addLoops, side, sink, callAnimal]);
+
+  // The ocean map
+  const openMap = useCallback((on: boolean) => {
+    apiRef.current?.zoom(on ? 1 : 0);
+    setMapOn(on);
+    if (on) say('The ocean');
+  }, [say]);
+  const pickRealm = useCallback((id: string) => {
+    apiRef.current?.diveInto(id);
+    setMapOn(false);
+    if (id === realm) return;
+    const ids = modesInRealm(id);
+    if (!ids.length) return;
+    if (journeyEra(sRef.current)) endSession();
+    selectMode(ids[0]);
+  }, [realm]);
+  // Pointer handling on the water
+  const centre = () => { const el = overlay.current!; return { cx: el.clientWidth / 2, cy: el.clientHeight * 0.5, r: Math.min(el.clientWidth, el.clientHeight) * 0.13 }; };
+  const norm = (x: number, y: number) => { const el = overlay.current!; return [(x / el.clientWidth) * 2 - 1, 1 - (y / el.clientHeight) * 2] as const; };
+  const onDown = (e: React.PointerEvent) => {
+    if (menu) return;
+    pointers.current.set(e.pointerId, { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      window.clearTimeout(holdTimer.current);
+      path.current = [];
+      pinch.current = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a0: Math.atan2(b.y - a.y, b.x - a.x), from: apiRef.current?.zoomed ?? 0, z: apiRef.current?.zoomed ?? 0, kind: '', turn: 0 };
+      return;
+    }
+    if (pointers.current.size > 2) return;
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
+    path.current = [{ x, y, t: e.timeStamp }];
+    trail.current = [{ x, y, t: performance.now() }];
+    plucked.current = 0;
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => {
+      const p = path.current; if (!p.length) return;
+      let len = 0; for (let i = 1; i < p.length; i++) len += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+      if (len < 12) {
+        const [nx, ny] = norm(p[0].x, p[0].y);
+        apiRef.current?.touch(nx, ny, 'hold');
+        path.current = []; act({ kind: 'hold' });
+      }
+    }, 550);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x, y });
+    const pz = pinch.current;
+    if (pz && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()];
+      const ratio = Math.hypot(a.x - b.x, a.y - b.y) / pz.d0;
+      let da = Math.atan2(b.y - a.y, b.x - a.x) - pz.a0;
+      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      if (!pz.kind) pz.kind = Math.abs(Math.log(ratio)) > 0.07 ? 'zoom' : Math.abs(da) > 0.25 ? 'stir' : '';
+      if (pz.kind === 'zoom') {
+        pz.z = pz.from < 0.5 ? Math.max(0, Math.min(1, (1 - ratio) / 0.45)) : Math.max(0, Math.min(1, 1 - (ratio - 1) / 0.7));
+        apiRef.current?.zoom(pz.z, true);
+        const [mx, my] = norm((a.x + b.x) / 2, (a.y + b.y) / 2);
+        if (pz.from >= 0.5) apiRef.current?.mapHover(apiRef.current.mapHit(mx, my));
+      } else if (pz.kind === 'stir') {
+        // turning two fingers stirs the texture of the music: clockwise fuller, back the other way sparer
+        const step = da - pz.turn;
+        if (Math.abs(step) > 0.05) { pz.turn = da; stirTexture(step); }
+      }
+      return;
+    }
+    const p = path.current;
+    if (!p.length) {
+      // a mouse resting over the water leans the view a little, like tilting a phone
+      if (e.pointerType === 'mouse' && api) { const [nx, ny] = norm(x, y); api.look(nx * 0.22, ny * 0.14); }
+      return;
+    }
+    const last = p[p.length - 1];
+    const d = Math.hypot(x - last.x, y - last.y);
+    if (d < 3) return;
+    p.push({ x, y, t: e.timeStamp });
+    trail.current.push({ x, y, t: performance.now() });
+    if (trail.current.length > 80) trail.current.shift();
+    const [nx, ny] = norm(x, y);
+    api?.touch(nx, ny, 'move');
+    // drawing on the water plays notes, one for every stretch of finger travel
+    plucked.current += d;
+    if (sRef.current.playing && plucked.current > 70) { plucked.current = 0; player.pluck(nx, ny); ripples.current.push({ x, y, t: performance.now(), s: 0.7 }); }
+  };
+  const onUp = (e: React.PointerEvent) => {
+    window.clearTimeout(holdTimer.current);
+    // iOS only lets a tap's end ask for motion
+    ensureTilt();
+    pointers.current.delete(e.pointerId);
+    const pz = pinch.current;
+    if (pz) {
+      if (pointers.current.size === 0) {
+        pinch.current = null;
+        if (pz.kind === 'zoom') {
+          if (pz.from < 0.5) openMap(pz.z > 0.3);
+          else if (pz.z < 0.75) {
+            const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+            pickRealm(apiRef.current?.mapHit(nx, ny) || realm);
+          } else openMap(true);
+        } else if (pz.kind === 'stir') say(textureWord());
+      }
+      path.current = [];
+      return;
+    }
+    // on the map, a tap picks a world or, on open water, goes back in
+    if ((apiRef.current?.zoomed ?? 0) > 0.6) {
+      const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+      const hit = apiRef.current?.mapHit(nx, ny) ?? '';
+      path.current = [];
+      if (hit) pickRealm(hit); else openMap(false);
+      return;
+    }
+    const p = path.current; path.current = [];
+    if (!p.length) { api?.touch(0, 0, 'release'); return; }
+    p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp });
+    const { cx, cy, r } = centre();
+    const g = readGesture(p, cx, cy, r);
+    const [nx, ny] = norm(p[0].x, p[0].y);
+    if (g.kind === 'tap') { ripples.current.push({ x: p[0].x, y: p[0].y, t: performance.now(), s: 1.4 }); api?.touch(nx, ny, 'tap'); }
+    api?.touch(nx, ny, 'release');
+    act(g);
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const k: Record<string, Gesture> = {
+      ' ': { kind: 'tap' }, Enter: { kind: 'hold' }, ArrowUp: { kind: 'swipe', dir: 'up' }, ArrowDown: { kind: 'swipe', dir: 'down' },
+      ArrowLeft: { kind: 'swipe', dir: 'right' }, ArrowRight: { kind: 'swipe', dir: 'left' }, t: { kind: 'circle', loops: 1 },
+    };
+    if (e.key === 'm') { e.preventDefault(); openMap(!mapOn); return; }
+    if (e.key === 'c') { e.preventDefault(); callAnimal(); return; }
+    const g = k[e.key]; if (!g) return;
+    e.preventDefault(); act(g);
+  };
+
+  // Over the water every frame: the glow, the timer ring, the finger's trail, the loop filling as you circle, ripples.
+  useEffect(() => {
+    const el = overlay.current; if (!el) return;
+    const ctx = el.getContext('2d')!;
+    let raf = 0, beats = 0, pulse = 0, glow = 0;
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
+      if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      const ss = sRef.current, tel = player.telemetry, m = modeById(ss.onBreak ? 'relax' : ss.modeId);
+      if (tel.beats !== beats) { beats = tel.beats; pulse = 1; } else pulse *= 0.92;
+      glow += ((ss.playing ? 1 : 0.35) - glow) * 0.04;
+      const breath = ss.playing ? tel.breath : 0.3 + 0.2 * Math.sin(t / 1800);
+      apiRef.current?.setLevel(breath, pulse * (ss.playing ? 1 : 0));
+      const cx = w / 2, cy = h * 0.5, R = Math.min(w, h) * 0.13 * (0.82 + 0.25 * breath + 0.04 * pulse) * (0.7 + 0.3 * glow);
+      const [c0, c1, c2] = m.palette;
+      for (const [rr, col, a] of [[3.2, c1, 0.07], [1.9, c2, 0.11], [1.0, c2, 0.22]] as [number, string, number][]) {
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * rr);
+        gr.addColorStop(0, hexA(col, a * glow * 1.4)); gr.addColorStop(0.45, hexA(col, a * glow)); gr.addColorStop(1, hexA(c0, 0));
+        ctx.fillStyle = gr; ctx.fillRect(cx - R * rr, cy - R * rr, R * rr * 2, R * rr * 2);
+      }
+      // the timer ring empties as time runs out
+      const end = ss.timerEndsAt || ss.phaseEndsAt;
+      if (ss.playing && end) {
+        const total = ss.timerEndsAt ? ss.timerMinutes * 60000 : (ss.onBreak ? settings.get().focusBreak : settings.get().focusWork) * 60000;
+        const f = Math.max(0, Math.min(1, (end - Date.now()) / total));
+        ctx.lineWidth = 2; ctx.lineCap = 'round';
+        ctx.strokeStyle = hexA(c2, 0.18); ctx.beginPath(); ctx.arc(cx, cy, R * 1.55, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = hexA(c2, 0.75); ctx.beginPath(); ctx.arc(cx, cy, R * 1.55, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+      }
+      if (ss.sessionId && ss.sessionPhase) {
+        ctx.lineWidth = 1.2; ctx.strokeStyle = hexA(c2, 0.35);
+        ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, -Math.PI / 2, -Math.PI / 2 + ss.sessionProgress * Math.PI * 2); ctx.stroke();
+      }
+      const now2 = performance.now();
+      // the finger's trail: a glowing line that fades from the tail
+      if (!path.current.length) trail.current = trail.current.filter((q) => now2 - q.t < 900);
+      const tr = trail.current;
+      if (tr.length > 1) {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let i = 1; i < tr.length; i++) {
+          const a = Math.max(0, 1 - (now2 - tr[i].t) / 900);
+          if (a <= 0) continue;
+          ctx.strokeStyle = `rgba(225,248,255,${(a * 0.55).toFixed(3)})`; ctx.lineWidth = 1 + a * 3.5;
+          ctx.shadowColor = hexA(c2, a); ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+      // circling the glow fills a ring as you go; each full loop is five more minutes
+      const p = path.current;
+      if (p.length > 6) {
+        const near = p.every((q) => Math.hypot(q.x - cx, q.y - cy) < Math.min(w, h) * 0.13 * 3.2);
+        const turns = Math.abs(turnsAround(p, cx, cy));
+        if (near && turns > 0.15) {
+          const whole = Math.floor(turns + 0.2), part = turns - Math.floor(turns), rr = Math.min(w, h) * 0.13 * 2.05;
+          ctx.lineWidth = 3; ctx.lineCap = 'round';
+          ctx.strokeStyle = hexA(c2, 0.2); ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(240,252,255,.85)'; ctx.shadowColor = hexA(c2, 1); ctx.shadowBlur = 16;
+          ctx.beginPath(); ctx.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(240,252,255,.92)'; ctx.font = '300 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(whole > 0 ? `+${whole * 5} min` : 'keep circling…', cx, cy - rr - 14);
+        }
+      }
+      ripples.current = ripples.current.filter((r) => now2 - r.t < 1600);
+      for (const r of ripples.current) {
+        const k = (now2 - r.t) / 1600;
+        ctx.strokeStyle = `rgba(220,245,255,${(1 - k) * 0.35 * r.s})`; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(r.x, r.y, 8 + k * 70 * r.s, (8 + k * 70 * r.s) * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  let timerText = '', timerFrac = 0;
+  if (s.playing && s.timerEndsAt) {
+    timerText = `${Math.max(1, Math.ceil((s.timerEndsAt - now) / 60000))}`;
+    timerFrac = Math.max(0, Math.min(1, (s.timerEndsAt - now) / (s.timerMinutes * 60000)));
+  } else if (s.timerKind === 'fixed') timerText = `${s.timerMinutes}`;
+  let timerLabel = '';
+  if (s.playing && s.timerEndsAt) timerLabel = countdown(s.timerEndsAt - now);
+  else if (s.playing && s.phaseEndsAt) timerLabel = `${s.onBreak ? 'Break' : 'Focus'} ${countdown(s.phaseEndsAt - now)}`;
+  const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
+  const trims = st.trims[base.id] ?? {};
+  const cords: Cord[] = [
+    { id: 'volume', label: 'Volume', value: st.volume, max: 1, set: setVolume },
+    { id: 'ocean', label: 'The sea', value: st.ocean, max: 1, set: setOceanLevel },
+    ...topLayers(base.layers, 4).map((k) => ({ id: k, label: LAYER_LABEL[k], value: trims[k] ?? 1, max: 2, set: (v: number) => setTrim(k, v) })),
+  ];
+  const closeGuide = useCallback(() => { setGuide(false); settings.set({ gardenHints: true }); }, []);
+
+  return (
+    <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+      {status.state !== 'ready' && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
+      {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' ? 'on' : ''}`} />}
+      <canvas ref={overlay} className="garden-touch" tabIndex={0} aria-label={`${title}. ${s.playing ? 'Playing' : 'Paused'}. Space to play or pause, arrows to move, Enter for more.`}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+        onPointerCancel={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; path.current = []; window.clearTimeout(holdTimer.current); api?.touch(0, 0, 'release'); }}
+        onWheel={(e) => {
+          // a trackpad pinch or a wheel: out to the map, in to the water
+          const w = wheel.current, now2 = performance.now();
+          if (now2 - w.t > 400) w.z = 0;
+          w.t = now2; w.z += e.deltaY;
+          if (w.z > 120 && !mapOn) { w.z = 0; openMap(true); }
+          else if (w.z < -120 && mapOn) { w.z = 0; pickRealm(realm); }
+        }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !path.current.length) api?.look(0, 0); }}
+        onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} />
+
+      <header className="g-head">
+        <p className="g-eyebrow">{era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : pickWhy ? `Picked for you · ${pickWhy}` : `${REALM_NAMES[realm]} · ${BAND_FEEL[band]}`}</p>
+        <h1 className="g-title">{era ? REALM_NAMES[realm] : title}</h1>
+        <p className="g-sub">{s.onBreak ? 'Break · look away from the screen' : era ? `${title} · with the ${animals.join(' and the ')}` : `${mode.tagline} · with the ${animals.join(' and the ')} today`}</p>
+      </header>
+      <ShellButton onClick={() => setGuide(true)} />
+
+      <SonarGauge band={band} realmName={REALM_NAMES[realm]} onPick={toBand} />
+
+      <div className="g-centre" aria-live="polite">
+        {status.state === 'loading' && <p className="g-load">{status.text}<i style={{ width: `${Math.round(status.f * 100)}%` }} /></p>}
+        {toast ? <p className="g-toast">{toast}</p> : !s.playing && status.state !== 'loading' && !guide ? <p className="g-toast soft">Tap the water</p> : null}
+      </div>
+
+      <ZoneCard name={zone.name} feel={zone.feel} line={zone.line} stamp={zone.stamp} />
+      {era && <EraTrail at={s.sessionProgress} />}
+
+      <footer className="g-foot">
+        {timerLabel && <p className="g-timer">{timerLabel}</p>}
+        <p className="g-lead">{s.playing ? leadingLine(s.params, s) : ''}</p>
+        <Dock playing={s.playing} timerFrac={timerFrac} timerText={timerText}
+          onPrev={() => side(-1)} onNext={() => side(1)} onToggle={() => { ensureTilt(); toggle(); }}
+          onTimer={() => setPane('timer')} onMix={() => setPane('mix')} />
+      </footer>
+
+      {pane === 'timer' && (
+        <TimerDial minutes={s.timerKind === 'fixed' ? s.timerMinutes : 30} running={s.timerKind !== 'none'}
+          onSet={(m) => { if (!sRef.current.playing) void play(); setTimer('fixed', m); say(`Timer ${m} min`); }}
+          onOff={() => { setTimer('none'); say('Plays until you stop it'); }} onClose={() => setPane(null)} />
+      )}
+      {pane === 'mix' && <MixCords cords={cords} colour={mode.palette[2]} onClose={() => setPane(null)} onMore={() => { setPane(null); onSheet('mix'); }} />}
+      {guide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
+
+      {menu && (
+        <Words
+          fav={st.favorites.includes(favKey)} hasSession={!!(s.sessionId && s.sessionPhase)} tilt={tiltSupported() ? st.tilt : null} inJourney={!!era}
+          onPick={(w) => {
+            setMenu(false); settings.set({ gardenHints: true });
+            if (w === 'fav') toggleFavorite(favKey);
+            else if (w === 'end') endSession();
+            else if (w === 'guide') setGuide(true);
+            else if (w === 'find') api?.inspect('hero');
+            else if (w === 'tilt') settings.set({ tilt: !settings.get().tilt });
+            else if (w === 'journey') { ensureTilt(); void startSession('journey'); }
+            else if (w === 'map') openMap(true);
+            else if (w !== 'close') onSheet(w);
+          }} />
+      )}
+    </main>
+  );
+}
+
+type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt' | 'journey' | 'map';
+
+/** The menu: words that drift up through the water. */
+function Words({ fav, hasSession, tilt, inJourney, onPick }: { fav: boolean; hasSession: boolean; tilt: boolean | null; inJourney: boolean; onPick: (w: Word) => void }) {
+  const words: [Word, string][] = [
+    ['map', 'The ocean map'],
+    ...(inJourney ? [] : [['journey', 'Journey of life'] as [Word, string]]),
+    ['library', 'All soundscapes'], ['describe', 'Describe a mood'], ['find', 'Find the animal'],
+    ['fav', fav ? 'Unfavorite' : 'Favorite'], ['sensors', 'What shapes the sound'],
+    ...(tilt === null ? [] : [['tilt', tilt ? 'Stop tilting the view' : 'Tilt to look around'] as [Word, string]]),
+    ['guide', 'Show the gestures'], ['settings', 'You'],
+    ...(hasSession ? [['end', 'End session'] as [Word, string]] : []),
+  ];
+  return (
+    <div className="words" onClick={() => onPick('close')}>
+      {words.map(([id, label], i) => (
+        <button key={id} className="word" style={{ ['--i' as string]: i, ['--x' as string]: `${((i * 37) % 60) - 30}px` }}
+          onClick={(e) => { e.stopPropagation(); onPick(id); }}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** The era of the Journey of Life that is showing, or null outside it. */
+function journeyEra(s: { sessionId: string | null; sessionPhase: string | null; sessionProgress: number }): Era | null {
+  if (!s.sessionId || !s.sessionPhase || !sessionById(s.sessionId)?.journey) return null;
+  return eraAt(s.sessionProgress).era;
+}
+
+function bandAtDepth(d: number): Band { return d > -12 ? 'shallow' : d > -30 ? 'mid' : d > -60 ? 'deep' : 'floor'; }
+
+/** A thin line of seven beads up the side: the eras of life, with a glow where you are now. */
+function EraTrail({ at }: { at: number }) {
+  const { index } = eraAt(at);
+  return (
+    <ol className="era-trail" aria-label={`Era ${index + 1} of ${JOURNEY.length}`}>
+      {JOURNEY.map((e, i) => (
+        <li key={e.realm} className={i < index ? 'past' : i === index ? 'now' : ''} title={`${REALM_NAMES[e.realm]} · ${e.when}`} />
+      )).reverse()}
+      <i style={{ height: `${Math.min(100, at * 100)}%` }} />
+    </ol>
+  );
+}
+
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+}

@@ -1,0 +1,237 @@
+// The ocean map: pinch out of the water you're in and it shrinks into one glowing island among the others,
+// each world floating at its own depth in its own colour. Pinch into an island, or tap it, to dive there.
+// Drawn on a 2D canvas over the 3D water, so it costs nothing while hidden.
+
+export interface MapIsland {
+  id: string; name: string; feel: string;
+  /** Where it floats on the map, 0..1 across and 0 (surface) .. 1 (deepest) down. */
+  x: number; y: number;
+  deep: string; mid: string; top: string; accent: string;
+}
+
+/** The six worlds on the map, from the bright surface down to the dark. */
+export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
+  coral: { x: 0.62, y: 0.12 },
+  lagoon: { x: 0.3, y: 0.27 },
+  kelp: { x: 0.68, y: 0.44 },
+  drift: { x: 0.32, y: 0.6 },
+  ember: { x: 0.66, y: 0.76 },
+  abyss: { x: 0.4, y: 0.9 },
+};
+
+type RGB = [number, number, number];
+const rgb = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const lift = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+interface Mote { x: number; y: number; s: number; v: number; ph: number }
+
+export class OceanMap {
+  readonly canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private islands: MapIsland[] = [];
+  private shapes = new Map<string, number[]>();
+  private motes: Mote[] = [];
+  /** 0: the map is hidden and you're in the water; 1: the whole ocean is in view. */
+  zoom = 0;
+  /** The island the zoom grows out of and back into. */
+  focus = '';
+  current = '';
+  private hover = '';
+  private t = 0;
+
+  constructor(host: HTMLElement | null) {
+    this.canvas = document.createElement('canvas');
+    Object.assign(this.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
+    this.canvas.setAttribute('aria-hidden', 'true');
+    host?.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext('2d')!;
+    for (let i = 0; i < 140; i++) this.motes.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() * 1.8, v: 0.004 + Math.random() * 0.012, ph: Math.random() * 6.28 });
+  }
+
+  setIslands(list: MapIsland[]): void {
+    this.islands = list;
+    for (const isl of list) if (!this.shapes.has(isl.id)) this.shapes.set(isl.id, outline(isl.id));
+  }
+
+  /** The island under a screen point (-1..1, y up), or '' for open water. */
+  hit(nx: number, ny: number): string {
+    const W = this.canvas.clientWidth || 1, H = this.canvas.clientHeight || 1;
+    const px = (nx + 1) / 2 * W, py = (1 - ny) / 2 * H;
+    let best = '', bd = 1e9;
+    for (const isl of this.islands) {
+      const p = this.place(isl, W, H);
+      const d = Math.hypot(px - p.x, py - p.y) / p.r;
+      if (d < 1.6 && d < bd) { bd = d; best = isl.id; }
+    }
+    return best;
+  }
+
+  highlight(id: string): void { this.hover = id; }
+
+  /** Where an island sits, and how big, at full zoom-out. */
+  private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
+    const r = Math.min(W, H) * 0.115;
+    return { x: W * (0.12 + isl.x * 0.76), y: H * (0.1 + isl.y * 0.8), r };
+  }
+
+  draw(dt: number, beat: number): void {
+    this.t += dt;
+    const z = this.zoom;
+    this.canvas.style.opacity = String(Math.min(1, ease(Math.min(1, z * 1.6))));
+    if (z <= 0.001) return;
+    const c = this.canvas, ctx = this.ctx;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = c.clientWidth || 1, H = c.clientHeight || 1;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // the open ocean: light from above fading to the dark far below
+    const sea = ctx.createLinearGradient(0, 0, 0, H);
+    sea.addColorStop(0, '#1d6f9c'); sea.addColorStop(0.25, '#0c3f69'); sea.addColorStop(0.6, '#071b3a'); sea.addColorStop(1, '#03020c');
+    ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+    // slow light shafts from the surface
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const x = W * (0.1 + i * 0.17) + Math.sin(this.t * 0.07 + i * 1.7) * W * 0.05;
+      const g = ctx.createLinearGradient(0, 0, 0, H * 0.7);
+      g.addColorStop(0, 'rgba(170,225,255,0.09)'); g.addColorStop(1, 'rgba(170,225,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x - 18, 0); ctx.lineTo(x + 18, 0); ctx.lineTo(x + 90 + i * 8, H * 0.7); ctx.lineTo(x + 20, H * 0.7); ctx.fill();
+    }
+    ctx.restore();
+
+    // the zoom: at z near 0 the current island fills the view, at 1 the whole ocean shows
+    const f = this.islands.find((i) => i.id === (this.focus || this.current));
+    const k = ease(Math.min(1, z));
+    let sc = 1, ox = 0, oy = 0;
+    if (f) {
+      const p = this.place(f, W, H);
+      const big = Math.max(W, H) / (p.r * 1.3);
+      // shrink evenly (in log scale) while the island slides from the centre to its place
+      sc = Math.exp(Math.log(big) * (1 - k));
+      ox = (W / 2 + (p.x - W / 2) * k) - p.x * sc;
+      oy = (H / 2 + (p.y - H / 2) * k) - p.y * sc;
+    }
+    ctx.save();
+    ctx.translate(ox, oy); ctx.scale(sc, sc);
+
+    // drifting motes, rising slowly
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const m of this.motes) {
+      m.y -= m.v * dt * 0.3; if (m.y < -0.02) m.y = 1.02;
+      const x = (m.x + Math.sin(this.t * 0.2 + m.ph) * 0.01) * W, y = m.y * H;
+      const a = 0.25 + 0.25 * Math.sin(this.t * 0.8 + m.ph);
+      ctx.fillStyle = m.y > 0.55 ? `rgba(120,240,255,${a})` : `rgba(220,245,255,${a * 0.7})`;
+      ctx.beginPath(); ctx.arc(x, y, m.s, 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+
+    // a thread of light joining the worlds from top to bottom, the way you sink through moods
+    const order = [...this.islands].sort((a, b) => a.y - b.y);
+    ctx.save();
+    ctx.setLineDash([2, 7]);
+    ctx.strokeStyle = 'rgba(200,235,255,0.22)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    order.forEach((isl, i) => { const p = this.place(isl, W, H); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+    ctx.stroke(); ctx.restore();
+
+    for (const isl of this.islands) this.drawIsland(ctx, isl, W, H, beat, k);
+    ctx.restore();
+
+    // the hint
+    ctx.globalAlpha = Math.max(0, (k - 0.6) / 0.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '500 11px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE OCEAN', W / 2, 28);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '13px Inter, system-ui, sans-serif';
+    ctx.fillText('Tap a world, or pinch into it, to dive in', W / 2, H - 26);
+    ctx.globalAlpha = 1;
+  }
+
+  private drawIsland(ctx: CanvasRenderingContext2D, isl: MapIsland, W: number, H: number, beat: number, k: number): void {
+    const p = this.place(isl, W, H), r = p.r;
+    const t = this.t, bob = Math.sin(t * 0.5 + isl.x * 9) * r * 0.05;
+    const cx = p.x, cy = p.y + bob;
+    const acc = rgb(isl.accent), mid = rgb(isl.mid), top = rgb(isl.top), deep = rgb(isl.deep);
+    const on = isl.id === this.current, hover = isl.id === this.hover;
+    // its own water: a soft sphere of colour, glowing with the beat when it's playing
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * (2.1 + (on ? 0.25 * beat : 0)));
+    halo.addColorStop(0, css(acc, 0.32)); halo.addColorStop(0.45, css(mid, 0.22)); halo.addColorStop(1, css(mid, 0));
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 2.3, 0, 6.283); ctx.fill();
+    ctx.restore();
+    // the island: a floating rock, lit from above, with hanging spires
+    const pts = this.shapes.get(isl.id)!;
+    const body = ctx.createLinearGradient(0, cy - r * 0.5, 0, cy + r * 1.1);
+    body.addColorStop(0, css(lift(top, 0.25))); body.addColorStop(0.3, css(mid)); body.addColorStop(1, css(deep));
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = cx + pts[i] * r, y = cy + pts[i + 1] * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+    // a bright rim of life on top in the world's accent colour
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) {
+      const a = -0.85 + i * 0.21, x = cx + Math.cos(a - 1.5708) * r * 0.75 * Math.sin(a + 1.5708) * 1.15, y = cy - r * 0.33 - Math.abs(Math.sin(i * 1.7)) * r * 0.08;
+      const s = r * (0.05 + 0.04 * Math.sin(t * 1.3 + i));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3);
+      g.addColorStop(0, css(lift(acc, 0.4), 0.9)); g.addColorStop(1, css(acc, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 3, 0, 6.283); ctx.fill();
+    }
+    // a little school circling it
+    for (let i = 0; i < 7; i++) {
+      const a = t * 0.35 + i * 0.22 + isl.y * 5, rx = r * 1.35, ry = r * 0.38;
+      const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry - r * 0.05;
+      ctx.fillStyle = css(lift(acc, 0.6), 0.7 * (0.5 + 0.5 * Math.sin(a)));
+      ctx.beginPath(); ctx.ellipse(x, y, r * 0.05, r * 0.018, Math.cos(a) > 0 ? 0.2 : -0.2, 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+    // you are here
+    if (on || hover) {
+      ctx.strokeStyle = on ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, r * (1.55 + 0.05 * Math.sin(t * 2)), 0, 6.283); ctx.stroke();
+    }
+    // its name
+    ctx.globalAlpha = Math.max(0, (k - 0.5) / 0.5);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = `300 ${Math.round(r * 0.3 + 6)}px Inter, system-ui, sans-serif`;
+    ctx.fillText(isl.name, cx, cy + r * 1.45);
+    ctx.fillStyle = css(lift(acc, 0.35), 0.85);
+    ctx.font = `500 ${Math.round(r * 0.14 + 5)}px Inter, system-ui, sans-serif`;
+    ctx.fillText((on ? 'You are here · ' : '') + isl.feel.toUpperCase(), cx, cy + r * 1.45 + r * 0.3 + 4);
+    ctx.globalAlpha = 1;
+  }
+
+  destroy(): void { this.canvas.remove(); }
+}
+
+/** A floating island's outline, in island radii: a flat-topped rock with ragged spires hanging below. */
+function outline(id: string): number[] {
+  let seed = 0;
+  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const pts: number[] = [];
+  const n = 40;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.cos(a), y = Math.sin(a);
+    let rad = 0.9 + rnd() * 0.12;
+    let yy = y * 0.42;
+    if (y > 0) yy = y * (0.55 + (i % 3 === 0 ? rnd() * 0.9 : rnd() * 0.25)) * (1 - Math.abs(x) * 0.35);  // spires underneath
+    else yy = Math.max(yy, -0.32) - rnd() * 0.04;                                                         // a flat top
+    pts.push(x * rad, yy * rad);
+  }
+  return pts;
+}

@@ -1,0 +1,172 @@
+// Tiny persisted store (localStorage) with a React hook.
+import { useSyncExternalStore } from 'react';
+import type { LayerTrims, NoiseColor } from '../core/types';
+
+export interface Settings {
+  onboarded: boolean;
+  volume: number;
+  trims: Record<string, LayerTrims>;
+  noise: Record<string, NoiseColor>;
+  useLocation: boolean;
+  focusWork: number;
+  focusBreak: number;
+  breathGuide: boolean;
+  restingHeartRate: number;
+  lastMode: string;
+  /** Deeper Focus slider per mode, 0 soft .. 1 techno. */
+  tune: Record<string, number>;
+  /** Nature Elements mix: absolute level per nature layer. */
+  nature: Record<string, number>;
+  /** Wake-up alarm: Sleep turns into Wake Up around this time. */
+  alarm: { on: boolean; hour: number; minute: number };
+  /** 'm:<mode>' or 's:<session>'. */
+  favorites: string[];
+  recents: string[];
+  /** The Deep Garden gesture hints were seen. */
+  gardenHints: boolean;
+  /** Tilt the phone to look around the water. */
+  tilt: boolean;
+  /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
+  tiltV?: number;
+  /** How full the world's voice plays, 0 sparse .. 1 full: two fingers turning on the water. */
+  texture: number;
+  /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
+  ocean: number;
+}
+
+export interface Session { mode: string; start: number; minutes: number; session?: string }
+export interface Stats { sessions: Session[] }
+
+const DEFAULTS: Settings = {
+  onboarded: false,
+  volume: 0.8,
+  trims: {},
+  noise: {},
+  useLocation: false,
+  focusWork: 25,
+  focusBreak: 5,
+  breathGuide: true,
+  restingHeartRate: 62,
+  lastMode: 'focus',
+  tune: {},
+  nature: {},
+  alarm: { on: false, hour: 7, minute: 0 },
+  favorites: [],
+  recents: [],
+  gardenHints: false,
+  tilt: true,
+  texture: 0.5,
+  ocean: 0.7,
+};
+
+function load<T>(key: string, def: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...def, ...(JSON.parse(raw) as T) } : def;
+  } catch { return def; }
+}
+
+function createStore<T extends object>(key: string, def: T) {
+  let state = load(key, def);
+  const subs = new Set<() => void>();
+  return {
+    get: () => state,
+    set(patch: Partial<T> | ((s: T) => Partial<T>)) {
+      const p = typeof patch === 'function' ? patch(state) : patch;
+      state = { ...state, ...p };
+      try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* ignore */ }
+      subs.forEach((f) => f());
+    },
+    subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; },
+  };
+}
+
+export const settings = createStore<Settings>('lull.settings', DEFAULTS);
+// Turn tilt back on once for people whose earlier build switched it off by mistake.
+if (settings.get().tiltV !== 2) settings.set({ tilt: true, tiltV: 2 });
+export const stats = createStore<Stats>('lull.stats', { sessions: [] });
+
+export const useSettings = (): Settings => useSyncExternalStore(settings.subscribe, settings.get, settings.get);
+export const useStats = (): Stats => useSyncExternalStore(stats.subscribe, stats.get, stats.get);
+
+export function logSession(mode: string, start: number, minutes: number, session?: string): void {
+  if (minutes < 1) return;
+  const entry: Session = { mode, start, minutes: Math.round(minutes * 10) / 10 };
+  if (session) entry.session = session;
+  stats.set((s) => ({ sessions: [...s.sessions, entry].slice(-2000) }));
+}
+
+export function toggleFavorite(key: string): void {
+  settings.set((s) => ({ favorites: s.favorites.includes(key) ? s.favorites.filter((k) => k !== key) : [key, ...s.favorites] }));
+}
+
+export function addRecent(key: string): void {
+  settings.set((s) => ({ recents: [key, ...s.recents.filter((k) => k !== key)].slice(0, 8) }));
+}
+
+export interface WeekInsights {
+  minutes: number;
+  lastWeekMinutes: number;
+  sessions: number;
+  /** Minutes for each of the last 7 days, oldest first; the last is today. */
+  days: number[];
+  dayLabels: string[];
+  topMode: string | null;
+  topSession: string | null;
+  /** Hour of day you most often start, or null. */
+  usualHour: number | null;
+  longest: number;
+}
+
+/** A weekly report: how much you listened, when, and to what. */
+export function weekInsights(sessions: Session[], now = Date.now()): WeekInsights {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const start = today.getTime() - 6 * 86400000;
+  const prevStart = start - 7 * 86400000;
+  const days = [0, 0, 0, 0, 0, 0, 0];
+  const dayLabels = days.map((_, i) => new Date(start + i * 86400000).toLocaleDateString(undefined, { weekday: 'narrow' }));
+  const byMode: Record<string, number> = {};
+  const bySession: Record<string, number> = {};
+  const hours = new Array(24).fill(0);
+  let minutes = 0;
+  let last = 0;
+  let count = 0;
+  let longest = 0;
+  for (const s of sessions) {
+    if (s.start >= start) {
+      const i = Math.min(6, Math.floor((s.start - start) / 86400000));
+      days[i] += s.minutes;
+      minutes += s.minutes;
+      count++;
+      longest = Math.max(longest, s.minutes);
+      byMode[s.mode] = (byMode[s.mode] ?? 0) + s.minutes;
+      if (s.session) bySession[s.session] = (bySession[s.session] ?? 0) + s.minutes;
+      hours[new Date(s.start).getHours()]++;
+    } else if (s.start >= prevStart) last += s.minutes;
+  }
+  const top = (r: Record<string, number>) => Object.entries(r).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const maxH = Math.max(...hours);
+  return {
+    minutes: Math.round(minutes), lastWeekMinutes: Math.round(last), sessions: count, days, dayLabels,
+    topMode: top(byMode), topSession: top(bySession), usualHour: maxH > 0 ? hours.indexOf(maxH) : null, longest: Math.round(longest),
+  };
+}
+
+const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+/** Consecutive days with at least one session, ending today or yesterday. */
+export function streak(sessions: Session[], now = Date.now()): number {
+  const days = new Set(sessions.map((s) => dayKey(s.start)));
+  let n = 0;
+  let t = now;
+  if (!days.has(dayKey(t))) t -= 86400000;
+  while (days.has(dayKey(t))) { n++; t -= 86400000; }
+  return n;
+}
+
+export function minutesByMode(sessions: Session[], sinceMs: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of sessions) if (s.start >= sinceMs) out[s.mode] = (out[s.mode] ?? 0) + s.minutes;
+  return out;
+}

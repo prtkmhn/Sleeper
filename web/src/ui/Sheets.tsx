@@ -1,0 +1,250 @@
+import { useState } from 'react';
+import { modeById, NOISE_COLORS } from '../core/modes';
+import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
+import { sessionById } from '../core/sessions';
+import { heartRateSupported } from '../inputs/heart';
+import {
+  enableLocation, endSession, resetTrims, setAlarm, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
+  toggleHeart, toggleSteps, useSession,
+} from '../state/session';
+import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
+import { Headphones, Heart } from './icons';
+import { MODES } from '../core/modes';
+import { Sheet } from './Sheet';
+import { clock, condLabel, tempLabel } from './format';
+
+export const LAYER_LABEL: Record<LayerName, string> = {
+  pad: 'Pads', bass: 'Bass', bells: 'Bells', pulse: 'Pulse', arp: 'Arpeggio', noise: 'Noise',
+  rain: 'Rain', wind: 'Wind', waves: 'Waves', fire: 'Fire', vinyl: 'Vinyl',
+  birds: 'Birds', stream: 'Stream', thunder: 'Thunder', crickets: 'Forest night',
+};
+
+const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`);
+
+/** Pick a length, then start. */
+export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: () => void; onStarted: () => void }) {
+  const sp = sessionById(id);
+  const st = useSettings();
+  const [mins, setMins] = useState(sp?.defaultMinutes ?? 30);
+  if (!sp) return null;
+  const mode = modeById(sp.mode);
+  const key = `s:${sp.id}`;
+  return (
+    <Sheet title={sp.name} onClose={onClose}>
+      <p className="hint">{sp.tagline}. Plays {mode.name}{sp.outroMode ? `, then ${modeById(sp.outroMode).name} to finish` : ''}.</p>
+      {sp.headphones && <p className="hint"><Headphones /> Use headphones: each ear hears something different.</p>}
+      {sp.intervals ? (
+        <p className="hint">Work {st.focusWork} min, break {st.focusBreak} min, repeating. Change the blocks in Timer.</p>
+      ) : (
+        <label className="slider">
+          <span>Length · {fmtMin(mins)}</span>
+          <input type="range" min={sp.minMinutes} max={sp.maxMinutes} step={sp.maxMinutes > 60 ? 5 : 1} value={mins} onChange={(e) => setMins(+e.target.value)} />
+        </label>
+      )}
+      <div className="row">
+        <button className="primary" onClick={() => { void startSession(sp.id, mins); onStarted(); }}>Start</button>
+        <button className="icon-btn" aria-label="Favorite" onClick={() => toggleFavorite(key)}><Heart on={st.favorites.includes(key)} /></button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function TimerSheet({ onClose }: { onClose: () => void }) {
+  const s = useSession();
+  const st = useSettings();
+  const opts = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+  const custom = s.timerKind === 'fixed' ? s.timerMinutes : 30;
+  const a = st.alarm;
+  const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
+  return (
+    <Sheet title="Timer" onClose={onClose}>
+      <div className="chips">
+        <button className={`chip ${s.timerKind === 'none' ? 'on' : ''}`} onClick={() => setTimer('none')}>No timer</button>
+        {opts.map((m) => (
+          <button key={m} className={`chip ${s.timerKind === 'fixed' && s.timerMinutes === m ? 'on' : ''}`} onClick={() => setTimer('fixed', m)}>
+            {m < 60 ? `${m} min` : `${m / 60} h`}
+          </button>
+        ))}
+      </div>
+      <label className="slider">
+        <span>Custom · {fmtMin(custom)}</span>
+        <input type="range" min={5} max={240} step={5} value={custom} onChange={(e) => setTimer('fixed', +e.target.value)} />
+      </label>
+      <p className="hint">The sound fades out gently over 30 seconds when the timer ends.</p>
+      {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
+      <div className="divider" />
+      <h3>Wake-up alarm</h3>
+      <p className="hint">Sleep plays through the night. 20 minutes before your time it slowly turns into Wake Up, with morning birds. On the web this needs the tab left open; the iPhone app keeps playing in the background.</p>
+      <div className="row">
+        <label className="toggle grow"><span>Alarm</span>
+          <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
+        </label>
+        <input className="time" type="time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
+          onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
+      </div>
+      <div className="divider" />
+      <h3>Focus intervals</h3>
+      <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>
+      <div className="row">
+        <label>Work
+          <select value={st.focusWork} onChange={(e) => settings.set({ focusWork: +e.target.value })}>
+            {[15, 20, 25, 30, 45, 50, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
+          </select>
+        </label>
+        <label>Break
+          <select value={st.focusBreak} onChange={(e) => settings.set({ focusBreak: +e.target.value })}>
+            {[3, 5, 10, 15, 20].map((m) => <option key={m} value={m}>{m} min</option>)}
+          </select>
+        </label>
+      </div>
+      <button className={`wide-btn ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setTimer('intervals')}>
+        {s.timerKind === 'intervals' ? 'Intervals on' : 'Use intervals'}
+      </button>
+    </Sheet>
+  );
+}
+
+export function MixerSheet({ onClose }: { onClose: () => void }) {
+  const s = useSession();
+  const st = useSettings();
+  const mode = modeById(s.modeId);
+  const trims = st.trims[s.modeId] ?? {};
+  const isNature = mode.id === 'nature';
+  const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && (mode.layers[k] > 0 || (k === 'rain' && mode.weatherTexture)));
+  const noiseOn = mode.layers.noise > 0;
+  const current = st.noise[s.modeId] ?? mode.noiseColor;
+  return (
+    <Sheet title="Mix" onClose={onClose}>
+      <label className="slider">
+        <span>Volume</span>
+        <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
+      </label>
+      {mode.tune && (
+        <label className="slider tune">
+          <span className="tune-ends"><em>{mode.tune.low}</em><em>{mode.tune.high}</em></span>
+          <input type="range" min={0} max={1} step={0.01} value={st.tune[mode.id] ?? 0} onChange={(e) => setTune(+e.target.value)} aria-label={`${mode.tune.low} to ${mode.tune.high}`} />
+        </label>
+      )}
+      <div className="divider" />
+      {isNature && (
+        <>
+          <h3>Nature elements</h3>
+          {NATURE_LAYERS.map((k) => (
+            <label className="slider" key={k}>
+              <span>{LAYER_LABEL[k]}</span>
+              <input type="range" min={0} max={1} step={0.01} value={st.nature[k] ?? mode.layers[k]} onChange={(e) => setNatureLevel(k, +e.target.value)} />
+            </label>
+          ))}
+          <h3>Music</h3>
+        </>
+      )}
+      {layers.map((k) => (
+        <label className="slider" key={k}>
+          <span>{LAYER_LABEL[k]}</span>
+          <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
+        </label>
+      ))}
+      {noiseOn && (
+        <>
+          <h3>Noise color</h3>
+          <div className="chips">
+            {NOISE_COLORS.map((c) => (
+              <button key={c} className={`chip ${current === c ? 'on' : ''}`} onClick={() => setNoise(c)}>{c[0].toUpperCase() + c.slice(1)}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <button className="text-btn" onClick={() => { resetTrims(); if (isNature) settings.set({ nature: {} }); }}>Reset mix</button>
+    </Sheet>
+  );
+}
+
+export function SensorsSheet({ onClose }: { onClose: () => void }) {
+  const s = useSession();
+  const st = useSettings();
+  const hrOk = heartRateSupported();
+  return (
+    <Sheet title="What shapes the sound" onClose={onClose}>
+      <div className="sensor">
+        <div><b>Time of day</b><span>{clock(new Date().getHours() + new Date().getMinutes() / 60)} · always on</span></div>
+        <span className="pill on">On</span>
+      </div>
+      <div className="sensor">
+        <div>
+          <b>Daylight and weather</b>
+          <span>
+            {s.place
+              ? `${s.sunrise !== undefined ? `Sunrise ${clock(s.sunrise)} · sunset ${clock(s.sunset!)}` : ''}${s.weather ? ` · ${tempLabel(s.weather.temperatureC)} ${condLabel(s.weather.condition)}` : ''}`
+              : 'Uses your rough location. It never leaves this device except to ask for the weather.'}
+          </span>
+        </div>
+        <button className={`pill ${st.useLocation && s.place ? 'on' : ''}`} onClick={() => void enableLocation()}>{st.useLocation && s.place ? 'On' : 'Turn on'}</button>
+      </div>
+      <div className="sensor">
+        <div><b>Steps</b><span>{s.stepsOn ? (s.cadence > 0 ? `${Math.round(s.cadence)} steps per minute` : 'Listening, start walking') : 'Move mode keeps pace with your walk or run. Uses the phone\u2019s motion sensor.'}</span></div>
+        <button className={`pill ${s.stepsOn ? 'on' : ''}`} onClick={() => void toggleSteps()}>{s.stepsOn ? 'On' : 'Turn on'}</button>
+      </div>
+      <div className="sensor">
+        <div>
+          <b>Heart rate</b>
+          <span>{s.heartDevice ? `${s.heartDevice} · ${s.heartRate ?? '–'} bpm` : hrOk ? 'Connect a Bluetooth chest strap or watch that broadcasts heart rate.' : 'This browser can\u2019t use Bluetooth. The iPhone app reads it from Apple Health.'}</span>
+        </div>
+        <button className={`pill ${s.heartDevice ? 'on' : ''}`} disabled={!hrOk} onClick={() => void toggleHeart()}>{s.heartDevice ? 'On' : 'Connect'}</button>
+      </div>
+      <label className="slider">
+        <span>Resting heart rate · {st.restingHeartRate}</span>
+        <input type="range" min={40} max={90} step={1} value={st.restingHeartRate} onChange={(e) => settings.set({ restingHeartRate: +e.target.value })} />
+      </label>
+    </Sheet>
+  );
+}
+
+export function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const st = useSettings();
+  const stats = useStats();
+  const week = minutesByMode(stats.sessions, Date.now() - 7 * 86400000);
+  const ins = weekInsights(stats.sessions);
+  const dayMax = Math.max(1, ...ins.days);
+  const delta = ins.minutes - ins.lastWeekMinutes;
+  const total = Object.values(week).reduce((a, b) => a + b, 0);
+  const max = Math.max(1, ...Object.values(week));
+  return (
+    <Sheet title="You" onClose={onClose}>
+      <div className="stats">
+        <div><b>{streak(stats.sessions)}</b><span>day streak</span></div>
+        <div><b>{Math.round(total)}</b><span>minutes this week</span></div>
+        <div><b>{stats.sessions.length}</b><span>sessions</span></div>
+      </div>
+      <h3>This week</h3>
+      <div className="week">
+        {ins.days.map((m, i) => (
+          <div key={i} className="wcol"><i style={{ height: `${Math.max(3, (m / dayMax) * 64)}px` }} /><span>{ins.dayLabels[i]}</span></div>
+        ))}
+      </div>
+      <ul className="insights">
+        {ins.minutes > 0 && <li>{ins.lastWeekMinutes > 0 ? `${Math.abs(delta)} minutes ${delta >= 0 ? 'more' : 'less'} than last week.` : `${ins.minutes} minutes over ${ins.sessions} sessions.`}</li>}
+        {ins.topMode && <li>Most played: {modeById(ins.topMode).name}{ins.topSession ? `, and ${sessionById(ins.topSession)?.name ?? ins.topSession} as a session` : ''}.</li>}
+        {ins.usualHour !== null && <li>You usually start around {clock(ins.usualHour)}.</li>}
+        {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
+      </ul>
+      <div className="bars">
+        {MODES.filter((m) => week[m.id]).map((m) => (
+          <div className="bar" key={m.id}>
+            <span>{m.name}</span>
+            <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.palette[1]}, ${m.palette[2]})` }} />
+            <em>{Math.round(week[m.id])}m</em>
+          </div>
+        ))}
+        {total === 0 && <p className="hint">Your listening this week will show here.</p>}
+      </div>
+      <div className="divider" />
+      <label className="toggle">
+        <span>Breathing guide in calm modes</span>
+        <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
+      </label>
+      <p className="hint">Lull makes every sound live on your device. Nothing is recorded and nothing is sent anywhere, apart from asking Open-Meteo for the weather when you turn that on.</p>
+      <p className="hint">The sea, its animals and its music are drawn and played live by Lull's own code. The first version of the water was inspired by <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura.</p>
+      <button className="text-btn" onClick={() => settings.set({ gardenHints: false })}>Show the water gestures again</button>
+    </Sheet>
+  );
+}

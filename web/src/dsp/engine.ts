@@ -1,0 +1,1007 @@
+// LullEngine: the generative soundscape synth.
+// Runs inside an AudioWorklet in the browser and in Node for offline tests.
+// The Swift port (ios/LullCore/Sources/LullCore/Engine.swift) follows the same structure.
+
+import { chordNotes, midiToHz, nextChordIndex, scaleNote } from '../core/music';
+import { Rng } from '../core/rng';
+import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
+import { LAYER_NAMES } from '../core/types';
+import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
+import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
+import { Extras } from './extras';
+import { Ocean, type OceanParams } from './ocean';
+import { Composer, type WorldMusic } from './composer';
+import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
+
+/** Mixer buses for sampled notes. */
+const BUS_PAD = 0;
+const BUS_BASS = 1;
+const BUS_MELODY = 2;
+const BUS_ARP = 3;
+const BUS_CHIME = 4;
+const BUS_WORLD = 5;
+
+/** Loop lengths relative to the shortest: chosen so they almost never line up (Eno, Music for Airports). */
+const LOOP_RATIOS = [1, 1.27, 1.61, 2.03, 2.57, 3.19];
+
+interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: number[] }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number }
+
+const SUB = 32; // samples per control update
+
+export interface EngineTelemetry {
+  level: number;      // smoothed output level 0..1
+  breath: number;     // 0..1 breathing swell, 0 if mode has none
+  chord: number;      // current chord index
+  notes: number;      // count of bell/arp notes so far
+  beats: number;      // count of beats so far
+  wave: number;       // 0..1 wave envelope
+}
+
+export class LullEngine {
+  readonly sr: number;
+  private rng: Rng;
+  mode!: ModeSpec;
+  private params!: SoundParams;
+  private trims: LayerTrims = {};
+  private volume = 0.8;
+  private gateTarget = 0;
+  private noiseColor: NoiseColor = 'pink';
+
+  // voices
+  private pads: PadVoice[] = [];
+  private padPan: Float64Array[] = [];
+  private bells: BellVoice[] = [];
+  private bellPan: Float64Array[] = [];
+  private kicks: KickVoice[] = [];
+  private shakers: BurstVoice[] = [];
+  private shakerPan: Float64Array[] = [];
+  private drops: DropVoice[] = [];
+  private dropPan: Float64Array[] = [];
+  private crackles: BurstVoice[] = [];
+  private cracklePan: Float64Array[] = [];
+  private samplers: SamplerVoice[] = [];
+  private samplerBus: number[] = [];
+  private bank: SampleBank = {};
+  private busGain = new Float64Array(6);
+  private composer: Composer;
+  private loops: MelodyLoop[] = [];
+  private voiced: number[] = [];
+
+  // continuous sources
+  private noiseL: ColoredNoise;
+  private noiseR: ColoredNoise;
+  private rainNoise: ColoredNoise;
+  private windNoise: ColoredNoise;
+  private waveNoiseL: ColoredNoise;
+  private waveNoiseR: ColoredNoise;
+  private fireNoise: ColoredNoise;
+  private hissNoise: ColoredNoise;
+  private rainHp: Svf;
+  private rainLp: Svf;
+  private windBp: Svf;
+  private windBp2: Svf;
+  private waveLpL: Svf;
+  private waveLpR: Svf;
+  private fireLp: Svf;
+  private hissLp: Svf;
+  private gust: Drift;
+  private windCenter: Drift;
+  private fireFlicker: Drift;
+  private rainSwell: Drift;
+
+  // bass
+  private bassPhase = 0;
+  private bassFreq = 55;
+  private bassTarget = 55;
+  private bassEnv = 0;
+
+  // fx
+  private reverb: FdnReverb;
+  private extras: Extras;
+  private ocean: Ocean;
+  private mixLpL: Svf;
+  private mixLpR: Svf;
+  private oceanDepth = 0;
+  private ex = new Float64Array(2);
+  private rev = new Float64Array(2);
+  private dcL = { x: 0, y: 0 };
+  private dcR = { x: 0, y: 0 };
+
+  // smoothing
+  private sm: Record<LayerName, OnePole>;
+  private smBright: OnePole;
+  private smIntensity: OnePole;
+  private smGate: OnePole;
+  private smVolume: OnePole;
+  private smReverb: OnePole;
+  private smLevel: OnePole;
+  private lv: Record<LayerName, number>;
+  private cutoff = 1000;
+  private bright = 0.5;
+  private gain = 0;
+  private revMix = 0.3;
+
+  // scheduling
+  private samplesToTick = 0;
+  private tick = 0;
+  private chordTimer = 0;
+  private chordIndex = 0;
+  private chord: number[] = [0, 0, 0, 0];
+  private arpIndex = 0;
+  private breathPhase = 0;
+  private wavePhaseL = 0;
+  private wavePhaseR = 0.42;
+  private waveRate = 1 / 9;
+  private subCount = 0;
+  private noteQueue: QueuedNote[] = [];
+  private sampleClock = 0;
+
+  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0 };
+
+  constructor(sampleRate: number, seed = 1) {
+    this.sr = sampleRate;
+    this.rng = new Rng(seed);
+    const sr = sampleRate;
+    for (let i = 0; i < 12; i++) {
+      this.pads.push(new PadVoice(sr));
+      this.padPan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 24; i++) {
+      this.bells.push(new BellVoice(sr));
+      this.bellPan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 2; i++) this.kicks.push(new KickVoice(sr));
+    for (let i = 0; i < 4; i++) {
+      this.shakers.push(new BurstVoice(sr, 1000 + i));
+      this.shakerPan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 24; i++) {
+      this.drops.push(new DropVoice(sr));
+      this.dropPan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 16; i++) {
+      this.crackles.push(new BurstVoice(sr, 2000 + i));
+      this.cracklePan.push(new Float64Array(2));
+    }
+    for (let i = 0; i < 40; i++) {
+      this.samplers.push(new SamplerVoice(sr));
+      this.samplerBus.push(0);
+    }
+    this.noiseL = new ColoredNoise(sr, seed * 7 + 1);
+    this.noiseR = new ColoredNoise(sr, seed * 7 + 2);
+    this.rainNoise = new ColoredNoise(sr, seed * 7 + 3);
+    this.windNoise = new ColoredNoise(sr, seed * 7 + 4);
+    this.waveNoiseL = new ColoredNoise(sr, seed * 7 + 5);
+    this.waveNoiseR = new ColoredNoise(sr, seed * 7 + 6);
+    this.fireNoise = new ColoredNoise(sr, seed * 7 + 7);
+    this.hissNoise = new ColoredNoise(sr, seed * 7 + 8);
+    this.rainNoise.setColor('pink');
+    this.windNoise.setColor('pink');
+    this.waveNoiseL.setColor('brown');
+    this.waveNoiseR.setColor('brown');
+    this.fireNoise.setColor('brown');
+    this.hissNoise.setColor('white');
+    this.rainHp = new Svf(sr);
+    this.rainHp.set(450, 0.7);
+    this.rainLp = new Svf(sr);
+    this.rainLp.set(6500, 0.6);
+    this.windBp = new Svf(sr);
+    this.windBp2 = new Svf(sr);
+    this.waveLpL = new Svf(sr);
+    this.waveLpR = new Svf(sr);
+    this.fireLp = new Svf(sr);
+    this.fireLp.set(380, 0.7);
+    this.hissLp = new Svf(sr);
+    this.hissLp.set(5200, 0.6);
+    const r = () => this.rng.next();
+    this.gust = new Drift(sr, Math.round(sr * 2.2), 0.35, r);
+    this.windCenter = new Drift(sr, Math.round(sr * 3.1), 0.2, r);
+    this.fireFlicker = new Drift(sr, Math.round(sr * 0.4), 2.5, r);
+    this.rainSwell = new Drift(sr, Math.round(sr * 4), 0.15, r);
+
+    this.reverb = new FdnReverb(sr);
+    this.reverb.setDamping(7000);
+
+    const ctlRate = sr / SUB;
+    this.sm = {} as Record<LayerName, OnePole>;
+    this.lv = {} as Record<LayerName, number>;
+    for (const k of LAYER_NAMES) {
+      this.sm[k] = new OnePole(ctlRate, 0.25);
+      this.lv[k] = 0;
+    }
+    this.smBright = new OnePole(ctlRate, 0.15);
+    this.smIntensity = new OnePole(ctlRate, 0.2);
+    this.smGate = new OnePole(ctlRate, 0.35);
+    this.smVolume = new OnePole(ctlRate, 4);
+    this.smReverb = new OnePole(ctlRate, 0.2);
+    this.smLevel = new OnePole(ctlRate, 3);
+    this.extras = new Extras(sr, seed);
+    this.ocean = new Ocean(sr, seed);
+    this.composer = new Composer(seed);
+    this.mixLpL = new Svf(sr);
+    this.mixLpR = new Svf(sr);
+  }
+
+  setMode(mode: ModeSpec, params: SoundParams): void {
+    const first = !this.mode;
+    this.mode = mode;
+    this.params = params;
+    this.noiseColor = mode.noiseColor;
+    this.noiseL.setColor(mode.noiseColor);
+    this.noiseR.setColor(mode.noiseColor);
+    this.chordTimer = 0; // new chord right away, old one releases slowly
+    this.chordIndex = 0;
+    this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
+    this.initLoops();
+    this.extras.setTone(mode.tone ?? null);
+    this.extras.setOrbit(mode.orbit ?? null);
+    if (first) {
+      this.smBright.y = params.brightness;
+      this.smReverb.y = mode.reverb;
+    }
+  }
+
+  setParams(p: SoundParams): void {
+    this.params = p;
+  }
+
+  /** Recorded instruments. Until they arrive the engine plays its synth voices in their place. */
+  setBank(bank: SampleBank): void {
+    this.bank = { ...this.bank, ...bank };
+  }
+
+  get hasSamples(): boolean {
+    return Object.keys(this.bank).length > 0;
+  }
+
+  setTrims(t: LayerTrims): void {
+    this.trims = { ...t };
+  }
+
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v));
+  }
+
+  setNoiseColor(c: NoiseColor): void {
+    this.noiseColor = c;
+    this.noiseL.setColor(c);
+    this.noiseR.setColor(c);
+  }
+
+  play(): void {
+    this.gateTarget = 1;
+  }
+
+  pause(): void {
+    this.gateTarget = 0;
+  }
+
+  /** The world of the sea you're in gives the music its own voice on top; null for none. */
+  setWorld(w: WorldMusic | null): void { this.composer.setWorld(w); }
+
+  /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
+  setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
+
+  /** An animal calls out now (a double tap on the water). */
+  callAnimal(): void { this.ocean.callSoon(); }
+
+  /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
+  chime(): void {
+    if (!this.mode) return;
+    const base = this.mode.rootMidi + 24;
+    [0, 2, 4].forEach((step, i) => {
+      this.enqueue({
+        at: this.sampleClock + Math.round(i * 0.22 * this.sr), midi: scaleNote(base, this.mode.scale, step),
+        vel: 0.7, pan: (i - 1) * 0.3, kind: 'chime', first: i === 0,
+      });
+    });
+  }
+
+  /** The sea itself: whale song, whistles, clicks, pings, bubbles, the tide, and the depth's muffled light. */
+  setOcean(p: OceanParams): void {
+    this.ocean.set(p);
+    this.oceanDepth = Math.max(0, Math.min(1, p.depth));
+  }
+
+  /** A note plucked by a finger on the water: x -1..1 is left to right, y -1..1 is low to high. */
+  pluck(x: number, y: number): void {
+    if (!this.mode) return;
+    const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
+    const midi = this.fitToChord(scaleNote(this.mode.rootMidi + 12, this.mode.scale, step));
+    this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
+    this.composer.hear(step);
+  }
+
+  get currentNoiseColor(): NoiseColor {
+    return this.noiseColor;
+  }
+
+  get isSilent(): boolean {
+    return this.gateTarget === 0 && this.smGate.y < 0.0005;
+  }
+
+  // ---------------------------------------------------------------- scheduling
+
+  private newChord(): void {
+    const m = this.mode;
+    this.chordIndex = nextChordIndex(this.chordIndex, m.progression.length, this.rng);
+    if (this.telemetry.beats === 0 && this.telemetry.notes === 0) this.chordIndex = 0;
+    const degree = m.progression[this.chordIndex];
+    const notes = chordNotes(m.rootMidi + 12, m.scale, degree, 4);
+    for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
+    this.voiced = voiceLead(this.voiced, notes, m.rootMidi + 5, m.rootMidi + 31);
+    const voiced = this.voiced;
+    for (const p of this.pads) if (p.active && !p.releasing) p.release();
+    this.stopBus(BUS_PAD);
+    this.stopBus(BUS_BASS);
+    const attack = m.chordSeconds * 0.42;
+    const release = m.chordSeconds * 0.75;
+    const padLevel = m.layers.pad;
+    const strings = m.orchestra.pad === 'strings' ? this.bank.strings : undefined;
+    if (padLevel > 0) {
+      for (let i = 0; i < voiced.length; i++) {
+        const v = this.freePad();
+        const pan = (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
+        v.start(midiToHz(voiced[i]), attack, release, this.rng.range(5, 11), pan, this.rng.next());
+        panGains(Math.max(-1, Math.min(1, pan)), this.padPan[this.pads.indexOf(v)]);
+        const width = this.rng.range(6, 14);
+        if (strings) {
+          const clamped = Math.max(-1, Math.min(1, pan * 0.8));
+          this.playSample('strings', strings, voiced[i], 0.55, m.chordSeconds * 0.35, Infinity, m.chordSeconds * 0.55, clamped, width, 0, BUS_PAD);
+        }
+      }
+    }
+    const bassMidi = scaleNote(m.rootMidi - 12, m.scale, degree);
+    this.bassTarget = midiToHz(bassMidi);
+    const bassWidth = this.rng.range(3, 7);
+    if (m.layers.bass > 0 && strings) {
+      this.playSample('strings', strings, bassMidi, 0.5, m.chordSeconds * 0.3, Infinity, m.chordSeconds * 0.5, 0, bassWidth, 0, BUS_BASS);
+    }
+    this.chordTimer = Math.round(m.chordSeconds * this.sr * this.rng.range(0.85, 1.15));
+    this.telemetry.chord = this.chordIndex;
+  }
+
+  private freePad(): PadVoice {
+    let best = this.pads[0];
+    for (const p of this.pads) {
+      if (!p.active) return p;
+      if (p.releasing && (!best.releasing || p.age > best.age)) best = p;
+    }
+    return best;
+  }
+
+  private freeIn<T extends { active: boolean }>(pool: T[]): number {
+    for (let i = 0; i < pool.length; i++) if (!pool[i].active) return i;
+    return this.rng.int(pool.length);
+  }
+
+  private freeSampler(): number {
+    let best = -1;
+    let bestAge = -1;
+    for (let i = 0; i < this.samplers.length; i++) {
+      const v = this.samplers[i];
+      if (!v.active) return i;
+      const age = v.age + (v.releasing ? 1e9 : 0);
+      if (age > bestAge) {
+        bestAge = age;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  private stopBus(bus: number): void {
+    for (let i = 0; i < this.samplers.length; i++) {
+      if (this.samplerBus[i] === bus && this.samplers[i].active) this.samplers[i].stop();
+    }
+  }
+
+  private playSample(
+    inst: InstrumentName, zones: Zone[], midi: number, vel: number,
+    attack: number, hold: number, release: number, pan: number, widthMs: number, delay: number, bus: number,
+  ): void {
+    const i = this.freeSampler();
+    this.samplers[i].start(inst, pickZone(zones, midi), midi, vel, attack, hold, release, pan, this.bright, widthMs, delay);
+    this.samplerBus[i] = bus;
+  }
+
+  /** Eno-style tape loops: each loop repeats a short phrase on its own period, so the music never quite repeats. */
+  private initLoops(): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    this.loops = [];
+    const n = Math.max(1, Math.min(LOOP_RATIOS.length, o.loops));
+    const len = m.scale.length;
+    for (let i = 0; i < n; i++) {
+      const period = o.loopSeconds * LOOP_RATIOS[i];
+      const count = 1 + this.rng.int(3);
+      const degrees: number[] = [];
+      const gaps: number[] = [];
+      let d = len + this.rng.int(len + 2);
+      let at = 0;
+      for (let k = 0; k < count; k++) {
+        degrees.push(d);
+        gaps.push(at);
+        d += this.rng.chance(0.5) ? -1 - this.rng.int(2) : 1 + this.rng.int(2);
+        d = Math.max(len - 2, Math.min(len * 2 + 3, d));
+        at += this.rng.range(0.35, 1.1);
+      }
+      const next = this.sampleClock + Math.round((0.15 + i * 0.6 + this.rng.range(0, 0.5)) * o.loopSeconds * this.sr * 0.5);
+      this.loops.push({ period, next, degrees, gaps });
+    }
+  }
+
+  private runLoops(): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    const density = this.params.density;
+    const active = Math.max(1, Math.round(this.loops.length * (0.35 + 0.65 * density)));
+    const stretch = Math.max(0.6, Math.min(1.6, 72 / this.params.tempo));
+    const base = m.rootMidi + 12 * (1 + o.melodyOctave);
+    for (let i = 0; i < this.loops.length; i++) {
+      const lp = this.loops[i];
+      if (this.sampleClock < lp.next) continue;
+      lp.next += Math.round(lp.period * stretch * this.sr);
+      if (i >= active || m.layers.bells <= 0) continue;
+      if (!this.rng.chance((0.62 + 0.3 * density) * (this.composer.active ? 0.55 : 1))) continue;
+      if (this.rng.chance(0.15)) {
+        const k = this.rng.int(lp.degrees.length);
+        lp.degrees[k] += this.rng.chance(0.5) ? 1 : -1;
+      }
+      for (let k = 0; k < lp.degrees.length; k++) {
+        const midi = this.fitToChord(scaleNote(base, m.scale, lp.degrees[k]));
+        const vel = this.rng.range(0.45, 0.8) * (k === 0 ? 1 : 0.85);
+        const pan = this.rng.range(-0.6, 0.6);
+        const at = this.sampleClock + Math.round(lp.gaps[k] * stretch * this.sr);
+        this.enqueue({ at, midi, vel, pan, kind: 'melody', first: k === 0 });
+      }
+      if (o.sparkle !== 'none' && this.rng.chance(0.18 * density + 0.04)) {
+        const midi = this.fitToChord(scaleNote(base + 12, m.scale, lp.degrees[0] + this.rng.int(3)));
+        const at = this.sampleClock + Math.round(this.rng.range(0.6, 1.8) * this.sr);
+        this.enqueue({ at, midi, vel: 0.4, pan: this.rng.range(-0.8, 0.8), kind: 'sparkle', first: false });
+      }
+    }
+  }
+
+  /** The world's own voice: turns the composer's notes into pitches in this soundscape's key and harmony. */
+  private runComposer(): void {
+    const m = this.mode;
+    this.composer.step(SUB / this.sr, this.params.tempo);
+    for (const n of this.composer.out) {
+      let midi: number;
+      if (n.chord) midi = this.chord[n.deg % 4] + 12 * Math.floor(n.deg / 4) + 12 * n.octave;
+      else midi = scaleNote(m.rootMidi + 12 * (1 + n.octave), m.scale, n.deg);
+      if (n.fit) midi = this.fitToChord(midi);
+      while (midi > 100) midi -= 12;
+      while (midi < 28) midi += 12;
+      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold });
+    }
+  }
+
+  /** Non-chord tones lean onto a nearby chord tone more often than not, so melodies sit inside the harmony. */
+  private fitToChord(midi: number): number {
+    const pc = ((midi % 12) + 12) % 12;
+    let hit = false;
+    for (const c of this.chord) if (((c % 12) + 12) % 12 === pc) hit = true;
+    if (hit || !this.rng.chance(0.55)) return midi;
+    for (const d of [-1, 1, -2, 2]) {
+      const q = (((midi + d) % 12) + 12) % 12;
+      for (const c of this.chord) if (((c % 12) + 12) % 12 === q) return midi + d;
+    }
+    return midi;
+  }
+
+  private enqueue(note: QueuedNote): void {
+    let i = this.noteQueue.length;
+    while (i > 0 && this.noteQueue[i - 1].at > note.at) i--;
+    this.noteQueue.splice(i, 0, note);
+  }
+
+  private playQueued(q: QueuedNote): void {
+    const m = this.mode;
+    const o = m.orchestra;
+    const density = this.params.density;
+    const width = this.rng.range(4, 12);
+    if (q.kind === 'chime') {
+      const glock = this.bank.glock;
+      if (glock) {
+        this.playSample('glock', glock, q.midi, q.vel, 0.002, Infinity, 1.5, q.pan, width, 0, BUS_CHIME);
+        const bells = this.bank.bells;
+        if (q.first && bells) {
+          this.playSample('bells', bells, bells[0].midi, 0.6, 0.002, Infinity, 2, 0, width, 0, BUS_CHIME);
+        }
+      } else {
+        this.playBell(q.midi, 2, 0.9, 3.2, 0.9, q.pan);
+      }
+      return;
+    }
+    if (q.kind === 'world') {
+      const inst = q.inst ?? o.melody;
+      const z = this.bank[inst];
+      if (z) {
+        const sustained = inst === 'flute' || inst === 'strings';
+        this.playSample(inst, z, q.midi, q.vel, sustained ? 0.15 : 0.002, q.hold ?? 2, sustained ? 1.8 : 1.6, q.pan, width, 0, BUS_WORLD);
+      } else {
+        this.playBell(q.midi, 3.5, 0.5, 2.4, q.vel * 0.9, q.pan);
+      }
+      this.telemetry.notes++;
+      return;
+    }
+    if (q.kind === 'pluck') {
+      const name: InstrumentName = this.bank.glock ? 'glock' : o.sparkle !== 'none' ? o.sparkle : o.melody;
+      const z = this.bank[name];
+      if (z) this.playSample(name, z, q.midi, q.vel, 0.002, Infinity, 1.8, q.pan, width, 0, BUS_CHIME);
+      else this.playBell(q.midi, 3.5, 0.6, 2.6, q.vel, q.pan);
+      return;
+    }
+    const inst = q.kind === 'sparkle' ? (o.sparkle === 'none' ? o.melody : o.sparkle) : o.melody;
+    const zones = this.bank[inst];
+    const bus = BUS_MELODY;
+    if (zones) {
+      const sustained = inst === 'flute' || inst === 'strings';
+      const hold = sustained ? 1.2 + (1 - density) * 1.5 : 2.5 + (1 - density) * 3;
+      const attack = sustained ? 0.12 : 0.002;
+      const release = sustained ? 1.4 : 1.6;
+      this.playSample(inst, zones, q.midi, q.vel, attack, hold, release, q.pan, width, 0, bus);
+      this.telemetry.notes++;
+    } else {
+      const ratio = m.swing > 0 ? 1 : m.reverb > 0.4 ? 3.5 : 2;
+      const index = 0.4 + this.bright * 1.3;
+      const decay = 1.6 + (1 - density) * 3.6;
+      this.playBell(q.midi, ratio, index, decay, q.vel * 1.2, q.pan);
+    }
+  }
+
+  private playBell(midi: number, ratio: number, index: number, decay: number, gain: number, pan: number): void {
+    const i = this.freeIn(this.bells);
+    this.bells[i].start(midiToHz(midi), ratio, index, decay, pan, gain);
+    panGains(pan, this.bellPan[i]);
+    this.telemetry.notes++;
+  }
+
+  private onTick(): void {
+    const m = this.mode;
+    const p = this.params;
+    const t = this.tick;
+    const density = p.density;
+    const lv = this.lv;
+
+    // Arpeggio
+    if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance(0.55 + density * 0.4)) {
+      const n = this.chord[this.arpIndex % 4] + (Math.floor(this.arpIndex / 4) % 2 === 0 ? 12 : 24);
+      this.arpIndex++;
+      const pan = Math.sin(this.arpIndex * 0.9) * 0.6;
+      const zones = this.bank[m.orchestra.arp];
+      if (zones) {
+        const vel = t % 4 === 0 ? 0.75 : 0.55;
+        this.playSample(m.orchestra.arp, zones, n, vel, 0.002, 1.4, 0.7, pan, 5, 0, BUS_ARP);
+      } else {
+        const i = this.freeIn(this.bells);
+        this.bells[i].start(midiToHz(n), 1, 0.5 + this.bright * 1.4, 0.32, pan, 0.6);
+        panGains(pan, this.bellPan[i]);
+      }
+      this.telemetry.notes++;
+    }
+
+    // Pulse
+    if (m.layers.pulse > 0) {
+      const everyBeat = m.pulseFollows === 'cadence';
+      if ((everyBeat && t % 4 === 0) || (!everyBeat && t % 8 === 0)) {
+        const k = this.kicks[Math.floor(t / 4) % 2];
+        k.trigger(t % 16 === 0 ? 1 : 0.8);
+        this.telemetry.beats++;
+      }
+      if (t % 4 === 2) {
+        const i = this.freeIn(this.shakers);
+        const pan = this.rng.range(-0.3, 0.3);
+        this.shakers[i].trigger(
+          everyBeat ? 7000 : 5200, 0.9, everyBeat ? 0.06 : 0.045,
+          everyBeat ? 0.9 : 0.45, pan, everyBeat ? 1 : 2,
+        );
+        panGains(pan, this.shakerPan[i]);
+      }
+    } else if (t % 4 === 0) {
+      this.telemetry.beats++;
+    }
+  }
+
+  private tickLength(): number {
+    const base = (60 / this.params.tempo / 4) * this.sr;
+    const sw = this.mode.swing;
+    return this.tick % 2 === 0 ? base * (1 + sw) : base * (1 - sw);
+  }
+
+  // ---------------------------------------------------------------- control
+
+  private control(): void {
+    const p = this.params;
+    const m = this.mode;
+    const tr = this.trims;
+    for (const k of LAYER_NAMES) {
+      const trim = tr[k] ?? 1;
+      this.lv[k] = this.sm[k].tick(p.layers[k] * trim);
+    }
+    this.bright = this.smBright.tick(p.brightness);
+    this.cutoff = 220 * Math.pow(2, this.bright * 6.0);
+    const intensity = this.smIntensity.tick(p.intensity);
+    const gate = this.smGate.tick(this.gateTarget);
+    const vol = this.smVolume.tick(this.volume);
+    this.gain = intensity * gate * vol;
+    this.revMix = this.smReverb.tick(m.reverb);
+    const bg = this.busGain;
+    bg[BUS_PAD] = this.lv.pad * 0.5;
+    bg[BUS_BASS] = this.lv.bass * 0.55;
+    bg[BUS_MELODY] = Math.pow(this.lv.bells, 0.6) * 0.9;
+    bg[BUS_ARP] = this.lv.arp * 0.38;
+    bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
+    bg[BUS_WORLD] = m.layers.bells > 0 ? 0.62 : 0.3;
+
+    // wind filter
+    const wc = this.windCenter.tick();
+    this.windBp.set(220 + 820 * wc, 1.4);
+    this.windBp2.set(500 + 1400 * wc, 3);
+    // waves filter cutoff follows envelope
+    const eL = this.waveEnv(this.wavePhaseL);
+    const eR = this.waveEnv(this.wavePhaseR);
+    this.waveLpL.set(250 + 2600 * eL * eL, 0.7);
+    this.waveLpR.set(250 + 2600 * eR * eR, 0.7);
+    this.telemetry.wave = (eL + eR) * 0.5;
+  }
+
+  private waveEnv(x: number): number {
+    if (x < 0.55) {
+      const u = x / 0.55;
+      return u * u * (3 - 2 * u);
+    }
+    return Math.exp(-(x - 0.55) * 5.5);
+  }
+
+  // ---------------------------------------------------------------- audio
+
+  process(outL: Float32Array, outR: Float32Array, frames: number): void {
+    if (!this.mode) {
+      outL.fill(0, 0, frames);
+      outR.fill(0, 0, frames);
+      return;
+    }
+    const m = this.mode;
+    const sr = this.sr;
+    const lv = this.lv;
+    const breathInc = m.breathRate > 0 ? (TWO_PI * (m.breathRate / 60)) / sr : 0;
+    const dropRate = 38 / sr;
+    const crackleRate = 9 / sr;
+    const popRate = 0.7 / sr;
+    const vinylRate = 4 / sr;
+
+    for (let n = 0; n < frames; n++) {
+      if (this.subCount-- <= 0) {
+        this.subCount = SUB - 1;
+        this.control();
+        this.runLoops();
+        if (this.composer.active && this.gateTarget > 0) this.runComposer();
+        while (this.noteQueue.length && this.noteQueue[0].at <= this.sampleClock) this.playQueued(this.noteQueue.shift()!);
+      }
+      this.sampleClock++;
+      const updateFilter = this.subCount === SUB - 1;
+
+      // Scheduling
+      if (this.chordTimer-- <= 0) this.newChord();
+      if (this.samplesToTick-- <= 0) {
+        this.onTick();
+        this.tick++;
+        this.samplesToTick = Math.round(this.tickLength());
+      }
+
+      let L = 0;
+      let R = 0;
+
+      // Breath swell
+      let breath = 1;
+      if (breathInc > 0) {
+        this.breathPhase += breathInc;
+        if (this.breathPhase > TWO_PI) this.breathPhase -= TWO_PI;
+        const b = 0.5 - 0.5 * Math.cos(this.breathPhase);
+        breath = 0.7 + 0.3 * b;
+        this.telemetry.breath = b;
+      } else {
+        this.telemetry.breath = 0;
+      }
+
+      // Pads
+      if (lv.pad > 0.0005) {
+        const shape = m.padShape * (1 - this.params.warmth * 0.4);
+        const g = lv.pad * 0.42 * breath * (this.bank.strings && m.orchestra.pad === 'strings' ? m.orchestra.padBlend : 1);
+        const shimmer = this.bright * this.bright;
+        for (let i = 0; i < this.pads.length; i++) {
+          const v = this.pads[i];
+          if (!v.active) continue;
+          v.tick(shape, this.cutoff, updateFilter, shimmer);
+          const pl = this.padPan[i][0] * 1.41;
+          const pr = this.padPan[i][1] * 1.41;
+          L += v.outL * g * pl;
+          R += v.outR * g * pr;
+        }
+      }
+
+      // Bass: sine with soft harmonics so phones can hear it
+      if (lv.bass > 0.0005) {
+        this.bassFreq += (this.bassTarget - this.bassFreq) * 0.00004;
+        this.bassPhase += (TWO_PI * this.bassFreq) / sr;
+        if (this.bassPhase > TWO_PI) this.bassPhase -= TWO_PI;
+        this.bassEnv += (1 - this.bassEnv) * 0.00002;
+        const ph = this.bassPhase;
+        const cello = this.bank.strings && m.orchestra.pad === 'strings' ? 0.55 : 1;
+        const s = (Math.sin(ph) + 0.28 * Math.sin(2 * ph) + 0.08 * Math.sin(3 * ph)) * lv.bass * 0.16 * this.bassEnv * breath * cello;
+        L += s;
+        R += s;
+      }
+
+      // Bells and arp
+      {
+        // Floor keeps chimes audible in modes without bells; other bells only start when their layer is on.
+        const g = Math.max(lv.bells + lv.arp, 0.3) * 0.22;
+        for (let i = 0; i < this.bells.length; i++) {
+          const v = this.bells[i];
+          if (!v.active) continue;
+          const s = v.tick() * g;
+          L += s * this.bellPan[i][0];
+          R += s * this.bellPan[i][1];
+        }
+      }
+
+      // Recorded instruments
+      for (let i = 0; i < this.samplers.length; i++) {
+        const v = this.samplers[i];
+        if (!v.active) continue;
+        v.tick();
+        const bus = this.samplerBus[i];
+        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        L += v.outL * g;
+        R += v.outR * g;
+      }
+
+      // Pulse
+      if (lv.pulse > 0.0005) {
+        const g = lv.pulse * 0.55;
+        for (const k of this.kicks) {
+          if (!k.active) continue;
+          const s = k.tick() * g;
+          L += s;
+          R += s;
+        }
+        const gs = lv.pulse * 0.12;
+        for (let i = 0; i < this.shakers.length; i++) {
+          const v = this.shakers[i];
+          if (!v.active) continue;
+          const s = v.tick() * gs;
+          L += s * this.shakerPan[i][0];
+          R += s * this.shakerPan[i][1];
+        }
+      }
+
+      // Noise bed
+      if (lv.noise > 0.0005) {
+        const g = lv.noise * 0.55;
+        L += this.noiseL.tick() * g;
+        R += this.noiseR.tick() * g;
+      }
+
+      // Rain: a soft bed plus individual drops
+      if (lv.rain > 0.0005) {
+        const swell = 0.8 + 0.2 * this.rainSwell.tick();
+        this.rainHp.tick(this.rainNoise.tick());
+        this.rainLp.tick(this.rainHp.hp);
+        const bed = this.rainLp.lp * lv.rain * 0.5 * swell;
+        L += bed;
+        R += bed * 0.92;
+        if (this.rng.next() < dropRate * lv.rain * 1.6) {
+          const i = this.freeIn(this.drops);
+          const pan = this.rng.range(-0.95, 0.95);
+          this.drops[i].trigger(this.rng.range(1600, 4600), this.rng.range(0.04, 0.16) * lv.rain, pan);
+          panGains(pan, this.dropPan[i]);
+        }
+        for (let i = 0; i < this.drops.length; i++) {
+          const v = this.drops[i];
+          if (!v.active) continue;
+          const s = v.tick();
+          L += s * this.dropPan[i][0];
+          R += s * this.dropPan[i][1];
+        }
+      }
+
+      // Wind
+      if (lv.wind > 0.0005) {
+        const g = lv.wind * (0.3 + 0.7 * this.gust.tick()) * 1.6;
+        const w = this.windNoise.tick();
+        this.windBp.tick(w);
+        this.windBp2.tick(w);
+        const s = (this.windBp.bp + this.windBp2.bp * 0.25) * g;
+        L += s;
+        R += s * 0.85;
+      }
+
+      // Waves
+      if (lv.waves > 0.0005) {
+        this.wavePhaseL += this.waveRate / sr;
+        this.wavePhaseR += (this.waveRate * 0.97) / sr;
+        if (this.wavePhaseL >= 1) {
+          this.wavePhaseL -= 1;
+          this.waveRate = 1 / this.rng.range(7.5, 11.5);
+        }
+        if (this.wavePhaseR >= 1) this.wavePhaseR -= 1;
+        const eL = this.waveEnv(this.wavePhaseL);
+        const eR = this.waveEnv(this.wavePhaseR);
+        this.waveLpL.tick(this.waveNoiseL.tick());
+        this.waveLpR.tick(this.waveNoiseR.tick());
+        L += this.waveLpL.lp * lv.waves * (0.12 + 0.88 * eL) * 1.2;
+        R += this.waveLpR.lp * lv.waves * (0.12 + 0.88 * eR) * 1.2;
+      }
+
+      // Fire: low roar, crackles and pops
+      if (lv.fire > 0.0005) {
+        const fl = 0.6 + 0.4 * this.fireFlicker.tick();
+        this.fireLp.tick(this.fireNoise.tick());
+        const roar = this.fireLp.lp * lv.fire * 0.9 * fl;
+        L += roar;
+        R += roar;
+        if (this.rng.next() < crackleRate * lv.fire * 1.5) {
+          const i = this.freeIn(this.crackles);
+          const pan = this.rng.range(-0.7, 0.7);
+          this.crackles[i].trigger(this.rng.range(1800, 6500), 0.8, this.rng.range(0.003, 0.018), this.rng.range(0.15, 0.55) * lv.fire, pan, 2);
+          panGains(pan, this.cracklePan[i]);
+        }
+        if (this.rng.next() < popRate * lv.fire) {
+          const i = this.freeIn(this.crackles);
+          const pan = this.rng.range(-0.5, 0.5);
+          this.crackles[i].trigger(this.rng.range(700, 1400), 2.5, 0.035, 0.7 * lv.fire, pan, 1);
+          panGains(pan, this.cracklePan[i]);
+        }
+      }
+
+      // Vinyl: faint hiss and ticks
+      if (lv.vinyl > 0.0005) {
+        this.hissLp.tick(this.hissNoise.tick());
+        const h = this.hissLp.lp * lv.vinyl * 0.05;
+        L += h;
+        R += h;
+        if (this.rng.next() < vinylRate) {
+          const i = this.freeIn(this.crackles);
+          const pan = this.rng.range(-0.2, 0.2);
+          this.crackles[i].trigger(this.rng.range(2500, 7000), 0.7, 0.002, this.rng.range(0.2, 0.6) * lv.vinyl, pan, 2);
+          panGains(pan, this.cracklePan[i]);
+        }
+      }
+
+      // Crackle pool is shared by fire and vinyl
+      if (lv.fire > 0.0005 || lv.vinyl > 0.0005) {
+        for (let i = 0; i < this.crackles.length; i++) {
+          const v = this.crackles[i];
+          if (!v.active) continue;
+          const s = v.tick();
+          L += s * this.cracklePan[i][0];
+          R += s * this.cracklePan[i][1];
+        }
+      }
+
+      // Nature: birds, stream, thunder, crickets
+      if (lv.birds > 0.0005 || lv.stream > 0.0005 || lv.thunder > 0.0005 || lv.crickets > 0.0005) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.extras.nature(lv, ex);
+        L += ex[0];
+        R += ex[1];
+      }
+
+      // The sea: animal calls, bubbles and the water's rumble, inside the same space as the music
+      if (this.ocean.active) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.ocean.tick(ex);
+        L += ex[0];
+        R += ex[1];
+      }
+
+      // Orbit: the whole mix circles the head
+      if (this.extras.hasOrbit) {
+        this.extras.spatial(L, R, this.ex);
+        L = this.ex[0];
+        R = this.ex[1];
+      }
+
+      // Space
+      const rm = this.revMix;
+      if (rm > 0.001) {
+        this.reverb.tick((L + R) * 0.5, this.rev);
+        L = L * (1 - rm * 0.35) + this.rev[0] * rm * 0.9;
+        R = R * (1 - rm * 0.35) + this.rev[1] * rm * 0.9;
+      }
+
+      // Steady tones stay dry so the beat is clean
+      if (this.extras.hasTone) {
+        const ex = this.ex;
+        ex[0] = 0;
+        ex[1] = 0;
+        this.extras.tones(ex);
+        L += ex[0];
+        R += ex[1];
+      }
+
+      // Deeper water muffles the light and the sound alike; the tide opens it a little as it rises
+      if (this.ocean.active) {
+        if (updateFilter) {
+          const c = 16000 * Math.pow(0.2, this.oceanDepth) * (0.8 + 0.4 * this.ocean.tide);
+          this.mixLpL.set(c, 0.6);
+          this.mixLpR.set(c, 0.6);
+        }
+        this.mixLpL.tick(L);
+        this.mixLpR.tick(R);
+        L = this.mixLpL.lp;
+        R = this.mixLpR.lp;
+      }
+
+      // DC block, gain, soft limit
+      const yl = L - this.dcL.x + 0.9975 * this.dcL.y;
+      this.dcL.x = L;
+      this.dcL.y = yl;
+      const yr = R - this.dcR.x + 0.9975 * this.dcR.y;
+      this.dcR.x = R;
+      this.dcR.y = yr;
+      const g = this.gain * 1.8;
+      const ol = softClip(yl * g);
+      const or = softClip(yr * g);
+      outL[n] = ol;
+      outR[n] = or;
+      if (updateFilter) this.telemetry.level = this.smLevel.tick(Math.abs(ol) + Math.abs(or));
+    }
+  }
+}
+
+
+/** Moves each voice of the last chord to the nearest note of the new chord (smallest total motion), inside [lo, hi]. */
+export function voiceLead(prev: number[], chord: number[], lo: number, hi: number): number[] {
+  const pcs = chord.map((c) => ((c % 12) + 12) % 12);
+  if (prev.length !== pcs.length) {
+    return chord.map((c) => {
+      let x = c;
+      while (x < lo) x += 12;
+      while (x > hi) x -= 12;
+      return x;
+    }).sort((a, b) => a - b);
+  }
+  const near = (from: number, pc: number): number => {
+    let x = from - ((((from - pc) % 12) + 12) % 12);
+    if (from - x > 6) x += 12;
+    while (x < lo) x += 12;
+    while (x > hi) x -= 12;
+    return x;
+  };
+  let best: number[] = [];
+  let bestCost = Infinity;
+  const perm = (used: boolean[], acc: number[]): void => {
+    if (acc.length === pcs.length) {
+      let cost = 0;
+      const out = acc.map((pc, i) => near(prev[i], pc));
+      for (let i = 0; i < out.length; i++) cost += Math.abs(out[i] - prev[i]);
+      const uniq = new Set(out).size;
+      cost += (out.length - uniq) * 24;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = out;
+      }
+      return;
+    }
+    for (let i = 0; i < pcs.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      acc.push(pcs[i]);
+      perm(used, acc);
+      acc.pop();
+      used[i] = false;
+    }
+  };
+  perm(pcs.map(() => false), []);
+  return best.slice().sort((a, b) => a - b);
+}

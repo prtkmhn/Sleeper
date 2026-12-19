@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { computeSoundParams } from '../src/core/context';
+import { MODES, NOISE_COLORS } from '../src/core/modes';
+import { LullEngine } from '../src/dsp/engine';
+
+const SR = 48000;
+function render(id: string, seconds: number, setup?: (e: LullEngine) => void) {
+  const mode = MODES.find((m) => m.id === id)!;
+  const e = new LullEngine(SR, 11);
+  e.setMode(mode, computeSoundParams(mode, { hour: 11, heartRate: 70, restingHeartRate: 62, cadence: 150 }));
+  setup?.(e);
+  e.play();
+  const n = Math.floor(SR * seconds);
+  const L = new Float32Array(n); const R = new Float32Array(n);
+  for (let i = 0; i < n; i += 128) { const k = Math.min(128, n - i); e.process(L.subarray(i, i + k), R.subarray(i, i + k), k); }
+  return { e, L, R };
+}
+const stats = (x: Float32Array, from = 0) => {
+  let s = 0; let peak = 0; let nan = 0;
+  for (let i = from; i < x.length; i++) { const v = x[i]; if (!Number.isFinite(v)) nan++; s += v * v; peak = Math.max(peak, Math.abs(v)); }
+  return { rms: Math.sqrt(s / (x.length - from)), peak, nan };
+};
+
+describe('engine', () => {
+  for (const m of MODES) {
+    it(`${m.id}: plays, no NaN, no clipping, sane level`, () => {
+      const { L, R, e } = render(m.id, 8);
+      const l = stats(L, SR * 3); const r = stats(R, SR * 3);
+      expect(l.nan + r.nan).toBe(0);
+      expect(Math.max(l.peak, r.peak)).toBeLessThanOrEqual(1);
+      const db = 20 * Math.log10((l.rms + r.rms) / 2);
+      expect(db).toBeGreaterThan(-40);
+      expect(db).toBeLessThan(-12);
+      expect(e.telemetry.level).toBeGreaterThan(0);
+    });
+  }
+  for (const [id, animals, depth] of [['focus', ['humpback', 'dolphin'], 0.3], ['sleep', ['spermWhale', 'blueWhale'], 1]] as const) {
+    it(`ocean layer in ${id}: sea calls join the mix, no NaN, no clipping`, () => {
+      const on = render(id, 20, (e) => e.setOcean({ amount: 1, depth, animals: [...animals] }));
+      const off = render(id, 20);
+      const l = stats(on.L, SR * 3); const r = stats(on.R, SR * 3);
+      expect(l.nan + r.nan).toBe(0);
+      expect(Math.max(l.peak, r.peak)).toBeLessThanOrEqual(1);
+      let diff = 0;
+      for (let i = SR * 3; i < on.L.length; i++) diff += Math.abs(on.L[i] - off.L[i]);
+      expect(diff / (on.L.length - SR * 3)).toBeGreaterThan(1e-4);
+      const db = 20 * Math.log10((l.rms + r.rms) / 2);
+      expect(db).toBeGreaterThan(-45);
+      expect(db).toBeLessThan(-10);
+    });
+  }
+  it('a finger on the water plucks a note in the soundscape\'s scale', () => {
+    const { e } = render('focus', 1);
+    const before = e.telemetry.notes;
+    e.pluck(0.2, 0.5);
+    const L = new Float32Array(256); const R = new Float32Array(256);
+    e.process(L, R, 256);
+    expect(e.telemetry.notes).toBe(before + 1);
+  });
+  it('is deterministic for the same seed', () => {
+    const a = render('focus', 2); const b = render('focus', 2);
+    expect(a.L).toEqual(b.L);
+  });
+  it('is silent when paused', () => {
+    const { L } = render('relax', 1, (e) => { e.play(); });
+    expect(stats(L).rms).toBeGreaterThan(0);
+    const mode = MODES[0];
+    const e = new LullEngine(SR, 1);
+    e.setMode(mode, computeSoundParams(mode, { hour: 12 }));
+    const out = new Float32Array(SR); const o2 = new Float32Array(SR);
+    for (let i = 0; i < SR; i += 128) e.process(out.subarray(i, i + 128), o2.subarray(i, i + 128), 128);
+    expect(stats(out).peak).toBe(0);
+  });
+  it('switches noise colours without blowing up', () => {
+    for (const c of NOISE_COLORS) {
+      const { L } = render('noise', 1.5, (e) => e.setNoiseColor(c));
+      const s = stats(L, SR / 2);
+      expect(s.nan).toBe(0);
+      expect(s.rms).toBeGreaterThan(0.001);
+      expect(s.peak).toBeLessThanOrEqual(1);
+    }
+  });
+  it('volume 0 makes it silent after the ramp', () => {
+    const { L } = render('focus', 2, (e) => e.setVolume(0));
+    expect(stats(L, SR).peak).toBeLessThan(1e-3);
+  });
+});
