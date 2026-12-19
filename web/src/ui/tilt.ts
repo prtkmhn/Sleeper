@@ -12,11 +12,12 @@ export function tiltNeedsAsk(): boolean {
   return typeof (window as unknown as { DeviceOrientationEvent?: Perm }).DeviceOrientationEvent?.requestPermission === 'function';
 }
 
-/** Ask for the orientation. Call from inside a tap. */
-export async function askTilt(): Promise<boolean> {
+/** Ask for the orientation. Call from a tap's end (pointerup, touchend or click): iOS refuses an ask made on
+ * pointerdown. 'error' means the ask didn't count as a tap; try again on the next one. */
+export async function askTilt(): Promise<'granted' | 'denied' | 'error'> {
   const D = (window as unknown as { DeviceOrientationEvent?: Perm }).DeviceOrientationEvent;
-  if (!D?.requestPermission) return true;
-  try { return (await D.requestPermission()) === 'granted'; } catch { return false; }
+  if (!D?.requestPermission) return 'granted';
+  try { return (await D.requestPermission()) === 'granted' ? 'granted' : 'denied'; } catch { return 'error'; }
 }
 
 const RAD = Math.PI / 180;

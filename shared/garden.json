@@ -36,7 +36,8 @@
     "tiktaalik": "tiktaalik",
     "ammonite": "ammonites",
     "ichthyosaur": "ichthyosaurs",
-    "plesiosaur": "plesiosaur"
+    "plesiosaur": "plesiosaur",
+    "freediver": "freediver"
   },
   "modes": {
     "focus": {
@@ -586,7 +587,7 @@
       "accent": "#ffd08a",
       "islandStyle": "rock",
       "sky": 1,
-      "lookUp": 0.55
+      "lookUp": 0.34
     }
   },
   "journey": [
@@ -676,6 +677,7 @@
       "mode": "wake",
       "depth": -4,
       "species": [
+        "freediver",
         "dolphin",
         "turtle"
       ],

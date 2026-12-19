@@ -213,13 +213,26 @@ export const SPECIES: Record<string, Species> = {
 
   // ---------------------------------------------------------------- the journey of life: animals from deep time
 
+  freediver: {
+    // a person swimming head first: head, broad shoulders, arms along the sides, legs together, a monofin
+    id: 'freediver', length: 2.1, flat: 0.1,
+    body: [[0, 0.022, 0.024, 0.006], [0.025, 0.052, 0.058, 0.006], [0.065, 0.06, 0.066, 0.006], [0.1, 0.046, 0.05, 0.002], [0.12, 0.034, 0.036, 0],
+      [0.15, 0.11, 0.07, 0], [0.25, 0.104, 0.078, 0], [0.35, 0.08, 0.062, -0.004], [0.43, 0.09, 0.07, -0.004], [0.55, 0.068, 0.058, 0],
+      [0.66, 0.05, 0.044, 0], [0.76, 0.04, 0.034, 0], [0.8, 0.03, 0.024, 0], [0.84, 0.02, 0.012, 0]],
+    fins: [
+      { kind: 'pectoral', at: 0.16, shape: [[0, 0], [0.02, 0.032], [0.27, 0.036], [0.3, 0.022], [0.29, 0], [0.05, -0.006]], droop: 0.3, sweep: 1.3 },
+      { kind: 'fluke', at: 0.82, shape: [[0, 0], [0.05, 0.1], [0.13, 0.22], [0.17, 0.25], [0.16, 0.17], [0.13, 0.06], [0.15, 0], [0.13, -0.06], [0.16, -0.17], [0.17, -0.25], [0.13, -0.22], [0.05, -0.1]] },
+    ],
+    swim: 'vertical', freq: 0.55, amp: 0.05, wave: 2.2, speed: 1.4, pattern: 38,
+    top: '#1c2a3c', belly: '#2c3e57', accent: '#e3ab84', group: [1, 1],
+  },
   cell: {
     // a protocell, drawn the size of a hand so you can see it: a glowing membrane around a bright nucleus
-    id: 'cell', length: 0.7,
+    id: 'cell', length: 1.3,
     body: [[0, 0.04, 0.04, 0], [0.06, 0.2, 0.19, 0], [0.22, 0.34, 0.32, 0], [0.5, 0.37, 0.35, 0], [0.78, 0.33, 0.32, 0], [0.94, 0.19, 0.18, 0], [1, 0.04, 0.04, 0]],
     fins: [],
     swim: 'drift', freq: 0.5, amp: 0.03, wave: 1, speed: 0.22, pattern: 31,
-    top: '#7fffd4', belly: '#1f6e66', accent: '#d8fff4', group: [7, 12], glow: 1,
+    top: '#7fffd4', belly: '#1f6e66', accent: '#d8fff4', group: [12, 20], glow: 1,
   },
   anomalocaris: {
     // the first great hunter: a flat body rowed by a wave of side flaps, two spiny grasping arms, stalked eyes

@@ -169,7 +169,16 @@ vec3 withSky(vec3 c, vec3 d) {
   sky *= 0.55 + 0.45 * edge;
   sky += vec3(0.7, 0.85, 1.0) * pow(max(rip.y + 0.3, 0.0), 3.0) * 0.18 * (0.3 + uDawn);
   float near = 1.0 - smoothstep(8.0, 30.0, uSurf);
-  return mix(c, sky * 1.15, win * near * uSky) + vec3(0.25, 0.45, 0.6) * (1.0 - edge) * win * near * uSky * 0.12;
+  vec3 outc = mix(c, sky * 1.15, win * near * uSky) + vec3(0.25, 0.45, 0.6) * (1.0 - edge) * win * near * uSky * 0.12;
+  // a small boat rocking on the surface overhead, dark against the bright window, its wake trailing behind
+  vec2 hit = d.xz / max(d.y, 0.05) * uSurf;
+  float ba = 0.45 + sin(uTime * 0.21) * 0.05;
+  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(9.0, -7.5) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
+  float hull = length(vec2(q.x / 2.6, q.y / (0.85 - 0.45 * smoothstep(0.9, 2.6, q.x))));
+  float boat = (1.0 - smoothstep(0.9, 1.0, hull)) * step(0.0, d.y);
+  float wake = (1.0 - smoothstep(0.0, 0.5 + 0.12 * max(-q.x - 2.4, 0.0), abs(q.y))) * smoothstep(-2.3, -2.7, q.x) * (1.0 - smoothstep(-2.7, -12.0, q.x));
+  outc += vec3(0.6, 0.75, 0.85) * wake * 0.12 * near * uSky * win;
+  return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.92);
 }
 in vec2 vUv; out vec4 o;
 void main() {
@@ -238,6 +247,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const disturb: Disturbance[] = [];
   let frameMs = 16, slowFor = 0, fastFor = 0;
   let inspectT = -99;
+  let nextPass = 9;   // the first animal swims past soon after you arrive
 
   function lookFor(s: Required<WorldSceneInput>): Look {
     const R = REALMS[s.realm] ?? REALMS.lagoon;
@@ -311,6 +321,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
         shownLook = look;
         rebuild();
+        nextPass = time + 7;
         cam = [cam[0], shown.depth, cam[2]];
         host.onArrive?.(scene.realm, realmName(scene.realm));
       }
@@ -339,9 +350,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     dragYaw = damp(dragYaw, 0, 0.15, dt);
     yaw += dt * 0.018 * scene.tempo;
-    if (time - inspectT < 6) {
+    if (time - inspectT < 9) {
       const h = creatures.heroPos();
-      if (h) { const want = Math.atan2(h[0] - cam[0], -(h[2] - cam[2])); yaw += angleDiff(want, yaw) * (1 - Math.exp(-dt * 1.5)); }
+      if (h) { const want = Math.atan2(h[0] - cam[0], -(h[2] - cam[2])); yaw += angleDiff(want, yaw) * (1 - Math.exp(-dt * 0.6)); }
     }
     pitch = Math.sin(time * 0.05) * 0.06 + 0.04 + L.lookUp;
     const ly = yaw + dragYaw + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.1, 1.1);
@@ -373,6 +384,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     while (disturb.length && time - disturb[0].t > 3) disturb.shift();
     while (fx.stirs.length && time - fx.stirs[0].t > 4) fx.stirs.shift();
     fx.rush = rush;
+    if (dive.t < 0 && time > nextPass) {
+      creatures.flyby(f);
+      inspectT = time;
+      nextPass = time + 20 + Math.random() * 6;
+    }
     creatures.update(dt, f, disturb);
     // draw
     post.begin();
@@ -457,7 +473,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get level() { return level; },
     get animals() { return creatures.animals; },
     get realm() { return shown.realm; },
-    inspect(kind, y) { if (y !== undefined) yaw = y; if (kind !== 'none') inspectT = time; },
+    inspect(kind, y) { if (y !== undefined) yaw = y; if (kind === 'hero') nextPass = 0; else if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();
       scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy();

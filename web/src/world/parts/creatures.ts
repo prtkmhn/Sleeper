@@ -521,6 +521,16 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c = mix(c, uAccentC, smoothstep(0.6, 0.75, fbm(lp * 14.0)) * 0.5);
     float eye = 1.0 - smoothstep(0.01, 0.018, length(vec2(u - 0.09, abs(lp.z) - 0.04)));
     c = mix(c, vec3(0.85, 0.75, 0.3), eye * step(0.2, ln.y));
+  } else if (p == 38) {
+    // a freediver: dark wetsuit with a pale side stripe, bare face and hands, dark hair, a mask strap, a glossy monofin
+    c = mix(uTopC, uBellyC, smoothstep(0.3, -0.3, ln.y));
+    c = mix(c, vec3(0.55, 0.75, 0.85), (1.0 - smoothstep(0.0, 0.01, abs(lp.y))) * step(0.15, u) * step(u, 0.78) * 0.5);
+    float head = step(u, 0.105);
+    c = mix(c, uAccentC * (0.85 + 0.15 * ln.y), head);
+    c = mix(c, vec3(0.07, 0.05, 0.04), head * smoothstep(0.0, 0.5, ln.y - ln.x * 0.6) * 0.95);
+    c = mix(c, vec3(0.08, 0.1, 0.12), head * (1.0 - smoothstep(0.0, 0.008, abs(u - 0.035))) * step(-0.2, ln.y));
+    if (part > 0.5 && part < 1.5) { c = mix(vec3(0.05, 0.2, 0.35), vec3(0.2, 0.65, 0.85), smoothstep(0.0, 0.25, abs(lp.z))); shine *= 2.5; }
+    if (part > 1.5 && part < 2.5) c = mix(c, uAccentC, smoothstep(0.2, 0.12, lp.x));
   }
   return c;
 }
@@ -557,6 +567,8 @@ const STYLE = { vertical: 0, lateral: 1, wing: 2, paddle: 3, drift: 4 } as const
 export class Swimmer {
   pos: V3; dir: V3; speed: number; bend = 0; roll = 0;
   private target: V3; private retarget = 0; private yawRate = 0; boost = 1;
+  /** A pass across the view: after reaching the target, swim on to this point. */
+  private then: V3 | null = null;
   constructor(public sp: Species, private rnd: Rand, start: V3, dir: V3, public size = 1) {
     this.pos = start; this.dir = norm(dir); this.speed = sp.speed; this.target = start;
   }
@@ -568,16 +580,22 @@ export class Swimmer {
     this.target = [cam[0] + Math.cos(yaw) * d, yBand + r.range(-6, 6), cam[2] + Math.sin(yaw) * d];
     this.retarget = r.range(10, 22);
   }
-  steer(to: V3, hurry = 1.4): void { this.target = to; this.retarget = 8; this.boost = hurry; }
+  steer(to: V3, hurry = 1.4): void { this.target = to; this.retarget = 8; this.boost = hurry; this.then = null; }
+  /** Swim through a then b: a slow pass in front of the camera. */
+  pass(a: V3, b: V3): void { this.target = a; this.then = b; this.retarget = 14; this.boost = 1.25; }
+  get passing(): boolean { return this.then !== null || this.boost > 1.1; }
   step(dt: number, cam: V3, fwd: V3, yBand: number, near: number, far: number): void {
     this.retarget -= dt;
     const toT = sub(this.target, this.pos);
-    if (this.retarget <= 0 || len(toT) < this.sp.length * 1.5) { this.choose(cam, fwd, yBand, near, far); this.boost = 1; }
+    if (this.retarget <= 0 || len(toT) < this.sp.length * 1.5) {
+      if (this.then) { this.target = this.then; this.then = null; this.retarget = 12; this.boost = 0.9; }
+      else { this.choose(cam, fwd, yBand, near, far); this.boost = 1; }
+    }
     let want = norm(sub(this.target, this.pos));
     // keep clear of the camera
     const away = sub(this.pos, cam);
     const dc = len(away);
-    const clearance = this.sp.length * this.size * 0.6 + 2.5;
+    const clearance = this.then ? this.sp.length * this.size * 0.25 + 1.2 : this.sp.length * this.size * 0.6 + 2.5;
     if (dc < clearance * 2) want = norm(add(want, scale(norm(away), (clearance * 2 - dc) / clearance * 1.5)));
     // limit climbing and diving
     want[1] = clamp(want[1], -0.45, 0.45);
@@ -726,11 +744,45 @@ export class Creatures {
     if (best) best.steer(add(p, [this.rnd.range(-3, 3), this.rnd.range(-1, 1), this.rnd.range(-3, 3)]), 1.5);
   }
 
+  private passIndex = 0;
+  /** Index of the pod on its pass, for the camera to follow. */
+  passing = -1;
+
+  /** Brings the next animal on a slow pass close in front of the camera, so you see it up close. */
+  flyby(f: Frame): void {
+    if (!this.pods.length) return;
+    const i = this.passIndex++ % this.pods.length;
+    const pod = this.pods[i];
+    const L = pod.sp.length;
+    const d = Math.max(3, L * 0.7 + 1.6);
+    const flat = norm([f.fwd[0], 0, f.fwd[2]]);
+    const side = norm(cross(flat, [0, 1, 0]));
+    const w = d * 0.85 + L * 0.6;
+    const dir = this.rnd.next() < 0.5 ? 1 : -1;
+    const y = Math.min(-1.6, f.cam[1] + f.fwd[1] * d + this.rnd.range(-0.6, 0.6));
+    const mid = add(f.cam, scale(flat, d));
+    const a: V3 = [mid[0] - side[0] * w * dir, y, mid[2] - side[2] * w * dir];
+    const b: V3 = [mid[0] + side[0] * w * dir, y, mid[2] + side[2] * w * dir];
+    // start just outside the edge of the view, so the pass begins at once and nobody sees the jump
+    const start = add(a, scale(side, -dir * 3));
+    const shift = sub(start, pod.leader.pos);
+    if (len(shift) > 6) {
+      pod.leader.pos = start;
+      pod.leader.dir = norm(sub(b, a));
+      for (const m of pod.members) { m.sw.pos = add(m.sw.pos, shift); m.sw.dir = pod.leader.dir; }
+    }
+    pod.leader.pass(a, b);
+    this.passing = i;
+  }
+
   update(dt: number, f: Frame, disturb: Disturbance[]): void {
     const cam = f.cam, fwd = f.fwd;
+    // animals keep to the height the camera looks at, so looking up toward the surface still shows them
+    const band = Math.min(-1.5, cam[1] + fwd[1] * 12);
+    if (this.passing >= 0 && !this.pods[this.passing]?.leader.passing) this.passing = -1;
     for (const pod of this.pods) {
       const sp = pod.sp;
-      pod.leader.step(dt, cam, fwd, cam[1], sp.length + 6, sp.length * 2 + 34);
+      pod.leader.step(dt, cam, fwd, band, sp.length + 6, sp.length * 2 + 34);
       for (const m of pod.members) {
         // followers keep their place beside the leader, with a little lag
         const L = pod.leader;
@@ -750,7 +802,7 @@ export class Creatures {
 
   private stepSchool(s: School, dt: number, f: Frame, disturb: Disturbance[]): void {
     const L = s.leader;
-    L.step(dt, f.cam, f.fwd, f.cam[1], 7, 26);
+    L.step(dt, f.cam, f.fwd, Math.min(-1.5, f.cam[1] + f.fwd[1] * 10), 7, 26);
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
     const spin = s.ball ? t * 0.35 : 0;
@@ -830,7 +882,7 @@ export class Creatures {
   }
 
   /** Where the main animal is, for the camera to glance at. */
-  heroPos(): V3 | null { return this.pods[0]?.leader.pos ?? null; }
+  heroPos(): V3 | null { return this.pods[this.passing >= 0 ? this.passing : 0]?.leader.pos ?? null; }
 
   clear(): void {
     const gl = this.gl;

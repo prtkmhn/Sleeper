@@ -26,6 +26,8 @@ export interface Settings {
   gardenHints: boolean;
   /** Tilt the phone to look around the water. */
   tilt: boolean;
+  /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
+  tiltV?: number;
   /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
   ocean: number;
 }
@@ -77,6 +79,8 @@ function createStore<T extends object>(key: string, def: T) {
 }
 
 export const settings = createStore<Settings>('lull.settings', DEFAULTS);
+// Turn tilt back on once for people whose earlier build switched it off by mistake.
+if (settings.get().tiltV !== 2) settings.set({ tilt: true, tiltV: 2 });
 export const stats = createStore<Stats>('lull.stats', { sessions: [] });
 
 export const useSettings = (): Settings => useSyncExternalStore(settings.subscribe, settings.get, settings.get);

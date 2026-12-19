@@ -110,6 +110,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const holdTimer = useRef(0);
   const toastTimer = useRef(0);
   const tiltStop = useRef<(() => void) | null>(null);
+  const asking = useRef(false);
+  const toldDenied = useRef(false);
   const apiRef = useRef(api); apiRef.current = api;
 
   const era = journeyEra(s);
@@ -159,8 +161,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const ensureTilt = useCallback(() => {
     if (!wantTilt || tiltStop.current) return;
     const go = () => { tiltStop.current = startTilt((y, p) => apiRef.current?.look(y, p)); };
-    if (tiltNeedsAsk()) void askTilt().then((granted) => { if (granted) go(); else settings.set({ tilt: false }); });
-    else go();
+    if (!tiltNeedsAsk()) { go(); return; }
+    if (asking.current) return;
+    asking.current = true;
+    void askTilt().then((r) => {
+      asking.current = false;
+      if (r === 'granted') { if (!tiltStop.current) go(); }
+      else if (r === 'denied' && !toldDenied.current) { toldDenied.current = true; setToast('Motion is off for this site: Settings, Safari, Motion & Orientation Access'); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 6000); }
+    });
   }, [wantTilt]);
   useEffect(() => { if (!wantTilt && tiltStop.current) { tiltStop.current(); tiltStop.current = null; } }, [wantTilt]);
   useEffect(() => () => { tiltStop.current?.(); tiltStop.current = null; }, []);
@@ -207,7 +215,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const norm = (x: number, y: number) => { const el = overlay.current!; return [(x / el.clientWidth) * 2 - 1, 1 - (y / el.clientHeight) * 2] as const; };
   const onDown = (e: React.PointerEvent) => {
     if (menu) return;
-    ensureTilt();
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
     path.current = [{ x, y, t: e.timeStamp }];
@@ -246,6 +253,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const onUp = (e: React.PointerEvent) => {
     window.clearTimeout(holdTimer.current);
+    // iOS only lets a tap's end ask for motion
+    ensureTilt();
     const p = path.current; path.current = [];
     if (!p.length) { api?.touch(0, 0, 'release'); return; }
     p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp });
