@@ -10,7 +10,9 @@ import UIKit
 struct GardenView: View {
     @EnvironmentObject var session: SessionModel
     @EnvironmentObject var store: Store
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var bridge = GardenBridge()
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var sheet: GardenSheet?
     @State private var pane: Pane?
     @State private var words = false
@@ -119,6 +121,18 @@ struct GardenView: View {
             if !store.gardenHints { guide = true }
         }
         .onDisappear { tilt.stop() }
+        // Off screen (locked, or another app in front) the water stops drawing and the UI stops listening to the
+        // music 30 times a second; the sound plays on untouched.
+        .onChange(of: scenePhase) { _, p in
+            let shown = p == .active
+            bridge.pause(!shown)
+            session.setVisible(shown)
+            if shown { startTilt(); bridge.fps(gardenFps) } else { tilt.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onChange(of: gardenFps) { _, n in bridge.fps(n) }
         .onChange(of: scene) { _, s in bridge.setScene(s) }
         .onChange(of: ocean) { _, o in session.setOcean(o) }
         .onChange(of: realm) { _, r in session.setWorld(realm: r) }
@@ -132,7 +146,7 @@ struct GardenView: View {
         }
         .onChange(of: bridge.mapClosedAt) { _, _ in mapOn = false }
         .onChange(of: bridge.state) { _, s in
-            if s == .ready { bridge.setScene(scene); startTilt() }
+            if s == .ready { bridge.setScene(scene); bridge.fps(gardenFps); startTilt() }
         }
         .onChange(of: store.tilt) { _, on in
             if on { startTilt() } else { tilt.stop(); bridge.look(0, 0) }
@@ -152,6 +166,13 @@ struct GardenView: View {
             bridge.setLevel(mode.breathRate > 0 ? t.breath : 0.5 + 0.5 * t.level, beat: pulse)
         }
         .sheet(item: $sheet) { s in sheetView(s) }
+    }
+
+    /// Frames a second for still water: the scene moves slowly, so 30 looks the same as 60 and costs half the GPU.
+    /// Once sleep has settled, or in Low Power Mode, it drops to 20. Touches, dives and the map always run at 60 for a few seconds.
+    private var gardenFps: Int {
+        if lowPower || (session.playing && session.params.settle > 0.5) { return 20 }
+        return 30
     }
 
     private func startTilt() {

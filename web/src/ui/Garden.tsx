@@ -48,7 +48,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
-      })).then((w) => { sh.world = w; w.start(); return w; });
+      })).then((w) => { sh.world = w; w.setMaxFps(30); w.start(); return w; }); // still water at 30, touches at 60
       shared = sh;
     }
     const sh = shared;

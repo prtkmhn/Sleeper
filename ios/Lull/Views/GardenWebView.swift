@@ -23,7 +23,9 @@ final class GardenBridge: NSObject, ObservableObject {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return }
         switch type {
         case "progress": progress = (body["f"] as? Double) ?? progress
-        case "ready": state = .ready
+        case "ready":
+            state = .ready
+            if lastFps > 0 { let n = lastFps; lastFps = 0; fps(n) }
         case "flat", "lost": state = .flat
         case "pick":
             if let realm = body["realm"] as? String { picked = (realm, Date()) }
@@ -80,6 +82,14 @@ final class GardenBridge: NSObject, ObservableObject {
     func mapTap(_ nx: Double, _ ny: Double) { run(String(format: "window.lullGarden && lullGarden.mapTap(%.3f,%.3f)", nx, ny)) }
     func mapDive(_ nx: Double, _ ny: Double, fallback: String) {
         run(String(format: "window.lullGarden && lullGarden.mapDive(%.3f,%.3f,", nx, ny) + "'\(fallback)')")
+    }
+
+    /// The frame cap while the water is still; a touch, dive or the map always gets full speed.
+    private var lastFps = 0
+    func fps(_ n: Int) {
+        guard n != lastFps else { return }
+        lastFps = n
+        run("window.lullGarden && lullGarden.fps && lullGarden.fps(\(n))")
     }
 
     func pause(_ on: Bool) { run(on ? "window.lullGarden && lullGarden.stop()" : "window.lullGarden && lullGarden.start()") }

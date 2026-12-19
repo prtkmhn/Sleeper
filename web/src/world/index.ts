@@ -46,6 +46,9 @@ export interface World {
   look(yaw: number, pitch: number): void;
   start(): void;
   stop(): void;
+  /** The most frames a second while the water is still: 60 (the default), 30 to save battery, 20 when asleep.
+   * A touch, a dive or the map always runs at full speed for a few seconds. */
+  setMaxFps(fps: number): void;
   readonly level: number;
   readonly animals: string[];
   readonly realm: string;
@@ -259,6 +262,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
   let frameMs = 16, slowFor = 0, fastFor = 0;
+  // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
+  let maxFps = 60, lastTouch = -99, lastDrawMs = 0;
   let inspectT = -99;
   let nextPass = 9;   // the first animal swims past soon after you arrive
 
@@ -325,6 +330,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number): void {
     if (!running || lost) return;
     raf = requestAnimationFrame(frame);
+    const busy = dive.t >= 0 || zoomTo > 0 || map.zoom > 0 || time - lastTouch < 3;
+    const cap = busy ? 60 : maxFps;
+    // skip this display refresh if the last drawn frame is newer than the cap allows (2 ms slack for jitter)
+    if (cap < 60 && lastDrawMs && nowMs - lastDrawMs < 1000 / cap - 2) return;
+    lastDrawMs = nowMs;
     const dt = Math.min(0.05, last ? (nowMs - last) / 1000 : 1 / 60);
     last = nowMs;
     time += dt;
@@ -446,8 +456,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function adapt(dt: number): void {
     if (host.level != null) return;
     frameMs = frameMs * 0.95 + dt * 1000 * 0.05;
-    if (frameMs > 26 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
-    else if (frameMs < 13 && level > 0) { fastFor += dt; slowFor = 0; if (fastFor > 12) { level--; fastFor = 0; } }
+    // judged against the frame budget, so a frame cap is never mistaken for a slow phone
+    const budget = 1000 / (time - lastTouch < 3 || dive.t >= 0 ? 60 : maxFps);
+    if (frameMs > budget * 1.6 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
+    else if (frameMs < budget * 0.8 && level > 0) { fastFor += dt; slowFor = 0; if (fastFor > 12) { level--; fastFor = 0; } }
     else { slowFor = 0; fastFor = Math.max(0, fastFor - dt); }
   }
 
@@ -471,12 +483,14 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     setLevel(b, bt) { breath = clamp(b); beat = clamp(bt); },
     stir(nx, ny, s) {
+      lastTouch = time;
       const p = pointAt(nx, ny, 8);
       fx.stirs.push({ p, t: time });
       disturb.push({ p, t: time, s: Math.max(0.3, s) });
       scenery.touch = [p[0], p[1], p[2], Math.min(1, s * 2)];
     },
     touch(nx, ny, phase) {
+      lastTouch = time;
       const p = pointAt(nx, ny, phase === 'hold' ? 7 : 9);
       if (phase === 'tap') {
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
@@ -498,7 +512,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       }
     },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
-    start() { if (running || lost) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
+    setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
+    start() { if (running || lost) return; running = true; last = 0; lastDrawMs = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     get level() { return level; },
     get animals() { return creatures.animals; },

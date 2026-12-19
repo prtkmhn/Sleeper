@@ -42,6 +42,9 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
                        name: AVAudioSession.routeChangeNotification, object: nil)
         nc.addObserver(self, selector: #selector(handleReset(_:)),
                        name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        // AirPods connecting, a speaker switching sample rate: the engine stops itself and must be started again.
+        nc.addObserver(self, selector: #selector(handleConfigChange(_:)),
+                       name: .AVAudioEngineConfigurationChange, object: avEngine)
     }
 
     // MARK: Setup
@@ -50,6 +53,8 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
         if isRunning { return }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .default, options: [])
+        // ~40 ms buffers: drawn notes still feel instant, and the CPU wakes far less often through a long night.
+        try? session.setPreferredIOBufferDuration(0.04)
         try session.setActive(true)
         if source == nil { build(sampleRate: session.sampleRate > 0 ? session.sampleRate : 48_000) }
         avEngine.prepare()
@@ -142,13 +147,26 @@ final class AudioPlayer: NSObject, @unchecked Sendable {
     }
 
     @objc private func handleReset(_ n: Notification) {
-        // The audio server restarted: rebuild everything from scratch.
+        // The audio server restarted: rebuild everything from scratch, and keep playing if we were.
         DispatchQueue.main.async {
+            let was = self.isRunning
             if let s = self.source { self.avEngine.detach(s) }
             self.source = nil
             self.lull = nil
             self.isRunning = false
             self.onInterruption?(false)
+            if was { self.onInterruption?(true) }
+        }
+    }
+
+    @objc private func handleConfigChange(_ n: Notification) {
+        DispatchQueue.main.async {
+            guard self.isRunning, !self.avEngine.isRunning else { return }
+            self.avEngine.prepare()
+            if (try? self.avEngine.start()) == nil {
+                self.isRunning = false
+                self.onInterruption?(false)
+            }
         }
     }
 

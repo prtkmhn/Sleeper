@@ -10,6 +10,7 @@ const post = (m: Msg) => { (window as unknown as { webkit?: Bridge }).webkit?.me
 let world: World | null = null;
 let pending: WorldSceneInput = {};
 let look: [number, number] = [0, 0];
+let maxFps = 60;
 const api = {
   setScene(s: WorldSceneInput) { pending = { ...pending, ...s }; world?.setScene(s); },
   setLevel(breath: number, beat: number) { world?.setLevel(breath, beat); },
@@ -33,6 +34,8 @@ const api = {
     world.diveInto(id);
     post({ type: 'pick', realm: id });
   },
+  /** The frame cap while the water is still (see World.setMaxFps). */
+  fps(n: number) { maxFps = n; world?.setMaxFps(n); },
   start() { world?.start(); },
   stop() { world?.stop(); },
 };
@@ -48,7 +51,7 @@ else {
     progress: (text, f) => post({ type: 'progress', text, f }),
     onLost: (reason) => post({ type: 'lost', reason }),
     onArrive: (realm, name) => post({ type: 'arrive', realm, name }),
-  }).then((w) => { world = w; w.look(look[0], look[1]); w.start(); post({ type: 'ready', level: w.level }); })
+  }).then((w) => { world = w; w.look(look[0], look[1]); w.setMaxFps(maxFps); w.start(); post({ type: 'ready', level: w.level }); })
     .catch((e: Error) => post({ type: 'flat', reason: e.message }));
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) world?.stop(); else world?.start(); });

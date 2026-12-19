@@ -541,8 +541,16 @@ final class SessionModel: ObservableObject {
 
     // MARK: Telemetry
 
+    /// False while the app is off screen: nothing reads the telemetry then, so it isn't polled.
+    private var visible = true
+
+    func setVisible(_ v: Bool) {
+        visible = v
+        if v { if playing { startTelemetry() } } else { stopTelemetry() }
+    }
+
     private func startTelemetry() {
-        guard telemetryTimer == nil else { return }
+        guard telemetryTimer == nil, visible else { return }
         telemetryTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
