@@ -42,64 +42,35 @@ float fbm(vec3 p) {
   return s;
 }
 
-// Caustics: the edges of slowly moving cells, where light focuses into bright threads.
-float causticLayer(vec2 p, float t) {
-  vec2 i = floor(p), f = fract(p);
-  float d1 = 8.0, d2 = 8.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(float(x), float(y));
-    vec2 o = hash2(i + g);
-    o = 0.5 + 0.42 * sin(t * 0.8 + 6.2831 * o);
-    float d = length(g + o - f);
-    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
-  }
-  return pow(1.0 - smoothstep(0.0, 0.2, d2 - d1), 2.0);
-}
+// Two moving wave trains fold into lines of light. No neighbour search per fragment.
 float caustics(vec3 wp, float t) {
-  vec2 p = wp.xz * 0.38 + wp.y * 0.07;
-  return 0.62 * causticLayer(p + vec2(t * 0.04, 0.0), t) + 0.38 * causticLayer(p * 1.73 + 3.1, t * 1.21);
+  vec2 p = wp.xz * 0.82 + wp.y * 0.07;
+  p += 1.15 * sin(p.yx * 0.87 + t * vec2(0.18, -0.13));
+  vec2 q = sin(p + sin(p.yx * 1.31 - t * 0.19));
+  float ridge = abs(q.x + q.y * 0.81 + 0.3 * sin(p.x + p.y + t * 0.24));
+  return 1.0 - smoothstep(0.0, 0.24, ridge);
 }
 
-// The colour of open water along a direction, seen from the camera.
+// This low frequency part is shared with fog. Keep the detailed surface,
+// shafts and suspended light in the backdrop, out of every material pass.
 vec3 water(vec3 d) {
   float up = d.y;
-  vec3 c = mix(uDeep, uMid, smoothstep(-0.9, 0.2, up));
-  c = mix(c, uTop, pow(smoothstep(-0.05, 1.0, up), 1.3));
-  float s = max(dot(d, uSunDir), 0.0);
-  c += uTop * (pow(s, 6.0) * 0.32 + pow(s, 60.0) * 0.9) * uLight;
-  // Snell's window: the sky squeezed into a bright circle overhead, near the surface
-  float a = atan(d.z, d.x);
-  float rim = 0.035 * sin(a * 9.0 + uTime * 0.7) + 0.02 * sin(a * 23.0 - uTime * 1.3);
-  float win = smoothstep(0.64, 0.72, up + rim);
-  float near = exp(-uSurf / 16.0);
-  c += vec3(0.78, 0.96, 1.0) * win * near * 0.7 * uLight;
-  // god rays fanning down
-  float r = vnoise(vec3(a * 6.0, uTime * 0.1, 0.0)) * vnoise(vec3(a * 17.0, uTime * 0.17, 3.0));
-  c += uTop * pow(r, 2.0) * smoothstep(-0.15, 0.9, up) * uRays * uLight * 1.5;
-  // warm light from vents far below
-  c += vec3(1.0, 0.42, 0.12) * uVent * pow(max(-up, 0.0), 2.0) * (0.75 + 0.25 * sin(uTime * 1.7));
-  // the water opens into space: stars and slow nebulae
-  if (uStars > 0.001) {
-    vec3 sp = d * 110.0;
-    vec3 cell = floor(sp);
-    vec3 f = fract(sp) - 0.5;
-    float h = hash1(cell);
-    float star = step(0.982, h) * smoothstep(0.42, 0.0, length(f));
-    star *= 0.55 + 0.45 * sin(uTime * (0.7 + h * 2.5) + h * 40.0);
-    vec3 sc = mix(vec3(0.75, 0.88, 1.0), uAccent, fract(h * 13.0));
-    float neb = fbm(d * 2.1 + vec3(0.0, uTime * 0.006, 0.0));
-    vec3 nc = mix(uAccent, vec3(0.5, 0.28, 0.85), fbm(d * 3.0 + 7.0)) * pow(neb, 3.0) * 1.4;
-    c += (sc * star * 2.2 + nc * 0.55) * uStars * (0.85 + 0.3 * uBreath);
-  }
+  vec3 c = mix(uDeep, uMid, smoothstep(-0.64, 0.23, up));
+  float source = max(dot(d, uSunDir), 0.0);
+  float window = smoothstep(-0.03, 0.85, up);
+  c = mix(c, uTop, window * (0.28 + 0.55 * source * source));
+  c *= 0.69 + 0.31 * source;
+  c += uTop * pow(source, 14.0) * (0.065 + 0.4 * uLight);
+  c += vec3(0.046, 0.008, 0.002) * uVent * smoothstep(0.0, 0.85, -up);
   return c;
 }
 
-// Fades a lit colour into the water with distance, and takes out the reds that water absorbs.
 vec3 fogged(vec3 col, vec3 wp) {
   vec3 v = wp - uCam;
   float dist = length(v);
-  float k = exp(-dist * uFog);
-  col *= mix(vec3(0.62, 0.86, 1.0), vec3(1.0), k * 0.6 + 0.4 * uLight);
+  // Hide the far edge of the terrain and soften the ridges behind the pods.
+  float k = exp(-max(0.0, dist - 26.0) * uFog) * (1.0 - smoothstep(85.0, 176.0, dist));
+  col *= mix(vec3(0.56, 0.86, 1.0), vec3(1.0), k * 0.6 + 0.4 * uLight);
   return mix(water(v / max(dist, 1e-4)), col, k);
 }
 
@@ -108,7 +79,7 @@ vec3 underwaterLight(vec3 wp, vec3 n, float ao) {
   float sun = max(dot(n, uSunDir), 0.0);
   float c = caustics(wp, uTime) * smoothstep(-0.2, 0.7, n.y);
   vec3 hemi = mix(uDeep * 1.6, uTop * 0.9, n.y * 0.5 + 0.5);
-  vec3 l = hemi * (0.55 + 0.45 * ao) + uTop * (sun * 0.75 + c * 1.6) * uLight * ao;
+  vec3 l = hemi * (0.55 + 0.45 * ao) + uTop * (sun * 0.65 + c * 0.48) * uLight * ao;
   l += vec3(1.0, 0.45, 0.15) * uVent * max(-n.y, 0.0) * 0.6;
   return l;
 }

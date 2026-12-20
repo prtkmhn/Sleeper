@@ -7,7 +7,7 @@ import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math
 
 export interface RealmLook {
   islands: number; islandStyle: 'coral' | 'rock' | 'vent' | 'crystal' | 'dawn' | 'frond' | 'reef' | 'ice';
-  kelp: number; coral: number; anemone: number; accent: string; mid: string;
+  kelp: number; coral: number; anemone: number; accent: string; realm: string;
   /** Ancient life (the journey's eras): Ediacaran fronds, sea lilies on their stalks. 0..1. */
   fronds?: number; crinoids?: number;
 }
@@ -66,22 +66,23 @@ const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
   dawn: ['#14191b', '#2c3634'], frond: ['#7d6e5f', '#bfae93'], reef: ['#4f5d5c', '#93a08f'], ice: ['#6f97b8', '#d6ecf8'],
 };
 
-/** A floating island: a lumpy rock with a flattened top, its underside drawn down into hanging spires. */
-function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number): Spot[] {
-  const ico = icosphere(R > 6 ? 4 : 3);
+/** Sloping outcrops with a wide submerged foot. Only the ceiling grows downwards. */
+function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false): Spot[] {
+  const ico = icosphere(R > 7 ? 3 : R > 2 ? 2 : 1);
   const base = g.n, baseIdx = g.idx.length;
   const [cA, cB] = ROCK[style].map(hex);
+  const tilt = 0.28 * Math.sin(seed * 2.3);
+  const rise = (style === 'vent' ? 1.22 : style === 'coral' ? 0.64 : 0.88) + 0.18 * Math.cos(seed);
   const tops: Spot[] = [];
   for (const u of ico.v) {
     const lump = fbm3(u[0] * 1.7 + seed, u[1] * 1.7, u[2] * 1.7 + seed * 0.3, 5);
-    let rad = R * (0.72 + 0.62 * lump);
-    let y = u[1];
-    if (y > 0.25) y = 0.25 + (y - 0.25) * 0.35;                       // plateau on top
-    let xz = 1;
-    if (y < 0) {
-      const spike = Math.pow(fbm3(u[0] * 4 + seed, 0, u[2] * 4, 3), 2.2) * (style === 'ice' ? 5.2 : 3.2);
-      y *= 1.25 + spike;                                               // hanging spires below
-      xz = 1 + y * 0.18;
+    const rad = R * (0.58 + 0.86 * lump);
+    let y = u[1] < 0 ? u[1] * 1.6 : u[1] * rise + u[0] * tilt;
+    let xz = 1 - u[1] * 0.34;
+    if (ceiling) {
+      const spike = fbm3(u[0] * 3 + seed, 0, u[2] * 3, 3);
+      y = u[1] * (u[1] > 0 ? 1 : 0.68 + spike * spike * 2.1);
+      xz = 1.45 + u[1] * 0.48;
     }
     const p: V3 = [at[0] + u[0] * rad * xz, at[1] + y * rad, at[2] + u[2] * rad * xz];
     const strata = 0.5 + 0.5 * Math.sin(p[1] * 2.3 + lump * 6);
@@ -100,8 +101,7 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
   }
   for (const [a, b, c] of ico.f) g.tri(base + a, base + c, base + b);
   g.smooth(base, baseIdx);
-  // use the smoothed normals for the planting spots
-  return tops.map((s) => s).filter((_, i) => i % 2 === 0).map((s) => ({ p: s.p, n: [0, 1, 0] as V3 }));
+  return tops.filter((_, i) => i % 2 === 0);
 }
 
 /** Tube along a list of points, radius tapering, used for branching coral, vent chimneys and stalks. */
@@ -249,18 +249,29 @@ function cup(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
 }
 
 const BED: Partial<Record<RealmLook['islandStyle'], [string, string]>> = {
+  vent: ['#53342e', '#18131c'], crystal: ['#253358', '#0a1028'],
+  rock: ['#879579', '#35474d'], coral: ['#e8cb9c', '#586e73'],
   dawn: ['#2b3a37', '#0d1112'], frond: ['#a89a73', '#5d5640'], reef: ['#b7b39a', '#5f6a5c'], ice: ['#eaf5fd', '#8aa9c2'],
 };
 
+// All plants and stones sample the same dunes as the mesh. The raised
+// perimeter hides the edge of the plane behind overlapping reef silhouettes.
+function bedHeight(x: number, z: number, seed: number): number {
+  const swell = Math.sin(x * 0.13 + Math.sin(z * 0.08) * 2) * 0.75;
+  const dune = fbm3(x * 0.038 + seed, 0, z * 0.038, 3);
+  const bank = Math.max(0, Math.min(1, (Math.hypot(x, z) - 42) / 55));
+  return swell + (dune - 0.5) * 6 + bank * (9 + 18 * dune);
+}
+
 function seabed(g: Geo, y: number, seed: number, style: RealmLook['islandStyle']): void {
-  const N = 90, S = 220, base = g.n, baseIdx = g.idx.length;
+  const N = 96, S = 268, base = g.n, baseIdx = g.idx.length;
   const [sandC, darkC] = BED[style] ?? ['#c9b48c', '#6f6250'];
   const sand = hex(sandC), dark = hex(darkC);
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
     const x = (i / N - 0.5) * S, z = (j / N - 0.5) * S;
-    const dune = Math.sin(x * 0.18 + Math.sin(z * 0.05) * 2) * 0.5 + fbm3(x * 0.03 + seed, 0, z * 0.03, 4) * 6;
+    const dune = bedHeight(x, z, seed);
     const g0 = fbm3(x * 0.2, 1, z * 0.2, 2);
-    g.v([x, y + dune - 3, z], [0, 1, 0], mix3(dark, sand, 0.4 + 0.6 * g0), MAT.sand);
+    g.v([x, y + dune, z], [0, 1, 0], mix3(dark, sand, 0.15 + 0.72 * g0), MAT.sand);
   }
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const a = base + i * (N + 1) + j;
@@ -294,36 +305,36 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   vec3 alb = vCol;
   vec3 emit = vec3(0.0);
-  float detail = fbm(vWp * 1.7);
+  float detail = vnoise(vWp * 1.7);
   vec3 v = normalize(uCam - vWp);
-  if (vMat == 0 || vMat == 1) {
-    // rough stone and rippled sand: small bumps bend the light so the surfaces aren't smooth plastic
-    vec3 bq = vWp * (vMat == 0 ? 2.6 : 5.0);
-    n = normalize(n + (vec3(vnoise(bq), vnoise(bq + 5.2), vnoise(bq + 11.7)) - 0.5) * (vMat == 0 ? 0.55 : 0.25));
-  }
   if (vMat == 0) {
+    n = normalize(n + (detail - 0.5) * vec3(0.32, 0.35, -0.27));
     alb *= 0.75 + 0.5 * detail;
     // cracks and hollows stay dark, upward faces gather a soft dusting of sediment and green
-    float cavity = smoothstep(0.35, 0.6, fbm(vWp * 0.8 + 9.0));
+    float cavity = smoothstep(0.35, 0.6, vnoise(vWp * 0.8 + 9.0));
     alb *= 0.6 + 0.4 * cavity;
     // layered strata, bent a little, and patches of encrusting life on the faces
-    float strata = sin(vWp.y * 4.5 + fbm(vWp * 0.35) * 5.0);
+    float strata = sin(vWp.y * 4.5 + vnoise(vWp * 0.35) * 5.0);
     alb *= 0.9 + 0.1 * strata;
-    float crust = smoothstep(0.62, 0.7, vnoise(vWp * 1.7 + 3.0)) * (1.0 - smoothstep(0.5, 0.9, n.y));
-    alb = mix(alb, mix(vec3(0.75, 0.35, 0.45), vec3(0.95, 0.6, 0.4), vnoise(vWp * 5.0)), crust * 0.5);
-    float dust = smoothstep(0.35, 0.85, n.y) * smoothstep(0.35, 0.65, vnoise(vWp * 3.1));
-    alb = mix(alb, mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), vnoise(vWp * 0.7)), dust * 0.45);
+    float crust = smoothstep(0.5, 0.85, vnoise(vWp * 0.34 + 3.0)) * (1.0 - smoothstep(0.5, 0.9, n.y));
+    alb = mix(alb, alb * vec3(1.4, 0.74, 0.6), crust);
+    float dust = smoothstep(0.35, 0.85, n.y) * smoothstep(0.32, 0.84, detail);
+    alb = mix(alb, mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), cavity), dust * 0.22);
     // in the dark, tiny living specks glow on the stone
-    float speck = step(0.985, hash1(floor(vWp * 9.0))) * (1.0 - uLight);
+    float speck = 0.24 * step(0.997, hash1(floor(vWp * 9.0))) * (1.0 - uLight);
     emit += uAccent * speck * (0.6 + 0.6 * sin(uTime * 1.3 + hash1(floor(vWp * 9.0) + 2.0) * 40.0)) * (0.6 + 0.8 * uGlow);
   }
   else if (vMat == 1) {
-    float rip = sin(dot(vWp.xz, vec2(0.8, 0.6)) * 3.2 + fbm(vWp * 0.4) * 6.0);
-    alb *= (0.85 + 0.25 * vnoise(vWp * 6.0)) * (0.88 + 0.12 * rip);
-    alb = mix(alb, vec3(0.95, 0.92, 0.85), step(0.992, hash1(floor(vWp * 14.0))) * 0.7);
-    // darker pebbles and the tracks of things that crawled past
-    alb *= 1.0 - 0.35 * step(0.985, hash1(floor(vWp * 6.0) + 7.0));
-    alb *= 1.0 - 0.08 * (1.0 - smoothstep(0.0, 0.04, abs(sin(vWp.x * 0.9 + fbm(vWp * 0.3) * 4.0))));
+    // Parallel ripples bend around the dune crests. Broad patches of shade
+    // keep the sand subordinate to the silhouettes in the water above.
+    float drift = vnoise(vWp * 0.095);
+    float rip = sin(dot(vWp.xz, vec2(1.4, 2.6)) + drift * 11.0);
+    n = normalize(n + vec3(0.05, 0.0, 0.12) * rip);
+    alb *= (0.81 + 0.19 * detail) * (0.88 + 0.12 * rip) * (0.32 + drift * 0.56);
+    // Magma shows through narrow seams, leaving dark rock between the vents.
+    float seam = abs(drift - 0.53);
+    emit = vec3(0.65, 0.095, 0.012) * uVent * (0.15 + 0.85 * detail)
+         * (0.32 * (1.0 - smoothstep(0.0, 0.085, seam)) + 1.0 - smoothstep(0.0, 0.014, seam));
   }
   else if (vMat == 2) {
     alb *= 0.8 + 0.35 * vnoise(vWp * 14.0);
@@ -335,11 +346,11 @@ void main() {
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
-    emit = uAccent * (0.6 + 1.4 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
+    emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
     alb *= 0.4;
   } else if (vMat == 4) {
     float crack = smoothstep(0.55, 0.75, fbm(vWp * 0.9 + vec3(0.0, -uTime * 0.05, 0.0)));
-    emit = vec3(1.0, 0.36, 0.08) * crack * (1.4 + 0.6 * sin(uTime * 1.3 + vWp.x)) * (0.8 + 0.4 * uBeat);
+    emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.8 + 0.4 * uBeat);
   } else if (vMat == 5) {
     vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
     float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
@@ -360,15 +371,19 @@ void main() {
     alb *= 0.82 + 0.3 * detail;
     vec3 inner = mix(vec3(0.35, 0.78, 1.0), uAccent, 0.3);
     emit = inner * (0.1 + 0.55 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
-    float glint = step(0.993, hash1(floor(vWp * 18.0))) * (0.5 + 0.5 * sin(uTime * 2.0 + hash1(floor(vWp * 18.0) + 3.0) * 30.0));
-    emit += vec3(1.0) * glint * 1.6;
+    float glint = pow(max(dot(n, normalize(v + uSunDir)), 0.0), 32.0);
+    emit += inner * glint * 0.22;
   }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
   // a soft light from your side and a rim of water light, so dark rock keeps its shape instead of going flat
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
-  col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.08 + 0.18 * dark);
+  col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.045 + 0.065 * dark);
+  if (vMat == 1) col *= 0.54 + 0.4 * uLight;
+  if (vMat == 0 || vMat == 1) {
+    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6);
+  }
   outColor = vec4(fogged(col, vWp), 1.0);
 }`;
 
@@ -487,7 +502,7 @@ export class Scenery {
     this.blades = strip(gl, 18);
   }
 
-  build(look: RealmLook, bandY: number, floor: boolean, seed: number, detail: number): void {
+  build(look: RealmLook, bandY: number, seed: number, detail: number): void {
     this.free();
     const r = new Rand(seed), g = new Geo();
     const acc = hex(look.accent);
@@ -518,12 +533,12 @@ export class Scenery {
         if (roll < 0.35) mound(g, r, p, r.range(0.5, 1.1) * k, mix3(hex('#4f8a7c'), acc, 0.2));
         else if (roll < 0.55) tube(g, [p, add(p, [r.range(-0.2, 0.2), 1.2 * k, 0]), add(p, [r.range(-0.3, 0.3), 2.4 * k, r.range(-0.2, 0.2)])], 0.45 * k, 0.22 * k, hex('#2a2320'), MAT.vent, 7);
       } else if (look.islandStyle === 'frond') {
-        if (roll < (look.fronds ?? 0.6) * 0.7) frond(p, r.range(0.8, 2.2) * k);
+        if (roll < (look.fronds ?? 0.6) * 0.7) frond(p, r.range(2.5, 5.4) * k);
         else if (roll < 0.85) disc(g, r, p, r.range(0.25, 0.55) * k, r.pick(discCols));
       } else {
         if (roll < 0.22) cup(g, r, p, r.range(0.45, 0.9) * k, r.pick(spongeCols));
         else if (roll < 0.45) branchCoral(g, r, p, r.range(0.9, 1.8) * k, r.pick(spongeCols), 1);
-        else if (roll < 0.62 && look.crinoids) crinoid(p, r.range(1.2, 2.6) * k);
+        else if (roll < 0.62 && look.crinoids) crinoid(p, r.range(2.4, 4.8) * k);
         else if (roll < 0.8) {
           const hue = r.next();
           for (let q = 0; q < 16; q++) {
@@ -535,19 +550,27 @@ export class Scenery {
     };
     this.solids = [];
     const count = Math.round(look.islands * (0.6 + 0.4 * detail));
-    const groundY = bandY - 9;
-    if (floor) seabed(g, groundY, seed, look.islandStyle);
+    const groundY = bandY - (look.realm === 'whales' ? 41 : 31);
+    const root = (x: number, z: number): V3 => [x, groundY + bedHeight(x, z, seed) - 0.3, z];
+    seabed(g, groundY, seed, look.islandStyle);
+    // Leave the channel between the reefs open. A low home reef sits under the
+    // routes. Taller outcrops and their gardens frame the edges of the screen.
     for (let i = 0; i < count; i++) {
-      // the first is the home reef, under the middle of the stage: the animals swim their loops around it and
-      // it glows with the beat. The rest ring the stage outside the camera's circle, a backdrop that never blocks it.
       const home = i === 0;
-      const ang = (i / count) * Math.PI * 2 + r.range(-0.3, 0.3);
-      const dist = home ? 0 : r.range(56, 85);
-      const R = home ? 7 : r.range(4, 9);
-      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.3 : home ? bandY - 17 : bandY + r.range(-12, 8), Math.sin(ang) * dist];
+      const flank = i === 1 || i === 2;
+      const side = i % 2 ? 1 : -1;
+      const x = home ? -9 : flank ? side * 24 : side * r.range(40, 70);
+      const z = home ? -12 : flank ? (i === 1 ? 18 : 13) : r.range(-65, 2);
+      const R = home ? 8 : flank ? r.range(8, 11) : r.range(9, 16);
+      const at = root(x, z);
+      at[1] += R * (home ? -0.12 : flank ? 0.15 : 0.35);
       this.solids.push({ p: at, r: R * 1.4 });
       const tops = island(g, at, R, look.islandStyle, seed + i * 7.3);
-      for (const s of tops) {
+      // Planting density is independent of tessellation. A sparse silhouette
+      // on a distant ridge needs far fewer branches than the two near gardens.
+      const stride = Math.max(1, Math.round(tops.length / ((home || flank ? 96 : 14) * detail)));
+      for (let j = 0; j < tops.length; j += stride) {
+        const s = tops[j];
         const roll = r.next();
         if (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef') {
           plantAncient(s.p, roll, R);
@@ -555,7 +578,7 @@ export class Scenery {
         }
         if (look.crinoids && roll > 0.82) { crinoid(s.p, r.range(1.2, 3.2) * (R / 5)); continue; }
         if (roll < look.coral * 0.55) {
-          const c = r.pick(coralCols), kind = r.next(), sz = r.range(0.6, 1.5) * (R / 5);
+          const c = r.pick(coralCols), kind = r.next(), sz = r.range(0.8, look.realm === 'lagoon' ? 2.5 : 1.65) * (R / 5);
           if (look.islandStyle === 'ice') crystal(g, r, s.p, sz * 1.3, mix3(hex('#d9f6ff'), acc, 0.25));
           else if (look.islandStyle === 'crystal' || (look.islandStyle === 'vent' && kind < 0.5)) crystal(g, r, s.p, sz * (look.islandStyle === 'vent' ? 0.7 : 1), look.islandStyle === 'vent' ? hex('#ff7a3a') : acc);
           else if (kind < 0.45) branchCoral(g, r, s.p, sz * 1.4, c);
@@ -568,14 +591,14 @@ export class Scenery {
             addPlant([s.p[0] + Math.cos(a) * rr, s.p[1], s.p[2] + Math.sin(a) * rr], norm([Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6]), r.range(0.4, 0.8), 0.035, hue, 1);
           }
         } else if (roll < look.coral * 0.55 + look.anemone * 0.35 + look.kelp * 0.5) {
-          addPlant(s.p, norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), r.range(4, 11) * (R / 5), r.range(0.18, 0.32), r.next(), 0);
+          addPlant(s.p, norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), r.range(3, home ? 4 : 8) * (R / 5), r.range(0.18, 0.32), r.next(), 0);
         }
       }
       // a few small stones float round each island, or lie tumbled at its foot on the floor
       const stones = Math.round(r.range(2, 5) * (0.5 + 0.5 * detail));
       for (let k = 0; k < stones; k++) {
         const a = r.range(0, Math.PI * 2), d = R * r.range(1.4, 2.4), sr = R * r.range(0.12, 0.28);
-        const p: V3 = [at[0] + Math.cos(a) * d, floor ? groundY + sr * 0.2 : at[1] + r.range(-R * 0.8, R * 0.6), at[2] + Math.sin(a) * d];
+        const p = root(at[0] + Math.cos(a) * d, at[2] + Math.sin(a) * d);
         island(g, p, sr, look.islandStyle, seed + i * 7.3 + k * 1.9 + 40);
       }
       if (look.islandStyle === 'vent') {
@@ -583,73 +606,87 @@ export class Scenery {
         tube(g, [top, add(top, [0.2, 1.6, 0]), add(top, [0.1, 3.1, 0.3]), add(top, [0.4, 4.2, 0.2])], 0.9, 0.45, hex('#2b1f1b'), MAT.vent, 8);
       }
     }
-    // far islands: big, misty shapes hanging in the distance, so the water feels deep in every direction
-    const far = Math.round(4 + 4 * detail);
-    for (let i = 0; i < far; i++) {
-      const ang = (i / far) * Math.PI * 2 + r.range(0, 0.6);
-      const dist = r.range(105, 165), R = r.range(12, 26);
-      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.2 : bandY + r.range(-28, 22), Math.sin(ang) * dist];
-      island(g, at, R, look.islandStyle, seed + 500 + i * 3.1);
-    }
-    // a kelp cathedral: tall stems rising from far below, all around you
-    if (look.kelp >= 0.8 && !floor) {
-      for (let i = 0; i < 150 * detail + 40; i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(48, 100);
-        addPlant([Math.cos(a) * d, bandY - r.range(22, 34), Math.sin(a) * d], [r.range(-0.05, 0.05), 1, r.range(-0.05, 0.05)], r.range(26, 44), r.range(0.3, 0.5), r.next(), 0);
+    // Layered slopes beyond the channel. In the ice cave a broken roof
+    // mirrors these silhouettes, with cold hanging spires above the channel.
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 24 + r.range(-6, 6), z = r.range(-110, -70);
+      const at = root(x, z);
+      at[1] += r.range(-16, -6) + Math.abs(i) * 4;
+      island(g, at, r.range(16, 31), look.islandStyle, seed + 500 + i * 3.1);
+      if (look.islandStyle === 'ice') {
+        island(g, [x, bandY + 53, z * 0.48], r.range(13, 19), 'ice', seed + 200 + i, true);
       }
     }
-    if (floor && (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef')) {
+    if (look.kelp >= 0.8) {
+      // Kelp grows in stands with a clearing for the moving schools.
+      for (let i = 0; i < 180 * detail + 40; i++) {
+        const x = r.sign() * r.range(21, 67), z = r.range(-72, 18);
+        addPlant(root(x, z), [r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)], r.range(25, 64), r.range(0.42, 1.05), r.next(), 0);
+      }
+    }
+    if (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef') {
       // the ancient sea floor: a field of vents and mats, an Ediacaran meadow, or a sponge reef
       const n = Math.round((look.islandStyle === 'frond' ? 140 : 70) * (0.4 + 0.6 * detail));
       for (let i = 0; i < n; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(6, 70);
-        const p: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d];
+        const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
         if (look.islandStyle === 'dawn' && i % 5 === 0) {
           const h = r.range(3, 9);
           tube(g, [p, add(p, [r.range(-0.4, 0.4), h * 0.35, 0]), add(p, [r.range(-0.6, 0.6), h * 0.7, r.range(-0.4, 0.4)]), add(p, [r.range(-0.5, 0.5), h, r.range(-0.5, 0.5)])], r.range(0.7, 1.3), 0.35, hex('#231d1b'), MAT.vent, 8);
-        } else plantAncient(p, r.next(), r.range(3.5, 6));
+        } else plantAncient(p, r.next(), r.range(5, 8));
       }
     }
-    if (floor && look.crinoids) for (let i = 0; i < 40 * look.crinoids * detail; i++) {
+    if (look.crinoids) for (let i = 0; i < 40 * look.crinoids * detail; i++) {
       const a = r.range(0, Math.PI * 2), d = r.range(6, 50);
-      crinoid([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(2, 5));
+      crinoid(root(Math.cos(a) * d, Math.sin(a) * d), r.range(2, 5));
     }
-    if (floor && look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
+    if (look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
       // each world dresses its floor its own way: seagrass meadows on the sand, chimneys and embers by the vents,
       // crystal clusters in the glowing deep, ice shards where it snows
       const st = look.islandStyle;
       const grassy = st === 'coral' || st === 'rock';
       if (st === 'vent') for (let i = 0; i < 22 * detail + 6; i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(8, 70), h = r.range(2, 7);
-        const p: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d];
+        const a = r.range(0, Math.PI * 2), d = r.range(8, 70), h = r.range(4, 12);
+        const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
         tube(g, [p, add(p, [r.range(-0.3, 0.3), h * 0.4, 0]), add(p, [r.range(-0.5, 0.5), h * 0.75, r.range(-0.3, 0.3)]), add(p, [r.range(-0.4, 0.4), h, r.range(-0.4, 0.4)])], r.range(0.5, 1.1), 0.3, hex('#241a16'), MAT.vent, 8);
         if (r.next() < 0.5) crystal(g, r, add(p, [r.range(-1.5, 1.5), 0, r.range(-1.5, 1.5)]), r.range(0.4, 0.9), hex('#ff7a3a'));
       }
       if (st === 'crystal' || st === 'ice') for (let i = 0; i < 30 * detail + 8; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 70);
-        crystal(g, r, [Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(0.6, 1.6), st === 'ice' ? mix3(hex('#dff6ff'), acc, 0.2) : acc);
+        crystal(g, r, root(Math.cos(a) * d, Math.sin(a) * d), r.range(1.2, 3.4), st === 'ice' ? mix3(hex('#dff6ff'), acc, 0.2) : acc);
       }
       // seagrass in tufts and boulders scattered over the sand
       for (let i = 0; i < (grassy ? (st === 'coral' ? 110 : 70) * detail + 20 : 0); i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(6, 70), c: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d], hue = r.next();
+        const a = r.range(0, Math.PI * 2), d = r.range(6, 70), c: V3 = root(Math.cos(a) * d, Math.sin(a) * d), hue = r.next();
         for (let q = 0; q < 9; q++) {
           addPlant([c[0] + r.range(-0.6, 0.6), c[1], c[2] + r.range(-0.6, 0.6)], norm([r.range(-0.25, 0.25), 1, r.range(-0.25, 0.25)]), r.range(0.8, 2.2), r.range(0.04, 0.07), hue, 0);
         }
       }
       for (let i = 0; i < 14 * detail + 4; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(8, 80), sr = r.range(0.6, 2.4);
-        island(g, [Math.cos(a) * d, groundY - 2.2 + sr * 0.3, Math.sin(a) * d], sr, look.islandStyle, seed + 900 + i * 2.3);
+        island(g, root(Math.cos(a) * d, Math.sin(a) * d), sr, look.islandStyle, seed + 900 + i * 2.3);
       }
       // a kelp forest or a coral garden across the sand
       for (let i = 0; i < 260 * look.kelp * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(8, 90);
-        addPlant([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], [0, 1, 0], r.range(6, 22), r.range(0.25, 0.4), r.next(), 0);
+        addPlant(root(Math.cos(a) * d, Math.sin(a) * d), [0, 1, 0], r.range(3, 8), r.range(0.25, 0.4), r.next(), 0);
       }
-      for (let i = 0; i < 70 * look.coral * detail; i++) {
+      for (let i = 0; grassy && i < 70 * look.coral * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 60);
-        const p: V3 = [Math.cos(a) * d, groundY - 1.2, Math.sin(a) * d];
+        const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
         const c = r.pick(coralCols), k = r.next();
         if (k < 0.4) branchCoral(g, r, p, r.range(1, 2.2), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
+      }
+    }
+    // Bake contact shadows into the sand once, without a shadow pass or
+    // a texture. The seabed is always the first mesh in this batch.
+    for (const { p, r } of this.solids) {
+      for (let i = 0; g.mat[i] === MAT.sand; i++) {
+        const dx = g.pos[3 * i] - p[0], dz = g.pos[3 * i + 2] - p[2];
+        const d2 = (dx * dx + dz * dz) / (r * r);
+        if (d2 >= 2) continue;
+        const shade = 1 - 0.8 * (1 - d2 / 2) ** 2;
+        for (let j = 0; j < 3; j++) g.col[3 * i + j] *= shade;
       }
     }
     this.rocks = mesh(this.gl, [

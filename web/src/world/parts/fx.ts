@@ -1,5 +1,5 @@
 // Everything that glows or drifts in the water around you: marine snow, plankton, bubbles and embers that answer
-// your touch, jellyfish pulsing past, strings of glowing siphonophores in the deep, and shafts of light from above.
+// your touch, jellyfish pulsing past, strings of glowing siphonophores in the deep, and small bubbles.
 // All of it is placed by the GPU from fixed random seeds, and wraps around the camera so the water never runs out.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
 import { applyCommon, type Frame } from '../frame';
@@ -58,11 +58,11 @@ void main() {
   float dist = max(clip.w, 0.1);
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
-  gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 64.0);
-  float near = smoothstep(0.4, 2.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
-  vAlpha = near * far;
+  gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 8.0);
+  float near = smoothstep(4.0, 9.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
+  vAlpha = near * far * 0.5;
   vKind = uKind;
-  vTw = 0.55 + 0.45 * sin(uTime * (1.0 + aSeed.w * 3.0) + ph * 7.0);
+  vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
 
 const PART_FS = `#version 300 es
@@ -146,7 +146,7 @@ void main() {
   vec3 tint = mix(uJellyA, uJellyB, vHue);
   float dist = length(uCam - vWp);
   float k = exp(-dist * uFog * 0.8);
-  float near = smoothstep(2.0, 7.0, dist);
+  float near = smoothstep(15.0, 28.0, dist) * (1.0 - smoothstep(47.0, 62.0, dist)) * 0.6;
   if (vPart < 0.5) {
     vec3 n = normalize(vN);
     float rim = pow(1.0 - abs(dot(n, v)), 2.2);
@@ -181,8 +181,8 @@ void main() {
   vec3 p = head - dir * i * 0.32 + side * sin(i * 0.25 - uTime * 1.3 + aChain.y) * 0.6 + vec3(0.0, cos(i * 0.18 - uTime) * 0.35, 0.0);
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
-  gl_PointSize = clamp(0.35 * uViewport.y / max(clip.w, 0.1), 1.0, 40.0);
-  vA = (1.0 - i / aChain.z) * smoothstep(0.5, 2.0, clip.w) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, clip.w));
+  gl_PointSize = clamp(0.16 * uViewport.y / max(clip.w, 0.1), 1.0, 8.0);
+  vA = (1.0 - i / aChain.z) * smoothstep(11.0, 22.0, clip.w) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, clip.w));
   vHue = aChain.w; vI = i;
 }`;
 
@@ -198,43 +198,8 @@ void main() {
   outColor = vec4(c * pow(1.0 - r, 2.0) * vA, 0.0);
 }`;
 
-// ---------------------------------------------------------------- light shafts
-
-const SHAFT_VS = `#version 300 es
-${COMMON}
-layout(location = 0) in vec2 aQuad;     // x -1..1, y 0..1 (top)
-layout(location = 4) in vec4 iShaft;    // x, z offset (0..1), width, phase
-uniform mat4 uViewProj;
-uniform float uBox;
-out vec2 vQ; out float vPh; out float vDist;
-void main() {
-  vec2 off = (iShaft.xy - 0.5) * uBox;
-  vec2 base = uCam.xz + mod(off - uCam.xz + 0.5 * uBox + uTime * vec2(0.08, 0.03), uBox) - 0.5 * uBox;
-  float top = uCam.y + 26.0, bottom = uCam.y - 30.0;
-  vec3 axis = normalize(vec3(-uSunDir.x, -1.0, -uSunDir.z));
-  vec3 a0 = vec3(base.x, top, base.y);
-  vec3 a = a0 + axis * (1.0 - aQuad.y) * (top - bottom);
-  vec3 toCam = normalize(uCam - a);
-  vec3 side = normalize(cross(axis, toCam));
-  float w = iShaft.z * (1.0 + (1.0 - aQuad.y) * 0.8);
-  vec3 p = a + side * aQuad.x * w;
-  vQ = aQuad; vPh = iShaft.w; vDist = length(uCam - p);
-  gl_Position = uViewProj * vec4(p, 1.0);
-}`;
-
-const SHAFT_FS = `#version 300 es
-${COMMON}
-in vec2 vQ; in float vPh; in float vDist;
-out vec4 outColor;
-void main() {
-  float across = 1.0 - smoothstep(0.0, 1.0, abs(vQ.x));
-  float flick = 0.6 + 0.4 * sin(uTime * 0.7 + vPh * 6.0 + vQ.y * 3.0);
-  float a = across * across * pow(vQ.y, 1.5) * flick * smoothstep(1.0, 6.0, vDist) * (1.0 - smoothstep(30.0, 55.0, vDist));
-  outColor = vec4(uTop * a * 0.11 * uRays * uLight, 0.0);
-}`;
-
 export interface FxLook {
-  snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number; rays: number;
+  snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number;
 }
 
 export interface Stir { p: V3; t: number }
@@ -286,13 +251,12 @@ function freeInstances(gl: GL, m: Mesh | null): void {
 }
 
 export class Fx {
-  private part: Program; private jelly: Program; private bead: Program; private shaft: Program;
+  private part: Program; private jelly: Program; private bead: Program;
   private seeds: Mesh; private maxParticles: number;
-  private bell: Mesh; private strand: Mesh; private quad: Mesh;
+  private bell: Mesh; private strand: Mesh;
   private bells: Mesh | null = null; private strands: Mesh | null = null; private jellyN = 0;
   private beads: Mesh | null = null;
-  private shafts: Mesh | null = null; private shaftN = 0;
-  private look: FxLook = { snow: 0.5, plankton: 0.3, bubbles: 0.3, sparks: 0, jellies: 0, siphon: 0, rays: 1 };
+  private look: FxLook = { snow: 0.5, plankton: 0.3, bubbles: 0.3, sparks: 0, jellies: 0, siphon: 0 };
   private jellyCols: [V3, V3] = [[0.6, 0.8, 1], [1, 0.6, 0.9]];
   stirs: Stir[] = [];
   hold: [number, number, number, number] = [0, 0, 0, 0];
@@ -303,24 +267,22 @@ export class Fx {
     this.part = program(gl, PART_VS, PART_FS, 'particles');
     this.jelly = program(gl, JELLY_VS, JELLY_FS, 'jelly');
     this.bead = program(gl, BEAD_VS, BEAD_FS, 'beads');
-    this.shaft = program(gl, SHAFT_VS, SHAFT_FS, 'shafts');
     this.maxParticles = maxParticles;
     const r = new Rand(99), s = new Float32Array(maxParticles * 4);
     for (let i = 0; i < s.length; i++) s[i] = r.next();
     this.seeds = mesh(gl, [{ loc: 0, size: 4, data: s }]);
     this.bell = dome(gl); this.strand = ribbon(gl, 16);
-    this.quad = mesh(gl, [{ loc: 0, size: 2, data: new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]) }]);
   }
 
   build(look: FxLook, jellyA: V3, jellyB: V3, seed: number, detail: number): void {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
-    this.jellyN = Math.round(look.jellies * (2 + 4 * detail));
+    this.jellyN = Math.ceil(Math.sqrt(look.jellies) * (3 + 4 * detail));
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
-        const seedV = [r.next(), r.next(), r.next(), r.range(0.35, 1.1)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.7, 1.2);
+        const seedV = [r.next(), r.next(), r.next(), r.range(0.42, 0.94)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
       }
@@ -336,12 +298,6 @@ export class Fx {
       }
       this.beads = mesh(gl, [{ loc: 0, size: 4, data: new Float32Array(a) }, { loc: 1, size: 4, data: new Float32Array(b) }]);
     }
-    this.shaftN = look.rays > 0.05 ? 14 : 0;
-    if (this.shaftN) {
-      const d: number[] = [];
-      for (let i = 0; i < this.shaftN; i++) d.push(r.next(), r.next(), r.range(0.6, 2.6), r.next());
-      this.shafts = withInstances(gl, this.quad, 2, [d]);
-    }
   }
 
   render(f: Frame, current: V3, glow: number, amount: number): void {
@@ -349,15 +305,9 @@ export class Fx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
-    if (this.shafts && f.light > 0.05) {
-      const p = this.shaft; p.use(); applyCommon(gl, p, f);
-      gl.uniform1f(p.u.uBox, 60);
-      gl.bindVertexArray(this.shafts.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.shaftN);
-    }
     if (this.bells) {
       const p = this.jelly; p.use(); applyCommon(gl, p, f);
-      gl.uniform1f(p.u.uBox, 46);
+      gl.uniform1f(p.u.uBox, 100);
       gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
       gl.uniform1f(p.u.uGlow, glow);
       gl.uniform3fv(p.u.uTouchP, this.touch.p); gl.uniform1f(p.u.uTouchT, this.touch.t);
@@ -382,7 +332,7 @@ export class Fx {
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
-      const n = Math.floor(N * 0.22 * Math.min(1.5, share));
+      const n = Math.floor(N * 0.14 * Math.min(1.5, share));
       if (n <= 0) continue;
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;
@@ -397,10 +347,10 @@ export class Fx {
 
   free(): void {
     const gl = this.gl;
-    freeInstances(gl, this.bells); freeInstances(gl, this.strands); freeInstances(gl, this.shafts);
+    freeInstances(gl, this.bells); freeInstances(gl, this.strands);
     if (this.beads) freeMesh(gl, this.beads);
-    this.bells = this.strands = this.shafts = this.beads = null; this.jellyN = this.shaftN = 0;
+    this.bells = this.strands = this.beads = null; this.jellyN = 0;
   }
 
-  destroy(): void { this.free(); for (const m of [this.seeds, this.bell, this.strand, this.quad]) freeMesh(this.gl, m); }
+  destroy(): void { this.free(); for (const m of [this.seeds, this.bell, this.strand]) freeMesh(this.gl, m); }
 }
