@@ -18,6 +18,7 @@ export type ToEngine =
   | { type: 'pluck'; x: number; y: number }
   | { type: 'world'; world: WorldMusic | null }
   | { type: 'texture'; t: number }
+  | { type: 'ambience'; a: number }
   | { type: 'call' };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
@@ -38,6 +39,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'pluck': e.pluck(m.x, m.y); break;
     case 'world': e.setWorld(m.world); break;
     case 'texture': e.setTexture(m.t); break;
+    case 'ambience': e.setAmbience(m.a); break;
     case 'call': e.callAnimal(); break;
   }
 }

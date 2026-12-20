@@ -177,6 +177,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Each world gives the music its own voice.
   useEffect(() => { player.setWorld(worldMusicFor(realm)); }, [realm]);
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
+  useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -507,6 +508,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const cords: Cord[] = [
     { id: 'volume', label: 'Volume', value: st.volume, max: 1, set: setVolume },
     { id: 'ocean', label: 'The sea', value: st.ocean, max: 1, set: setOceanLevel },
+    { id: 'ambience', label: 'Background', value: st.ambience, max: 1, set: (v: number) => settings.set({ ambience: Math.max(0, Math.min(1, v)) }) },
     ...topLayers(base.layers, 4).map((k) => ({ id: k, label: LAYER_LABEL[k], value: trims[k] ?? 1, max: 2, set: (v: number) => setTrim(k, v) })),
   ];
   const closeGuide = useCallback(() => { setGuide(false); settings.set({ gardenHints: true }); }, []);

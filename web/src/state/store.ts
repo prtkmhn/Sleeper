@@ -33,6 +33,8 @@ export interface Settings {
   texture: number;
   /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
   ocean: number;
+  /** Background sound under the music (hiss, weather, the water's rumble): 0 none, 0.5 as composed, 1 double. */
+  ambience: number;
   /** What Lull has learned about you (null until the first sleep). */
   taste: Taste | null;
   /** The last sleep listen, until the morning card scores it. */
@@ -62,6 +64,7 @@ const DEFAULTS: Settings = {
   tilt: true,
   texture: 0.5,
   ocean: 0.7,
+  ambience: 0.4,
   taste: null,
   lastSleep: null,
 };

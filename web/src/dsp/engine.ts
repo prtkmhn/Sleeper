@@ -10,6 +10,9 @@ import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } fro
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
 import { Ocean, type OceanParams } from './ocean';
+
+/** Layers that are background sound, not music: the background level scales them. */
+const AMBIENT = new Set<string>(['noise', 'vinyl', 'birds', 'stream', 'thunder', 'wind', 'rain', 'fire', 'waves', 'crickets']);
 import { Composer, type WorldMusic } from './composer';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
 
@@ -123,6 +126,7 @@ export class LullEngine {
   private mixLpL: Svf;
   private mixLpR: Svf;
   private oceanDepth = 0;
+  private ambience = 1;
   private ex = new Float64Array(2);
   private rev = new Float64Array(2);
   private dcL = { x: 0, y: 0 };
@@ -315,6 +319,9 @@ export class LullEngine {
 
   /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
   setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
+
+  /** 0 silent .. 1 as composed .. 2 double: the level of hiss, weather and the sea's rumble under the music. */
+  setAmbience(a: number): void { this.ambience = Math.max(0, Math.min(2, a)); this.ocean.bedGain = this.ambience; }
 
   /** An animal calls out now (a double tap on the water). */
   callAnimal(): void { this.ocean.callSoon(); }
@@ -708,7 +715,7 @@ export class LullEngine {
     const m = this.mode;
     const tr = this.trims;
     for (const k of LAYER_NAMES) {
-      const trim = tr[k] ?? 1;
+      const trim = (tr[k] ?? 1) * (AMBIENT.has(k) ? this.ambience : 1);
       this.lv[k] = this.sm[k].tick(p.layers[k] * trim);
     }
     this.bright = this.smBright.tick(p.brightness);

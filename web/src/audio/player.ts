@@ -74,6 +74,7 @@ export class LullPlayer {
     await resumed;
     if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
     this.send({ type: 'texture', t: this.lastTexture });
+    this.send({ type: 'ambience', a: this.lastAmbience });
     loadBank(ctx, (bank, buffers) => {
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
       else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage({ type: 'bank', bank } satisfies ToEngine, buffers);
@@ -118,6 +119,9 @@ export class LullPlayer {
   setWorld(world: WorldMusic | null): void { this.lastWorld = world; this.send({ type: 'world', world }); }
   setTexture(t: number): void { this.lastTexture = t; this.send({ type: 'texture', t }); }
   private lastTexture = 0.5;
+  /** Background level 0..1; 0.5 plays the layers as composed. */
+  setAmbience(a: number): void { this.lastAmbience = a * 2; this.send({ type: 'ambience', a: a * 2 }); }
+  private lastAmbience = 1;
   callAnimal(): void { this.send({ type: 'call' }); }
   private lastWorld: WorldMusic | null = null;
 

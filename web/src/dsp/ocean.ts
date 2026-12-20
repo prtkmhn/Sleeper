@@ -118,6 +118,8 @@ export class Ocean {
   private sr: number;
   /** 0..1, the slow swell of the tide, also read by the engine to lift the music's brightness. */
   tide = 0.5;
+  /** Level of the water's rumble and swish (the background control); 1 as composed. */
+  bedGain = 1;
 
   constructor(sr: number, seed: number) {
     this.sr = sr;
@@ -260,7 +262,7 @@ export class Ocean {
     // the body of the water: a low rumble in the deep, a soft swish of current near the top
     this.rumbleLp.tick(this.rumble.tick());
     this.swishBp.tick(this.swish.tick());
-    const bed = this.rumbleLp.lp * (0.1 + 0.35 * d) * swell + this.swishBp.bp * 0.02 * (1 - d) * swell;
+    const bed = (this.rumbleLp.lp * (0.1 + 0.35 * d) + this.swishBp.bp * 0.02 * (1 - d)) * swell * this.bedGain;
     out[0] += (L + bed) * a;
     out[1] += (R + bed) * a;
   }
