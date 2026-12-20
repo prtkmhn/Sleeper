@@ -110,11 +110,30 @@ export const realmName = (id: string): string => REALMS[id]?.name ?? id;
 export { canRunWorld } from './support';
 
 const QUALITY = [
-  { scale: 1.0, particles: 9000, fish: 600, bloom: 5, detail: 1 },
-  { scale: 0.8, particles: 6000, fish: 420, bloom: 5, detail: 0.8 },
-  { scale: 0.65, particles: 3500, fish: 260, bloom: 4, detail: 0.55 },
-  { scale: 0.5, particles: 2000, fish: 150, bloom: 0, detail: 0.35 },
+  { scale: 1.0, particles: 4200, fish: 128, bloom: 5, detail: 1 },
+  { scale: 0.75, particles: 3000, fish: 104, bloom: 3, detail: 0.8 },
+  { scale: 0.62, particles: 2000, fish: 84, bloom: 2, detail: 0.55 },
+  { scale: 0.5, particles: 1200, fish: 64, bloom: 0, detail: 0.35 },
 ];
+
+// Art direction in linear light. The middle colour fills most of a phone, so
+// reserve the brightest tones for the surface. Azimuth varies the direction
+// of the shafts and the lit side of animals and reefs together.
+const WATER: Record<string, [deep: string, middle: string, top: string, sunX: number]> = {
+  lagoon:   ['#031f3d', '#007f95', '#86fbe0', -0.22],
+  coral:    ['#071c42', '#116ca4', '#ffdfba',  0.32],
+  kelp:     ['#021f24', '#16624e', '#d9ef85', -0.36],
+  drift:    ['#071732', '#345d92', '#b2faff',  0.12],
+  ember:    ['#160c1e', '#471726', '#cb6336', -0.42],
+  abyss:    ['#04061b', '#211354', '#5341a8',  0.23],
+  dawn:     ['#120d13', '#063338', '#29827d', -0.06],
+  ediacara: ['#112030', '#365558', '#b5cd9b', -0.41],
+  cambrian: ['#082133', '#115b63', '#98e3c2',  0.38],
+  devonian: ['#0e2533', '#42695d', '#ffd993', -0.28],
+  mesozoic: ['#0b1835', '#295082', '#a5caff',  0.18],
+  whales:   ['#041831', '#115380', '#7acff7', -0.15],
+  surface:  ['#111932', '#38547e', '#ffad87',  0.28],
+};
 
 const BACKDROP_FS = `#version 300 es
 ${COMMON}
@@ -220,19 +239,63 @@ vec3 withSky(vec3 c, vec3 d) {
   outc += vec3(0.6, 0.75, 0.85) * wake * 0.12 * near * uSky * win;
   return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.92);
 }
+// A rippled ceiling in perspective. Compress the waves into the horizon
+// and let them dissolve underwater instead of drawing a hard waterline.
+vec3 openWater(vec3 d) {
+  vec3 c = water(d);
+  float t = uTime;
+  float reach = exp(-uSurf * 0.033);
+  float facing = max(0.0, dot(uSunDir, d));
+  float pool = pow(facing, 9.0);
+  vec3 light = mix(uTop, vec3(0.88, 1.0, 0.98), 0.38);
+  if (d.y > 0.10 && uRays > 0.2) {
+    vec2 q = d.xz / max(0.1, d.y) * vec2(5.1, 8.5) + uCam.xz * 0.042;
+    float swell = vnoise(vec3(q * 0.59, t * 0.075));
+    q += vec2(1.4, 2.6) * swell;
+    float waves = vnoise(vec3(q, t * 0.12)) * 0.66
+                + vnoise(vec3(q * 2.34 + t * 0.055, 8.0)) * 0.23 + vnoise(vec3(q * 5.6, t * 0.14)) * 0.11;
+    float lace = 1.0 - smoothstep(0.0, 0.088, abs(waves - 0.56));
+    float sun = smoothstep(0.46, 0.78, waves);
+    float surface = smoothstep(0.1, 0.52, d.y) * reach;
+    c *= 1.0 - surface * (0.6 - 0.55 * swell);
+    c += light * surface * (0.14 + pool) * (0.12 + uLight)
+        * (0.65 * sun + 0.38 * lace + 0.72 * smoothstep(0.67, 0.83, waves));
+  }
+  // A bundle of light seen through moving gaps in the swell. Project
+  // perpendicular to the sun so each beam fans out from the same opening.
+  if (uRays > 0.0) {
+    float x = (d.x - d.y * uSunDir.x / uSunDir.y) / (1.18 - d.y * 0.86);
+    float beam = vnoise(vec3(x * 13.0, t * 0.058, 5.0));
+    float strands = vnoise(vec3(x * 55.0, t * 0.085, 1.0));
+    float haze = smoothstep(-0.51, 0.45, d.y) * (0.15 + 0.85 * pool);
+    c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.11 + strands * 0.33);
+  }
+  if (uStars > 0.0) {
+    // In deep water a slow veil of bioluminescence takes the place of sunlight.
+    vec3 p = d * vec3(3.2, 5.0, 3.2) + vec3(0.0, 0.008 * t, 0.0);
+    float veil = vnoise(p + 1.5 * vnoise(p * 0.56));
+    float band = smoothstep(0.34, 0.87, veil) * smoothstep(-0.45, 0.46, d.y);
+    c += mix(uTop, uAccent, 0.38) * band * uStars * (0.11 + 0.025 * uBreath);
+    vec3 cell = d * 96.0;
+    float h = hash1(floor(cell));
+    float star = step(0.993, h) * (1.0 - smoothstep(0.0, 0.29, length(fract(cell) - 0.5)));
+    c += uAccent * star * (0.28 + 0.09 * sin(t * 0.54 + h * 128.0)) * uStars;
+  }
+  return c;
+}
 in vec2 vUv; out vec4 o;
 void main() {
   vec4 a = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
   vec4 b = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
-  vec3 c = water(d);
+  vec3 c = openWater(d);
   if (uSky > 0.001) c = withSky(c, d);
   o = vec4(c, 1.0);
 }`;
 
 interface Look {
   deep: V3; mid: V3; top: V3; accent: V3; light: number; rays: number; stars: number; vent: number; fog: number;
-  sky: number; dawn: number; lookUp: number;
+  sky: number; dawn: number; lookUp: number; sunX: number;
 }
 
 function guessLevel(gl: GL): number {
@@ -252,6 +315,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const say = (t: string, f: number) => host.progress?.(t, f);
   let level = host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
+  const initialLevel = level;
   say('Filling the water…', 0.1);
   await frameNow();
   const post = new Post(gl, QUALITY[level].bloom);
@@ -287,7 +351,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const disturb: Disturbance[] = [];
   let frameMs = 16, slowFor = 0, fastFor = 0;
   // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
-  let maxFps = 60, lastTouch = -99, lastDrawMs = 0;
+  let maxFps = 60, lastTouch = -99, nextDrawMs = 0, lastCap = 0;
   let inspectT = -99;
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -297,18 +361,19 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const bandIdx = s.depth > -12 ? 0 : s.depth > -30 ? 1 : s.depth > -60 ? 2 : 3;
     const light = [1, 0.62, 0.3, 0.12][bandIdx] * (1 - s.night * 0.65);
     const tint: V3 = [s.tint[0] ?? 0.2, s.tint[1] ?? 0.6, s.tint[2] ?? 0.9].map((v) => Math.pow(v, 2.2)) as V3;
-    const k = s.tintAmt;
+    const k = s.tintAmt * 0.3;
+    const [deep, mid, top, sunX] = WATER[s.realm] ?? WATER.lagoon;
     const dark = 0.25 + 0.75 * light;
     return {
-      deep: mix3(hex(R.deep), tint, k * 0.5),
-      mid: scale(mix3(hex(R.mid), tint, k), 0.4 + 0.6 * dark),
-      top: scale(mix3(hex(R.top), tint, k * 0.6), 0.35 + 0.65 * dark),
+      deep: mix3(hex(deep), tint, k * 0.08), sunX,
+      mid: scale(mix3(hex(mid), tint, k), 0.4 + 0.6 * dark),
+      top: scale(mix3(hex(top), tint, k * 0.6), 0.35 + 0.65 * dark),
       accent: hex(R.accent),
       light,
       rays: R.rays * (1 - s.rain * 0.5),
       stars: R.stars + [0, 0, 0.25, 0.5][bandIdx] * s.night,
       vent: R.vent,
-      fog: R.fog * 0.5 * (1 + bandIdx * 0.15) * (1 + s.rain * 0.4),
+      fog: R.fog * 0.76 * (1 + bandIdx * 0.15) * (1 + s.rain * 0.4),
       sky: R.sky ?? 0, dawn: 1 - s.night, lookUp: R.lookUp ?? 0,
     };
   }
@@ -316,20 +381,20 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function rebuild(): void {
     const R = REALMS[shown.realm] ?? REALMS.lagoon;
     const q = QUALITY[level];
-    const floor = shown.depth <= -60;
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
-    scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, mid: R.mid, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, floor, seed, q.detail);
+    scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
     const hasJelly = scene.species.includes('jelly');
-    const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon, rays: R.rays };
+    const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
     const acc = hex(R.accent);
     fx.build(fxLook, mix3(acc, [0.7, 0.85, 1], 0.5), mix3(acc, [1, 0.55, 0.85], 0.5), seed, q.detail);
-    const fwd: V3 = [Math.sin(yaw), 0, -Math.cos(yaw)];
-    creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], fwd, seed, q.detail);
+    creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);
     shown.key = keyOf();
   }
 
-  function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}|${level}`; }
+  // Adapt pixel cost and particle count live. Only change geometry at the next
+  // dive, so a slow frame can't restart the loops or move a held animal.
+  function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
 
   /** Starts the move to the scene's new place: a dive between depths, or a drift sideways within one. */
   function startDive(): void {
@@ -357,13 +422,21 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     raf = requestAnimationFrame(frame);
     const busy = dive.t >= 0 || zoomTo > 0 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy ? 60 : maxFps;
-    // skip this display refresh if the last drawn frame is newer than the cap allows (2 ms slack for jitter)
-    if (cap < 60 && lastDrawMs && nowMs - lastDrawMs < 1000 / cap - 2) return;
-    lastDrawMs = nowMs;
+    // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
+    // don't halve motion speed. A touch always gets an immediate frame.
+    const interval = 1000 / cap;
+    if (cap !== lastCap) {
+      lastCap = cap;
+      nextDrawMs = nowMs;
+      frameMs = interval;
+      slowFor = fastFor = 0;
+    }
+    if (nowMs + 1 < nextDrawMs) return;
+    nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
     const dt = Math.min(0.05, last ? (nowMs - last) / 1000 : 1 / 60);
     last = nowMs;
     time += dt;
-    adapt(dt);
+    adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     map.zoom = damp(map.zoom, zoomTo, 1.6, dt);
     if (Math.abs(map.zoom - zoomTo) < 0.002) map.zoom = zoomTo;
@@ -392,9 +465,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       rush = dive.sideways ? 0.4 : Math.sin(p * Math.PI) * dive.dir;
       if (p >= 1) dive.t = -1;
     }
-    if (dive.t < 0 && shown.key !== keyOf()) {
-      if (shown.key.endsWith(`|${level}`)) startDive(); else rebuild(); // a quality change rebuilds in place
-    }
+    if (dive.t < 0 && shown.key !== keyOf()) startDive();
     // colours ease toward the current look, outside dives too (night, rain, mood colour)
     if (dive.t < 0 || dive.swapped) {
       const k = 1 - Math.exp(-dt * 1.2);
@@ -402,27 +473,31 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         deep: mix3(shownLook.deep, look.deep, k), mid: mix3(shownLook.mid, look.mid, k), top: mix3(shownLook.top, look.top, k),
         accent: mix3(shownLook.accent, look.accent, k), light: mix(shownLook.light, look.light, k), rays: mix(shownLook.rays, look.rays, k),
         stars: mix(shownLook.stars, look.stars, k), vent: mix(shownLook.vent, look.vent, k), fog: mix(shownLook.fog, look.fog, k),
-        sky: mix(shownLook.sky, look.sky, k), dawn: mix(shownLook.dawn, look.dawn, k * 0.5), lookUp: mix(shownLook.lookUp, look.lookUp, k * 0.6),
+        sunX: mix(shownLook.sunX, look.sunX, k), sky: mix(shownLook.sky, look.sky, k), dawn: mix(shownLook.dawn, look.dawn, k * 0.5), lookUp: mix(shownLook.lookUp, look.lookUp, k * 0.6),
       };
     }
     const L = shownLook;
 
-    // the camera stands back from the stage, a little above it, and circles it very slowly,
-    // so the animals' loops read as one pattern; the phone's tilt and a drag look around it
+    // Fit the full width of both currents plus turning room, even on tall phones.
+    // A gentle arc preserves the left/right order of the animals as you watch.
+    const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
+    const aspect = W / H;
+    lastFov = 62 + 20 * smooth(1, 0.46, aspect);
+    const fov = lastFov * Math.PI / 180;
+    const R = Math.max(54, 25.5 / (Math.tan(fov / 2) * aspect));
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     dragYaw = damp(dragYaw, 0, 0.15, dt);
-    yaw += dt * 0.012 * scene.tempo;
-    const R = creatures.stageRadius() + 16, up = 8 + R * 0.12;
-    const stage: V3 = [0, shown.depth - 1, 0];
+    const orbit = yaw + Math.sin(time * 0.023) * 0.14;
+    const stage: V3 = [0, shown.depth, 0];
     let aim: V3 = stage;
     if (time - inspectT < 12) {
       // "find the animal": the view turns to the lead animal for a while, then settles back
       const h = creatures.heroPos(), w = Math.sin(clamp((time - inspectT) / 12) * Math.PI);
       if (h) aim = add(stage, scale(sub(h, stage), w));
     }
-    const base: V3 = [Math.sin(yaw) * R, shown.depth + up, Math.cos(yaw) * R];
+    const base: V3 = [Math.sin(orbit) * R, shown.depth + 8, Math.cos(orbit) * R];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.02 + L.lookUp * 0.5;
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * 0.06;
     const ly = Math.atan2(toAim[0], -toAim[2]) + dragYaw + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.1, 1.1);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
@@ -433,24 +508,20 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // pinching out pulls you back from the island before the map takes over
     const zk = map.zoom;
     if (zk > 0) cam = add(cam, add(scale([fwd[0], 0, fwd[2]], -zk * 30), [0, zk * 6, 0]));
-    const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     post.resize(cw, ch, QUALITY[level].bloom);
-    const aspect = cw / ch;
-    lastFov = aspect < 1 ? 72 : 60;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
-    const fov = lastFov * Math.PI / 180;
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);
     lastViewProj = viewProj;
     const f: Frame = {
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
-      sunDir: norm([0.35, 1, 0.25]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
-      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: -cam[1], beat: beatS, breath,
+      sunDir: norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
+      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
       width: cw, height: ch, pixelRatio: dpr * sc,
     };
     current = [Math.sin(time * 0.05) * 0.6, 0, Math.cos(time * 0.04) * 0.5];
@@ -471,9 +542,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const glow = scene.glow;
     scenery.render(f, glow, current);
     creatures.render(f, glow);
-    fx.render(f, current, glow, [1, 0.75, 0.5, 0.3][level]);
+    fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
-      bloom: 0.55 + 0.35 * glow, exposure: 1.05 + 0.25 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 1, aberr: 1, grain: 0.035, flash: flash * 0.35,
+      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 0.38, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
   }
   let current: V3 = [0.5, 0, 0.3];
@@ -482,13 +553,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function veilColor(L: Look): V3 { return [0, 1, 2].map((i) => Math.pow(Math.min(1, L.mid[i] * 1.4 + L.deep[i] * 0.4), 1 / 2.2)) as V3; }
 
   /** Drops quality when frames run slow for two seconds, and raises it again after a long smooth stretch. */
-  function adapt(dt: number): void {
+  function adapt(dt: number, budget: number): void {
     if (host.level != null) return;
     frameMs = frameMs * 0.95 + dt * 1000 * 0.05;
     // judged against the frame budget, so a frame cap is never mistaken for a slow phone
-    const budget = 1000 / (time - lastTouch < 3 || dive.t >= 0 ? 60 : maxFps);
-    if (frameMs > budget * 1.6 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
-    else if (frameMs < budget * 0.8 && level > 0) { fastFor += dt; slowFor = 0; if (fastFor > 12) { level--; fastFor = 0; } }
+    if (frameMs > budget * 1.25 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
+    else if (frameMs < budget * 1.04 && level > initialLevel) { fastFor += dt; slowFor = 0; if (fastFor > 12) { level--; fastFor = 0; } }
     else { slowFor = 0; fastFor = Math.max(0, fastFor - dt); }
   }
 
@@ -508,7 +578,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     setScene(s) {
       scene = { ...scene, ...s } as Required<WorldSceneInput>;
       look = lookFor(scene);
-      if (keyOf() !== shown.key && shown.key.endsWith(`|${level}`)) startDive();
+      if (keyOf() !== shown.key) startDive();
     },
     setLevel(b, bt) { breath = clamp(b); beat = clamp(bt); },
     stir(nx, ny, s) {
@@ -540,7 +610,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
-    start() { if (running || lost) return; running = true; last = 0; lastDrawMs = 0; raf = requestAnimationFrame(frame); },
+    start() { if (running || lost) return; running = true; last = 0; lastCap = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     get level() { return level; },
     get animals() { return creatures.animals; },
@@ -551,7 +621,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     mapHover(id) { map.highlight(id); },
     diveInto(id) { map.focus = id; map.highlight(''); zoomTo = 0; },
     get groups() { return creatures.groups; },
-    groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny) : -1; },
+    groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
     lead(i, nx, ny) {
       lastTouch = time;
       const g = creatures.groupPos(i);
