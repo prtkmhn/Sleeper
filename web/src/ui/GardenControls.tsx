@@ -62,7 +62,6 @@ export function SonarGauge({ band, realmName, onPick }: { band: Band; realmName:
         </div>
       </div>
       <p className="sonar-realm">{realmName}</p>
-      <p className="sonar-m">{[8, 22, 45, 80][i]} m</p>
     </nav>
   );
 }
@@ -128,7 +127,7 @@ export function TimerDial({ minutes, running, onSet, onOff, onClose }: {
 
 export interface Cord { id: string; label: string; value: number; max: number; set: (v: number) => void }
 
-export function MixCords({ cords, colour, onMore, onClose }: { cords: Cord[]; colour: string; onMore: () => void; onClose: () => void }) {
+export function MixCords({ cords, colour, onMore, onReset, onClose }: { cords: Cord[]; colour: string; onMore: () => void; onReset: () => void; onClose: () => void }) {
   return (
     <div className="pane cords-pane" onClick={onClose} role="dialog" aria-label="Mix">
       <div className="cords" onClick={(e) => e.stopPropagation()} style={{ ['--glow' as string]: colour }}>
@@ -136,7 +135,8 @@ export function MixCords({ cords, colour, onMore, onClose }: { cords: Cord[]; co
       </div>
       <p className="pane-hint">Pull a light down to bring it up</p>
       <div className="pane-actions" onClick={(e) => e.stopPropagation()}>
-        <button className="glass" onClick={onMore}>Every layer</button>
+        <button className="glass" onClick={onReset}>Reset</button>
+        <button className="glass" onClick={onMore}>Every part</button>
         <button className="glass primary" onClick={onClose}>Done</button>
       </div>
     </div>
@@ -176,26 +176,16 @@ export function topLayers(layers: Partial<Record<LayerName, number>>, n = 4): La
 // ---------------------------------------------------------------- the ghost finger
 
 const STEPS: { cls: string; text: string }[] = [
-  { cls: 'tap', text: 'Tap the water to play or pause' },
-  { cls: 'down', text: 'Swipe down to sink deeper, toward sleep' },
-  { cls: 'up', text: 'Swipe up to rise toward focus' },
-  { cls: 'side', text: 'Swipe sideways for another sound at this depth' },
-  { cls: 'circle', text: 'Circle the glow: each loop adds 5 minutes' },
-  { cls: 'draw', text: 'Draw on the water to play notes' },
-  { cls: 'up', text: 'Drag up or down on the glow for the volume' },
-  { cls: 'hold', text: 'Each group of animals plays a part of the music, and lights up with its notes' },
+  { cls: 'hold', text: 'Each group of animals plays one part of the music, and swims its own loop in time' },
   { cls: 'up', text: 'Drag an animal up or down: its part louder or softer' },
-  { cls: 'side', text: 'Drag an animal sideways: its part higher or lower' },
-  { cls: 'tap', text: 'Tap an animal to hush its part; pinch or scroll on it for busier or calmer' },
-  { cls: 'hold', text: 'Hold still for everything else' },
-  { cls: 'tilt', text: 'Tilt your phone to look around' },
+  { cls: 'side', text: 'Swipe sideways for another sound, down to sink toward sleep. The buttons below do everything else' },
 ];
 
 export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt: boolean }) {
-  const steps = withTilt ? STEPS : STEPS.slice(0, -1);
+  const steps = withTilt ? [...STEPS, { cls: 'tilt', text: 'Tilt your phone to look around' }] : STEPS;
   const [i, setI] = useState(0);
   useEffect(() => {
-    const t = window.setTimeout(() => (i + 1 < steps.length ? setI(i + 1) : onDone()), 3200);
+    const t = window.setTimeout(() => (i + 1 < steps.length ? setI(i + 1) : onDone()), 5000);
     return () => window.clearTimeout(t);
   }, [i, steps.length, onDone]);
   const s = steps[i];
@@ -203,8 +193,6 @@ export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt:
     <div className="ghost" onClick={() => (i + 1 < steps.length ? setI(i + 1) : onDone())} role="dialog" aria-label="How to use the water">
       <div className={`ghost-stage g-${s.cls}`} key={i}>
         <i className="g-glow" />
-        {s.cls === 'circle' && <svg className="g-path" viewBox="0 0 200 200"><circle cx="100" cy="100" r="62" /></svg>}
-        {s.cls === 'draw' && <svg className="g-path" viewBox="0 0 200 200"><path d="M30 120 C 60 60, 90 160, 120 90 S 170 70, 180 110" /></svg>}
         {s.cls === 'tilt' ? <i className="g-phone" /> : <i className="g-finger"><b /></i>}
       </div>
       <p className="ghost-text" key={`t${i}`}>{s.text}</p>
@@ -217,7 +205,7 @@ export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt:
 /** A small shell in the corner that plays the guide again. */
 export function ShellButton({ onClick }: { onClick: () => void }) {
   return (
-    <button className="shell" aria-label="Show the gestures again" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+    <button className="shell" aria-label="More" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onClick(); }}>
       <svg viewBox="0 0 24 24"><path d="M12 3.5c-4.6 0-8.2 4.1-8.2 8.6 0 2.6 1.2 4.6 2.9 5.9l1.5 2.5h7.6l1.5-2.5c1.7-1.3 2.9-3.3 2.9-5.9 0-4.5-3.6-8.6-8.2-8.6Z" /><path d="M12 3.5v16.9M8.1 5l1.6 15.3M15.9 5l-1.6 15.3M5.1 8.4l3.4 11.5M18.9 8.4l-3.4 11.5" /></svg>
     </button>
   );

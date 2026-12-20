@@ -304,20 +304,17 @@ export class LullEngine {
   private parts: Parts = {};
   setParts(p: Parts): void { this.parts = { ...p }; }
   private oct(v: Voice): number { return Math.round(this.parts[v]?.pitch ?? 0); }
-  private busy(v: Voice): number {
-    const l = this.lives[v]?.lift ?? 1;
-    return (this.parts[v]?.busy ?? 1) * (l < 1 ? l : 1 + (l - 1) * 0.6);
-  }
+  private busy(v: Voice): number { return this.parts[v]?.busy ?? 1; }
   private hit(v: Voice): void { this.telemetry.hits[VOICES.indexOf(v)]++; }
 
-  /** How the animals feel and where they swim: louder and busier when curious, quieter and sparser at rest. */
+  /** The animals' small say: a part a few percent louder while its animals swim near, and leaning to their side. */
   private lives: Lives = {};
   setLives(l: Lives): void { this.lives = { ...l }; }
-  private lift(v: Voice): number { return this.lives[v]?.lift ?? 1; }
+  private lift(v: Voice): number { return Math.max(0.94, Math.min(1.06, this.lives[v]?.lift ?? 1)); }
   /** A note's pan pulled toward where its animals swim. */
   private place(v: Voice, pan: number): number {
     const l = this.lives[v];
-    return l ? Math.max(-0.95, Math.min(0.95, pan * 0.55 + l.pan * 0.7)) : pan;
+    return l ? Math.max(-0.95, Math.min(0.95, pan * 0.85 + Math.max(-0.3, Math.min(0.3, l.pan)))) : pan;
   }
 
   setVolume(v: number): void {
@@ -1088,7 +1085,7 @@ export class LullEngine {
       // Deeper water muffles the light and the sound alike; the tide opens it a little as it rises
       if (this.ocean.active) {
         if (updateFilter) {
-          const c = 16000 * Math.pow(0.2, this.oceanDepth) * (0.8 + 0.4 * this.ocean.tide);
+          const c = 16000 * Math.pow(0.35, this.oceanDepth) * (0.8 + 0.4 * this.ocean.tide);
           this.mixLpL.set(c, 0.6);
           this.mixLpR.set(c, 0.6);
         }

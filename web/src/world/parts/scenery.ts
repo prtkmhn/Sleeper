@@ -306,6 +306,11 @@ void main() {
     // cracks and hollows stay dark, upward faces gather a soft dusting of sediment and green
     float cavity = smoothstep(0.35, 0.6, fbm(vWp * 0.8 + 9.0));
     alb *= 0.6 + 0.4 * cavity;
+    // layered strata, bent a little, and patches of encrusting life on the faces
+    float strata = sin(vWp.y * 4.5 + fbm(vWp * 0.35) * 5.0);
+    alb *= 0.9 + 0.1 * strata;
+    float crust = smoothstep(0.62, 0.7, vnoise(vWp * 1.7 + 3.0)) * (1.0 - smoothstep(0.5, 0.9, n.y));
+    alb = mix(alb, mix(vec3(0.75, 0.35, 0.45), vec3(0.95, 0.6, 0.4), vnoise(vWp * 5.0)), crust * 0.5);
     float dust = smoothstep(0.35, 0.85, n.y) * smoothstep(0.35, 0.65, vnoise(vWp * 3.1));
     alb = mix(alb, mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), vnoise(vWp * 0.7)), dust * 0.45);
     // in the dark, tiny living specks glow on the stone
@@ -316,11 +321,18 @@ void main() {
     float rip = sin(dot(vWp.xz, vec2(0.8, 0.6)) * 3.2 + fbm(vWp * 0.4) * 6.0);
     alb *= (0.85 + 0.25 * vnoise(vWp * 6.0)) * (0.88 + 0.12 * rip);
     alb = mix(alb, vec3(0.95, 0.92, 0.85), step(0.992, hash1(floor(vWp * 14.0))) * 0.7);
+    // darker pebbles and the tracks of things that crawled past
+    alb *= 1.0 - 0.35 * step(0.985, hash1(floor(vWp * 6.0) + 7.0));
+    alb *= 1.0 - 0.08 * (1.0 - smoothstep(0.0, 0.04, abs(sin(vWp.x * 0.9 + fbm(vWp * 0.3) * 4.0))));
   }
   else if (vMat == 2) {
     alb *= 0.8 + 0.35 * vnoise(vWp * 14.0);
-    // corals glow softly in the dark, the way they do under blue light
-    emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (1.0 - uLight) * 1.6;
+    // a skin of tiny polyps: a pale ring round each dark mouth
+    vec3 pc = fract(vWp * 11.0) - 0.5;
+    float pr = length(pc);
+    alb *= 0.85 + 0.3 * smoothstep(0.22, 0.3, pr) * (1.0 - smoothstep(0.3, 0.42, pr)) - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
+    // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
+    emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
     emit = uAccent * (0.6 + 1.4 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
@@ -417,6 +429,9 @@ void main() {
     alb *= 0.8 + 0.3 * vnoise(vec3(vAcross * 3.0, vT * 40.0, vHue * 10.0));
     float vein = 1.0 - smoothstep(0.0, 0.12, abs(vAcross));
     alb = mix(alb, alb * 1.4, vein * 0.4);
+    // ruffled bright edges and small pale spots of growth along the blade
+    alb *= 1.0 + 0.3 * smoothstep(0.38, 0.5, abs(vAcross));
+    alb = mix(alb, uKelpB * 1.3, step(0.82, vnoise(vec3(vAcross * 9.0, vT * 90.0, vHue * 20.0))) * 0.35);
     // light shining through the blade from above
     float back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * uLight;
     emit = uKelpB * back * 1.2;
@@ -441,7 +456,7 @@ void main() {
       emit = c1 * smoothstep(0.6, 1.0, vT) * 0.3 * (0.5 + uGlow);
     }
   } else {
-    alb = mix(uAnemA, uAnemB, vT);
+    alb = mix(uAnemA, uAnemB, vT) * (0.82 + 0.18 * step(0.5, fract(vT * 7.0 + vHue)));
     emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.6 + 0.6 * uBeat);
   }
   vec3 col = alb * underwaterLight(vWp, n, 0.7 + 0.3 * vT) + emit;
@@ -523,12 +538,13 @@ export class Scenery {
     const groundY = bandY - 9;
     if (floor) seabed(g, groundY, seed, look.islandStyle);
     for (let i = 0; i < count; i++) {
-      // islands sit around you, a few in view at any time, never on top of you
-      // the first one starts in front of you (the camera begins looking along -z)
-      const ang = -Math.PI / 2 + (i / count) * Math.PI * 2 + (i === 0 ? r.range(-0.25, 0.25) : r.range(-0.3, 0.3));
-      const dist = i === 0 ? r.range(20, 28) : r.range(16, 52);
-      const R = r.range(3, 8) * (i === 0 ? 1.3 : 1);
-      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.3 : bandY + r.range(-9, 7), Math.sin(ang) * dist];
+      // the first is the home reef, under the middle of the stage: the animals swim their loops around it and
+      // it glows with the beat. The rest ring the stage outside the camera's circle, a backdrop that never blocks it.
+      const home = i === 0;
+      const ang = (i / count) * Math.PI * 2 + r.range(-0.3, 0.3);
+      const dist = home ? 0 : r.range(56, 85);
+      const R = home ? 7 : r.range(4, 9);
+      const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.3 : home ? bandY - 17 : bandY + r.range(-12, 8), Math.sin(ang) * dist];
       this.solids.push({ p: at, r: R * 1.4 });
       const tops = island(g, at, R, look.islandStyle, seed + i * 7.3);
       for (const s of tops) {
@@ -571,14 +587,14 @@ export class Scenery {
     const far = Math.round(4 + 4 * detail);
     for (let i = 0; i < far; i++) {
       const ang = (i / far) * Math.PI * 2 + r.range(0, 0.6);
-      const dist = r.range(75, 135), R = r.range(9, 20);
+      const dist = r.range(105, 165), R = r.range(12, 26);
       const at: V3 = [Math.cos(ang) * dist, floor ? groundY + R * 0.2 : bandY + r.range(-28, 22), Math.sin(ang) * dist];
       island(g, at, R, look.islandStyle, seed + 500 + i * 3.1);
     }
     // a kelp cathedral: tall stems rising from far below, all around you
     if (look.kelp >= 0.8 && !floor) {
       for (let i = 0; i < 150 * detail + 40; i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(7, 75);
+        const a = r.range(0, Math.PI * 2), d = r.range(48, 100);
         addPlant([Math.cos(a) * d, bandY - r.range(22, 34), Math.sin(a) * d], [r.range(-0.05, 0.05), 1, r.range(-0.05, 0.05)], r.range(26, 44), r.range(0.3, 0.5), r.next(), 0);
       }
     }

@@ -4,17 +4,18 @@ import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
 import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import {
-  enableLocation, endSession, resetTrims, setAlarm, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
+  enableLocation, endSession, resetTrims, setAlarm, setPart, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
   toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
 import { Headphones, Heart } from './icons';
 import { MODES } from '../core/modes';
 import { Sheet } from './Sheet';
+import { BUSY_MAX, BUSY_MIN, VOICES, type Voice, busyWord } from '../core/voices';
 import { clock, condLabel, tempLabel } from './format';
 
 export const LAYER_LABEL: Record<LayerName, string> = {
-  pad: 'Pads', bass: 'Bass', bells: 'Bells', pulse: 'Pulse', arp: 'Arpeggio', noise: 'Noise',
+  pad: 'Chords', bass: 'Low notes', bells: 'Melody', pulse: 'Beat', arp: 'Ripples', noise: 'Hush noise',
   rain: 'Rain', wind: 'Wind', waves: 'Waves', fire: 'Fire', vinyl: 'Vinyl',
   birds: 'Birds', stream: 'Stream', thunder: 'Thunder', crickets: 'Forest night',
 };
@@ -113,6 +114,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
   const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && (mode.layers[k] > 0 || (k === 'rain' && mode.weatherTexture)));
   const noiseOn = mode.layers.noise > 0;
   const current = st.noise[s.modeId] ?? mode.noiseColor;
+  const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
   return (
     <Sheet title="Mix" onClose={onClose}>
       <label className="slider">
@@ -144,6 +146,28 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
         </label>
       ))}
+      {parts.length > 0 && (
+        <>
+          <h3>How each part plays</h3>
+          {parts.map((v) => {
+            const ps = st.parts[s.modeId]?.[v] ?? {}, pitch = ps.pitch ?? 0, busy = ps.busy ?? 1;
+            return (
+              <div className="part-row" key={v}>
+                <span>{LAYER_LABEL[v]}</span>
+                <div className="chips">
+                  {([[-1, 'Lower'], [0, 'Middle'], [1, 'Higher']] as [number, string][]).map(([p, w]) => (
+                    <button key={p} className={`chip ${pitch === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
+                  ))}
+                </div>
+                <label className="slider">
+                  <span>{busyWord(busy)}</span>
+                  <input type="range" min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} aria-label={`${LAYER_LABEL[v]}: calmer to busier`} onChange={(e) => setPart(v, { busy: +e.target.value })} />
+                </label>
+              </div>
+            );
+          })}
+        </>
+      )}
       {noiseOn && (
         <>
           <h3>Noise color</h3>

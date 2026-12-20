@@ -4,7 +4,7 @@
 
 export type Voice = 'bells' | 'bass' | 'pad' | 'pulse' | 'arp';
 
-export const VOICE_LABEL: Record<Voice, string> = { bells: 'melody', bass: 'bass', pad: 'chords', pulse: 'pulse', arp: 'ripples' };
+export const VOICE_LABEL: Record<Voice, string> = { bells: 'melody', bass: 'low notes', pad: 'chords', pulse: 'beat', arp: 'ripples' };
 
 /** What an animal is like, as far as its part is concerned. */
 export interface VoiceTraits { length: number; swim: string; speed: number }
@@ -46,8 +46,6 @@ export const PITCH_MIN = -1, PITCH_MAX = 1, BUSY_MIN = 0.25, BUSY_MAX = 2;
 export function pitchWord(p: number): string { return p <= -1 ? 'low' : p >= 1 ? 'high' : 'middle'; }
 export function busyWord(b: number): string { return b < 0.45 ? 'very calm' : b < 0.85 ? 'calm' : b <= 1.15 ? 'as written' : b < 1.6 ? 'busy' : 'very busy'; }
 
-/** How the animals playing a part feel right now: lift 0.6 resting .. 1 roaming .. 1.3 curious, and where they swim, -1 left .. 1 right. */
+/** The animals' small say in a part: lift 0.95..1.05 from where they are on their route, and pan -0.3..0.3 toward their side. */
 export interface Life { lift: number; pan: number }
 export type Lives = Partial<Record<Voice, Life>>;
-/** A mood's lift: a curious group comes closer and plays out, a resting one goes quiet and sparse. */
-export const MOOD_LIFT: Record<string, number> = { curious: 1.3, roam: 1, rest: 0.6 };

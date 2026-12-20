@@ -69,8 +69,8 @@ const DEFAULTS: Settings = {
   gardenHints: false,
   tilt: true,
   texture: 0.5,
-  ocean: 0.7,
-  ambience: 0.4,
+  ocean: 0.5,
+  ambience: 0.25,
   taste: null,
   lastSleep: null,
 };

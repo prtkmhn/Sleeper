@@ -5,7 +5,7 @@ import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
-import { type Lives, MOOD_LIFT, type Voice, roleOf, voiceIn } from '../../core/voices';
+import { type Lives, type Voice, roleOf, voiceIn } from '../../core/voices';
 import { type Mind, newMind, think } from './mind';
 
 // ---------------------------------------------------------------- geometry
@@ -582,8 +582,6 @@ export class Swimmer {
   private target: V3; private retarget = 0; private yawRate = 0; boost = 1;
   /** Set by the group each frame: a nudge away from others, and how fast it feels like swimming. */
   push: V3 = [0, 0, 0]; pace = 1;
-  /** A pass across the view: after reaching the target, swim on to this point. */
-  private then: V3 | null = null;
   constructor(public sp: Species, private rnd: Rand, start: V3, dir: V3, public size = 1) {
     this.pos = start; this.dir = norm(dir); this.speed = sp.speed; this.target = start;
   }
@@ -595,28 +593,28 @@ export class Swimmer {
     this.target = [cam[0] + Math.cos(yaw) * d, yBand + r.range(-6, 6), cam[2] + Math.sin(yaw) * d];
     this.retarget = r.range(10, 22);
   }
-  steer(to: V3, hurry = 1.4): void { this.target = to; this.retarget = 8; this.boost = hurry; this.then = null; }
-  /** Swim through a then b: a slow pass in front of the camera. */
-  pass(a: V3, b: V3): void { this.target = a; this.then = b; this.retarget = 14; this.boost = 1.25; }
-  get passing(): boolean { return this.then !== null || this.boost > 1.1; }
+  steer(to: V3, hurry = 1.4): void { this.target = to; this.retarget = 8; this.boost = hurry; }
+  /** Swim toward a point on its route at this speed: called every frame while it keeps to the route. */
+  aim(to: V3, speed: number): void { this.target = to; this.retarget = 1e9; this.boost = 1; this.speed = speed; this.agile = 1.8; }
+  /** How sharply it may turn: routes ask a little more than free swimming. */
+  agile = 1;
   step(dt: number, cam: V3, fwd: V3, yBand: number, near: number, far: number): void {
     this.retarget -= dt;
     const toT = sub(this.target, this.pos);
     if (this.retarget <= 0 || len(toT) < this.sp.length * 1.5) {
-      if (this.then) { this.target = this.then; this.then = null; this.retarget = 12; this.boost = 0.9; }
-      else { this.choose(cam, fwd, yBand, near, far); this.boost = 1; }
+      this.choose(cam, fwd, yBand, near, far); this.boost = 1;
     }
     let want = norm(sub(this.target, this.pos));
     if (this.push[0] || this.push[1] || this.push[2]) want = norm(add(want, this.push));
     // keep clear of the camera
     const away = sub(this.pos, cam);
     const dc = len(away);
-    const clearance = this.then ? this.sp.length * this.size * 0.25 + 1.2 : this.sp.length * this.size * 0.6 + 2.5;
+    const clearance = this.sp.length * this.size * 0.6 + 2.5;
     if (dc < clearance * 2) want = norm(add(want, scale(norm(away), (clearance * 2 - dc) / clearance * 1.5)));
     // limit climbing and diving
     want[1] = clamp(want[1], -0.45, 0.45);
     want = norm(want);
-    const turnRate = (this.speed / (this.sp.length * this.size * 1.6)) * 1.2;
+    const turnRate = (this.speed / (this.sp.length * this.size * 1.6)) * 1.2 * this.agile;
     const c = cross(this.dir, want);
     const angle = Math.acos(clamp(dot(this.dir, want), -1, 1));
     const stepA = Math.min(angle, turnRate * dt);
@@ -631,7 +629,7 @@ export class Swimmer {
     this.yawRate += (yaw - this.yawRate) * Math.min(1, dt * 2);
     this.bend = clamp(-this.yawRate * 0.35, -0.35, 0.35);
     this.roll = clamp(this.yawRate * 0.5, -0.5, 0.5);
-    const v = this.speed * (0.85 + 0.15 * Math.sin(performance.now() / 4000 + this.pos[0])) * this.boost * this.pace;
+    const v = this.speed * (this.agile > 1 ? 1 : 0.85 + 0.15 * Math.sin(performance.now() / 4000 + this.pos[0])) * this.boost * this.pace;
     this.pos = add(this.pos, scale(this.dir, v * dt));
   }
   model(): Float32Array {
@@ -646,13 +644,39 @@ export class Swimmer {
   }
 }
 
-interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; look: number }
+/**
+ * A group's route: a loop round the middle of the stage that it swims again and again.
+ * Each lap takes a whole number of 4 second bars, so the sea repeats like a song does.
+ */
+export interface Route { c: V3; rx: number; rz: number; bob: number; lap: number; dir: number; phase: number; eight: boolean; len: number }
+
+/** Where on its route a group should be at time t. */
+export function routeAt(r: Route, t: number): V3 {
+  const a = r.phase + r.dir * (Math.PI * 2 * t) / r.lap;
+  const y = r.c[1] + Math.sin(a * 2) * r.bob;
+  return r.eight
+    ? [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * Math.cos(a) * r.rz * 2]
+    : [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * r.rz];
+}
+
+const BAR = 4;
+/** Makes a route and times its lap to the animal's own cruising speed, rounded to whole bars. */
+export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: number, dir: number, phase: number, eight: boolean): Route {
+  const r: Route = { c, rx, rz, bob, lap: 1, dir, phase, eight, len: 0 };
+  let len = 0, prev = routeAt(r, 0);
+  for (let k = 1; k <= 96; k++) { const p = routeAt(r, k / 96); len += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]); prev = p; }
+  r.len = len;
+  r.lap = Math.max(4, Math.round(len / Math.max(0.2, speed) / BAR)) * BAR;
+  return r;
+}
+
+interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; look: number; route: Route; led: number }
 
 /** One group in the water and the part of the music it plays. */
 export interface Group { id: string; voice: Voice; school: boolean }
 
 interface School {
-  sp: Species; mesh: Mesh; leader: Swimmer; n: number; ball: boolean; mind: Mind; look: number;
+  sp: Species; mesh: Mesh; leader: Swimmer; n: number; ball: boolean; mind: Mind; look: number; route: Route; led: number;
   pos: Float32Array; vel: Float32Array; off: Float32Array; phase: Float32Array; inst: Mesh;
   bufPos: Float32Array; bufDir: Float32Array; bufCol: Float32Array;
 }
@@ -683,19 +707,28 @@ export class Creatures {
   get animals(): string[] { return this.pods.map((p) => p.sp.id); }
 
   /** Fills the water with today's animals and the realm's school fish. */
-  populate(species: string[], schoolKind: string, schoolCount: number, cam: V3, fwd: V3, seed: number, detail: number): void {
+  populate(species: string[], schoolKind: string, schoolCount: number, cam: V3, _fwd: V3, seed: number, detail: number): void {
     this.clear();
     this.rnd = new Rand(seed);
     const r = this.rnd;
+    this.born = -1;
+    // routes: small animals swim the inner loops, big ones the wide outer loops, each at its own height;
+    // neighbours turn opposite ways and every third loop is a figure of eight, so the paths weave
+    const heights = [0, 3.5, -3.5, 6, -6, 1.5];
+    const order = species.map((id, si) => ({ id, si, L: SPECIES[id]?.length ?? 1 })).sort((a, b) => a.L - b.L);
+    const radius: Record<number, number> = {};
+    let ring = 6;
+    order.forEach((o, k) => { ring = Math.min(28, Math.max(ring + 4 + o.L * 0.25, o.L * 1.15 + 5)); radius[o.si] = ring; void k; });
     species.forEach((id, si) => {
       const sp = SPECIES[id];
       if (!sp) return;
       const m = buildCreature(this.gl, sp, detail);
-      const yaw = Math.atan2(fwd[2], fwd[0]) + r.range(-0.8, 0.8);
-      const dist = sp.length * 1.4 + r.range(10, 22);
-      const start: V3 = [cam[0] + Math.cos(yaw) * dist, cam[1] + r.range(-4, 4), cam[2] + Math.sin(yaw) * dist];
-      const leader = new Swimmer(sp, r, start, [-Math.sin(yaw), 0, Math.cos(yaw)], r.range(0.9, 1.1));
-      leader.choose(cam, fwd, cam[1], sp.length + 8, sp.length * 2 + 30);
+      const rad = radius[si];
+      const route = makeRoute([cam[0], cam[1] + heights[si % heights.length] - (sp.length > 10 ? 4 : 0), cam[2]], rad, rad * (si % 3 === 2 ? 0.45 : 0.72),
+        0.6 + sp.length * 0.05, sp.speed, si % 2 ? -1 : 1, (si * 2.4) % (Math.PI * 2), si % 3 === 2);
+      const start = routeAt(route, 0), ahead = routeAt(route, 0.5);
+      const leader = new Swimmer(sp, r, start, sub(ahead, start), r.range(0.9, 1.1));
+      leader.aim(ahead, route.len / route.lap);
       const n = Math.round(r.range(sp.group[0], sp.group[1]));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
@@ -703,19 +736,19 @@ export class Creatures {
         const sw = new Swimmer(sp, r, add(start, off), leader.dir, r.range(0.75, 1.05));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
-      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), look: 0 });
+      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), look: 0, route, led: 0 });
     });
     const ssp = SCHOOLS[schoolKind];
     if (ssp && schoolCount > 0) {
       const groups = schoolCount > 240 ? 4 : schoolCount > 120 ? 3 : schoolCount > 50 ? 2 : 1;
       for (let gi = 0; gi < groups; gi++) {
         const n = Math.floor(schoolCount / groups);
-        const yaw = Math.atan2(fwd[2], fwd[0]) + r.range(-1.2, 1.2);
-        const d = r.range(7, 17);
-        const start: V3 = [cam[0] + Math.cos(yaw) * d, cam[1] + r.range(-3, 3), cam[2] + Math.sin(yaw) * d];
-        const leader = new Swimmer({ ...ssp, length: 3 }, r, start, [Math.sin(yaw), 0, -Math.cos(yaw)]);
-        leader.speed = ssp.speed;
-        leader.choose(cam, fwd, cam[1], 8, 24);
+        // schools weave figure-eights through the middle, one above the other
+        const rad = 9 + gi * 4;
+        const route = makeRoute([cam[0], cam[1] - 2 + gi * 2.8, cam[2]], rad, rad * 0.8, 0.8, ssp.speed * 2.2, gi % 2 ? 1 : -1, gi * 1.7, gi % 2 === 0);
+        const start = routeAt(route, 0), ahead = routeAt(route, 0.5);
+        const leader = new Swimmer({ ...ssp, length: 3 }, r, start, sub(ahead, start));
+        leader.aim(ahead, route.len / route.lap);
         const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), off = new Float32Array(n * 3), phase = new Float32Array(n);
         const ball = r.next() < 0.45;
         for (let i = 0; i < n; i++) {
@@ -735,7 +768,7 @@ export class Creatures {
           bufPos[i * 4 + 3] = r.range(1.35, 2.05);
         }
         const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
-        this.schools.push({ sp: ssp, mesh: fm, leader, n, ball, mind: newMind(() => r.next()), look: 0, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
+        this.schools.push({ sp: ssp, mesh: fm, leader, n, ball, mind: newMind(() => r.next()), look: 0, route, led: 0, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
       }
     }
   }
@@ -791,14 +824,22 @@ export class Creatures {
     return !g ? 'roam' : this.selected === i ? 'curious' : g.mind.mood;
   }
 
-  /** How each part's animals feel and where they swim on screen, averaged over the groups that play it. */
+  /**
+   * The animals' small say in the music: a part swells a few percent as its animals swim the near side
+   * of their loop and fades a few percent on the far side, and leans a little toward the side they are on.
+   * It follows the route, so it comes back every lap like a slow breath, never at random.
+   */
   lives(viewProj: Float32Array | null): Lives {
     const sum: Partial<Record<Voice, { lift: number; pan: number; n: number }>> = {};
+    const all = [...this.pods, ...this.schools];
     this.groups.forEach((g, i) => {
       const s = viewProj ? this.screenOf(viewProj, i) : null;
+      const r = all[i].route, p = all[i].leader.pos;
+      const dc = len(sub(p, this.lastCam)), dm = len(sub(r.c, this.lastCam));
+      const near = clamp((dm - dc) / Math.max(4, r.rx), -1, 1);
       const a = (sum[g.voice] ??= { lift: 0, pan: 0, n: 0 });
-      a.lift += MOOD_LIFT[this.moodOf(i)] ?? 1;
-      a.pan += s ? Math.max(-1, Math.min(1, s.x)) : 0;
+      a.lift += 1 + 0.05 * near;
+      a.pan += s ? clamp(s.x, -1, 1) * 0.3 : 0;
       a.n++;
     });
     const out: Lives = {};
@@ -840,69 +881,43 @@ export class Creatures {
   note(voice: Voice): void { this.groups.forEach((g, i) => { if (g.voice === voice) this.flash[i] = 1; }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
-  /** Leads group i toward a point: it follows your finger. */
-  lead(i: number, p: V3): void { this.leaderOf(i)?.steer(p, 1.7); }
-
-  /** Sends the nearest animal toward a point you touched. */
-  call(p: V3): void {
-    let best: Swimmer | null = null, bd = 1e9;
-    for (const pod of this.pods) { const d = len(sub(pod.leader.pos, p)); if (d < bd) { bd = d; best = pod.leader; } }
-    if (best) best.steer(add(p, [this.rnd.range(-3, 3), this.rnd.range(-1, 1), this.rnd.range(-3, 3)]), 1.5);
+  /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
+  lead(i: number, p: V3): void {
+    const g = i < this.pods.length ? this.pods[i] : this.schools[i - this.pods.length];
+    if (!g) return;
+    g.leader.steer(p, 1.7); g.leader.agile = 1; g.led = 3;
   }
 
-  private passIndex = 0;
-  /** Index of the pod on its pass, for the camera to follow. */
-  passing = -1;
+  /** The time routes are counted from, so every route starts where it was made. */
+  private born = -1;
+  private clock = 0;
+  private lastCam: V3 = [0, 0, 0];
 
-  /** Brings the next animal on a slow pass close in front of the camera, so you see it up close. */
-  flyby(f: Frame): void {
-    if (!this.pods.length) return;
-    const i = this.passIndex++ % this.pods.length;
-    const pod = this.pods[i];
-    const L = pod.sp.length;
-    const d = Math.max(3, L * 0.7 + 1.6);
-    const flat = norm([f.fwd[0], 0, f.fwd[2]]);
-    const side = norm(cross(flat, [0, 1, 0]));
-    const w = d * 0.85 + L * 0.6;
-    const dir = this.rnd.next() < 0.5 ? 1 : -1;
-    const y = Math.min(-1.6, f.cam[1] + f.fwd[1] * d + this.rnd.range(-0.6, 0.6));
-    const mid = add(f.cam, scale(flat, d));
-    const a: V3 = [mid[0] - side[0] * w * dir, y, mid[2] - side[2] * w * dir];
-    const b: V3 = [mid[0] + side[0] * w * dir, y, mid[2] + side[2] * w * dir];
-    // start just outside the edge of the view, so the pass begins at once and nobody sees the jump
-    // slow drifters (the first cells, jellies) would take minutes to cross, so they appear already in view
-    const slow = pod.sp.speed < 0.6;
-    const start = slow ? add(mid, add(scale(side, -dir * w * 0.25), [0, this.rnd.range(-0.5, 0.5), 0])) : add(a, scale(side, -dir * 3));
-    const shift = sub(start, pod.leader.pos);
-    if (len(shift) > (slow ? 2 : 6)) {
-      pod.leader.pos = start;
-      pod.leader.dir = norm(sub(b, a));
-      for (const m of pod.members) { m.sw.pos = add(m.sw.pos, shift); m.sw.dir = pod.leader.dir; }
-    }
-    pod.leader.pass(a, b);
-    this.passing = i;
+  /** How far the widest route reaches from the middle of the stage. */
+  stageRadius(): number { return Math.max(14, ...this.pods.map((p) => p.route.rx), ...this.schools.map((s) => s.route.rx)); }
+  /** The loops the groups swim, for drawing their paths. */
+  routes(): Route[] { return [...this.pods.map((p) => p.route), ...this.schools.map((s) => s.route)]; }
+  /** How far into its route each group is right now, seconds since the routes began. */
+  get routeTime(): number { return this.born < 0 ? 0 : this.clock - this.born; }
+
+  /** Keeps a group on its route: aims a little ahead and catches up or eases off to stay in time. */
+  private follow(g: { leader: Swimmer; route: Route; led: number; sp: Species }, dt: number): void {
+    if (g.led > 0) { g.led -= dt; return; }
+    const r = g.route, t = this.routeTime, ahead = 1.6;
+    const want = routeAt(r, t + ahead), v = r.len / r.lap;
+    const gap = len(sub(want, g.leader.pos)) - v * ahead;
+    g.leader.aim(want, v * clamp(1 + gap / (4 + g.sp.length), 0.55, 2.2));
   }
 
   update(dt: number, f: Frame, disturb: Disturbance[]): void {
     const cam = f.cam, fwd = f.fwd;
-    // animals keep to the height the camera looks at, so looking up toward the surface still shows them
-    const band = Math.min(-1.5, cam[1] + fwd[1] * 12);
-    if (this.passing >= 0 && !this.pods[this.passing]?.leader.passing) this.passing = -1;
-    const groups: { leader: Swimmer; sp: Species; mind: Mind; look: number }[] = [...this.pods, ...this.schools];
+    if (this.born < 0) this.born = f.time;
+    this.clock = f.time; this.lastCam = cam;
+    const band = cam[1];
+    const groups = [...this.pods, ...this.schools];
     const fade = Math.exp(-dt * 3.5);
     for (let i = 0; i < groups.length; i++) this.flash[i] = (this.flash[i] ?? 0) * fade;
-    groups.forEach((g, i) => this.live(g, i, dt, f, disturb));
-    // pods keep their distance from each other
-    for (let a = 0; a < this.pods.length; a++) {
-      for (let b = a + 1; b < this.pods.length; b++) {
-        const A = this.pods[a].leader, B = this.pods[b].leader;
-        const d = sub(A.pos, B.pos), dd = len(d), room = (A.sp.length + B.sp.length) * 0.8 + 3;
-        if (dd < room && dd > 1e-3) {
-          const k = (1 - dd / room) * 1.5;
-          A.push = add(A.push, scale(d, k / dd)); B.push = add(B.push, scale(d, -k / dd));
-        }
-      }
-    }
+    groups.forEach((g, i) => this.live(g, i, dt));
     for (const pod of this.pods) {
       const sp = pod.sp;
       pod.leader.step(dt, cam, fwd, band, sp.length + 6, sp.length * 2 + 34);
@@ -923,58 +938,16 @@ export class Creatures {
     for (const s of this.schools) this.stepSchool(s, dt, f, disturb);
   }
 
-  /** One group's mood for this frame: how lively its part is, the beat, whether it is tired or wants a look at you. */
-  private live(g: { leader: Swimmer; sp: Species; mind: Mind; look: number }, i: number, dt: number, f: Frame, disturb: Disturbance[]): void {
-    const L = g.leader, lv = this.levelOf(i);
+  /**
+   * One group's frame: it keeps to its route, swells a little on the beat and on its own notes.
+   * Its mood is only a colour now; it never takes the group off its route or changes the music.
+   */
+  private live(g: Pod | School, i: number, dt: number): void {
+    const L = g.leader;
     L.push = [0, 0, 0];
-    const held = this.selected === i || (i < this.pods.length && this.passing === i);
-    const changed = held ? false : think(g.mind, dt, () => this.rnd.next(), L.boost);
-    const mood = held ? 'roam' : g.mind.mood;
-    // a muted part swims slowly; a loud one is livelier and surges a little on the beat
-    // a hushed part all but stops; each of its notes gives the group a little surge
-    const lively = lv < 0.05 ? 0.25 : 0.8 + 0.2 * Math.min(2, lv);
-    L.pace = lively * (mood === 'rest' ? 0.4 : 1) * (1 + 0.12 * f.beat * Math.min(2, lv)) * (1 + 0.3 * this.flashOf(i));
-    if (mood === 'curious') {
-      g.look -= dt;
-      if (changed || g.look <= 0) { L.steer(this.lookPoint(f, g.sp.length), 0.9); g.look = 5; }
-    } else if (mood === 'rest' && changed) {
-      // sink a little and drift on ahead
-      L.steer(add(L.pos, add(scale(L.dir, g.sp.length * 2 + 6), [0, -2, 0])), 0.6);
-    } else if (mood === 'roam' && !held && i < this.pods.length) {
-      // now and then a roaming pod falls in behind another group for a while, so the sea has company in it
-      g.look -= dt;
-      if (g.look <= 0) {
-        g.look = 9 + this.rnd.range(0, 9);
-        const n = this.pods.length + this.schools.length;
-        const j = Math.floor(this.rnd.range(0, n));
-        const other = j !== i ? this.leaderOf(j) : null;
-        if (other && this.rnd.next() < 0.45) {
-          const gap = g.sp.length + other.sp.length + 4;
-          L.steer(add(other.pos, add(scale(other.dir, -gap), [this.rnd.range(-2, 2), this.rnd.range(-1, 1), this.rnd.range(-2, 2)])), 1.1);
-        }
-      }
-    }
-    if (held) return;
-    // a touch in the water: small animals dart away from it, big ones turn to see what it was
-    for (const d of disturb) {
-      const age = f.time - d.t;
-      if (age < 0 || age > 0.25) continue;
-      const to = sub(d.p, L.pos), dd = len(to);
-      const reach = (10 + g.sp.length * 2) * d.s;
-      if (dd > reach || dd < 1e-3) continue;
-      if (g.sp.length < 2.5) L.steer(add(L.pos, scale(to, -(g.sp.length * 3 + 8) / dd)), 2.2);
-      else L.steer(add(d.p, scale(to, -(g.sp.length + 3) / dd)), 1.0);
-      g.look = 6;
-    }
-  }
-
-  /** A spot just in front of you, a little to one side, for a curious animal to come and look. */
-  private lookPoint(f: Frame, size: number): V3 {
-    const flat = norm([f.fwd[0], 0, f.fwd[2]]);
-    const side = norm(cross(flat, [0, 1, 0]));
-    const d = size * 0.9 + 5;
-    const p = add(add(f.cam, scale(flat, d)), scale(side, this.rnd.range(-0.5, 0.5) * d));
-    return [p[0], Math.min(-1.6, f.cam[1] + this.rnd.range(-1, 1)), p[2]];
+    think(g.mind, dt, () => this.rnd.next(), L.boost);
+    this.follow(g, dt);
+    L.pace = 1 + 0.15 * this.flashOf(i);
   }
 
   private stepSchool(s: School, dt: number, f: Frame, disturb: Disturbance[]): void {
@@ -1080,7 +1053,7 @@ export class Creatures {
   }
 
   /** Where the main animal is, for the camera to glance at. */
-  heroPos(): V3 | null { return this.pods[this.passing >= 0 ? this.passing : 0]?.leader.pos ?? null; }
+  heroPos(): V3 | null { return this.pods[0]?.leader.pos ?? null; }
 
   clear(): void {
     const gl = this.gl;

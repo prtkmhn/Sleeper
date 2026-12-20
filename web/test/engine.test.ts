@@ -155,10 +155,10 @@ describe('parts led by the animals', () => {
     expect(l.nan + r.nan).toBe(0);
     expect(Math.max(l.peak, r.peak)).toBeLessThanOrEqual(1);
   });
-  it('resting animals play sparser, curious ones fuller, and their place moves the sound', () => {
+  it('animals never change how busy a part plays, only nudge it, and their place moves the sound', () => {
     const base = render('move', 20).e.telemetry.hits;
     const rest = render('move', 20, (e) => e.setLives({ arp: { lift: 0.6, pan: 0 } })).e.telemetry.hits;
-    expect(rest[ARP]).toBeLessThan(base[ARP]);
+    expect(rest[ARP]).toBe(base[ARP]);
     const left = render('move', 12, (e) => e.setLives({ arp: { lift: 1.3, pan: -1 }, pad: { lift: 1.3, pan: -1 }, bells: { lift: 1.3, pan: -1 } }));
     const l = stats(left.L, SR * 3), r = stats(left.R, SR * 3);
     expect(l.nan + r.nan).toBe(0);

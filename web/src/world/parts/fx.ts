@@ -316,7 +316,7 @@ export class Fx {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
-    this.jellyN = Math.round(look.jellies * (4 + 7 * detail));
+    this.jellyN = Math.round(look.jellies * (2 + 4 * detail));
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
@@ -382,7 +382,7 @@ export class Fx {
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
-      const n = Math.floor(N * 0.4 * Math.min(1.5, share));
+      const n = Math.floor(N * 0.22 * Math.min(1.5, share));
       if (n <= 0) continue;
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;

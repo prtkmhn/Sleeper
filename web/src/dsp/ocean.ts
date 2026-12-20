@@ -240,10 +240,10 @@ export class Ocean {
     // a far sonar ping, in the deep only
     if (--this.nextPing <= 0) {
       if (d > 0.45) this.blip().start([1320, 1480, 1760][r.int(3)], 0, 2.4, 0.035 * d, r.range(-0.4, 0.4));
-      this.nextPing = Math.round(sr * r.range(18, 40));
+      this.nextPing = Math.round(sr * r.range(30, 60));
     }
     // bubbles: many near the surface, few in the deep
-    if (r.next() < ((2.2 - 1.9 * d) * swell) / sr) {
+    if (r.next() < ((1.1 - 0.95 * d) * swell) / sr) {
       const n = r.chance(0.3) ? 3 : 1;
       for (let i = 0; i < n; i++) this.blip().start(r.range(500, 1800) * (1 - 0.4 * d), r.range(2, 5), r.range(0.03, 0.07), r.range(0.02, 0.05), r.range(-0.7, 0.7));
     }
@@ -262,7 +262,7 @@ export class Ocean {
     // the body of the water: a low rumble in the deep, a soft swish of current near the top
     this.rumbleLp.tick(this.rumble.tick());
     this.swishBp.tick(this.swish.tick());
-    const bed = (this.rumbleLp.lp * (0.1 + 0.35 * d) + this.swishBp.bp * 0.02 * (1 - d)) * swell * this.bedGain;
+    const bed = (this.rumbleLp.lp * (0.05 + 0.18 * d) + this.swishBp.bp * 0.02 * (1 - d)) * swell * this.bedGain;
     out[0] += (L + bed) * a;
     out[1] += (R + bed) * a;
   }
