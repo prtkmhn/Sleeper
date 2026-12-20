@@ -7,7 +7,7 @@
    "base": "rain",
    "key": "A#",
    "scale": "dorian",
-   "tempo": 50,
+   "tempo": 52,
    "chordSeconds": 18,
    "brightness": 0.09999999999999999,
    "density": 0.18,
@@ -25,7 +25,7 @@
     "#7C8DB8"
    ]
   },
-  "id": "ai-1ikax6w",
+  "id": "ai-ju3sni",
   "realm": "kelp",
   "base": "rain",
   "rootMidi": 46,
@@ -46,9 +46,9 @@
    1
   ],
   "tempo": {
-   "base": 50,
-   "min": 43,
-   "max": 57,
+   "base": 52,
+   "min": 44,
+   "max": 60,
    "heartRateGain": 0.2
   },
   "chordSeconds": 18,
@@ -70,7 +70,7 @@
    "bells": 0.1,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.02,
+   "noise": 0,
    "rain": 0.4,
    "wind": 0.08,
    "waves": 0,
@@ -106,7 +106,7 @@
    "base": "relax",
    "key": "E",
    "scale": "lydian",
-   "tempo": 60,
+   "tempo": 64,
    "chordSeconds": 28,
    "brightness": 0.44,
    "density": 0.22,
@@ -122,7 +122,7 @@
     "#B9A8FF"
    ]
   },
-  "id": "ai-1iu1dgd",
+  "id": "ai-x6gle9",
   "realm": "abyss",
   "base": "relax",
   "rootMidi": 52,
@@ -143,9 +143,9 @@
    1
   ],
   "tempo": {
-   "base": 60,
-   "min": 51,
-   "max": 69,
+   "base": 64,
+   "min": 54,
+   "max": 74,
    "heartRateGain": 0.35
   },
   "chordSeconds": 28,
@@ -167,7 +167,7 @@
    "bells": 0.26,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.03,
+   "noise": 0,
    "rain": 0,
    "wind": 0.04,
    "waves": 0.1,
@@ -207,9 +207,9 @@
    "chordSeconds": 18,
    "brightness": 0.28,
    "density": 0.16,
-   "melody": "piano",
+   "melody": "harp",
    "sparkle": "glock",
-   "arp": "harp",
+   "arp": "pizz",
    "pad": "strings",
    "layers": {
     "fire": 0.35,
@@ -222,7 +222,7 @@
     "#D9F3FF"
    ]
   },
-  "id": "ai-v7gpus",
+  "id": "ai-zhxzbq",
   "realm": "drift",
   "base": "fireside",
   "rootMidi": 53,
@@ -265,7 +265,7 @@
    "bells": 0.1,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.02,
+   "noise": 0,
    "rain": 0,
    "wind": 0.25,
    "waves": 0,
@@ -279,9 +279,9 @@
   "orchestra": {
    "pad": "strings",
    "padBlend": 0.45,
-   "melody": "piano",
+   "melody": "harp",
    "sparkle": "glock",
-   "arp": "harp",
+   "arp": "pizz",
    "loops": 3,
    "loopSeconds": 12,
    "melodyOctave": 0
@@ -301,7 +301,7 @@
    "base": "relax",
    "key": "D#",
    "scale": "dorian",
-   "tempo": 68,
+   "tempo": 72,
    "chordSeconds": 16,
    "brightness": 0.59,
    "density": 0.32,
@@ -320,7 +320,7 @@
     "#FFE7A3"
    ]
   },
-  "id": "ai-1h8smf0",
+  "id": "ai-1v5yekv",
   "realm": "coral",
   "base": "relax",
   "rootMidi": 51,
@@ -341,9 +341,9 @@
    1
   ],
   "tempo": {
-   "base": 68,
-   "min": 58,
-   "max": 78,
+   "base": 72,
+   "min": 61,
+   "max": 83,
    "heartRateGain": 0.35
   },
   "chordSeconds": 16,
@@ -365,7 +365,7 @@
    "bells": 0.26,
    "pulse": 0.18,
    "arp": 0,
-   "noise": 0.03,
+   "noise": 0,
    "rain": 0,
    "wind": 0.04,
    "waves": 0.1,
@@ -401,7 +401,7 @@
    "base": "relax",
    "key": "B",
    "scale": "phrygian",
-   "tempo": 60,
+   "tempo": 64,
    "chordSeconds": 16,
    "brightness": 0.44,
    "density": 0.32,
@@ -417,7 +417,7 @@
     "#F2A7D8"
    ]
   },
-  "id": "ai-187xrr9",
+  "id": "ai-ooibbt",
   "realm": "ember",
   "base": "relax",
   "rootMidi": 47,
@@ -438,9 +438,9 @@
    1
   ],
   "tempo": {
-   "base": 60,
-   "min": 51,
-   "max": 69,
+   "base": 64,
+   "min": 54,
+   "max": 74,
    "heartRateGain": 0.35
   },
   "chordSeconds": 16,
@@ -462,7 +462,7 @@
    "bells": 0.26,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.03,
+   "noise": 0,
    "rain": 0,
    "wind": 0.04,
    "waves": 0.1,
@@ -498,7 +498,7 @@
    "base": "move",
    "key": "C#",
    "scale": "major",
-   "tempo": 154,
+   "tempo": 166,
    "chordSeconds": 8,
    "brightness": 0.79,
    "density": 0.62,
@@ -565,7 +565,7 @@
    "bells": 0.16,
    "pulse": 0.3,
    "arp": 0.25,
-   "noise": 0.02,
+   "noise": 0,
    "rain": 0,
    "wind": 0,
    "waves": 0,
@@ -601,14 +601,14 @@
    "base": "nature",
    "key": "A#",
    "scale": "whole tone",
-   "tempo": 60,
+   "tempo": 66,
    "chordSeconds": 20,
    "brightness": 0.44,
    "density": 0.32,
    "melody": "glock",
    "sparkle": "harp",
    "arp": "harp",
-   "pad": "strings",
+   "pad": "synth",
    "layers": {
     "birds": 0.35,
     "stream": 0.2
@@ -620,7 +620,7 @@
     "#9CCB86"
    ]
   },
-  "id": "ai-9irkt4",
+  "id": "ai-1y5kn3y",
   "realm": "kelp",
   "base": "nature",
   "rootMidi": 46,
@@ -640,9 +640,9 @@
    3
   ],
   "tempo": {
-   "base": 60,
-   "min": 51,
-   "max": 69,
+   "base": 66,
+   "min": 56,
+   "max": 76,
    "heartRateGain": 0.35
   },
   "chordSeconds": 20,
@@ -676,8 +676,8 @@
    "crickets": 0
   },
   "orchestra": {
-   "pad": "strings",
-   "padBlend": 0.6,
+   "pad": "synth",
+   "padBlend": 1,
    "melody": "glock",
    "sparkle": "harp",
    "arp": "harp",
@@ -761,11 +761,11 @@
   },
   "layers": {
    "pad": 0.62,
-   "bass": 0.3,
-   "bells": 0.12,
+   "bass": 0.36,
+   "bells": 0.1,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.1,
+   "noise": 0.04,
    "rain": 0.4,
    "wind": 0.2,
    "waves": 0.4,
@@ -801,13 +801,13 @@
    "base": "focus",
    "key": "B",
    "scale": "major pentatonic",
-   "tempo": 72,
+   "tempo": 80,
    "chordSeconds": 12,
    "brightness": 0.56,
    "density": 0.6,
    "melody": "piano",
    "sparkle": "none",
-   "arp": "harp",
+   "arp": "pizz",
    "pad": "strings",
    "layers": {
     "pulse": 0.15
@@ -819,7 +819,7 @@
     "#8FD3FF"
    ]
   },
-  "id": "ai-zonrit",
+  "id": "ai-pb6a7s",
   "realm": "lagoon",
   "base": "focus",
   "rootMidi": 47,
@@ -838,9 +838,9 @@
    2
   ],
   "tempo": {
-   "base": 72,
-   "min": 61,
-   "max": 83,
+   "base": 80,
+   "min": 68,
+   "max": 92,
    "heartRateGain": 0.5
   },
   "chordSeconds": 12,
@@ -862,7 +862,7 @@
    "bells": 0.34,
    "pulse": 0.15,
    "arp": 0,
-   "noise": 0.035,
+   "noise": 0,
    "rain": 0,
    "wind": 0,
    "waves": 0,
@@ -878,7 +878,7 @@
    "padBlend": 0.35,
    "melody": "piano",
    "sparkle": "none",
-   "arp": "harp",
+   "arp": "pizz",
    "loops": 4,
    "loopSeconds": 7.5,
    "melodyOctave": 0
@@ -898,7 +898,7 @@
    "base": "relax",
    "key": "D#",
    "scale": "lydian",
-   "tempo": 60,
+   "tempo": 64,
    "chordSeconds": 16,
    "brightness": 0.44,
    "density": 0.32,
@@ -914,7 +914,7 @@
     "#F2A7D8"
    ]
   },
-  "id": "ai-1tp448i",
+  "id": "ai-1krr71q",
   "realm": "ember",
   "base": "relax",
   "rootMidi": 51,
@@ -935,9 +935,9 @@
    1
   ],
   "tempo": {
-   "base": 60,
-   "min": 51,
-   "max": 69,
+   "base": 64,
+   "min": 54,
+   "max": 74,
    "heartRateGain": 0.35
   },
   "chordSeconds": 16,
@@ -959,7 +959,7 @@
    "bells": 0.26,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.03,
+   "noise": 0,
    "rain": 0,
    "wind": 0.04,
    "waves": 0.1,
@@ -995,7 +995,7 @@
    "base": "relax",
    "key": "C#",
    "scale": "lydian",
-   "tempo": 60,
+   "tempo": 64,
    "chordSeconds": 16,
    "brightness": 0.44,
    "density": 0.32,
@@ -1011,7 +1011,7 @@
     "#F2A7D8"
    ]
   },
-  "id": "ai-g94tmy",
+  "id": "ai-y0h2va",
   "realm": "kelp",
   "base": "relax",
   "rootMidi": 49,
@@ -1032,9 +1032,9 @@
    1
   ],
   "tempo": {
-   "base": 60,
-   "min": 51,
-   "max": 69,
+   "base": 64,
+   "min": 54,
+   "max": 74,
    "heartRateGain": 0.35
   },
   "chordSeconds": 16,
@@ -1056,7 +1056,7 @@
    "bells": 0.26,
    "pulse": 0,
    "arp": 0,
-   "noise": 0.03,
+   "noise": 0,
    "rain": 0,
    "wind": 0.04,
    "waves": 0.1,

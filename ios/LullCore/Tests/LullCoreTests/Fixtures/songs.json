@@ -56,7 +56,7 @@
      "density": 0.36,
      "melody": "marimba",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.12,
@@ -85,7 +85,7 @@
      "density": 0.54,
      "melody": "piano",
      "sparkle": "glock",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "arp": 0.16000000000000003,
@@ -140,7 +140,7 @@
      "density": 0.5,
      "melody": "harp",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.17600000000000002,
@@ -169,7 +169,7 @@
      "density": 0.5,
      "melody": "marimba",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "waves": 0.16000000000000003,
@@ -227,7 +227,7 @@
      "density": 0.58,
      "melody": "marimba",
      "sparkle": "bells",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "arp": 0.16000000000000003
@@ -254,7 +254,7 @@
      "brightness": 0.56,
      "density": 0.39999999999999997,
      "melody": "glock",
-     "sparkle": "flute",
+     "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
      "layers": {
@@ -309,7 +309,7 @@
      "density": 0.36,
      "melody": "marimba",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.12,
@@ -338,7 +338,7 @@
      "density": 0.54,
      "melody": "piano",
      "sparkle": "glock",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "arp": 0.16000000000000003,
@@ -393,7 +393,7 @@
      "density": 0.5,
      "melody": "harp",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.17600000000000002,
@@ -441,7 +441,7 @@
      "density": 0.58,
      "melody": "flute",
      "sparkle": "flute",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "birds": 0.12
@@ -469,7 +469,7 @@
      "density": 0.58,
      "melody": "piano",
      "sparkle": "glock",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "wind": 0.144
@@ -555,7 +555,7 @@
      "brightness": 0.42000000000000004,
      "density": 0.27,
      "melody": "strings",
-     "sparkle": "flute",
+     "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
      "layers": {
@@ -584,7 +584,7 @@
      "density": 0.39999999999999997,
      "melody": "piano",
      "sparkle": "bells",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "waves": 0.27999999999999997
@@ -671,7 +671,7 @@
      "density": 0.58,
      "melody": "flute",
      "sparkle": "flute",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "birds": 0.12
@@ -699,7 +699,7 @@
      "density": 0.58,
      "melody": "piano",
      "sparkle": "glock",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "wind": 0.144
@@ -785,7 +785,7 @@
      "brightness": 0.42000000000000004,
      "density": 0.27,
      "melody": "strings",
-     "sparkle": "flute",
+     "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
      "layers": {
@@ -814,7 +814,7 @@
      "density": 0.39999999999999997,
      "melody": "piano",
      "sparkle": "bells",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "waves": 0.27999999999999997
@@ -918,7 +918,7 @@
      "melody": "flute",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "stream": 0.12
      },
@@ -974,9 +974,9 @@
      "brightness": 0.41000000000000003,
      "density": 0.39,
      "melody": "flute",
-     "sparkle": "flute",
+     "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "birds": 0.27999999999999997,
       "stream": 0.24
@@ -1005,7 +1005,7 @@
      "melody": "flute",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "vinyl": 0.12,
       "pulse": 0.12
@@ -1120,7 +1120,7 @@
      "melody": "flute",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "stream": 0.12
      },
@@ -1176,9 +1176,9 @@
      "brightness": 0.41000000000000003,
      "density": 0.39,
      "melody": "flute",
-     "sparkle": "flute",
+     "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "birds": 0.27999999999999997,
       "stream": 0.24
@@ -1207,7 +1207,7 @@
      "melody": "flute",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "vinyl": 0.12,
       "pulse": 0.12
@@ -1338,7 +1338,7 @@
      "brightness": 0.42000000000000004,
      "density": 0.27,
      "melody": "bells",
-     "sparkle": "flute",
+     "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
      "layers": {
@@ -1367,7 +1367,7 @@
      "density": 0.41000000000000003,
      "melody": "glock",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.096,
@@ -1424,9 +1424,9 @@
      "brightness": 0.33,
      "density": 0.24,
      "melody": "glock",
-     "sparkle": "flute",
+     "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "stream": 0.27999999999999997,
       "wind": 0.08000000000000002
@@ -1592,7 +1592,7 @@
      "brightness": 0.42000000000000004,
      "density": 0.27,
      "melody": "bells",
-     "sparkle": "flute",
+     "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
      "layers": {
@@ -1621,7 +1621,7 @@
      "density": 0.41000000000000003,
      "melody": "glock",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "pulse": 0.096,
@@ -1698,7 +1698,7 @@
      "density": 0.24,
      "melody": "flute",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "fire": 0.32000000000000006,
@@ -1758,7 +1758,7 @@
      "melody": "strings",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "fire": 0.24,
       "vinyl": 0.12
@@ -1845,7 +1845,7 @@
      "density": 0.24,
      "melody": "pizz",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "fire": 0.27999999999999997,
@@ -1934,7 +1934,7 @@
      "density": 0.12,
      "melody": "strings",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "crickets": 0.24,
@@ -1964,7 +1964,7 @@
      "density": 0.24,
      "melody": "flute",
      "sparkle": "none",
-     "arp": "harp",
+     "arp": "pizz",
      "pad": "strings",
      "layers": {
       "fire": 0.32000000000000006,
@@ -2024,7 +2024,7 @@
      "melody": "strings",
      "sparkle": "none",
      "arp": "harp",
-     "pad": "strings",
+     "pad": "synth",
      "layers": {
       "fire": 0.24,
       "vinyl": 0.12

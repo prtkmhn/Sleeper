@@ -38,8 +38,8 @@
       ],
       "chordSeconds": 12,
       "tempo": {
-        "base": 72,
-        "min": 60,
+        "base": 80,
+        "min": 70,
         "max": 92,
         "heartRateGain": 0.5
       },
@@ -67,7 +67,7 @@
         "bells": 0.34,
         "pulse": 0.2,
         "arp": 0.0,
-        "noise": 0.035,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -91,7 +91,7 @@
         "padBlend": 0.35,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "pizz",
         "loops": 4,
         "loopSeconds": 7.5,
         "melodyOctave": 0
@@ -119,16 +119,16 @@
       ],
       "progression": [
         0,
-        3,
         5,
-        1,
-        4
+        3,
+        4,
+        1
       ],
       "chordSeconds": 16,
       "tempo": {
-        "base": 60,
-        "min": 50,
-        "max": 72,
+        "base": 64,
+        "min": 52,
+        "max": 74,
         "heartRateGain": 0.35
       },
       "brightness": {
@@ -155,7 +155,7 @@
         "bells": 0.26,
         "pulse": 0.0,
         "arp": 0.0,
-        "noise": 0.03,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0.04,
         "waves": 0.1,
@@ -202,19 +202,20 @@
         2,
         5,
         7,
-        9
+        10
       ],
       "progression": [
         0,
-        2,
+        3,
+        1,
         4,
-        1
+        2
       ],
       "chordSeconds": 22,
       "tempo": {
         "base": 52,
         "min": 44,
-        "max": 60,
+        "max": 58,
         "heartRateGain": 0.3
       },
       "brightness": {
@@ -237,11 +238,11 @@
       },
       "layers": {
         "pad": 0.62,
-        "bass": 0.3,
-        "bells": 0.12,
+        "bass": 0.36,
+        "bells": 0.1,
         "pulse": 0.0,
         "arp": 0.0,
-        "noise": 0.1,
+        "noise": 0.04,
         "rain": 0.0,
         "wind": 0,
         "waves": 0.06,
@@ -294,13 +295,14 @@
       ],
       "progression": [
         0,
-        6,
+        5,
         3,
-        4
+        4,
+        1
       ],
       "chordSeconds": 8,
       "tempo": {
-        "base": 116,
+        "base": 128,
         "min": 90,
         "max": 176,
         "heartRateGain": 0.0
@@ -329,7 +331,7 @@
         "bells": 0.16,
         "pulse": 0.36,
         "arp": 0.3,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -381,15 +383,16 @@
       ],
       "progression": [
         0,
+        5,
         3,
-        6,
-        4
+        4,
+        1
       ],
       "chordSeconds": 10,
       "tempo": {
-        "base": 76,
+        "base": 78,
         "min": 68,
-        "max": 86,
+        "max": 88,
         "heartRateGain": 0.2
       },
       "brightness": {
@@ -416,12 +419,12 @@
         "bells": 0.3,
         "pulse": 0.18,
         "arp": 0.0,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
         "fire": 0,
-        "vinyl": 0.1,
+        "vinyl": 0.08,
         "birds": 0,
         "stream": 0,
         "thunder": 0,
@@ -436,8 +439,8 @@
       "weatherTexture": true,
       "dipBoost": 0.08,
       "orchestra": {
-        "pad": "strings",
-        "padBlend": 0.4,
+        "pad": "synth",
+        "padBlend": 1.0,
         "melody": "piano",
         "sparkle": "none",
         "arp": "harp",
@@ -466,15 +469,16 @@
       ],
       "progression": [
         0,
-        2,
         3,
-        1
+        1,
+        4,
+        2
       ],
       "chordSeconds": 20,
       "tempo": {
-        "base": 56,
-        "min": 48,
-        "max": 64,
+        "base": 60,
+        "min": 50,
+        "max": 66,
         "heartRateGain": 0.25
       },
       "brightness": {
@@ -501,7 +505,7 @@
         "bells": 0.18,
         "pulse": 0.0,
         "arp": 0.0,
-        "noise": 0.04,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0.03,
         "waves": 0.12,
@@ -523,11 +527,11 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.35,
-        "melody": "harp",
-        "sparkle": "flute",
+        "melody": "flute",
+        "sparkle": "bells",
         "arp": "harp",
         "loops": 3,
-        "loopSeconds": 12,
+        "loopSeconds": 10,
         "melodyOctave": 0
       },
       "group": "music",
@@ -554,15 +558,16 @@
       ],
       "progression": [
         0,
-        4,
         5,
-        3
+        3,
+        4,
+        1
       ],
       "chordSeconds": 9,
       "tempo": {
-        "base": 92,
-        "min": 80,
-        "max": 108,
+        "base": 100,
+        "min": 88,
+        "max": 116,
         "heartRateGain": 0.3
       },
       "brightness": {
@@ -589,7 +594,7 @@
         "bells": 0.36,
         "pulse": 0.12,
         "arp": 0.2,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -611,9 +616,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.25,
-        "melody": "piano",
+        "melody": "marimba",
         "sparkle": "glock",
-        "arp": "harp",
+        "arp": "pizz",
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
@@ -640,12 +645,13 @@
       "progression": [
         0,
         3,
-        2,
-        4
+        1,
+        4,
+        2
       ],
       "chordSeconds": 18,
       "tempo": {
-        "base": 56,
+        "base": 58,
         "min": 48,
         "max": 66,
         "heartRateGain": 0.2
@@ -674,7 +680,7 @@
         "bells": 0.1,
         "pulse": 0.0,
         "arp": 0.0,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0.55,
         "wind": 0.08,
         "waves": 0,
@@ -725,15 +731,16 @@
       ],
       "progression": [
         0,
-        2,
         3,
-        1
+        1,
+        4,
+        2
       ],
       "chordSeconds": 18,
       "tempo": {
         "base": 54,
         "min": 46,
-        "max": 64,
+        "max": 62,
         "heartRateGain": 0.2
       },
       "brightness": {
@@ -760,7 +767,7 @@
         "bells": 0.1,
         "pulse": 0.0,
         "arp": 0.0,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0.1,
         "waves": 0,
@@ -782,9 +789,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.45,
-        "melody": "piano",
+        "melody": "harp",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "pizz",
         "loops": 3,
         "loopSeconds": 12,
         "melodyOctave": 0
@@ -807,19 +814,21 @@
         2,
         4,
         7,
+        9,
         11
       ],
       "progression": [
         0,
-        3,
+        2,
+        4,
         1,
-        2
+        3
       ],
       "chordSeconds": 20,
       "tempo": {
-        "base": 54,
-        "min": 46,
-        "max": 64,
+        "base": 50,
+        "min": 44,
+        "max": 58,
         "heartRateGain": 0.2
       },
       "brightness": {
@@ -868,7 +877,7 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.4,
-        "melody": "harp",
+        "melody": "strings",
         "sparkle": "none",
         "arp": "harp",
         "loops": 3,
@@ -1010,7 +1019,7 @@
         "bells": 0.06,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.16,
+        "noise": 0.08,
         "rain": 0,
         "wind": 0.03,
         "waves": 0,
@@ -1056,23 +1065,23 @@
         0,
         2,
         4,
-        6,
+        5,
         7,
         9,
         11
       ],
       "progression": [
         0,
-        3,
         5,
-        1,
-        4
+        3,
+        4,
+        1
       ],
       "chordSeconds": 20,
       "tempo": {
-        "base": 60,
-        "min": 50,
-        "max": 72,
+        "base": 66,
+        "min": 54,
+        "max": 76,
         "heartRateGain": 0.35
       },
       "brightness": {
@@ -1106,7 +1115,7 @@
         "fire": 0.0,
         "vinyl": 0,
         "birds": 0.5,
-        "stream": 0.45,
+        "stream": 0.5,
         "thunder": 0.0,
         "crickets": 0.0
       },
@@ -1119,10 +1128,10 @@
       "weatherTexture": false,
       "dipBoost": 0,
       "orchestra": {
-        "pad": "strings",
-        "padBlend": 0.6,
-        "melody": "harp",
-        "sparkle": "flute",
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "flute",
+        "sparkle": "none",
         "arp": "harp",
         "loops": 2,
         "loopSeconds": 16,
@@ -1150,15 +1159,15 @@
       "progression": [
         0,
         3,
-        5,
         1,
-        4
+        4,
+        2
       ],
       "chordSeconds": 24,
       "tempo": {
-        "base": 60,
-        "min": 50,
-        "max": 72,
+        "base": 56,
+        "min": 48,
+        "max": 66,
         "heartRateGain": 0.35
       },
       "brightness": {
@@ -1185,7 +1194,7 @@
         "bells": 0.08,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1240,22 +1249,23 @@
         0,
         2,
         4,
-        5,
+        6,
         7,
         9,
         11
       ],
       "progression": [
         0,
-        4,
         5,
-        3
+        3,
+        4,
+        1
       ],
       "chordSeconds": 10,
       "tempo": {
-        "base": 92,
-        "min": 80,
-        "max": 108,
+        "base": 100,
+        "min": 88,
+        "max": 116,
         "heartRateGain": 0.3
       },
       "brightness": {
@@ -1282,7 +1292,7 @@
         "bells": 0.36,
         "pulse": 0.1,
         "arp": 0.24,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1302,11 +1312,11 @@
       "weatherTexture": false,
       "dipBoost": 0.1,
       "orchestra": {
-        "pad": "strings",
-        "padBlend": 0.25,
-        "melody": "piano",
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "bells",
         "sparkle": "glock",
-        "arp": "harp",
+        "arp": "marimba",
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
@@ -1333,21 +1343,19 @@
         2,
         4,
         6,
-        7,
-        9,
-        11
+        9
       ],
       "progression": [
         0,
         3,
-        5,
         1,
-        4
+        4,
+        2
       ],
       "chordSeconds": 18,
       "tempo": {
-        "base": 60,
-        "min": 50,
+        "base": 62,
+        "min": 52,
         "max": 72,
         "heartRateGain": 0.35
       },
@@ -1375,7 +1383,7 @@
         "bells": 0.3,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.03,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0.06,
@@ -1395,11 +1403,11 @@
       "weatherTexture": true,
       "dipBoost": 0,
       "orchestra": {
-        "pad": "strings",
-        "padBlend": 0.3,
-        "melody": "piano",
-        "sparkle": "harp",
-        "arp": "harp",
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "glock",
+        "sparkle": "bells",
+        "arp": "bells",
         "loops": 4,
         "loopSeconds": 10,
         "melodyOctave": 0
@@ -1425,6 +1433,7 @@
         0,
         2,
         4,
+        5,
         7,
         9
       ],
@@ -1432,11 +1441,12 @@
         0,
         2,
         4,
-        1
+        1,
+        3
       ],
       "chordSeconds": 18,
       "tempo": {
-        "base": 58,
+        "base": 60,
         "min": 50,
         "max": 66,
         "heartRateGain": 0.25
@@ -1465,7 +1475,7 @@
         "bells": 0.22,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.04,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1516,15 +1526,16 @@
       ],
       "progression": [
         0,
-        2,
+        3,
+        1,
         4,
-        1
+        2
       ],
       "chordSeconds": 16,
       "tempo": {
-        "base": 60,
-        "min": 54,
-        "max": 66,
+        "base": 66,
+        "min": 58,
+        "max": 72,
         "heartRateGain": 0
       },
       "brightness": {
@@ -1551,7 +1562,7 @@
         "bells": 0.32,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.14,
+        "noise": 0.08,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1594,10 +1605,10 @@
       "rootMidi": 50,
       "scale": [
         0,
-        2,
-        4,
+        3,
+        5,
         7,
-        9
+        10
       ],
       "progression": [
         0,
@@ -1608,9 +1619,9 @@
       ],
       "chordSeconds": 10,
       "tempo": {
-        "base": 72,
-        "min": 60,
-        "max": 92,
+        "base": 90,
+        "min": 80,
+        "max": 104,
         "heartRateGain": 0.5
       },
       "brightness": {
@@ -1635,9 +1646,9 @@
         "pad": 0.42,
         "bass": 0.32,
         "bells": 0.3,
-        "pulse": 0.26,
-        "arp": 0.12,
-        "noise": 0.03,
+        "pulse": 0.3,
+        "arp": 0.16,
+        "noise": 0.0,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1657,11 +1668,11 @@
       "weatherTexture": false,
       "dipBoost": 0.12,
       "orchestra": {
-        "pad": "strings",
-        "padBlend": 0.35,
-        "melody": "piano",
+        "pad": "synth",
+        "padBlend": 1.0,
+        "melody": "marimba",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "pizz",
         "loops": 4,
         "loopSeconds": 7.5,
         "melodyOctave": 0
@@ -1808,7 +1819,7 @@
         "bells": 0,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.08,
+        "noise": 0.04,
         "rain": 0,
         "wind": 0,
         "waves": 0,
@@ -1870,15 +1881,16 @@
       ],
       "progression": [
         0,
-        4,
         5,
-        3
+        3,
+        4,
+        1
       ],
       "chordSeconds": 10,
       "tempo": {
-        "base": 84,
-        "min": 70,
-        "max": 100,
+        "base": 88,
+        "min": 72,
+        "max": 104,
         "heartRateGain": 0.2
       },
       "brightness": {
@@ -1927,7 +1939,7 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.25,
-        "melody": "piano",
+        "melody": "marimba",
         "sparkle": "glock",
         "arp": "harp",
         "loops": 5,
@@ -1950,23 +1962,21 @@
         0,
         2,
         4,
-        6,
         7,
-        9,
-        11
+        9
       ],
       "progression": [
         0,
         3,
-        5,
         1,
-        4
+        4,
+        2
       ],
       "chordSeconds": 22,
       "tempo": {
-        "base": 60,
+        "base": 58,
         "min": 50,
-        "max": 72,
+        "max": 68,
         "heartRateGain": 0.35
       },
       "brightness": {
@@ -1993,7 +2003,7 @@
         "bells": 0.08,
         "pulse": 0,
         "arp": 0,
-        "noise": 0.02,
+        "noise": 0.0,
         "rain": 0.18,
         "wind": 0,
         "waves": 0,
