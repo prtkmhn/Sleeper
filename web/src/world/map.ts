@@ -17,6 +17,9 @@ export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
   drift: { x: 0.32, y: 0.6 },
   ember: { x: 0.66, y: 0.76 },
   abyss: { x: 0.4, y: 0.9 },
+  whales: { x: 0.86, y: 0.3 },
+  cambrian: { x: 0.13, y: 0.45 },
+  ediacara: { x: 0.86, y: 0.6 },
 };
 
 type RGB = [number, number, number];

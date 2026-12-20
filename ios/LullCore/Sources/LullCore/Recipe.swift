@@ -57,7 +57,7 @@ public enum Recipes {
     public static var scaleNames: [String] { scales.map(\.name) }
     public static let keys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
     public static let instruments = ["piano", "harp", "glock", "flute", "marimba", "bells", "pizz", "strings"]
-    public static let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss"]
+    public static let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss", "whales", "cambrian", "ediacara"]
     /// Modes a recipe may grow from: the music and nature ones (not the tones).
     public static var bases: [String] { Modes.all.filter { $0.group == "music" || $0.group == "nature" }.map(\.id) }
     /// Layers a recipe can set; the rest come from its base mode.

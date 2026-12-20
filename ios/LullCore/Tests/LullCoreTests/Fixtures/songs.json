@@ -416,7 +416,6 @@
    "recovery",
    "move",
    "uplift",
-   "ocean",
    "ai-qe4zzq",
    "ai-qezqey",
    "ai-jrkgwf",
@@ -424,7 +423,8 @@
    "ai-10bq1as",
    "ai-10tcnun",
    "ai-ordn7t",
-   "ai-1tuxgdh"
+   "ai-1tuxgdh",
+   "ai-1lyis5u"
   ],
   "grown": [
    {
@@ -459,15 +459,15 @@
     "n": 1,
     "recipe": {
      "name": "Sea Breeze in D",
-     "tagline": "Grown from Sea Breeze and Open Sky",
+     "tagline": "Grown from Sea Breeze and High Tide",
      "base": "uplift",
      "key": "D",
      "scale": "mixolydian",
-     "tempo": 86,
+     "tempo": 91,
      "chordSeconds": 9,
      "brightness": 0.72,
      "density": 0.58,
-     "melody": "piano",
+     "melody": "marimba",
      "sparkle": "glock",
      "arp": "pizz",
      "pad": "strings",
@@ -481,26 +481,26 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-lquiw3"
+    "id": "ai-46vkrp"
    },
    {
     "n": 2,
     "recipe": {
      "name": "Morning Swim in A",
-     "tagline": "Grown from Morning Swim and Salt and Sun",
+     "tagline": "Grown from Morning Swim and Floating",
      "base": "move",
      "key": "A",
      "scale": "major pentatonic",
-     "tempo": 100,
+     "tempo": 81,
      "chordSeconds": 8,
-     "brightness": 0.6799999999999999,
-     "density": 0.6,
+     "brightness": 0.52,
+     "density": 0.42,
      "melody": "piano",
      "sparkle": "glock",
      "arp": "marimba",
      "pad": "strings",
      "layers": {
-      "waves": 0.12,
+      "waves": 0.27999999999999997,
       "pulse": 0.24
      },
      "realm": "coral",
@@ -510,28 +510,26 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-4t9ij2"
+    "id": "ai-af0u4u"
    },
    {
     "n": 3,
     "recipe": {
      "name": "Gull Light in E",
-     "tagline": "Grown from Gull Light and Morning Swim",
+     "tagline": "Grown from Gull Light and Open Sky",
      "base": "wake",
      "key": "E",
      "scale": "major pentatonic",
-     "tempo": 97,
+     "tempo": 87,
      "chordSeconds": 10,
-     "brightness": 0.6799999999999999,
-     "density": 0.6,
-     "melody": "marimba",
+     "brightness": 0.72,
+     "density": 0.58,
+     "melody": "piano",
      "sparkle": "glock",
      "arp": "harp",
      "pad": "strings",
      "layers": {
-      "birds": 0.12,
-      "waves": 0.12,
-      "pulse": 0.24
+      "birds": 0.12
      },
      "realm": "coral",
      "palette": [
@@ -540,21 +538,21 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-1tltnf6"
+    "id": "ai-2mj925"
    },
    {
     "n": 4,
     "recipe": {
      "name": "Floating in C",
-     "tagline": "Grown from Floating and Horizon Line",
+     "tagline": "Grown from Floating and Salt and Sun",
      "base": "recovery",
      "key": "C",
      "scale": "major pentatonic",
-     "tempo": 60,
+     "tempo": 73,
      "chordSeconds": 20,
-     "brightness": 0.42000000000000004,
-     "density": 0.27,
-     "melody": "strings",
+     "brightness": 0.56,
+     "density": 0.39999999999999997,
+     "melody": "piano",
      "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
@@ -568,55 +566,25 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-19xomvh"
+    "id": "ai-1wyb5a6"
    },
    {
     "n": 5,
     "recipe": {
      "name": "Salt and Sun in B",
-     "tagline": "Grown from Salt and Sun and Floating",
+     "tagline": "Grown from Salt and Sun and Sea Breeze",
      "base": "uplift",
      "key": "B",
      "scale": "major",
-     "tempo": 73,
+     "tempo": 88,
      "chordSeconds": 9,
-     "brightness": 0.56,
-     "density": 0.39999999999999997,
-     "melody": "piano",
+     "brightness": 0.72,
+     "density": 0.58,
+     "melody": "flute",
      "sparkle": "bells",
      "arp": "pizz",
      "pad": "strings",
      "layers": {
-      "waves": 0.27999999999999997
-     },
-     "realm": "coral",
-     "palette": [
-      "#08314f",
-      "#1a86b8",
-      "#c4f3ff"
-     ]
-    },
-    "id": "ai-obuqfj"
-   },
-   {
-    "n": 6,
-    "recipe": {
-     "name": "Long Paddle in E",
-     "tagline": "Grown from Long Paddle and Sea Breeze",
-     "base": "move",
-     "key": "E",
-     "scale": "dorian",
-     "tempo": 102,
-     "chordSeconds": 8,
-     "brightness": 0.6799999999999999,
-     "density": 0.6,
-     "melody": "flute",
-     "sparkle": "glock",
-     "arp": "marimba",
-     "pad": "strings",
-     "layers": {
-      "pulse": 0.256,
-      "arp": 0.2,
       "wind": 0.144
      },
      "realm": "coral",
@@ -626,23 +594,23 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-mz9uit"
+    "id": "ai-14icqw2"
    },
    {
-    "n": 7,
+    "n": 6,
     "recipe": {
-     "name": "Horizon Line in G",
-     "tagline": "Grown from Horizon Line and Long Paddle",
-     "base": "relax",
-     "key": "G",
-     "scale": "lydian",
+     "name": "Long Paddle in E",
+     "tagline": "Grown from Long Paddle and Horizon Line",
+     "base": "move",
+     "key": "E",
+     "scale": "dorian",
      "tempo": 93,
-     "chordSeconds": 16,
+     "chordSeconds": 8,
      "brightness": 0.54,
      "density": 0.47,
-     "melody": "marimba",
-     "sparkle": "flute",
-     "arp": "harp",
+     "melody": "strings",
+     "sparkle": "glock",
+     "arp": "marimba",
      "pad": "strings",
      "layers": {
       "pulse": 0.256,
@@ -655,10 +623,65 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-aujxel"
+    "id": "ai-1x68ss0"
+   },
+   {
+    "n": 7,
+    "recipe": {
+     "name": "Horizon Line in G",
+     "tagline": "Grown from Horizon Line and Morning Swim",
+     "base": "relax",
+     "key": "G",
+     "scale": "lydian",
+     "tempo": 87,
+     "chordSeconds": 16,
+     "brightness": 0.54,
+     "density": 0.47,
+     "melody": "marimba",
+     "sparkle": "flute",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {
+      "waves": 0.12,
+      "pulse": 0.24
+     },
+     "realm": "coral",
+     "palette": [
+      "#08314f",
+      "#1a86b8",
+      "#c4f3ff"
+     ]
+    },
+    "id": "ai-719fs"
    },
    {
     "n": 8,
+    "recipe": {
+     "name": "High Tide in A",
+     "tagline": "Grown from High Tide and Horizon Line",
+     "base": "uplift",
+     "key": "A",
+     "scale": "major",
+     "tempo": 82,
+     "chordSeconds": 9,
+     "brightness": 0.58,
+     "density": 0.44999999999999996,
+     "melody": "strings",
+     "sparkle": "glock",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "coral",
+     "palette": [
+      "#08314f",
+      "#1a86b8",
+      "#c4f3ff"
+     ]
+    },
+    "id": "ai-yqug81"
+   },
+   {
+    "n": 9,
     "recipe": {
      "name": "Open Sky in D",
      "tagline": "Grown from Open Sky and Gull Light",
@@ -686,18 +709,18 @@
     "id": "ai-70u88z"
    },
    {
-    "n": 9,
+    "n": 10,
     "recipe": {
      "name": "Sea Breeze in A",
-     "tagline": "Grown from Sea Breeze and Open Sky",
+     "tagline": "Grown from Sea Breeze and High Tide",
      "base": "uplift",
      "key": "A",
      "scale": "mixolydian",
-     "tempo": 86,
+     "tempo": 91,
      "chordSeconds": 9,
      "brightness": 0.72,
      "density": 0.58,
-     "melody": "piano",
+     "melody": "marimba",
      "sparkle": "glock",
      "arp": "pizz",
      "pad": "strings",
@@ -711,26 +734,26 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-19o5upn"
+    "id": "ai-iywxbx"
    },
    {
-    "n": 10,
+    "n": 11,
     "recipe": {
      "name": "Morning Swim in E",
-     "tagline": "Grown from Morning Swim and Salt and Sun",
+     "tagline": "Grown from Morning Swim and Floating",
      "base": "move",
      "key": "E",
      "scale": "major pentatonic",
-     "tempo": 100,
+     "tempo": 81,
      "chordSeconds": 8,
-     "brightness": 0.6799999999999999,
-     "density": 0.6,
+     "brightness": 0.52,
+     "density": 0.42,
      "melody": "piano",
      "sparkle": "glock",
      "arp": "marimba",
      "pad": "strings",
      "layers": {
-      "waves": 0.12,
+      "waves": 0.27999999999999997,
       "pulse": 0.24
      },
      "realm": "coral",
@@ -740,51 +763,49 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-1yq52bl"
-   },
-   {
-    "n": 11,
-    "recipe": {
-     "name": "Gull Light in B",
-     "tagline": "Grown from Gull Light and Morning Swim",
-     "base": "wake",
-     "key": "B",
-     "scale": "major pentatonic",
-     "tempo": 97,
-     "chordSeconds": 10,
-     "brightness": 0.6799999999999999,
-     "density": 0.6,
-     "melody": "marimba",
-     "sparkle": "glock",
-     "arp": "harp",
-     "pad": "strings",
-     "layers": {
-      "birds": 0.12,
-      "waves": 0.12,
-      "pulse": 0.24
-     },
-     "realm": "coral",
-     "palette": [
-      "#08314f",
-      "#1a86b8",
-      "#c4f3ff"
-     ]
-    },
-    "id": "ai-wney71"
+    "id": "ai-1cpwvef"
    },
    {
     "n": 12,
     "recipe": {
+     "name": "Gull Light in B",
+     "tagline": "Grown from Gull Light and Open Sky",
+     "base": "wake",
+     "key": "B",
+     "scale": "major pentatonic",
+     "tempo": 87,
+     "chordSeconds": 10,
+     "brightness": 0.72,
+     "density": 0.58,
+     "melody": "piano",
+     "sparkle": "glock",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {
+      "birds": 0.12
+     },
+     "realm": "coral",
+     "palette": [
+      "#08314f",
+      "#1a86b8",
+      "#c4f3ff"
+     ]
+    },
+    "id": "ai-1metmlm"
+   },
+   {
+    "n": 13,
+    "recipe": {
      "name": "Floating in G",
-     "tagline": "Grown from Floating and Horizon Line",
+     "tagline": "Grown from Floating and Salt and Sun",
      "base": "recovery",
      "key": "G",
      "scale": "major pentatonic",
-     "tempo": 60,
+     "tempo": 73,
      "chordSeconds": 20,
-     "brightness": 0.42000000000000004,
-     "density": 0.27,
-     "melody": "strings",
+     "brightness": 0.56,
+     "density": 0.39999999999999997,
+     "melody": "piano",
      "sparkle": "bells",
      "arp": "harp",
      "pad": "strings",
@@ -798,35 +819,7 @@
       "#c4f3ff"
      ]
     },
-    "id": "ai-1hrtdhy"
-   },
-   {
-    "n": 13,
-    "recipe": {
-     "name": "Salt and Sun in F#",
-     "tagline": "Grown from Salt and Sun and Floating",
-     "base": "uplift",
-     "key": "F#",
-     "scale": "major",
-     "tempo": 73,
-     "chordSeconds": 9,
-     "brightness": 0.56,
-     "density": 0.39999999999999997,
-     "melody": "piano",
-     "sparkle": "bells",
-     "arp": "pizz",
-     "pad": "strings",
-     "layers": {
-      "waves": 0.27999999999999997
-     },
-     "realm": "coral",
-     "palette": [
-      "#08314f",
-      "#1a86b8",
-      "#c4f3ff"
-     ]
-    },
-    "id": "ai-rss946"
+    "id": "ai-hwk139"
    }
   ]
  },
@@ -836,15 +829,15 @@
    "relax",
    "study",
    "rain",
-   "nature",
-   "asmr",
    "ai-p8f2xn",
    "ai-1szz2lr",
    "ai-mqevqq",
    "ai-r98po4",
    "ai-1apd0f3",
    "ai-1ickghv",
-   "ai-d3yr26"
+   "ai-d3yr26",
+   "ai-1czwrbh",
+   "ai-oy6mvx"
   ],
   "grown": [
    {
@@ -879,21 +872,19 @@
     "n": 1,
     "recipe": {
      "name": "Green Cathedral in A",
-     "tagline": "Grown from Green Cathedral and Swaying Stems",
+     "tagline": "Grown from Green Cathedral and Holdfast",
      "base": "relax",
      "key": "A",
      "scale": "lydian",
-     "tempo": 65,
+     "tempo": 66,
      "chordSeconds": 18,
      "brightness": 0.41000000000000003,
      "density": 0.39,
-     "melody": "flute",
+     "melody": "piano",
      "sparkle": "harp",
      "arp": "harp",
      "pad": "strings",
-     "layers": {
-      "stream": 0.12
-     },
+     "layers": {},
      "realm": "kelp",
      "palette": [
       "#032b1a",
@@ -901,17 +892,17 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-bfvyp3"
+    "id": "ai-17bqr25"
    },
    {
     "n": 2,
     "recipe": {
      "name": "Swaying Stems in C",
-     "tagline": "Grown from Swaying Stems and Bamboo Kelp",
+     "tagline": "Grown from Swaying Stems and Woodland Tide",
      "base": "study",
      "key": "C",
      "scale": "dorian",
-     "tempo": 66,
+     "tempo": 67,
      "chordSeconds": 10,
      "brightness": 0.41000000000000003,
      "density": 0.39,
@@ -920,7 +911,8 @@
      "arp": "harp",
      "pad": "synth",
      "layers": {
-      "stream": 0.12
+      "stream": 0.24,
+      "birds": 0.27999999999999997
      },
      "realm": "kelp",
      "palette": [
@@ -929,13 +921,13 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-1ls7jf6"
+    "id": "ai-1rdrsgd"
    },
    {
     "n": 3,
     "recipe": {
      "name": "Kelp Rain in E",
-     "tagline": "Grown from Kelp Rain and Woodland Tide",
+     "tagline": "Grown from Kelp Rain and Otter Raft",
      "base": "rain",
      "key": "E",
      "scale": "minor pentatonic",
@@ -948,9 +940,7 @@
      "arp": "harp",
      "pad": "strings",
      "layers": {
-      "rain": 0.32000000000000006,
-      "birds": 0.27999999999999997,
-      "stream": 0.24
+      "rain": 0.32000000000000006
      },
      "realm": "kelp",
      "palette": [
@@ -965,21 +955,23 @@
     "n": 4,
     "recipe": {
      "name": "Woodland Tide in B",
-     "tagline": "Grown from Woodland Tide and Swaying Stems",
+     "tagline": "Grown from Woodland Tide and Sea Garden Notes",
      "base": "nature",
      "key": "B",
      "scale": "major pentatonic",
-     "tempo": 67,
+     "tempo": 70,
      "chordSeconds": 20,
      "brightness": 0.41000000000000003,
      "density": 0.39,
-     "melody": "flute",
+     "melody": "piano",
      "sparkle": "none",
      "arp": "harp",
      "pad": "synth",
      "layers": {
       "birds": 0.27999999999999997,
-      "stream": 0.24
+      "stream": 0.24,
+      "vinyl": 0.12,
+      "pulse": 0.12
      },
      "realm": "kelp",
      "palette": [
@@ -988,21 +980,21 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-e4hhb1"
+    "id": "ai-1d991v6"
    },
    {
     "n": 5,
     "recipe": {
      "name": "Sea Garden Notes in G",
-     "tagline": "Grown from Sea Garden Notes and Otter Raft",
+     "tagline": "Grown from Sea Garden Notes and Green Cathedral",
      "base": "study",
      "key": "G",
      "scale": "dorian",
-     "tempo": 70,
+     "tempo": 68,
      "chordSeconds": 10,
      "brightness": 0.41000000000000003,
      "density": 0.39,
-     "melody": "flute",
+     "melody": "harp",
      "sparkle": "none",
      "arp": "harp",
      "pad": "synth",
@@ -1017,28 +1009,26 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-1wj9gcl"
+    "id": "ai-1otsu97"
    },
    {
     "n": 6,
     "recipe": {
      "name": "Bamboo Kelp in A",
-     "tagline": "Grown from Bamboo Kelp and Sea Garden Notes",
+     "tagline": "Grown from Bamboo Kelp and Sea Otter Nap",
      "base": "relax",
      "key": "A",
      "scale": "in sen",
-     "tempo": 69,
+     "tempo": 60,
      "chordSeconds": 16,
-     "brightness": 0.41000000000000003,
-     "density": 0.39,
-     "melody": "piano",
+     "brightness": 0.44,
+     "density": 0.32,
+     "melody": "harp",
      "sparkle": "harp",
      "arp": "harp",
      "pad": "strings",
      "layers": {
-      "stream": 0.096,
-      "vinyl": 0.12,
-      "pulse": 0.12
+      "stream": 0.096
      },
      "realm": "kelp",
      "palette": [
@@ -1047,10 +1037,64 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-15mcjd7"
+    "id": "ai-1blkg2a"
    },
    {
     "n": 7,
+    "recipe": {
+     "name": "Sea Otter Nap in E",
+     "tagline": "Grown from Sea Otter Nap and Swaying Stems",
+     "base": "relax",
+     "key": "E",
+     "scale": "major pentatonic",
+     "tempo": 66,
+     "chordSeconds": 16,
+     "brightness": 0.41000000000000003,
+     "density": 0.39,
+     "melody": "flute",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {
+      "stream": 0.12
+     },
+     "realm": "kelp",
+     "palette": [
+      "#032b1a",
+      "#1f7a4a",
+      "#e3f59a"
+     ]
+    },
+    "id": "ai-a5t7wv"
+   },
+   {
+    "n": 8,
+    "recipe": {
+     "name": "Holdfast in B",
+     "tagline": "Grown from Holdfast and Sea Otter Nap",
+     "base": "study",
+     "key": "B",
+     "scale": "dorian",
+     "tempo": 67,
+     "chordSeconds": 10,
+     "brightness": 0.41000000000000003,
+     "density": 0.39,
+     "melody": "harp",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "kelp",
+     "palette": [
+      "#032b1a",
+      "#1f7a4a",
+      "#e3f59a"
+     ]
+    },
+    "id": "ai-1plstqk"
+   },
+   {
+    "n": 9,
     "recipe": {
      "name": "Otter Raft in A",
      "tagline": "Grown from Otter Raft and Kelp Rain",
@@ -1078,24 +1122,22 @@
     "id": "ai-1xyzeli"
    },
    {
-    "n": 8,
+    "n": 10,
     "recipe": {
      "name": "Green Cathedral in E",
-     "tagline": "Grown from Green Cathedral and Swaying Stems",
+     "tagline": "Grown from Green Cathedral and Holdfast",
      "base": "relax",
      "key": "E",
      "scale": "lydian",
-     "tempo": 65,
+     "tempo": 66,
      "chordSeconds": 18,
      "brightness": 0.41000000000000003,
      "density": 0.39,
-     "melody": "flute",
+     "melody": "piano",
      "sparkle": "harp",
      "arp": "harp",
      "pad": "strings",
-     "layers": {
-      "stream": 0.12
-     },
+     "layers": {},
      "realm": "kelp",
      "palette": [
       "#032b1a",
@@ -1103,17 +1145,17 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-15xlty"
+    "id": "ai-asuris"
    },
    {
-    "n": 9,
+    "n": 11,
     "recipe": {
      "name": "Swaying Stems in G",
-     "tagline": "Grown from Swaying Stems and Bamboo Kelp",
+     "tagline": "Grown from Swaying Stems and Woodland Tide",
      "base": "study",
      "key": "G",
      "scale": "dorian",
-     "tempo": 66,
+     "tempo": 67,
      "chordSeconds": 10,
      "brightness": 0.41000000000000003,
      "density": 0.39,
@@ -1122,7 +1164,8 @@
      "arp": "harp",
      "pad": "synth",
      "layers": {
-      "stream": 0.12
+      "stream": 0.24,
+      "birds": 0.27999999999999997
      },
      "realm": "kelp",
      "palette": [
@@ -1131,13 +1174,13 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-18d1mmh"
+    "id": "ai-ezkv0e"
    },
    {
-    "n": 10,
+    "n": 12,
     "recipe": {
      "name": "Kelp Rain in B",
-     "tagline": "Grown from Kelp Rain and Woodland Tide",
+     "tagline": "Grown from Kelp Rain and Otter Raft",
      "base": "rain",
      "key": "B",
      "scale": "minor pentatonic",
@@ -1150,9 +1193,7 @@
      "arp": "harp",
      "pad": "strings",
      "layers": {
-      "rain": 0.32000000000000006,
-      "birds": 0.27999999999999997,
-      "stream": 0.24
+      "rain": 0.32000000000000006
      },
      "realm": "kelp",
      "palette": [
@@ -1164,51 +1205,24 @@
     "id": "ai-s12msm"
    },
    {
-    "n": 11,
+    "n": 13,
     "recipe": {
      "name": "Woodland Tide in F#",
-     "tagline": "Grown from Woodland Tide and Swaying Stems",
+     "tagline": "Grown from Woodland Tide and Sea Garden Notes",
      "base": "nature",
      "key": "F#",
      "scale": "major pentatonic",
-     "tempo": 67,
+     "tempo": 70,
      "chordSeconds": 20,
      "brightness": 0.41000000000000003,
      "density": 0.39,
-     "melody": "flute",
+     "melody": "piano",
      "sparkle": "none",
      "arp": "harp",
      "pad": "synth",
      "layers": {
       "birds": 0.27999999999999997,
-      "stream": 0.24
-     },
-     "realm": "kelp",
-     "palette": [
-      "#032b1a",
-      "#1f7a4a",
-      "#e3f59a"
-     ]
-    },
-    "id": "ai-ec6ql4"
-   },
-   {
-    "n": 12,
-    "recipe": {
-     "name": "Sea Garden Notes in D",
-     "tagline": "Grown from Sea Garden Notes and Otter Raft",
-     "base": "study",
-     "key": "D",
-     "scale": "dorian",
-     "tempo": 70,
-     "chordSeconds": 10,
-     "brightness": 0.41000000000000003,
-     "density": 0.39,
-     "melody": "flute",
-     "sparkle": "none",
-     "arp": "harp",
-     "pad": "synth",
-     "layers": {
+      "stream": 0.24,
       "vinyl": 0.12,
       "pulse": 0.12
      },
@@ -1219,37 +1233,7 @@
       "#e3f59a"
      ]
     },
-    "id": "ai-bmn119"
-   },
-   {
-    "n": 13,
-    "recipe": {
-     "name": "Bamboo Kelp in E",
-     "tagline": "Grown from Bamboo Kelp and Sea Garden Notes",
-     "base": "relax",
-     "key": "E",
-     "scale": "in sen",
-     "tempo": 69,
-     "chordSeconds": 16,
-     "brightness": 0.41000000000000003,
-     "density": 0.39,
-     "melody": "piano",
-     "sparkle": "harp",
-     "arp": "harp",
-     "pad": "strings",
-     "layers": {
-      "stream": 0.096,
-      "vinyl": 0.12,
-      "pulse": 0.12
-     },
-     "realm": "kelp",
-     "palette": [
-      "#032b1a",
-      "#1f7a4a",
-      "#e3f59a"
-     ]
-    },
-    "id": "ai-1iexqxe"
+    "id": "ai-7y7qpz"
    }
   ]
  },
@@ -2491,6 +2475,1155 @@
      ]
     },
     "id": "ai-1kxdqqa"
+   }
+  ]
+ },
+ {
+  "realm": "whales",
+  "songs": [
+   "ocean",
+   "ai-1xly18r",
+   "ai-1sq9f7w",
+   "ai-1gqw1rn",
+   "ai-gul9ic",
+   "ai-1pqcoxs",
+   "ai-qvpq5i",
+   "ai-1488dq0",
+   "ai-1nfp93s",
+   "ai-10n4jh9",
+   "ai-1f32gdi",
+   "ai-dt0lzv"
+  ],
+  "grown": [
+   {
+    "n": 0,
+    "recipe": {
+     "name": "Long Song in A",
+     "tagline": "Grown from Long Song and Breaching Light",
+     "base": "ocean",
+     "key": "A",
+     "scale": "major pentatonic",
+     "tempo": 55,
+     "chordSeconds": 22,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-x9v2k0"
+   },
+   {
+    "n": 1,
+    "recipe": {
+     "name": "Mother and Calf in C",
+     "tagline": "Grown from Mother and Calf and Slow Migration",
+     "base": "sleep",
+     "key": "C",
+     "scale": "major pentatonic",
+     "tempo": 57,
+     "chordSeconds": 22,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "harp",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1qvbnny"
+   },
+   {
+    "n": 2,
+    "recipe": {
+     "name": "Blue Distance in E",
+     "tagline": "Grown from Blue Distance and Breaching Light",
+     "base": "ocean",
+     "key": "E",
+     "scale": "lydian",
+     "tempo": 57,
+     "chordSeconds": 20,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1n2x8h4"
+   },
+   {
+    "n": 3,
+    "recipe": {
+     "name": "Breaching Light in G",
+     "tagline": "Grown from Breaching Light and Krill Cloud",
+     "base": "relax",
+     "key": "G",
+     "scale": "major",
+     "tempo": 58,
+     "chordSeconds": 16,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "glock",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-dgozgl"
+   },
+   {
+    "n": 4,
+    "recipe": {
+     "name": "The Long Dive in A",
+     "tagline": "Grown from The Long Dive and Mother and Calf",
+     "base": "hibernation",
+     "key": "A",
+     "scale": "minor pentatonic",
+     "tempo": 49,
+     "chordSeconds": 24,
+     "brightness": 0.18,
+     "density": 0.12,
+     "melody": "harp",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1s4x9bl"
+   },
+   {
+    "n": 5,
+    "recipe": {
+     "name": "Swell Breath in D",
+     "tagline": "Grown from Swell Breath and Under the Pod",
+     "base": "recovery",
+     "key": "D",
+     "scale": "major pentatonic",
+     "tempo": 53,
+     "chordSeconds": 20,
+     "brightness": 0.31,
+     "density": 0.19,
+     "melody": "bells",
+     "sparkle": "bells",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-d1hm0x"
+   },
+   {
+    "n": 6,
+    "recipe": {
+     "name": "Under the Pod in B",
+     "tagline": "Grown from Under the Pod and Long Song",
+     "base": "sleep",
+     "key": "B",
+     "scale": "in sen",
+     "tempo": 49,
+     "chordSeconds": 22,
+     "brightness": 0.28,
+     "density": 0.15000000000000002,
+     "melody": "strings",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1uxjjs0"
+   },
+   {
+    "n": 7,
+    "recipe": {
+     "name": "Krill Cloud in F#",
+     "tagline": "Grown from Krill Cloud and Swell Breath",
+     "base": "ocean",
+     "key": "F#",
+     "scale": "whole tone",
+     "tempo": 57,
+     "chordSeconds": 20,
+     "brightness": 0.37,
+     "density": 0.18,
+     "melody": "flute",
+     "sparkle": "bells",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1fzzbub"
+   },
+   {
+    "n": 8,
+    "recipe": {
+     "name": "Slow Migration in C",
+     "tagline": "Grown from Slow Migration and Echo Map",
+     "base": "relax",
+     "key": "C",
+     "scale": "dorian",
+     "tempo": 57,
+     "chordSeconds": 16,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "marimba",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1ybqrb8"
+   },
+   {
+    "n": 9,
+    "recipe": {
+     "name": "Storm Above in G",
+     "tagline": "Grown from Storm Above and The Long Dive",
+     "base": "rain",
+     "key": "G",
+     "scale": "minor",
+     "tempo": 50,
+     "chordSeconds": 18,
+     "brightness": 0.22,
+     "density": 0.13,
+     "melody": "strings",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-xlso5m"
+   },
+   {
+    "n": 10,
+    "recipe": {
+     "name": "Echo Map in D#",
+     "tagline": "Grown from Echo Map and Storm Above",
+     "base": "ocean",
+     "key": "D#",
+     "scale": "lydian",
+     "tempo": 53,
+     "chordSeconds": 20,
+     "brightness": 0.32,
+     "density": 0.16,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1052s95"
+   },
+   {
+    "n": 11,
+    "recipe": {
+     "name": "Long Song in E",
+     "tagline": "Grown from Long Song and Breaching Light",
+     "base": "ocean",
+     "key": "E",
+     "scale": "major pentatonic",
+     "tempo": 55,
+     "chordSeconds": 22,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1q4z6rd"
+   },
+   {
+    "n": 12,
+    "recipe": {
+     "name": "Mother and Calf in G",
+     "tagline": "Grown from Mother and Calf and Slow Migration",
+     "base": "sleep",
+     "key": "G",
+     "scale": "major pentatonic",
+     "tempo": 57,
+     "chordSeconds": 22,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "harp",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1574poj"
+   },
+   {
+    "n": 13,
+    "recipe": {
+     "name": "Blue Distance in B",
+     "tagline": "Grown from Blue Distance and Breaching Light",
+     "base": "ocean",
+     "key": "B",
+     "scale": "lydian",
+     "tempo": 57,
+     "chordSeconds": 20,
+     "brightness": 0.39,
+     "density": 0.23,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "whales",
+     "palette": [
+      "#08243f",
+      "#1a73a8",
+      "#b6ecf6"
+     ]
+    },
+    "id": "ai-1dp1yi7"
+   }
+  ]
+ },
+ {
+  "realm": "cambrian",
+  "songs": [
+   "nature",
+   "ai-15ydxay",
+   "ai-bvy9h6",
+   "ai-mztsfd",
+   "ai-1qm0c0z",
+   "ai-i0fk8g",
+   "ai-102coib",
+   "ai-1ot5hlz",
+   "ai-1qt4a26",
+   "ai-1n8u9hj",
+   "ai-1ezn1t5",
+   "ai-ui9433"
+  ],
+  "grown": [
+   {
+    "n": 0,
+    "recipe": {
+     "name": "First Eyes in B",
+     "tagline": "Grown from First Eyes and Trilobite Trail",
+     "base": "focus",
+     "key": "B",
+     "scale": "major pentatonic",
+     "tempo": 85,
+     "chordSeconds": 12,
+     "brightness": 0.56,
+     "density": 0.5,
+     "melody": "pizz",
+     "sparkle": "none",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1tlpz3g"
+   },
+   {
+    "n": 1,
+    "recipe": {
+     "name": "Burgess Notes in A",
+     "tagline": "Grown from Burgess Notes and Shell Count",
+     "base": "study",
+     "key": "A",
+     "scale": "dorian",
+     "tempo": 80,
+     "chordSeconds": 10,
+     "brightness": 0.47000000000000003,
+     "density": 0.48,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-z2s48u"
+   },
+   {
+    "n": 2,
+    "recipe": {
+     "name": "Bloom in D",
+     "tagline": "Grown from Bloom and Trilobite Trail",
+     "base": "uplift",
+     "key": "D",
+     "scale": "major",
+     "tempo": 94,
+     "chordSeconds": 9,
+     "brightness": 0.64,
+     "density": 0.54,
+     "melody": "pizz",
+     "sparkle": "bells",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1g12eh8"
+   },
+   {
+    "n": 3,
+    "recipe": {
+     "name": "Trilobite Trail in E",
+     "tagline": "Grown from Trilobite Trail and Hunter Swims",
+     "base": "focus",
+     "key": "E",
+     "scale": "mixolydian",
+     "tempo": 104,
+     "chordSeconds": 12,
+     "brightness": 0.6000000000000001,
+     "density": 0.56,
+     "melody": "marimba",
+     "sparkle": "none",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1lw2fth"
+   },
+   {
+    "n": 4,
+    "recipe": {
+     "name": "Sea Lilies in G",
+     "tagline": "Grown from Sea Lilies and Burgess Notes",
+     "base": "nature",
+     "key": "G",
+     "scale": "lydian",
+     "tempo": 73,
+     "chordSeconds": 20,
+     "brightness": 0.41000000000000003,
+     "density": 0.39,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1m2xplb"
+   },
+   {
+    "n": 5,
+    "recipe": {
+     "name": "Shallow Sun in C",
+     "tagline": "Grown from Shallow Sun and Anemone Garden",
+     "base": "wake",
+     "key": "C",
+     "scale": "major",
+     "tempo": 81,
+     "chordSeconds": 10,
+     "brightness": 0.55,
+     "density": 0.52,
+     "melody": "harp",
+     "sparkle": "glock",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-yulzxc"
+   },
+   {
+    "n": 6,
+    "recipe": {
+     "name": "Anemone Garden in F#",
+     "tagline": "Grown from Anemone Garden and First Eyes",
+     "base": "study",
+     "key": "F#",
+     "scale": "major pentatonic",
+     "tempo": 77,
+     "chordSeconds": 10,
+     "brightness": 0.47000000000000003,
+     "density": 0.48,
+     "melody": "marimba",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-vtj76m"
+   },
+   {
+    "n": 7,
+    "recipe": {
+     "name": "Hunter Swims in A",
+     "tagline": "Grown from Hunter Swims and Shallow Sun",
+     "base": "move",
+     "key": "A",
+     "scale": "mixolydian",
+     "tempo": 105,
+     "chordSeconds": 8,
+     "brightness": 0.6799999999999999,
+     "density": 0.6,
+     "melody": "marimba",
+     "sparkle": "glock",
+     "arp": "marimba",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-j2imw6"
+   },
+   {
+    "n": 8,
+    "recipe": {
+     "name": "Shell Count in F",
+     "tagline": "Grown from Shell Count and Warm Shelf",
+     "base": "focus",
+     "key": "F",
+     "scale": "dorian",
+     "tempo": 75,
+     "chordSeconds": 12,
+     "brightness": 0.5,
+     "density": 0.41000000000000003,
+     "melody": "flute",
+     "sparkle": "none",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-e8pu4t"
+   },
+   {
+    "n": 9,
+    "recipe": {
+     "name": "Reef Builders in B",
+     "tagline": "Grown from Reef Builders and Sea Lilies",
+     "base": "uplift",
+     "key": "B",
+     "scale": "lydian",
+     "tempo": 83,
+     "chordSeconds": 9,
+     "brightness": 0.58,
+     "density": 0.44999999999999996,
+     "melody": "flute",
+     "sparkle": "glock",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-gta4a8"
+   },
+   {
+    "n": 10,
+    "recipe": {
+     "name": "Warm Shelf in D",
+     "tagline": "Grown from Warm Shelf and Reef Builders",
+     "base": "nature",
+     "key": "D",
+     "scale": "major pentatonic",
+     "tempo": 81,
+     "chordSeconds": 20,
+     "brightness": 0.58,
+     "density": 0.44999999999999996,
+     "melody": "glock",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1cs2sq6"
+   },
+   {
+    "n": 11,
+    "recipe": {
+     "name": "First Eyes in F#",
+     "tagline": "Grown from First Eyes and Trilobite Trail",
+     "base": "focus",
+     "key": "F#",
+     "scale": "major pentatonic",
+     "tempo": 85,
+     "chordSeconds": 12,
+     "brightness": 0.56,
+     "density": 0.5,
+     "melody": "pizz",
+     "sparkle": "none",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1tgi8gv"
+   },
+   {
+    "n": 12,
+    "recipe": {
+     "name": "Burgess Notes in E",
+     "tagline": "Grown from Burgess Notes and Shell Count",
+     "base": "study",
+     "key": "E",
+     "scale": "dorian",
+     "tempo": 80,
+     "chordSeconds": 10,
+     "brightness": 0.47000000000000003,
+     "density": 0.48,
+     "melody": "piano",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "synth",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1ilog1f"
+   },
+   {
+    "n": 13,
+    "recipe": {
+     "name": "Bloom in A",
+     "tagline": "Grown from Bloom and Trilobite Trail",
+     "base": "uplift",
+     "key": "A",
+     "scale": "major",
+     "tempo": 94,
+     "chordSeconds": 9,
+     "brightness": 0.64,
+     "density": 0.54,
+     "melody": "pizz",
+     "sparkle": "bells",
+     "arp": "pizz",
+     "pad": "strings",
+     "layers": {},
+     "realm": "cambrian",
+     "palette": [
+      "#061a2a",
+      "#1b5f76",
+      "#8fd9d0"
+     ]
+    },
+    "id": "ai-1nocxey"
+   }
+  ]
+ },
+ {
+  "realm": "ediacara",
+  "songs": [
+   "asmr",
+   "ai-1r6ce0c",
+   "ai-mloiio",
+   "ai-185pf1k",
+   "ai-b569v9",
+   "ai-1dy0qz7",
+   "ai-rgi6ku",
+   "ai-zk10r7",
+   "ai-1kahum8",
+   "ai-1icznf5",
+   "ai-a9kyzx",
+   "ai-2qhe36"
+  ],
+  "grown": [
+   {
+    "n": 0,
+    "recipe": {
+     "name": "Frond Whisper in G",
+     "tagline": "Grown from Frond Whisper and Quiet Garden",
+     "base": "asmr",
+     "key": "G",
+     "scale": "major pentatonic",
+     "tempo": 53,
+     "chordSeconds": 22,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "bells",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-cvzg9j"
+   },
+   {
+    "n": 1,
+    "recipe": {
+     "name": "Before Teeth in C",
+     "tagline": "Grown from Before Teeth and Spindle Hum",
+     "base": "relax",
+     "key": "C",
+     "scale": "lydian",
+     "tempo": 57,
+     "chordSeconds": 16,
+     "brightness": 0.44,
+     "density": 0.32,
+     "melody": "glock",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-qr21x"
+   },
+   {
+    "n": 2,
+    "recipe": {
+     "name": "Mat Breath in A",
+     "tagline": "Grown from Mat Breath and Quiet Garden",
+     "base": "recovery",
+     "key": "A",
+     "scale": "major pentatonic",
+     "tempo": 53,
+     "chordSeconds": 20,
+     "brightness": 0.31,
+     "density": 0.19,
+     "melody": "bells",
+     "sparkle": "bells",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-763uia"
+   },
+   {
+    "n": 3,
+    "recipe": {
+     "name": "Quiet Garden in E",
+     "tagline": "Grown from Quiet Garden and Deep Time",
+     "base": "sleep",
+     "key": "E",
+     "scale": "in sen",
+     "tempo": 48,
+     "chordSeconds": 22,
+     "brightness": 0.18,
+     "density": 0.12,
+     "melody": "strings",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1ng2xbl"
+   },
+   {
+    "n": 4,
+    "recipe": {
+     "name": "Sand Drawings in B",
+     "tagline": "Grown from Sand Drawings and Before Teeth",
+     "base": "asmr",
+     "key": "B",
+     "scale": "hirajoshi",
+     "tempo": 57,
+     "chordSeconds": 22,
+     "brightness": 0.44,
+     "density": 0.32,
+     "melody": "flute",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-11lidty"
+   },
+   {
+    "n": 5,
+    "recipe": {
+     "name": "Soft Bodies in D",
+     "tagline": "Grown from Soft Bodies and Low Tide Light",
+     "base": "relax",
+     "key": "D",
+     "scale": "major",
+     "tempo": 60,
+     "chordSeconds": 16,
+     "brightness": 0.42000000000000004,
+     "density": 0.27,
+     "melody": "flute",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-15l7i3"
+   },
+   {
+    "n": 6,
+    "recipe": {
+     "name": "Low Tide Light in F#",
+     "tagline": "Grown from Low Tide Light and Frond Whisper",
+     "base": "recovery",
+     "key": "F#",
+     "scale": "lydian",
+     "tempo": 57,
+     "chordSeconds": 20,
+     "brightness": 0.42000000000000004,
+     "density": 0.27,
+     "melody": "harp",
+     "sparkle": "bells",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1dzp0db"
+   },
+   {
+    "n": 7,
+    "recipe": {
+     "name": "Deep Time in A",
+     "tagline": "Grown from Deep Time and Soft Bodies",
+     "base": "hibernation",
+     "key": "A",
+     "scale": "minor pentatonic",
+     "tempo": 54,
+     "chordSeconds": 24,
+     "brightness": 0.29000000000000004,
+     "density": 0.2,
+     "melody": "harp",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1ek0jjr"
+   },
+   {
+    "n": 8,
+    "recipe": {
+     "name": "Spindle Hum in C#",
+     "tagline": "Grown from Spindle Hum and Pale Fronds",
+     "base": "asmr",
+     "key": "C#",
+     "scale": "major pentatonic",
+     "tempo": 57,
+     "chordSeconds": 22,
+     "brightness": 0.44,
+     "density": 0.32,
+     "melody": "marimba",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-5fzkx5"
+   },
+   {
+    "n": 9,
+    "recipe": {
+     "name": "First Night in G",
+     "tagline": "Grown from First Night and Sand Drawings",
+     "base": "sleep",
+     "key": "G",
+     "scale": "in sen",
+     "tempo": 51,
+     "chordSeconds": 22,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "pizz",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1y20jrs"
+   },
+   {
+    "n": 10,
+    "recipe": {
+     "name": "Pale Fronds in E",
+     "tagline": "Grown from Pale Fronds and First Night",
+     "base": "relax",
+     "key": "E",
+     "scale": "dorian",
+     "tempo": 54,
+     "chordSeconds": 16,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "harp",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-jqcop2"
+   },
+   {
+    "n": 11,
+    "recipe": {
+     "name": "Frond Whisper in D",
+     "tagline": "Grown from Frond Whisper and Quiet Garden",
+     "base": "asmr",
+     "key": "D",
+     "scale": "major pentatonic",
+     "tempo": 53,
+     "chordSeconds": 22,
+     "brightness": 0.33,
+     "density": 0.24,
+     "melody": "bells",
+     "sparkle": "none",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1krdyir"
+   },
+   {
+    "n": 12,
+    "recipe": {
+     "name": "Before Teeth in G",
+     "tagline": "Grown from Before Teeth and Spindle Hum",
+     "base": "relax",
+     "key": "G",
+     "scale": "lydian",
+     "tempo": 57,
+     "chordSeconds": 16,
+     "brightness": 0.44,
+     "density": 0.32,
+     "melody": "glock",
+     "sparkle": "harp",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-pqe4vy"
+   },
+   {
+    "n": 13,
+    "recipe": {
+     "name": "Mat Breath in E",
+     "tagline": "Grown from Mat Breath and Quiet Garden",
+     "base": "recovery",
+     "key": "E",
+     "scale": "major pentatonic",
+     "tempo": 53,
+     "chordSeconds": 20,
+     "brightness": 0.31,
+     "density": 0.19,
+     "melody": "bells",
+     "sparkle": "bells",
+     "arp": "harp",
+     "pad": "strings",
+     "layers": {},
+     "realm": "ediacara",
+     "palette": [
+      "#06121c",
+      "#1f4b55",
+      "#7fb7a8"
+     ]
+    },
+    "id": "ai-1jx0lrb"
    }
   ]
  }

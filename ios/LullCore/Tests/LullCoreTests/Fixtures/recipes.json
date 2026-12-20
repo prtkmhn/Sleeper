@@ -812,7 +812,7 @@
    "layers": {
     "pulse": 0.15
    },
-   "realm": "lagoon",
+   "realm": "drift",
    "palette": [
     "#0B1B3A",
     "#2D6CDF",
@@ -820,7 +820,7 @@
    ]
   },
   "id": "ai-pb6a7s",
-  "realm": "lagoon",
+  "realm": "drift",
   "base": "focus",
   "rootMidi": 47,
   "scale": [
@@ -907,7 +907,7 @@
    "arp": "harp",
    "pad": "strings",
    "layers": {},
-   "realm": "ember",
+   "realm": "cambrian",
    "palette": [
     "#1A0F2E",
     "#7B4FD8",
@@ -915,7 +915,7 @@
    ]
   },
   "id": "ai-1krr71q",
-  "realm": "ember",
+  "realm": "cambrian",
   "base": "relax",
   "rootMidi": 51,
   "scale": [
@@ -1004,7 +1004,7 @@
    "arp": "harp",
    "pad": "strings",
    "layers": {},
-   "realm": "kelp",
+   "realm": "ediacara",
    "palette": [
     "#1A0F2E",
     "#7B4FD8",
@@ -1012,7 +1012,7 @@
    ]
   },
   "id": "ai-y0h2va",
-  "realm": "kelp",
+  "realm": "ediacara",
   "base": "relax",
   "rootMidi": 49,
   "scale": [

@@ -692,7 +692,7 @@ export class Creatures {
     });
     const ssp = SCHOOLS[schoolKind];
     if (ssp && schoolCount > 0) {
-      const groups = schoolCount > 300 ? 3 : schoolCount > 120 ? 2 : 1;
+      const groups = schoolCount > 240 ? 4 : schoolCount > 120 ? 3 : schoolCount > 50 ? 2 : 1;
       for (let gi = 0; gi < groups; gi++) {
         const n = Math.floor(schoolCount / groups);
         const yaw = Math.atan2(fwd[2], fwd[0]) + r.range(-1.2, 1.2);

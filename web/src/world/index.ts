@@ -30,7 +30,7 @@ export interface WorldHost {
 }
 
 /** The feel of each world on the ocean map, from the surface down. */
-const MAP_FEEL: Record<string, string> = { coral: 'Awake', lagoon: 'Awake', kelp: 'Steady', drift: 'Calm', ember: 'Calm', abyss: 'Asleep' };
+const MAP_FEEL: Record<string, string> = { coral: 'Awake', lagoon: 'Awake', kelp: 'Steady', drift: 'Calm', ember: 'Calm', abyss: 'Asleep', whales: 'Calm', cambrian: 'Steady', ediacara: 'Calm' };
 
 export type TouchPhase = 'tap' | 'move' | 'hold' | 'release';
 
@@ -292,7 +292,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       rays: R.rays * (1 - s.rain * 0.5),
       stars: R.stars + [0, 0, 0.25, 0.5][bandIdx] * s.night,
       vent: R.vent,
-      fog: R.fog * (1 + bandIdx * 0.15) * (1 + s.rain * 0.4),
+      fog: R.fog * 0.75 * (1 + bandIdx * 0.15) * (1 + s.rain * 0.4),
       sky: R.sky ?? 0, dawn: 1 - s.night, lookUp: R.lookUp ?? 0,
     };
   }
@@ -418,7 +418,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     post.resize(cw, ch, QUALITY[level].bloom);
     const aspect = cw / ch;
-    const fov = (aspect < 1 ? 70 : 58) * Math.PI / 180;
+    const fov = (aspect < 1 ? 80 : 68) * Math.PI / 180;
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);

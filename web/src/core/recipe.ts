@@ -23,7 +23,7 @@ export const RECIPE_SCALES: Record<string, number[]> = {
 };
 export const RECIPE_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const RECIPE_INSTRUMENTS: InstrumentId[] = ['piano', 'harp', 'glock', 'flute', 'marimba', 'bells', 'pizz', 'strings'];
-export const RECIPE_REALMS = ['lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss'];
+export const RECIPE_REALMS = ['lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss', 'whales', 'cambrian', 'ediacara'];
 /** Modes a recipe may grow from: the music and nature ones (not the tones). */
 export const RECIPE_BASES = MODES.filter((m) => m.group === 'music' || m.group === 'nature').map((m) => m.id);
 /** Layers a recipe can set; the rest come from its base mode. */

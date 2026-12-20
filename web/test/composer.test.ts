@@ -8,7 +8,7 @@ import { LullEngine } from '../src/dsp/engine';
 const ctx = { hour: 14, heartRate: 70, restingHeartRate: 62, cadence: 0, temperatureC: 12, condition: 'clear' as const, sessionMinutes: 0 };
 
 describe('each world gives the music its own voice', () => {
-  const realms = ['lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss'];
+  const realms = ['lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss', 'whales', 'cambrian', 'ediacara'];
 
   it('every world has music, and they differ', () => {
     const ws = realms.map((r) => worldMusicFor(r));

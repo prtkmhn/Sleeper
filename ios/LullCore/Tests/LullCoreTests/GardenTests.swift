@@ -43,7 +43,7 @@ final class GardenTests: XCTestCase {
     }
 
     func testEveryModeLivesInARealm() {
-        let realms: Set<String> = ["lagoon", "coral", "kelp", "drift", "ember", "abyss"]
+        let realms: Set<String> = ["lagoon", "coral", "kelp", "drift", "ember", "abyss", "whales", "cambrian", "ediacara"]
         var used = Set<String>()
         for m in Modes.all {
             let r = Garden.realm(of: m.id)
@@ -117,7 +117,7 @@ final class GardenTests: XCTestCase {
     }
 
     func testEachWorldHasItsOwnVoice() {
-        let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss"]
+        let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss", "whales", "cambrian", "ediacara"]
         let ws = realms.compactMap { Garden.worldMusic(for: $0) }
         XCTAssertEqual(ws.count, 6)
         XCTAssertEqual(Set(ws.map { "\($0.lead.rawValue)/\($0.bedKind.rawValue)" }).count, 6)

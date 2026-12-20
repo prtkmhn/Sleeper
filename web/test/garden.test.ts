@@ -53,9 +53,9 @@ describe('Deep Garden map', () => {
 });
 
 describe('realms', () => {
-  it('puts every soundscape in one of six themed worlds, all of them used', () => {
+  it('puts every soundscape in one of nine themed worlds, all of them used', () => {
     const used = new Set(MODES.map((m) => realmOf(m.id)));
-    expect([...used].sort()).toEqual(['abyss', 'coral', 'drift', 'ember', 'kelp', 'lagoon']);
+    expect([...used].sort()).toEqual(['abyss', 'cambrian', 'coral', 'drift', 'ediacara', 'ember', 'kelp', 'lagoon', 'whales']);
     for (const r of used) expect(REALM_NAMES[r].length).toBeGreaterThan(3);
     expect(zoneName('focus')).toMatch(/· Awake$/);
     expect(zoneName('sleep')).toMatch(/· Asleep$/);
