@@ -119,14 +119,14 @@
     },
     "odyssey": {
       "band": "deep",
-      "place": 5,
+      "place": 4,
       "animals": [
         "humpback",
         "spermWhale",
         "manta"
       ],
-      "realm": "drift",
-      "why": "Echoing ice walls send the music circling your head"
+      "realm": "abyss",
+      "why": "Music circling your head through the dark, wide and weightless"
     },
     "relax": {
       "band": "mid",
@@ -163,14 +163,14 @@
     },
     "ocean": {
       "band": "deep",
-      "place": 1,
+      "place": 2,
       "animals": [
         "humpback",
         "blueWhale",
         "whaleShark"
       ],
-      "realm": "drift",
-      "why": "Waves rolling into the cave mouth, slow as breathing"
+      "realm": "coral",
+      "why": "Open-water waves rolling in under the sun, slow as breathing"
     },
     "orbit": {
       "band": "deep",
@@ -1111,19 +1111,6 @@
         }
       },
       {
-        "name": "Rain on the Swell",
-        "why": "Soft rain on open water: calm, not sleepy",
-        "base": "rain",
-        "key": "D",
-        "scale": "major pentatonic",
-        "tempo": 60,
-        "melody": "piano",
-        "layers": {
-          "rain": 0.35,
-          "waves": 0.25
-        }
-      },
-      {
         "name": "Horizon Line",
         "why": "Slow strings and space for thinking big",
         "base": "relax",
@@ -1303,6 +1290,28 @@
         "layers": {
           "wind": 0.15
         }
+      },
+      {
+        "name": "Frozen Lake",
+        "why": "One low steady tone under thin ice: clear and still for deep work",
+        "base": "binaural",
+        "key": "G",
+        "scale": "major pentatonic",
+        "tempo": 56,
+        "melody": "strings",
+        "layers": {
+          "wind": 0.12
+        }
+      },
+      {
+        "name": "Icicle Chimes",
+        "why": "Single bells ringing in cold, still air, one at a time",
+        "base": "solfeggio",
+        "key": "A",
+        "scale": "lydian",
+        "tempo": 52,
+        "melody": "bells",
+        "density": 0.2
       }
     ],
     "ember": [
@@ -1458,15 +1467,6 @@
         "melody": "glock",
         "sparkle": "bells",
         "brightness": 0.3
-      },
-      {
-        "name": "Starless",
-        "why": "A dark minor drone for very deep sleep",
-        "base": "hibernation",
-        "key": "C",
-        "scale": "minor",
-        "tempo": 42,
-        "melody": "harp"
       },
       {
         "name": "Midnight Zone",
