@@ -6,6 +6,7 @@ import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
 import { type Voice, roleOf, voiceIn } from '../../core/voices';
+import { type Mind, newMind, think } from './mind';
 
 // ---------------------------------------------------------------- geometry
 
@@ -568,6 +569,8 @@ const STYLE = { vertical: 0, lateral: 1, wing: 2, paddle: 3, drift: 4 } as const
 export class Swimmer {
   pos: V3; dir: V3; speed: number; bend = 0; roll = 0;
   private target: V3; private retarget = 0; private yawRate = 0; boost = 1;
+  /** Set by the group each frame: a nudge away from others, and how fast it feels like swimming. */
+  push: V3 = [0, 0, 0]; pace = 1;
   /** A pass across the view: after reaching the target, swim on to this point. */
   private then: V3 | null = null;
   constructor(public sp: Species, private rnd: Rand, start: V3, dir: V3, public size = 1) {
@@ -593,6 +596,7 @@ export class Swimmer {
       else { this.choose(cam, fwd, yBand, near, far); this.boost = 1; }
     }
     let want = norm(sub(this.target, this.pos));
+    if (this.push[0] || this.push[1] || this.push[2]) want = norm(add(want, this.push));
     // keep clear of the camera
     const away = sub(this.pos, cam);
     const dc = len(away);
@@ -616,7 +620,7 @@ export class Swimmer {
     this.yawRate += (yaw - this.yawRate) * Math.min(1, dt * 2);
     this.bend = clamp(-this.yawRate * 0.35, -0.35, 0.35);
     this.roll = clamp(this.yawRate * 0.5, -0.5, 0.5);
-    const v = this.speed * (0.85 + 0.15 * Math.sin(performance.now() / 4000 + this.pos[0])) * this.boost;
+    const v = this.speed * (0.85 + 0.15 * Math.sin(performance.now() / 4000 + this.pos[0])) * this.boost * this.pace;
     this.pos = add(this.pos, scale(this.dir, v * dt));
   }
   model(): Float32Array {
@@ -631,13 +635,13 @@ export class Swimmer {
   }
 }
 
-interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice }
+interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; look: number }
 
 /** One group in the water and the part of the music it plays. */
 export interface Group { id: string; voice: Voice; school: boolean }
 
 interface School {
-  sp: Species; mesh: Mesh; leader: Swimmer; n: number; ball: boolean;
+  sp: Species; mesh: Mesh; leader: Swimmer; n: number; ball: boolean; mind: Mind; look: number;
   pos: Float32Array; vel: Float32Array; off: Float32Array; phase: Float32Array; inst: Mesh;
   bufPos: Float32Array; bufDir: Float32Array; bufCol: Float32Array;
 }
@@ -684,7 +688,7 @@ export class Creatures {
         const sw = new Swimmer(sp, r, add(start, off), leader.dir, r.range(0.75, 1.05));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
-      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false) });
+      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), look: 0 });
     });
     const ssp = SCHOOLS[schoolKind];
     if (ssp && schoolCount > 0) {
@@ -716,7 +720,7 @@ export class Creatures {
           bufPos[i * 4 + 3] = r.range(0.8, 1.25);
         }
         const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
-        this.schools.push({ sp: ssp, mesh: fm, leader, n, ball, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
+        this.schools.push({ sp: ssp, mesh: fm, leader, n, ball, mind: newMind(() => r.next()), look: 0, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
       }
     }
   }
@@ -836,8 +840,19 @@ export class Creatures {
     // animals keep to the height the camera looks at, so looking up toward the surface still shows them
     const band = Math.min(-1.5, cam[1] + fwd[1] * 12);
     if (this.passing >= 0 && !this.pods[this.passing]?.leader.passing) this.passing = -1;
-    this.pods.forEach((pod, i) => { pod.leader.speed = pod.sp.speed * (this.levelOf(i) < 0.05 ? 0.45 : 1); });
-    this.schools.forEach((s, i) => { s.leader.speed = s.sp.speed * (this.levelOf(this.pods.length + i) < 0.05 ? 0.45 : 1); });
+    const groups: { leader: Swimmer; sp: Species; mind: Mind; look: number }[] = [...this.pods, ...this.schools];
+    groups.forEach((g, i) => this.live(g, i, dt, f));
+    // pods keep their distance from each other
+    for (let a = 0; a < this.pods.length; a++) {
+      for (let b = a + 1; b < this.pods.length; b++) {
+        const A = this.pods[a].leader, B = this.pods[b].leader;
+        const d = sub(A.pos, B.pos), dd = len(d), room = (A.sp.length + B.sp.length) * 0.8 + 3;
+        if (dd < room && dd > 1e-3) {
+          const k = (1 - dd / room) * 1.5;
+          A.push = add(A.push, scale(d, k / dd)); B.push = add(B.push, scale(d, -k / dd));
+        }
+      }
+    }
     for (const pod of this.pods) {
       const sp = pod.sp;
       pod.leader.step(dt, cam, fwd, band, sp.length + 6, sp.length * 2 + 34);
@@ -858,8 +873,42 @@ export class Creatures {
     for (const s of this.schools) this.stepSchool(s, dt, f, disturb);
   }
 
+  /** One group's mood for this frame: how lively its part is, the beat, whether it is tired or wants a look at you. */
+  private live(g: { leader: Swimmer; sp: Species; mind: Mind; look: number }, i: number, dt: number, f: Frame): void {
+    const L = g.leader, lv = this.levelOf(i);
+    L.push = [0, 0, 0];
+    const held = this.selected === i || (i < this.pods.length && this.passing === i);
+    const changed = held ? false : think(g.mind, dt, () => this.rnd.next(), L.boost);
+    const mood = held ? 'roam' : g.mind.mood;
+    // a muted part swims slowly; a loud one is livelier and surges a little on the beat
+    const lively = lv < 0.05 ? 0.45 : 0.8 + 0.2 * Math.min(2, lv);
+    L.pace = lively * (mood === 'rest' ? 0.4 : 1) * (1 + 0.12 * f.beat * Math.min(2, lv));
+    if (mood === 'curious') {
+      g.look -= dt;
+      if (changed || g.look <= 0) { L.steer(this.lookPoint(f, g.sp.length), 0.9); g.look = 5; }
+    } else if (mood === 'rest' && changed) {
+      // sink a little and drift on ahead
+      L.steer(add(L.pos, add(scale(L.dir, g.sp.length * 2 + 6), [0, -2, 0])), 0.6);
+    }
+  }
+
+  /** A spot just in front of you, a little to one side, for a curious animal to come and look. */
+  private lookPoint(f: Frame, size: number): V3 {
+    const flat = norm([f.fwd[0], 0, f.fwd[2]]);
+    const side = norm(cross(flat, [0, 1, 0]));
+    const d = size * 0.9 + 5;
+    const p = add(add(f.cam, scale(flat, d)), scale(side, this.rnd.range(-0.5, 0.5) * d));
+    return [p[0], Math.min(-1.6, f.cam[1] + this.rnd.range(-1, 1)), p[2]];
+  }
+
   private stepSchool(s: School, dt: number, f: Frame, disturb: Disturbance[]): void {
     const L = s.leader;
+    // school fish keep clear of the big animals: the school turns away and fish near one scatter
+    const big = this.pods.filter((p) => p.sp.length >= 3).map((p) => ({ p: p.leader.pos, R: p.sp.length * 0.8 + 5 }));
+    for (const b of big) {
+      const d = sub(L.pos, b.p), dd = len(d);
+      if (dd < b.R * 1.6 && dd > 1e-3) L.push = add(L.push, scale(d, (1 - dd / (b.R * 1.6)) * 2 / dd));
+    }
     L.step(dt, f.cam, f.fwd, Math.min(-1.5, f.cam[1] + f.fwd[1] * 10), 7, 26);
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
@@ -868,7 +917,8 @@ export class Creatures {
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-      let ox = s.off[i3], oy = s.off[i3 + 1], oz = s.off[i3 + 2];
+      const tight = 1 - 0.12 * f.beat;
+      let ox = s.off[i3] * tight, oy = s.off[i3 + 1] * tight, oz = s.off[i3 + 2] * tight;
       if (s.ball) { const x = ox * cs - oz * sn, z = ox * sn + oz * cs; ox = x; oz = z; }
       oy += Math.sin(t * 0.7 + s.phase[i]) * 0.25;
       const wx = L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
@@ -877,6 +927,14 @@ export class Creatures {
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
       let vy = s.vel[i3 + 1] * damp + (wy - s.pos[i3 + 1]) * k * 3;
       let vz = s.vel[i3 + 2] * damp + (wz - s.pos[i3 + 2]) * k * 3;
+      for (const b of big) {
+        const dx = s.pos[i3] - b.p[0], dy = s.pos[i3 + 1] - b.p[1], dz = s.pos[i3 + 2] - b.p[2];
+        const dd = Math.hypot(dx, dy, dz);
+        if (dd < b.R && dd > 1e-3) {
+          const push = (1 - dd / b.R) * 9 * dt;
+          vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
+        }
+      }
       for (const d of disturb) {
         const age = t - d.t;
         if (age > 3) continue;
