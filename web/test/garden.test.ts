@@ -60,12 +60,12 @@ describe('realms', () => {
     expect(zoneName('focus')).toMatch(/· Awake$/);
     expect(zoneName('sleep')).toMatch(/· Asleep$/);
   });
-  it('lets two kinds of animal share the water, today\'s first', () => {
+  it('fills the water with every kind of the soundscape\'s animals, today\'s first', () => {
     const d = new Date(2026, 11, 18);
     const a = animalsFor('focus', d);
     expect(a[0]).toBe(animalFor('focus', d));
-    expect(a.length).toBe(2);
-    expect(a[0]).not.toBe(a[1]);
+    expect(a.length).toBe(3);
+    expect(new Set(a).size).toBe(3);
     const sc = sceneFor('focus', { date: d, daylight: 1 });
     expect(sc.species).toEqual(a);
     expect(sc.realm).toBe(realmOf('focus'));

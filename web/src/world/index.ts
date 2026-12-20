@@ -6,7 +6,7 @@ import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
 import { COMMON } from './shaders/common';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth } from './math';
-import { Creatures, type Disturbance } from './parts/creatures';
+import { Creatures, type Disturbance, type Group } from './parts/creatures';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
@@ -63,6 +63,15 @@ export interface World {
   mapHover(id: string): void;
   /** Zoom into a world on the map: the map grows into it while the water dives there. */
   diveInto(id: string): void;
+  /** The groups of animals in the water and the part of the music each one plays. */
+  readonly groups: Group[];
+  /** The group under a screen point (-1..1, y up), or -1. */
+  groupAt(nx: number, ny: number): number;
+  /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
+  lead(i: number, nx: number, ny: number): void;
+  hold(i: number): void;
+  /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
+  setMix(layers: Record<string, number>, trims: Record<string, number>): void;
   destroy(): void;
 }
 
@@ -413,6 +422,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);
+    lastViewProj = viewProj;
     const f: Frame = {
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       sunDir: norm([0.35, 1, 0.25]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
@@ -448,6 +458,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }, canvas.width, canvas.height);
   }
   let current: V3 = [0.5, 0, 0.3];
+  let lastViewProj: Float32Array | null = null;
 
   function veilColor(L: Look): V3 { return [0, 1, 2].map((i) => Math.pow(Math.min(1, L.mid[i] * 1.4 + L.deep[i] * 0.4), 1 / 2.2)) as V3; }
   function angleDiff(a: number, b: number): number { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
@@ -523,6 +534,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     mapHit(nx, ny) { return map.zoom > 0.6 ? map.hit(nx, ny) : ''; },
     mapHover(id) { map.highlight(id); },
     diveInto(id) { map.focus = id; map.highlight(''); zoomTo = 0; },
+    get groups() { return creatures.groups; },
+    groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny) : -1; },
+    lead(i, nx, ny) {
+      lastTouch = time;
+      const g = creatures.groupPos(i);
+      if (!g) return;
+      const dist = clamp(Math.hypot(g[0] - cam[0], g[1] - cam[1], g[2] - cam[2]), 7, 30);
+      creatures.lead(i, pointAt(nx, ny, dist));
+    },
+    hold(i) { lastTouch = time; creatures.selected = i; },
+    setMix(layers, trims) { creatures.setMix(layers, trims); },
     inspect(kind, y) { if (y !== undefined) yaw = y; if (kind === 'hero') nextPass = 0; else if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();

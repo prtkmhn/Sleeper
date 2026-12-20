@@ -5,6 +5,7 @@ import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
+import { type Voice, roleOf, voiceIn } from '../../core/voices';
 
 // ---------------------------------------------------------------- geometry
 
@@ -630,7 +631,10 @@ export class Swimmer {
   }
 }
 
-interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[] }
+interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice }
+
+/** One group in the water and the part of the music it plays. */
+export interface Group { id: string; voice: Voice; school: boolean }
 
 interface School {
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; ball: boolean;
@@ -646,6 +650,11 @@ export class Creatures {
   private pods: Pod[] = [];
   private schools: School[] = [];
   private rnd: Rand;
+  /** The soundscape's layer levels and your trims: which part each group plays, and how loud. */
+  private layers: Record<string, number> = {};
+  private trims: Record<string, number> = {};
+  /** The group you're holding, or -1. */
+  selected = -1;
   constructor(private gl: GL) {
     this.hero = program(gl, VS(false), FS, 'creature');
     this.fish = program(gl, VS(true), FS, 'school');
@@ -659,9 +668,9 @@ export class Creatures {
     this.clear();
     this.rnd = new Rand(seed);
     const r = this.rnd;
-    for (const id of species) {
+    species.forEach((id, si) => {
       const sp = SPECIES[id];
-      if (!sp) continue;
+      if (!sp) return;
       const m = buildCreature(this.gl, sp, detail);
       const yaw = Math.atan2(fwd[2], fwd[0]) + r.range(-0.8, 0.8);
       const dist = sp.length * 1.4 + r.range(10, 22);
@@ -675,8 +684,8 @@ export class Creatures {
         const sw = new Swimmer(sp, r, add(start, off), leader.dir, r.range(0.75, 1.05));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
-      this.pods.push({ sp, mesh: m, leader, members });
-    }
+      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false) });
+    });
     const ssp = SCHOOLS[schoolKind];
     if (ssp && schoolCount > 0) {
       const groups = schoolCount > 300 ? 3 : schoolCount > 120 ? 2 : 1;
@@ -737,6 +746,51 @@ export class Creatures {
     return { vao, count: base.count, index: base.index, indexType: base.indexType, buffers };
   }
 
+  /** Every group in the water, pods first, then schools, with the part each one plays now. */
+  get groups(): Group[] {
+    return [
+      ...this.pods.map((p) => ({ id: p.sp.id, voice: voiceIn(p.role, this.layers), school: false })),
+      ...this.schools.map((s) => ({ id: s.sp.id, voice: voiceIn('arp', this.layers), school: true })),
+    ];
+  }
+
+  setMix(layers: Record<string, number>, trims: Record<string, number>): void { this.layers = layers; this.trims = trims; }
+
+  private leaderOf(i: number): Swimmer | null {
+    return i < this.pods.length ? this.pods[i]?.leader ?? null : this.schools[i - this.pods.length]?.leader ?? null;
+  }
+
+  /** How loud group i's part plays (your trim on it), 1 as composed. */
+  levelOf(i: number): number {
+    const g = this.groups[i];
+    return g ? this.trims[g.voice] ?? 1 : 1;
+  }
+
+  /** Where group i is, for leading it. */
+  groupPos(i: number): V3 | null { return this.leaderOf(i)?.pos ?? null; }
+
+  /** The group under a screen point (-1..1, y up), or -1: nearest on screen within reach of its size. */
+  groupAt(viewProj: Float32Array, nx: number, ny: number): number {
+    let best = -1, bd = 1e9;
+    const n = this.pods.length + this.schools.length;
+    for (let i = 0; i < n; i++) {
+      const L = this.leaderOf(i)!;
+      const p = L.pos, m = viewProj;
+      const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+      if (w < 0.5) continue;
+      const sx = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
+      const sy = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
+      const size = i < this.pods.length ? this.pods[i].sp.length * (1 + this.pods[i].members.length * 0.5) : 6;
+      const reach = Math.max(0.16, Math.min(0.5, (size / w) * 0.9));
+      const d = Math.hypot(sx - nx, sy - ny);
+      if (d < reach && d / reach < bd) { bd = d / reach; best = i; }
+    }
+    return best;
+  }
+
+  /** Leads group i toward a point: it follows your finger. */
+  lead(i: number, p: V3): void { this.leaderOf(i)?.steer(p, 1.7); }
+
   /** Sends the nearest animal toward a point you touched. */
   call(p: V3): void {
     let best: Swimmer | null = null, bd = 1e9;
@@ -782,6 +836,8 @@ export class Creatures {
     // animals keep to the height the camera looks at, so looking up toward the surface still shows them
     const band = Math.min(-1.5, cam[1] + fwd[1] * 12);
     if (this.passing >= 0 && !this.pods[this.passing]?.leader.passing) this.passing = -1;
+    this.pods.forEach((pod, i) => { pod.leader.speed = pod.sp.speed * (this.levelOf(i) < 0.05 ? 0.45 : 1); });
+    this.schools.forEach((s, i) => { s.leader.speed = s.sp.speed * (this.levelOf(this.pods.length + i) < 0.05 ? 0.45 : 1); });
     for (const pod of this.pods) {
       const sp = pod.sp;
       pod.leader.step(dt, cam, fwd, band, sp.length + 6, sp.length * 2 + 34);
@@ -866,8 +922,12 @@ export class Creatures {
     gl.disable(gl.CULL_FACE);
     let p = this.hero;
     p.use(); applyCommon(gl, p, f);
-    for (const pod of this.pods) {
-      this.setSpecies(p, pod.sp, glow);
+    const glowOf = (i: number) => {
+      const lv = this.levelOf(i);
+      return glow * (lv < 0.05 ? 0.15 : 0.6 + 0.4 * Math.min(2, lv)) + (this.selected === i ? 1.2 : 0);
+    };
+    for (const [pi, pod] of this.pods.entries()) {
+      this.setSpecies(p, pod.sp, glowOf(pi));
       for (const sw of [pod.leader, ...pod.members.map((m) => m.sw)]) {
         gl.uniformMatrix4fv(p.u.uModel, false, sw.model());
         gl.uniform1f(p.u.uPhase, (sw.pos[0] * 0.37) % 10);
@@ -877,8 +937,8 @@ export class Creatures {
     }
     p = this.fish;
     p.use(); applyCommon(gl, p, f);
-    for (const s of this.schools) {
-      this.setSpecies(p, s.sp, glow);
+    for (const [si, s] of this.schools.entries()) {
+      this.setSpecies(p, s.sp, glowOf(this.pods.length + si));
       draw(gl, s.inst, gl.TRIANGLES, s.n);
     }
   }

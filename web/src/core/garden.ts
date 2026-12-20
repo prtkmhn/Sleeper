@@ -128,10 +128,10 @@ export function animalFor(id: string, d: Date): Animal {
   return a[dayOfYear(d) % a.length];
 }
 
-/** Today's animal first, then its neighbour in the list, so two kinds share the water. */
+/** Every kind of animal of a soundscape, today's first: each group plays its own part of the music. */
 export function animalsFor(id: string, d: Date): Animal[] {
   const a = gardenMode(id).animals, i = dayOfYear(d) % a.length;
-  return a.length > 1 ? [a[i], a[(i + 1) % a.length]] : [a[i]];
+  return a.map((_, k) => a[(i + k) % a.length]);
 }
 
 /** The next soundscape across (dir +1 / -1) within the same band, wrapping round. */

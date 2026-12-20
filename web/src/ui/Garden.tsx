@@ -10,6 +10,7 @@ import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
+import { type Voice, VOICE_LABEL } from '../core/voices';
 import { growInRealm } from '../state/compose';
 import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
@@ -56,7 +57,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.refs++; window.clearTimeout(sh.timer);
     sh.listen = (st) => { if (!dead) setStatus(st); };
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
-    sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); } })
+    sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
     const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop(); else w.start(); };
     document.addEventListener('visibilitychange', vis);
@@ -127,6 +128,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const tapTimer = useRef(0);
   const lastTap = useRef(0);
   const wheel = useRef({ z: 0, t: 0 });
+  /** A group of animals you're holding: drag up or down for its part louder or softer, tap to silence it. */
+  const grab = useRef<{ i: number; id: string; voice: Voice; y0: number; v0: number; moved: number; lx: number; ly: number } | null>(null);
+  /** Each silenced part's level before you silenced it, to bring it back. */
+  const muted = useRef<Partial<Record<Voice, number>>>({});
+  const trimOf = (v: Voice) => settings.get().trims[sRef.current.modeId]?.[v] ?? 1;
+  const groupName = (id: string) => { const n = ANIMAL_NAMES[id as keyof typeof ANIMAL_NAMES] ?? 'the fish'; return n[0].toUpperCase() + n.slice(1); };
+  const sayGroup = (id: string, v: Voice, level: number) => say(level < 0.05 ? `${groupName(id)} · ${VOICE_LABEL[v]} silent` : `${groupName(id)} · ${VOICE_LABEL[v]} ${Math.round(level * 100)}%`);
   const callAnimal = useCallback(() => {
     apiRef.current?.inspect('hero');
     player.callAnimal();
@@ -178,6 +186,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { player.setWorld(worldMusicFor(realm)); }, [realm]);
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
   useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
+  // each group of animals plays one part of the music; the world shows how loud by how brightly it glows
+  const trimsKey = JSON.stringify(st.trims[base.id] ?? {});
+  useEffect(() => { api?.setMix(mode.layers, st.trims[base.id] ?? {}); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, mode.id, base.id, trimsKey]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -287,6 +298,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (pointers.current.size > 2) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
+    // a finger on a group of animals takes hold of it and its part of the music
+    const [gx, gy] = norm(x, y);
+    const gi = apiRef.current?.groupAt(gx, gy) ?? -1;
+    const grp = gi >= 0 ? apiRef.current!.groups[gi] : null;
+    if (grp) {
+      grab.current = { i: gi, id: grp.id, voice: grp.voice, y0: y, v0: trimOf(grp.voice), moved: 0, lx: x, ly: y };
+      apiRef.current!.hold(gi);
+      sayGroup(grp.id, grp.voice, trimOf(grp.voice));
+      path.current = [];
+      return;
+    }
     path.current = [{ x, y, t: e.timeStamp }];
     trail.current = [{ x, y, t: performance.now() }];
     plucked.current = 0;
@@ -323,6 +345,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       }
       return;
     }
+    const gb = grab.current;
+    if (gb) {
+      gb.moved += Math.hypot(x - gb.lx, y - gb.ly); gb.lx = x; gb.ly = y;
+      const [nx, ny] = norm(x, y);
+      apiRef.current?.lead(gb.i, nx, ny);
+      if (gb.moved > 12) {
+        const level = Math.round(Math.max(0, Math.min(2, gb.v0 + (gb.y0 - y) / 160)) * 20) / 20;
+        if (level !== trimOf(gb.voice)) { setTrim(gb.voice, level); sayGroup(gb.id, gb.voice, level); }
+      }
+      return;
+    }
     const p = path.current;
     if (!p.length) {
       // a mouse resting over the water leans the view a little, like tilting a phone
@@ -354,6 +387,20 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     // iOS only lets a tap's end ask for motion
     ensureTilt();
     pointers.current.delete(e.pointerId);
+    const gb = grab.current;
+    if (gb) {
+      grab.current = null;
+      apiRef.current?.hold(-1);
+      if (gb.moved < 12) {
+        // a tap on a group silences its part, or brings it back as it was
+        const now = trimOf(gb.voice);
+        const next = now < 0.05 ? (muted.current[gb.voice] ?? 1) : 0;
+        if (next === 0) muted.current[gb.voice] = now;
+        setTrim(gb.voice, next);
+        sayGroup(gb.id, gb.voice, next);
+      }
+      return;
+    }
     const pz = pinch.current;
     if (pz) {
       if (pointers.current.size === 0) {
