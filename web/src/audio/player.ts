@@ -109,6 +109,7 @@ export class LullPlayer {
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
   setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
   setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
+  setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
   play(): void { this.send({ type: 'play' }); }

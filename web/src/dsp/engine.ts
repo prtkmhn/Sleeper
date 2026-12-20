@@ -4,9 +4,9 @@
 
 import { chordNotes, midiToHz, nextChordIndex, scaleNote } from '../core/music';
 import { Rng } from '../core/rng';
-import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
+import type { LayerName, LayerTrims, ModeSpec, Orchestra, NoiseColor, SoundParams } from '../core/types';
 import { LAYER_NAMES } from '../core/types';
-import type { Parts, Voice } from '../core/voices';
+import type { Lives, Parts, Voice } from '../core/voices';
 import { VOICES } from '../core/voices';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
@@ -14,6 +14,7 @@ import { Extras } from './extras';
 import { Ocean, type OceanParams } from './ocean';
 
 /** Layers that are background sound, not music: the background level scales them. */
+const VOICE_SET = new Set<string>(VOICES);
 const AMBIENT = new Set<string>(['noise', 'vinyl', 'birds', 'stream', 'thunder', 'wind', 'rain', 'fire', 'waves', 'crickets']);
 import { Composer, type WorldMusic } from './composer';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
@@ -303,8 +304,21 @@ export class LullEngine {
   private parts: Parts = {};
   setParts(p: Parts): void { this.parts = { ...p }; }
   private oct(v: Voice): number { return Math.round(this.parts[v]?.pitch ?? 0); }
-  private busy(v: Voice): number { return this.parts[v]?.busy ?? 1; }
+  private busy(v: Voice): number {
+    const l = this.lives[v]?.lift ?? 1;
+    return (this.parts[v]?.busy ?? 1) * (l < 1 ? l : 1 + (l - 1) * 0.6);
+  }
   private hit(v: Voice): void { this.telemetry.hits[VOICES.indexOf(v)]++; }
+
+  /** How the animals feel and where they swim: louder and busier when curious, quieter and sparser at rest. */
+  private lives: Lives = {};
+  setLives(l: Lives): void { this.lives = { ...l }; }
+  private lift(v: Voice): number { return this.lives[v]?.lift ?? 1; }
+  /** A note's pan pulled toward where its animals swim. */
+  private place(v: Voice, pan: number): number {
+    const l = this.lives[v];
+    return l ? Math.max(-0.95, Math.min(0.95, pan * 0.55 + l.pan * 0.7)) : pan;
+  }
 
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
@@ -325,7 +339,18 @@ export class LullEngine {
   }
 
   /** The world of the sea you're in gives the music its own voice on top; null for none. */
-  setWorld(w: WorldMusic | null): void { this.composer.setWorld(w); }
+  setWorld(w: WorldMusic | null): void { this.composer.setWorld(w); this.world = w; this.worldOrch = null; }
+  private world: WorldMusic | null = null;
+  private worldOrch: { base: Orchestra; o: Orchestra } | null = null;
+  /** Each world lends the mode's orchestra its own lead and sparkle, so a reef and an abyss do not sound alike. */
+  private orch(): Orchestra {
+    const base = this.mode.orchestra, w = this.world;
+    if (!w) return base;
+    if (this.worldOrch?.base !== base) {
+      this.worldOrch = { base, o: { ...base, melody: w.lead, sparkle: base.sparkle === 'none' ? 'none' : w.answer } };
+    }
+    return this.worldOrch.o;
+  }
 
   /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
   setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
@@ -423,7 +448,7 @@ export class LullEngine {
       this.hit('pad');
       let stagger = 0;
       for (let i = 0; i < voiced.length; i++) {
-        const pan = (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
+        const pan = this.place('pad', (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15));
         const det = this.rng.range(5, 11);
         const ph = this.rng.next();
         if (!padKept[i]) {
@@ -506,7 +531,7 @@ export class LullEngine {
   /** Eno-style tape loops: each loop repeats a short phrase on its own period, so the music never quite repeats. */
   private initLoops(): void {
     const m = this.mode;
-    const o = m.orchestra;
+    const o = this.orch();
     this.loops = [];
     const n = Math.max(1, Math.min(LOOP_RATIOS.length, o.loops));
     const len = m.scale.length;
@@ -533,7 +558,7 @@ export class LullEngine {
 
   private runLoops(): void {
     const m = this.mode;
-    const o = m.orchestra;
+    const o = this.orch();
     const density = this.params.density;
     const active = Math.max(1, Math.round(this.loops.length * (0.35 + 0.65 * density)));
     const stretch = Math.max(0.6, Math.min(1.6, 72 / this.params.tempo));
@@ -617,9 +642,10 @@ export class LullEngine {
         }
       }
       this.hit('bells');
+      if (this.lives.bells) q = { ...q, pan: this.place('bells', q.pan) };
     }
     const m = this.mode;
-    const o = m.orchestra;
+    const o = this.orch();
     const density = this.params.density;
     const width = this.rng.range(4, 12);
     if (q.kind === 'chime') {
@@ -692,7 +718,7 @@ export class LullEngine {
       const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24) + 12 * this.oct('arp');
       this.hit('arp');
       this.arpIndex++;
-      const pan = Math.sin(this.arpIndex * 0.9) * 0.6;
+      const pan = this.place('arp', Math.sin(this.arpIndex * 0.9) * 0.6);
       const zones = this.bank[m.orchestra.arp];
       if (zones) {
         const vel = t % 4 === 0 ? 0.75 : 0.55;
@@ -749,7 +775,7 @@ export class LullEngine {
     const m = this.mode;
     const tr = this.trims;
     for (const k of LAYER_NAMES) {
-      const trim = (tr[k] ?? 1) * (AMBIENT.has(k) ? this.ambience : 1);
+      const trim = (tr[k] ?? 1) * (AMBIENT.has(k) ? this.ambience : 1) * (VOICE_SET.has(k) ? this.lift(k as Voice) : 1);
       this.lv[k] = this.sm[k].tick(p.layers[k] * trim);
     }
     this.bright = this.smBright.tick(p.brightness);

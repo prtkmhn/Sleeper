@@ -5,7 +5,7 @@ import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
-import { type Voice, roleOf, voiceIn } from '../../core/voices';
+import { type Lives, MOOD_LIFT, type Voice, roleOf, voiceIn } from '../../core/voices';
 import { type Mind, newMind, think } from './mind';
 
 // ---------------------------------------------------------------- geometry
@@ -542,13 +542,24 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   float emit, shine;
   vec3 albedo = skin(vLp, normalize(vLn), vUv.x, vUv.y, emit, shine);
+  // skin that isn't plastic: fine wrinkles and scars bend the light and break up the colour a little
+  vec3 bq = vLp * 46.0;
+  vec3 bump = vec3(vnoise(bq), vnoise(bq + 7.3), vnoise(bq + 13.1)) - 0.5;
+  n = normalize(n + bump * 0.22);
+  albedo *= 0.9 + 0.2 * vnoise(vLp * 23.0 + 4.0);
   vec3 v = normalize(uCam - vWp);
   float ao = 0.55 + 0.45 * smoothstep(-1.0, 0.6, n.y);
   vec3 col = albedo * underwaterLight(vWp, n, ao);
+  // in the dark deep the glow you hold lights the animals from your side, so they keep their shape
+  float dark = 1.0 - uLight;
+  float wrap = dot(n, v) * 0.5 + 0.5;
+  col += albedo * mix(uMid, uAccent, 0.5) * (0.16 + 0.34 * dark) * wrap * wrap;
   vec3 h = normalize(uSunDir + v);
   float spec = pow(max(dot(n, h), 0.0), 40.0) * shine * uLight;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uTop * spec * 1.2 + water(-v) * fres * 0.12;
+  // the water's light wraps round the silhouette
+  col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.22 + 0.4 * dark);
   col += uAccent * (emit * (0.7 + 0.6 * uBeat) + uGlow * fres);
   if (uPattern == 31) {
     // a living cell: you see through the membrane to a bright nucleus and drifting grains
@@ -700,7 +711,7 @@ export class Creatures {
       for (let gi = 0; gi < groups; gi++) {
         const n = Math.floor(schoolCount / groups);
         const yaw = Math.atan2(fwd[2], fwd[0]) + r.range(-1.2, 1.2);
-        const d = r.range(9, 22);
+        const d = r.range(7, 17);
         const start: V3 = [cam[0] + Math.cos(yaw) * d, cam[1] + r.range(-3, 3), cam[2] + Math.sin(yaw) * d];
         const leader = new Swimmer({ ...ssp, length: 3 }, r, start, [Math.sin(yaw), 0, -Math.cos(yaw)]);
         leader.speed = ssp.speed;
@@ -721,7 +732,7 @@ export class Creatures {
         const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
         for (let i = 0; i < n; i++) {
           bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-          bufPos[i * 4 + 3] = r.range(0.8, 1.25);
+          bufPos[i * 4 + 3] = r.range(1.35, 2.05);
         }
         const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
         this.schools.push({ sp: ssp, mesh: fm, leader, n, ball, mind: newMind(() => r.next()), look: 0, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -772,6 +783,27 @@ export class Creatures {
   levelOf(i: number): number {
     const g = this.groups[i];
     return g ? this.trims[g.voice] ?? 1 : 1;
+  }
+
+  /** Group i's mood now: what it feels like doing, which colours its part of the music. */
+  moodOf(i: number): string {
+    const g = i < this.pods.length ? this.pods[i] : this.schools[i - this.pods.length];
+    return !g ? 'roam' : this.selected === i ? 'curious' : g.mind.mood;
+  }
+
+  /** How each part's animals feel and where they swim on screen, averaged over the groups that play it. */
+  lives(viewProj: Float32Array | null): Lives {
+    const sum: Partial<Record<Voice, { lift: number; pan: number; n: number }>> = {};
+    this.groups.forEach((g, i) => {
+      const s = viewProj ? this.screenOf(viewProj, i) : null;
+      const a = (sum[g.voice] ??= { lift: 0, pan: 0, n: 0 });
+      a.lift += MOOD_LIFT[this.moodOf(i)] ?? 1;
+      a.pan += s ? Math.max(-1, Math.min(1, s.x)) : 0;
+      a.n++;
+    });
+    const out: Lives = {};
+    for (const [v, a] of Object.entries(sum)) out[v as Voice] = { lift: a!.lift / a!.n, pan: a!.pan / a!.n };
+    return out;
   }
 
   /** Where group i is, for leading it. */

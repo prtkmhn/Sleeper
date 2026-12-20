@@ -3,13 +3,14 @@ import type { EngineTelemetry } from '../dsp/engine';
 import type { SampleBank } from '../dsp/sampler';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
-import type { Parts } from '../core/voices';
+import type { Lives, Parts } from '../core/voices';
 
 export type ToEngine =
   | { type: 'mode'; mode: ModeSpec; params: SoundParams }
   | { type: 'params'; params: SoundParams }
   | { type: 'trims'; trims: LayerTrims }
   | { type: 'parts'; parts: Parts }
+  | { type: 'lives'; lives: Lives }
   | { type: 'volume'; volume: number }
   | { type: 'noise'; color: NoiseColor }
   | { type: 'play' }
@@ -32,6 +33,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'params': e.setParams(m.params); break;
     case 'trims': e.setTrims(m.trims); break;
     case 'parts': e.setParts(m.parts); break;
+    case 'lives': e.setLives(m.lives); break;
     case 'volume': e.setVolume(m.volume); break;
     case 'noise': e.setNoiseColor(m.color); break;
     case 'play': e.play(); break;

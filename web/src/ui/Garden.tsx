@@ -530,6 +530,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     let lastHits = [...(player.telemetry.hits ?? [0, 0, 0, 0, 0])], wasPlaying = false, lastScene = '';
     const rings: { x: number; y: number; r: number; t: number }[] = [];
     const ringAt: number[] = [];
+    let livesAt = 0;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
@@ -628,6 +629,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       const sceneKey = ss.modeId + gs.map((g) => g.id).join();
       if ((ss.playing && !wasPlaying) || sceneKey !== lastScene) introAt.current = now2;
       wasPlaying = ss.playing; lastScene = sceneKey;
+      // the animals' moods and places steer the music a few times a second
+      if (ss.playing && now2 - livesAt > 300) { livesAt = now2; player.setLives(A.lives()); }
       const spot = (i: number) => {
         const sc = A.groupScreen(i);
         if (!sc) return null;
@@ -681,7 +684,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         const intro = ss.playing ? clampN((9000 - since) / 1500, 0, 1) * clampN((since - i * 300) / 600, 0, 1) : 0;
         const a = held || hov ? 1 : hushed ? 0.75 : intro;
         if (a < 0.02) return;
-        const name = `${groupName(g.id)} · ${VOICE_LABEL[g.voice]}${hushed ? ' · hushed' : ''}`;
+        const mood = A.groupMood(i), feel = hushed ? ' · hushed' : mood === 'curious' ? ' · curious' : mood === 'rest' ? ' · resting' : '';
+        const name = `${groupName(g.id)} · ${VOICE_LABEL[g.voice]}${feel}`;
         const top = p.y - p.r * (held ? 0.8 : 0.6) - 14;
         ctx.shadowColor = 'rgba(0,10,25,.85)'; ctx.shadowBlur = 10;
         ctx.font = '500 14px system-ui, sans-serif'; ctx.fillStyle = `rgba(240,252,255,${(0.95 * a).toFixed(3)})`;

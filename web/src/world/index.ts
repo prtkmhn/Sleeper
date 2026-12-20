@@ -79,6 +79,10 @@ export interface World {
   groupScreen(i: number): { x: number; y: number; r: number } | null;
   /** How lit group i is from its last note, 0..1. */
   groupFlash(i: number): number;
+  /** Group i's mood: roam, curious or rest. */
+  groupMood(i: number): string;
+  /** How each part's animals feel and where they swim, for the music. */
+  lives(): import('../core/voices').Lives;
   /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
   setMix(layers: Record<string, number>, trims: Record<string, number>): void;
   destroy(): void;
@@ -557,6 +561,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     note(v) { creatures.note(v); },
     groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
     groupFlash(i) { return creatures.flashOf(i); },
+    groupMood(i) { return creatures.moodOf(i); },
+    lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
     setMix(layers, trims) { creatures.setMix(layers, trims); },
     inspect(kind, y) { if (y !== undefined) yaw = y; if (kind === 'hero') nextPass = 0; else if (kind !== 'none') inspectT = time; },
     destroy() {

@@ -295,8 +295,28 @@ void main() {
   vec3 alb = vCol;
   vec3 emit = vec3(0.0);
   float detail = fbm(vWp * 1.7);
-  if (vMat == 0) alb *= 0.75 + 0.5 * detail;
-  else if (vMat == 1) alb *= 0.85 + 0.25 * vnoise(vWp * 6.0);
+  vec3 v = normalize(uCam - vWp);
+  if (vMat == 0 || vMat == 1) {
+    // rough stone and rippled sand: small bumps bend the light so the surfaces aren't smooth plastic
+    vec3 bq = vWp * (vMat == 0 ? 2.6 : 5.0);
+    n = normalize(n + (vec3(vnoise(bq), vnoise(bq + 5.2), vnoise(bq + 11.7)) - 0.5) * (vMat == 0 ? 0.55 : 0.25));
+  }
+  if (vMat == 0) {
+    alb *= 0.75 + 0.5 * detail;
+    // cracks and hollows stay dark, upward faces gather a soft dusting of sediment and green
+    float cavity = smoothstep(0.35, 0.6, fbm(vWp * 0.8 + 9.0));
+    alb *= 0.6 + 0.4 * cavity;
+    float dust = smoothstep(0.35, 0.85, n.y) * smoothstep(0.35, 0.65, vnoise(vWp * 3.1));
+    alb = mix(alb, mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), vnoise(vWp * 0.7)), dust * 0.45);
+    // in the dark, tiny living specks glow on the stone
+    float speck = step(0.985, hash1(floor(vWp * 9.0))) * (1.0 - uLight);
+    emit += uAccent * speck * (0.6 + 0.6 * sin(uTime * 1.3 + hash1(floor(vWp * 9.0) + 2.0) * 40.0)) * (0.6 + 0.8 * uGlow);
+  }
+  else if (vMat == 1) {
+    float rip = sin(dot(vWp.xz, vec2(0.8, 0.6)) * 3.2 + fbm(vWp * 0.4) * 6.0);
+    alb *= (0.85 + 0.25 * vnoise(vWp * 6.0)) * (0.88 + 0.12 * rip);
+    alb = mix(alb, vec3(0.95, 0.92, 0.85), step(0.992, hash1(floor(vWp * 14.0))) * 0.7);
+  }
   else if (vMat == 2) {
     alb *= 0.8 + 0.35 * vnoise(vWp * 14.0);
     // corals glow softly in the dark, the way they do under blue light
@@ -333,6 +353,10 @@ void main() {
   }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
+  // a soft light from your side and a rim of water light, so dark rock keeps its shape instead of going flat
+  float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
+  col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.08 + 0.18 * dark);
   outColor = vec4(fogged(col, vWp), 1.0);
 }`;
 
@@ -531,6 +555,13 @@ export class Scenery {
           addPlant(s.p, norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), r.range(4, 11) * (R / 5), r.range(0.18, 0.32), r.next(), 0);
         }
       }
+      // a few small stones float round each island, or lie tumbled at its foot on the floor
+      const stones = Math.round(r.range(2, 5) * (0.5 + 0.5 * detail));
+      for (let k = 0; k < stones; k++) {
+        const a = r.range(0, Math.PI * 2), d = R * r.range(1.4, 2.4), sr = R * r.range(0.12, 0.28);
+        const p: V3 = [at[0] + Math.cos(a) * d, floor ? groundY + sr * 0.2 : at[1] + r.range(-R * 0.8, R * 0.6), at[2] + Math.sin(a) * d];
+        island(g, p, sr, look.islandStyle, seed + i * 7.3 + k * 1.9 + 40);
+      }
       if (look.islandStyle === 'vent') {
         const top = add(at, [0, R * 0.25, 0]);
         tube(g, [top, add(top, [0.2, 1.6, 0]), add(top, [0.1, 3.1, 0.3]), add(top, [0.4, 4.2, 0.2])], 0.9, 0.45, hex('#2b1f1b'), MAT.vent, 8);
@@ -568,6 +599,17 @@ export class Scenery {
       crinoid([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(2, 5));
     }
     if (floor && look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
+      // seagrass in tufts and boulders scattered over the sand
+      for (let i = 0; i < 70 * detail + 20; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(6, 70), c: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d], hue = r.next();
+        for (let q = 0; q < 9; q++) {
+          addPlant([c[0] + r.range(-0.6, 0.6), c[1], c[2] + r.range(-0.6, 0.6)], norm([r.range(-0.25, 0.25), 1, r.range(-0.25, 0.25)]), r.range(0.8, 2.2), r.range(0.04, 0.07), hue, 0);
+        }
+      }
+      for (let i = 0; i < 14 * detail + 4; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(8, 80), sr = r.range(0.6, 2.4);
+        island(g, [Math.cos(a) * d, groundY - 2.2 + sr * 0.3, Math.sin(a) * d], sr, look.islandStyle, seed + 900 + i * 2.3);
+      }
       // a kelp forest or a coral garden across the sand
       for (let i = 0; i < 260 * look.kelp * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(8, 90);
