@@ -13,7 +13,7 @@ describe('each world gives the music its own voice', () => {
   it('every world has music, and they differ', () => {
     const ws = realms.map((r) => worldMusicFor(r));
     for (const w of ws) expect(w).not.toBeNull();
-    expect(new Set(ws.map((w) => `${w!.lead}/${w!.bedKind}`)).size).toBe(6);
+    expect(new Set(ws.map((w) => `${w!.lead}/${w!.bedKind}`)).size).toBe(realms.length);
   });
 
   it('states a motif, answers it and keeps playing, with rests between', () => {

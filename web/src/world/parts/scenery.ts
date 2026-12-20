@@ -599,8 +599,22 @@ export class Scenery {
       crinoid([Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(2, 5));
     }
     if (floor && look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
+      // each world dresses its floor its own way: seagrass meadows on the sand, chimneys and embers by the vents,
+      // crystal clusters in the glowing deep, ice shards where it snows
+      const st = look.islandStyle;
+      const grassy = st === 'coral' || st === 'rock';
+      if (st === 'vent') for (let i = 0; i < 22 * detail + 6; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(8, 70), h = r.range(2, 7);
+        const p: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d];
+        tube(g, [p, add(p, [r.range(-0.3, 0.3), h * 0.4, 0]), add(p, [r.range(-0.5, 0.5), h * 0.75, r.range(-0.3, 0.3)]), add(p, [r.range(-0.4, 0.4), h, r.range(-0.4, 0.4)])], r.range(0.5, 1.1), 0.3, hex('#241a16'), MAT.vent, 8);
+        if (r.next() < 0.5) crystal(g, r, add(p, [r.range(-1.5, 1.5), 0, r.range(-1.5, 1.5)]), r.range(0.4, 0.9), hex('#ff7a3a'));
+      }
+      if (st === 'crystal' || st === 'ice') for (let i = 0; i < 30 * detail + 8; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(7, 70);
+        crystal(g, r, [Math.cos(a) * d, groundY - 1.5, Math.sin(a) * d], r.range(0.6, 1.6), st === 'ice' ? mix3(hex('#dff6ff'), acc, 0.2) : acc);
+      }
       // seagrass in tufts and boulders scattered over the sand
-      for (let i = 0; i < 70 * detail + 20; i++) {
+      for (let i = 0; i < (grassy ? (st === 'coral' ? 110 : 70) * detail + 20 : 0); i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(6, 70), c: V3 = [Math.cos(a) * d, groundY - 1.6, Math.sin(a) * d], hue = r.next();
         for (let q = 0; q < 9; q++) {
           addPlant([c[0] + r.range(-0.6, 0.6), c[1], c[2] + r.range(-0.6, 0.6)], norm([r.range(-0.25, 0.25), 1, r.range(-0.25, 0.25)]), r.range(0.8, 2.2), r.range(0.04, 0.07), hue, 0);

@@ -891,7 +891,7 @@ export class Creatures {
     const groups: { leader: Swimmer; sp: Species; mind: Mind; look: number }[] = [...this.pods, ...this.schools];
     const fade = Math.exp(-dt * 3.5);
     for (let i = 0; i < groups.length; i++) this.flash[i] = (this.flash[i] ?? 0) * fade;
-    groups.forEach((g, i) => this.live(g, i, dt, f));
+    groups.forEach((g, i) => this.live(g, i, dt, f, disturb));
     // pods keep their distance from each other
     for (let a = 0; a < this.pods.length; a++) {
       for (let b = a + 1; b < this.pods.length; b++) {
@@ -924,7 +924,7 @@ export class Creatures {
   }
 
   /** One group's mood for this frame: how lively its part is, the beat, whether it is tired or wants a look at you. */
-  private live(g: { leader: Swimmer; sp: Species; mind: Mind; look: number }, i: number, dt: number, f: Frame): void {
+  private live(g: { leader: Swimmer; sp: Species; mind: Mind; look: number }, i: number, dt: number, f: Frame, disturb: Disturbance[]): void {
     const L = g.leader, lv = this.levelOf(i);
     L.push = [0, 0, 0];
     const held = this.selected === i || (i < this.pods.length && this.passing === i);
@@ -940,6 +940,31 @@ export class Creatures {
     } else if (mood === 'rest' && changed) {
       // sink a little and drift on ahead
       L.steer(add(L.pos, add(scale(L.dir, g.sp.length * 2 + 6), [0, -2, 0])), 0.6);
+    } else if (mood === 'roam' && !held && i < this.pods.length) {
+      // now and then a roaming pod falls in behind another group for a while, so the sea has company in it
+      g.look -= dt;
+      if (g.look <= 0) {
+        g.look = 9 + this.rnd.range(0, 9);
+        const n = this.pods.length + this.schools.length;
+        const j = Math.floor(this.rnd.range(0, n));
+        const other = j !== i ? this.leaderOf(j) : null;
+        if (other && this.rnd.next() < 0.45) {
+          const gap = g.sp.length + other.sp.length + 4;
+          L.steer(add(other.pos, add(scale(other.dir, -gap), [this.rnd.range(-2, 2), this.rnd.range(-1, 1), this.rnd.range(-2, 2)])), 1.1);
+        }
+      }
+    }
+    if (held) return;
+    // a touch in the water: small animals dart away from it, big ones turn to see what it was
+    for (const d of disturb) {
+      const age = f.time - d.t;
+      if (age < 0 || age > 0.25) continue;
+      const to = sub(d.p, L.pos), dd = len(to);
+      const reach = (10 + g.sp.length * 2) * d.s;
+      if (dd > reach || dd < 1e-3) continue;
+      if (g.sp.length < 2.5) L.steer(add(L.pos, scale(to, -(g.sp.length * 3 + 8) / dd)), 2.2);
+      else L.steer(add(d.p, scale(to, -(g.sp.length + 3) / dd)), 1.0);
+      g.look = 6;
     }
   }
 

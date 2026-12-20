@@ -659,6 +659,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       const st0 = settings.get(), trims = st0.trims[ss.modeId] ?? {}, parts = st0.parts[ss.modeId] ?? {};
       const fresh = !st0.tried.includes('group'), since = now2 - introAt.current, mouse = matchMedia('(hover: hover)').matches;
       ctx.textAlign = 'center';
+      // until you've led one, the animal nearest the middle keeps its name and says how to play it
+      let guide = -1;
+      if (fresh && ss.playing) {
+        const mx = w / 2, my = h / 2;
+        let bd = 1e9;
+        gs.forEach((_, i) => { const q = spot(i); if (q) { const d = Math.hypot(q.x - mx, q.y - my); if (d < bd) { bd = d; guide = i; } } });
+      }
       gs.forEach((g, i) => {
         const p = spot(i);
         if (!p) return;
@@ -682,7 +689,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           }
         }
         const intro = ss.playing ? clampN((9000 - since) / 1500, 0, 1) * clampN((since - i * 300) / 600, 0, 1) : 0;
-        const a = held || hov ? 1 : hushed ? 0.75 : intro;
+        const a = held || hov ? 1 : hushed ? 0.75 : i === guide ? Math.max(intro, 0.8) : intro;
         if (a < 0.02) return;
         const mood = A.groupMood(i), feel = hushed ? ' · hushed' : mood === 'curious' ? ' · curious' : mood === 'rest' ? ' · resting' : '';
         const name = `${groupName(g.id)} · ${VOICE_LABEL[g.voice]}${feel}`;
@@ -694,6 +701,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         if (held) more = `${Math.round(lv * 100)}% · ${pitchWord(pitch)} · ${busyWord(busy)}`;
         else if (hov) more = hushed ? 'click to bring it back' : `drag ↕ louder · ↔ higher · scroll ${mouse ? '' : 'or pinch '}busier · click to hush`;
         else if (hushed) more = 'tap to bring it back';
+        else if (i === guide) more = mouse ? 'drag me ↕ louder · ↔ higher' : 'touch and drag me ↕ louder · ↔ higher';
         if (more) {
           ctx.font = '400 12px system-ui, sans-serif'; ctx.fillStyle = `rgba(225,245,255,${(0.75 * a).toFixed(3)})`;
           ctx.fillText(more, p.x, held ? p.y + p.r * 0.8 + 40 : top + 17);
