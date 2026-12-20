@@ -39,6 +39,8 @@ export type TimerKind = 'none' | 'fixed' | 'intervals';
 export interface SessionState {
   modeId: string;
   playing: boolean;
+  starting: boolean;
+  audioError: boolean;
   startedAt: number;          // when the current play run began
   timerKind: TimerKind;
   timerMinutes: number;       // for 'fixed'
@@ -70,7 +72,7 @@ export interface SessionState {
 const initialMode = settings.get().lastMode;
 let state: SessionState = {
   modeId: initialMode,
-  playing: false,
+  playing: false, starting: false, audioError: false,
   startedAt: 0,
   timerKind: 'none',
   timerMinutes: 30,
@@ -105,7 +107,7 @@ let fadeTimer = 0;
 function hourNow(d = new Date()): number { return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
 
 /** The mode actually sounding: focus breaks borrow Relax; a session's last stretch may hand over (Power Nap wakes you). */
-function soundingModeId(): string {
+export function soundingModeId(): string {
   if (state.onBreak) return 'relax';
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (sp?.outroMode && (state.sessionPhase === 'outro' || state.sessionPhase === 'done')) return sp.outroMode;
@@ -155,7 +157,8 @@ function recompute(sendMode = false): void {
   const params = now === before ? shaped.params : shapeParams(computeSoundParams(mode, contextInputs()), now).params;
   set({ params, now: Date.now() });
   if (!player.ready) return;
-  if (sendMode) {
+  // A replaced AudioContext has a new engine, even if the choice hasn't changed.
+  if (sendMode || player.modeId !== now) {
     player.setMode(mode, params);
     const st = settings.get();
     player.setTrims(st.trims[state.modeId] ?? {});
@@ -233,12 +236,19 @@ export async function startPrompt(text: string): Promise<void> {
   const r = parsePrompt(text);
   if (r.sessionId) return startSession(r.sessionId, r.minutes ?? undefined, { layers: r.layers, label: r.label });
   // Anything that isn't one of the guided sessions becomes a soundscape of its own, composed from the words.
+  // Unlock audio before the optional model can consume the user activation.
+  const request = ++playRequest;
+  player.seed = nightSeed(myTaste());
+  void player.start().catch(() => {});
   const c = await composeFromWords(text);
+  if (request !== playRequest) return;
   if (state.playing) finishRun();
   set({ sessionId: null, layerAdds: {}, label: c.mode.name, playing: false });
   if (r.minutes) set({ timerKind: 'fixed', timerMinutes: r.minutes });
   await play(c.mode.id, true);
 }
+
+let playRequest = 0;
 
 export async function play(modeId = state.modeId, keepSession = false): Promise<void> {
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
@@ -249,14 +259,24 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   window.clearTimeout(fadeTimer);
   if (SLEEPY.has(modeId)) settings.set({ taste: planNight(myTaste()) });
   player.seed = nightSeed(myTaste());
-  await player.start();
+  const request = ++playRequest;
+  set({ starting: true, audioError: false });
+  try {
+    await player.start();
+  } catch {
+    if (request !== playRequest) return;
+    pause();
+    set({ modeId, audioError: true });
+    return;
+  }
+  if (request !== playRequest) return;
   player.setVolume(settings.get().volume);
-  const changed = modeId !== state.modeId || !state.playing;
+  const changed = modeId !== state.modeId || !state.playing || state.onBreak;
   if (modeId !== state.modeId) finishRun();
   settings.set({ lastMode: modeId });
   const now = Date.now();
   set({
-    modeId, playing: true, onBreak: false,
+    modeId, playing: true, starting: false, onBreak: false,
     startedAt: modeId !== state.modeId || !state.playing ? now : state.startedAt,
   });
   armTimer();
@@ -266,10 +286,11 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
 }
 
 export function pause(): void {
+  playRequest++;
   window.clearTimeout(fadeTimer);
   finishRun();
   player.pause();
-  set({ playing: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: null });
+  set({ playing: false, starting: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: null });
   updateMediaSession();
 }
 
@@ -279,7 +300,27 @@ export function endSession(): void {
   recompute(true);
 }
 
-export function toggle(): void { if (state.playing) pause(); else void play(); }
+export function toggle(): void {
+  if (state.playing || state.starting) pause();
+  else void play(state.modeId, state.audioError);
+}
+
+/** Reconnect a suspended or failed graph without restarting the timer or session. */
+export async function recoverAudio(): Promise<void> {
+  if (!state.playing) return play(state.modeId, state.audioError);
+  const request = ++playRequest;
+  set({ starting: true, audioError: false });
+  try {
+    await player.start();
+    if (request !== playRequest) return;
+    player.setVolume(settings.get().volume);
+    recompute();
+    player.play();
+    set({ starting: false });
+  } catch {
+    if (request === playRequest) { pause(); set({ audioError: true }); }
+  }
+}
 
 export function setTimer(kind: TimerKind, minutes = state.timerMinutes): void {
   set({ timerKind: kind, timerMinutes: minutes });
@@ -381,8 +422,13 @@ export function setNoise(c: import('../core/types').NoiseColor): void {
   player.setNoiseColor(c);
 }
 export function selectMode(id: string): void {
-  if (state.playing) void play(id);
-  else { settings.set({ lastMode: id }); set({ modeId: id }); recompute(); }
+  if (state.playing || state.starting) void play(id);
+  else {
+    playRequest++;
+    settings.set({ lastMode: id });
+    set({ modeId: id, audioError: false, sessionId: null, label: null, layerAdds: {} });
+    recompute();
+  }
 }
 
 // ---- Lock screen / headphone controls

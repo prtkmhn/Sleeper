@@ -4,7 +4,7 @@ import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
 import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import {
-  enableLocation, endSession, resetTrims, setAlarm, setPart, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
+  enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
   toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
@@ -108,10 +108,10 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
 export function MixerSheet({ onClose }: { onClose: () => void }) {
   const s = useSession();
   const st = useSettings();
-  const mode = modeById(s.modeId);
+  const mode = modeById(soundingModeId());
   const trims = st.trims[s.modeId] ?? {};
   const isNature = mode.id === 'nature';
-  const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && (mode.layers[k] > 0 || (k === 'rain' && mode.weatherTexture)));
+  const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && s.params.layers[k] > 0);
   const noiseOn = mode.layers.noise > 0;
   const current = st.noise[s.modeId] ?? mode.noiseColor;
   const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
@@ -120,6 +120,14 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
       <label className="slider">
         <span>Volume</span>
         <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
+      </label>
+      <label className="slider">
+        <span>Sea · animal calls and bubbles</span>
+        <input type="range" min={0} max={1} step={0.01} value={st.ocean} onChange={(e) => setOceanLevel(+e.target.value)} />
+      </label>
+      <label className="slider">
+        <span>Background · weather and noise</span>
+        <input type="range" min={0} max={1} step={0.01} value={st.ambience} onChange={(e) => settings.set({ ambience: +e.target.value })} />
       </label>
       {mode.tune && (
         <label className="slider tune">
@@ -178,7 +186,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
-      <button className="text-btn" onClick={() => { resetTrims(); if (isNature) settings.set({ nature: {} }); }}>Reset mix</button>
+      <button className="text-btn" onClick={() => { resetTrims(); settings.set({ ocean: 0.5, ambience: 0.25 }); if (isNature) settings.set({ nature: {} }); }}>Reset mix</button>
     </Sheet>
   );
 }
@@ -268,7 +276,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </label>
       <p className="hint">Lull makes every sound live on your device. Nothing is recorded and nothing is sent anywhere, apart from asking Open-Meteo for the weather when you turn that on.</p>
       <p className="hint">The sea, its animals and its music are drawn and played live by Lull's own code. The first version of the water was inspired by <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura.</p>
-      <button className="text-btn" onClick={() => settings.set({ gardenHints: false })}>Show the water gestures again</button>
+
     </Sheet>
   );
 }

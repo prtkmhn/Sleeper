@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { MODES, modeById } from '../core/modes';
 import { SESSIONS, sessionById } from '../core/sessions';
 import { player } from '../audio/player';
-import { boot, play, rateNight, selectMode, startPrompt, toggle, useSession } from '../state/session';
+import { boot, play, rateNight, startPrompt, toggle, useSession } from '../state/session';
 import { describeTaste } from '../core/taste';
 import { settings, streak, useSettings, useStats } from '../state/store';
 import { clock, condLabel, greeting, suggestedMode, tempLabel } from './format';
@@ -11,6 +11,10 @@ import { EnergyCard } from './Energy';
 import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
 import { Visual } from './Visual';
 import { GardenScreen, type GardenSheet } from './Garden';
+import { smartPick } from '../core/smartpick';
+import { daylightAt } from '../core/context';
+import { reasonFor } from './sounds';
+import { useDeliberateTaps } from './taps';
 import { Sheet } from './Sheet';
 
 type SheetName = GardenSheet | { session: string } | null;
@@ -33,6 +37,7 @@ export function useNow(ms: number): number {
 const getTelemetry = () => player.telemetry;
 
 export function App() {
+  useDeliberateTaps();
   const st = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);
   useEffect(() => { boot(); }, []);
@@ -74,7 +79,7 @@ function DescribeSheet({ onClose }: { onClose: () => void }) {
 function LibrarySheet({ onClose, onSheet }: { onClose: () => void; onSheet: (s: SheetName) => void }) {
   return (
     <Sheet title="All soundscapes" onClose={onClose}>
-      <Home onOpen={(id) => { selectMode(id); void play(id); onClose(); }} onSheet={onSheet} onPlayer={onClose} />
+      <Home onOpen={(id) => { void play(id); onClose(); }} onSheet={onSheet} onPlayer={onClose} />
     </Sheet>
   );
 }
@@ -86,13 +91,16 @@ function Onboarding() {
       <Visual className="bg" palette={m.palette} telemetry={getTelemetry} bright={0.5} density={0.4} orb={0.8} />
       <div className="onboard-inner">
         <h1 className="wordmark">Lull</h1>
-        <p className="lede">Sound that adapts to you.</p>
+        <p className="lede">A little room to listen.</p>
         <ul className="points">
-          <li>Made live, never on a loop, from the time of day, daylight and weather, and your steps and heart rate when you allow them.</li>
-          <li>23 soundscapes and 17 timed sessions: focus, naps, sleep with a wake-up alarm, a journey through the history of life, and more.</li>
-          <li>Free. Everything runs on your device.</li>
+          <li>Start with music made for this time of day. Choose another sound anytime.</li>
+          <li>Tap an animal to hear what it plays and change its volume.</li>
         </ul>
-        <button className="primary" onClick={() => settings.set({ onboarded: true })}>Start listening</button>
+        <button className="primary" onClick={() => {
+          const date = new Date(), hour = date.getHours() + date.getMinutes() / 60;
+          void play(smartPick({ hour, daylight: daylightAt(hour) }).mode);
+          settings.set({ onboarded: true });
+        }}>Start listening</button>
         <p className="hint center">Best with headphones.</p>
       </div>
     </div>
@@ -120,6 +128,11 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
   const nowName = s.label ?? (s.sessionId ? sessionById(s.sessionId)?.name : null) ?? modeById(s.modeId).name;
   return (
     <div className="home in-sheet">
+      <div className="chips shortcuts">
+        {['relax', 'focus', 'sleep', 'move'].map((id) => (
+          <button key={id} className="chip" onClick={() => onOpen(id)}>{modeById(id).name}</button>
+        ))}
+      </div>
       <p className="eyebrow">{greeting(d)} · {ctx.join(' · ')}</p>
 
       <button className="hero" onClick={() => onOpen(sug.id)} style={{ ['--a' as string]: sug.palette[0], ['--b' as string]: sug.palette[1], ['--c' as string]: sug.palette[2] }}>
@@ -127,7 +140,7 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
         <span className="hero-text">
           <span className="eyebrow">Right now</span>
           <span className="hero-name">{sug.name}</span>
-          <span className="hero-tag">{sug.tagline}</span>
+          <span className="hero-tag">{reasonFor(sug.id)}</span>
         </span>
         <span className="hero-play"><Play /></span>
       </button>
@@ -177,7 +190,7 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
                 <span className="tile-orb" />
                 {st.favorites.includes(`m:${m.id}`) && <span className="tile-fav"><Heart on /></span>}
                 <span className="tile-name">{m.name}</span>
-                <span className="tile-tag">{m.tagline}</span>
+                <span className="tile-tag">{reasonFor(m.id)}</span>
               </button>
             ))}
           </div>

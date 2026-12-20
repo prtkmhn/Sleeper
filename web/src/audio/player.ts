@@ -9,6 +9,7 @@ import type { WorldMusic } from '../dsp/composer';
 
 type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
+type OutputContext = AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: string };
 interface AudioSessionLike { type: string }
 
 export class LullPlayer {
@@ -25,15 +26,61 @@ export class LullPlayer {
   instrumentsLoaded = 0;
   private bankListeners = new Set<(n: number) => void>();
 
-  /** Must be called from a user gesture the first time (browsers block audio otherwise). */
-  async start(): Promise<void> {
-    if (this.ctx) {
-      if (this.ctx.state !== 'running') await this.ctx.resume();
-      return;
+  private lastFrame = 0;
+  private forceFallback = false;
+  private failed = false;
+  private configuredMode?: string;
+
+  get modeId(): string | undefined { return this.configuredMode; }
+
+  /** Called synchronously by Play, including retries after OS interruptions. */
+  start(): Promise<void> {
+    if (this.starting) {
+      if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {});
+      return this.starting;
     }
-    if (this.starting) return this.starting;
-    this.starting = this.init();
+    if (this.ctx && (this.ctx.state === 'closed' || this.stalled)) this.dispose();
+    if (this.ctx?.state === 'running' && this.node) return Promise.resolve();
+    this.failed = false;
+    this.lastFrame = performance.now();
+    const ready = this.ctx ? this.ctx.resume() : this.init();
+    let timer = 0;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error('Audio did not start')), 6000);
+    });
+    this.starting = Promise.race([ready, timeout]).then(() => {
+      if (this.ctx?.state !== 'running' || !this.node || this.failed) throw new Error('Audio unavailable');
+    }).catch((error) => {
+      this.dispose();
+      throw error;
+    }).finally(() => {
+      window.clearTimeout(timer);
+      this.starting = undefined;
+    });
     return this.starting;
+  }
+
+  private dispose(): void {
+    this.node?.disconnect();
+    if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {});
+    this.node = this.ctx = this.fallback = undefined;
+    this.configuredMode = undefined;
+    this.instrumentsLoaded = 0;
+    this.usingWorklet = false;
+    this.telemetry.level = 0;
+    this.telemetry.joining = undefined;
+  }
+
+  get stalled(): boolean {
+    return this.failed || (!!this.node && this.state === 'running' && performance.now() - this.lastFrame > 4000);
+  }
+
+  get output(): string { return (this.ctx as OutputContext | undefined)?.sinkId || ''; }
+  get canRoute(): boolean { return !!(this.ctx as OutputContext | undefined)?.setSinkId; }
+  async route(id: string): Promise<void> {
+    const ctx = this.ctx as OutputContext | undefined;
+    if (!ctx?.setSinkId) throw new Error('Use system sound settings');
+    await ctx.setSinkId(id);
   }
 
   private async init(): Promise<void> {
@@ -47,20 +94,28 @@ export class LullPlayer {
     this.ctx = ctx;
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
+    // Observe rejection even while the worklet module is in flight.
+    void resumed.catch(() => {});
     try {
-      if (!ctx.audioWorklet) throw new Error('no worklet');
+      if (this.forceFallback || !ctx.audioWorklet) throw new Error('no worklet');
       await ctx.audioWorklet.addModule(workletUrl);
+      if (ctx !== this.ctx) return;
       const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { seed: this.seed } });
-      node.port.onmessage = (ev: MessageEvent<FromEngine>) => this.emit(ev.data.t, ev.data.silent);
+      node.port.onmessage = (ev: MessageEvent<FromEngine>) => { if (this.ctx === ctx) this.emit(ev.data.t, ev.data.silent); };
+      node.onprocessorerror = () => {
+        if (this.ctx === ctx) { this.failed = true; this.forceFallback = true; }
+      };
       node.connect(ctx.destination);
       this.node = node;
       this.usingWorklet = true;
     } catch {
+      if (ctx !== this.ctx) return;
       // Fallback for old browsers: run the engine on the main thread.
       const engine = new LullEngine(ctx.sampleRate, this.seed || ((Math.random() * 1e9) >>> 0));
       const sp = ctx.createScriptProcessor(2048, 0, 2);
       let frames = 0;
       sp.onaudioprocess = (ev) => {
+        if (this.ctx !== ctx) return;
         const L = ev.outputBuffer.getChannelData(0);
         const R = ev.outputBuffer.getChannelData(1);
         engine.process(L, R, L.length);
@@ -72,10 +127,13 @@ export class LullPlayer {
       this.fallback = engine;
     }
     await resumed;
+    if (ctx !== this.ctx) return;
+    if (this.lastOcean) this.setOcean(this.lastOcean);
     if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
     this.send({ type: 'texture', t: this.lastTexture });
     this.send({ type: 'ambience', a: this.lastAmbience });
     loadBank(ctx, (bank, buffers) => {
+      if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
       else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage({ type: 'bank', bank } satisfies ToEngine, buffers);
       this.instrumentsLoaded++;
@@ -91,6 +149,7 @@ export class LullPlayer {
   }
 
   private emit(t: EngineTelemetry, silent: boolean): void {
+    this.lastFrame = performance.now();
     this.telemetry = t;
     for (const l of this.listeners) l(t, silent);
   }
@@ -102,10 +161,14 @@ export class LullPlayer {
 
   private send(m: ToEngine): void {
     if (this.fallback) applyMessage(this.fallback, m);
-    else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage(m);
+    else if (this.node && 'port' in this.node) this.node.port.postMessage(m);
   }
 
-  setMode(mode: ModeSpec, params: SoundParams): void { this.send({ type: 'mode', mode, params }); }
+  setMode(mode: ModeSpec, params: SoundParams): void {
+    if (!this.ready) return;
+    this.send({ type: 'mode', mode, params });
+    this.configuredMode = mode.id;
+  }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
   setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
   setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
@@ -115,7 +178,8 @@ export class LullPlayer {
   play(): void { this.send({ type: 'play' }); }
   pause(): void { this.send({ type: 'pause' }); }
   chime(): void { this.send({ type: 'chime' }); }
-  setOcean(ocean: OceanParams): void { this.send({ type: 'ocean', ocean }); }
+  private lastOcean?: OceanParams;
+  setOcean(ocean: OceanParams): void { this.lastOcean = ocean; this.send({ type: 'ocean', ocean }); }
   pluck(x: number, y: number): void { this.send({ type: 'pluck', x, y }); }
   /** The world of the sea gives the music its own voice. */
   setWorld(world: WorldMusic | null): void { this.lastWorld = world; this.send({ type: 'world', world }); }
