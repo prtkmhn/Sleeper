@@ -132,6 +132,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const grab = useRef<{ i: number; id: string; voice: Voice; y0: number; v0: number; moved: number; lx: number; ly: number } | null>(null);
   /** Each silenced part's level before you silenced it, to bring it back. */
   const muted = useRef<Partial<Record<Voice, number>>>({});
+  /** A finger that started on the glow: drag up or down there for the volume. */
+  const glowGrab = useRef<{ x0: number; y0: number; v0: number; on: boolean } | null>(null);
   const trimOf = (v: Voice) => settings.get().trims[sRef.current.modeId]?.[v] ?? 1;
   const groupName = (id: string) => { const n = ANIMAL_NAMES[id as keyof typeof ANIMAL_NAMES] ?? 'the fish'; return n[0].toUpperCase() + n.slice(1); };
   const sayGroup = (id: string, v: Voice, level: number) => say(level < 0.05 ? `${groupName(id)} · ${VOICE_LABEL[v]} silent` : `${groupName(id)} · ${VOICE_LABEL[v]} ${Math.round(level * 100)}%`);
@@ -300,7 +302,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const x = e.nativeEvent.offsetX, y = e.nativeEvent.offsetY;
     // a finger on a group of animals takes hold of it and its part of the music
     const [gx, gy] = norm(x, y);
-    const gi = apiRef.current?.groupAt(gx, gy) ?? -1;
+    const c = centre(), onGlow = Math.hypot(x - c.cx, y - c.cy) < c.r * 1.3;
+    // the glow wins: a press there is for play and volume, even with fish passing behind it
+    const gi = onGlow ? -1 : apiRef.current?.groupAt(gx, gy) ?? -1;
     const grp = gi >= 0 ? apiRef.current!.groups[gi] : null;
     if (grp) {
       grab.current = { i: gi, id: grp.id, voice: grp.voice, y0: y, v0: trimOf(grp.voice), moved: 0, lx: x, ly: y };
@@ -309,6 +313,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       path.current = [];
       return;
     }
+    glowGrab.current = onGlow ? { x0: x, y0: y, v0: settings.get().volume, on: false } : null;
     path.current = [{ x, y, t: e.timeStamp }];
     trail.current = [{ x, y, t: performance.now() }];
     plucked.current = 0;
@@ -355,6 +360,18 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         if (level !== trimOf(gb.voice)) { setTrim(gb.voice, level); sayGroup(gb.id, gb.voice, level); }
       }
       return;
+    }
+    const gg = glowGrab.current;
+    if (gg && path.current.length) {
+      // a straight drag up or down from the glow turns the volume, not a swipe
+      const dx = x - gg.x0, dy = y - gg.y0;
+      if (!gg.on && Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 2) { gg.on = true; window.clearTimeout(holdTimer.current); trail.current = []; }
+      if (gg.on) {
+        const v = Math.round(Math.max(0, Math.min(1, gg.v0 - dy / 250)) * 20) / 20;
+        if (v !== settings.get().volume) { setVolume(v); say(`Volume ${Math.round(v * 100)}%`); }
+        return;
+      }
+      if (Math.hypot(dx, dy) > 30) glowGrab.current = null;
     }
     const p = path.current;
     if (!p.length) {
@@ -424,6 +441,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (hit) { if (hit === peek) pickRealm(hit); else peekRealm(hit); } else if (peek) peekRealm(''); else openMap(false);
       return;
     }
+    const gg = glowGrab.current; glowGrab.current = null;
+    if (gg?.on) { path.current = []; api?.touch(0, 0, 'release'); return; }
     const p = path.current; path.current = [];
     if (!p.length) { api?.touch(0, 0, 'release'); return; }
     p.push({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: e.timeStamp });
@@ -627,6 +646,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             else if (w === 'tilt') settings.set({ tilt: !settings.get().tilt });
             else if (w === 'journey') { ensureTilt(); void startSession('journey'); }
             else if (w === 'map') openMap(true);
+            else if (w === 'timer' || w === 'mix') setPane(w);
             else if (w !== 'close') onSheet(w);
           }} />
       )}
@@ -639,7 +659,7 @@ type Word = GardenSheet | 'fav' | 'end' | 'close' | 'guide' | 'find' | 'tilt' | 
 /** The menu: words that drift up through the water. */
 function Words({ fav, hasSession, tilt, inJourney, onPick }: { fav: boolean; hasSession: boolean; tilt: boolean | null; inJourney: boolean; onPick: (w: Word) => void }) {
   const words: [Word, string][] = [
-    ['map', 'The ocean map'],
+    ['map', 'The ocean map'], ['timer', 'Sleep timer'], ['mix', 'Mix the sound'],
     ...(inJourney ? [] : [['journey', 'Journey of life'] as [Word, string]]),
     ['library', 'All soundscapes'], ['describe', 'Describe a mood'], ['find', 'Find the animal'],
     ['fav', fav ? 'Unfavorite' : 'Favorite'], ['sensors', 'What shapes the sound'],

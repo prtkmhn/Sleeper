@@ -182,6 +182,8 @@ const STEPS: { cls: string; text: string }[] = [
   { cls: 'side', text: 'Swipe sideways for another sound at this depth' },
   { cls: 'circle', text: 'Circle the glow: each loop adds 5 minutes' },
   { cls: 'draw', text: 'Draw on the water to play notes' },
+  { cls: 'up', text: 'Drag up or down on the glow for the volume' },
+  { cls: 'hold', text: 'Each group of animals plays a part: drag it up or down, tap it to hush it' },
   { cls: 'hold', text: 'Hold still for everything else' },
   { cls: 'tilt', text: 'Tilt your phone to look around' },
 ];
