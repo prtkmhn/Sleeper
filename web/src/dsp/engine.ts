@@ -6,6 +6,8 @@ import { chordNotes, midiToHz, nextChordIndex, scaleNote } from '../core/music';
 import { Rng } from '../core/rng';
 import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import { LAYER_NAMES } from '../core/types';
+import type { Parts, Voice } from '../core/voices';
+import { VOICES } from '../core/voices';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
@@ -33,7 +35,7 @@ interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: nu
 const ARP_PATTERNS = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]];
 /** Neighbouring keys the music can move to, in semitones. */
 const KEY_MOVES = [7, -5, 5, -7, 2, -2];
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; extra?: boolean }
 
 const SUB = 32; // samples per control update
 
@@ -47,6 +49,7 @@ export interface EngineTelemetry {
   key: number;        // semitones the music has moved from the mode's home key
   echoes: number;     // count of drawn-melody notes played back so far
   echoAt: number;     // which drawn note sounded last (0 = the first)
+  hits: number[];     // notes so far per part, in VOICES order: the animals light up with them
 }
 
 export class LullEngine {
@@ -161,7 +164,7 @@ export class LullEngine {
   private noteQueue: QueuedNote[] = [];
   private sampleClock = 0;
 
-  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0 };
+  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0, hits: [0, 0, 0, 0, 0] };
 
   constructor(sampleRate: number, seed = 1) {
     this.sr = sampleRate;
@@ -296,6 +299,13 @@ export class LullEngine {
     this.trims = { ...t };
   }
 
+  /** Each part's pitch and busyness, from the animals you lead. */
+  private parts: Parts = {};
+  setParts(p: Parts): void { this.parts = { ...p }; }
+  private oct(v: Voice): number { return Math.round(this.parts[v]?.pitch ?? 0); }
+  private busy(v: Voice): number { return this.parts[v]?.busy ?? 1; }
+  private hit(v: Voice): void { this.telemetry.hits[VOICES.indexOf(v)]++; }
+
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
   }
@@ -385,7 +395,10 @@ export class LullEngine {
     const notes = chordNotes(root + 12, m.scale, degree, 4);
     for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
     this.voiced = voiceLead(this.voiced, notes, root + 5, root + 31);
-    const voiced = this.voiced;
+    // a part led higher or lower plays its chord an octave up or down; a calm part fewer notes of it
+    const po = 12 * this.oct('pad'), pb = this.busy('pad');
+    const voiced = (pb < 1 ? this.voiced.slice(0, Math.max(1, Math.round(this.voiced.length * pb))) : this.voiced).map((v) => v + po);
+    if (pb > 1.3) voiced.push(voiced[voiced.length - 1] + 12);
     // Notes the old and new chords share keep ringing; only the voices that move let go and come back in.
     const padKept: boolean[] = voiced.map(() => false);
     for (let j = 0; j < this.pads.length; j++) {
@@ -407,6 +420,7 @@ export class LullEngine {
     const padLevel = m.layers.pad;
     const strings = m.orchestra.pad === 'strings' ? this.bank.strings : undefined;
     if (padLevel > 0) {
+      this.hit('pad');
       let stagger = 0;
       for (let i = 0; i < voiced.length; i++) {
         const pan = (i / Math.max(1, voiced.length - 1) - 0.5) * 1.5 + this.rng.range(-0.15, 0.15);
@@ -428,8 +442,9 @@ export class LullEngine {
         }
       }
     }
-    const bassMidi = scaleNote(root - 12, m.scale, degree);
+    const bassMidi = scaleNote(root - 12, m.scale, degree) + 12 * this.oct('bass');
     this.bassTarget = midiToHz(bassMidi);
+    if (m.layers.bass > 0) this.hit('bass');
     const bassWidth = this.rng.range(3, 7);
     if (m.layers.bass > 0 && strings) {
       this.playSample('strings', strings, bassMidi, 0.5, m.chordSeconds * 0.3, Infinity, m.chordSeconds * 0.5, 0, bassWidth, 0, BUS_BASS);
@@ -589,6 +604,20 @@ export class LullEngine {
 
   private playQueued(q: QueuedNote): void {
     if (q.echo !== undefined) { this.telemetry.echoes++; this.telemetry.echoAt = q.echo; }
+    if ((q.kind === 'melody' || q.kind === 'sparkle' || q.kind === 'world') && q.echo === undefined) {
+      // the melody's animal: led higher or lower it sings an octave up or down; calm, some notes rest; busy, it adds a chord tone after
+      const b = this.busy('bells'), o = this.oct('bells');
+      if (!q.extra) {
+        if (b < 1 && this.rng.chance(1 - b)) return;
+        if (o) q = { ...q, midi: Math.max(28, Math.min(100, q.midi + 12 * o)) };
+        if (b > 1 && this.rng.chance(b - 1)) {
+          let n = this.chord[this.rng.int(4)];
+          while (n <= q.midi) n += 12;
+          if (n <= 100) this.enqueue({ ...q, at: this.sampleClock + Math.round(this.sr * this.rng.range(0.12, 0.3)), midi: n, vel: q.vel * 0.7, extra: true });
+        }
+      }
+      this.hit('bells');
+    }
     const m = this.mode;
     const o = m.orchestra;
     const density = this.params.density;
@@ -658,9 +687,10 @@ export class LullEngine {
     const lv = this.lv;
 
     // Arpeggio
-    if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance((0.55 + density * 0.4) * (1 - 0.7 * (p.settle || 0)))) {
+    if (m.layers.arp > 0 && lv.arp > 0.002 && this.rng.chance(Math.min(1, (0.55 + density * 0.4) * (1 - 0.7 * (p.settle || 0)) * this.busy('arp')))) {
       const pat = this.arpPattern;
-      const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24);
+      const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24) + 12 * this.oct('arp');
+      this.hit('arp');
       this.arpIndex++;
       const pan = Math.sin(this.arpIndex * 0.9) * 0.6;
       const zones = this.bank[m.orchestra.arp];
@@ -677,17 +707,21 @@ export class LullEngine {
 
     // Pulse
     if (m.layers.pulse > 0) {
-      const everyBeat = m.pulseFollows === 'cadence';
-      if ((everyBeat && t % 4 === 0) || (!everyBeat && t % 8 === 0)) {
+      // the pulse's animals: calm, the beat thins to one a bar; busy, it plays every beat with shakers between
+      const pb = this.busy('pulse'), lift = Math.pow(2, this.oct('pulse') * 0.7);
+      const everyBeat = m.pulseFollows === 'cadence' || pb > 1.3;
+      const kickEvery = pb < 0.7 ? 16 : everyBeat ? 4 : 8;
+      if (t % kickEvery === 0) {
         const k = this.kicks[Math.floor(t / 4) % 2];
         k.trigger(t % 16 === 0 ? 1 : 0.8);
         this.telemetry.beats++;
+        this.hit('pulse');
       }
-      if (t % 4 === 2) {
+      if (pb >= 0.45 && (t % 4 === 2 || (pb > 1.6 && t % 2 === 1))) {
         const i = this.freeIn(this.shakers);
         const pan = this.rng.range(-0.3, 0.3);
         this.shakers[i].trigger(
-          everyBeat ? 7000 : 5200, 0.9, everyBeat ? 0.06 : 0.045,
+          (everyBeat ? 7000 : 5200) * lift, 0.9, everyBeat ? 0.06 : 0.045,
           everyBeat ? 0.9 : 0.45, pan, everyBeat ? 1 : 2,
         );
         panGains(pan, this.shakerPan[i]);

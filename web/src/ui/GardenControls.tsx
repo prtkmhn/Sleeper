@@ -183,7 +183,10 @@ const STEPS: { cls: string; text: string }[] = [
   { cls: 'circle', text: 'Circle the glow: each loop adds 5 minutes' },
   { cls: 'draw', text: 'Draw on the water to play notes' },
   { cls: 'up', text: 'Drag up or down on the glow for the volume' },
-  { cls: 'hold', text: 'Each group of animals plays a part: drag it up or down, tap it to hush it' },
+  { cls: 'hold', text: 'Each group of animals plays a part of the music, and lights up with its notes' },
+  { cls: 'up', text: 'Drag an animal up or down: its part louder or softer' },
+  { cls: 'side', text: 'Drag an animal sideways: its part higher or lower' },
+  { cls: 'tap', text: 'Tap an animal to hush its part; pinch or scroll on it for busier or calmer' },
   { cls: 'hold', text: 'Hold still for everything else' },
   { cls: 'tilt', text: 'Tilt your phone to look around' },
 ];

@@ -659,6 +659,10 @@ export class Creatures {
   private trims: Record<string, number> = {};
   /** The group you're holding, or -1. */
   selected = -1;
+  /** The group under the mouse, or -1: it lights up to show it can be led. */
+  hover = -1;
+  /** Each group's light from its last note, 1 on the note and fading. */
+  private flash: number[] = [];
   constructor(private gl: GL) {
     this.hero = program(gl, VS(false), FS, 'creature');
     this.fish = program(gl, VS(true), FS, 'school');
@@ -773,24 +777,36 @@ export class Creatures {
   /** Where group i is, for leading it. */
   groupPos(i: number): V3 | null { return this.leaderOf(i)?.pos ?? null; }
 
+  /** Where group i is on screen (-1..1, y up) and how far its reach goes, or null when it is behind you. */
+  screenOf(viewProj: Float32Array, i: number): { x: number; y: number; r: number } | null {
+    const L = this.leaderOf(i);
+    if (!L) return null;
+    const p = L.pos, m = viewProj;
+    const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+    if (w < 0.5) return null;
+    const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
+    const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
+    if (Math.abs(x) > 1.2 || Math.abs(y) > 1.2) return null;
+    const size = i < this.pods.length ? this.pods[i].sp.length * (1 + this.pods[i].members.length * 0.5) : 6;
+    return { x, y, r: Math.max(0.16, Math.min(0.5, (size / w) * 0.9)) };
+  }
+
   /** The group under a screen point (-1..1, y up), or -1: nearest on screen within reach of its size. */
   groupAt(viewProj: Float32Array, nx: number, ny: number): number {
     let best = -1, bd = 1e9;
     const n = this.pods.length + this.schools.length;
     for (let i = 0; i < n; i++) {
-      const L = this.leaderOf(i)!;
-      const p = L.pos, m = viewProj;
-      const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
-      if (w < 0.5) continue;
-      const sx = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
-      const sy = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
-      const size = i < this.pods.length ? this.pods[i].sp.length * (1 + this.pods[i].members.length * 0.5) : 6;
-      const reach = Math.max(0.16, Math.min(0.5, (size / w) * 0.9));
-      const d = Math.hypot(sx - nx, sy - ny);
-      if (d < reach && d / reach < bd) { bd = d / reach; best = i; }
+      const s = this.screenOf(viewProj, i);
+      if (!s) continue;
+      const d = Math.hypot(s.x - nx, s.y - ny);
+      if (d < s.r && d / s.r < bd) { bd = d / s.r; best = i; }
     }
     return best;
   }
+
+  /** A note of this part sounded: every group playing it lights up and surges. */
+  note(voice: Voice): void { this.groups.forEach((g, i) => { if (g.voice === voice) this.flash[i] = 1; }); }
+  flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger. */
   lead(i: number, p: V3): void { this.leaderOf(i)?.steer(p, 1.7); }
@@ -841,6 +857,8 @@ export class Creatures {
     const band = Math.min(-1.5, cam[1] + fwd[1] * 12);
     if (this.passing >= 0 && !this.pods[this.passing]?.leader.passing) this.passing = -1;
     const groups: { leader: Swimmer; sp: Species; mind: Mind; look: number }[] = [...this.pods, ...this.schools];
+    const fade = Math.exp(-dt * 3.5);
+    for (let i = 0; i < groups.length; i++) this.flash[i] = (this.flash[i] ?? 0) * fade;
     groups.forEach((g, i) => this.live(g, i, dt, f));
     // pods keep their distance from each other
     for (let a = 0; a < this.pods.length; a++) {
@@ -881,8 +899,9 @@ export class Creatures {
     const changed = held ? false : think(g.mind, dt, () => this.rnd.next(), L.boost);
     const mood = held ? 'roam' : g.mind.mood;
     // a muted part swims slowly; a loud one is livelier and surges a little on the beat
-    const lively = lv < 0.05 ? 0.45 : 0.8 + 0.2 * Math.min(2, lv);
-    L.pace = lively * (mood === 'rest' ? 0.4 : 1) * (1 + 0.12 * f.beat * Math.min(2, lv));
+    // a hushed part all but stops; each of its notes gives the group a little surge
+    const lively = lv < 0.05 ? 0.25 : 0.8 + 0.2 * Math.min(2, lv);
+    L.pace = lively * (mood === 'rest' ? 0.4 : 1) * (1 + 0.12 * f.beat * Math.min(2, lv)) * (1 + 0.3 * this.flashOf(i));
     if (mood === 'curious') {
       g.look -= dt;
       if (changed || g.look <= 0) { L.steer(this.lookPoint(f, g.sp.length), 0.9); g.look = 5; }
@@ -982,7 +1001,9 @@ export class Creatures {
     p.use(); applyCommon(gl, p, f);
     const glowOf = (i: number) => {
       const lv = this.levelOf(i);
-      return glow * (lv < 0.05 ? 0.15 : 0.6 + 0.4 * Math.min(2, lv)) + (this.selected === i ? 1.2 : 0);
+      // a hushed part goes dark; a note lights its group; the one under the mouse or the finger shines
+      if (lv < 0.05) return glow * 0.04 + (this.selected === i ? 0.5 : this.hover === i ? 0.3 : 0);
+      return glow * (0.6 + 0.4 * Math.min(2, lv)) + 1.4 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hover === i ? 0.6 : 0);
     };
     for (const [pi, pod] of this.pods.entries()) {
       this.setSpecies(p, pod.sp, glowOf(pi));

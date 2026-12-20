@@ -7,6 +7,7 @@ import { applyCommon, type Frame, hex } from './frame';
 import { COMMON } from './shaders/common';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth } from './math';
 import { Creatures, type Disturbance, type Group } from './parts/creatures';
+import type { Voice } from '../core/voices';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
@@ -70,6 +71,14 @@ export interface World {
   /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
   lead(i: number, nx: number, ny: number): void;
   hold(i: number): void;
+  /** The group under the mouse lights up; -1 for none. */
+  hover(i: number): void;
+  /** A note of this part sounded: its animals light up. */
+  note(voice: Voice): void;
+  /** Where group i is on screen (-1..1, y up), or null. */
+  groupScreen(i: number): { x: number; y: number; r: number } | null;
+  /** How lit group i is from its last note, 0..1. */
+  groupFlash(i: number): number;
   /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
   setMix(layers: Record<string, number>, trims: Record<string, number>): void;
   destroy(): void;
@@ -544,6 +553,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.lead(i, pointAt(nx, ny, dist));
     },
     hold(i) { lastTouch = time; creatures.selected = i; },
+    hover(i) { creatures.hover = i; },
+    note(v) { creatures.note(v); },
+    groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
+    groupFlash(i) { return creatures.flashOf(i); },
     setMix(layers, trims) { creatures.setMix(layers, trims); },
     inspect(kind, y) { if (y !== undefined) yaw = y; if (kind === 'hero') nextPass = 0; else if (kind !== 'none') inspectT = time; },
     destroy() {

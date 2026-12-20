@@ -10,9 +10,9 @@ import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
-import { type Voice, VOICE_LABEL } from '../core/voices';
+import { type Voice, BUSY_MAX, BUSY_MIN, PITCH_MAX, PITCH_MIN, VOICE_LABEL, VOICES, busyWord, pitchWord } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, play, selectMode, setOceanLevel, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
+import { endSession, play, selectMode, setOceanLevel, setPart, setTimer, setTrim, setVolume, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -26,6 +26,21 @@ import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 export type GardenSheet = 'library' | 'timer' | 'mix' | 'sensors' | 'settings' | 'describe';
 
 const getTelemetry = () => player.telemetry;
+const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** One line at the bottom suggests the next thing you haven't tried yet, until you've tried them all. */
+const HINTS: [string, string][] = [
+  ['group', 'Touch an animal and drag up or down: its part gets louder or softer'],
+  ['pitch', 'Drag an animal sideways: its part plays higher or lower'],
+  ['hush', 'Tap an animal to hush its part, tap again to bring it back'],
+  ['busy', 'Two fingers on an animal, or scroll over it: busier or calmer'],
+  ['glow', 'Drag up or down on the glow for the volume'],
+  ['swipe', 'Swipe sideways for another sound, down to sink toward sleep'],
+  ['circle', 'Circle the glow to set a sleep timer'],
+  ['draw', 'Draw on the water to play notes'],
+  ['map', 'Pinch out or scroll for the ocean map'],
+  ['hold', 'Hold the water for everything else'],
+];
 const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
 
 type Status = { state: 'loading' | 'ready' | 'flat'; text: string; f: number };
@@ -129,14 +144,26 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const lastTap = useRef(0);
   const wheel = useRef({ z: 0, t: 0 });
   /** A group of animals you're holding: drag up or down for its part louder or softer, tap to silence it. */
-  const grab = useRef<{ i: number; id: string; voice: Voice; y0: number; v0: number; moved: number; lx: number; ly: number } | null>(null);
+  // Drag up or down for louder or softer, sideways for higher or lower; a second finger pinches it busier or calmer.
+  const grab = useRef<{
+    i: number; id: string; voice: Voice; pid: number; x0: number; y0: number; v0: number; p0: number; b0: number;
+    moved: number; lx: number; ly: number; axis: '' | 'level' | 'pitch'; pinch: { d0: number } | null; pinched: boolean;
+  } | null>(null);
+  /** The group under the mouse, or -1. */
+  const hoverI = useRef(-1);
+  /** When the music started or the scene changed: every group shows its name for a few seconds. */
+  const introAt = useRef(0);
+  const wheelBusy = useRef(0);
   /** Each silenced part's level before you silenced it, to bring it back. */
   const muted = useRef<Partial<Record<Voice, number>>>({});
   /** A finger that started on the glow: drag up or down there for the volume. */
   const glowGrab = useRef<{ x0: number; y0: number; v0: number; on: boolean } | null>(null);
   const trimOf = (v: Voice) => settings.get().trims[sRef.current.modeId]?.[v] ?? 1;
+  const partOf = (v: Voice) => settings.get().parts[sRef.current.modeId]?.[v] ?? {};
+  const tried = (k: string) => { const t = settings.get().tried; if (!t.includes(k)) settings.set({ tried: [...t, k] }); };
   const groupName = (id: string) => { const n = ANIMAL_NAMES[id as keyof typeof ANIMAL_NAMES] ?? 'the fish'; return n[0].toUpperCase() + n.slice(1); };
-  const sayGroup = (id: string, v: Voice, level: number) => say(level < 0.05 ? `${groupName(id)} · ${VOICE_LABEL[v]} silent` : `${groupName(id)} · ${VOICE_LABEL[v]} ${Math.round(level * 100)}%`);
+  const sayGroup = (id: string, v: Voice, level: number) => say(level < 0.05 ? `${groupName(id)} · ${VOICE_LABEL[v]} hushed` : `${groupName(id)} · ${VOICE_LABEL[v]} ${Math.round(level * 100)}%`);
+  const busyStep = (v: Voice, id: string, busy: number) => { if (busy !== (partOf(v).busy ?? 1)) { setPart(v, { busy }); say(`${groupName(id)} · ${VOICE_LABEL[v]} ${busyWord(busy)}`); } tried('busy'); };
   const callAnimal = useCallback(() => {
     apiRef.current?.inspect('hero');
     player.callAnimal();
@@ -253,9 +280,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       tapTimer.current = window.setTimeout(() => toggle(), 300);
       return;
     }
-    if (g.kind === 'hold') { setMenu(true); return; }
-    if (g.kind === 'circle') { addLoops(g.loops); return; }
+    if (g.kind === 'hold') { tried('hold'); setMenu(true); return; }
+    if (g.kind === 'circle') { tried('circle'); addLoops(g.loops); return; }
     if (g.kind === 'swipe') {
+      tried('swipe');
       if (g.dir === 'left' || g.dir === 'right') side(g.dir === 'left' ? 1 : -1);
       else sink(g.dir === 'down' ? 1 : -1);
     }
@@ -266,7 +294,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     apiRef.current?.zoom(on ? 1 : 0);
     setMapOn(on);
     setPeek('');
-    if (on) say('The ocean');
+    if (on) { say('The ocean'); tried('map'); }
   }, [say]);
   const pickRealm = useCallback((id: string, song?: string) => {
     apiRef.current?.diveInto(id);
@@ -293,6 +321,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       window.clearTimeout(holdTimer.current);
+      const held = grab.current;
+      if (held) { held.pinch = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; held.b0 = partOf(held.voice).busy ?? 1; held.pinched = true; return; }
       path.current = [];
       pinch.current = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a0: Math.atan2(b.y - a.y, b.x - a.x), from: apiRef.current?.zoomed ?? 0, z: apiRef.current?.zoomed ?? 0, kind: '', turn: 0 };
       return;
@@ -307,8 +337,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const gi = onGlow ? -1 : apiRef.current?.groupAt(gx, gy) ?? -1;
     const grp = gi >= 0 ? apiRef.current!.groups[gi] : null;
     if (grp) {
-      grab.current = { i: gi, id: grp.id, voice: grp.voice, y0: y, v0: trimOf(grp.voice), moved: 0, lx: x, ly: y };
+      const ps = partOf(grp.voice);
+      grab.current = { i: gi, id: grp.id, voice: grp.voice, pid: e.pointerId, x0: x, y0: y, v0: trimOf(grp.voice), p0: ps.pitch ?? 0, b0: ps.busy ?? 1, moved: 0, lx: x, ly: y, axis: '', pinch: null, pinched: false };
       apiRef.current!.hold(gi);
+      overlay.current!.style.cursor = 'grabbing';
       sayGroup(grp.id, grp.voice, trimOf(grp.voice));
       path.current = [];
       return;
@@ -352,12 +384,29 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     }
     const gb = grab.current;
     if (gb) {
+      if (gb.pinch && pointers.current.size >= 2) {
+        const [a, b] = [...pointers.current.values()];
+        const busy = Math.round(clampN(gb.b0 * (Math.hypot(a.x - b.x, a.y - b.y) / gb.pinch.d0), BUSY_MIN, BUSY_MAX) * 20) / 20;
+        busyStep(gb.voice, gb.id, busy);
+        return;
+      }
+      if (e.pointerId !== gb.pid) return;
       gb.moved += Math.hypot(x - gb.lx, y - gb.ly); gb.lx = x; gb.ly = y;
       const [nx, ny] = norm(x, y);
       apiRef.current?.lead(gb.i, nx, ny);
       if (gb.moved > 12) {
-        const level = Math.round(Math.max(0, Math.min(2, gb.v0 + (gb.y0 - y) / 160)) * 20) / 20;
-        if (level !== trimOf(gb.voice)) { setTrim(gb.voice, level); sayGroup(gb.id, gb.voice, level); }
+        // the first clear direction decides: up and down is how loud, sideways how high
+        const dx = x - gb.x0, dy = gb.y0 - y;
+        if (!gb.axis && Math.hypot(dx, dy) > 18) gb.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'pitch' : 'level';
+        if (gb.axis === 'level') {
+          const level = Math.round(clampN(gb.v0 + dy / 160, 0, 2) * 20) / 20;
+          if (level !== trimOf(gb.voice)) { setTrim(gb.voice, level); sayGroup(gb.id, gb.voice, level); }
+          tried('group');
+        } else if (gb.axis === 'pitch') {
+          const pitch = clampN(Math.round(gb.p0 + dx / 90), PITCH_MIN, PITCH_MAX);
+          if (pitch !== (partOf(gb.voice).pitch ?? 0)) { setPart(gb.voice, { pitch }); say(`${groupName(gb.id)} · ${VOICE_LABEL[gb.voice]} ${pitchWord(pitch)}`); }
+          tried('pitch');
+        }
       }
       return;
     }
@@ -369,6 +418,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (gg.on) {
         const v = Math.round(Math.max(0, Math.min(1, gg.v0 - dy / 250)) * 20) / 20;
         if (v !== settings.get().volume) { setVolume(v); say(`Volume ${Math.round(v * 100)}%`); }
+        tried('glow');
         return;
       }
       if (Math.hypot(dx, dy) > 30) glowGrab.current = null;
@@ -376,7 +426,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const p = path.current;
     if (!p.length) {
       // a mouse resting over the water leans the view a little, like tilting a phone
-      if (e.pointerType === 'mouse' && api) { const [nx, ny] = norm(x, y); api.look(nx * 0.22, ny * 0.14); }
+      if (e.pointerType === 'mouse' && api) {
+        const [nx, ny] = norm(x, y); api.look(nx * 0.22, ny * 0.14);
+        // an animal under the mouse lights up and shows its name and what you can do with it
+        const c = centre(), hi = Math.hypot(x - c.cx, y - c.cy) < c.r * 1.3 ? -1 : api.groupAt(nx, ny);
+        if (hi !== hoverI.current) { hoverI.current = hi; api.hover(hi); overlay.current!.style.cursor = hi >= 0 ? 'grab' : ''; }
+      }
       return;
     }
     const last = p[p.length - 1];
@@ -390,7 +445,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     // drawing on the water plays notes, one for every stretch of finger travel
     plucked.current += d;
     if (sRef.current.playing && plucked.current > 70) {
-      plucked.current = 0; player.pluck(nx, ny);
+      plucked.current = 0; player.pluck(nx, ny); tried('draw');
       const t = performance.now();
       ripples.current.push({ x, y, t, s: 0.7 });
       // the same rule the composer keeps: a pause of 6 s starts a new melody, and it holds the last 8 notes
@@ -406,9 +461,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     pointers.current.delete(e.pointerId);
     const gb = grab.current;
     if (gb) {
+      if (e.pointerId !== gb.pid) { gb.pinch = null; return; }
       grab.current = null;
       apiRef.current?.hold(-1);
-      if (gb.moved < 12) {
+      overlay.current!.style.cursor = hoverI.current >= 0 ? 'grab' : '';
+      if (gb.moved < 12 && !gb.pinched) {
+        tried('hush');
         // a tap on a group silences its part, or brings it back as it was
         const now = trimOf(gb.voice);
         const next = now < 0.05 ? (muted.current[gb.voice] ?? 1) : 0;
@@ -469,6 +527,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const el = overlay.current; if (!el) return;
     const ctx = el.getContext('2d')!;
     let raf = 0, beats = 0, pulse = 0, glow = 0, echoes = player.telemetry.echoes;
+    let lastHits = [...(player.telemetry.hits ?? [0, 0, 0, 0, 0])], wasPlaying = false, lastScene = '';
+    const rings: { x: number; y: number; r: number; t: number }[] = [];
+    const ringAt: number[] = [];
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
@@ -556,6 +617,85 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.strokeStyle = `rgba(220,245,255,${(1 - k) * 0.35 * r.s})`; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(r.x, r.y, 8 + k * 70 * r.s, (8 + k * 70 * r.s) * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
       }
+      drawGroups(now2, w, h, ss, tel, c2);
+    };
+    // The animals and their parts: each note lights its group and sends out a ring, every group shows its name
+    // when the music starts, the one under the mouse or finger says what it does, and a hushed one says so.
+    const drawGroups = (now2: number, w: number, h: number, ss: typeof sRef.current, tel: typeof player.telemetry, c2: string) => {
+      const A = apiRef.current;
+      if (!A) return;
+      const gs = A.groups;
+      const sceneKey = ss.modeId + gs.map((g) => g.id).join();
+      if ((ss.playing && !wasPlaying) || sceneKey !== lastScene) introAt.current = now2;
+      wasPlaying = ss.playing; lastScene = sceneKey;
+      const spot = (i: number) => {
+        const sc = A.groupScreen(i);
+        if (!sc) return null;
+        return { x: ((sc.x + 1) / 2) * w, y: ((1 - sc.y) / 2) * h, r: clampN(sc.r * Math.min(w, h) * 0.4, 30, 140) };
+      };
+      const hits = tel.hits ?? lastHits;
+      for (let k = 0; k < VOICES.length; k++) {
+        if (hits[k] === lastHits[k]) continue;
+        const more = hits[k] > lastHits[k];
+        lastHits[k] = hits[k];
+        if (!ss.playing || !more) continue;
+        A.note(VOICES[k]);
+        gs.forEach((g, i) => {
+          if (g.voice !== VOICES[k] || now2 - (ringAt[i] ?? 0) < 220) return;
+          const p = spot(i);
+          if (p) { ringAt[i] = now2; rings.push({ x: p.x, y: p.y, r: p.r, t: now2 }); }
+        });
+      }
+      for (let j = rings.length - 1; j >= 0; j--) {
+        const q = rings[j], k = (now2 - q.t) / 1400;
+        if (k >= 1) { rings.splice(j, 1); continue; }
+        ctx.strokeStyle = hexA(c2, (1 - k) * 0.45); ctx.lineWidth = 1.5 * (1 - k) + 0.5;
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.35 + 0.9 * k), 0, Math.PI * 2); ctx.stroke();
+      }
+      if ((A.zoomed ?? 0) > 0.1) return;
+      const st0 = settings.get(), trims = st0.trims[ss.modeId] ?? {}, parts = st0.parts[ss.modeId] ?? {};
+      const fresh = !st0.tried.includes('group'), since = now2 - introAt.current, mouse = matchMedia('(hover: hover)').matches;
+      ctx.textAlign = 'center';
+      gs.forEach((g, i) => {
+        const p = spot(i);
+        if (!p) return;
+        const lv = trims[g.voice] ?? 1, hushed = lv < 0.05, held = grab.current?.i === i, hov = hoverI.current === i;
+        const pitch = parts[g.voice]?.pitch ?? 0, busy = parts[g.voice]?.busy ?? 1;
+        // until you've led one, every group breathes a soft ring to say it can be touched
+        if (fresh && ss.playing && !held) {
+          ctx.strokeStyle = hexA(c2, 0.16 + 0.12 * Math.sin(now2 / 520 + i * 1.7)); ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (held) {
+          // how loud it plays, as an arc around it (full circle is double), and where its pitch sits, as three beads
+          const R = p.r * 0.8;
+          ctx.lineCap = 'round'; ctx.lineWidth = 3;
+          ctx.strokeStyle = hexA(c2, 0.22); ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(240,252,255,.9)'; ctx.shadowColor = hexA(c2, 1); ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.arc(p.x, p.y, R, -Math.PI / 2, -Math.PI / 2 + (lv / 2) * Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+          for (let b = -1; b <= 1; b++) {
+            ctx.fillStyle = b === pitch ? 'rgba(240,252,255,.95)' : hexA(c2, 0.35);
+            ctx.beginPath(); ctx.arc(p.x + b * 16, p.y + R + 16, b === pitch ? 4.5 : 3, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        const intro = ss.playing ? clampN((9000 - since) / 1500, 0, 1) * clampN((since - i * 300) / 600, 0, 1) : 0;
+        const a = held || hov ? 1 : hushed ? 0.75 : intro;
+        if (a < 0.02) return;
+        const name = `${groupName(g.id)} · ${VOICE_LABEL[g.voice]}${hushed ? ' · hushed' : ''}`;
+        const top = p.y - p.r * (held ? 0.8 : 0.6) - 14;
+        ctx.shadowColor = 'rgba(0,10,25,.85)'; ctx.shadowBlur = 10;
+        ctx.font = '500 14px system-ui, sans-serif'; ctx.fillStyle = `rgba(240,252,255,${(0.95 * a).toFixed(3)})`;
+        ctx.fillText(name, p.x, top);
+        let more = '';
+        if (held) more = `${Math.round(lv * 100)}% · ${pitchWord(pitch)} · ${busyWord(busy)}`;
+        else if (hov) more = hushed ? 'click to bring it back' : `drag ↕ louder · ↔ higher · scroll ${mouse ? '' : 'or pinch '}busier · click to hush`;
+        else if (hushed) more = 'tap to bring it back';
+        if (more) {
+          ctx.font = '400 12px system-ui, sans-serif'; ctx.fillStyle = `rgba(225,245,255,${(0.75 * a).toFixed(3)})`;
+          ctx.fillText(more, p.x, held ? p.y + p.r * 0.8 + 40 : top + 17);
+        }
+        ctx.shadowBlur = 0;
+      });
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -577,6 +717,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     { id: 'ambience', label: 'Background', value: st.ambience, max: 1, set: (v: number) => settings.set({ ambience: Math.max(0, Math.min(1, v)) }) },
     ...topLayers(base.layers, 4).map((k) => ({ id: k, label: LAYER_LABEL[k], value: trims[k] ?? 1, max: 2, set: (v: number) => setTrim(k, v) })),
   ];
+  const hint = s.playing && !mapOn ? HINTS.find(([k]) => !st.tried.includes(k))?.[1] ?? '' : '';
   const closeGuide = useCallback(() => { setGuide(false); settings.set({ gardenHints: true }); }, []);
 
   return (
@@ -588,13 +729,28 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onPointerCancel={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; path.current = []; window.clearTimeout(holdTimer.current); api?.touch(0, 0, 'release'); }}
         onWheel={(e) => {
           // a trackpad pinch or a wheel: out to the map, in to the water
+          if (!mapOn) {
+            // scrolling over an animal makes its part busier (up) or calmer (down)
+            const [nx, ny] = norm(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+            const gi = apiRef.current?.groupAt(nx, ny) ?? -1;
+            if (gi >= 0) {
+              wheelBusy.current += e.deltaY;
+              if (Math.abs(wheelBusy.current) >= 50) {
+                const g = apiRef.current!.groups[gi];
+                const busy = Math.round(clampN((partOf(g.voice).busy ?? 1) - Math.sign(wheelBusy.current) * 0.15, BUSY_MIN, BUSY_MAX) * 20) / 20;
+                wheelBusy.current = 0;
+                busyStep(g.voice, g.id, busy);
+              }
+              return;
+            }
+          }
           const w = wheel.current, now2 = performance.now();
           if (now2 - w.t > 400) w.z = 0;
           w.t = now2; w.z += e.deltaY;
           if (w.z > 120 && !mapOn) { w.z = 0; openMap(true); }
           else if (w.z < -120 && mapOn) { w.z = 0; pickRealm(realm); }
         }}
-        onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !path.current.length) api?.look(0, 0); }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !path.current.length) { api?.look(0, 0); hoverI.current = -1; api?.hover(-1); } }}
         onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} />
 
       <header className="g-head">
@@ -620,6 +776,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
       <footer className="g-foot">
         {timerLabel && <p className="g-timer">{timerLabel}</p>}
+        {hint && <p className="g-hint" key={hint}>{hint}</p>}
         <p className="g-lead">{s.playing ? leadingLine(s.params, s) : ''}</p>
         <Dock playing={s.playing} timerFrac={timerFrac} timerText={timerText}
           onPrev={() => side(-1)} onNext={() => side(1)} onToggle={() => { ensureTilt(); toggle(); }}

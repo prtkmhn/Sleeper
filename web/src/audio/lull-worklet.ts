@@ -26,7 +26,7 @@ class LullProcessor extends AudioWorkletProcessor {
     this.sinceTelemetry += L.length;
     if (this.sinceTelemetry >= sampleRate / 30) {
       this.sinceTelemetry = 0;
-      const msg: FromEngine = { type: 'telemetry', t: { ...this.engine.telemetry }, silent: this.engine.isSilent };
+      const msg: FromEngine = { type: 'telemetry', t: { ...this.engine.telemetry, hits: [...this.engine.telemetry.hits] }, silent: this.engine.isSilent };
       this.port.postMessage(msg);
     }
     return true;

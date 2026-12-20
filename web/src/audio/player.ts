@@ -19,7 +19,7 @@ export class LullPlayer {
   private fallback?: LullEngine;
   private listeners = new Set<Listener>();
   private starting?: Promise<void>;
-  telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0 };
+  telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0, hits: [0, 0, 0, 0, 0] };
   usingWorklet = false;
   /** Number of recorded instruments loaded so far (the engine uses synth voices for the rest). */
   instrumentsLoaded = 0;
@@ -65,7 +65,7 @@ export class LullPlayer {
         const R = ev.outputBuffer.getChannelData(1);
         engine.process(L, R, L.length);
         frames += L.length;
-        if (frames > ctx.sampleRate / 30) { frames = 0; this.emit({ ...engine.telemetry }, engine.isSilent); }
+        if (frames > ctx.sampleRate / 30) { frames = 0; this.emit({ ...engine.telemetry, hits: [...engine.telemetry.hits] }, engine.isSilent); }
       };
       sp.connect(ctx.destination);
       this.node = sp;
@@ -108,6 +108,7 @@ export class LullPlayer {
   setMode(mode: ModeSpec, params: SoundParams): void { this.send({ type: 'mode', mode, params }); }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
   setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
+  setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
   play(): void { this.send({ type: 'play' }); }

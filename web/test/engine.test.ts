@@ -132,3 +132,27 @@ describe('depth blend', () => {
     expect(blendParams(a, b, 0.5).layers.pad).toBeCloseTo((a.layers.pad + b.layers.pad) / 2, 6);
   });
 });
+
+describe('parts led by the animals', () => {
+  const ARP = 4, PULSE = 3, PAD = 2;
+  it('counts each part\'s notes, so the animals can light up with them', () => {
+    const { e } = render('move', 20);
+    expect(e.telemetry.hits[ARP]).toBeGreaterThan(0);
+    expect(e.telemetry.hits[PULSE]).toBeGreaterThan(0);
+    expect(e.telemetry.hits[PAD]).toBeGreaterThan(0);
+  });
+  it('a calm part plays fewer notes, a busy one more', () => {
+    const base = render('move', 20).e.telemetry.hits;
+    const calm = render('move', 20, (e) => e.setParts({ arp: { busy: 0.25 }, pulse: { busy: 0.5 } })).e.telemetry.hits;
+    const busy = render('move', 20, (e) => e.setParts({ pulse: { busy: 2 } })).e.telemetry.hits;
+    expect(calm[ARP]).toBeLessThan(base[ARP] * 0.6);
+    expect(calm[PULSE]).toBeLessThan(base[PULSE]);
+    expect(busy[PULSE]).toBeGreaterThanOrEqual(base[PULSE]);
+  });
+  it('higher or lower parts stay clean: no NaN, no clipping', () => {
+    const { L, R } = render('move', 12, (e) => e.setParts({ bells: { pitch: 1, busy: 2 }, pad: { pitch: -1, busy: 2 }, bass: { pitch: 1 }, arp: { pitch: 1 } }));
+    const l = stats(L, SR * 3), r = stats(R, SR * 3);
+    expect(l.nan + r.nan).toBe(0);
+    expect(Math.max(l.peak, r.peak)).toBeLessThanOrEqual(1);
+  });
+});

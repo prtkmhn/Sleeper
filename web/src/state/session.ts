@@ -159,6 +159,7 @@ function recompute(sendMode = false): void {
     player.setMode(mode, params);
     const st = settings.get();
     player.setTrims(st.trims[state.modeId] ?? {});
+    player.setParts(st.parts[state.modeId] ?? {});
     player.setNoiseColor(st.noise[state.modeId] ?? mode.noiseColor);
   } else {
     player.setParams(params);
@@ -362,10 +363,17 @@ export function setTrim(layer: string, v: number): void {
   settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }));
   player.setTrims(settings.get().trims[id] ?? {});
 }
+/** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
+export function setPart(voice: import('../core/voices').Voice, shape: import('../core/voices').PartShape): void {
+  const id = state.modeId;
+  settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: { ...(s.parts[id]?.[voice] ?? {}), ...shape } } } }));
+  player.setParts(settings.get().parts[id] ?? {});
+}
 export function resetTrims(): void {
   const id = state.modeId;
-  settings.set((s) => { const t = { ...s.trims }; delete t[id]; return { trims: t }; });
+  settings.set((s) => { const t = { ...s.trims }, p = { ...s.parts }; delete t[id]; delete p[id]; return { trims: t, parts: p }; });
   player.setTrims({});
+  player.setParts({});
 }
 export function setNoise(c: import('../core/types').NoiseColor): void {
   const id = state.modeId;

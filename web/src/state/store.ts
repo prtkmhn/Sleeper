@@ -7,6 +7,10 @@ export interface Settings {
   onboarded: boolean;
   volume: number;
   trims: Record<string, LayerTrims>;
+  /** Per soundscape, each part's pitch and busyness, from leading its animals. */
+  parts: Record<string, import('../core/voices').Parts>;
+  /** Gestures you have used once: the hint line stops suggesting them. */
+  tried: string[];
   noise: Record<string, NoiseColor>;
   useLocation: boolean;
   focusWork: number;
@@ -48,6 +52,8 @@ const DEFAULTS: Settings = {
   onboarded: false,
   volume: 0.8,
   trims: {},
+  parts: {},
+  tried: [],
   noise: {},
   useLocation: false,
   focusWork: 25,
