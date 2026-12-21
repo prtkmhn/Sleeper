@@ -97,7 +97,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
   const drawn:Sample[]=[];
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
-  let right=false, completed=0;
+  let right=false, completed=0, looking=false;
   function baton(final:boolean) {
     const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
     const turns=Math.abs(turnsAround(path,(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2));
@@ -130,7 +130,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       pair={...geometry(),volume:false};
       return;
     }
-    path=[p]; completed=0;
+    path=[p]; completed=0; looking=false;
     right=e.button===2;
     if(right) return;
     if(map) return;
@@ -190,9 +190,10 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       }else if(ds>0){
         const speed=ds/Math.max(1,p.t-prev.t);
         if(path.length%4===0) world?.stir?.(x,y,speed>.7?1:.22);
-        if(speed<.38 && conductGesture({target:'water',path})==='look'){
+        if(speed<.38 && (looking || conductGesture({target:'water',path})==='look')){
           const factor=2.3/Math.min(680,el.clientWidth);
-          world?.drag?.(dx*factor,dy*factor*.55);
+          world?.drag?.((looking?dx:path[0].x-p.x)*factor,(looking?dy:path[0].y-p.y)*factor*.55);
+          looking=true;
         }
       }
     }
@@ -217,7 +218,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     } else if(kind==='cue'||kind==='mute') partAction(hit,kind);
     else if(kind==='swell') partAction(hit,kind,level+(a.y-p.y)/160);
     else if(kind==='accent') accent(...norm(p));
-    else if(kind==='sweep') actions.step(a.x>p.x?1:-1);
+    else if(kind==='sweep' && !looking) actions.step(a.x>p.x?1:-1);
     else if(kind==='tempo') baton(true);
     cancel();
   }

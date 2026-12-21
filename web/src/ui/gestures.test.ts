@@ -75,3 +75,8 @@ it('reads a baton circle',()=>{
 it.each([['map',65,0],['map',-75,5],['volume',1,42]] as const)('two fingers %s %d',(expected,spread,travel)=>{
   expect(conductGesture({target:'pair',spread,travel,zoomable:true})).toBe(expected);
 });
+
+it('does not turn the camera during a circular lead-in',()=>{
+  const circle=Array.from({length:42},(_,i)=>[49*Math.cos(i*.15),49*Math.sin(i*.15),32*i]);
+  for(let i=2;i<circle.length;i++)expect(stroke('water',circle.slice(0,i))).not.toBe('look');
+});

@@ -59,6 +59,7 @@ export class StageBand {
   private tick = 0;
   private remaining = 0;
   private previous: number[] = [];
+  private resonance?: Seat;
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
@@ -87,6 +88,10 @@ export class StageBand {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
     this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1));
+    // A pitched desk carries the room's quiet sympathetic resonance on
+    // arrangements without a dedicated held bass or strings part.
+    if(!score.order.includes('pad') && !score.order.includes('bass'))
+      this.resonance=this.seats.find(s=>s.inst!=='beat');
     this.room = new FdnReverb(sr / 2);
     const [feedback, hz] = rooms[stage.world];
     this.room.feedback = feedback;
@@ -134,6 +139,16 @@ export class StageBand {
     const degree = progression[bar % 4];
     const beat = 60 / this.bpm;
     const pitch = (d: number) => scaleNote(root, scale, d);
+    if(s===this.resonance && (first || slot===0)){
+      for(let k=0;k<s.active;k++) s.pool[k].releaseChord();
+      this.previous=voiceLead(this.previous,[pitch(degree),pitch(degree+2)],42,63);
+      for(const key of this.previous){
+        if(s.active===s.pool.length) break;
+        const n=s.pool[s.active++];
+        n.direct=false;
+        n.start(this.bank,'synth',key,.009,0,true,Infinity,0,rooms[this.stage.world][3]);
+      }
+    }
     if (s.part === 'pad' || s.part === 'bass') {
       const span = this.stage.breath ? 4 : 16;
       if (!first && slot % span) {

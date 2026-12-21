@@ -33,7 +33,7 @@ it.each(['focus','study','sleep','move'])('stocks passing shoals outside the %s 
     c.update(1/30,frame,[]);
   }
   expect(c.groups.length).toBe(players(stage.cast).length);
-  expect(c.routes()).toHaveLength(c.groups.length+6);
+  expect(c.routes().length).toBeGreaterThan(c.groups.length+6);
   expect(c.lives(vp)).toMatchObject({arrivals:1,background:expect.any(Number)});
   for(const [i] of c.groups.entries()){
     const p=c.screenOf(vp,i);

@@ -1461,6 +1461,7 @@ export class Formation {
 }
 
 interface School {
+  hidden?: boolean;
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; mind: Mind; route: Route;
   pos: Float32Array; vel: Float32Array; off: Float32Array; phase: Float32Array; inst: Mesh;
   bufPos: Float32Array; bufDir: Float32Array; bufCol: Float32Array;
@@ -1553,6 +1554,31 @@ export class Creatures {
   private tempoScale=1;
   tempo(scale:number):void { this.tempoScale=clamp(scale,.4,2.5); }
 
+  /** Outside the six crossing lanes, residents circle both flanks of the
+   * channel. A camera turn reveals their routes without moving the schools. */
+  private flank(s:School,lane:number,t:number,dt:number,f:Frame){
+    const side=lane%2===0?1:-1, row=Math.floor(lane/2);
+    const phase=t*(.075+.009*(row%4))+lane*2.4;
+    const h=this.surfaceStage?-6-row%6*2.5:this.origin[1]-5+row%5*5;
+    const p:V3=[side*(41+row%3*10+6*Math.sin(phase)),h+2*Math.sin(phase*.72),
+      -8+Math.floor(row/3)*14+10*Math.cos(phase)];
+    s.leader.pos=p;
+    s.leader.dir=norm([side*6*Math.cos(phase),1.44*Math.cos(phase*.72),-10*Math.sin(phase)]);
+    // Cull only when the whole ribbon is well outside the lens. Re-seed
+    // the formation on its moving route before it re-enters the view.
+    const delta=sub(p,f.cam), depth=dot(delta,f.fwd);
+    const lateral=Math.abs(dot(delta,[f.view[0],f.view[4],f.view[8]]));
+    const hidden=depth < -22 || lateral > Math.max(0,depth)/f.proj[0]+22;
+    if(!hidden && (s.hidden || this.elapsed<=dt)){
+      for(let j=0;j<s.n;j++){
+        const k=3*j;
+        s.pos.set(add(p,[s.off[k],s.off[k+1],s.off[k+2]]),k);
+      }
+      s.vel.fill(0);
+    }
+    s.hidden=hidden;
+  }
+
   private stageMotion(i:number,form:Formation,dt:number,f:Frame):void {
     const g=this.cast[i],id=g.id,school=this.schools[i-this.pods.length];
     const pod=this.pods[i], group=pod??school, L=group.leader;
@@ -1561,6 +1587,7 @@ export class Creatures {
     if(i>=this.controlCount) {
       // Six staggered routes. Once across the channel, restart beyond the opposite edge.
       const lane=i-this.controlCount, period=156;
+      if(lane>=6) return this.flank(school,lane-6,t,dt,f);
       const phase=(this.elapsed+lane*26+18)%period;
       const sign=lane%2?1:-1;
       const reset=phase<dt || this.elapsed<=dt;
@@ -1699,16 +1726,30 @@ export class Creatures {
     this.surfaceStage=realm==='coral';
     this.floor=stage && environmentFor(stage)?.floor;
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
+    const controls=players.length;
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
     const density=realm==='abyss'?.54:realm==='kelp'?.82:realm==='coral'?.74:1;
     for(const species of visitors) players.push({
       species,role:'school',part:'arp',instrument:'harp',plays:'',count:Math.round(24*density*habitat.schoolSize)
     });
+    if(visitors.length){
+      // Match the maximum round-4 six-school allocation at this quality
+      // level. Divide residents into packs to bound neighbor search cost.
+      const fish=detail>=.99?128:detail>=.79?104:detail>=.54?84:64;
+      const capacity=Math.ceil(Math.round(fish*habitat.schoolSize)*3.45)+5*116;
+      const native=habitatShoals(habitat.school,15).filter(id=>!!SCHOOLS[id]);
+      const front=players.slice(controls).reduce((n,c)=>n+c.count,0);
+      const packs=Math.ceil((capacity-front)/32);
+      for(let j=0;j<packs;j++){
+        const count=Math.floor((j+1)*(capacity-front)/packs)-Math.floor(j*(capacity-front)/packs);
+        players.push({...players[controls],species:native[(6+j)%native.length],count});
+      }
+    }
     this.elapsed=this.arrivals=0;
-    for(const c of players){
+    for(const [index,c] of players.entries()){
       const id=c.species, school=c.role==='school', hero=c.role==='hero';
-      const background=players.indexOf(c)>=players.length-visitors.length;
-      const sp=SPECIES[id]??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
+      const background=index>=controls;
+      const sp=(background?SCHOOLS[id]:SPECIES[id])??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
       if(!sp) continue;
       const n=c.count;
       const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
@@ -1746,7 +1787,7 @@ export class Creatures {
         this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
       }
     }
-    this.controlCount=this.cast.length-visitors.length;
+    this.controlCount=this.cast.length-(players.length-controls);
     this.flash=this.cast.map(()=>0);
   }
 
@@ -1941,6 +1982,7 @@ export class Creatures {
       const m=viewProj;
       for(const s of this.schools.slice(this.controlCount-this.pods.length)){
         total+=s.n;
+        if(s.hidden) continue;
         for(let j=0;j<s.pos.length;j+=3){
           const x=s.pos[j],y=s.pos[j+1],z=s.pos[j+2];
           const w=m[3]*x+m[7]*y+m[11]*z+m[15];
@@ -2109,7 +2151,7 @@ export class Creatures {
         form.spin=Math.min(1,form.spin+dt/1.55);
         this.flash[i]*=Math.exp(-dt*3);
         const school=this.schools[i-this.pods.length];
-        if(school) this.stepSchool(school,dt,f,disturb,form);
+        if(school) { if(!school.hidden)this.stepSchool(school,dt,f,disturb,form); }
         else {
           const pod=this.pods[i];
           form.positions[0]=pod.leader.pos;
@@ -2418,6 +2460,7 @@ export class Creatures {
     p = this.fish;
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
+      if(s.hidden)continue;
       this.setSpecies(p, s.sp, glowOf(this.pods.length + si) + f.beat * this.levelOf(this.pods.length + si) * 1.8);
       const form = music(this.pods.length + si);
       if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);

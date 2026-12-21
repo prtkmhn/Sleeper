@@ -107,5 +107,9 @@ export function conductGesture(input: Stroke) {
     Math.abs(turnsAround(path,(left+right)/2,(top+bottom)/2))>.82) return 'tempo';
   if(path.some((p,i)=>i>0 && p.t-a.t>=300 && Math.hypot(p.x-a.x,p.y-a.y)<12)) return 'draw';
   if(straight && dt<500 && x>dt*.16) return 'sweep';
+  // Delay camera capture until there is a straight baseline. The first arc
+  // of a baton circle otherwise pans the view before its turn is clear.
+  const chord=Math.hypot(x,y);
+  if(chord<34 || path.some(p=>Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))>chord*2.8)) return 'none';
   return dt>=120 && length<1.38*Math.hypot(x,y) && length/dt<.38 && length>12 && Math.max(x,y)>1.15*Math.min(x,y)?'look':'none';
 }
