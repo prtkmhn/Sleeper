@@ -136,7 +136,18 @@ function statistics([left, right]: [Float32Array, Float32Array]) {
       windowSquare = 0;
     }
   }
-  // Mark rapid attacks at least 6 dB over the local floor and 3.5 dB over the preceding 15 ms.
+  // Differentiate the waveform for the onset gate so sub-bass cycles do not count as attacks.
+  const attacks: number[] = [];
+  let attackSquare = 0;
+  for (let i = 0; i < frames; i++) {
+    const step = i === 0 ? 0 : (left[i] + right[i] - left[i - 1] - right[i - 1]) * 0.5;
+    attackSquare += step * step;
+    if ((i + 1) % frameSize === 0) {
+      attacks.push(Math.sqrt(attackSquare / frameSize));
+      attackSquare = 0;
+    }
+  }
+  // Mark rapid attacks over the local floor, with a 70 ms refractory interval.
   let floor = 0;
   let onsets = 0;
   let last = -14;
@@ -146,12 +157,13 @@ function statistics([left, right]: [Float32Array, Float32Array]) {
     oneSecondSum += value ** 2;
     if (i >= 200) oneSecondSum -= envelope[i - 200] ** 2;
     if (i >= 199) strongestWindow = Math.max(strongestWindow, Math.sqrt(Math.max(0, oneSecondSum) / 200));
-    const earlierPeak = i > 3 ? Math.max(envelope[i - 1], envelope[i - 2], envelope[i - 3]) : 0;
-    if (i > 20 && i - last >= 14 && value > Math.max(floor * 2, rms * 0.78, 0.0004) && value > earlierPeak * 1.5) {
+    const attack = attacks[i];
+    const earlierPeak = i > 3 ? Math.max(attacks[i - 1], attacks[i - 2], attacks[i - 3]) : 0;
+    if (i > 20 && i - last >= 14 && attack > Math.max(floor * 1.85, rms * 0.07, 0.0004) && attack > earlierPeak * 1.42) {
       onsets++;
       last = i;
     }
-    floor += (value - floor) * 0.02;
+    floor += (attack - floor) * 0.02;
   }
   return {
     rmsDbfs: db(rms),

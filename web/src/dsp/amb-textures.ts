@@ -124,7 +124,7 @@ export class WaterTexture implements BedSource {
     switch (this.kind) {
       case 'rain': return band * (0.16 + 0.05 * flow) + this.body.tick(white) * 0.14 + impacts;
       case 'stream': return low * 0.57 + band * 0.19 + impacts;
-      case 'reef': return this.body.tick(band) * (0.16 + 0.08 * flow) + impacts;
+      case 'reef': return this.body.tick(band) * (0.29 + 0.11 * flow) + impacts * 1.65;
       case 'vinyl': return this.pink.tick() * 0.43 + band * 0.08 + impacts;
     }
   }

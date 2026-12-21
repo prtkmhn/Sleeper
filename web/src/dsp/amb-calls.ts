@@ -169,10 +169,10 @@ export class WhaleClicks implements BedSource {
       this.gap *= 0.96;
     }
     if (this.echoDelay > 0 && --this.echoDelay === 0) this.echo.start(this.frequency * 0.82, 0.17, 0.28, 0, 0.26);
-    if (this.tailDelay > 0 && --this.tailDelay === 0) this.tail.start(this.frequency * 0.61, 0.35, 0.20, 0, 0.24);
+    if (this.tailDelay > 0 && --this.tailDelay === 0) this.tail.start(this.frequency * 0.61, 0.42, 0.30, 0, 0.24);
     if (!(this.pulse.left || this.echo.left || this.tail.left)) return 0;
     const white = this.noise.tick();
     const band = this.upper.tick(white) - this.lower.tick(white);
-    return this.pulse.tick(band) + this.echo.tick(band) + this.tail.tick(band);
+    return 1.38 * (this.pulse.tick(band) + this.echo.tick(band) + this.tail.tick(band));
   }
 }
