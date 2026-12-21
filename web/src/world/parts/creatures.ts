@@ -586,6 +586,11 @@ uniform float uGhost;
 uniform vec3 uAction;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float stroke=uAction.x;
+  if(uPattern==53 && part==2.){
+    float span=smoothstep(.08,.52,abs(p.z/uLen));
+    p.y+=uLen*span*(.043+.12*stroke);
+    p.z*=1.-.24*span*(1.-stroke);
+  }
   if(uPattern==13) p.y+=stroke*uLen*.15*pow(u,3.);
   if(uPattern==2) p.z+=stroke*uLen*.13*u*u;
   if(uPattern==40 || uPattern==74 || uPattern==75) u=clamp(.5-p.x/uLen,0.,1.);
@@ -1200,6 +1205,11 @@ void main() {
   float transmitted=finPart?(.22+.78*vFinEdge)*max(-ndl,0.):0.;
   float softKey=clamp((ndl+.46)/1.46,0.,1.);
   lit+=albedo*(.22*softKey+.48*transmitted)*uLight;
+  if(uPattern==3 || uPattern==53 || uPattern==11){
+    float mantle=smoothstep(-.03,.07,vLp.y);
+    lit=mix(lit,albedo*(.55+.47*softKey),.17+.31*mantle);
+    lit+=vec3(.04,.12,.19)*rim;
+  }
   if(ray || uPattern==8 || uPattern==2){
     // Preserve shell scutes and dark dorsal colours under the shallow-water key.
     lit=mix(lit,albedo*(.56+.44*softKey),.29);
@@ -1533,6 +1543,8 @@ export class Creatures {
   }
 
   private floor?:readonly [number,number,string,string];
+  private trail?:{i:number;p:V3;until:number};
+  private surfaceStage=false;
   private elapsed=0;
   private arrivals=0;
   private staged=false;
@@ -1554,6 +1566,12 @@ export class Creatures {
       const reset=phase<dt || this.elapsed<=dt;
       if(phase<dt) this.arrivals++;
       L.pos=add(this.origin,[sign*(phase/period-.5)*66, 11-(lane*7%17)+3*sin(t*.15+lane), -5-lane*1.6]);
+      if(this.surfaceStage) L.pos[1]=-5-lane*2.7+1.8*sin(t*.19+lane);
+      const target=this.trail;
+      const pulled=target && i===target.i && this.elapsed<target.until;
+      const ease=1-Math.exp(-dt*(pulled?6:1.45));
+      form.shift=add(scale(form.shift,1-ease),pulled?scale(sub(target.p,L.pos),ease):[0,0,0]);
+      L.pos=add(L.pos,form.shift);
       L.dir=norm([sign,.23*cos(t*.15+lane),.12*sin(t*.1)]);
       if(reset) for(let j=0;j<school.n;j++){
         const k=j*3;
@@ -1570,8 +1588,12 @@ export class Creatures {
     if(id==='blueWhale'){base[0]=4*sin(t*.24);base[2]=2+2*cos(t*.24);}
     if(id==='seaOtter') base[1]=this.origin[1]+9+.72*sin(.69*t);
     if(wake) base[1]=-4+3.9*cos(t*.57);
-    if(id==='sailfish'||(school && surface<5)) base[1]=-7+sin(t);
-    if(id==='humpback') base[1]=-8+2*sin(t*.31);
+    if(id==='sailfish') base[1]=-13+1.45*sin(t*.71);
+    if(school && surface<5) base[1]=-11+1.5*sin(t*.6);
+    if(id==='humpback'){
+      base[1]=-8+1.46*sin(t*.31);
+      base[0]=3.6*sin(t*.25);
+    }
     if(id==='garibaldi'||id==='wrasse') base[0]+=hit*(id==='wrasse'?1.9:1);
     if(id==='jelly') base[1]+=1.5*turn;
     if(id==='lantern' && !school) base[1]-=4;
@@ -1585,8 +1607,8 @@ export class Creatures {
       const weight=1-Math.exp(-dt*3.8);
       form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
     } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
-    if(this.selected!==i)L.target=null;
-    const broadside=['blueWhale','spermWhale','humpback','babyHumpback','seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
+    if(this.selected!==i && (!school || !this.trail || this.elapsed>this.trail.until))L.target=null;
+    const broadside=['sailfish','blueWhale','spermWhale','humpback','babyHumpback','seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
     const dir=broadside?norm([i%2?-1:1,.09*sin(t*.66),.19*sin(speed*t)]):norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
     for(let j=0;j<form.capacity;j++){
       if(school&&j) break;
@@ -1606,6 +1628,10 @@ export class Creatures {
       }
       if(id==='combJelly'){roll+=.54;p[0]+=5;p[1]-=9;}
       if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.14;roll+=.28;}
+      if(id==='humpback'){
+        roll=.35+.15*sin(t*.63);
+        if(j){p[0]=base[0]-3;p[1]=base[1]-7.6+.68*sin(t*.39);}
+      }
       if(id==='spermWhale') roll=.43+.17*sin(t*.38);
       if(id==='siphonophore') tilt=1.05;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
@@ -1613,8 +1639,17 @@ export class Creatures {
       if(id==='dolphin'||id==='flyingFish'){
         const jump=clamp((a-.09*j)/(id==='dolphin'?1.85:.96));
         const arc=4*jump*(1-jump);
-        p[1]=-1.45+arc*(id==='dolphin'?6:3.4)+.35*sin(3*t+j);
-        tilt=arc*(1-2*jump)*2;
+        const glide=id==='flyingFish';
+        dir[0]=1;dir[2]=.13;
+        p[0]=base[0]*.5+(j%2?1:-1)*Math.ceil(j/2)*(glide?2.85:6)+arc*3*(jump-.5);
+        if(glide){
+          roll+=.53*sin(t*.8+j)+.31*arc;
+          // Cruise in a lower ribbon between glides. Lead the arc with the nose.
+          p[0]+=.92*sin(.8*t+j);
+          p[2]-=glide && g.role!=='hero'?4:0;
+        }
+        p[1]=-1.45+arc*(glide?3.4:6)+.35*sin(3*t+j)-(glide?(1-arc)*((g.role==='hero'?1.4:5.8)+j%3):1.25*j);
+        tilt=arc*(1-2*jump)*(glide?1.1:2);
         if(id==='dolphin') roll+=jump*Math.PI*2;
       }
       if(wake) tilt=.32-.36*sin(t*.57);
@@ -1661,6 +1696,7 @@ export class Creatures {
       .slice(0,5)
       .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
     const realm=stage?.world;
+    this.surfaceStage=realm==='coral';
     this.floor=stage && environmentFor(stage)?.floor;
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
@@ -1683,7 +1719,7 @@ export class Creatures {
       const y=id==='angler'?-9:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=background?r.range(.91,1.55):id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=id==='humpback'?16:background?r.range(.91,1.55):id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
@@ -1704,7 +1740,7 @@ export class Creatures {
         const members:Pod['members']=[];
         for(let j=1;j<n;j++){
           const offset:V3=id==='jelly'?[Math.cos(j*2.4)*Math.sqrt(j)*4,Math.sin(j*2.4)*Math.sqrt(j)*3,-j*.68]:[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
-          members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*r.range(.58,.81)),offset,phase:r.next()*6});
+          members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*(id==='humpback'?.57:r.range(.58,.81))),offset,phase:r.next()*6});
         }
         const coarse=detail>.45?buildCreature(this.gl,sp,.12):undefined;
         this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
@@ -1917,7 +1953,20 @@ export class Creatures {
   }
 
   /** Where group i is, for leading it. */
-  groupPos(i: number): V3 | null { return this.leaderOf(i)?.pos ?? null; }
+  // A negative index on a drawn stroke borrows the nearest passing school
+  // without adding it to the pickable cast.
+  private follower():number {
+    if(this.trail && this.elapsed<this.trail.until) return this.trail.i;
+    let best=-1,distance=Infinity;
+    for(let j=this.controlCount;j<this.cast.length;j++){
+      const leader=this.leaderOf(j);
+      if(!leader)continue;
+      const d=len(sub(leader.pos,this.origin));
+      if(d<distance){distance=d;best=j;}
+    }
+    return best;
+  }
+  groupPos(i: number): V3 | null { return this.leaderOf(i<0?this.follower():i)?.pos ?? null; }
 
   /** Where group i is on screen (-1..1, y up) and how far its reach goes, or null when it is behind you. */
   screenOf(viewProj: Float32Array, i: number): { x: number; y: number; r: number } | null {
@@ -1980,8 +2029,13 @@ export class Creatures {
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
   lead(i: number, p: V3): void {
+    if(i<0 && this.staged){
+      this.trail={i:this.follower(),p,until:this.elapsed+.35};
+      return;
+    }
     const g = i < this.pods.length ? this.pods[i] : this.schools[i - this.pods.length];
     if (!g) return;
+    if(this.staged && i>=this.pods.length)this.trail={i,p,until:this.elapsed+.35};
     g.leader.target = p;
   }
 
@@ -2279,6 +2333,7 @@ export class Creatures {
         }
       }
       s.vel[i3] = vx; s.vel[i3 + 1] = vy; s.vel[i3 + 2] = vz;
+      if(this.surfaceStage && this.staged) vy-=Math.max(0,s.pos[i3+1]+1)*dt*23;
       s.pos[i3] += vx * dt; s.pos[i3 + 1] += vy * dt; s.pos[i3 + 2] += vz * dt;
       const sp = Math.hypot(vx, vy, vz);
       // fish face where they swim; when nearly still they face the school's way
@@ -2382,6 +2437,7 @@ export class Creatures {
       freeMesh(gl, s.mesh);
     }
     this.muted.clear(); this.attenuation.clear();
+    this.trail=undefined;
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }

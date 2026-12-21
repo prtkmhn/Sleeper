@@ -10,13 +10,20 @@ import { musician, tags, type Ensemble } from './players';
 
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
-  tools():void; step(dir:1|-1):void; map():void; back?():void; dive(id:string):void;
+  tools():void; step(dir:1|-1):void; map():void; back?():void; peek?(id:string):void; dive(id:string):void;
   update():void;
 }
 
 export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, initialMap:boolean, actions:Actions) {
   const light=feedback(el,world);
-  let map=initialMap;
+  let map=initialMap, peeked='';
+  function preview(p:Sample){
+    const id=world?.mapHit?.(...norm(p))??'';
+    if(id===peeked)return;
+    peeked=id;
+    if(actions.peek) actions.peek(id);
+    else world?.mapHover?.(id);
+  }
   const labels=world && tags(root,world,performance.now());
   const muted=new Set<number>(), levels=new Map<number,number>();
   let solo=-1, scale=1, timer=0, focusTimer=0;
@@ -43,7 +50,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function select(i:number) {
     clearTimeout(focusTimer);
     world?.hold?.(i);
-    if(i<0 || (!light.reduced && (world?.groupScreen?.(i)?.r??0)<.2)) world?.focus?.(i);
+    if(i<0 || (!light.reduced && (world?.groupScreen?.(i)?.r??0)<.2 && !world?.groups[i]?.school && (world?.groups[i]?.visible??1)===1)) world?.focus?.(i);
     labels?.show(i);
   }
   function brightness(i:number) {
@@ -141,11 +148,12 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function move(e:PointerEvent) {
     const p=point(e);
     if(!contacts.has(e.pointerId)) {
+      if(map && e.pointerType==='mouse')preview(p);
       if(!contacts.size && e.pointerType==='mouse' && !map) world?.hover?.(world.groupAt?.(...norm(p)));
       return;
     }
     contacts.set(e.pointerId,p);
-    if(map && !pair){world?.mapHover?.(world?.mapHit?.(...norm(p))??'');return;}
+    if(map && !pair){preview(p);return;}
     if(held && hit>=0) return;
     if(pair) {
       const g=geometry(), travel=pair.y-g.y;
@@ -172,7 +180,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(held){
         distance+=ds;
         const school=world?.groups.findIndex(g=>g.school)??-1;
-        if(school>=0)world?.lead?.(school,x,y);
+        world?.lead?.(school,x,y);
         if(distance>=21 && p.t-sounded>=48){
           if(p.t-sounded>6000) drawn.length=0;
           distance=0;sounded=p.t;
@@ -272,7 +280,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       leave();
       light.clear();
       root.hidden=on;
-      map=on;
+      peeked='';map=on;
     },
     mode, directMute:!!world?.mute, directDim:!!world?.dim,
     partAction, muted, levels, accent, volume, tempo, get scale(){return scale;}, get solo(){return solo;},

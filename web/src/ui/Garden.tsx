@@ -212,7 +212,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     window.addEventListener('lull-map',show);
     return ()=>window.removeEventListener('lull-map',show);
   },[api]);
-  const dive = (id:string) => {
+  const peekRealm = (id:string) => {
+    api?.mapHover?.(id);
+    if(id) say(WORLD_NAME[id as keyof typeof WORLD_NAME]??id);
+  };
+  const pickRealm = (id:string) => {
     const target = stagesIn(id)[0];
     if (!target) return;
     api?.diveInto?.(id);
@@ -226,7 +230,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   useEffect(() => {
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
-      tools:()=>setMenu(true), step, map:()=>openMap(true), back:()=>openMap(false), dive, update:()=>refresh(n=>n+1)
+      tools:()=>setMenu(true), step, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
@@ -303,7 +307,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
       {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
-        {STAGE_WORLDS.map(w=><button key={w} onClick={()=>dive(w)}
+        {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}
           style={{['--light' as string]:STAGES[stagesIn(w)[0]].look.palette[3]}}>{WORLD_NAME[w]}</button>)}
       </nav>}
 
@@ -319,7 +323,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </footer>
 
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
-        mood={mood} map={()=>openMap(!mapOn)} dive={dive} />
+        mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
       {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
