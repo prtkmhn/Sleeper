@@ -4,6 +4,8 @@
 // The Swift port (ios/LullCore/Sources/LullCore/Ocean.swift) follows the same structure and numbers.
 
 import { Rng } from '../core/rng';
+import { stageFor, type StageWorld } from '../core/stage';
+import { AmbienceMix } from './amb-mix';
 import { ColoredNoise, Svf, TWO_PI } from './primitives';
 
 export interface OceanParams {
@@ -98,6 +100,7 @@ const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
 export class Ocean {
   private rng: Rng;
+  private readonly stageBed: AmbienceMix;
   private glides: Glide[] = [];
   private blips: Blip[] = [];
   private rumble: ColoredNoise;
@@ -126,6 +129,7 @@ export class Ocean {
   constructor(sr: number, seed: number) {
     this.sr = sr;
     this.rng = new Rng(seed * 13 + 5);
+    this.stageBed = new AmbienceMix(sr, seed);
     for (let i = 0; i < 6; i++) this.glides.push(new Glide(sr));
     for (let i = 0; i < 24; i++) this.blips.push(new Blip(sr));
     this.rumble = new ColoredNoise(sr, seed * 13 + 6);
@@ -156,7 +160,17 @@ export class Ocean {
     this.amount = Math.max(0, Math.min(1, p.amount));
     this.depth = Math.max(0, Math.min(1, p.depth));
     this.calls = p.animals.map((a) => CALLS[a] ?? 'none').filter((c) => c !== 'none');
+    const stage = p.stage ? stageFor(p.stage) : null;
+    this.setBedMix(stage?.ambience ?? {}, stage?.world ?? null);
   }
+
+  /** Compose standalone beds as well as authored stage presets. A null world selects the legacy ocean. */
+  setBedMix(levels: Readonly<Record<string, number>>, world: StageWorld | null): void {
+    this.stageBed.set(levels, world, this.depth);
+  }
+
+  /** Effective gain of each named bed, including any stage crossfade in progress. */
+  get bedLevels(): Readonly<Record<string, number>> { return this.stageBed.levels; }
 
   private glide(): Glide | null {
     for (const g of this.glides) if (!g.active) return g;
@@ -222,11 +236,18 @@ export class Ocean {
   tick(out: Float64Array): void {
     this.amountS += (this.amount - this.amountS) * 0.00002;
     if (this.amountS < 0.0005 && this.amount === 0) { this.tide = 0.5; return; }
-    const sr = this.sr, r = this.rng, a = this.amountS, d = this.depth;
+    const sr = this.sr;
     this.tidePh += TWO_PI / (TIDE_SECONDS * sr);
     if (this.tidePh > TWO_PI) this.tidePh -= TWO_PI;
     this.tide = 0.5 - 0.5 * Math.cos(this.tidePh);
     const swell = 0.6 + 0.4 * this.tide;
+    this.stageBed.tick(out, this.amountS * this.bedGain);
+    const legacyGain = this.stageBed.legacyGain;
+    if (legacyGain > 0) this.tickLegacy(out, swell, this.amountS * legacyGain);
+  }
+
+  private tickLegacy(out: Float64Array, swell: number, a: number): void {
+    const sr = this.sr, r = this.rng, d = this.depth;
 
     // animal calls, more often at the top of the tide
     if ((this.nextCall -= this.busy) <= 0) {

@@ -1,0 +1,153 @@
+import type { StageWorld } from '../core/stage';
+import { Calls, WhaleClicks } from './amb-calls';
+import { type BedSource, pole } from './amb-primitives';
+import { StillWater, Surf, Thunder, WaterTexture } from './amb-textures';
+
+export const BED_NAMES = [
+  'deepHum', 'whaleClicks', 'softHush', 'vinyl', 'waves', 'rain',
+  'thunder', 'birds', 'stream', 'reef', 'gulls', 'whaleSong',
+] as const;
+
+export type BedName = (typeof BED_NAMES)[number];
+
+function createSource(name: BedName, sr: number, seed: number): BedSource {
+  switch (name) {
+    case 'waves': return new Surf(sr, seed);
+    case 'rain':
+    case 'stream':
+    case 'reef':
+    case 'vinyl': return new WaterTexture(name, sr, seed);
+    case 'thunder': return new Thunder(sr, seed);
+    case 'birds':
+    case 'gulls':
+    case 'whaleSong': return new Calls(name, sr, seed);
+    case 'whaleClicks': return new WhaleClicks(sr, seed);
+    case 'deepHum':
+    case 'softHush': return new StillWater(name, sr, seed);
+  }
+}
+
+const WORLD_CUTOFF: Record<StageWorld, number> = {
+  coral: 18500, lagoon: 5150, kelp: 3500, abyss: 1850,
+};
+
+/** Above-water voices lose extra presence through the interface in submerged scenes. */
+export function bedCutoff(world: StageWorld, depth: number, name: BedName): number {
+  if (world === 'coral') return WORLD_CUTOFF.coral;
+  const fromAir = name === 'birds' || name === 'gulls' || name === 'rain';
+  return WORLD_CUTOFF[world] / (1 + 0.78 * depth) * (fromAir ? 0.51 : 1);
+}
+
+type Slot = {
+  name: BedName;
+  source: BedSource;
+  gain: number;
+  from: number;
+  target: number;
+  filter: number;
+  filterFrom: number;
+  filterTarget: number;
+  fast: number;
+  slow: number;
+  dc: number;
+};
+
+export class AmbienceMix {
+  private readonly slots: Slot[];
+  private readonly dcPole: number;
+  private readonly duration: number;
+  private activeSlots: Slot[] = [];
+  private world: StageWorld | null = null;
+  private depth = 0;
+  private position = 0;
+  private started = false;
+  private legacyFrom = 1;
+  private legacyTarget = 1;
+  legacyGain = 1;
+
+  constructor(private readonly sr: number, seed: number) {
+    this.duration = Math.round(sr * 3);
+    this.dcPole = pole(9, sr);
+    this.slots = BED_NAMES.map((name, index) => ({
+      name, source: createSource(name, sr, (seed + 11) * 601 + index * 131),
+      gain: 0, from: 0, target: 0,
+      filter: 1, filterFrom: 1, filterTarget: 1, fast: 0, slow: 0, dc: 0,
+    }));
+  }
+
+  get levels(): Partial<Record<BedName, number>> {
+    return Object.fromEntries(this.slots.filter((slot) => slot.gain > 0).map((slot) => [slot.name, slot.gain]));
+  }
+
+  set(levels: Readonly<Record<string, number>>, world: StageWorld | null, depth: number): void {
+    const legacy = world === null ? 1 : 0;
+    if (this.world === world && this.depth === depth
+      && this.slots.every((slot) => slot.target === (levels[slot.name] ?? 0))) return;
+    this.world = world;
+    this.depth = depth;
+    this.position = this.started ? 0 : this.duration;
+    this.legacyFrom = this.legacyGain;
+    this.legacyTarget = legacy;
+    if (!this.started) this.legacyGain = legacy;
+    for (const slot of this.slots) {
+      slot.from = slot.gain;
+      slot.target = levels[slot.name] ?? 0;
+      slot.filterFrom = slot.filter;
+      // Preserve the departing source's perspective until it is inaudible.
+      slot.filterTarget = world && slot.target > 0 ? pole(bedCutoff(world, depth, slot.name), this.sr) : slot.filter;
+      if (!this.started) slot.gain = slot.target;
+      // A previously silent source starts in the destination perspective.
+      if (slot.from === 0) slot.filter = slot.filterFrom = slot.filterTarget;
+    }
+    this.activeSlots = this.slots.filter((slot) => slot.gain !== 0 || slot.target !== 0);
+  }
+
+  /** Add the stage bed to the output while advancing the sample-accurate mix transition. */
+  tick(out: Float64Array, gain: number): void {
+    this.started = true;
+    let blend = 1;
+    const fading = this.position < this.duration;
+    if (fading) {
+      blend = ++this.position / this.duration;
+      this.legacyGain = blend === 1 ? this.legacyTarget : this.legacyFrom + (this.legacyTarget - this.legacyFrom) * blend;
+    }
+    let left = 0;
+    let right = 0;
+    for (let i = 0; i < this.activeSlots.length; i++) {
+      const slot = this.activeSlots[i];
+      if (fading) {
+        slot.gain = blend === 1 ? slot.target : slot.from + (slot.target - slot.from) * blend;
+        slot.filter = blend === 1 ? slot.filterTarget : slot.filterFrom + (slot.filterTarget - slot.filterFrom) * blend;
+      }
+      if (slot.gain <= 0) continue;
+      const input = slot.source.tick();
+      if (input === 0) {
+        if (slot.fast === 0 && slot.slow === 0 && slot.dc === 0) continue;
+        // Sleep settled filter tails during the long gaps in sparse beds.
+        if (Math.abs(slot.fast) + Math.abs(slot.slow) + Math.abs(slot.dc) < 1e-12) {
+          slot.fast = slot.slow = slot.dc = 0;
+          continue;
+        }
+      }
+      slot.fast += (input - slot.fast) * slot.filter;
+      slot.slow += (slot.fast - slot.slow) * slot.filter;
+      slot.dc += (slot.slow - slot.dc) * this.dcPole;
+      const dry = (slot.slow - slot.dc) * slot.gain;
+      const pan = slot.source.pan;
+      left += dry * (1 - Math.max(0, pan) * 0.67);
+      right += dry * (1 + Math.min(0, pan) * 0.67);
+    }
+    if (fading && this.position === this.duration) {
+      this.activeSlots = this.activeSlots.filter((slot) => slot.target !== 0);
+    }
+    out[0] += headroom(left) * gain;
+    out[1] += headroom(right) * gain;
+  }
+}
+
+/** Unity below the knee. Smooth occasional crests without blocking low-level detail. */
+function headroom(sample: number): number {
+  const over = Math.abs(sample) - 0.29;
+  if (over <= 0) return sample;
+  return Math.sign(sample) * (0.29 + over / (1 + over / 0.19));
+}
