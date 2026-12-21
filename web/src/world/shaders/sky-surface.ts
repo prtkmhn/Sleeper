@@ -45,7 +45,8 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   vec3 reflection = stageFog(bounce);
   float crest = abs(wave.x + 0.65 * wave.y);
   float glints = smoothstep(0.023, 0.15, crest);
-  reflection += uStagePalette[2] * (0.052 + glints * 0.18) * uStageLight.x * detail;
+  float lace = stageCaustics(vec3(p.x, 0.0, p.y) / 0.64, uTime, length(fwidth(p)));
+  reflection += uStagePalette[2] * (0.035 + glints * 0.10 + lace * 0.44) * uStageLight.x * detail;
   vec3 ceiling = reflection;
   if (discriminant > -0.014) {
     vec3 air = WATER_IOR * d + (WATER_IOR * facing - sqrt(max(0.0, discriminant))) * n;

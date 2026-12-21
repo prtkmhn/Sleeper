@@ -51,6 +51,19 @@ float caustics(vec3 wp, float t) {
   return 1.0 - smoothstep(0.0, 0.24, ridge);
 }
 
+// Round 5 projected caustics. Sample in world space at the receiving
+// point, using the same sun-plane projection for the water and geometry.
+float stageCaustics(vec3 wp, float t, float footprint) {
+  vec2 p = (wp.xz - wp.y * uSunDir.xz / max(uSunDir.y, 0.2)) * 0.76;
+  float warp = vnoise(vec3(p * 0.34, t * 0.31));
+  p += vec2(1.9, -1.4) * warp;
+  vec2 fold = sin(p + 1.1 * sin(p.yx * 1.43 + t * vec2(-0.33, 0.26)));
+  float ridge = abs(fold.x + 0.81 * fold.y + 0.24 * sin(p.x - p.y + t * 0.48));
+  // Fade subpixel filaments at grazing angles to avoid shimmer.
+  return (1.0 - smoothstep(0.025, 0.18 + footprint, ridge))
+       * (1.0 - smoothstep(0.13, 0.6, footprint));
+}
+
 // This low frequency part is shared with fog. Keep the detailed surface,
 // shafts and suspended light in the backdrop, out of every material pass.
 vec3 water(vec3 d) {
