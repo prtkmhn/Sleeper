@@ -42,6 +42,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(i<0 || !light.reduced) world?.focus?.(i);
     labels?.show(i);
   }
+  function brightness(i:number) {
+    if(muted.has(i)) return 0;
+    if(solo>=0 && i!==solo) return .2;
+    return 1+(levels.get(i)??0);
+  }
   function partAction(i:number,kind:'solo'|'cue'|'mute'|'swell',amount=0) {
     if(!world?.groups[i]) return;
     const {part}=musician(world,i);
@@ -57,7 +62,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       solo=solo===i?-1:i;
       command({kind,part:solo<0?null:part});
       select(solo);
-      world.groups.forEach((_,j)=>world.dim?.(j,solo<0||j===solo?1:.2));
+      world.groups.forEach((_,j)=>world.dim?.(j,brightness(j)));
       actions.update();
     } else {
       if(kind==='mute') {
@@ -68,9 +73,10 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       } else {
         amount=clamp(amount,-1,1);
         levels.set(i,amount);
+        if(muted.has(i)) return;
       }
       command({kind:'swell',part,amount});
-      world.dim?.(i,1+amount);
+      world.dim?.(i,brightness(i));
     }
   }
 
@@ -135,6 +141,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       return;
     }
     if(right) { volume(master+(path[0].y-p.y)/300); return; }
+    // Keep the start and recent samples without letting a long stroke grow indefinitely.
+    if(path.length>=1024) path=path.filter((_,i)=>i%2===0);
     path.push(p);
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
     if(hit>=0 && (dragging || conductGesture({target:'player',path})==='swell')) {

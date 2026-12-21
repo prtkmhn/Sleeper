@@ -287,7 +287,7 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .ghost-dots { display: flex; gap: 8px; }
 .ghost-dots b { width: 6px; height: 6px; border-radius: 50%; background: rgba(225,245,255,.28); transition: all .3s ease; }
 .ghost-dots b.on { background: #fff; box-shadow: 0 0 10px #9fe3ff; }
-@media (max-width: 380px) { .bubble { width: 44px; height: 44px; } .bubble.big { width: 62px; height: 62px; } .dock { gap: 10px; } .zone h2 { font-size: 32px; } }
+@media (max-width: 380px) { .bubble { width: 64px; height: 64px; } .bubble.big { width: 76px; height: 76px; } .dock { gap: 16px; } .zone h2 { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .bubble, .zone, .zone i, .ghost-stage * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 button:active { opacity: .78; }
 @media (hover:hover) {

@@ -87,3 +87,17 @@ it('keeps the mute and tempo settings across a map visit',()=>{
   expect(control.scale).toBe(.9);
   control.dispose();
 });
+
+it('restores each level on solo release and keeps muted edits silent until recall',()=>{
+  const {control,world}=setup();
+  control.partAction(0,'swell',-.4);
+  control.partAction(1,'solo');
+  control.partAction(1,'solo');
+  expect(world.dim).toHaveBeenCalledWith(0,.6);
+  control.partAction(0,'mute');
+  control.partAction(0,'swell',.2);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:-1});
+  control.partAction(0,'mute');
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:.2});
+  control.dispose();
+});
