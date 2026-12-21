@@ -55,6 +55,7 @@ export interface World {
    * A touch, a dive or the map always runs at full speed for a few seconds. */
   setMaxFps(fps: number): void;
   readonly level: number;
+  call(): string;
   readonly animals: string[];
   readonly realm: string;
   /** Turns the camera toward the main animal (for pictures and the "find the animal" word). */
@@ -498,14 +499,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const aspect = W / H;
     lastFov = 62 + 20 * smooth(1, 0.46, aspect);
     const fov = lastFov * Math.PI / 180;
-    const R = Math.max(48, 22.5 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
+    const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
     yaw = damp(yaw, dragYaw, 9, dt);
     elevation = damp(elevation, dragPitch, 9, dt);
     const orbit = yaw;
     const stage: V3 = [0, shown.depth, 0];
-    let aim: V3 = stage;
+    const glance = creatures.glance();
+    let aim: V3 = glance ? add(stage, glance) : stage;
     if (time - inspectT < 12) {
       // "find the animal": the view turns to the lead animal for a while, then settles back
       const h = creatures.heroPos(), w = Math.sin(clamp((time - inspectT) / 12) * Math.PI);
@@ -635,6 +637,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     start() { if (running || lost) return; running = true; last = 0; lastCap = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     get level() { return level; },
+    call() {
+      lastTouch = time;
+      const id = creatures.call();
+      return (data.animalNames as Record<string, string>)[id] ?? id;
+    },
     get animals() { return creatures.animals; },
     get realm() { return shown.realm; },
     zoom(z, now) {
