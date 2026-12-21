@@ -226,7 +226,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     return sorted[sorted.length >> 1] ?? 0;
   };
   const dolly = new Dolly();
-  let focused = -1;
+  let focused = -1, focusStart = 0;
   const follow = [new Spring(), new Spring(), new Spring()];
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -309,7 +309,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number, reefOnly = false): void {
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
-    const busy = dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
+    const busy = focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
@@ -393,7 +393,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
-    const glance = reefOnly ? null : creatures.glance();
+    const glance = reefOnly || activeStage ? null : creatures.glance();
     const aim: V3 = glance ? add(stage, glance) : stage;
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
@@ -417,9 +417,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const wideCam = cam;
     const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) : null;
     const group = target ? creatures.groups[focused] : null;
-    const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : 9.4;
+    const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : group?.id === 'sailfish' ? 11 : 9.4;
     const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
-    cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt)) as V3;
+    const response = target ? 5 + 5 * smooth(.65, 1.45, time - focusStart) : 5;
+    cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt, response)) as V3;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
@@ -452,7 +453,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
-    const voidWater = !scenery.setStage && activeStage?.look.props.some(p => p.startsWith('no floor'));
+    const voidWater = !scenery.setStage && activeStage &&
+      ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
     if (!voidWater) scenery.render(f, glow, current);
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
@@ -468,9 +470,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
       threshold: deepWater ? .46 : .85,
-      mist: L.mid, density: activeStage ? L.fog * 1.18 : 0,
+      mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
       rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
-      bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .78 + .18 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+      bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
@@ -605,6 +607,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
     setMix(layers, trims, parts) { mixState = { layers, trims, parts: parts ?? {} }; syncMix(mixState); },
     focus(i) {
+      if (focused !== i) focusStart = time;
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },
