@@ -139,6 +139,7 @@ export const realmName = (id: string): string => WORLD_NAME[id as keyof typeof W
 
 export { canRunWorld } from './support';
 
+const REEF_SCALE = [.94,.68,.54,.45];
 const QUALITY = [
   { scale: 1.0, particles: 4200, fish: 128, bloom: 5, detail: 1 },
   { scale: 0.75, particles: 3000, fish: 104, bloom: 3, detail: 0.8 },
@@ -192,7 +193,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const debug = import.meta.env.DEV ? ['','shadow','caustic','normal','ao','shafts','light','absorb'].indexOf(dev?.get('view') ?? '') : 0;
   let replay = true;
   const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('detail') : null;
-  let level = override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
+  let level = override === 'medium' ? 2 : override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
   const initialLevel = level;
   say('Filling the water…', 0.1);
@@ -450,10 +451,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
     cam = add(add(add(base, [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const sc = QUALITY[level].scale;
+    const engine = engineFor(activeStage?.id, dev?.get('engine'));
+    const sc = engine ? REEF_SCALE[level] : QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-    post.resize(cw, ch, QUALITY[level].bloom,level);
+    post.resize(cw, ch, QUALITY[level].bloom,engine && level>0 ? level+1 : level);
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
@@ -470,7 +472,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);
     lastViewProj = viewProj;
-    const engine = engineFor(activeStage?.id, dev?.get('engine'));
     const f: Frame = {
       engine, level, debug,
       proof: import.meta.env.DEV && frozen!==null,
@@ -539,7 +540,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
     if (!voidWater) {
       if(post.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-      scenery.render(f, glow, current);
+      scenery.render(f, glow, current, !!post.msaa);
       if(post.msaa) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
     if (!reefOnly && activeStage)
@@ -605,7 +606,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
 
   /** Drops quality when frames run slow for two seconds, and raises it again after a long smooth stretch. */
   function adapt(dt: number, budget: number): void {
-    if (host.level != null || override === 'low' || override === 'high') return;
+    if (host.level != null || override === 'medium' || override === 'low' || override === 'high') return;
     frameMs = frameMs * 0.95 + dt * 1000 * 0.05;
     // judged against the frame budget, so a frame cap is never mistaken for a slow phone
     if (frameMs > budget * 1.25 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }

@@ -152,7 +152,7 @@ float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float 
   vec3 p = (vp*vec4(wp+bias,1.)).xyz*.5+.5;
   float edge = max(abs(p.x-.5),abs(p.y-.5));
   if(edge>=.5) return 1.;
-  int taps = uQuality<.5 ? 9 : uQuality<1.5 ? 4 : 1;
+  int taps = uQuality<.5 ? 6 : uQuality<1.5 ? 2 : 1;
   float sum = 0.;
   float angle = fract(dot(floor(wp.xz*50.),vec2(.75488,.56984)))*6.283;
   vec2 dir = vec2(cos(angle),sin(angle));

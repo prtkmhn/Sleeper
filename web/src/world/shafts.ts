@@ -21,7 +21,7 @@ void main(){
   vec3 d=normalize(delta);
   float reach=min(length(delta),55.);
   if(d.y>.001) reach=min(reach,max(4.,-uCam.y)/d.y);
-  int count=uQuality<.5?30:uQuality<1.5?12:8;
+  int count=uQuality<.5?26:uQuality<1.5?11:7;
   float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 integral=vec3(0.);
   for(int i=0;i<30;i++) {

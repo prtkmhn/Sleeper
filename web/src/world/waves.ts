@@ -40,6 +40,7 @@ float focusedLight(vec2 uv,float lod) {
   float average=textureLod(uWaves,vec2(.5),10.).r;
   vec2 q=mat2(.72,.49,-.49,.72)*uv+uTime*vec2(-.008,.005);
   float a=textureLod(uWaves,uv,lod).r;
+  if(uQuality>1.5) return a/max(.01,average);
   float b=textureLod(uWaves,q,lod+.48).r;
   return (.77*a+.23*b)/max(.01,average);
 }
@@ -49,7 +50,7 @@ vec3 net(vec3 wp,float blur) {
   float lod=max(0.,log2(max(.01,dist)*.036))+blur;
   float c=focusedLight(uv,lod);
   vec3 light=vec3(c);
-  if(dist<24. && uQuality<.5) {
+  if(dist<13. && uQuality<.5) {
     vec2 e=vec2(.001,0.)*(1.-smoothstep(10.,24.,dist));
     light.rb=vec2(focusedLight(uv+e,lod),focusedLight(uv-e,lod));
   }

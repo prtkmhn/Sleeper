@@ -24,6 +24,7 @@ const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6
 /** A growing pile of triangles with a colour and a material on every vertex. */
 class Geo {
   enhanced = false;
+  detail = 1;
   pos: number[] = []; nrm: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
   get n(): number { return this.pos.length / 3; }
   v(p: V3, n: V3, c: V3, m: number): number {
@@ -187,7 +188,9 @@ function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir
     pts.push(cur);
   }
   const rad = size * 0.083 * Math.pow(0.79, depth);
-  tube(g, pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, depth > 1 ? 4 : 5);
+  // Preserve the seed stream and fork locations when thinning distant twigs.
+  const small = g.enhanced && depth>0 && (p[2]<2 || (g.detail<1 && size<.68));
+  tube(g, small ? [pts[0],pts[2],pts[4]] : pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, small ? 3 : depth > 1 ? 4 : 5);
   if (depth < (g.enhanced && p[2]>5 && size>.65 ? 3 : 2)) {
     const kids = 2 + (r.next() < 0.5 ? 1 : 0);
     for (let k = 0; k < kids; k++) {
@@ -487,6 +490,18 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     g.xz+=.35*(grit.xy-.5);
     alb=vec3(.92,.77,.52)*clamp(.48+vCol.r,.54,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
   } else {
+    // A single pore layer on narrow branches, where the larger scales
+    // would be nearly constant across a polyp.
+    if(vMat>1) {
+      vec2 uv=vec2(p.x+.43*p.z,p.y-.72*p.z);
+      vec4 pores=texture(uRelief,uv*.63);
+      vec2 slope=pores.xy-.5;
+      vec3 grad=vec3(slope,.43*slope.x-.72*slope.y);
+      n=normalize(n-(grad-n*dot(n,grad)));
+      alb*=.57+.49*pores.b+.18*pores.a;
+      ao*=.48+.46*pores.b;
+      return;
+    }
     bool rock=vMat==0;
     vec3 q=rock?p:p*4.;
     vec4 a=surfaceLayer(q/11.,w,g,.94);
@@ -520,6 +535,7 @@ void main() {
   float detail = vnoise(vWp * 1.7);
   vec3 v = normalize(uCam - vWp);
   // Dedicated relief below replaces the legacy stone, sand and polyp noise.
+#ifndef SOLID
   if (uEngine<.5 || vMat==5) {
   if (vMat == 0 || vMat == 9) {
     n = normalize(n + (detail - 0.5) * vec3(0.32, 0.35, -0.27));
@@ -664,6 +680,7 @@ void main() {
     emit += inner * (glint * 0.55 + frost * 0.066 + vein * 0.2);
   }
   }
+#endif
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col;
   if (uEngine > .5) {
@@ -990,6 +1007,8 @@ export class Scenery {
   private timing?: SceneryTiming;
   private previewNotes = 0;
   private depth: Program;
+  private opaque?: Program;
+  private solidCount = 0;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
@@ -1077,6 +1096,7 @@ export class Scenery {
     this.free();
     const r = new Rand(seed), g = new Geo();
     g.enhanced = this.enhanced;
+    g.detail = detail;
     const acc = hex(look.accent);
     this.abyss = look.realm === 'abyss';
     this.stageSediment = layout ? this.abyss ? 2 : 1 : 0;
@@ -1707,6 +1727,22 @@ export class Scenery {
   ray?: GardenRay;
   private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
     const pos = new Float32Array(g.pos), idx = new Uint32Array(g.idx), mat = new Float32Array(g.mat);
+    if (g.enhanced) {
+      // Put opaque shelf geometry ahead of the deeper seabed. Only the
+      // final fan range needs discard and alpha-to-coverage.
+      const ends = new Uint32Array(3);
+      const group = (i:number) => mat[i]===MAT.fan ? 2 : mat[i]===MAT.sand ? 1 : 0;
+      for(let i=0;i<idx.length;i+=3) ends[group(idx[i])]+=3;
+      ends[1]+=ends[0];
+      this.solidCount=ends[1];
+      ends[2]=idx.length;
+      for(let i=0;i<idx.length;i+=3) {
+        const k=group(g.idx[i]);
+        const start=ends[k]-=3;
+        idx[start]=g.idx[i]; idx[start+1]=g.idx[i+1]; idx[start+2]=g.idx[i+2];
+      }
+      this.opaque ??= program(this.gl, STATIC_VS, STATIC_FS.replace('#version 300 es','#version 300 es\n#define SOLID'), 'opaque reef');
+    }
     this.ray = new GardenRay(pos, idx, mat, plants);
     if (g.n) this.rocks = mesh(this.gl, [
       { loc: 0, size: 3, data: pos },
@@ -1747,7 +1783,7 @@ export class Scenery {
     for(const batch of this.patches) draw(this.gl,batch.geo,this.gl.TRIANGLES,batch.count);
   }
 
-  render(f: Frame, glow: number, current: V3): void {
+  render(f: Frame, glow: number, current: V3, coverage=false): void {
     const gl = this.gl;
     const timing = this.timing?.begin() ?? false;
     this.time = f.time;
@@ -1770,8 +1806,23 @@ export class Scenery {
         breathRadius = 2.5 + 2.2 * linear * linear * (3 - 2 * linear);
       }
       gl.uniform1f(p.u.uSandBreath, breathRadius);
-      draw(gl, this.rocks, gl.TRIANGLES);
-      for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
+      if (f.engine && this.opaque && this.enhanced) {
+        const solid=this.opaque;
+        gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        solid.use(); applyCommon(gl,solid,f);
+        gl.uniform1f(solid.u.uReefNoteAge,f.time-this.reefNote);
+        gl.uniform4fv(solid.u.uContact,this.touch);
+        gl.bindVertexArray(this.rocks.vao);
+        gl.drawElements(gl.TRIANGLES,this.solidCount,gl.UNSIGNED_INT,0);
+        for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
+        if(coverage) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        p.use();
+        gl.bindVertexArray(this.rocks.vao);
+        gl.drawElements(gl.TRIANGLES,this.rocks.count-this.solidCount,gl.UNSIGNED_INT,this.solidCount*4);
+      } else {
+        draw(gl, this.rocks, gl.TRIANGLES);
+        for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
+      }
     }
     if (this.plants) {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
@@ -1831,6 +1882,7 @@ export class Scenery {
     if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
     this.gl.deleteProgram(this.depth.prog);
+    if(this.opaque) this.gl.deleteProgram(this.opaque.prog);
     this.gl.deleteProgram(this.stat.prog);
     this.gl.deleteProgram(this.flora.prog);
   }
