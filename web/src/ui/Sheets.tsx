@@ -143,7 +143,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           {NATURE_LAYERS.map((k) => (
             <label className="slider" key={k}>
               <span>{LAYER_LABEL[k]}</span>
-              <input type="range" min={0} max={1} step={0.01} value={st.nature[k] ?? mode.layers[k]} onChange={(e) => setNatureLevel(k, +e.target.value)} />
+              <input type="range" min={0} max={1} step={0.01} value={Math.min(1, (st.nature[k] ?? mode.layers[k]) * (trims[k] ?? 1))} onChange={(e) => setNatureLevel(k, +e.target.value)} />
             </label>
           ))}
           <h3>Music</h3>
@@ -171,7 +171,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
                 <span>{LAYER_LABEL[v]}</span>
                 <div className="chips">
                   {([[-1, 'Lower'], [0, 'Middle'], [1, 'Higher']] as [number, string][]).map(([p, w]) => (
-                    <button key={p} className={`chip ${pitch === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
+                    <button key={p} className={`chip ${Math.sign(pitch) === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
                   ))}
                 </div>
                 <label className="slider">
@@ -193,7 +193,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
-      <button className="text-btn" onClick={() => { resetTrims(); settings.set({ ocean: 0.5, ambience: 0.25 }); if (isNature) settings.set({ nature: {} }); }}>Reset mix</button>
+      <button className="text-btn" onClick={() => { resetTrims(); settings.set({ ocean: 0.5, ambience: 0.25 }); }}>Reset mix</button>
     </Sheet>
   );
 }

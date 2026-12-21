@@ -395,8 +395,14 @@ export function setTune(v: number): void {
   recompute();
 }
 export function setNatureLevel(layer: LayerName, v: number): void {
-  settings.set((s) => ({ nature: { ...s.nature, [layer]: v } }));
-  recompute();
+  // Keep an enabled layer in the cast even when muted. Half scale times
+  // the shared 0..2 trim gives the original 0..1 Nature slider range.
+  const activate = settings.get().nature[layer] !== 0.5;
+  setTrim(layer, v * 2);
+  if (activate) {
+    settings.set((s) => ({ nature: { ...s.nature, [layer]: 0.5 } }));
+    recompute();
+  }
 }
 export function setAlarm(a: { on: boolean; hour: number; minute: number }): void {
   settings.set({ alarm: a });
@@ -420,6 +426,10 @@ export function resetTrims(): void {
   settings.set((s) => { const t = { ...s.trims }, p = { ...s.parts }; delete t[id]; delete p[id]; return { trims: t, parts: p }; });
   player.setTrims({});
   player.setParts({});
+  if (soundingModeId() === 'nature') {
+    settings.set({ nature: {} });
+    recompute();
+  }
 }
 export function setNoise(c: import('../core/types').NoiseColor): void {
   const id = state.modeId;

@@ -6,9 +6,10 @@ import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
+import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, play, recoverAudio, selectMode, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { endSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -29,6 +30,7 @@ const getTelemetry = () => player.telemetry;
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 const partLabel = (k: Part) => k === 'tone' ? 'Steady tones' : k === 'sea' ? 'Sea sounds' : LAYER_LABEL[k];
+const background = (k: Part): k is LayerName => k !== 'tone' && k !== 'sea' && !VOICES.includes(k as Voice);
 
 const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
 
@@ -197,14 +199,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Each world gives the music its own voice.
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
   useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
+  const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
+  const partLevel = (k: Part) => {
+    const factor = natureLayer(k) ? (st.nature[k] ?? (mode.layers[k] || 0.5)) * 2 : 1;
+    return Math.min(2, factor * (st.trims[base.id]?.[k] ?? 1));
+  };
   useEffect(() => {
     const trims = { ...st.trims[base.id] };
     // Background and sea are master sliders in addition to individual trims.
     trims.sea = Math.min(2, st.ocean * 2 * (trims.sea ?? 1));
     for (const k of PARTS) {
-      if (k === 'tone' || k === 'sea' || VOICES.includes(k as Voice)) continue;
-      const nature = mode.id === 'nature' && st.nature[k] !== undefined ? st.nature[k] * 2 : 1;
-      trims[k] = Math.min(2, nature * st.ambience * 4 * (trims[k] ?? 1));
+      if (background(k)) trims[k] = Math.min(2, st.ambience * 4 * partLevel(k));
     }
     api?.setMix({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
   }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature]);
@@ -334,7 +339,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     }
     const hit = tool === 'listen' ? fish(p) : null;
     const shape = hit && st.parts[base.id]?.[hit.layer];
-    const level = hit?.layer === 'sea' && !st.ocean ? 0 : hit ? st.trims[base.id]?.[hit.layer] ?? 1 : 1;
+    const muted = hit && (hit.layer === 'sea' ? !st.ocean : background(hit.layer) && !st.ambience);
+    const level = muted ? 0 : hit ? partLevel(hit.layer) : 1;
     press.current = { id: e.pointerId, tool, start: p, last: p, moved: false, fish: hit,
       level, pitch: shape?.pitch ?? 0, busy: shape?.busy ?? 1, sounded: -Infinity };
     feedback.current = undefined;
@@ -349,7 +355,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const shapePart = (a: Press, p: Pt, ratio?: number) => {
     if (!a.fish) return;
     const k = a.fish.layer;
-    const trim = settings.get().trims[base.id]?.[k] ?? 1;
     const shape = settings.get().parts[base.id]?.[k];
     const dx = p.x - a.start.x, dy = a.start.y - p.y;
     let word: string, fraction: number;
@@ -373,7 +378,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     } else {
       const level = clampN(Math.round((a.level + dy / 128) * 40) / 40, 0, 2);
       if (k === 'sea' && level > 0 && st.ocean === 0) setOceanLevel(0.5);
-      if (level !== trim) setTrim(k, level);
+      if (background(k) && level > 0 && !st.ambience) settings.set({ ambience: 0.25 });
+      if (level !== partLevel(k)) {
+        if (natureLayer(k)) setNatureLevel(k, level / 2);
+        else setTrim(k, level);
+      }
       word = !level ? 'off' : dy > 0 ? 'louder' : 'softer';
       fraction = level / 2;
     }
