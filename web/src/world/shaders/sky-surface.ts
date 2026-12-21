@@ -1,0 +1,59 @@
+export const STAGE_SURFACE = /* glsl */ `
+const float WATER_IOR = 1.333;
+
+// Differentiate crossing wave trains directly. Long swells and fine wind
+// ripples move at independent speeds.
+vec3 ceilingWave(vec2 p, float t, float swell) {
+  vec4 phase = vec4(dot(p, vec2(0.57, 0.34)), dot(p, vec2(-0.28, 0.85)),
+                    dot(p, vec2(2.17, 1.26)), dot(p, vec2(0.66, -3.23)))
+             + t * vec4(-0.79, -1.09, -1.35, 1.72);
+  vec4 slope = cos(phase) * vec4(0.072 + 0.15 * swell, 0.051, 0.035, 0.019);
+  vec2 gradient = vec2(0.86, 0.51) * slope.x + vec2(-0.31, 0.95) * slope.y
+                + vec2(0.86, 0.50) * slope.z + vec2(0.20, -0.98) * slope.w;
+  return vec3(gradient, sin(phase.x));
+}
+
+vec3 stageAir(vec3 d) {
+  float elevation = max(d.y, 0.0);
+  vec3 sky = mix(uStagePalette[2] * vec3(0.68, 0.78, 0.83),
+                 mix(vec3(0.035, 0.23, 0.57), uStagePalette[1], 0.25), sqrt(elevation));
+  vec2 skyPlane = d.xz / (elevation + 0.32);
+  float cloud = sin(skyPlane.x * 5.7 + sin(skyPlane.y * 4.6))
+              + 0.53 * sin(skyPlane.y * 8.9 + 2.1 * sin(skyPlane.x * 3.2));
+  sky += uStagePalette[2] * smoothstep(0.58, 1.48, cloud) * (0.46 - 0.28 * elevation);
+  vec3 sunDir = normalize(vec3(uSunDir.x, 0.52, -0.86));
+  float sun = max(dot(d, sunDir), 0.0);
+  return sky + (pow(sun, 16.0) * 0.22 + pow(sun, 280.0) * 1.7)
+             * mix(uStagePalette[2], uStagePalette[3], 0.38) * uStageLight.x;
+}
+
+vec3 stageCeiling(vec3 waterColor, vec3 d) {
+  float up = d.y;
+  if (up <= 0.025) return waterColor;
+  float depth = clamp(uSurf, 3.0, 28.0);
+  float path = depth / max(up, 0.12);
+  vec2 p = (uCam.xz + d.xz * path) * 0.64;
+  vec3 wave = ceilingWave(p, uTime, uStageSurface.z);
+  float overhead = smoothstep(0.025, 0.19, up);
+  float detail = smoothstep(0.11, 0.34, up);
+  vec3 n = normalize(vec3(wave.x * detail, -1.0, wave.y * detail));
+
+  // Follow the ray from water to air. With a negative discriminant it stays in water.
+  float facing = max(-dot(n, d), 0.0);
+  float discriminant = 1.0 - WATER_IOR * WATER_IOR * (1.0 - facing * facing);
+  vec3 bounce = reflect(d, n);
+  vec3 reflection = stageFog(bounce);
+  float crest = abs(wave.x + 0.65 * wave.y);
+  float glints = smoothstep(0.023, 0.15, crest);
+  reflection += uStagePalette[2] * (0.052 + glints * 0.18) * uStageLight.x * detail;
+  vec3 ceiling = reflection;
+  if (discriminant > -0.014) {
+    vec3 air = WATER_IOR * d + (WATER_IOR * facing - sqrt(max(0.0, discriminant))) * n;
+    float edge = smoothstep(-0.014, 0.035, discriminant);
+    float fresnel = 1.0 - edge * mix(0.34, 0.98, smoothstep(0.0, 0.21, discriminant));
+    ceiling = mix(stageAir(air), reflection, fresnel);
+  }
+  float transmission = exp(-path * uStageLight.y * 0.43);
+  return mix(waterColor, ceiling, overhead * transmission * uStageSurface.x);
+}
+`;

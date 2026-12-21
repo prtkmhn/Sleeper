@@ -3,6 +3,7 @@
 import type { GL, Program } from '../gl';
 import { COMMON } from './common';
 import { setStageSky, STAGE_LOOK } from './sky-look';
+import { STAGE_SURFACE } from './sky-surface';
 
 /** What the backdrop knows each frame besides the common uniforms (applyCommon). */
 export interface BackdropState {
@@ -21,8 +22,9 @@ export function setBackdrop(gl: GL, p: Program, s: BackdropState): void {
 }
 
 export const BACKDROP_FS = `#version 300 es
-
-
+${COMMON}
+${STAGE_LOOK}
+${STAGE_SURFACE}
 uniform mat4 uInvViewProj;
 uniform float uKelpCanopy;
 uniform float uSky;   // 0..1: how much of the world above shows through the surface
@@ -217,6 +219,10 @@ void main() {
     c = openWater(d);
     if (uSky > 0.001) c = withSky(c, d);
   }
-  if (stageWeight > 0.0) c = mix(c, stageFog(d), stageWeight);
+  if (stageWeight > 0.0) {
+    vec3 stageColor = stageFog(d);
+    if (uStageSurface.x > 0.0) stageColor = stageCeiling(stageColor, d);
+    c = mix(c, stageColor, stageWeight);
+  }
   o = vec4(c, 1.0);
 }`;
