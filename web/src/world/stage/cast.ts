@@ -13,21 +13,16 @@ export function resolveStage(mode: string, realm: string) {
 
 export function players(cast: readonly CastMember[]): CastMember[] {
   const result: CastMember[] = [];
-  let remaining = LIMITS.maxAnimalsOnScreen, schools = 0;
   for (const member of cast) {
-    if (result.length >= LIMITS.maxGroups || !remaining) break;
+    if (result.length >= LIMITS.maxGroups) break;
     if (member.role === 'scenery' || member.count < 1) continue;
-    const school = member.role === 'school';
-    if (school && ++schools > LIMITS.maxSchools) continue;
-    const count = Math.min(remaining, school ? 24 : remaining, member.count);
-    result.push({ ...member, count });
-    remaining -= count;
+    result.push({ ...member });
   }
   return result;
 }
 
 export type Ensemble = Creatures & {
-  populateCast?(cast: readonly CastMember[], origin: V3, seed: number, detail: number): void;
+  populateCast?(cast: readonly CastMember[], origin: V3, seed: number, detail: number, realm?: string): void;
 };
 
 export interface Mix { layers: LayerTrims; trims: LayerTrims; parts: Parts }
@@ -38,7 +33,7 @@ export interface Mix { layers: LayerTrims; trims: LayerTrims; parts: Parts }
 export function stock(c: Ensemble, stage: Stage, origin: V3, seed: number, detail: number, mix: Mix) {
   const cast = players(stage.cast);
   if (c.populateCast) {
-    c.populateCast(cast, origin, seed, detail);
+    c.populateCast(cast, origin, seed, detail, stage.world);
     return (m: Mix) => c.setMix(m.layers, m.trims, m.parts);
   }
   const pods = cast.filter(a => SPECIES[a.species] && a.species !== 'cell');
@@ -54,13 +49,13 @@ export function stock(c: Ensemble, stage: Stage, origin: V3, seed: number, detai
   const layers = Object.fromEntries(groups.map(a => [a.part, 1]));
   const sync = (m: Mix) => {
     const trims = { ...m.trims };
-    for (const a of pods) trims[a.part] = Math.min(a.count / 5, trims[a.part] ?? 1);
+    for (const a of pods) trims[a.part] = trims[a.part] ?? 1;
     if (shoal) trims[shoal.part] = Math.min(1, trims[shoal.part] ?? 1);
     c.setMix(layers, trims, m.parts);
   };
   sync(mix);
   // Legacy schools multiply capacity by 3.45 and show half at unity.
-  const capacity = shoal ? Math.min(24, shoal.count * 2) : 0;
+  const capacity = shoal ? shoal.count * 2 : 0;
   c.populate(pods.map(a => a.species), shoal?.species ?? '', capacity / 3.45, origin, seed, detail);
   c.groups.forEach((g,i) => { g.voice = groups[i].part; });
   return sync;

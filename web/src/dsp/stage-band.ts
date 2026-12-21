@@ -1,3 +1,5 @@
+import garden from '../../../shared/garden.json';
+import { openingMotif, type WorldMusic } from './composer';
 ﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
@@ -60,7 +62,7 @@ export class StageBand {
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
-  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number }[] = [];
+  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, theme?: boolean }[] = [];
   private scale = 1;
   private tempoLift = 1;
   private solo: Part | null = null;
@@ -92,6 +94,18 @@ export class StageBand {
     meter.key = meter.breath = 0;
     meter.joining = undefined;
     meter.waiting = score.order.slice();
+    // Round 4's opening cell, voiced on the stage lead in the stage key.
+    const key=garden.realms[stage.world].music as keyof typeof garden.worldMusic;
+    const music=garden.worldMusic[key] as WorldMusic;
+    const motif=openingMotif(music);
+    const beats=motif.dur.reduce((a,b)=>a+b,0);
+    const beat=Math.min(3.25/beats,Math.max(2.25/beats,60/(this.bpm*music.pace)));
+    const seat=this.seats.find(s=>s.inst!=='beat')??this.seats[0];
+    let at=.49;
+    motif.deg.forEach((step,i)=>{
+      this.pending.push({at:at*sr,seat,step:step+music.register*score.scale.length,pan:0,theme:true});
+      at+=motif.dur[i]*beat;
+    });
   }
 
   private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false) {
@@ -207,7 +221,7 @@ export class StageBand {
     for (const s of this.seats) s.rotation?.aim(t, block);
     while (this.pending.length && this.pending[0].at <= this.clock) {
       const q = this.pending.shift()!;
-      this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), 1, q.pan, 0.38, q.step % 3, false, true);
+      this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
       if (q.echo !== undefined) { this.meter.echoes++; this.meter.echoAt = q.echo; }
     }
   }

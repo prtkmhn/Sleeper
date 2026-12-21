@@ -10,7 +10,7 @@ import { musician, tags, type Ensemble } from './players';
 
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
-  tools():void; step(dir:1|-1):void; map():void; dive(id:string):void;
+  tools():void; step(dir:1|-1):void; map():void; back?():void; dive(id:string):void;
   update():void;
 }
 
@@ -27,18 +27,18 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     light.flash('volume',clamp(v));
   }
   function tempo(value:number) {
-    scale=clamp(value,.8,1.25);
+    scale=clamp(value,.85,1.15);
     command({kind:'tempo',scale});
     light.flash('tempo',Math.round((stageFor(mode)?.tempo.start ?? getSession().params.tempo)*scale));
   }
   const accent=(x=0,y=0)=>{
     command({kind:'accent',x,y});
     light.flash('accent',0,x,y);
-    world?.touch(x,y,'tap'); world?.touch(x,y,'release');
+    world?.stir?.(x,y,.75); world?.touch?.(x,y,'tap'); world?.touch?.(x,y,'release');
   };
   function select(i:number) {
     clearTimeout(focusTimer);
-    world?.hold(i);
+    world?.hold?.(i);
     if(i<0 || !light.reduced) world?.focus?.(i);
     labels?.show(i);
   }
@@ -83,6 +83,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // Every stroke owns the group that was under its first contact, even as it swims away.
   const contacts=new Map<number,Sample>();
   let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
+  const drawn:Sample[]=[];
+  let echoes=player.telemetry.echoes, distance=0, sounded=0;
   let right=false, completed=0;
   function baton(final:boolean) {
     const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
@@ -120,7 +122,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     right=e.button===2;
     if(right) return;
     if(map) return;
-    hit=world?.groupAt(...norm(p))??-1;
+    hit=world?.groupAt?.(...norm(p))??-1;
     if(muted.has(hit)) hit=-1;
     level=levels.get(hit)??0;
     const s=getSession();
@@ -128,21 +130,28 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     timer=window.setTimeout(()=>{
       held=true;
       if(hit>=0) partAction(hit,'solo');
-      else actions.tools();
-    },HOLD_MS);
+      else path.push({...p,t:p.t+300});
+    },hit>=0?HOLD_MS:300);
   }
   function move(e:PointerEvent) {
     const p=point(e);
     if(!contacts.has(e.pointerId)) {
-      if(!contacts.size && e.pointerType==='mouse' && !map) world?.hover(world.groupAt(...norm(p)));
+      if(!contacts.size && e.pointerType==='mouse' && !map) world?.hover?.(world.groupAt?.(...norm(p)));
       return;
     }
     contacts.set(e.pointerId,p);
-    if(map || held) return;
+    if(map && !pair){world?.mapHover?.(world?.mapHit?.(...norm(p))??'');return;}
+    if(held && hit>=0) return;
     if(pair) {
       const g=geometry(), travel=pair.y-g.y;
       const kind=conductGesture({target:'pair',spread:g.span-pair.span,travel});
-      if(!pair.volume && kind==='map') { cancel(); actions.map(); return; }
+      if(!pair.volume && kind==='map') {
+        const z=clamp((map?1:0)+(g.span-pair.span)/140,-.6,1);
+        world?.zoom?.(z);
+        if(z>=.94){cancel();actions.map();}
+        else if(map && z<.35){cancel();actions.back?.();}
+        return;
+      }
       if(kind==='volume') pair.volume=true;
       if(pair.volume) volume(master+travel/300);
       return;
@@ -150,7 +159,30 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(right) { volume(master+(path[0].y-p.y)/300); return; }
     // Keep the start and recent samples without letting a long stroke grow indefinitely.
     if(path.length>=1024) path=path.filter((_,i)=>i%2===0);
+    const prev=path[path.length-1];
     path.push(p);
+    if(hit<0){
+      const dx=prev.x-p.x,dy=prev.y-p.y,ds=Math.hypot(dx,dy);
+      const [x,y]=norm(p);
+      if(held){
+        distance+=ds;
+        const school=world?.groups.findIndex(g=>g.school)??-1;
+        if(school>=0)world?.lead?.(school,x,y);
+        if(distance>=21 && p.t-sounded>=48){
+          if(p.t-sounded>6000) drawn.length=0;
+          distance=0;sounded=p.t;
+          player.pluck(x,y);drawn.push(p);
+          world?.stir?.(x,y,.46);
+        }
+      }else if(ds>0){
+        const speed=ds/Math.max(1,p.t-prev.t);
+        if(path.length%4===0) world?.stir?.(x,y,speed>.7?1:.22);
+        if(speed<.38 && p.t-path[0].t>120){
+          const factor=2.3/Math.min(680,el.clientWidth);
+          world?.drag?.(dx*factor,dy*factor*.55);
+        }
+      }
+    }
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
     if(hit<0 && path.length%6===0 && conductGesture({target:'water',path})==='tempo') baton(false);
     if(hit>=0 && (dragging || conductGesture({target:'player',path})==='swell')) {
@@ -161,11 +193,12 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function up(e:PointerEvent) {
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
+    if(pair && !pair.volume)world?.zoom?.(map?1:0);
     if(held || pair || dragging || right) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});
     if(map) {
-      const id=world?.mapHit(...norm(p));
+      const id=world?.mapHit?.(...norm(p));
       if(id && Math.hypot(a.x-p.x,a.y-p.y)<12) actions.dive(id);
     } else if(kind==='cue'||kind==='mute') partAction(hit,kind);
     else if(kind==='swell') partAction(hit,kind,level+(a.y-p.y)/160);
@@ -174,7 +207,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     else if(kind==='tempo') baton(true);
     cancel();
   }
-  const leave=()=>world?.hover(-1);
+  const leave=()=>world?.hover?.(-1);
   const lost=(e:PointerEvent)=>{ if(contacts.has(e.pointerId)) cancel(); };
   const wheel=(e:WheelEvent)=>{
     if(map || e.ctrlKey || !e.deltaY) return;
@@ -198,22 +231,27 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     light.draw(t,pair||dragging?[]:path,solo);
     if(!world) return;
     const tel=player.telemetry, playing=getSession().playing;
+    if(echoes!==tel.echoes){
+      echoes=tel.echoes;
+      const q=drawn[tel.echoAt];
+      if(q){light.flash('accent',0,...norm(q));world.stir?.(...norm(q),.5);}
+    }
     pulse=beats!==tel.beats?1:pulse*.92;
     beats=tel.beats;
-    world.setLevel(playing?tel.breath:.3,playing?pulse:0);
+    world.setLevel?.(playing?tel.breath:.3,playing?pulse:0);
     if(playing && joining!==tel.joining) {
       joining=tel.joining;
       if(joining) labels?.joining(joining);
     }
-    world.cues(playing?tel.joining:undefined,playing?tel.waiting:undefined);
+    world.cues?.(playing?tel.joining:undefined,playing?tel.waiting:undefined);
     if(t-livesAt>300) {
       livesAt=t;
-      if(playing) player.setLives(world.lives());
+      if(playing) player.setLives(world.lives?.()??{});
       const next=world.groups.map(g=>g.id+g.voice).join(',');
       if(next!==groups) { groups=next; noteFishParts(world.groups); actions.update(); }
     }
     PARTS.forEach((part,k)=>{
-      if(playing && tel.hits[k]>hits[k]) world.note(part);
+      if(playing && tel.hits[k]>hits[k]) world.note?.(part);
       hits[k]=tel.hits[k];
     });
     if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted);
@@ -234,7 +272,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     dispose(){
       cancel(); clearTimeout(focusTimer);
       if(solo>=0) command({kind:'solo',part:null});
-      world?.hold(-1); world?.focus?.(-1); leave();
+      world?.hold?.(-1); world?.focus?.(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
       light.clear();
       root.replaceChildren(); cancelAnimationFrame(raf);

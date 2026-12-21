@@ -53,7 +53,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
         } else if(f.kind==='tempo') label(f.value+' BPM',w/2,h*.72);
         else {
           const note=f.kind==='accent';
-          const p=note?f:world?.groupScreen(f.x);
+          const p=note?f:world?.groupScreen?.(f.x);
           if(p) {
             const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
             for(let i=0;i<3;i++) {

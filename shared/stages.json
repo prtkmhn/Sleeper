@@ -14,7 +14,7 @@
     "garden": "sessile animals fixed to the floor (anemones); they move in place",
     "scenery": "not an animal: the plants, rocks or water play this part (kelpStalks, reefPulse, stones). Scenery and fx animate it on its notes"
   },
-  "limits": { "maxAnimalsOnScreen": 40, "maxSchools": 1, "maxGroups": 4 },
+  "limits": { "maxAnimalsOnScreen": 240, "maxSchools": 5, "maxGroups": 5 },
   "worlds": {
     "abyss":  { "name": "Glowing Abyss", "stages": ["sleep", "lullaby", "hibernation", "odyssey"] },
     "kelp":   { "name": "Kelp Forest",   "stages": ["study", "relax", "rain", "nature"] },

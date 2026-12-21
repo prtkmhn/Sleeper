@@ -37,7 +37,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
       const groups=world.groups;
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
         const visible = groups[i] && !muted.has(i) && (t-start<8000 || (until.get(i) ?? 0)>t);
-        const p = visible && world.groupScreen(i);
+        const p = visible && world.groupScreen?.(i);
         let el = nodes[i];
         if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {
           if (el) el.style.opacity='0';

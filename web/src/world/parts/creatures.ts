@@ -1,3 +1,4 @@
+import gardenData from '../../../../shared/garden.json';
 // Sea animals: bodies lofted from the numbers in species.ts, fins cut from their outlines, and a swimmer that
 // steers each animal through the water around you. Big animals are drawn one by one; school fish are instanced.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update } from '../gl';
@@ -1464,6 +1465,7 @@ export class Creatures {
     return focus*(1-(this.attenuation.get(i)??0));
   }
 
+  private arrivals=0;
   private staged=false;
   private origin:V3=[0,0,0];
   private castSeed=0;
@@ -1475,6 +1477,22 @@ export class Creatures {
     const pod=this.pods[i], group=pod??school, L=group.leader;
     const t=form.time,a=form.age, {sin,cos}=Math;
     const hit=sin(Math.PI*clamp(a/.58)), turn=sin(Math.PI*clamp(a/1.54));
+    if(i>=this.controlCount) {
+      // Six staggered routes. Once across the channel, restart beyond the opposite edge.
+      const lane=i-this.controlCount, period=156;
+      const phase=(t+lane*26+18)%period;
+      const sign=lane%2?1:-1;
+      const reset=phase<dt*this.tempoScale || t<=dt*this.tempoScale;
+      if(phase<dt*this.tempoScale) this.arrivals++;
+      L.pos=add(this.origin,[sign*(phase/period-.5)*66, 11-(lane*7%17)+3*sin(t*.15+lane), -5-lane*1.6]);
+      L.dir=norm([sign,.23*cos(t*.15+lane),.12*sin(t*.1)]);
+      if(reset) for(let j=0;j<school.n;j++){
+        const k=j*3;
+        school.pos.set(add(L.pos,[school.off[k],school.off[k+1],school.off[k+2]]),k);
+        school.vel.fill(0,k,k+3);
+      }
+      return;
+    }
     const surface=-this.origin[1], wake=id==='turtle' && this.cast.some(c=>c.id==='silverside');
     const resting=g.role==='garden'||id==='rockfish'||id==='angler';
     const C=group.route.c;
@@ -1491,8 +1509,10 @@ export class Creatures {
     if(g.role==='section'&&!resting) base[1]+=.56*hit;
     if(id==='parrotfish') base[1]-=hit*1.3;
     const muted=this.muted.has(i)||this.levelOf(i)===0;
-    const wanted=muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*32/f.proj[0]))):L.target;
-    if(wanted&&g.role!=='garden'){
+    const entering=this.waiting.includes(g.voice)||t<.45*i;
+    const wanted=entering?add(C,[(i%2?1:-1)*42,0,0]):muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*32/f.proj[0]))):L.target;
+    if(entering) form.shift=sub(wanted!,base);
+    else if(wanted&&g.role!=='garden'){
       const weight=1-Math.exp(-dt*3.8);
       form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
     } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
@@ -1539,7 +1559,7 @@ export class Creatures {
     }
   }
 
-  populateCast(cast: readonly CastMember[], origin: V3, seed:number, detail:number):void {
+  populateCast(cast: readonly CastMember[], origin: V3, seed:number, detail:number, realm?:string):void {
     this.clear();
     this.staged=true;
     this.origin=[...origin]; this.castSeed=seed;
@@ -1549,16 +1569,21 @@ export class Creatures {
     const r=this.rnd;
     // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
     const players=cast.filter(c=>c.role!=='scenery' && c.count>0)
-      .filter((c,i,a)=>c.role!=='school'||a.findIndex(p=>p.role==='school')===i).slice(0,4)
+      .slice(0,5)
       .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
-    let remaining=40;
+    const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
+    const visitors=habitat ? habitatShoals(habitat.school,6) : [];
+    const density=realm==='abyss'?.54:realm==='kelp'?.82:realm==='coral'?.74:1;
+    for(const species of visitors) players.push({
+      species,role:'school',part:'arp',instrument:'harp',plays:'',count:Math.round(24*density*habitat.schoolSize)
+    });
+    this.arrivals=0;
     for(const c of players){
       const id=c.species, school=c.role==='school', hero=c.role==='hero';
-      if(this.cast.length>=4 || !remaining || (school && this.schools.length)) continue;
+      const background=players.indexOf(c)>=players.length-visitors.length;
       const sp=SPECIES[id]??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
       if(!sp) continue;
-      const n=Math.min(remaining,c.count,school?24:40);
-      remaining-=n;
+      const n=c.count;
       const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
       const label=name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
@@ -1567,7 +1592,7 @@ export class Creatures {
       const y=hero?13:school?4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=id==='jelly'?6.1:id==='mola'?10:id==='manta'?12:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=background?r.range(.91,1.55):id==='jelly'?6.1:id==='mola'?10:id==='manta'?12:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
@@ -1594,13 +1619,13 @@ export class Creatures {
         this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
       }
     }
-    this.controlCount=this.cast.length;
+    this.controlCount=this.cast.length-visitors.length;
     this.flash=this.cast.map(()=>0);
   }
 
   /** Fills the water with today's animals and the realm's school fish. */
   populate(species: string[], schoolKind: string, schoolCount: number, origin: V3, seed: number, detail: number): void {
-    schoolCount=Math.min(24,schoolCount);
+
     this.population = [species, schoolKind, schoolCount, origin, seed, detail];
     this.clear();
     this.rnd = new Rand(seed);
@@ -1666,13 +1691,13 @@ export class Creatures {
     const controls = Math.max(0,voices.length-animals.length);
     const pool = habitatShoals(schoolKind, controls);
     // Journey eras before fish have no native shoal: keep their own school or none, never borrowed modern fish.
-    const stock = !hasSchool?[]:pool.length ? pool.slice(0,1) : hasSchool && controls > 0 ? [schoolKind] : [];
+    const stock = pool.length ? pool : hasSchool && controls > 0 ? [schoolKind] : [];
     for (const [si,id] of stock.entries()) {
       const j = animals.length + si;
       const voice = voices[j] ?? 'sea';
       const main = si === 0 && hasSchool;
       const ssp = SCHOOLS[id];
-      const n = Math.min(main?schoolCount:16,40-this.formations.reduce((a,b)=>a+b.capacity,0));
+      const n = si >= controls ? 24 : main ? Math.ceil(schoolCount * 3.45) : 116;
       if(n<=0) break;
       const slot = 3 + j - animals.length;
       const route = si >= controls
@@ -1784,6 +1809,19 @@ export class Creatures {
     });
     const out: Lives = {};
     for (const [v, a] of Object.entries(sum)) out[v as Voice] = { lift: a!.lift / a!.n, pan: a!.pan / a!.n };
+    if(this.staged && viewProj){
+      let background=0,total=0;
+      const m=viewProj;
+      for(const s of this.schools.slice(this.controlCount-this.pods.length)){
+        total+=s.n;
+        for(let j=0;j<s.pos.length;j+=3){
+          const x=s.pos[j],y=s.pos[j+1],z=s.pos[j+2];
+          const w=m[3]*x+m[7]*y+m[11]*z+m[15];
+          if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])<w && Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])<w) background++;
+        }
+      }
+      Object.assign(out,{background,total,arrivals:this.arrivals});
+    }
     return out;
   }
 
@@ -2184,7 +2222,7 @@ export class Creatures {
     const music = (i: number) => {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
-      gl.uniform1f(p.u.uBrightness,this.brightness(i));
+      gl.uniform1f(p.u.uBrightness,i>=this.controlCount?.76:this.brightness(i));
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       const id=this.cast[i].id;

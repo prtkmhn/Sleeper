@@ -55,7 +55,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
-      })).then((w) => { sh.world = w; w.setMaxFps(30); w.start(); return w; }); // still water at 30, touches at 60
+      })).then((w) => { sh.world = w; w.setMaxFps?.(30); w.start?.(); return w; }); // still water at 30, touches at 60
       shared = sh;
     }
     const sh = shared;
@@ -65,7 +65,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
-    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop(); else w.start(); };
+    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
       dead = true; document.removeEventListener('visibilitychange', vis);
@@ -73,7 +73,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       sh.timer = window.setTimeout(() => {
         if (sh.refs > 0) return;
         if (shared === sh) shared = null;
-        void sh.promise.then((w) => w.destroy()).catch(() => {});
+        void sh.promise.then((w) => w.destroy?.()).catch(() => {});
       }, 200);
     };
   }, [canvas, ok]);
@@ -143,7 +143,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
-  useEffect(() => { api?.setScene(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
+  useEffect(() => { api?.setScene?.(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
 
   // Without the 3D water, still show where you are when you move.
   useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
@@ -163,7 +163,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     for (const k of PARTS) {
       if (background(k)) trims[k] = Math.min(2, st.ambience * 4 * partLevel(k));
     }
-    api?.setMix({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
+    api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
   }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature]);
 
   // The sea sings with the music: today's animals, at this depth.
@@ -175,8 +175,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   useEffect(() => {
     if (!st.tilt || !tiltSupported() || !api) return;
-    tiltStop.current = startTilt((y, p) => api.look(y, p));
-    return () => { tiltStop.current?.(); api.look(0, 0); };
+    tiltStop.current = startTilt((y, p) => api.look?.(y, p));
+    return () => { tiltStop.current?.(); api.look?.(0, 0); };
   }, [st.tilt, api]);
 
   const say = useCallback((t: string) => {
@@ -195,13 +195,18 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     navigate(list[i < 0 ? 0 : (i + dir + list.length) % list.length]);
   };
   const openMap = (on: boolean) => {
-    api?.zoom(on ? 1 : 0);
+    api?.zoom?.(on ? 1 : 0);
     setTool(on ? 'map' : 'listen');
   };
+  useEffect(()=>{
+    const show=()=>openMap(true);
+    window.addEventListener('lull-map',show);
+    return ()=>window.removeEventListener('lull-map',show);
+  },[api]);
   const dive = (id:string) => {
     const target = stagesIn(id)[0];
     if (!target) return;
-    api?.diveInto(id);
+    api?.diveInto?.(id);
     setTool('listen');
     if (era) endSession();
     if (stage?.world !== id || era) selectMode(target);
@@ -212,7 +217,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   useEffect(() => {
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
-      tools:()=>setMenu(true), step, map:()=>openMap(true), dive, update:()=>refresh(n=>n+1)
+      tools:()=>setMenu(true), step, map:()=>openMap(true), back:()=>openMap(false), dive, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
