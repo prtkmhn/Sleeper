@@ -75,6 +75,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // Every stroke owns the group that was under its first contact, even as it swims away.
   const contacts=new Map<number,Sample>();
   let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
+  let right=false;
   let pair:{span:number;y:number;volume:boolean}|undefined;
   const norm=(p:Sample)=>[2*p.x/el.clientWidth-1,1-2*p.y/el.clientHeight] as const;
   const point=(e:PointerEvent)=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
@@ -88,7 +89,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     path=[]; contacts.clear(); pair=undefined; held=false; dragging=false;
   }
   function down(e:PointerEvent) {
-    if(contacts.size>=2 || e.button!==0) return;
+    if(contacts.size>=2 || (e.button!==0 && e.button!==2)) return;
     const p=point(e);
     el.setPointerCapture(e.pointerId);
     contacts.set(e.pointerId,p);
@@ -101,6 +102,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       return;
     }
     path=[p];
+    right=e.button===2;
+    if(right) return;
     if(map) return;
     hit=world?.groupAt(...norm(p))??-1;
     if(muted.has(hit)) hit=-1;
@@ -129,6 +132,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(pair.volume) volume(master+travel/300);
       return;
     }
+    if(right) { volume(master+(path[0].y-p.y)/300); return; }
     path.push(p);
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
     if(hit>=0 && (dragging || conductGesture({target:'player',path})==='swell')) {
@@ -139,7 +143,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function up(e:PointerEvent) {
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
-    if(held || pair || dragging) { cancel(); return; }
+    if(held || pair || dragging || right) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});
     if(map) {
@@ -159,6 +163,12 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   const leave=()=>world?.hover(-1);
   const lost=(e:PointerEvent)=>{ if(contacts.has(e.pointerId)) cancel(); };
+  const wheel=(e:WheelEvent)=>{
+    if(map || e.ctrlKey || !e.deltaY) return;
+    e.preventDefault();
+    volume(settings.get().volume-clamp(e.deltaY*(e.deltaMode?16:1)/1200,-.1,.1));
+  };
+  el.addEventListener('wheel',wheel,{passive:false});
   el.addEventListener('pointerdown',down);
   el.addEventListener('pointermove',move);
   el.addEventListener('pointerup',up);
@@ -199,6 +209,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       world?.hold(-1); world?.focus?.(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
       root.replaceChildren(); cancelAnimationFrame(raf);
+      el.removeEventListener('wheel',wheel);
       el.removeEventListener('pointerdown',down);
       el.removeEventListener('pointermove',move);
       el.removeEventListener('pointerup',up);
