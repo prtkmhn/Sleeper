@@ -18,6 +18,7 @@ ${WRAP}
 layout(location = 0) in vec4 aSeed;
 uniform mat4 uViewProj;
 uniform vec2 uViewport;
+uniform float uWater;
 uniform float uKind;       // 0 snow, 1 plankton, 2 bubbles, 3 sparks
 uniform float uBox;
 uniform float uSize;
@@ -25,7 +26,7 @@ uniform vec3 uCurrent;
 uniform float uRush;       // how fast you are diving, -1..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
-out float vAlpha; out float vKind; out float vTw;
+out float vAlpha; out float vKind; out float vTw; out float vAngle;
 void main() {
   vec3 s = aSeed.xyz;
   float ph = aSeed.w * 6.2831;
@@ -34,6 +35,18 @@ void main() {
   else if (uKind < 1.5) drift = uCurrent * 0.3;
   else if (uKind < 2.5) drift = vec3(0.0, 1.1 + aSeed.w * 0.9, 0.0) + uCurrent * 0.2;
   else drift = vec3(0.0, 0.7 + aSeed.w * 0.6, 0.0) + uCurrent * 0.4;
+  // The water column carries ice down, air up, and spores in slow eddies.
+  float side = sin(ph * 17.0);
+  drift.x += side * (0.08 + 0.16 * aSeed.y);
+  if (uWater == 1.0) drift.y += 0.24 * sin(ph);
+  if (uWater == 2.0) drift.y += 0.34;
+  if (uWater == 3.0) {
+    drift.x += 0.34 * sin(ph);
+    if (uKind > 2.5) drift.y = -0.22 - aSeed.x * 0.22;
+  }
+  if (uWater == 4.0) drift.y -= 0.35 * aSeed.z;
+  if (uWater == 5.0) drift.y += 0.18;
+  if (uWater == 6.0) drift *= 0.42;
   vec3 p = s * uBox + drift * uTime;
   p += vec3(sin(uTime * 0.31 + ph), sin(uTime * 0.23 + ph * 1.3), cos(uTime * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
   p = wrapAround(p, uBox);
@@ -58,22 +71,32 @@ void main() {
   float dist = max(clip.w, 0.1);
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
-  if (uKind > 2.5) size *= 1.45;
-  gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 8.0);
-  float near = smoothstep(4.0, 9.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
-  vAlpha = near * far * 0.5;
+  if (uKind > 2.5) size *= uWater == 3.0 ? 2.1 : 0.9;
+  gl_PointSize = clamp(size * uViewport.y / dist, 1.5, 27.0);
+  float near = smoothstep(1.3, 4.6, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
+  vAlpha = near * far;
   vKind = uKind;
+  vAngle = ph + uTime * (0.21 + 0.48 * aSeed.x);
   vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
 
 const PART_FS = `#version 300 es
 ${COMMON}
 uniform float uAmount;
-in float vAlpha; in float vKind; in float vTw;
+uniform float uWater;
+in float vAlpha; in float vKind; in float vTw; in float vAngle;
 out vec4 outColor;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
-  float r = length(q);
+  // Snow crystals catch light on four facets as they sink.
+  vec2 flake = mat2(cos(vAngle), sin(vAngle), -sin(vAngle), cos(vAngle)) * q;
+  bool ice = uWater == 4.0 && vKind < 0.5;
+  bool wrack = uWater == 3.0 && vKind > 2.5;
+  float r = ice ? abs(flake.x) * 1.65 + abs(flake.y) : length(q);
+  if (wrack) {
+    float edge = (flake.x - 0.20 * sin(flake.y * 3.3)) * 1.86;
+    r = sqrt(edge * edge + flake.y * flake.y * 1.23);
+  }
   if (r > 1.0) discard;
   vec3 c; float a;
   if (vKind < 0.5) { c = mix(uTop, vec3(1.0), 0.5) * (0.5 + 0.6 * uLight) + uAccent * 0.08; a = (1.0 - r) * 0.35; }
@@ -84,6 +107,23 @@ void main() {
     c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
     a = ring * 0.4 + spec * 0.5;
   } else { c = mix(vec3(1.0, 0.18, 0.025), vec3(1.0, 0.78, 0.26), 1.0 - smoothstep(0.0, 0.42, r)) * (1.9 + uBeat) * vTw; a = pow(1.0 - r, 1.4); }
+  if (vKind < 1.5) {
+    vec3 pollen = uWater == 4.0 ? vec3(0.48,0.85,1.0) :
+      uWater == 6.0 ? mix(vec3(0.04,1.0,0.94),vec3(0.75,0.24,1.0),vTw) :
+      uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
+    float core = 1.0 - smoothstep(0.05,0.38,r);
+    c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
+    a = (core + 0.48 * (1.0-r)*(1.0-r)) * (0.22 + 0.94*vTw);
+  }
+  if (ice) {
+    c = vec3(0.41, 0.73, 0.98) * (0.4 + 0.68 * vTw);
+    a = (1.0 - smoothstep(0.65, 0.98, r)) * (0.42 + 0.5 * step(0.0, flake.x - flake.y));
+  }
+  if (wrack) {
+    c = mix(vec3(0.08, 0.23, 0.10), vec3(0.22, 0.35, 0.12), vTw);
+    float vein = 1.0 - smoothstep(0.02, 0.18, abs(flake.x - 0.20 * sin(flake.y * 3.3)));
+    a = (0.44 + 0.3 * vein) * (1.0 - smoothstep(0.68, 1.0, r));
+  }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;
 
@@ -97,6 +137,7 @@ layout(location = 4) in vec4 iSeed;     // xyz in 0..1, size
 layout(location = 5) in vec4 iMore;     // phase, hue, tentacle index (-1 for the bell), speed
 uniform mat4 uViewProj;
 uniform float uBox;
+uniform float uIceChannel;
 uniform float uTouchT;
 uniform vec3 uTouchP;
 out vec3 vWp; out vec3 vN; out vec2 vUv; out float vHue; out float vPart;
@@ -110,6 +151,13 @@ void main() {
     c = vec3(7.0 + 2.0 * sin(t * 0.17), -uSurf + 3.0 + 2.8 * sin(t * 0.11) - pulse * 0.2, 29.0 + 3.0 * cos(t * 0.13));
   } else {
     c = wrapAround(c, uBox);
+  }
+  if (uIceChannel > 0.0) {
+    // The cave walls flank this corridor. Keep the bells and their trailing
+    // tentacles in the water column between the opposing ice faces.
+    c = vec3((iSeed.y - 0.5) * 21.0 + sin(t * 0.21) * 2.2,
+      -uSurf + 4.1 + (iSeed.z - 0.48) * 18.0 + sin(t * 0.29) * 1.8,
+      -23.0 + fract(iSeed.z * 3.71) * 52.0 + cos(t * 0.19) * 2.5);
   }
   // a touch nearby makes them pulse away
   float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
@@ -207,7 +255,7 @@ void main() {
 }`;
 
 export interface FxLook {
-  snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number;
+  realm?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number;
 }
 
 export interface Stir { p: V3; t: number }
@@ -286,11 +334,12 @@ export class Fx {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
-    this.jellyN = Math.ceil(Math.sqrt(look.jellies) * (5 + 8 * detail));
+    this.jellyN = Math.ceil(Math.pow(look.jellies, 0.68) * (6 + 9 * detail));
+    if (look.realm === 'drift') this.jellyN = Math.min(this.jellyN, 11);
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
-        const seedV = [r.next(), r.next(), r.next(), r.range(0.72, 1.32)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
+        const seedV = [r.next(), r.next(), r.next(), r.range(1.04, 1.86)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
         if (i === 0 && look.jellies >= 2) seedV[0] = -1;
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
@@ -317,6 +366,7 @@ export class Fx {
     if (this.bells) {
       const p = this.jelly; p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uBox, 100);
+      gl.uniform1f(p.u.uIceChannel, this.look.realm === 'drift' ? 1 : 0);
       gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
       gl.uniform1f(p.u.uGlow, glow);
       gl.uniform3fv(p.u.uTouchP, this.touch.p); gl.uniform1f(p.u.uTouchT, this.touch.t);
@@ -335,13 +385,15 @@ export class Fx {
     const st = new Float32Array(16).fill(-99);
     this.stirs.slice(-4).forEach((s, i) => st.set([s.p[0], s.p[1], s.p[2], s.t], i * 4));
     gl.uniform4fv(p.u.uStir, st);
-    const N = this.maxParticles * amount;
+    const water = ['', 'lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss'].indexOf(this.look.realm ?? '');
+    gl.uniform1f(p.u.uWater, water);
+    const N = this.maxParticles * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.06], [1, this.look.plankton, 26, 0.09], [2, this.look.bubbles * 0.35 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.08],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.07], [3, water === 3 ? 0.37 : this.look.sparks, 30, 0.113],
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
-      const n = Math.floor(N * 0.14 * Math.min(1.5, share));
+      const n = Math.floor(N * 0.44 * Math.min(1.5, share));
       if (n <= 0) continue;
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;

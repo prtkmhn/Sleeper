@@ -395,3 +395,37 @@ button:active { opacity: .78; }
 .picked p { margin-top:5px; }
 .ghost button { border:1px solid #fff5; padding:12px 22px; background:#ffffff19; border-radius:30px; }
 @media (max-height:640px) { .picked,.sonar-realm { display:none } .sonar-m { margin-top:12px } }
+/* Keep arrival text sharp for its entire reading interval. */
+.garden .zone { animation-name: ocean-arrival; top: 42%; text-shadow: 0 1px 5px #031626, 0 0 16px #031626; }
+.garden .zone h2 { font-size: clamp(22px, 6vw, 34px); }
+.garden .zone.era { top: 54%; }
+.garden .zone.era h2, .garden .zone.era p { display: none; }
+.garden .zone.era blockquote { padding: 12px 16px; background: radial-gradient(ellipse, #021527a8, transparent 75%); }
+@keyframes ocean-arrival {
+  0%, 100% { opacity: 0; transform: translateY(8px); }
+  16%, 79% { opacity: 1; transform: none; }
+}
+.garden.journey-surface .zone.era { top: 35%; }
+.garden.journey-surface .zone.era blockquote { background: radial-gradient(ellipse, #061a32c9 12%, transparent 75%); }
+
+.journey-closing {
+  position: absolute;
+  z-index: 2;
+  top: 35%;
+  left: 9%;
+  right: 9%;
+  padding: 18px 16px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(90deg, transparent, #061729e8 20%, #061729e8 80%, transparent);
+  text-shadow: 0 1px 5px #041320;
+  pointer-events: none;
+  animation: journey-close-in 2.4s ease-out both;
+}
+.journey-closing p:first-child { margin: 0 0 7px; font-size: 1.1rem; }
+.journey-closing p:last-child { margin: 0; font-size: .9rem; color: #dcecf1; }
+.garden.journey-surface .zone.era blockquote {
+  background: linear-gradient(90deg, transparent, #061a32de 16%, #061a32de 84%, transparent);
+  text-shadow: 0 1px 5px #000;
+}
+@keyframes journey-close-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

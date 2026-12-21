@@ -130,7 +130,7 @@ const QUALITY = [
 const WATER: Record<string, [deep: string, middle: string, top: string, sunX: number]> = {
   lagoon:   ['#031f3d', '#007f95', '#86fbe0', -0.22],
   coral:    ['#071c42', '#116ca4', '#ffdfba',  0.32],
-  kelp:     ['#021f24', '#16624e', '#d9ef85', -0.36],
+  kelp:     ['#062827', '#376e44', '#e1ce80', -0.44],
   drift:    ['#071732', '#345d92', '#b2faff',  0.12],
   ember:    ['#160c1e', '#471726', '#cb6336', -0.42],
   abyss:    ['#04061b', '#211354', '#5341a8',  0.23],
@@ -146,6 +146,7 @@ const WATER: Record<string, [deep: string, middle: string, top: string, sunX: nu
 const BACKDROP_FS = `#version 300 es
 ${COMMON}
 uniform mat4 uInvViewProj;
+uniform float uKelpCanopy;
 uniform float uSky;   // 0..1: how much of the world above shows through the surface
 uniform float uDawn;  // 0 deep night .. 1 sunrise
 
@@ -240,15 +241,29 @@ vec3 withSky(vec3 c, vec3 d) {
   // a small boat rocking on the surface overhead, dark against the bright window, its wake trailing behind
   vec2 hit = d.xz / max(d.y, 0.05) * uSurf;
   float ba = 0.45 + sin(uTime * 0.21) * 0.05;
-  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(9.0, -7.5) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
-  float hull = length(vec2(q.x / 2.6, q.y / (0.85 - 0.45 * smoothstep(0.9, 2.6, q.x))));
-  float boat = (1.0 - smoothstep(0.9, 1.0, hull)) * step(0.0, d.y);
-  float wake = (1.0 - smoothstep(0.0, 0.5 + 0.12 * max(-q.x - 2.4, 0.0), abs(q.y))) * smoothstep(-2.3, -2.7, q.x) * (1.0 - smoothstep(-2.7, -12.0, q.x));
-  outc += vec3(0.6, 0.75, 0.85) * wake * 0.12 * near * uSky * win;
-  return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.92);
+  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(0.24, -3.72) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
+  float hull = length(vec2(q.x / 0.93, q.y / (0.32 - 0.18 * smoothstep(0.35, 0.93, q.x))));
+  // A squared stern and paired oars seen through the moving water.
+  float boat = (1.0 - smoothstep(0.94, 1.0, hull)) * smoothstep(-0.73, -0.68, q.x);
+  float span = abs(q.y);
+  float stroke = q.x + 0.13 + span * (0.32 + 0.12 * sin(uTime * 0.9));
+  float width = 0.016 + 0.046 * smoothstep(0.58, 0.69, span);
+  float oars = (1.0 - smoothstep(width, width + 0.012, abs(stroke))) * (1.0 - smoothstep(0.84, 0.88, span));
+  boat = max(boat, oars) * step(0.0, d.y);
+  float trail = abs(abs(q.y) + 0.21 * q.x + 0.045 * sin(q.x * 15.0 + uTime * 1.8));
+  float wake = (1.0 - smoothstep(0.0, 0.11, trail)) * smoothstep(0.7, 1.0, -q.x) * (1.0 - smoothstep(1.0, 3.2, -q.x));
+  outc += vec3(0.6, 0.75, 0.85) * wake * 0.52 * near * uSky * win;
+  return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.99);
 }
 // A rippled ceiling in perspective. Compress the waves into the horizon
 // and let them dissolve underwater instead of drawing a hard waterline.
+// Three broad openings in a drifting surface mat. Project rays along the
+// sun vector, then feather them with narrow gaps between the canopy blades.
+float kelpOpenings(float x) {
+  return exp(-pow((x + 0.24) * 23.0, 2.0))
+       + 0.78 * exp(-pow((x + 0.08) * 34.0, 2.0))
+       + 0.65 * exp(-pow((x - 0.12) * 28.0, 2.0));
+}
 vec3 openWater(vec3 d) {
   vec3 c = water(d);
   float t = uTime;
@@ -264,6 +279,10 @@ vec3 openWater(vec3 d) {
                 + vnoise(vec3(q * 2.34 + t * 0.055, 8.0)) * 0.23 + vnoise(vec3(q * 5.6, t * 0.14)) * 0.11;
     float lace = 1.0 - smoothstep(0.0, 0.088, abs(waves - 0.56));
     float sun = smoothstep(0.46, 0.78, waves);
+    // Low sun through the shallow swell, with narrow broken reflections.
+    float sunset = max(0.0, uTop.r - uTop.b) * reach;
+    float glint = pow(max(0.0, dot(d, normalize(vec3(0.17, 0.42, -1.0)))), 96.0);
+    c += vec3(1.0,0.68,0.27) * sunset * glint * (1.7 + 5.0 * lace + sun);
     float surface = smoothstep(0.1, 0.52, d.y) * reach;
     c *= 1.0 - surface * (0.6 - 0.55 * swell);
     c += light * surface * (0.14 + pool) * (0.12 + uLight)
@@ -276,7 +295,25 @@ vec3 openWater(vec3 d) {
     float beam = vnoise(vec3(x * 13.0, t * 0.058, 5.0));
     float strands = vnoise(vec3(x * 55.0, t * 0.085, 1.0));
     float haze = smoothstep(-0.51, 0.45, d.y) * (0.15 + 0.85 * pool);
-    c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.11 + strands * 0.33);
+    c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.17 + strands * 0.58);
+  }
+  if (uKelpCanopy > 0.0) {
+    float sway = sin(t * 0.19 + d.z * 4.0) * 0.021;
+    float x = (d.x + 0.55 * d.y) / (0.87 - 0.43 * d.y) + sway;
+    float beams = kelpOpenings(x);
+    float filaments = 0.65 + 0.35 * sin(x * 171.0 + t * 0.54);
+    float fade = smoothstep(-0.84, 0.44, d.y);
+    c += mix(vec3(0.09, 0.56, 0.45), vec3(1.0, 0.92, 0.52), fade)
+       * beams * filaments * fade * (0.12 + uLight * 0.66) * uKelpCanopy;
+    if (d.y > 0.17) {
+      vec2 mat = d.xz / d.y;
+      float ribs = 0.5 + 0.5 * sin(mat.x * 23.0 + mat.y * 3.0 + sin(mat.y * 11.0 - t * 0.3));
+      float blades = vnoise(vec3(mat * vec2(5.8, 2.1), t * 0.053));
+      float cover = smoothstep(0.37, 0.66, blades * 0.73 + ribs * 0.27) * (1.0 - clamp(beams, 0.0, 1.0));
+      c = mix(c, vec3(0.018, 0.052, 0.031) + ribs * vec3(0.046, 0.058, 0.021),
+              cover * smoothstep(0.17, 0.47, d.y) * 0.85 * uKelpCanopy);
+      c += vec3(1.0,0.83,0.45) * beams * pow(ribs, 12.0) * smoothstep(0.3, 0.75, d.y) * 0.46 * uKelpCanopy;
+    }
   }
   if (uStars > 0.0) {
     // In deep water a slow veil of bioluminescence takes the place of sunlight.
@@ -335,7 +372,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   say('Waking the animals…', 0.6);
   await frameNow();
   const creatures = new Creatures(gl);
-  const fx = new Fx(gl, QUALITY[0].particles);
+  const fx = new Fx(gl, 9000);
   say('Letting the light in…', 0.85);
   await frameNow();
 
@@ -393,7 +430,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const style = R.islandStyle as RealmLook['islandStyle'];
     scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
     const hasJelly = scene.species.includes('jelly');
-    const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
+    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
     const acc = hex(R.accent);
     fx.build(fxLook, mix3(acc, [0.7, 0.85, 1], 0.5), mix3(acc, [1, 0.55, 0.85], 0.5), seed, q.detail);
     creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);
@@ -405,9 +442,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
 
   /** Starts the move to the scene's new place: a dive between depths, or a drift sideways within one. */
+  let departure: V3 = veilColor(shownLook);
   function startDive(): void {
     if (dive.t >= 0 && !dive.swapped) return; // the dive under way will arrive at the newest place
     const sideways = scene.depth === shown.depth;
+    departure = veilColor(shownLook);
     dive.t = 0; dive.swapped = false; dive.sideways = sideways;
     dive.dir = sideways ? 1 : scene.depth < shown.depth ? 1 : -1;
   }
@@ -463,7 +502,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
-      veil = Math.sin(p * Math.PI) ** 2 * 0.92;
+      veil = Math.sin(p * Math.PI) ** 2;
       veilNow = veil;
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
@@ -517,7 +556,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const radius = R * Math.cos(angle);
     const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * 0.06;
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
     const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
@@ -551,6 +590,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
+    gl.uniform1f(backdrop.u.uKelpCanopy, shown.realm === 'kelp' ? 1 : 0);
     if (backdrop.u.uSky) gl.uniform1f(backdrop.u.uSky, L.sky);
     if (backdrop.u.uDawn) gl.uniform1f(backdrop.u.uDawn, L.dawn);
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -562,7 +602,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     scenery.renderPlumes(f);
     fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
-      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 0.38, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
+      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+        mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
+      wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
   }
   let current: V3 = [0.5, 0, 0.3];

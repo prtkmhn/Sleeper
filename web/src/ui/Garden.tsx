@@ -8,7 +8,7 @@ import { smartPick } from '../core/smartpick';
 import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { extendTimer, setVolume, endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { extendTimer, setVolume, endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -117,6 +117,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
     const ss = sRef.current;
+    if (ss.journeyReturning && realm === realmOf(ss.modeId)) settleJourneyReturn();
     const era = journeyEra(ss);
     if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
     setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
@@ -162,6 +163,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const hoverI = useRef(-1);
 
   const era = journeyEra(s);
+  const closingJourney = s.journeyReturning || (era != null && s.sessionPhase === 'done');
   const eraIdx = era ? JOURNEY.indexOf(era) : -1;
   const mode = modeById(soundingModeId());
   const base = modeById(s.modeId);
@@ -741,7 +743,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const minutes = s.timerEndsAt ? clampN(Math.ceil((s.timerEndsAt - now) / 60000), 1, s.timerMinutes) : s.timerKind === 'fixed' ? s.timerMinutes : 0;
   const fraction = s.timerEndsAt ? clampN((s.timerEndsAt - now) / (s.timerMinutes * 60000), 0, 1) : 0;
   return (
-    <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+    <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
       {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
@@ -750,17 +752,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onPointerLeave={(e) => { if (e.pointerType === "mouse") api?.look(0, 0); api?.hover(-1); hoverI.current = -1; }}
         onContextMenu={(e) => e.preventDefault()} />
 
-      {!mapOn && !era && <>
+      {!mapOn && !era && !closingJourney && <>
         <div className="pearl" aria-hidden="true">
           {minutes > 0 && <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" pathLength="1" strokeDasharray={fraction + ' 1'} /></svg>}
         </div>
         <SonarGauge band={band} realmName={REALM_NAMES[realm]} onPick={b => navigate(modesInBand(b)[0])} />
         <button className="more-water" aria-label="Tools" onClick={() => setMenu(true)}>•••</button>
       </>}
-      <header key={base.id} className={s.playing && status.state !== 'loading' && !mapOn && !era ? 'g-head listening' : 'g-head'}>
-        <p className="g-eyebrow">{mapOn ? 'Explore' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
-        <h1 className="g-title">{mapOn ? 'Ocean map' : era ? REALM_NAMES[realm] : title}</h1>
-        {!mapOn && !era && <>
+      <header key={base.id} className={s.playing && status.state !== 'loading' && !mapOn && !era && !closingJourney ? 'g-head listening' : 'g-head'}>
+        <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
+        <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
+        {!mapOn && !era && !closingJourney && <>
           <nav className="sound-dots" aria-label="Sounds in this world">
             {modesInRealm(realm).map(id => <button key={id} title={modeById(id).name} aria-label={modeById(id).name}
               aria-current={base.id === id} onClick={() => navigate(id)}><i /></button>)}
@@ -776,14 +778,21 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <p>with the {voices.slice(0, 2).map(id => id === 'beluga' ? 'belugas' : animalName(id)).join(' and the ')} today</p>
           </div>}
         </>}
-        {era && <p className="g-sub">{title}</p>}
+        {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
       <div className="g-centre" aria-live="polite">
         {status.state === 'loading' && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p key={toast} className="g-toast">{toast}</p>}
       </div>
-      {era && !mapOn && <><ZoneCard {...zone} /><EraTrail at={s.sessionProgress} /></>}
+      {closingJourney && !mapOn && (
+        <section className="journey-closing" aria-live="polite">
+          <p>From the first cells to this breath.</p>
+          <p>The Journey is complete. Stay with the water a little longer.</p>
+        </section>
+      )}
+      {!closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
+      {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && peek && (
         <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: modeById(id).name, why: reasonFor(id) }))}
           current={s.modeId} onPick={(id) => pickRealm(peek, id)} onGrow={() => grow(peek)} onDive={() => pickRealm(peek)} onClose={() => peekRealm('')} />
@@ -792,7 +801,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <footer className="g-foot">
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
-          : !peek && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
+          : !peek && !closingJourney && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
