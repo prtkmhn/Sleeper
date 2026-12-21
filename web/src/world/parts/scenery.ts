@@ -168,7 +168,10 @@ function tube(g: Geo, pts: V3[], r0: number, r1: number, c: V3, m: number, sides
     const a = base + i * sides + j, b = base + i * sides + (j + 1) % sides;
     g.tri(a, b, a + sides); g.tri(b, b + sides, a + sides);
   }
-  const tip = g.v(pts[pts.length - 1], norm(sub(pts[pts.length - 1], pts[pts.length - 2])), c, m);
+  const axis=norm(sub(pts[pts.length-1],pts[pts.length-2]));
+  const cap=g.enhanced && m===MAT.coral && r1<r0;
+  const tip = g.v(add(pts[pts.length-1],scale(axis,cap?r1*.66:0)),axis,
+    cap ? mix3(c,[1,.84,.65],.65) : c,m);
   const last = base + (pts.length - 1) * sides;
   for (let j = 0; j < sides; j++) g.tri(last + j, last + (j + 1) % sides, tip);
   g.smooth(base, baseIdx);
@@ -185,7 +188,7 @@ function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir
   }
   const rad = size * 0.083 * Math.pow(0.79, depth);
   tube(g, pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, depth > 1 ? 4 : 5);
-  if (depth < 2) {
+  if (depth < (g.enhanced && p[2]>5 && size>.65 ? 3 : 2)) {
     const kids = 2 + (r.next() < 0.5 ? 1 : 0);
     for (let k = 0; k < kids; k++) {
       const at = pts[2 + (k % 2)];
@@ -199,7 +202,7 @@ function brainCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   const ico = icosphere(2), base = g.n, baseIdx = g.idx.length, k = r.range(5, 9);
   for (const u of ico.v) {
     const ridges = 0.92 + 0.08 * Math.sin(u[0] * k * 3 + Math.sin(u[2] * k * 2) * 2) * Math.cos(u[2] * k * 3);
-    const y = Math.max(u[1], -0.15);
+    const y = Math.max(u[1], g.enhanced ? -.62 : -.15);
     g.v([p[0] + u[0] * size * ridges, p[1] + y * size * 0.7 * ridges, p[2] + u[2] * size * ridges], u, mix3(c, [0.95, 0.9, 0.7], 0.3), MAT.coral);
   }
   for (const [a, b, cc] of ico.f) g.tri(base + a, base + cc, base + b);
@@ -208,6 +211,16 @@ function brainCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
 
 function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   const yaw = r.range(0, Math.PI), d: V3 = [Math.cos(yaw), 0, Math.sin(yaw)], n: V3 = [-d[2], 0, d[0]];
+  if(g.enhanced && p[2]>0) {
+    const vein=(start: V3, angle: number, level: number) => {
+      const len=size*(.25-level*.027);
+      const end=add(start,add(scale(d,Math.sin(angle)*len),[0,Math.cos(angle)*len,0]));
+      end[2]+=Math.sin(angle*3)*.06*size;
+      tube(g,[start,end],len*.095,len*.056,scale(c,.59+level*.13),MAT.coral,4);
+      if(level<4) for(const side of [-1,1]) vein(end,angle+side*(.46-.075*level),level+1);
+    };
+    for(const a of [-.78,0,.78]) vein(p,a,0);
+  }
   const base = g.n, rings = 6, seg = 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg - 0.5) * 2.4;
@@ -380,13 +393,23 @@ layout(location = 1) in vec3 aNrm;
 layout(location = 2) in vec3 aCol;
 layout(location = 3) in float aMat;
 layout(location = 4) in float aHeat;
+layout(location = 5) in vec4 aColony;
+layout(location = 6) in vec4 aDye;
 uniform mat4 uViewProj;
 out vec3 vWp; out vec3 vN; out vec3 vCol; flat out int vMat;
 out float vHeat;
 void main() {
   vWp = aPos; vN = aNrm; vCol = aCol; vMat = int(aMat + 0.5);
   vHeat = aHeat;
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  if(aDye.r>0.) {
+    float angle=aDye.w;
+    mat2 turn=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+    vWp.xz=turn*vWp.xz;
+    vN.xz=turn*vN.xz;
+    vWp=aColony.xyz+vWp*aColony.w;
+    vCol*=aDye.rgb;
+  }
+  gl_Position = uViewProj * vec4(vWp, 1.0);
 }`;
 
 const FAN_MASK = `
@@ -462,7 +485,7 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     g.z=.16*amp*fork+.06*sin(p.z*2.+sand.b);
     vec4 grit=texture(uRelief,p.xz*1.4);
     g.xz+=.35*(grit.xy-.5);
-    alb=vec3(.92,.79,.59)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
+    alb=vec3(.86,.76,.56)*clamp(.48+vCol.r,.54,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
   } else {
     bool rock=vMat==0;
     vec3 q=rock?p:p*4.;
@@ -496,6 +519,8 @@ void main() {
   vec3 emit = vec3(0.0);
   float detail = vnoise(vWp * 1.7);
   vec3 v = normalize(uCam - vWp);
+  // Dedicated relief below replaces the legacy stone, sand and polyp noise.
+  if (uEngine<.5 || vMat==5) {
   if (vMat == 0 || vMat == 9) {
     n = normalize(n + (detail - 0.5) * vec3(0.32, 0.35, -0.27));
     alb *= 0.75 + 0.5 * detail;
@@ -638,12 +663,22 @@ void main() {
     alb *= mix(vec3(0.28, 0.58, 0.94), vec3(1.0), smoothstep(-0.2, 0.8, n.y));
     emit += inner * (glint * 0.55 + frost * 0.066 + vein * 0.2);
   }
+  }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
-  vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
+  vec3 col;
   if (uEngine > .5) {
     float press = exp(-.22*dot(vWp-uContact.xyz,vWp-uContact.xyz))*uContact.w;
     if(vMat==0) ao*=clamp(.53+vCol.r,.45,1.);
+    if(vMat==2 || vMat==5 || vMat==6) {
+      alb=vCol*vec3(2.55,1.28,1.24);
+      ao=.79+.21*max(n.y,0.);
+    }
     relief(vWp,n,alb,ao);
+    if(vMat==2) {
+      float relay=uReefNoteAge-clamp((12.-vWp.z)*.012,0.,.35);
+      alb*=1.+.45*smoothstep(0.,.055,relay)*exp(-max(0.,relay)*4.5);
+    }
+    if(uDebug==6.) {outColor=vec4(underwaterLight(vWp,n,ao)*.5,1.);return;}
     if(uDebug==3.) {outColor=vec4(.5+.5*n,1.);return;}
     if(uDebug==4.) {outColor=vec4(vec3(ao),1.);return;}
     float gloss=pow(max(0.,dot(n,normalize(v+uSunDir))),mix(48.,15.,smoothstep(8.,42.,length(vWp-uCam))));
@@ -655,6 +690,7 @@ void main() {
     outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),coverage);
     return;
   }
+  col = alb * underwaterLight(vWp, n, ao) + emit;
   // a soft light from your side and a rim of water light, so dark rock keeps its shape instead of going flat
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
@@ -916,6 +952,10 @@ void main() {
     emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.6 + 0.6 * uBeat);
   }
   vec3 col = alb * underwaterLight(vWp, n, 0.7 + 0.3 * vT) + emit;
+  if(uEngine>.5) {
+    float through=max(0.,-dot(n,uSunDir))*visibility(vWp,n);
+    col=alb*(underwaterLight(vWp,n,.51+.49*vT)+.55*through+.32*vShimmer);
+  }
   float pulse = uContact.w * exp(-.23*dot(vWp-uContact.xyz,vWp-uContact.xyz));
   col += mix(uAccent, vec3(1.,.52,.26),.4) * pulse * (vKind == 1. ? 1.7 : .43) * (.35+.65*vT);
   outColor = vec4(fogged(col, vWp), 1.0);
@@ -1350,6 +1390,7 @@ export class Scenery {
       for (let i = 0; i < 29; i++) {
         const x = bottomRand.range(-29, 29), z = bottomRand.range(-14, 41);
         const p = root(x, z), size = bottomRand.range(0.7, 2.8);
+        if(g.enhanced && p[0]>0 && p[0]<12) p[0]+=11;
         if (look.realm === 'kelp') {
           if (i % 3 === 0) starfish(g, p, size * 0.68, bottomRand.next());
           else if (i % 3 === 1) urchin(g, bottomRand, add(p, [0, 0.42, 0]), size * 0.25);
@@ -1416,6 +1457,7 @@ export class Scenery {
       for (let i = 0; grassy && i < (st === 'coral' ? 105 : 70) * look.coral * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 60);
         const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
+        if(g.enhanced && p[0]>0 && p[0]<12) p[0]+=11;
         const c = r.pick(coralCols), k = r.next();
         if (k < 0.4) branchCoral(g, r, p, r.range(1.2, 2.9), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
       }
@@ -1447,18 +1489,18 @@ export class Scenery {
           const along = 22 - row*10;
           const bearing = layout.reefWall ? .45 : pastel ? .15 : layout.prop === 'white sand' ? -.12 : -.26;
           const front = layout.prop === 'white sand' ? 8.6 : 10;
-          const across = side*(front+row*4.05 + (pastel && side<0 ? 3.5 : 0));
+          const across = (g.enhanced ? (side>0 ? 8 : .6) : 0) + side*(front+row*4.05 + (pastel && side<0 ? 3.5 : 0));
           const z = along*Math.cos(bearing) - across*Math.sin(bearing);
           const radius = 5.1 + row*1.25;
           const x = across*Math.cos(bearing) + along*Math.sin(bearing);
-          const y = bandY - (layout.reefWall ? 7.4 : pastel ? 8.2 : 9.1) - row*.42 + (side>0 && !pastel ? -1.5 : 0);
+          const y = (g.enhanced ? (side<0 ? 1 : -1.9) : 0) + bandY - (layout.reefWall ? 7.4 : pastel ? 8.2 : 9.1) - row*.42 + (side>0 && !pastel ? -1.5 : 0);
           const crown = island(g,[x,y,z],radius,'coral',seed+side*row+741,false,false,
             [1,pastel && side<0 ? .52 : 1.48,1.35],true);
           const n = Math.round((row<3 ? 79 : 36)*(.42+.58*detail));
           for (let k=0;k<n && crown.length;k++) {
             const spot = r.pick(crown).p, c = r.pick(colors);
             if (k%2 === 0 && (spot[0]-x)*side > 0) continue;
-            const size = r.range(.9,3.2)*(pastel && side<0 ? .52 : 1);
+            const size = (g.enhanced ? 1.12 : 1)*r.range(.9,3.2)*(pastel && side<0 ? .52 : 1);
             switch (k%8) {
               case 0: case 1: case 2: branchCoral(g,r,spot,size,c); break;
               case 3: fanCoral(g,r,spot,size*1.55,c); break;
@@ -1515,12 +1557,66 @@ export class Scenery {
         { loc: 2, size: 1, data: new Float32Array(sizes) },
       ], new Uint16Array(indices));
     }
+    if(g.enhanced) this.colonies(g,seed);
     this.uploadGeo(g, heat, plants);
     const kelpTint = layout?.kelpColors ?? (look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
       : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a']);
     this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
   }
 
+
+  private patches: {geo: Mesh; count: number}[] = [];
+
+  // Small outcrops share geometry. Sample actual displaced vertices so rubble
+  // and new growth sit against the stone even on the undercut shelves.
+  private colonies(g: Geo, seed: number) {
+    const rng=new Rand(seed+461);
+    const dyes=['#ff6437','#ff9472','#ff748f','#f9b951','#f4ce9f','#d55786'].map(hex);
+    for (const kind of ['antler','chip','shell']) {
+      const unit=new Geo(), positions:number[]=[], colors:number[]=[];
+      if(kind==='antler') {
+        for(let i=-1;i<=1;i++) {
+          const z=rng.range(-.16,.16);
+          tube(unit,[[0,0,0],[i*.22,.45,z],[i*.32,.66,z],[i*.33,.89-.14*Math.abs(i),z]],
+            .108,.058,[1,1,1],MAT.coral,5);
+        }
+      } else {
+        const shell=icosphere(kind==='chip'?0:1);
+        for(const p of shell.v) {
+          const lip = kind==='shell' ? .32+.07*Math.cos(11*Math.atan2(p[0],p[2])) : .57;
+          unit.v([p[0],p[1]*lip,p[2]*.67],norm([p[0],p[1]/lip,p[2]]),[1,1,1],MAT.coral);
+        }
+        for(const [i,j,k] of shell.f) unit.tri(i,j,k);
+      }
+      for(let i=0;i<g.n;i++) {
+        const x=g.pos[i*3],y=g.pos[i*3+1],z=g.pos[i*3+2];
+        const growth=kind==='antler';
+        if(g.mat[i] !== (growth ? MAT.rock : MAT.sand) || z<1 || z>32 || Math.abs(x)>20 || g.nrm[i*3+1]<.34) continue;
+        if(growth) {
+          if(rng.next()>.18 || fbm3(x*.52,y*.52,z*.52,2)<.46) continue;
+          positions.push(x,y-.045,z,rng.range(.16,.84));
+          colors.push(...rng.pick(dyes),rng.range(0,6.28));
+        } else if(Math.abs(x)>3 && rng.next()<.33) {
+          const size=rng.range(.04,.24);
+          const color=kind==='shell'?hex('#f3cda2'):rng.pick([[.18,.15,.12],[.09,.13,.12],[.45,.34,.22]]);
+          for(let j=0;j<6;j++) {
+            positions.push(x+rng.range(-.48,.48),y,z+rng.range(-.48,.48),size*rng.range(.34,1.2));
+            colors.push(...color,rng.range(0,6.28));
+          }
+        }
+      }
+      if(!positions.length) continue;
+      const geo=mesh(this.gl,[
+        {loc:0,size:3,data:new Float32Array(unit.pos)},
+        {loc:1,size:3,data:new Float32Array(unit.nrm)},
+        {loc:2,size:3,data:new Float32Array(unit.col)},
+        {loc:3,size:1,data:new Float32Array(unit.mat)},
+        {loc:5,size:4,data:new Float32Array(positions),divisor:1},
+        {loc:6,size:4,data:new Float32Array(colors),divisor:1}
+      ],new Uint16Array(unit.idx));
+      this.patches.push({geo,count:positions.length/4});
+    }
+  }
 
   private dressStage(
     g: Geo, layout: Environment, bandY: number, seed: number,
@@ -1529,6 +1625,15 @@ export class Scenery {
     const r = new Rand(seed);
     const floor = layout.floor;
     const height = shelfHeight(floor,bandY,seed);
+    if(g.enhanced) {
+      for(let i=0;i<37;i++) {
+        const z=r.range(7,29);
+        const x=-6.9-1.7*Math.sin(.49*z)+r.range(-2,1);
+        const p: V3=[x,height(x,z)-.08,z];
+        const color=r.pick(['#fc6b38','#ffab56','#ff6882','#ff9972','#ffd7be']);
+        branchCoral(g,r,p,r.range(.44,1.57),hex(color));
+      }
+    }
     if (floor) {
       const first = g.n, firstIndex = g.idx.length;
       const steps = this.source && this.source.detail < .6 ? 56 : 96, stride = steps + 1;
@@ -1639,6 +1744,7 @@ export class Scenery {
     this.depth.use();
     applyCommon(this.gl,this.depth,f);
     draw(this.gl,this.rocks,this.gl.TRIANGLES);
+    for(const batch of this.patches) draw(this.gl,batch.geo,this.gl.TRIANGLES,batch.count);
   }
 
   render(f: Frame, glow: number, current: V3): void {
@@ -1665,6 +1771,7 @@ export class Scenery {
       }
       gl.uniform1f(p.u.uSandBreath, breathRadius);
       draw(gl, this.rocks, gl.TRIANGLES);
+      for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
     }
     if (this.plants) {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
@@ -1701,6 +1808,8 @@ export class Scenery {
 
   free(): void {
     const gl = this.gl;
+    for(const batch of this.patches) freeMesh(this.gl,batch.geo);
+    this.patches.length=0;
     if (this.rocks) freeMesh(gl, this.rocks);
     if (this.plumes) freeMesh(gl, this.plumes);
     if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }

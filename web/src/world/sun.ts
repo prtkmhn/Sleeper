@@ -44,6 +44,7 @@ export class Shadows {
   private fixed: Depth;
   private moving: Depth;
   private fb: WebGLFramebuffer;
+  private focus: V3 = [0,0,0];
   dirty = true;
   constructor(private gl: GL) {
     this.fb = gl.createFramebuffer()!;
@@ -72,7 +73,9 @@ export class Shadows {
       this.pass(this.fixed,f,centre,136,terrain);
       this.dirty = false;
     }
-    this.pass(this.moving,f,centre,54,cast);
+    // Follow the near swim lane, keeping its centre stable under small camera movements.
+    for(let i=0;i<3;i++) this.focus[i]=centre[i]+Math.max(-8,Math.min(8,f.cam[i]+f.fwd[i]*32-centre[i]));
+    this.pass(this.moving,f,this.focus,54,cast);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.colorMask(true,true,true,true);
     gl.disable(gl.BLEND);
@@ -88,7 +91,9 @@ export class Shadows {
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,map.texture,0);
     gl.viewport(0,0,map.size,map.size);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    draw({...f,viewProj:map.matrix});
+    const viewProj=f.viewProj;
+    f.viewProj=map.matrix;
+    try { draw(f); } finally { f.viewProj=viewProj; }
   }
   private release() {
     this.gl.deleteTexture(this.fixed.texture);

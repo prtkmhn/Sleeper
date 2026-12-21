@@ -29,6 +29,7 @@ uniform vec4 uBurst;
 uniform float uRush;       // how fast you are diving, -1..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
+out vec3 particlePos;
 out float vAlpha; out float vKind; out float vTw; out float vAngle;
 void main() {
   vec3 s = aSeed.xyz;
@@ -84,6 +85,7 @@ void main() {
     p.y += .1+age*(.6+1.8*s.y)*(uKind==7. ? 1.8 : .7);
     if (uKind==8.) p = uBurst.xyz + vec3(radial.x,0.,radial.y)*(age*4.+s.y*.18);
   }
+  particlePos=p;
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
   float dist = max(clip.w, 0.1);
@@ -117,6 +119,7 @@ void main() {
 
 const PART_FS = `#version 300 es
 ${COMMON}
+in vec3 particlePos;
 uniform float uAmount;
 uniform float uStageMotes;
 uniform float uWater;
@@ -170,6 +173,7 @@ void main() {
     float vein = 1.0 - smoothstep(0.02, 0.18, abs(flake.x - 0.20 * sin(flake.y * 3.3)));
     a = (0.44 + 0.3 * vein) * (1.0 - smoothstep(0.68, 1.0, r));
   }
+  if(uEngine>.5 && vKind<4.) c*=.075+.54*visibility(particlePos,vec3(0.,1.,0.))*min(1.4,net(particlePos,1.).g);
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;
 

@@ -228,15 +228,21 @@ void main() {
   if(uEngine>.5) {
     vec3 sea = water(d);
     if (d.y>.08) {
-      vec2 hit = uCam.xz + d.xz*max(3.,-uCam.y)/d.y;
-      vec2 slope = (texture(uWaves,hit/12.).gb-.5)*.76+(texture(uWaves,hit.yx/3.).gb-.5)*.27;
+      vec2 hit = uCam.xz + d.xz*max(8.,-uCam.y)/d.y;
+      vec2 slope = (texture(uWaves,hit/8.).gb-.5)*1.03+(texture(uWaves,hit.yx/2.).gb-.5)*.63;
       vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
       float cosI = dot(n,d);
+      float sparkle=pow(max(dot(reflect(d,n),normalize(vec3(uSunDir.x,-.6,-1.))),0.),32.);
       float window = smoothstep(.647,.679,cosI);
       vec3 sky = vec3(.41,.82,.93)+vec3(2.,1.8,1.4)*pow(max(dot(d,uSunDir),0.),18.);
       vec3 mirror = water(reflect(d,n))*.62+sea*(.65+.35*max(dot(n,d),0.));
-      sea = mix(sea,mix(mirror,sky,window),smoothstep(.19,.53,d.y));
+      float glimmer=pow(max(0.,dot(n,normalize(uSunDir+d))),18.);
+      float light=pow(max(dot(d,uSunDir),0.),6.);
+      vec3 crest=vec3(1.,.9,.65)*(glimmer*light*3.+sparkle*2.2);
+      mirror+=vec3(.015,.14,.13)*smoothstep(.31,.57,d.y);
+      sea = mix(sea,mix(mirror,sky,window)+crest,smoothstep(.19,.53,d.y));
     }
+    if(uDebug>1. && uDebug<8. && uDebug!=5.) sea=vec3(0.);
     o = vec4(uDebug==1. ? vec3(1.) : sea,1.);
     return;
   }

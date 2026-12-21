@@ -92,8 +92,8 @@ vec3 downLight(vec3 p) {
 vec3 water(vec3 d) {
   if (uEngine>.5) {
     float facing = max(dot(d,uSunDir),0.);
-    vec3 sea = mix(vec3(.002,.039,.071),vec3(.003,.26,.37),smoothstep(-.68,.29,d.y));
-    sea += vec3(.008,.21,.17)*smoothstep(.04,.64,d.y);
+    vec3 sea = mix(vec3(.002,.039,.071),vec3(.001,.158,.28),smoothstep(-.68,.29,d.y));
+    sea += vec3(.002,.254,.17)*smoothstep(.04,.64,d.y);
     return sea + vec3(.43,.78,.73)*pow(facing,7.);
   }
   float up = d.y;
@@ -174,7 +174,7 @@ float visibility(vec3 wp, vec3 n) {
 vec3 underwaterLight(vec3 wp, vec3 n, float ao, float blur) {
   float sun = max(dot(n, uSunDir), 0.0);
   if(uEngine>.5) {
-    vec3 sky = vec3(.28,.46,.53)*(.52+.48*n.y);
+    vec3 sky = vec3(.36,.46,.51)*(.52+.48*n.y);
     vec3 side = vec3(.045,.14,.16)*(1.-abs(n.y));
     vec3 bounce = vec3(.27,.23,.17)*max(0.,-n.y);
     return vec3(.012)+downLight(wp)*((sky+side+bounce)*ao

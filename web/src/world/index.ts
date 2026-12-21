@@ -187,7 +187,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const gl: GL = maybe;
   const say = (t: string, f: number) => host.progress?.(t, f);
   const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : undefined;
-  const timer = import.meta.env.DEV ? gpuTimer(gl) : undefined;
+  const timer = import.meta.env.DEV && !dev?.has('sceneryStage') ? gpuTimer(gl) : undefined;
   const frozen = dev?.has('freeze') ? clamp(Number(dev.get('freeze')) || 0, 0, 600) : null;
   const debug = import.meta.env.DEV ? ['','shadow','caustic','normal','ao','shafts','light','absorb'].indexOf(dev?.get('view') ?? '') : 0;
   let replay = true;
@@ -284,7 +284,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function rebuild(reefOnly = false): void {
     const R = REALMS[shown.realm] ?? REALMS.lagoon;
     scenery.enhanced = !!engineFor(activeStage?.id, dev?.get('engine'));
-    shadows.dirty = true;
+    if (reefOnly || shown.key !== keyOf()) shadows.dirty = true;
     if (import.meta.env.DEV) replay = true;
     const q = QUALITY[level];
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
@@ -307,6 +307,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       mix3(acc, [.7,.85,1], .5), mix3(acc, [1,.55,.85], .5), seed, q.detail);
     const origin: V3 = [0, shown.depth, 0];
     if (activeStage) {
+      creatures.enhanced = scenery.enhanced;
       syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
     } else {
       syncMix = m => creatures.setMix(m.layers, m.trims, m.parts);
@@ -472,7 +473,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
     const f: Frame = {
       engine, level, debug,
-      ...(import.meta.env.DEV && frozen!==null ? { proof:true } : {}),
+      proof: import.meta.env.DEV && frozen!==null,
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       sunDir: engine ? norm([.38, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
@@ -551,8 +552,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         creatures.render({ ...f, proj: shifted, viewProj: mul(shifted, view) }, glow);
       } else creatures.render(f, glow);
     }
-    if (!voidWater) scenery.renderPlumes(f);
-    if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    if (!voidWater && !(import.meta.env.DEV && debug>0)) scenery.renderPlumes(f);
+    if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     const sea = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
     const split = sea ? .612 : activeStage?.id === 'nature' ? .668 : 0;
     if (split) {
@@ -569,9 +570,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
-    if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8;
+    if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
+      (debug>0 && debug!==5);
     post.msaa?.resolve();
-    const integrate = engine && level < 3;
+    const integrate = engine && level < 3 && (debug===0 || debug===5);
     if (integrate) {
       timer?.begin('shafts');
       shafts ??= new Shafts(gl);
@@ -579,7 +581,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     timer?.begin('post');
     post.finish(time, {
-      shafts: integrate ? (debug===5 ? 2 : 1) : 0,
+      engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
       sea, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
@@ -629,7 +631,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (s.mode && !s.realm) scene.realm = resolveStage(s.mode, '')?.world ?? scene.realm;
       normalizeScene();
       look = lookFor(scene);
-      if (keyOf() !== shown.key) startDive();
+      if (keyOf() !== shown.key) {
+        // An initial host selection made before the first live frame isn't a dive.
+        if (!last && !samples && dive.t<0) {
+          activeStage=normalizeScene();
+          shown={realm:scene.realm,depth:scene.depth,key:''};
+          shownLook=look;
+          rebuild();
+        } else startDive();
+      }
     },
     setLevel(b, bt) { breath = clamp(b); beat = clamp(bt); },
     stir(nx, ny, s) {
@@ -759,7 +769,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
   };
   rebuild(true);
-  frame(performance.now(), true);
+  // Without an explicit starting scene leave the loading artwork visible
+  // until the caller has had a chance to supply the real selection.
+  if (host.scene?.realm || host.scene?.mode) frame(performance.now(), true);
+  last=0;
   host.onReefFrame?.();
   // Give the compositor a paint before the animal programs can block the GPU.
   await frameNow();

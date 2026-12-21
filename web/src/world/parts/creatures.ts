@@ -597,6 +597,22 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==75 && part==27.) p.y-=stroke*.06*uLen*smoothstep(.02,.15,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
+  if(uPattern==7 && uEngine>.5) {
+    // Integrate the changing tangent across the span, preserving wing length.
+    // Avoid the hard centre crease that adding abs(z) to y produces on a stroke.
+    float radius=abs(p.z);
+    float phase=t*uSwim.y*6.2831853;
+    vec2 yz=vec2(0.);
+    for(int j=0;j<5;j++) {
+      float s=radius*(float(j)+.5)/4.5/uLen;
+      float theta=smoothstep(.06,.44,s)*(.51*sin(phase-1.8*s-.6*u)+.23*stroke);
+      yz+=vec2(sin(theta),cos(theta));
+    }
+    p.y+=radius*yz.x*.2;
+    p.z*=yz.y*.2;
+    p.z+=bend*p.x*p.x/uLen;
+    return p;
+  }
   if(uSwim.x==2. || (part==2. && (uPattern==8 || uPattern==12))) p.y+=stroke*.55*abs(p.z);
   vec3 q=p/uLen;
   if(uPattern==70 || uPattern==72){
@@ -698,7 +714,16 @@ void main() {
 #else
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
-  vN = normalize(mat3(uModel) * aNrm);
+  vec3 localN=aNrm;
+  if(uPattern==7 && uEngine>.5) {
+    vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
+    vec3 bitangent=cross(aNrm,tangent);
+    float e=.001*uLen;
+    vec3 a=swim(aPos+e*tangent,u-.001*tangent.x,part,uClock+uPhase,uBend)-lp;
+    vec3 b=swim(aPos+e*bitangent,u-.001*bitangent.x,part,uClock+uPhase,uBend)-lp;
+    localN=normalize(cross(a,b));
+  }
+  vN = normalize(mat3(uModel) * localN);
   vVar = 0.0;
   vMember = uMember;
 #endif
@@ -814,6 +839,18 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p >= 43 && p <= 46) {
     float band = abs(sin(u * 10.0 + lp.y * 1.8));
     if (p == 43) c = mix(c, uAccentC, 0.7 * smoothstep(0.5, 0.95, sin(lp.y * 60.0 + u * 9.0)));
+    if (p==43 && uEngine>.5) {
+      vec2 scales=vec2(u*19.,lp.y*22.);
+      scales.x+=.5*mod(floor(scales.y),2.);
+      vec2 uv=fract(scales)-.5;
+      float lip=length(vec2(uv.x+.21,uv.y));
+      float edge=smoothstep(.39,.54,lip)*(1.-smoothstep(.54,.64,lip));
+      c=mix(vec3(.015,.57,.31),vec3(.015,.28,.44),smoothstep(-.09,.13,lp.y));
+      c=mix(c,vec3(.96,.085,.31),.7*edge*smoothstep(.13,.24,u));
+      c=mix(c,vec3(.99,.62,.12),smoothstep(.79,1.,u));
+      c=mix(c,vec3(1.,.37,.34),1.-smoothstep(.03,.055,u));
+      shine=.6+.38*edge;
+    }
     if (p == 44) c = mix(c, uAccentC, smoothstep(0.68, 0.93, cos(48.0 * u)) * 0.58);
     if (p == 45) c = mix(mix(uBellyC, uAccentC, smoothstep(0.22, 0.32, band)), uTopC, smoothstep(0.36, 0.46, band));
     if (p == 46) c = mix(c, uAccentC, spot(lp.xy * 16.0, 0.27) * 0.7);
@@ -861,8 +898,13 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float edge = smoothstep(-0.12, 0.12, up);
     c = mix(uBellyC, uTopC, edge);
     if (p == 7) {
+      if(uEngine>.5) c=mix(uBellyC,vec3(.009,.024,.053),edge);
       float patchT = (1.0 - smoothstep(0.18, 0.38, length(vec2((u - 0.26) * 2.2, abs(lp.z) - 0.36)))) * edge;
-      c = mix(c, uAccentC * 1.8, patchT * 0.9);
+      if (uEngine>.5) {
+        float mark=abs(abs(lp.z)-.23-.55*abs(u-.27));
+        patchT*=1.-smoothstep(.025,.117,mark);
+        c=mix(c,vec3(.49,.65,.67),patchT*.83);
+      } else c = mix(c, uAccentC * 1.8, patchT * 0.9);
       float sp = spot(lp.xz * 9.0, 0.3) * (1.0 - edge) * step(u, 0.58);
       c = mix(c, uTopC * 1.4, sp * 0.8);
       // Five short paired gill slits on the ventral disc, curving toward the wing roots.
@@ -1188,9 +1230,21 @@ void main() {
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
   if (uEngine>.5) {
     vec3 key=underwaterLight(vWp,n,.93);
+    if(uPattern==72) {
+      albedo=mix(vec3(.42,.037,.093),vec3(1.,.47,.21),smoothstep(.02,.47,vLp.y));
+      key+=.58*visibility(vWp,n)*max(0.,-dot(n,uSunDir));
+    }
+    if(uPattern==43 || uPattern==49) key*=vec3(2.35,1.62,1.18);
     float direct=visibility(vWp,n);
     float through=finPart ? max(0.,-dot(n,uSunDir))*.47 : 0.;
+    if(uDebug==6.) { outColor=vec4(key*.5,1.); return; }
+    vec3 film=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+fres*1.6+dot(n,v)*.7+vUv.x*.8));
     col=albedo*(key+through*direct)+spec*.34*direct*mix(albedo,uTopC,.4);
+    col+=film*uFish*direct*max(dot(n,uSunDir),0.)*(.026*fres+.22*spec);
+    col=mix(col,col*tint*1.75,abs(uMusic.x)*.58);
+    if(uDebug==3.) { outColor=vec4(.5+.5*n,1.); return; }
+    if(uDebug==4.) { outColor=vec4(vec3(ao),1.); return; }
+    if(uDebug==2.) { outColor=vec4(net(vWp,1.45)*.35,1.); return; }
   }
   vec3 lit = fogged(col, uCam + (vWp - uCam) * (uEngine>.5 ? .70 : .51));
   float strike=clamp(played*uMusic.y,0.,1.);
@@ -1640,7 +1694,7 @@ export class Creatures {
       const sign=lane%2?1:-1;
       const reset=phase<dt || this.elapsed<=dt;
       if(phase<dt) this.arrivals++;
-      L.pos=add(this.origin,[sign*(phase/period-.5)*66, 11-(lane*7%17)+3*sin(t*.15+lane), -5-lane*1.6]);
+      L.pos=add(this.origin,[sign*(phase/period-.5)*66, 11-(lane*7%17)+3*sin(t*.15+lane), (f.engine?-14:-5)-lane*1.6]);
       if(this.surfaceStage) L.pos[1]=-5-lane*2.7+1.8*sin(t*.19+lane);
       const target=this.trail;
       const pulled=target && i===target.i && this.elapsed<target.until;
@@ -1711,6 +1765,17 @@ export class Creatures {
       if(id==='spermWhale') roll=.43+.17*sin(t*.38);
       if(id==='siphonophore') tilt=1.05;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
+      if(f.engine && id==='manta') {
+        roll=.13+.07*sin(.51*t)+.08*turn;
+        dir[2]=.86+.24*sin(t*.22);
+        p[0]=p[0]*.47-1.6;
+        p[1]+=1.4;
+      }
+      if(f.engine && id==='parrotfish') {
+        p[1]+=1.4;
+        p[2]+=5;
+        p[0]=p[0]*.7+1.6;
+      }
       if(id==='eagleRay'&&j){p[0]=base[0]-5*dir[0];p[2]=base[2]+(j===1?-5:5);p[1]=base[1]+(j===1?-3:3);}
       if(id==='dolphin'||id==='flyingFish'){
         const jump=clamp((a-.09*j)/(id==='dolphin'?1.85:.96));
@@ -1741,6 +1806,15 @@ export class Creatures {
         p[0]=x+(fish?1.6*hit+1.3*sin(t+j):0);
         p[1]=bed+(fish?3.1+hit+sin(t+j)*.65:rock?1.25:.12);
         p[2]=z;
+        if(f.engine && !rock) {
+          p[0]-=1.6;
+          p[2]+=4.;
+          if(fish) {
+            p[0]+=(j%2?1:-1)*1.45;
+            dir[0]=.92;dir[2]=.24*sin(t+j);
+            p[1]+=(j%2)*1.3;
+          }
+        }
         if(!fish)roll=0;
       }
       sw.dir=norm([dir[0],tilt+dir[1],dir[2]]);
@@ -1811,7 +1885,8 @@ export class Creatures {
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
       const length=background?r.range(.91,1.55):id==='humpback'?16:id==='blueWhale'?20:id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
-      const leader=new Swimmer(centre,[1,0,0],length/sp.length);
+      const scaleFactor=this.enhanced ? (id==='manta'?1.14:id==='clownfish'?1.24:id==='parrotfish'?1.12:1) : 1;
+      const leader=new Swimmer(centre,[1,0,0],length*scaleFactor/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
       for(let j=0;j<n;j++) form.positions[j]=[...centre];
@@ -1978,6 +2053,7 @@ export class Creatures {
 
   /** Every group in the water, pods first, then schools, with the part each one plays now. */
   get groups(): Group[] { return this.cast.slice(0,this.controlCount); }
+  enhanced=false;
   private controlCount = 0;
 
   setMix(layers: LayerTrims, trims: LayerTrims, parts: Parts): void {

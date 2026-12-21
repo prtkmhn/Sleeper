@@ -9,6 +9,7 @@ import type { V3 } from './math';
 const PREFILTER = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uThreshold;
+uniform float uEngine;
 in vec2 vUv; out vec4 o;
 void main() {
   vec3 c = vec3(0.0);
@@ -17,6 +18,15 @@ void main() {
   c += texture(uSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
   c += texture(uSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   c *= 0.25;
+  if(uEngine>.5) {
+    vec4 sum=vec4(0.);
+    for(int i=0;i<4;i++){
+      vec2 offset=vec2(i&1,i>>1)*2.-1.;
+      vec3 tap=texture(uSrc,vUv+offset*uTexel).rgb;
+      sum+=vec4(tap,1.)/(1.+dot(tap,vec3(.2126,.7152,.0722)));
+    }
+    c=sum.rgb/sum.a;
+  }
   float b = max(c.r, max(c.g, c.b));
   // A knee wider than the threshold turns even black water luminous.
   float knee = min(.5, uThreshold*.65);
@@ -57,6 +67,7 @@ uniform sampler2D uScene; uniform sampler2D uBloom;
 uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
 uniform sampler2D uDepth;
 uniform vec3 uMist;
+uniform float uEngine;
 uniform float uSmooth;
 uniform float uDensity;
 uniform float uShaftMode;
@@ -153,6 +164,10 @@ void main() {
   }
   float luma = dot(col,vec3(.2126,.7152,.0722));
   col = max(vec3(0.),mix(vec3(luma),col,1.+uScatter.z*.62));
+  if(uEngine>.5) {
+    col=max(vec3(0.),mix(vec3(luma),col,1.23-.31*smoothstep(.72,.98,luma)));
+    col=pow(col,vec3(1.12,1.065,1.04));
+  }
   float vig = 1. - smoothstep(.26,.79,length(c * vec2(1.,.85)));
   col *= mix(0.55, 1.0, vig);
   col = pow(col, vec3(1.0 / 2.2));
@@ -164,6 +179,7 @@ void main() {
 }`;
 
 export interface PostSettings {
+  engine?: number;
   shafts?: number;
   ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
@@ -229,7 +245,9 @@ export class Post {
     const sc = this.scene!;
     let bloomTex = this.mips[0]?.tex;
     if (this.mips.length && s.bloom > 0) {
-      this.pre.use(); gl.uniform1f(this.pre.u.uThreshold, s.threshold ?? (this.hdr ? 0.9 : 0.6));
+      this.pre.use();
+      gl.uniform1f(this.pre.u.uEngine,s.engine ?? 0);
+      gl.uniform1f(this.pre.u.uThreshold, s.threshold ?? (this.hdr ? 0.9 : 0.6));
       this.pass(this.pre, sc.tex, this.mips[0], this.mips[0].w, this.mips[0].h, sc.w, sc.h);
       for (let i = 1; i < this.mips.length; i++) this.pass(this.down, this.mips[i - 1].tex, this.mips[i], this.mips[i].w, this.mips[i].h, this.mips[i - 1].w, this.mips[i - 1].h);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -250,6 +268,7 @@ export class Post {
     gl.uniform1i(p.u.uDepth, 2);
     gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
     gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
+    gl.uniform1f(p.u.uEngine,s.engine ?? 0);
     gl.uniform1f(p.u.uSmooth,this.msaa ? 0 : 1);
     gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);

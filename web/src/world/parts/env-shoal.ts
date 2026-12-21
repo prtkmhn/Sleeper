@@ -22,6 +22,7 @@ void main() {
   float phase = x*.19 + dir*t*.63 + school*2.;
   float y = uBand - 3.5 + school*4.1 + sin(phase)*(1.56+.36*uBreath) + (seed.y-.5)*4.7;
   float z = -6.-school*5. + 6.*sin(.6*phase+school) + seed.z*6.;
+  if(uEngine>.5) z-=12.;
   vec3 local = body*(1.1+seed.y*.86);
   float swim = t*8.+seed.z*23. + body.x*4.;
   local.z += (.14+.066*uBeat)*sin(swim)*pow(.54-body.x,2.);
