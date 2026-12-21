@@ -332,27 +332,43 @@ export const SPECIES: Record<string, Species> = {
 /** Little fish that fill the water in schools. */
 export const SCHOOLS: Record<string, Species> = {
   silverside: {
-    id: 'silverside', length: 0.24,
-    body: [[0, 0.01, 0.012, 0], [0.1, 0.035, 0.06, 0], [0.35, 0.045, 0.085, 0], [0.65, 0.03, 0.055, 0], [0.86, 0.012, 0.02, 0], [1, 0.004, 0.006, 0]],
-    fins: [{ kind: 'caudal', at: 0.86, shape: FISH_TAIL.map(([a, b]) => [a * 0.9, b * 0.9] as [number, number]) }],
+    id: 'silverside', length: 0.37,
+    body: [[0, 0.014, 0.019, 0], [0.1, 0.049, 0.093, 0], [0.35, 0.063, 0.132, 0], [0.65, 0.042, 0.085, 0], [0.86, 0.017, 0.031, 0], [1, 0.006, 0.009, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.33, shape: [[0, 0], [0.12, 0.083], [0.15, 0.048], [0.32, -0.068]] },
+      { kind: 'anal', at: 0.56, shape: [[0, 0], [0.14, 0.046], [0.17, -0.052]] },
+      { kind: 'caudal', at: 0.86, shape: FISH_TAIL.map(([a, b]) => [a * 0.9, b * 0.9] as [number, number]) },
+    ],
     swim: 'lateral', freq: 3.5, amp: 0.08, wave: 4, speed: 1.6, pattern: 20, top: '#3d6e8c', belly: '#e9f3f7', accent: '#ffffff', group: [0, 0],
   },
   tang: {
-    id: 'tang', length: 0.26,
-    body: [[0, 0.01, 0.02, 0], [0.08, 0.025, 0.1, 0], [0.3, 0.035, 0.17, 0], [0.6, 0.03, 0.15, 0], [0.82, 0.015, 0.06, 0], [1, 0.005, 0.01, 0]],
-    fins: [{ kind: 'caudal', at: 0.84, shape: FISH_TAIL }],
+    id: 'tang', length: 0.38,
+    body: [[0, 0.014, 0.022, 0], [0.08, 0.035, 0.112, 0], [0.3, 0.049, 0.19, 0], [0.6, 0.042, 0.168, 0], [0.82, 0.021, 0.067, 0], [1, 0.007, 0.011, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.33, shape: [[0, 0], [0.12, 0.083], [0.15, 0.048], [0.32, -0.068]] },
+      { kind: 'anal', at: 0.56, shape: [[0, 0], [0.14, 0.046], [0.17, -0.052]] },
+      { kind: 'caudal', at: 0.84, shape: FISH_TAIL },
+    ],
     swim: 'lateral', freq: 3, amp: 0.07, wave: 3.4, speed: 1.0, pattern: 21, top: '#ffd23e', belly: '#2a6dff', accent: '#ff7a3d', group: [0, 0],
   },
   sardine: {
-    id: 'sardine', length: 0.22,
-    body: [[0, 0.008, 0.01, 0], [0.1, 0.03, 0.05, 0], [0.4, 0.04, 0.07, 0], [0.7, 0.025, 0.045, 0], [0.88, 0.01, 0.016, 0], [1, 0.004, 0.005, 0]],
-    fins: [{ kind: 'caudal', at: 0.87, shape: FISH_TAIL }],
+    id: 'sardine', length: 0.35,
+    body: [[0, 0.011, 0.016, 0], [0.1, 0.042, 0.078, 0], [0.4, 0.056, 0.109, 0], [0.7, 0.035, 0.07, 0], [0.88, 0.014, 0.025, 0], [1, 0.006, 0.008, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.33, shape: [[0, 0], [0.12, 0.083], [0.15, 0.048], [0.32, -0.068]] },
+      { kind: 'anal', at: 0.56, shape: [[0, 0], [0.14, 0.046], [0.17, -0.052]] },
+      { kind: 'caudal', at: 0.87, shape: FISH_TAIL },
+    ],
     swim: 'lateral', freq: 4, amp: 0.08, wave: 4, speed: 1.8, pattern: 22, top: '#2f5a6e', belly: '#dfeaf0', accent: '#ffffff', group: [0, 0],
   },
   lantern: {
-    id: 'lantern', length: 0.16,
-    body: [[0, 0.015, 0.02, 0], [0.1, 0.04, 0.06, 0], [0.4, 0.045, 0.07, 0], [0.7, 0.03, 0.045, 0], [0.88, 0.012, 0.016, 0], [1, 0.004, 0.005, 0]],
-    fins: [{ kind: 'caudal', at: 0.87, shape: FISH_TAIL }],
+    id: 'lantern', length: 0.34,
+    body: [[0, 0.021, 0.031, 0], [0.1, 0.056, 0.093, 0], [0.4, 0.063, 0.109, 0], [0.7, 0.042, 0.07, 0], [0.88, 0.017, 0.025, 0], [1, 0.006, 0.008, 0]],
+    fins: [
+      { kind: 'dorsal', at: 0.33, shape: [[0, 0], [0.12, 0.083], [0.15, 0.048], [0.32, -0.068]] },
+      { kind: 'anal', at: 0.56, shape: [[0, 0], [0.14, 0.046], [0.17, -0.052]] },
+      { kind: 'caudal', at: 0.87, shape: FISH_TAIL },
+    ],
     swim: 'lateral', freq: 2.5, amp: 0.07, wave: 3.5, speed: 0.8, pattern: 23, top: '#0c1016', belly: '#1d2630', accent: '#7fe8ff', group: [0, 0], glow: 1,
   },
   trilobite: {

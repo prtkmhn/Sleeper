@@ -62,6 +62,23 @@ vec3 water(vec3 d) {
   c *= 0.69 + 0.31 * source;
   c += uTop * pow(source, 14.0) * (0.065 + 0.4 * uLight);
   c += vec3(0.046, 0.008, 0.002) * uVent * smoothstep(0.0, 0.85, -up);
+  // Broad, projected bands also tint the distant haze between ridges.
+  if (uRays > 0.2) {
+    float x = (d.x * uSunDir.y - up * uSunDir.x) / (1.3 - up * 0.8);
+    float drift = sin(9.0 * x + uTime * 0.09);
+    float gap = 0.5 + 0.5 * sin(34.0 * x + 2.4 * drift + sin(x * 71.0 - uTime * 0.15));
+    float beam = gap * gap * smoothstep(-0.38, 0.55, up);
+    c += uTop * beam * uRays * uLight * (0.026 + 0.09 * source * source);
+    if (up > 0.16 && uSurf < 30.0) {
+      vec2 q = d.xz / up * vec2(9.0, 24.0) + uCam.xz * 0.15;
+      float crest = sin(q.y + 1.8 * sin(q.x + uTime * 0.25) + uTime * 0.37)
+                  + sin(q.x * 2.2 + q.y * 0.79 - uTime * 0.27);
+      float glint = 1.0 - smoothstep(0.0, 0.22, abs(crest - 0.34));
+      c += uTop * glint * smoothstep(0.16, 0.65, up) * uLight * (0.09 + 0.16 * source)
+         * (1.0 - smoothstep(8.0, 30.0, uSurf));
+    }
+  }
+  c *= 0.77 + 0.23 * smoothstep(-0.52, 0.16, up);
   return c;
 }
 
@@ -69,7 +86,7 @@ vec3 fogged(vec3 col, vec3 wp) {
   vec3 v = wp - uCam;
   float dist = length(v);
   // Hide the far edge of the terrain and soften the ridges behind the pods.
-  float k = exp(-max(0.0, dist - 26.0) * uFog) * (1.0 - smoothstep(85.0, 176.0, dist));
+  float k = exp(-max(0.0, dist - 22.0) * uFog) * (1.0 - smoothstep(93.0, 183.0, dist));
   col *= mix(vec3(0.56, 0.86, 1.0), vec3(1.0), k * 0.6 + 0.4 * uLight);
   return mix(water(v / max(dist, 1e-4)), col, k);
 }

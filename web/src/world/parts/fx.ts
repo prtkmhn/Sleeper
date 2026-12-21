@@ -58,6 +58,7 @@ void main() {
   float dist = max(clip.w, 0.1);
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
+  if (uKind > 2.5) size *= 1.45;
   gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 8.0);
   float near = smoothstep(4.0, 9.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
   vAlpha = near * far * 0.5;
@@ -82,7 +83,7 @@ void main() {
     float spec = smoothstep(0.35, 0.0, length(q - vec2(-0.35, 0.35)));
     c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
     a = ring * 0.4 + spec * 0.5;
-  } else { c = vec3(1.0, 0.45, 0.12) * (1.6 + uBeat) * vTw; a = pow(1.0 - r, 1.6); }
+  } else { c = mix(vec3(1.0, 0.18, 0.025), vec3(1.0, 0.78, 0.26), 1.0 - smoothstep(0.0, 0.42, r)) * (1.9 + uBeat) * vTw; a = pow(1.0 - r, 1.4); }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;
 
@@ -104,7 +105,12 @@ void main() {
   float t = uTime * sp + ph;
   float pulse = pow(0.5 + 0.5 * sin(t * 1.6), 3.0);
   vec3 c = iSeed.xyz * uBox + vec3(sin(t * 0.13) * 3.0, t * 0.35 - pulse * 0.2, cos(t * 0.11) * 3.0);
-  c = wrapAround(c, uBox);
+  // Keep one moon jelly in the open channel between the two currents.
+  if (iSeed.x < 0.0) {
+    c = vec3(7.0 + 2.0 * sin(t * 0.17), -uSurf + 3.0 + 2.8 * sin(t * 0.11) - pulse * 0.2, 29.0 + 3.0 * cos(t * 0.13));
+  } else {
+    c = wrapAround(c, uBox);
+  }
   // a touch nearby makes them pulse away
   float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
   c += normalize(c - uTouchP + 1e-4) * near * 3.0;
@@ -125,7 +131,9 @@ void main() {
     float L = size * (3.0 + 2.0 * fract(k * 0.37));
     vec3 wave = vec3(sin(t * 1.2 - along * 5.0 + k), 0.0, cos(t * 1.1 - along * 4.0 + k * 2.0)) * along * size * 0.5;
     p = root + vec3(0.0, -along * L, 0.0) + wave;
-    p.x += aPos.x * 0.012 * size * (1.0 - along);
+    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), uCam - root));
+    float width = mix(0.026, 0.078, mod(k, 2.0)) * (0.8 + 0.2 * sin(along * 26.0 + t));
+    p += right * aPos.x * width * size * (1.0 - along);
     vN = vec3(0.0, 0.0, 1.0);
     vUv = vec2(aPos.x, along);
     vPart = 1.0;
@@ -150,13 +158,13 @@ void main() {
   if (vPart < 0.5) {
     vec3 n = normalize(vN);
     float rim = pow(1.0 - abs(dot(n, v)), 2.2);
-    float canals = smoothstep(0.85, 1.0, abs(sin(vUv.x * 4.0))) * (1.0 - vUv.y);
-    float gonads = smoothstep(0.35, 0.1, abs(vUv.y - 0.55)) * (0.5 + 0.5 * sin(vUv.x * 2.0)) * 0.6;
-    float edge = smoothstep(0.12, 0.0, vUv.y);
-    vec3 c = tint * (rim * 1.2 + canals * 0.35 + gonads * 0.7 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
+    float canals = smoothstep(0.85, 1.0, abs(sin(atan(n.z, n.x) * 4.0 + vUv.y * 0.65))) * (1.0 - vUv.y);
+    float gonads = (1.0 - smoothstep(0.06, 0.22, abs(vUv.y - 0.55))) * (0.5 + 0.5 * cos(atan(n.z, n.x) * 4.0)) * 0.6;
+    float edge = 1.0 - smoothstep(0.0, 0.1, vUv.y);
+    vec3 c = tint * (rim * 1.2 + canals * 0.68 + gonads * 1.3 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
     outColor = vec4(c * k * near, 0.0);
   } else {
-    float a = (1.0 - abs(vUv.x)) * (1.0 - vUv.y) * 0.5;
+    float a = (1.0 - abs(vUv.x)) * (1.0 - vUv.y) * 1.2;
     outColor = vec4(tint * a * (0.35 + 0.6 * uGlow) * k * near, 0.0);
   }
 }`;
@@ -278,11 +286,12 @@ export class Fx {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
-    this.jellyN = Math.ceil(Math.sqrt(look.jellies) * (3 + 4 * detail));
+    this.jellyN = Math.ceil(Math.sqrt(look.jellies) * (5 + 8 * detail));
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
-        const seedV = [r.next(), r.next(), r.next(), r.range(0.42, 0.94)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
+        const seedV = [r.next(), r.next(), r.next(), r.range(0.72, 1.32)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
+        if (i === 0 && look.jellies >= 2) seedV[0] = -1;
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
       }

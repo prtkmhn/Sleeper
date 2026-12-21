@@ -115,7 +115,10 @@ function tube(g: Geo, pts: V3[], r0: number, r1: number, c: V3, m: number, sides
     for (let j = 0; j < sides; j++) {
       const t = (j / sides) * Math.PI * 2;
       const n = add(scale(a, Math.cos(t)), scale(b, Math.sin(t)));
-      g.v(add(pts[i], scale(n, r)), n, c, m);
+      const end = i === pts.length - 1;
+      const tint = end && m === MAT.vent ? hex('#ff6721')
+        : end && m === MAT.coral ? mix3(c, [1, 0.85, 0.55], 0.48) : c;
+      g.v(add(pts[i], scale(n, r)), n, tint, m);
     }
   }
   for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) {
@@ -137,13 +140,13 @@ function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir
     cur = add(cur, scale(d, len / 4));
     pts.push(cur);
   }
-  const rad = size * 0.07 * Math.pow(0.72, depth);
+  const rad = size * 0.083 * Math.pow(0.79, depth);
   tube(g, pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, depth > 1 ? 4 : 5);
   if (depth < 2) {
     const kids = 2 + (r.next() < 0.5 ? 1 : 0);
     for (let k = 0; k < kids; k++) {
       const at = pts[2 + (k % 2)];
-      const nd = norm(add(d, [r.range(-0.9, 0.9), r.range(0, 0.5), r.range(-0.9, 0.9)]));
+      const nd = norm(add(d, [r.range(-1.25, 1.25), r.range(-0.22, 0.35), r.range(-1.25, 1.25)]));
       branchCoral(g, r, at, size * 0.68, c, depth + 1, nd);
     }
   }
@@ -331,6 +334,9 @@ void main() {
     float rip = sin(dot(vWp.xz, vec2(1.4, 2.6)) + drift * 11.0);
     n = normalize(n + vec3(0.05, 0.0, 0.12) * rip);
     alb *= (0.81 + 0.19 * detail) * (0.88 + 0.12 * rip) * (0.32 + drift * 0.56);
+    float crest = smoothstep(0.55, 1.0, rip);
+    alb *= 0.96 + 0.12 * crest + 0.35 * smoothstep(0.59, 0.88, detail);
+    alb += vec3(0.095, 0.075, 0.04) * uLight * drift * (0.75 + 0.45 * crest);
     // Magma shows through narrow seams, leaving dark rock between the vents.
     float seam = abs(drift - 0.53);
     emit = vec3(0.65, 0.095, 0.012) * uVent * (0.15 + 0.85 * detail)
@@ -344,18 +350,28 @@ void main() {
     alb *= 0.85 + 0.3 * smoothstep(0.22, 0.3, pr) * (1.0 - smoothstep(0.3, 0.42, pr)) - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
+    emit += alb * vec3(0.48, 0.21, 0.18) * uLight;
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
     emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
+    float band = 0.5 + 0.5 * sin(vWp.y * 2.8 - uTime * 0.64 + vWp.x * 0.72);
+    vec3 fluor = mix(vec3(0.26, 0.09, 0.88), vec3(0.015, 0.84, 0.92), band);
+    emit += fluor * uStars * (0.08 + 0.46 * f + 0.14 * band * band);
+    // Pale glacial facets take their colour from the ice rather than the deep water.
+    emit += alb * smoothstep(0.38, 0.75, alb.r) * (0.2 + 0.38 * max(n.y, 0.0) + 0.26 * f);
     alb *= 0.4;
   } else if (vMat == 4) {
+    float lip = smoothstep(0.38, 0.96, alb.r);
     float crack = smoothstep(0.55, 0.75, fbm(vWp * 0.9 + vec3(0.0, -uTime * 0.05, 0.0)));
     emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.8 + 0.4 * uBeat);
+    float fissure = 1.0 - smoothstep(0.0, 0.085, abs(detail - 0.53));
+    emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
+    emit += vec3(1.8, 0.42, 0.045) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
     vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
     float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
     if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
-    emit = alb * uAccent * uGlow * 0.4 * (1.0 - uLight);
+    emit = alb * (uAccent * uGlow * 0.4 * (1.0 - uLight) + vec3(0.46, 0.16, 0.24) * uLight);
   } else if (vMat == 6) {
     // sponge: a skin full of pores
     alb *= 0.55 + 0.45 * smoothstep(0.28, 0.42, vnoise(vWp * 24.0));
@@ -372,7 +388,12 @@ void main() {
     vec3 inner = mix(vec3(0.35, 0.78, 1.0), uAccent, 0.3);
     emit = inner * (0.1 + 0.55 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
     float glint = pow(max(dot(n, normalize(v + uSunDir)), 0.0), 32.0);
-    emit += inner * glint * 0.22;
+    float layer = vWp.y * 1.55 + 0.34 * vWp.x + 2.6 * detail;
+    float frost = smoothstep(0.84, 1.0, sin(layer));
+    float split = abs(sin(vWp.x * 0.64 + vWp.z * 0.52 + 0.24 * layer + detail));
+    float vein = 1.0 - smoothstep(0.0, 0.055, split);
+    alb *= mix(vec3(0.28, 0.58, 0.94), vec3(1.0), smoothstep(-0.2, 0.8, n.y));
+    emit += inner * (glint * 0.55 + frost * 0.066 + vein * 0.2);
   }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
@@ -380,9 +401,10 @@ void main() {
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.045 + 0.065 * dark);
-  if (vMat == 1) col *= 0.54 + 0.4 * uLight;
+  if (vMat == 1) col *= 0.54 + 0.4 * uLight + 0.42 * uVent;
+  col += vec3(0.17, 0.025, 0.006) * uVent * (0.25 + detail) * (0.6 + 0.4 * n.y);
   if (vMat == 0 || vMat == 1) {
-    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6);
+    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
   }
   outColor = vec4(fogged(col, vWp), 1.0);
 }`;
@@ -511,6 +533,8 @@ void main() {
       alb = mix(alb, alb * 1.3 + vec3(0.05, 0.04, 0.0), smoothstep(0.65, 0.97, abs(vAcross)));
       alb = mix(alb, ka * 0.9, vein * 0.3);
       alb = mix(alb, mix(kb, vec3(0.95, 0.8, 0.4), 0.5) * 0.85, bulb);
+      float glint = 1.0 - smoothstep(0.08, 0.54, abs(vAcross + 0.26));
+      alb *= 1.0 + bulb * (glint * 0.55 - 0.28 * abs(vAcross));
       float back = pow(max(dot(-v, uSunDir), 0.0), 2.0) * (0.35 + uLight);
       // light through the thin middle of the blade, a warm glow behind it
       float thin = 1.0 - 0.5 * smoothstep(0.2, 0.9, abs(vAcross));
@@ -752,11 +776,11 @@ export class Scenery {
         const a = r.range(0, Math.PI * 2), d = r.range(8, 90);
         addPlant(root(Math.cos(a) * d, Math.sin(a) * d), [0, 1, 0], r.range(3, 8), r.range(0.25, 0.4), r.next(), 0);
       }
-      for (let i = 0; grassy && i < 70 * look.coral * detail; i++) {
+      for (let i = 0; grassy && i < (st === 'coral' ? 105 : 70) * look.coral * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 60);
         const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
         const c = r.pick(coralCols), k = r.next();
-        if (k < 0.4) branchCoral(g, r, p, r.range(1, 2.2), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
+        if (k < 0.4) branchCoral(g, r, p, r.range(1.2, 2.9), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
       }
     }
     // Bake contact shadows into the sand once, without a shadow pass or
