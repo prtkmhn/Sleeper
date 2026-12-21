@@ -4,7 +4,7 @@ import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
-import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
+import { type FinSpec, type ShellSpec, type Species, SHOALS, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
 import { type Mind, newMind, think } from './mind';
@@ -172,6 +172,15 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       }
       break;
     }
+    case 'lure': {
+      const stalk: V3[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16;
+        stalk.push([(.23 + .44 * t) * L, (.26 + .29 * Math.sin(t * 2.84)) * L, 0]);
+      }
+      addTube(g, stalk, t => L * (.009 + .049 * Math.exp(-((t - .94) ** 2) * 460)), 0, PART.tusk, 8);
+      break;
+    }
     case 'tentacles': {
       // arms trailing forward from the head, spread in a loose cone
       const n = f.count ?? 8, length = f.shape[1][0] * L, r0 = f.shape[1][1] * L;
@@ -295,7 +304,7 @@ uniform float uGhost;
 
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float style = uSwim.x;
-  float A = uSwim.z * uLen;
+  float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
   float env = 0.1 + 0.9 * u * u;
 #ifndef SCHOOL
@@ -329,7 +338,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.yz *= pulse;
     p.z += sin(ph * 0.3 - u * 2.0) * uLen * 0.01;
   }
-  if (part > 1.5 && part < 2.5 && style < 1.5) p.y += sin(ph * 0.5 + 1.0) * abs(p.z) * 0.12;
+  if (part > 1.5 && part < 2.5 && style < 1.5) p.y += sin(ph * 0.5 + 1.0) * abs(p.z) * 0.24;
   p.z += bend * p.x * p.x / uLen;
   return p;
 }
@@ -402,7 +411,21 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   float shade = smoothstep(-0.3, 0.35, up + lp.y * 3.0);
   vec3 c = mix(uBellyC, uTopC, shade);
   int p = uPattern;
-  if (p == 1) {
+  if (p == 40 || p == 41) {
+    float flecks = smoothstep(0.55, 0.74, vnoise(lp * 28.0));
+    c = mix(c, uAccentC, flecks * 0.6);
+    if (p == 40 && u < 0.035) c *= 0.16;
+    if (p == 41 && part == 4.0) c = mix(c, uBellyC, smoothstep(0.6, 0.9, cos(lp.x * 90.0)));
+  } else if (p == 42) {
+    if (part == 4.0) emit = 4.0 * smoothstep(0.56, 0.63, lp.x);
+    else c += uAccentC * spot(lp.xy * 14.0, 0.12) * 0.35;
+  } else if (p >= 43 && p <= 46) {
+    float band = abs(sin(u * 10.0 + lp.y * 1.8));
+    if (p == 43) c = mix(c, uAccentC, 0.7 * smoothstep(0.5, 0.95, sin(lp.y * 60.0 + u * 9.0)));
+    if (p == 44) c = mix(c, uAccentC, smoothstep(0.68, 0.93, cos(48.0 * u)) * 0.58);
+    if (p == 45) c = mix(mix(uBellyC, uAccentC, smoothstep(0.22, 0.32, band)), uTopC, smoothstep(0.36, 0.46, band));
+    if (p == 46) c = mix(c, uAccentC, spot(lp.xy * 16.0, 0.27) * 0.7);
+  } else if (p == 1) {
     c = uTopC;
     float belly = smoothstep(0.15, -0.25, up) * (1.0 - smoothstep(0.52, 0.66, u));
     float flank = (1.0 - smoothstep(0.0, 0.025, abs(lp.y + 0.03 - (u - 0.6) * 0.3))) * step(0.56, u) * step(u, 0.76) * step(0.025, abs(lp.z));
@@ -477,7 +500,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float stripe = 1.0 - smoothstep(0.0, 0.015, abs(lp.y - 0.008));
     c = mix(c, uAccentC, stripe * 0.6);
     if (p == 22) c = mix(c, uTopC * 0.4, spot(vec2(lp.x * 40.0, lp.y * 10.0), 0.25) * step(0.0, lp.y) * 0.5);
-    shine *= 2.2;
+    shine *= 0.78;
   } else if (p == 21) {
     vec3 body = vVar < 0.5 ? vec3(1.0, 0.41, 0.018) : vec3(0.015, 0.12, 0.92);
     vec3 tail = vVar < 0.5 ? vec3(1.0, 0.85, 0.3) : vec3(1.0, 0.75, 0.1);
@@ -660,7 +683,7 @@ void main() {
   vec3 h = normalize(uSunDir + v);
   float spec = pow(max(dot(n, h), 0.0), 40.0) * shine * uLight;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  col += uTop * spec * 1.2 + water(-v) * fres * 0.12;
+  col += uTop * spec * 1.48 + water(-v) * fres * 0.12;
   if (uFish > 0.5) {
     col = col * 0.78 + albedo * vec3(0.52, 0.32, 0.26) * (0.4 + 0.6 * uLight);
     // a thin-film sheen: blue, green and violet slide over the flank as the fish turns
@@ -677,7 +700,7 @@ void main() {
   // At phone scale the rim may be subpixel. Carry part of each note into
   // the body, with a pearl highlight so warm fish separate from vent water.
   vec3 pearl = mix(uAccent, vec3(0.82, 0.94, 1.0), 0.34);
-  col += albedo * vec3(0.12, 0.16, 0.19) * (0.35 + dark);
+  col += albedo * vec3(0.29, 0.18, 0.12) * (0.35 + dark);
   // Keep a dark dorsal silhouette against the bright surface, even during
   // a note. A narrow band picks up the sky along the leading edge of a ray.
   float back = smoothstep(-0.38, 0.16, vLn.y + vLp.y * 3.0);
@@ -690,7 +713,7 @@ void main() {
     col = mix(col, ink, (0.93 + 0.05 * back) * (1.0 - 0.32 * spots));
     col += pearl * edge * 0.18;
   } else if (uPattern == 20 || uPattern == 22) {
-    col *= 1.0 - 0.94 * back;
+    col = col / (1.0 + 1.7 * col) * (1.0 - 0.51 * back);
   }
   float rim = pow(max(0.0, 1.0 - abs(dot(n, v))), 1.7);
   // When a flat wing banks its whole surface can be grazing. Leave
@@ -720,7 +743,7 @@ void main() {
   vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
   lit += pearl * uMusic.y * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
   // Finish the pupil and catchlight after the fog and note highlights.
-  float glint = 1.0 - smoothstep(0.1, 0.29, length(eyeP - vec2(-0.24, 0.24)));
+  float glint = 1.0 - smoothstep(0.12, 0.36, length(eyeP - vec2(-0.24, 0.24)));
   lit = mix(lit, albedo * 0.79 + vec3(1.15) * glint, eyeMask);
   lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
   outColor = vec4(lit, vMember.x);
@@ -821,13 +844,6 @@ export function groupRoute(origin: V3, slot: number, paired: boolean, speed: num
   return makeRoute(add(origin, [x, height, depth]), paired ? 4.1 : 10, 2.8,
     1.4, clamp(0.26 + speed * 0.11, 0.35, 0.66), left ? -1 : 1, phase, false);
 }
-
-const PLANKTON: Partial<Record<Part, [string, string]>> = {
-  sea: ['pearls', '#84f8ff'], rain: ['droplets', '#669fff'], wind: ['spores', '#baffac'],
-  waves: ['foam', '#a1fff2'], fire: ['embers', '#ff6d27'], vinyl: ['goldDust', '#ffc64d'],
-  birds: ['sunflecks', '#ffeb8c'], stream: ['bubbles', '#56ffdf'], thunder: ['sparks', '#ab83ff'],
-  crickets: ['fireflies', '#daff67'], tone: ['chimes', '#ee8bff'], noise: ['motes', '#eeeaff'],
-};
 
 function swarmRoute(origin: V3, i: number, speed: number): Route {
   const side = i % 2 ? 1 : -1;
@@ -990,15 +1006,13 @@ export class Creatures {
       this.formations.push(new Formation(n));
       this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), route });
     });
-    // Additional beds get their own swarms of bioluminescent plankton.
+    // Each additional layer gets a different native shoal.
     for (let j = animals.length; j < voices.length; j++) {
       const voice = voices[j];
       const main = j === animals.length && hasSchool;
-      const colour = PLANKTON[voice];
-      const ssp = main ? SCHOOLS[schoolKind] : colour
-        ? { ...SPECIES.cell, id: colour[0], top: colour[1], accent: colour[1] }
-        : SCHOOLS.lantern;
-      const n = main ? schoolCount : colour ? 24 : 40;
+      const pool = SHOALS[schoolKind] ?? SHOALS.lantern;
+      const ssp = main ? SCHOOLS[schoolKind] : SCHOOLS[pool[j - animals.length]];
+      const n = main ? Math.ceil(schoolCount * 3.15) : 104;
       const slot = 3 + j - animals.length;
       const route = slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
         : swarmRoute(origin, slot - 4, ssp.speed);

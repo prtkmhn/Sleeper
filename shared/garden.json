@@ -37,6 +37,10 @@
     "ammonite": "ammonites",
     "ichthyosaur": "ichthyosaurs",
     "plesiosaur": "plesiosaur",
+    "seal": "harbour seals",
+    "angler": "anglerfish",
+    "parrotfish": "parrotfish",
+    "octopus": "vent octopus",
     "freediver": "freediver"
   },
   "modes": {
@@ -44,9 +48,9 @@
       "band": "shallow",
       "place": 0,
       "animals": [
-        "dolphin",
-        "sailfish",
-        "orca"
+        "manta",
+        "parrotfish",
+        "whaleShark"
       ],
       "realm": "lagoon",
       "why": "Bright, clear reef light keeps your mind awake and on task"
@@ -55,9 +59,9 @@
       "band": "shallow",
       "place": 4,
       "animals": [
-        "orca",
-        "sailfish",
-        "dolphin"
+        "manta",
+        "parrotfish",
+        "whaleShark"
       ],
       "realm": "lagoon",
       "why": "Shallow water and a firm pulse for long, deep work"
@@ -66,9 +70,9 @@
       "band": "mid",
       "place": 2,
       "animals": [
-        "turtle",
+        "seal",
         "eagleRay",
-        "manta"
+        "humpback"
       ],
       "realm": "kelp",
       "why": "Steady green light and warm lo-fi piano for reading"
@@ -78,8 +82,8 @@
       "place": 1,
       "animals": [
         "dolphin",
-        "sailfish",
-        "eagleRay"
+        "turtle",
+        "sailfish"
       ],
       "realm": "coral",
       "why": "Up at the surface, waves and a quick beat to move with"
@@ -88,9 +92,9 @@
       "band": "shallow",
       "place": 1,
       "animals": [
-        "turtle",
-        "dolphin",
-        "humpback"
+        "manta",
+        "parrotfish",
+        "whaleShark"
       ],
       "realm": "lagoon",
       "why": "Open sky and bright piano to lift your mood"
@@ -99,9 +103,9 @@
       "band": "shallow",
       "place": 1,
       "animals": [
-        "humpback",
         "dolphin",
-        "eagleRay"
+        "turtle",
+        "sailfish"
       ],
       "realm": "coral",
       "why": "Sunlight and birds at the top of the reef to start the day"
@@ -110,9 +114,9 @@
       "band": "mid",
       "place": 3,
       "animals": [
-        "manta",
-        "mola",
-        "jelly"
+        "beluga",
+        "orca",
+        "narwhal"
       ],
       "realm": "drift",
       "why": "Still, cold cave air: a clean beat with nothing else"
@@ -121,9 +125,9 @@
       "band": "deep",
       "place": 4,
       "animals": [
-        "humpback",
-        "spermWhale",
-        "manta"
+        "angler",
+        "blueWhale",
+        "spermWhale"
       ],
       "realm": "abyss",
       "why": "Music circling your head through the dark, wide and weightless"
@@ -132,9 +136,9 @@
       "band": "mid",
       "place": 0,
       "animals": [
-        "manta",
-        "turtle",
-        "eagleRay"
+        "seal",
+        "eagleRay",
+        "humpback"
       ],
       "realm": "kelp",
       "why": "Swaying kelp and soft lydian chords feel safe"
@@ -143,9 +147,9 @@
       "band": "mid",
       "place": 2,
       "animals": [
-        "turtle",
-        "beluga",
-        "mola"
+        "seal",
+        "eagleRay",
+        "humpback"
       ],
       "realm": "kelp",
       "why": "Rain on the water far above, muffled and close"
@@ -154,9 +158,9 @@
       "band": "mid",
       "place": 4,
       "animals": [
-        "turtle",
-        "whaleShark",
-        "eagleRay"
+        "seal",
+        "eagleRay",
+        "humpback"
       ],
       "realm": "kelp",
       "why": "A busy early reef in warm shallows, with birds and streams from the shore"
@@ -165,9 +169,9 @@
       "band": "deep",
       "place": 2,
       "animals": [
-        "humpback",
-        "blueWhale",
-        "whaleShark"
+        "dolphin",
+        "turtle",
+        "sailfish"
       ],
       "realm": "coral",
       "why": "Open-water waves and the whales' long songs, slow as breathing"
@@ -176,9 +180,9 @@
       "band": "deep",
       "place": 3,
       "animals": [
-        "manta",
-        "jelly",
-        "spermWhale"
+        "mola",
+        "octopus",
+        "hammerhead"
       ],
       "realm": "ember",
       "why": "Weightless in the dark, the sound drifting round you"
@@ -187,9 +191,9 @@
       "band": "mid",
       "place": 4,
       "animals": [
-        "mola",
-        "turtle",
-        "jelly"
+        "beluga",
+        "orca",
+        "narwhal"
       ],
       "realm": "drift",
       "why": "Close, crackly little sounds in a soft, still garden"
@@ -198,9 +202,9 @@
       "band": "deep",
       "place": 2,
       "animals": [
-        "narwhal",
-        "jelly",
-        "beluga"
+        "beluga",
+        "orca",
+        "narwhal"
       ],
       "realm": "drift",
       "why": "A pure tone rings clean in the stillness of the ice"
@@ -209,9 +213,9 @@
       "band": "deep",
       "place": 3,
       "animals": [
-        "whaleShark",
-        "hammerhead",
-        "spermWhale"
+        "mola",
+        "octopus",
+        "hammerhead"
       ],
       "realm": "ember",
       "why": "The steady rumble of the vents hides the outside world"
@@ -221,8 +225,8 @@
       "place": 5,
       "animals": [
         "beluga",
-        "whaleShark",
-        "mola"
+        "orca",
+        "narwhal"
       ],
       "realm": "drift",
       "why": "A soft hiss of meltwater to cover the ringing"
@@ -231,9 +235,9 @@
       "band": "mid",
       "place": 0,
       "animals": [
-        "turtle",
         "manta",
-        "beluga"
+        "parrotfish",
+        "whaleShark"
       ],
       "realm": "lagoon",
       "why": "Floating on the swell: slow waves set slow breathing"
@@ -242,9 +246,9 @@
       "band": "deep",
       "place": 4,
       "animals": [
-        "beluga",
-        "narwhal",
-        "mola"
+        "mola",
+        "octopus",
+        "hammerhead"
       ],
       "realm": "ember",
       "why": "Warm light from the vents as the day lets go"
@@ -253,7 +257,8 @@
       "band": "deep",
       "place": 2,
       "animals": [
-        "narwhal",
+        "mola",
+        "octopus",
         "hammerhead"
       ],
       "realm": "ember",
@@ -263,9 +268,9 @@
       "band": "floor",
       "place": 0,
       "animals": [
-        "beluga",
-        "jelly",
-        "blueWhale"
+        "angler",
+        "blueWhale",
+        "spermWhale"
       ],
       "realm": "abyss",
       "why": "Glowing creatures like a night light, and a music box"
@@ -274,8 +279,8 @@
       "band": "floor",
       "place": 5,
       "animals": [
+        "angler",
         "blueWhale",
-        "jelly",
         "spermWhale"
       ],
       "realm": "abyss",
@@ -285,9 +290,9 @@
       "band": "floor",
       "place": 3,
       "animals": [
+        "angler",
         "blueWhale",
-        "jelly",
-        "narwhal"
+        "spermWhale"
       ],
       "realm": "abyss",
       "why": "As deep as it goes: very low and slow, for long sleep"
@@ -298,7 +303,7 @@
       "animals": [
         "dolphin",
         "turtle",
-        "eagleRay"
+        "sailfish"
       ],
       "realm": "coral",
       "why": "Plucked strings skip over a swinging harp and small waves."
@@ -403,7 +408,7 @@
       "sparks": 0,
       "siphon": 0.4,
       "jellies": 4,
-      "school": "sardine",
+      "school": "cod",
       "schoolSize": 0.6,
       "music": "ice"
     },
@@ -428,7 +433,7 @@
       "sparks": 1.2,
       "siphon": 0,
       "jellies": 2,
-      "school": "lantern",
+      "school": "shrimp",
       "schoolSize": 0.45,
       "music": "vents"
     },

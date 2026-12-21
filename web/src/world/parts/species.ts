@@ -4,7 +4,7 @@
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
 
 export type SwimStyle = 'vertical' | 'lateral' | 'wing' | 'paddle' | 'drift';
-export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles';
+export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure';
 
 export interface FinSpec {
   kind: FinKind;
@@ -379,5 +379,59 @@ export const SCHOOLS: Record<string, Species> = {
     swim: 'lateral', freq: 1.4, amp: 0.012, wave: 2, speed: 0.55, pattern: 24, top: '#6e5b43', belly: '#3a2f25', accent: '#d4b07c', group: [0, 0],
   },
 };
+
+SPECIES.seal = {
+  ...SPECIES.beluga, id: 'seal', length: 2, pattern: 40, top: '#665446', belly: '#ead4ab', accent: '#291f22',
+  body: [[0,.04,.04, .06],[.09,.091,.095,.07],[.21,.083,.08,.044],[.43,.14,.15,0],[.72,.109,.1,0],[1,.03,.02,-.02]],
+  fins: [.29,.91].map(at => ({ kind: 'flipper', at, droop: at < .5 ? .7 : .1, shape: [[0,0],[.13,.15],[.2,.16],[.17,.06],[.09,0]] })),
+};
+SPECIES.octopus = {
+  ...SPECIES.ammonite, shell: undefined, id: 'octopus', length: 1, pattern: 41,
+  top: '#e85024', belly: '#ffb572', accent: '#ffddaa',
+  body: [[0,.14,.15,0],[.17,.23,.23,0],[.33,.2,.18,.05],[.61,.32,.31,.12],[.81,.28,.26,.14],[1,.03,.03,.15]],
+  fins: [{kind:'tentacles', at:.04, count:8, shape:[[0,0],[.92,.065]]}],
+};
+SPECIES.angler = {
+  ...SCHOOLS.lantern, id:'angler', length:1, pattern:42, freq:1, group:[1,2], top:'#273052', belly:'#755173',
+  body:[[0,.09,.18,0],[.16,.25,.3,0],[.35,.26,.32,.02],[.64,.15,.16,0],[.85,.047,.05,0],[1,.01,.02,0]],
+  fins:[...SCHOOLS.lantern.fins,{kind:'lure',at:.25,shape:[]}],
+};
+SPECIES.parrotfish = {
+  ...SCHOOLS.tang, id:'parrotfish', length:.9, pattern:43, freq:1.6, group:[2,4],
+  top:'#05ad93', belly:'#ff9686', accent:'#6a39cf',
+};
+
+// Each habitat has enough local species for every layer, including custom mixes.
+export const SHOALS: Record<string, string[]> = {
+  tang: 'tang clownfish butterflyfish wrasse anthias damselfish chromis bannerfish goby goatfish sweetlips snapper surgeonfish fusilier'.split(' '),
+  silverside: 'silverside flyingFish needlefish bonito scad herring anchovy saury halfbeak mackerel mullet ballyhoo jack pompano'.split(' '),
+  sardine: 'sardine garibaldi kelpBass perch rockfish senorita opaleye sheephead halfmoon blacksmith greenling smelt cabezon gunnel'.split(' '),
+  cod: 'cod capelin char pollock haddock wolffish lumpfish sculpin cisco whitefish eelpout halibut snailfish sandLance'.split(' '),
+  shrimp: 'shrimp rattail brotula cuskEel slickhead grenadier chimera hagfish beardfish prickleback cutthroatEel roughy dory oreo'.split(' '),
+  lantern: 'lantern hatchetfish viperfish bristlemouth dragonfish fangtooth barreleye lightfish gulper loosejaw blackSwallower pearlEye sabertooth wolftrap'.split(' '),
+};
+const colours: Record<string, string[]> = {
+  tang:['#ff7521','#fff4c1','#252145'], silverside:['#095dae','#c2fcff','#12b9df'],
+  sardine:['#ee5917','#ffcd45','#aa3517'], cod:['#4779bf','#ecffff','#8defff'],
+  shrimp:['#dc331c','#ffa04e','#ffdb96'], lantern:['#30175c','#4840a1','#6fffe8'],
+};
+for (const [habitat, ids] of Object.entries(SHOALS)) {
+  ids.forEach((id, i) => {
+    if (SCHOOLS[id]) return;
+    const base = i % 3 === 1 ? SCHOOLS.tang : SCHOOLS.sardine;
+    const [top, belly, accent] = colours[habitat];
+    SCHOOLS[id] = {
+      ...base, id, top, belly, accent, pattern: habitat === 'lantern' ? 23 : 44 + i % 3,
+      body: base.body.map(([u,x,y,h]) => [u,x,y * (.8 + i * .055),h + .04 * Math.sin(u * Math.PI * (1 + i % 2))]),
+      freq: 1.4 + i % 4 * .35, wave: 3 + i * .2,
+    };
+  });
+}
+SCHOOLS.flyingFish.fins = [...SCHOOLS.silverside.fins, {kind:'pectoral',at:.22,shape:[[0,0],[.33,.53],[.53,.6],[.55,.28],[.26,0]]}];
+SCHOOLS.shrimp.fins = [
+  {kind:'tentacles',at:.02,count:2,shape:[[0,0],[.45,.012]]},
+  ...[.21,.32,.43,.54,.65].map((at): FinSpec => ({kind:'anal',at,shape:[[0,0],[.15,.16],[.06,0]]})),
+  {kind:'caudal',at:.84,shape:FISH_TAIL},
+];
 
 export const SPECIES_IDS = Object.keys(SPECIES);
