@@ -58,6 +58,7 @@ void main() {
   float dist = max(clip.w, 0.1);
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
+  if (uKind > 2.5) size *= 1.45;
   gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 8.0);
   float near = smoothstep(4.0, 9.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
   vAlpha = near * far * 0.5;
@@ -82,7 +83,7 @@ void main() {
     float spec = smoothstep(0.35, 0.0, length(q - vec2(-0.35, 0.35)));
     c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
     a = ring * 0.4 + spec * 0.5;
-  } else { c = vec3(1.0, 0.45, 0.12) * (1.6 + uBeat) * vTw; a = pow(1.0 - r, 1.6); }
+  } else { c = mix(vec3(1.0, 0.18, 0.025), vec3(1.0, 0.78, 0.26), 1.0 - smoothstep(0.0, 0.42, r)) * (1.9 + uBeat) * vTw; a = pow(1.0 - r, 1.4); }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;
 
