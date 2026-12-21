@@ -77,6 +77,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       } else {
         amount=clamp(amount,-1,1);
         levels.set(i,amount);
+        if(!world.dim)actions.update();
         if(muted.has(i)) return;
       }
       command({kind:'swell',part,amount});
@@ -273,6 +274,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       root.hidden=on;
       map=on;
     },
+    mode, directMute:!!world?.mute, directDim:!!world?.dim,
     partAction, muted, levels, accent, volume, tempo, get scale(){return scale;}, get solo(){return solo;},
     dispose(){
       cancel(); clearTimeout(focusTimer);

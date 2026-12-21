@@ -101,8 +101,9 @@
     "rain": {
       "world": "kelp", "name": "Rainy Outside", "line": "Rain dimples the surface; rockfish sit on rocks and glow like piano drops.",
       "tempo": { "start": 58 }, "key": "G", "scale": "minor",
-      "intro": { "seconds": 12, "order": ["pad", "bells"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
+      "intro": { "seconds": 12, "order": ["pad", "arp", "bells"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
       "cast": [
+        { "species": "seal",       "role": "hero",    "part": "arp",   "instrument": "harp",    "count": 1, "plays": "rises to the rain rings on a soft harp reply" },
         { "species": "rockfish",   "role": "section", "part": "bells", "instrument": "piano",   "count": 4, "plays": "each sits on its own rock and glows when its piano drop plays" },
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],

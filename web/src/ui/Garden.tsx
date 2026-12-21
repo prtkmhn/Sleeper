@@ -96,7 +96,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const canvas = useRef<HTMLCanvasElement>(null);
   const tagRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof attach>>();
-  const [, refresh] = useState(0);
+  const [revision, refresh] = useState(0);
   const overlay = useRef<HTMLCanvasElement>(null);
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
@@ -163,8 +163,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     for (const k of PARTS) {
       if (background(k)) trims[k] = Math.min(2, st.ambience * 4 * partLevel(k));
     }
+    // Older World builds expose setMix but no per-group dim/mute forwards.
+    const control=controller.current;
+    if(api && control?.mode===base.id){
+      api.groups.forEach(({voice},i)=>{
+        const level=control.levels.get(i)??0;
+        if(control.muted.has(i) && !control.directMute) trims[voice]=0;
+        else if(!control.directDim && level!==0) trims[voice]=Math.min(2,(trims[voice]??1)*(1+level));
+      });
+    }
     api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature]);
+  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature, revision]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');

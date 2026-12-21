@@ -479,7 +479,9 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   if(['seal','seaLion','seaOtter'].includes(id)){
     const ot=id==='seaOtter', y=ot?.14:0;
     for(const side of [-1,1]){
-      oval(.434,y+.055,side*(ot?.102:.069),.021,.022,.018,24);
+      // Set sockets into the widest head ring so the eyes follow the cheek.
+      oval(ot?.407:.383,y+(ot?.034:.049),side*(ot?.106:.075),.016,.017,.014,24);
+      if(!ot) oval(.45,.004,.035*side,.056,.046,.037,26);
       if(!ot){
         const span=id==='seal'?.19:.275;
         strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.071,-span*.78,.19*side],[.027,-span*.94,.207*side],[-.012,-span,.218*side]],.052,21,.13);
@@ -487,7 +489,8 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       oval(.482,y-.007,.029*side,.046,.032,.038,26);
       if(id!=='seal') oval(.312,y+.053,side*.084,.02,.035,.017,21);
       if(ot){
-        strand([[.21,.01,.09*side],[.18,.129,.116*side],[.09,.159,.05*side]],.042,27,.76);
+        strand([[.21,.01,.09*side],[.2,.058,.111*side],[.176,.1,.119*side],
+          [.142,.135,.104*side],[.09,.159,.05*side]],.038,27,.75);
         oval(.088,.161,.05*side,.055,.041,.044,27);
       }
       for(let j=0;j<8;j++) strand([[.49,y-.01,.046*side],[.52-j*.005,y+.004,.097*side],[.48-j*.01,y+.028-j*.009,.17*side]],.0019,26);
@@ -572,6 +575,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float stroke=uAction.x;
   if(uPattern==13) p.y+=stroke*uLen*.15*pow(u,3.);
   if(uPattern==2) p.z+=stroke*uLen*.13*u*u;
+  if(uPattern==40 || uPattern==74 || uPattern==75) u=clamp(.5-p.x/uLen,0.,1.);
   if(uPattern==75 && part==27.) p.y-=stroke*.06*uLen*smoothstep(.02,.15,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
@@ -596,6 +600,17 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float style = uSwim.x;
   float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
+  // Otariids sweep the paired foreflippers. Phocids scull from the hips.
+  if(uPattern==74 && part==21. && q.x<.26){
+    float reach=smoothstep(.08,.32,length(q.yz));
+    float sweep=sin(ph+.6)*.46+.42*stroke;
+    p.z*=1.-reach*.47*(1.+sweep);
+    p.x-=uLen*reach*.125*sweep;
+    p.y+=uLen*reach*.09*cos(ph);
+  }
+  if(uPattern==40 || uPattern==74 || uPattern==75){
+    p.z+=uLen*smoothstep(.32,1.,u)*sin(ph-u*4.)*(uPattern==40?.11:.036);
+  }
   float env = 0.1 + 0.9 * u * u;
 #ifndef SCHOOL
   if (part > 0.5 && part < 1.5) env = 1.0;
@@ -1191,6 +1206,13 @@ void main() {
     float dots=spot(vLp.xy*34.,.24);
     lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
   }
+  if((uPattern==40 || uPattern==74 || uPattern==75) && material!=24.){
+    float guardHair=vnoise(vLp*vec3(72.,235.,210.));
+    float saddle=smoothstep(-.08,.04,vLp.y);
+    vec3 coat=mix(uBellyC,uTopC,.32+.68*saddle)*(.59+.41*guardHair);
+    lit=mix(lit,coat*(.58+.42*softKey),material==27.?.82:.46);
+    lit+=vec3(.12,.19,.17)*rim*softKey;
+  }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
   if(material==26.) lit=(uPattern==42?vec3(.9,.81,.62):vec3(.53,.39,.27))*(.44+.56*max(dot(normalize(vN),uSunDir),0.));
@@ -1477,7 +1499,7 @@ export class Creatures {
   dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount,0,2)); }
   brightness(i:number):number {
     const focus=this.selected>=0 && this.selected!==i ? .2 : 1;
-    return Math.min(focus===1?2:focus,this.attenuation.get(i)??1);
+    return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i));
   }
 
   private floor?:readonly [number,number,string,string];
@@ -1516,7 +1538,7 @@ export class Creatures {
     const speed=g.role==='hero'?.26:.43;
     const base=add(C,[resting?0:4*sin(t*speed),resting?0:.79*sin(t*.52),resting?0:1.4*cos(t*speed)]);
     if(id==='blueWhale'){base[0]+=7*sin(t*.24);base[2]+=7*cos(t*.24);}
-    if(id==='seaOtter') base[1]=-.55+.21*sin(1.4*t);
+    if(id==='seaOtter') base[1]=this.origin[1]+9+.72*sin(.69*t);
     if(wake) base[1]=-4+3.9*cos(t*.57);
     if(id==='sailfish'||(school && surface<5)) base[1]=-7+sin(t);
     if(id==='humpback') base[1]=-8+2*sin(t*.31);
@@ -1527,14 +1549,14 @@ export class Creatures {
     if(id==='parrotfish') base[1]-=hit*1.3;
     const muted=this.muted.has(i)||this.levelOf(i)===0;
     const entering=this.waiting.includes(g.voice)||(!!this.floor && t<.45*i);
-    const wanted=entering?add(C,[(i%2?1:-1)*42,0,0]):muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*32/f.proj[0]))):L.target;
+    const wanted=entering?add(C,[(i%2?1:-1)*42,0,0]):muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*65/f.proj[0]))):L.target;
     if(entering) form.shift=sub(wanted!,base);
     else if(wanted&&(muted||g.role!=='garden')){
       const weight=1-Math.exp(-dt*3.8);
       form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
     } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
     if(this.selected!==i)L.target=null;
-    const broadside=['manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
+    const broadside=['seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
     const dir=broadside?norm([i%2?-1:1,.09*sin(t*.66),.19*sin(speed*t)]):norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
     for(let j=0;j<form.capacity;j++){
       if(school&&j) break;
@@ -1542,8 +1564,12 @@ export class Creatures {
       const p=m?add(base,m.offset):[...base] as V3;
       let tilt=0,roll=.13*sin(t+j);
       if(resting||id==='seaOtter'||id==='jelly'||id==='siphonophore') {dir[0]=1;dir[2]=.23;}
+      if(id==='seaOtter') roll+=.28*sin(t*.63);
       if(id==='seal'){roll+=.54*sin(t*.85)+.58*turn;tilt=.22*hit;}
-      if(id==='seaLion') roll+=Math.PI*2*form.spin;
+      if(id==='seaLion'){
+        roll+=Math.PI*2*form.spin;
+        if(j){p[0]=base[0]-5;p[1]=base[1]-5;}
+      }
       if(id==='spermWhale') tilt=.82*clamp((a-2)/4);
       if(id==='siphonophore') tilt=.86;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
@@ -1618,7 +1644,7 @@ export class Creatures {
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);
-      const y=hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const y=id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
       const length=background?r.range(.91,1.55):id==='jelly'?6.1:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
@@ -1868,7 +1894,7 @@ export class Creatures {
     if (w < 0.5) return null;
     const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
     const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
-    if (Math.abs(x) > 1.2 || Math.abs(y) > 1.2) return null;
+    if (!this.muted.has(i) && (Math.abs(x) > 1.2 || Math.abs(y) > 1.2)) return null;
     const size = i < this.pods.length ? this.pods[i].sp.length * L.size : 9;
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
@@ -2154,7 +2180,8 @@ export class Creatures {
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
     const spread = form.spread;
-    const beat = f.beat * Math.min(1.5, this.levelOf(this.pods.length + this.schools.indexOf(s)));
+    const groupIndex=this.pods.length+this.schools.indexOf(s);
+    const beat = f.beat * (groupIndex>=this.controlCount?.38:Math.min(1.5,this.levelOf(groupIndex)));
     const burst = this.passing >= 0 && s === this.schools[0]
       ? Math.exp(-(((this.sincePass - 5.8) / .88) ** 2)) : 0;
     const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
@@ -2169,7 +2196,10 @@ export class Creatures {
       oy += 1.85 * ribbon + ((i % 7 === 3) ? 5.5 : 0);
 
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
-      const wx = L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
+      // Two independent stragglers outside each background ribbon.
+      const stray=this.staged && groupIndex>=this.controlCount && i<2;
+      if(stray) oy+=6*Math.sin(t*.29+s.phase[i]);
+      const wx = (stray?9*Math.cos(t*.2+s.phase[i]):0)+L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
       const wy = L.pos[1] + (fw[1] + beat * .42) * ox + up[1] * oy + side[1] * oz;
       const wz = L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
@@ -2178,7 +2208,7 @@ export class Creatures {
       // Fan out around the passing body, opening a channel through the middle.
       vy += (i % 2 ? 1 : -1) * burst * dt * 34;
       // Neighbour separation and velocity matching around the moving ribbon.
-      if(this.staged) for(let j=0;j<s.n;j++){
+      if(this.staged && !stray) for(let j=0;j<s.n;j++){
         if(i===j) continue;
         const k3=3*j,dx=s.pos[i3]-s.pos[k3],dy=s.pos[i3+1]-s.pos[k3+1],dz=s.pos[i3+2]-s.pos[k3+2];
         const d2=dx*dx+dy*dy+dz*dz;
