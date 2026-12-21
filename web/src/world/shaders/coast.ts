@@ -2,9 +2,12 @@
 // meets the same moving waterline, including at low render resolution.
 export const SWELL = /* glsl */ `
 uniform float uSplit;
+uniform float uSea;
 float waterline(float x, float t) {
-  return uSplit + .016*sin(5.6*x+t*.94) + .009*sin(12.*x-t*1.34)
-       + .003*sin(28.*x+t*2.1) + .0018*sin(64.*x-t*1.8);
+  if (uSea == 3.) t *= .52;
+  float amp = uSea == 3. ? 1.63 : uSea == 4. ? .42 : 1.;
+  return uSplit + amp*(.016*sin(5.6*x+t*.94) + .009*sin(12.*x-t*1.34)
+       + .003*sin(28.*x+t*2.1) + .0018*sin(64.*x-t*1.8));
 }
 `;
 
@@ -31,10 +34,79 @@ vec3 headland(vec3 sky,vec2 q) {
   }
   return sky;
 }
+// The air and sea share a fixed, distant horizon. The nearby swell moves
+// independently. Screen y is measured in viewport heights, x in widths.
+vec4 oceanView(vec2 uv, vec3 d, float h) {
+  bool wake = uSea == 2., sunset = uSea == 3., shallow = uSea == 4.;
+  float t = uTime;
+  float day = wake ? sunriseProgress() : 1.;
+  float warm = wake ? day : sunset ? 1. : 0.;
+  float horizon = uSplit + (shallow ? .053 : .073);
+  float y = uv.y-horizon;
+  float x = uv.x+.085*d.x;
+  float sunX = wake ? .32 : sunset ? .63 : shallow ? .81 : .14;
+  float sunY = wake ? mix(-.025,.097,day) : sunset ? .042 : .136;
+  vec2 delta = vec2((x-sunX)*.46,y-sunY);
+  float radius = length(delta);
+  vec3 low = mix(vec3(.22,.69,1.26),vec3(1.5,.39,.14),warm);
+  vec3 high = mix(vec3(.018,.24,.93),vec3(.082,.035,.22),warm);
+  vec3 sky = mix(low, high, smoothstep(-.035,.245,y));
+  if (wake) sky = mix(vec3(.035,.022,.127),sky,day);
+  // Two cloud decks with wind-dependent distortion and a sun-facing lip.
+  vec3 cloudPos = vec3(x*3.+t*.017, max(y,0.)*14.,2.5);
+  float weather = fbm(cloudPos+vec3(.8*fbm(cloudPos*1.6),0.,0.));
+  float coverage = smoothstep(.38,.63,weather)*smoothstep(.005,.085,y);
+  vec3 cloud = mix(vec3(.87,1.04,1.24),vec3(.45,.095,.18),warm);
+  cloud += vec3(1.,.5,.22)*warm*exp(-abs(weather-.48)*13.);
+  sky = mix(sky,cloud*(.24+day*1.18),coverage);
+  // Rotate the Round 4 sky toward the luminous headland.
+  float az = -1.87 + .83*(x-.5) + .22*d.x;
+  vec3 legacy = skyAbove(normalize(vec3(cos(az),max(y,0.)*2.45,sin(az))));
+  float promontory = (.045+.016*sin(x*32.)+.008*sin(73.*x))*(1.-smoothstep(-.08,.31,x));
+  float coast = (1.-smoothstep(promontory,promontory+.004,y))*(1.-smoothstep(.19,.31,x));
+  if (y < promontory && !wake && !sunset) legacy *= vec3(.18,.48,.43);
+  sky = mix(sky,legacy,max(coast,wake ? (1.-day)*smoothstep(.025,.062,y) : .018));
+  vec3 sunlight = mix(vec3(1.,.91,.74),vec3(1.,.46,.125),warm);
+  float corona = .31*exp(-radius*12.)+2.4*exp(-radius*62.);
+  float spikes = pow(abs(cos(atan(delta.y,delta.x)*5.)),18.)*exp(-radius*32.);
+  sky += sunlight * day*(corona + spikes + 7.*(1.-smoothstep(.008,.012,radius)));
+  if (wake || shallow) {
+    for(int i=0;i<4;i++) {
+      float k = float(i);
+      vec2 center = vec2(fract(k*.219+t*.026)*1.44-.23,.066+.04*sin(k*9.+t*.47));
+      sky = mix(sky,vec3(.045,.026,.058),bird((vec2(x,y)-center)*vec2(19.,41.)*(1.+k*.27),t*2.7+k));
+    }
+  }
+  // A distant rocking skiff, seen side-on here and from below in withSky.
+  vec2 boat = vec2(x-.77-.08*sin(t*.15), y-.006-.0014*sin(t*1.5));
+  float hull = (1.-smoothstep(.033,.038,abs(boat.x)-boat.y))*(1.-smoothstep(.002,.004,abs(boat.y)));
+  float mast = (1.-smoothstep(.0007,.0024,abs(boat.x)))*step(0.,boat.y)*step(boat.y,.026);
+  float sail = step(0.,boat.x)*step(.006,boat.y)*step(boat.y+.72*boat.x,.025);
+  sky = mix(sky,vec3(.86,.74,.48)*(.17+.83*day),sail);
+  sky = mix(sky,vec3(.017,.029,.067),max(hull,mast));
+  float forward = 1./max(.024,.036-y);
+  vec2 seaPos = vec2((x-.5)*forward,forward*1.83);
+  vec3 wave = ceilingWave(seaPos,t*(sunset ? .51 : 1.),sunset ? 1. : .3);
+  float chop = fbm(vec3(seaPos*vec2(1.9,4.8),t*.39));
+  float tilt = wave.x+1.1*(chop-.49)+.08*sin(seaPos.y*11.+wave.x*9.);
+  float fresnel = clamp(.44 + tilt + .1*wave.z,.02,.94);
+  vec3 sea = mix(uStagePalette[0],mix(low,high,.35),fresnel*fresnel)*(.24+.76*day);
+  float reflection = exp(-abs(x-sunX+tilt*.34)*14.);
+  sea += sunlight*day*reflection*(.23+pow(fresnel,6.)*6.);
+  float turbulence = vnoise(vec3(x*52.,h*213.,t*1.7));
+  float edge = exp(-abs(h+.005*(turbulence-.5))*610.) * smoothstep(.22,.65,turbulence);
+  edge += .28*exp(-abs(h-.007-.0018*wave.z)*840.)*chop;
+  float white = smoothstep(.27,.48,tilt)*(.42+.58*chop);
+  sea += vec3(.64,.91,1.)*(white+edge*(.19+1.65*chop))*(.28+.72*day);
+  float horizonChop = (.003*wave.z + .006*(chop-.5))*(sunset ? 2.1 : 1.);
+  return vec4(mix(sea,sky,smoothstep(-.003,.001,y+horizonChop)),smoothstep(-.026,-.001,h));
+}
+
 vec4 shoreline(vec2 uv,vec3 d) {
   float t = uTime;
   float h = uv.y - waterline(uv.x,t);
   if (h < -.026) discard;
+  if (uSea > 0.) return oceanView(uv,d,h);
   vec2 q = vec2(uv.x + .24*d.x,h);
   float elevation = max(h-.044,0.);
   vec3 air = normalize(vec3(d.x,elevation*1.73,d.z));

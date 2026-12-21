@@ -92,7 +92,7 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
     float horizon = smoothstep(0.07, 0.40, up) * (1.0 - smoothstep(0.55, 0.90, up));
     float brightSide = 0.30 + 0.70 * smoothstep(0.36, 0.92, sunward);
     ceiling += mix(vec3(0.33, 0.066, 0.088), vec3(1.02, 0.39, 0.12), light)
-             * horizon * brightSide * (0.55 + swellLight * 0.16 + glints * 0.31);
+             * horizon * brightSide * (0.18 + swellLight * 0.09 + glints * 0.21) * (.18+.82*light);
   }
   float transmission = exp(-path * uStageLight.y * 0.43);
   return mix(waterColor, ceiling, overhead * transmission * uStageSurface.x);

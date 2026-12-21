@@ -178,7 +178,7 @@
         { "species": "flyingFish", "role": "section", "part": "pulse", "instrument": "glock",   "count": 6, "plays": "glide out of the water on the beat" }
       ],
       "ambience": { "waves": 0.6 },
-      "look": { "palette": ["#0a3a66", "#1e8ac8", "#d6f6ff", "#ffb36b"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "bubbles", "props": ["the surface overhead, sky through it"], "camera": "just under the surface" }
+      "look": { "palette": ["#012c58", "#0888b0", "#c4faff", "#ffb36b"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "bubbles", "props": ["the surface overhead, sky through it"], "camera": "just under the surface" }
     },
     "wake": {
       "world": "coral", "name": "Wake Up", "line": "Sunrise through the surface; a turtle comes up to breathe and gulls call above.",
@@ -189,7 +189,7 @@
         { "species": "silverside", "role": "school", "part": "arp",   "instrument": "glock", "count": 14, "plays": "the school catches the light on each glock note" }
       ],
       "ambience": { "gulls": 0.5, "waves": 0.5 },
-      "look": { "palette": ["#122340", "#3a6aa0", "#ffd2a0", "#ff9a5a"], "light": 0.8, "fog": "light", "rays": 1.0, "particles": "few", "props": ["sunrise in the sky through the surface", "gull silhouettes above"], "camera": "looking up at the dawn surface" }
+      "look": { "palette": ["#131f41", "#3d649b", "#ffb093", "#ff9a5a"], "light": 0.8, "fog": "light", "rays": 1.0, "particles": "few", "props": ["sunrise in the sky through the surface", "gull silhouettes above"], "camera": "looking up at the dawn surface" }
     },
     "ocean": {
       "world": "coral", "name": "Ocean", "line": "Big slow swells; a humpback mother and calf sing under the waves.",
@@ -199,7 +199,7 @@
         { "species": "humpback", "role": "hero", "part": "pad", "instrument": "strings", "count": 2, "plays": "mother and calf; the mother's long pectoral fins sweep on each chord" }
       ],
       "ambience": { "waves": 0.9, "whaleSong": 0.6 },
-      "look": { "palette": ["#06243f", "#145c8c", "#9fd8ff", "#e8f4ff"], "light": 0.7, "fog": "medium", "rays": 0.9, "particles": "bubbles from breaking waves", "props": ["big rolling swells on the surface"], "camera": "open blue water" }
+      "look": { "palette": ["#03122a", "#084279", "#ffc091", "#e8f4ff"], "light": 0.7, "fog": "medium", "rays": 0.9, "particles": "bubbles from breaking waves", "props": ["big rolling swells on the surface"], "camera": "open blue water" }
     },
     "skipping": {
       "world": "coral", "name": "Skipping Stones", "line": "Flying fish skip across the surface like stones; ripples ring out in marimba.",
@@ -211,7 +211,7 @@
         { "species": "stones",     "role": "scenery", "part": "pulse", "instrument": "pizz",    "count": 0,  "plays": "a stone skips across the surface overhead on each beat, leaving ripple rings" }
       ],
       "ambience": { "waves": 0.4 },
-      "look": { "palette": ["#0b3a5e", "#2a9ad0", "#e8fbff", "#ffe08a"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "ripple rings on the surface", "props": ["calm bright surface overhead"], "camera": "just under the surface looking up" }
+      "look": { "palette": ["#00425b", "#089b9f", "#c7fff0", "#ffe08a"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "ripple rings on the surface", "props": ["calm bright surface overhead"], "camera": "just under the surface looking up" }
     }
   }
 }

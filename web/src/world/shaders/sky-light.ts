@@ -31,6 +31,6 @@ vec3 stageShafts(vec3 d) {
          * (1.+uStageMood.w*.52*sin(t*2.2+x));
   float sunbeam = exp(-abs(lateral+.05)*8.);
   light += vec3(1.,.65,.19) * uStageDetail.x * (.43+fine) * sunbeam * reach;
-  return light * ceilingFade;
+  return light * ceilingFade * (1.-uStageSurface.w*.66*(1.-sunriseProgress()));
 }
 `;

@@ -13,11 +13,11 @@ export function lighting(stage: Stage) {
     sleep: -.29, lullaby: -.14, hibernation: .01, odyssey: .36,
     study: .42, relax: .05, rain: -.22, nature: .25,
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
-    move: -.35, wake: .04, ocean: .19, skipping: .44,
+    move: -.31, wake: -.16, ocean: .13, skipping: .33,
   };
   return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,
     sunX: suns[stage.id] ?? 0, stars: stage.id === 'odyssey' ? .6 : 0, vent: 0,
-    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.id === 'hibernation' ? .41 : stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
+    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.world === 'coral' ? (stage.id === 'ocean' ? .29 : stage.id === 'move' ? .09 : .03) : stage.id === 'hibernation' ? .41 : stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
 }
 
 export function particles({ id, world, look: { particles: p } }: Stage): FxLook {

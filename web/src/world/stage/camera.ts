@@ -15,9 +15,9 @@ const shots: Record<string, [number, number, number, number]> = {
   'rising slowly': [2, -.26, 77, .75],
   'calm, slow drift': [9, .15, 73, .39],
   'just under the surface': [0, -.16, 84, .95],
-  'looking up at the dawn surface': [-7, .06, 75, .45],
+  'looking up at the dawn surface': [-1, .06, 75, .45],
   'open blue water': [-2, .22, 86, .85],
-  'just under the surface looking up': [-5, -.24, 79, .7],
+  'just under the surface looking up': [1, -.24, 79, .7],
 };
 
 export class Dolly {

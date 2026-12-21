@@ -76,7 +76,7 @@ vec3 skyAbove(vec3 d) {
     vec2 here = vec2(az, el);
     vec2 head = base + vec2(k * 0.22 + k * k * 0.18, k * 0.75);
     vec2 pa = here - base, ba = head - base;
-    float hh = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float hh = clamp(dot(pa, ba) / max(1e-6,dot(ba, ba)), 0.0, 1.0);
     float line = length(pa - ba * hh);
     float trail = smoothstep(0.012, 0.0, line) * hh * (1.0 - k * 0.6);
     float flame = smoothstep(0.02, 0.0, length(here - head));
@@ -84,17 +84,18 @@ vec3 skyAbove(vec3 d) {
   }
   // the far shore: hills, and a city along the water
   float land = 0.035 + 0.05 * fbm(vec3(az * 2.2, 0.0, 1.0)) + 0.03 * smoothstep(0.4, 0.9, sin(az * 1.3 + 0.7));
+  if (uSurf < 4.) land *= .55+.24*sin(27.*az)+.17*sin(63.*az);
   float under = 1.0 - smoothstep(land - 0.004, land, el);
   vec3 hill = mix(vec3(0.004, 0.006, 0.014), vec3(0.09, 0.07, 0.09), uDawn);
   c = mix(c, hill, under);
   float cityBand = smoothstep(0.2, 0.75, cos(az + 2.5));
   vec2 g = vec2(az * 260.0, el * 420.0);
-  float lit = step(0.8, hash1(vec3(floor(g), 3.0))) * under * step(el, land * 0.9) * cityBand;
+  float lit = step(0.91, hash1(vec3(floor(g), 3.0))) * under * step(el, land * 0.9) * cityBand;
   lit *= 0.7 + 0.3 * sin(uTime * 0.5 + hash1(vec3(floor(g), 9.0)) * 30.0);
   c += vec3(1.0, 0.72, 0.38) * lit * (1.2 - uDawn * 0.8);
   c += vec3(1.0, 0.6, 0.3) * cityBand * exp(-el * 30.0) * 0.12 * (1.0 - uDawn * 0.5);
   // the lighthouse on its point, its beam sweeping round
-  float lhAz = 1.9;
+  float lhAz = uSky > .9 && uSurf < 4. ? -2.21 : 1.9;
   float lh = smoothstep(0.012, 0.0, abs(az - lhAz)) * step(el, land + 0.02) * (1.0 - under * 0.6);
   float beamA = uTime * 0.6;
   float facing = pow(max(cos(beamA - lhAz + 3.14159), 0.0), 18.0);

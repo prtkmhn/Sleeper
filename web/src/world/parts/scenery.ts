@@ -821,6 +821,11 @@ export class Scenery {
     }
   }
 
+  skip(): void {
+    this.stones ??= new SkippingStones(this.gl);
+    this.stones.note(this.time);
+  }
+
   note(part: Part): void {
     if (!this.stage || this.builtStage?.id !== this.stage.id) return;
     const player = sceneryPlayer(this.stage, part);
@@ -1264,7 +1269,7 @@ export class Scenery {
     // Bake the pools of light once per terrain mesh. No per-pixel light loop.
     if (layout) {
       this.kelpFloor = layout.world === 'kelp';
-      this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : 0;
+      this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : layout.world === 'coral' ? .86 : 0;
       this.dressStage(g, layout, bandY, seed, giantKelp);
       if (layout.world === 'lagoon') {
         // The crowns carry colonies at several scales. Keep a sandy channel
@@ -1502,8 +1507,12 @@ export class Scenery {
       gl.uniform1f(p.u.uGlow, glow);
       draw(gl, this.plants, gl.TRIANGLES, this.plantCount);
     }
-    this.stones?.render(f);
+    if (this.preview) this.stones?.render(f);
     this.timing?.end(timing);
+  }
+
+  renderStones(f: Frame, split: number): void {
+    if (!this.preview) this.stones?.render(f, split);
   }
 
   renderPlumes(f: Frame): void {

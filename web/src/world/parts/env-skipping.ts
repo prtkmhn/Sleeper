@@ -1,3 +1,4 @@
+import { SWELL } from '../shaders/coast';
 import { STONE_BOUNCES, STONE_LIFETIME, STONE_STEP, NOTE_SLOTS } from './env-notes';
 import { applyCommon, type Frame } from '../frame';
 import { draw, freeMesh, mesh, program, type GL, type Mesh, type Program } from '../gl';
@@ -5,6 +6,7 @@ import { COMMON } from '../shaders/common';
 
 const SKIP_VS = `#version 300 es
 ${COMMON}
+${SWELL}
 layout(location = 0) in vec4 aPos;
 uniform mat4 uViewProj;
 uniform vec2 uThrows[${NOTE_SLOTS}];
@@ -47,6 +49,17 @@ void main() {
     p = track(age, note.y) + shape + vec3(0.0, lift - 0.08, 0.0);
     vNormal = normalize(aPos.xyz / vec3(0.68, 0.22, 0.43));
     vFade = step(0.0, age) * (1.0 - smoothstep(duration - 0.08, duration, age));
+  }
+  // Project the throw onto the moving water sheet. Keep the 3D arc, stone
+  // normals and perspective scale. The far impacts approach the horizon.
+  if (uSplit > 0. && vFade > 0.) {
+    vec4 projected = uViewProj*vec4(p,1.);
+    float sx = .5+.5*projected.x/max(projected.w,.1);
+    float line = waterline(sx,uTime) + .018 + (18.-p.z)*.00125;
+    projected.y = (line*2.-1.)*projected.w + p.y*1.9;
+    vWorld = p;
+    gl_Position = projected;
+    return;
   }
   vWorld = p;
   gl_Position = vFade > 0.0 ? uViewProj * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -116,16 +129,19 @@ export class SkippingStones {
   }
 
   note(time: number): void {
+    if (time-this.last < .075) return;
     const i = this.next % NOTE_SLOTS;
     this.events[i * 2] = this.last = time;
     this.events[i * 2 + 1] = this.next++;
   }
 
-  render(f: Frame): void {
+  render(f: Frame, split = 0): void {
     if (f.time - this.last >= STONE_LIFETIME) return;
     const gl = this.gl, p = this.program;
     p.use();
     applyCommon(gl, p, f);
+    gl.uniform1f(p.u.uSplit,split);
+    gl.uniform1f(p.u.uSea,4);
     gl.uniform2fv(p.u.uThrows, this.events);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

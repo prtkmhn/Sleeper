@@ -88,10 +88,10 @@ const layouts: Record<string, Environment> = {
     floor: [-8, 0.12, '#bba39e', '#ffe1c9'],
     rocks: [[-14, 11, 2.5, 0.45], [15, 4, 3, 0.42], [26, -34, 5.2, 0.48]],
   },
-  move: { world: 'coral', prop: 'the surface overhead, sky through it', surface: 'overhead' },
-  wake: { world: 'coral', prop: 'sunrise in the sky through the surface', surface: 'sunrise' },
-  ocean: { world: 'coral', prop: 'big rolling swells on the surface', surface: 'swell' },
-  skipping: { world: 'coral', prop: 'calm bright surface overhead', surface: 'calm' },
+  move: { world: 'coral', prop: 'the surface overhead, sky through it', surface: 'overhead', floor: [-17, .51, '#386379', '#b8cfcb'] },
+  wake: { world: 'coral', prop: 'sunrise in the sky through the surface', surface: 'sunrise', floor: [-16, .49, '#4e696e', '#e4bd98'] },
+  ocean: { world: 'coral', prop: 'big rolling swells on the surface', surface: 'swell', floor: [-22, .86, '#163047', '#486078'] },
+  skipping: { world: 'coral', prop: 'calm bright surface overhead', surface: 'calm', floor: [-10, .29, '#739794', '#f4e6b7'] },
 };
 
 export function environmentFor(stage: Stage): Environment | undefined {

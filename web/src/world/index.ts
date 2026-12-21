@@ -232,6 +232,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   };
   const dolly = new Dolly();
   let focused = -1, focusStart = 0;
+  let ripple: V3 = [0,0,-100];
   const follow = [new Spring(), new Spring(), new Spring()];
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -486,21 +487,25 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (!voidWater) scenery.renderPlumes(f);
     if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
-    const split = activeStage?.id === 'nature' ? .668 : 0;
+    const sea = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
+    const split = sea ? .612 : activeStage?.id === 'nature' ? .668 : 0;
     if (split) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       backdrop.use();
+      gl.uniform1f(backdrop.u.uSea, sea);
+
       gl.uniform1f(backdrop.u.uSplit, split);
       gl.bindVertexArray(emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
     }
+    if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
-      split, threshold: deepWater ? .24 : .85,
+      sea, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
       rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
       bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
@@ -554,6 +559,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     stir(nx, ny, s) {
       lastTouch = time;
       const p = pointAt(nx, ny, stageDist * 0.8);
+      ripple = [.5+.5*nx,.5+.5*ny,time];
       fx.stirs.push({ p, t: time });
       disturb.push({ p, t: time, s: Math.max(0.3, s) });
       scenery.touch = [p[0], p[1], p[2], Math.min(1, s * 2)];
@@ -569,6 +575,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const strength = phase === 'move' ? .7 : 1;
       if (phase === 'tap' || phase === 'hold') fx.contact = { p, t: time, kind };
       if (phase === 'tap') {
+        ripple = [.5+.5*nx,.5+.5*ny,time];
+        if (activeStage?.id === 'skipping') scenery.skip();
         fx.touch = { p, t: time };
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
         scenery.touch = [p[0], p[1], p[2], 1];

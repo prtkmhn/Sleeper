@@ -61,6 +61,7 @@ uniform vec3 uTint;
 uniform vec3 uScatter;
 uniform float uRaw;
 ${SWELL}
+uniform vec3 uRipple;
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -74,6 +75,16 @@ void main() {
   if (uSplit > 0.) {
     float h = uv.y-waterline(uv.x,uTime);
     uv += vec2(.007*sin(h*173.+uTime),.004*cos(uv.x*37.-uTime*2.))*exp(-abs(h)*51.);
+  }
+  float age = uTime-uRipple.z;
+  float ring = 0.;
+  if (age >= 0. && age < 2.2) {
+    vec2 diff = uv-uRipple.xy;
+    float dist = length(diff*vec2(uRes.x/uRes.y,1.));
+    float wave = dist-age*.154;
+    float fade = exp(-age*1.65-abs(wave)*61.);
+    uv -= normalize(diff+1e-5)*cos(wave*280.)*fade*.018;
+    ring = fade*pow(max(0.,cos(wave*280.)),4.);
   }
   // the water bends the view slightly
   uv += uWobble * vec2(sin(uv.y * 14.0 + uTime * 0.9) + sin(uv.y * 31.0 - uTime * 1.3) * 0.4, cos(uv.x * 12.0 + uTime * 0.7)) * 0.0016;
@@ -102,6 +113,7 @@ void main() {
     }
     col += min(light * .003,vec3(.15)) * uScatter.x * smoothstep(.05,.95,uv.y);
   }
+  col += ring*(.17+uTint*.52);
   col *= 1. + (uTint-.5) * uScatter.z;
   col *= uExposure * (1.0 + uFlash);
   // Preserve warm colony tips against the blue shadows after tone mapping.
@@ -119,7 +131,7 @@ void main() {
 }`;
 
 export interface PostSettings {
-  split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
+  ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
@@ -208,6 +220,8 @@ export class Post {
     gl.uniform1f(p.u.uExposure, s.exposure);
     gl.uniform1f(p.u.uVeil, s.veil);
     gl.uniform3fv(p.u.uVeilColor, s.veilColor);
+    gl.uniform3fv(p.u.uRipple, s.ripple ?? [0,0,-100]);
+    gl.uniform1f(p.u.uSea, s.sea ?? 0);
     gl.uniform1f(p.u.uSplit, s.split ?? 0);
     gl.uniform1f(p.u.uWobble, s.wobble);
     gl.uniform1f(p.u.uAberr, s.aberr);
