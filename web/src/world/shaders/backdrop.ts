@@ -2,6 +2,7 @@
 // Round 5: the sky lane owns this file. Each stage (core/stage.ts) can have its own backdrop look.
 import type { GL, Program } from '../gl';
 import { COMMON } from './common';
+import { setStageSky, STAGE_LOOK } from './sky-look';
 
 /** What the backdrop knows each frame besides the common uniforms (applyCommon). */
 export interface BackdropState {
@@ -16,10 +17,12 @@ export function setBackdrop(gl: GL, p: Program, s: BackdropState): void {
   gl.uniform1f(p.u.uKelpCanopy, s.realm === 'kelp' ? 1 : 0);
   if (p.u.uSky) gl.uniform1f(p.u.uSky, s.sky);
   if (p.u.uDawn) gl.uniform1f(p.u.uDawn, s.dawn);
+  setStageSky(gl, p, s.stage);
 }
 
 export const BACKDROP_FS = `#version 300 es
-${COMMON}
+
+
 uniform mat4 uInvViewProj;
 uniform float uKelpCanopy;
 uniform float uSky;   // 0..1: how much of the world above shows through the surface
@@ -208,7 +211,12 @@ void main() {
   vec4 a = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
   vec4 b = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
-  vec3 c = openWater(d);
-  if (uSky > 0.001) c = withSky(c, d);
+  float stageWeight = uStageLight.w;
+  vec3 c = vec3(0.0);
+  if (stageWeight < 1.0) {
+    c = openWater(d);
+    if (uSky > 0.001) c = withSky(c, d);
+  }
+  if (stageWeight > 0.0) c = mix(c, stageFog(d), stageWeight);
   o = vec4(c, 1.0);
 }`;
