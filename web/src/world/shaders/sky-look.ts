@@ -94,6 +94,9 @@ vec3 stageFog(vec3 d) {
   if (uStageSurface.w > 0.0) {
     waterColor *= mix(vec3(1.0), vec3(0.30, 0.38, 0.68), uStageSurface.w * (1.0 - sunriseProgress()) * 0.75);
   }
+  if (uStageMood.x < 0.0) {
+    waterColor *= mix(vec3(1.0), vec3(0.57, 1.45, 0.73), -uStageMood.x);
+  }
   // These light washes carry the time of day into the open water behind
   // the cast, where the window may be outside the current camera angle.
   if (uStageMood.y + uStageMood.z + uStageMood.w + uStageDetail.w > 0.0) {

@@ -27,7 +27,7 @@ vec3 stageAir(vec3 d) {
   float sun = max(dot(d, sunDir), 0.0);
   sky += (pow(sun, 16.0) * 0.22 + pow(sun, 280.0) * 1.7)
        * mix(uStagePalette[2], uStagePalette[3], 0.38) * uStageLight.x;
-  sky += vec3(0.018, 0.10, 0.19) * max(-uStageMood.x, 0.0);
+  sky += vec3(0.018, 0.15, 0.12) * max(-uStageMood.x, 0.0);
   sky = mix(sky, sky * vec3(0.63, 0.80, 0.85), uStageSurface.y);
   sky += vec3(0.30, 0.07, 0.17) * uStageMood.y * (1.0 - elevation);
   if (uStageSurface.w > 0.0) sky = mix(sky, sunriseAir(d), uStageSurface.w);
