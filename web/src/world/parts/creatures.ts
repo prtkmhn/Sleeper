@@ -654,6 +654,7 @@ in vec2 vUv;
 in float vFinEdge;
 in float vVar;
 in vec2 vMember;
+uniform float uBrightness;
 uniform vec3 uMusic;
 uniform vec3 uAction;
 uniform float uGhost;
@@ -1108,7 +1109,7 @@ void main() {
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
     lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
-    outColor=vec4(lit,vMember.x*(vUv.y==20.?.13+.44*rim+.09*radial:.35)); return;
+    outColor=vec4(lit*uBrightness,vMember.x*(vUv.y==20.?.13+.44*rim+.09*radial:.35)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
@@ -1120,7 +1121,7 @@ void main() {
   if(vUv.y==28.) lit=vec3(.65,.49,.31)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
-  outColor = vec4(lit, vMember.x * edgeAlpha);
+  outColor = vec4(lit*uBrightness, vMember.x * edgeAlpha);
 }`;
 
 // ---------------------------------------------------------------- swimmers
@@ -1267,6 +1268,7 @@ export class Formation {
   spread = 1;
   note = 0;
   age=99;
+  shift:V3=[0,0,0];
   visible = 0;
   private life: Float32Array;
 
@@ -1389,13 +1391,24 @@ export class Creatures {
 
   get animals(): string[] { return this.pods.map((p) => p.sp.id); }
 
+  private muted=new Set<number>();
+  private attenuation=new Map<number,number>();
+  hold(i:number):void { this.selected=this.cast[i]?i:-1; }
+  mute(i:number,on:boolean):void {
+    if(on) this.muted.add(i); else this.muted.delete(i);
+  }
+  dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount)); }
+  brightness(i:number):number {
+    return (this.selected>=0 && this.selected!==i?.2:1)*(1-(this.attenuation.get(i)??0));
+  }
+
   private staged=false;
   private origin:V3=[0,0,0];
   private castSeed=0;
   private tempoScale=1;
   tempo(scale:number):void { this.tempoScale=clamp(scale,.4,2.5); }
 
-  private stageMotion(i:number,form:Formation,_dt:number,_f:Frame):void {
+  private stageMotion(i:number,form:Formation,dt:number,f:Frame):void {
     const g=this.cast[i],id=g.id,school=this.schools[i-this.pods.length];
     const pod=this.pods[i], group=pod??school, L=group.leader;
     const t=form.time,a=form.age, {sin,cos}=Math;
@@ -1414,6 +1427,13 @@ export class Creatures {
     if(id==='jelly') base[1]+=1.5*turn;
     if(g.role==='section'&&!resting) base[1]+=.56*hit;
     if(id==='parrotfish') base[1]-=hit*1.3;
+    const muted=this.muted.has(i)||this.levelOf(i)===0;
+    const wanted=muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*32/f.proj[0]))):L.target;
+    if(wanted&&g.role!=='garden'){
+      const weight=1-Math.exp(-dt*3.8);
+      form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
+    } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
+    if(this.selected!==i)L.target=null;
     const dir=norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
     for(let j=0;j<form.capacity;j++){
       if(school&&j) break;
@@ -1447,8 +1467,8 @@ export class Creatures {
       }
       sw.dir=norm([dir[0],tilt+dir[1],dir[2]]);
       sw.roll=roll;
-      sw.pos=p;
-      form.positions[j]=p;
+      sw.pos=add(p,form.shift);
+      form.positions[j]=sw.pos;
     }
     if(school){
       form.spread=1-.31*hit;
@@ -2096,6 +2116,7 @@ export class Creatures {
     const music = (i: number) => {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
+      gl.uniform1f(p.u.uBrightness,this.brightness(i));
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       const id=this.cast[i].id;
@@ -2154,6 +2175,7 @@ export class Creatures {
       gl.deleteVertexArray(s.inst.vao);
       freeMesh(gl, s.mesh);
     }
+    this.muted.clear(); this.attenuation.clear();
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }
