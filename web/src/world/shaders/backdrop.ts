@@ -232,6 +232,7 @@ void main() {
     vec3 stageColor = stageFog(d);
     if (uStageSurface.x > 0.0) stageColor = stageCeiling(stageColor, d);
     stageColor += stageShafts(d);
+    if (uSky > 0.001) stageColor = withSky(stageColor, d);
     if (uStageSurface.x < 1.0) stageColor += abyssVeil(d) * (1.0 - uStageSurface.x);
     float dither = fract(0.7548777 * gl_FragCoord.x + 0.5698403 * gl_FragCoord.y) - 0.5;
     stageColor = max(vec3(0.0), stageColor + dither * (0.00006 + stageColor * 0.008));

@@ -270,7 +270,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       return;
     }
     const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks };
-    fx.build(activeStage ? particles(activeStage) : fxLook);
+    const motes = activeStage ? particles(activeStage) : fxLook;
+    for (const key of ['snow','plankton','bubbles','sparks'] as const)
+      motes[key] = Math.max(motes[key], fxLook[key]);
+    const acc = hex(R.accent);
+    fx.build({ ...motes, jellies: R.jellies, siphon: R.siphon },
+      mix3(acc, [.7,.85,1], .5), mix3(acc, [1,.55,.85], .5), seed, q.detail);
     const origin: V3 = [0, shown.depth, 0];
     if (activeStage) {
       syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
@@ -388,12 +393,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
+    if (time - lastTouch > 4) {
+      dragYaw = damp(dragYaw, 0, 1.5, dt);
+      dragPitch = damp(dragPitch, 0, 1.5, dt);
+    }
+    if (focused >= 0 && time - focusStart > 6) focused = -1;
     yaw = damp(yaw, dragYaw, 9, dt);
     elevation = damp(elevation, dragPitch, 9, dt);
     const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
-    const glance = reefOnly || activeStage ? null : creatures.glance();
+    const glance = reefOnly || focused >= 0 ? null : creatures.glance();
     const aim: V3 = glance ? add(stage, glance) : stage;
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
@@ -466,7 +476,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       } else creatures.render(f, glow);
     }
     if (!voidWater) scenery.renderPlumes(f);
-    if (!reefOnly) fx.render(f, current, QUALITY[level].particles / QUALITY[0].particles);
+    if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
@@ -532,6 +542,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       lastTouch = time;
       const p = pointAt(nx, ny, stageDist * (phase === 'hold' ? 0.7 : 0.8));
       if (phase === 'tap') {
+        fx.touch = { p, t: time };
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
@@ -549,7 +560,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     drag(dx, dy) {
       focused = -1;
-      dragYaw += dx;
+      dragYaw = clamp(dragYaw + dx, -1.35, 1.35);
       dragPitch = clamp(dragPitch + dy, -0.65, 0.62);
       lastTouch = time;
     },

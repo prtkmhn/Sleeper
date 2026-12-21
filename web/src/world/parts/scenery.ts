@@ -887,18 +887,6 @@ export class Scenery {
         addPlant(p, dir, L, r.range(1.19, 1.73), hue, 7, azimuth + r.range(0.81, 0.995), ph);
       }
     };
-    if (layout) {
-      this.abyss = false;
-      this.kelpFloor = layout.world === 'kelp';
-      this.shelfLight = layout.world === 'lagoon' ? 1.25 : layout.world === 'kelp' ? 0.82 : 0;
-      this.dressStage(g, layout, bandY, seed, giantKelp);
-      this.uploadGeo(g, new Float32Array(g.n), plants);
-      if (layout.kelpColors) {
-        this.colors.kelpA = hex(layout.kelpColors[0]);
-        this.colors.kelpB = hex(layout.kelpColors[1]);
-      }
-      return;
-    }
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
     const crinoid = (p: V3, L: number) => {
       const lean: V3 = norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]);
@@ -1261,6 +1249,15 @@ export class Scenery {
       }
     }
     // Bake the pools of light once per terrain mesh. No per-pixel light loop.
+    if (layout) {
+      this.kelpFloor = layout.world === 'kelp';
+      this.shelfLight = layout.world === 'lagoon' ? 1.25 : layout.world === 'kelp' ? 0.82 : 0;
+      this.dressStage(g, layout, bandY, seed, giantKelp);
+      if (layout.kelpColors) {
+        this.colors.kelpA = hex(layout.kelpColors[0]);
+        this.colors.kelpB = hex(layout.kelpColors[1]);
+      }
+    }
     const heat = new Float32Array(g.n);
     for (const { p, radius } of lamps) {
       const reach = radius * radius;
@@ -1291,8 +1288,8 @@ export class Scenery {
       ], new Uint16Array(indices));
     }
     this.uploadGeo(g, heat, plants);
-    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
-      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
+    const kelpTint = layout?.kelpColors ?? (look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
+      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a']);
     this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
   }
 
