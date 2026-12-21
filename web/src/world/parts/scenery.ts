@@ -528,12 +528,14 @@ void main() {
     vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.8 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 1.1 + bph - t * 3.0);
     vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl;
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
-    float bulbT = 0.13;
-    float prof = t < bulbT ? 0.42 * sqrt(sin(3.14159 * t / bulbT)) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
+    float bulbT = 0.19;
+    float prof = t < bulbT ? 0.58 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
     float ruffle = t < bulbT ? 0.0 : sin(t * 15.0 + uTime * 1.3 + bph) * 0.16 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
-    float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.35 * bw * sin(3.14159 * t / bulbT) : 0.0;
+    float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
     vec3 p = spine + across * aPos.x * bw * prof + nrm * (ruffle + bulge);
-    vWp = p; vN = nrm;
+    float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
+    float bulbNormal = (1.0 - smoothstep(0.1, 0.2, t)) * aPos.x * 1.3;
+    vWp = p; vN = normalize(nrm + across * (bladeFold + bulbNormal));
     gl_Position = uViewProj * vec4(p, 1.0);
     return;
   }
@@ -587,12 +589,14 @@ void main() {
     emit = uKelpB * back * 1.2;
   } else if (vKind > 4.5) {
     // giant kelp: amber-olive, lit through from above like stained glass
-    vec3 ka = mix(vec3(0.24, 0.17, 0.05), uKelpA, 0.1), kb = mix(vec3(0.8, 0.58, 0.2), uKelpB, 0.1);
+    float crown = smoothstep(-uSurf - 22.0, -uSurf + 24.0, vWp.y);
+    vec3 ka = mix(vec3(0.016, 0.14, 0.115), vec3(0.28, 0.16, 0.035), crown);
+    vec3 kb = mix(vec3(0.06, 0.43, 0.29), vec3(1.0, 0.63, 0.16), crown);
     if (vKind < 5.5) {
       alb = mix(ka * 0.5, ka * 1.15, vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
       alb *= 1.0 - 0.35 * smoothstep(0.4, 1.0, abs(vAcross));
     } else {
-      float bulb = 1.0 - smoothstep(0.1, 0.15, vT);
+      float bulb = 1.0 - smoothstep(0.10, 0.2, vT);
       float ridge = 0.5 + 0.5 * sin(vT * 60.0 + vHue * 20.0 + abs(vAcross) * 3.0);
       float vein = 1.0 - smoothstep(0.0, 0.1, abs(vAcross));
       alb = mix(ka, kb, 0.2 + 0.35 * vT + 0.25 * vHue) * (0.9 + 0.12 * ridge);
@@ -604,7 +608,12 @@ void main() {
       float back = pow(max(dot(-v, uSunDir), 0.0), 2.0) * (0.35 + uLight);
       // light through the thin middle of the blade, a warm glow behind it
       float thin = 1.0 - 0.5 * smoothstep(0.2, 0.9, abs(vAcross));
-      emit = kb * (back * 1.22 * thin * (0.85 + 0.3 * ridge) * (1.0 - bulb * 0.5) + 0.12 * uLight);
+      float rim = smoothstep(0.78, 1.0, abs(vAcross));
+      float dapples = caustics(vWp, uTime) * (0.2 + 0.8 * crown);
+      float lightVeins = pow(ridge, 7.0) * max(0.0, 1.0 - abs(vAcross));
+      emit = kb * (back * 0.98 * thin + rim * (0.1 + 0.45 * crown)
+             + dapples * 0.39 + lightVeins * 0.14)
+             + vec3(0.48, 0.29, 0.07) * bulb * glint * 0.32;
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
@@ -720,7 +729,7 @@ export class Scenery {
     };
     this.solids = [];
     const count = Math.round(look.islands * (0.6 + 0.4 * detail));
-    const groundY = bandY - (look.realm === 'whales' ? 41 : 31);
+    const groundY = bandY - (look.realm === 'whales' ? 41 : look.realm === 'kelp' ? 20 : 25);
     const root = (x: number, z: number): V3 => [x, groundY + bedHeight(x, z, seed) - 0.3, z];
     seabed(g, groundY, seed, look.islandStyle);
     // Leave the channel between the reefs open. A low home reef sits under the
@@ -802,7 +811,26 @@ export class Scenery {
         island(g, [x, bandY + 53, z * 0.48], r.range(13, 19), 'ice', seed + 200 + i, true);
       }
     }
-    if (look.kelp >= 0.8) {
+    if (look.realm === 'kelp') {
+      // Three staggered stands leave an open central swim lane.
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const x = side * (21 + i * 2.3), z = 26 - i * 8;
+        const stone = root(x, z), radius = r.range(2.6, 4.5);
+        const crown = island(g, stone, radius, 'rock', seed + side * i + 180);
+        const anchor = crown.reduce((high, spot) => spot.p[1] > high[1] ? spot.p : high, stone);
+        giantKelp(anchor, r.range(39, 63) + side * 5);
+        for (let j = 0; j < 6; j++) {
+          const a = j * Math.PI / 3;
+          const toe: V3 = [stone[0] + Math.cos(a) * radius * 0.82, stone[1] + radius * 0.24, stone[2] + Math.sin(a) * radius * 0.82];
+          tube(g, [anchor, mix3(anchor, toe, 0.58), toe], 0.24, 0.09, hex('#8a7341'), MAT.rock, 5);
+        }
+      }
+      for (let i = 0; i < 64 * detail + 22; i++) {
+        const side = i % 2 ? 1 : -1;
+        const z = i < 26 ? r.range(-47, 13) : r.range(-114, -52);
+        giantKelp(root(side * r.range(i < 26 ? 21 : 7, 80), z), r.range(35, 68));
+      }
+    } else if (look.kelp >= 0.8) {
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
         giantKelp(root(side * (15.5 + i * 2.6), 21 - i * 8), r.range(47, 66) + side * 5);
       }

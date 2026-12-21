@@ -129,7 +129,7 @@ const QUALITY = [
 const WATER: Record<string, [deep: string, middle: string, top: string, sunX: number]> = {
   lagoon:   ['#031f3d', '#007f95', '#86fbe0', -0.22],
   coral:    ['#071c42', '#116ca4', '#ffdfba',  0.32],
-  kelp:     ['#021f24', '#16624e', '#d9ef85', -0.36],
+  kelp:     ['#041f29', '#167576', '#d9e98d', -0.44],
   drift:    ['#071732', '#345d92', '#b2faff',  0.12],
   ember:    ['#160c1e', '#471726', '#cb6336', -0.42],
   abyss:    ['#04061b', '#211354', '#5341a8',  0.23],
@@ -145,6 +145,7 @@ const WATER: Record<string, [deep: string, middle: string, top: string, sunX: nu
 const BACKDROP_FS = `#version 300 es
 ${COMMON}
 uniform mat4 uInvViewProj;
+uniform float uKelpCanopy;
 uniform float uSky;   // 0..1: how much of the world above shows through the surface
 uniform float uDawn;  // 0 deep night .. 1 sunrise
 
@@ -255,6 +256,13 @@ vec3 withSky(vec3 c, vec3 d) {
 }
 // A rippled ceiling in perspective. Compress the waves into the horizon
 // and let them dissolve underwater instead of drawing a hard waterline.
+// Three broad openings in a drifting surface mat. Project rays along the
+// sun vector, then feather them with narrow gaps between the canopy blades.
+float kelpOpenings(float x) {
+  return exp(-pow((x + 0.24) * 23.0, 2.0))
+       + 0.78 * exp(-pow((x + 0.08) * 34.0, 2.0))
+       + 0.65 * exp(-pow((x - 0.12) * 28.0, 2.0));
+}
 vec3 openWater(vec3 d) {
   vec3 c = water(d);
   float t = uTime;
@@ -287,6 +295,24 @@ vec3 openWater(vec3 d) {
     float strands = vnoise(vec3(x * 55.0, t * 0.085, 1.0));
     float haze = smoothstep(-0.51, 0.45, d.y) * (0.15 + 0.85 * pool);
     c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.17 + strands * 0.58);
+  }
+  if (uKelpCanopy > 0.0) {
+    float sway = sin(t * 0.19 + d.z * 4.0) * 0.021;
+    float x = (d.x + 0.55 * d.y) / (0.87 - 0.43 * d.y) + sway;
+    float beams = kelpOpenings(x);
+    float filaments = 0.71 + 0.29 * sin(x * 171.0 + t * 0.54);
+    float fade = smoothstep(-0.63, 0.36, d.y);
+    c += mix(vec3(0.09, 0.56, 0.45), vec3(1.0, 0.92, 0.52), fade)
+       * beams * filaments * fade * (0.12 + uLight * 0.66) * uKelpCanopy;
+    if (d.y > 0.17) {
+      vec2 mat = d.xz / d.y;
+      float ribs = 0.5 + 0.5 * sin(mat.x * 23.0 + mat.y * 3.0 + sin(mat.y * 11.0 - t * 0.3));
+      float blades = vnoise(vec3(mat * vec2(5.8, 2.1), t * 0.053));
+      float cover = smoothstep(0.37, 0.66, blades * 0.73 + ribs * 0.27) * (1.0 - clamp(beams, 0.0, 1.0));
+      c = mix(c, vec3(0.018, 0.052, 0.031) + ribs * vec3(0.046, 0.058, 0.021),
+              cover * smoothstep(0.17, 0.47, d.y) * 0.85 * uKelpCanopy);
+      c += vec3(1.0,0.83,0.45) * beams * pow(ribs, 12.0) * smoothstep(0.3, 0.75, d.y) * 0.46 * uKelpCanopy;
+    }
   }
   if (uStars > 0.0) {
     // In deep water a slow veil of bioluminescence takes the place of sunlight.
@@ -562,6 +588,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
+    gl.uniform1f(backdrop.u.uKelpCanopy, shown.realm === 'kelp' ? 1 : 0);
     if (backdrop.u.uSky) gl.uniform1f(backdrop.u.uSky, L.sky);
     if (backdrop.u.uDawn) gl.uniform1f(backdrop.u.uDawn, L.dawn);
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
