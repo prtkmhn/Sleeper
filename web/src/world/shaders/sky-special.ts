@@ -1,16 +1,20 @@
 export const SPECIAL_SKIES = /* glsl */ `
+vec2 rainCenter(float seed) {
+  return (fract(seed * vec2(4.31, 17.17)) - 0.5) * 0.56;
+}
+
 // The offset field is measured on the surface plane. A hashed time per cell
 // keeps impacts asynchronous and each wave front expands radially from its drop.
 vec3 rainImpact(vec2 p, float t, float amount) {
   vec2 tile = floor(p);
   float seed = hash1(vec3(tile, 12.0));
-  vec2 offset = vec2(seed - 0.5, fract(seed * 15.17) - 0.5) * 0.26;
+  vec2 offset = rainCenter(seed);
   vec2 delta = fract(p) - 0.5 - offset;
   float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
   float radius = length(delta);
-  float wavefront = radius - phase * 0.48;
+  float wavefront = radius - phase * mix(0.26, 0.41, seed);
   float envelope = (1.0 - smoothstep(0.56, 0.93, phase))
-                 * (1.0 - smoothstep(0.033, 0.116, abs(wavefront)))
+                 * (1.0 - smoothstep(0.017, 0.073, abs(wavefront)))
                  * smoothstep(0.007, 0.036, radius) * step(seed, amount);
   vec2 slope = delta / max(radius, 0.012) * cos(wavefront * 95.0) * envelope * 0.18;
   return vec3(slope, envelope);
@@ -22,13 +26,13 @@ float submergedRain(vec2 p, vec2 ray, float up, float t, float amount) {
   vec2 drop = p - ray * (0.14 / max(up, 0.15));
   vec2 tile = floor(drop);
   float seed = hash1(vec3(tile, 12.0));
-  vec2 offset = vec2(seed - 0.5, fract(seed * 15.17) - 0.5) * 0.26;
+  vec2 offset = rainCenter(seed);
   float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
   vec2 local = fract(drop) - 0.5 - offset;
-  vec2 segment = -ray * (0.16 / max(up, 0.15));
+  vec2 segment = -ray * (mix(0.18, 0.33, fract(seed * 11.3)) / max(up, 0.18));
   float along = clamp(dot(local, segment) / max(dot(segment, segment), 0.001), 0.0, 1.0);
-  float line = 1.0 - smoothstep(0.006, 0.023, length(local - along * segment));
-  return line * (1.0 - smoothstep(0.035, 0.18, phase)) * step(seed, amount);
+  float line = 1.0 - smoothstep(0.008, 0.025 - along * 0.011, length(local - along * segment));
+  return line * (1.0 - smoothstep(0.055, 0.21, phase)) * step(seed, amount);
 }
 
 vec3 sunriseAir(vec3 d) {

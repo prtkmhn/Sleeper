@@ -59,14 +59,17 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   vec3 reflection = mix(stageFog(bounce), waterColor, 0.18 + 0.38 * sunward);
   float crest = abs(wave.x + 0.65 * wave.y);
   float glints = smoothstep(0.023, 0.15, crest);
-  float lace = stageCaustics(vec3(p.x, 0.0, p.y) / 0.64, uTime, length(fwidth(p)));
-  reflection += uStagePalette[2] * (0.045 + glints * 0.12 + lace * (0.52 + 0.35 * uStageMood.w)
+  vec2 causticPlane = p / 0.64;
+  float lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uTime, length(fwidth(causticPlane)));
+  float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uTime));
+  reflection += uStagePalette[2] * (0.026 + glints * 0.19 + lace * (0.23 + 0.20 * uStageMood.w)
+                * smoothstep(0.06, 0.81, swellLight)
                 + rain.z * 0.92) * uStageLight.x * detail;
-  reflection += uStagePalette[3] * drops * detail * 0.49;
+  reflection += uStagePalette[3] * drops * detail * 0.76;
   vec3 ceiling = reflection;
-  if (discriminant > -0.014) {
-    vec3 air = WATER_IOR * d + (WATER_IOR * facing - sqrt(max(0.0, discriminant))) * n;
-    float edge = smoothstep(-0.014, 0.035, discriminant);
+  if (discriminant > 0.0) {
+    vec3 air = WATER_IOR * d + (WATER_IOR * facing - sqrt(discriminant)) * n;
+    float edge = smoothstep(0.0, 0.035, discriminant);
     float fresnel = 1.0 - edge * mix(0.34, 0.98, smoothstep(0.0, 0.21, discriminant));
     ceiling = mix(stageAir(air), reflection, fresnel);
   }
@@ -80,8 +83,9 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   if (uStageSurface.w > 0.0) {
     float light = sunriseProgress();
     float horizon = smoothstep(0.07, 0.40, up) * (1.0 - smoothstep(0.55, 0.90, up));
-    ceiling += mix(vec3(0.27, 0.046, 0.105), vec3(0.93, 0.35, 0.14), light)
-             * horizon * (0.26 + lace * 0.71 + glints * 0.39);
+    float brightSide = 0.30 + 0.70 * smoothstep(0.36, 0.92, sunward);
+    ceiling += mix(vec3(0.33, 0.066, 0.088), vec3(1.02, 0.39, 0.12), light)
+             * horizon * brightSide * (0.55 + swellLight * 0.16 + glints * 0.31);
   }
   float transmission = exp(-path * uStageLight.y * 0.43);
   return mix(waterColor, ceiling, overhead * transmission * uStageSurface.x);

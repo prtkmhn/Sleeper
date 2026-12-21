@@ -10,21 +10,21 @@ vec3 stageShafts(vec3 d) {
   float t = uTime;
   float up = d.y;
   float sun = max(dot(d, uSunDir), 0.0);
-  float reach = smoothstep(-0.67, 0.68, up);
+  float reach = smoothstep(-0.63, 0.56, up);
   // Integrate a projected surface mask at three depths. The footprint
   // broadens farther from the surface and the far slices contribute less.
   float lateral = d.x - (up + 0.04) * (uSunDir.x * 1.42 + 0.19);
   float x = lateral * (15.0 + 3.0 * uStageDetail.x) / (1.25 - up * 0.75);
-  x += 0.9 * sin(d.z * 7.0 + d.x * 1.5 - t * 0.32);
+  x += 0.83 * sin(dot(d.xz, vec2(2.28, 1.36)) - t * 0.79);
   float spread = (1.0 - up * 0.75) * 0.59;
   float shafts = shaftOpening(x, t) * 0.52
                + shaftOpening(x + spread, t) * 0.30
                + shaftOpening(x - spread * 1.3, t) * 0.18;
-  float scatter = reach * (0.28 + 0.72 * sun * sun);
+  float scatter = reach * (0.23 + 0.77 * sun * sun);
   vec3 tint = mix(uStagePalette[2], uStagePalette[3], 0.22);
   float canopy = exp(-abs(x + 3.4) * 0.32) + 0.63 * exp(-abs(x - 3.5) * 0.43);
   tint = mix(tint, mix(vec3(0.14, 0.37, 0.14), vec3(1.0, 0.84, 0.36), reach), uStageDetail.x);
-  vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.55;
+  vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.92;
   light += tint * canopy * scatter * (0.07 + 0.62 * shafts) * uStageDetail.x;
   return light;
 }
