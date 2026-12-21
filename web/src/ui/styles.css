@@ -298,7 +298,7 @@ button:active { opacity: .78; }
   .mapview .g-hint { display: none; }
   .g-title { font-size: 26px; }
   .g-sub { margin: 4px auto; }
-  .g-eyebrow { display: none; }
+  .g-head .g-eyebrow { font-size:10px; }
   .g-foot { bottom: 6px; gap: 4px; }
   .dock { padding-block: 3px; }
   .dock .transport { width: 54px; }
@@ -414,3 +414,15 @@ button:active { opacity: .78; }
 @media(prefers-reduced-motion:reduce) {
   .garden *, .garden *::before { animation:none!important; transition:none!important; }
 }
+
+.stage-map { background:radial-gradient(ellipse at 50% -10%,#51c0c8aa,transparent 44%),linear-gradient(#073351,#06203a 54%,#010919); }
+.stage-map button { position:relative; isolation:isolate; text-shadow:0 2px 5px #021428; }
+.stage-map button::before { content:''; position:absolute; z-index:-1; inset:-28px -14px; border-radius:50%; transform:scaleY(.64);
+  background:repeating-radial-gradient(ellipse,transparent 0 12px,var(--light) 13px, transparent 14px 19px); opacity:.24; }
+.stage-map button:hover { box-shadow:0 0 36px -6px var(--light); }
+.g-pair .g-finger { margin-left:20px; animation:g-upk 2.4s both; }
+.g-pair .second { margin-left:-40px; }
+.g-spread .g-finger { animation:spread-out 2.4s both; }
+.g-spread .second { animation-name:spread-back; }
+@keyframes spread-out { from { transform:translateX(18px) } to { transform:translateX(78px) } }
+@keyframes spread-back { from { transform:translateX(-18px) } to { transform:translateX(-78px) } }

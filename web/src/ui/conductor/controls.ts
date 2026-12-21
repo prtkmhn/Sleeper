@@ -83,7 +83,14 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // Every stroke owns the group that was under its first contact, even as it swims away.
   const contacts=new Map<number,Sample>();
   let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
-  let right=false;
+  let right=false, completed=0;
+  function baton(final:boolean) {
+    const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
+    const turns=Math.abs(turnsAround(path,(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2));
+    if(!final && turns<completed+.9) return;
+    completed=turns;
+    tempo(1100*turns/Math.max(1,path[path.length-1].t-path[0].t));
+  }
   let pair:{span:number;y:number;volume:boolean}|undefined;
   const norm=(p:Sample)=>[2*p.x/el.clientWidth-1,1-2*p.y/el.clientHeight] as const;
   const point=(e:PointerEvent)=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
@@ -109,7 +116,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       pair={...geometry(),volume:false};
       return;
     }
-    path=[p];
+    path=[p]; completed=0;
     right=e.button===2;
     if(right) return;
     if(map) return;
@@ -145,6 +152,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(path.length>=1024) path=path.filter((_,i)=>i%2===0);
     path.push(p);
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
+    if(hit<0 && path.length%6===0 && conductGesture({target:'water',path})==='tempo') baton(false);
     if(hit>=0 && (dragging || conductGesture({target:'player',path})==='swell')) {
       dragging=true;
       partAction(hit,'swell',level+(path[0].y-p.y)/160);
@@ -163,12 +171,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     else if(kind==='swell') partAction(hit,kind,level+(a.y-p.y)/160);
     else if(kind==='accent') accent(...norm(p));
     else if(kind==='sweep') actions.step(a.x>p.x?1:-1);
-    else if(kind==='tempo') {
-      // Count complete turns, independent of where the baton started.
-      const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
-      const turns=Math.abs(turnsAround(path,(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2));
-      tempo(1100*turns/Math.max(1,p.t-a.t));
-    }
+    else if(kind==='tempo') baton(true);
     cancel();
   }
   const leave=()=>world?.hover(-1);
@@ -188,6 +191,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   window.addEventListener('blur',cancel);
 
   let raf=0, beats=0, pulse=0, livesAt=0, groups='';
+  let joining=player.telemetry.joining;
   const hits=[...player.telemetry.hits];
   function frame(t:number) {
     raf=requestAnimationFrame(frame);
@@ -197,6 +201,10 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     pulse=beats!==tel.beats?1:pulse*.92;
     beats=tel.beats;
     world.setLevel(playing?tel.breath:.3,playing?pulse:0);
+    if(playing && joining!==tel.joining) {
+      joining=tel.joining;
+      if(joining) labels?.joining(joining);
+    }
     world.cues(playing?tel.joining:undefined,playing?tel.waiting:undefined);
     if(t-livesAt>300) {
       livesAt=t;

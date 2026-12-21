@@ -27,6 +27,11 @@ export function tags(root: HTMLElement, world: World, start: number) {
   const nodes: HTMLSpanElement[] = [];
   return {
     show(i:number) { until.set(i,performance.now()+3200); },
+    joining(part:Part) {
+      world.groups.forEach((_,i)=>{
+        if(musician(world,i).part===part) until.set(i,performance.now()+3200);
+      });
+    },
     draw(t:number,w:number,h:number,muted:Set<number>) {
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups;

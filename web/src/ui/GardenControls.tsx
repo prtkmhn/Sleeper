@@ -32,7 +32,8 @@ const STEPS = [
   { cls:'side', text:'Flick a player sideways to mute. Tap its icon to recall.' },
   { cls:'side', text:'Sweep across open water to switch sounds.' },
   { cls:'circle', text:'Circle faster or slower to set the tempo.' },
-  { cls:'up', text:'Move two fingers up or down for master volume.' },
+  { cls:'pair', text:'Move two fingers up or down for master volume.' },
+  { cls:'spread', text:'Spread two fingers to open the ocean map.' },
   { cls:'hold', text:'Tap the water for a note. Hold for tools and moods.' },
   { cls:'tilt', text:'Tilt your phone to look around.' },
 ];
@@ -50,6 +51,7 @@ export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt:
 
         {s.cls === 'circle' && <svg className="g-path" viewBox="0 0 200 200"><circle cx="100" cy="100" r="62" /></svg>}
         {s.cls === 'draw' && <svg className="g-path" viewBox="0 0 200 200"><path d="M30 120 C 60 60, 90 160, 120 90 S 170 70, 180 110" /></svg>}
+        {(s.cls==='pair'||s.cls==='spread') && <i className="g-finger second"><b /></i>}
         {s.cls === 'tilt' ? <i className="g-phone" /> : <i className="g-finger"><b /></i>}
       </div>
       <p className="ghost-text" key={`t${i}`}>{s.text}</p>
