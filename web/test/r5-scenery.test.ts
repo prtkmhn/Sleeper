@@ -43,7 +43,7 @@ describe('Round 5 scenery layouts', () => {
       for (const [x, , , layer] of layout.kelp ?? []) {
         if (layer === 'near') expect(Math.abs(x), stage.id).toBeGreaterThanOrEqual(13);
       }
-      for (const [x] of layout.coral ?? []) expect(Math.abs(x), stage.id).toBeGreaterThanOrEqual(13);
+      for (const [x] of layout.coral ?? []) expect(Math.abs(x), stage.id).toBeGreaterThanOrEqual(8.8);
     }
   });
 

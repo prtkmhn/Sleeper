@@ -352,6 +352,7 @@ uniform float uShelfLight;
 uniform float uKelpFloor;
 uniform float uReefNoteAge;
 uniform float uStageSediment; // 0 legacy, 1 stage daylight, 2 low abyssal light
+uniform float uSandBreath;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
 in float vHeat;
 out vec4 outColor;
@@ -407,6 +408,18 @@ void main() {
     float lace = caustics(vWp * 0.78, uTime);
     alb *= 1.0 + uShelfLight * (0.24 + 0.62 * pool);
     emit += alb * uShelfLight * (0.14 + 0.44 * lace * pool) * (0.48 + uLight);
+    if (uStageSediment == 1.0) {
+      // Indirect light off pale sediment softens the blue water absorption.
+      emit += alb * vec3(0.28, 0.25, 0.21) * (0.63 + pool * 0.37);
+      if (uSandBreath > 0.0) {
+        vec2 delta = vWp.xz - vec2(0.0, 14.0);
+        float dist = abs(length(delta) - uSandBreath);
+        float arc = 1.0 - smoothstep(0.044, 0.26, dist);
+        float falloff = 0.58 + 0.42 * sin(atan(delta.y, delta.x) * 9.0 + uTime * 0.45);
+        emit += vec3(0.88, 0.56, 0.42) * (arc * (0.12 + falloff * 0.34)
+             + (1.0 - smoothstep(0.0, 0.72, dist)) * 0.065);
+      }
+    }
     if (uStageSediment > 1.5) emit += alb * vec3(0.41, 0.55, 0.78) * (0.17 + 0.41 * crest);
     if (uAbyss > 0.0) {
       vec2 cell = vWp.xz * 0.8;
@@ -504,7 +517,8 @@ void main() {
          * (vMat == 0 ? 0.24 + 0.8 * fres + 0.42 * max(n.y, 0.0) : 0.39 + banks * 0.65);
   }
   if (vMat == 0 || vMat == 1) {
-    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
+    float waterTint = uStageSediment == 1.0 && vMat == 1 ? 0.24 : 0.6 - 0.46 * uVent;
+    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), waterTint);
   }
   // Keep vent faces readable through the hot haze. Remote cliffs still
   // fade before the edge of the floor.
@@ -760,6 +774,7 @@ export class Scenery {
   private kelpCursor = 0;
   private reefNote = -100;
   private time = 0;
+  private stageEnteredAt = 0;
   private timing?: SceneryTiming;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
@@ -832,6 +847,7 @@ export class Scenery {
     if (this.builtStage?.id === stage.id && this.builtStage.bandY === bandY) return true;
     this.buildGeometry(look, bandY, seed, detail, layout);
     this.builtStage = { id: stage.id, bandY };
+    this.stageEnteredAt = this.time;
     return true;
   }
 
@@ -1326,15 +1342,16 @@ export class Scenery {
         [-30, -21, -14, 13], [-35, -22, -27, 15], [-50, -25, -55, 18]]) {
         const p: V3 = [x, bandY + y, z];
         const crown = island(g, p, radius, 'reef', seed + z, false, false, [0.83, 1.42, 1.05], true);
-        const top = crown.reduce((best, spot) => spot.p[1] - Math.abs(spot.p[0] - (x + 4)) * 0.9 >
-          best[1] - Math.abs(best[0] - (x + 4)) * 0.9 ? spot.p : best, p);
+        const top = crown.reduce((best, spot) => spot.p[1] + (spot.p[0] - x) * 1.65 >
+          best[1] + (best[0] - x) * 1.65 ? spot.p : best, p);
         crowns.set(z + 1, top);
         this.solids.push({ p, r: radius * 0.83 });
       }
     }
     for (const [x, z, size, form, tint] of layout.coral ?? []) {
       const top = crowns.get(z);
-      const p: V3 = top ? add(top, [0, -0.24, 0]) : [x, height(x, z), z];
+      const p: V3 = top ? add(top, [layout.reefWall ? Math.max(0, x - top[0]) * 0.45 : 0, -0.24, 0])
+        : [x, height(x, z), z];
       const color = hex(tint);
       if (form === 'branch') branchCoral(g, r, p, size, color);
       if (form === 'brain') brainCoral(g, r, p, size, color);
@@ -1396,6 +1413,15 @@ export class Scenery {
       gl.uniform1f(p.u.uKelpFloor, Number(this.kelpFloor));
       gl.uniform1f(p.u.uReefNoteAge, f.time - this.reefNote);
       gl.uniform1f(p.u.uStageSediment, this.stageSediment);
+      const breath = this.stage?.id === this.builtStage?.id ? this.stage?.breath : undefined;
+      let breathRadius = 0;
+      if (breath) {
+        const phase = (f.time - this.stageEnteredAt) % (breath.inSeconds + breath.outSeconds);
+        const linear = phase <= breath.inSeconds ? phase / breath.inSeconds :
+          1 - (phase - breath.inSeconds) / breath.outSeconds;
+        breathRadius = 2.5 + 2.2 * linear * linear * (3 - 2 * linear);
+      }
+      gl.uniform1f(p.u.uSandBreath, breathRadius);
       draw(gl, this.rocks, gl.TRIANGLES);
     }
     if (this.plants) {

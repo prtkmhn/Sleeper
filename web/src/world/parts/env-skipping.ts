@@ -18,7 +18,7 @@ const float duration = stepTime * float(${STONE_BOUNCES});
 vec3 track(float time, float variation) {
   float t = time / duration;
   float flip = mod(variation, 2.0) < 0.5 ? -1.0 : 1.0;
-  return vec3(flip * mix(-8.0, 8.5, t), 0.0, 17.0 - 17.0 * t - mod(variation, 3.0) * 2.3);
+  return vec3(flip * mix(-6.9, 7.7, t), 0.0, 18.0 - 20.0 * t - mod(variation, 3.0) * 2.3);
 }
 void main() {
   vec2 note = uThrows[gl_InstanceID];
@@ -33,7 +33,8 @@ void main() {
     float elapsed = age - impact;
     float spread = 0.18 + elapsed * 3.65;
     p = track(impact, note.y) + vec3(aPos.x, 0.0, aPos.z) * (spread + aPos.y * (0.11 + elapsed * 0.04));
-    p.y -= 0.09;
+    // A moving, shallow ridge gives the annulus a visible face at grazing angles.
+    p.y = -0.11 - (1.0 - abs(aPos.y)) * 0.25 + aPos.y * 0.19;
     vFade = smoothstep(0.0, 0.055, elapsed) * (1.0 - smoothstep(0.09, 1.1, elapsed));
     vNormal = vec3(0.0, -1.0, 0.0);
   } else {
@@ -41,10 +42,10 @@ void main() {
     float t = fract(age / stepTime);
     float lift = (1.28 - bounce * 0.31) * 4.0 * t * (1.0 - t);
     float tilt = sin(age * 26.0) * 0.34;
-    vec3 shape = aPos.xyz * vec3(0.49, 0.19, 0.33);
+    vec3 shape = aPos.xyz * vec3(0.68, 0.22, 0.43);
     shape.xy = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * shape.xy;
     p = track(age, note.y) + shape + vec3(0.0, lift - 0.08, 0.0);
-    vNormal = normalize(aPos.xyz / vec3(0.49, 0.19, 0.33));
+    vNormal = normalize(aPos.xyz / vec3(0.68, 0.22, 0.43));
     vFade = step(0.0, age) * (1.0 - smoothstep(duration - 0.08, duration, age));
   }
   vWorld = p;
@@ -71,7 +72,7 @@ void main() {
   vec3 v = normalize(uCam - vWorld);
   float rim = pow(1.0 - abs(dot(n, v)), 2.0);
   vec3 color = vec3(0.19, 0.14, 0.095) * (0.5 + max(n.y, 0.0));
-  color += vec3(0.75, 0.61, 0.37) * (rim * 0.31 + 0.08 + 0.15 * caustics(vWorld, uTime));
+  color += vec3(0.75, 0.61, 0.37) * (rim * 0.51 + 0.12 + 0.15 * caustics(vWorld, uTime));
   outColor = vec4(fogged(color, vWorld), vFade);
 }`;
 
@@ -90,10 +91,10 @@ export class SkippingStones {
       const start = positions.length / 4;
       for (let i = 0; i <= faces; i++) {
         const angle = (i / faces) * 2 * Math.PI;
-        for (const width of [-1, 1]) positions.push(Math.cos(angle), width, Math.sin(angle), impact);
+        for (const width of [-1, 0, 1]) positions.push(Math.cos(angle), width, Math.sin(angle), impact);
         if (i === faces) continue;
-        const a = start + i * 2;
-        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        const a = start + i * 3;
+        indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4);
       }
     }
     const start = positions.length / 4, sides = 12, levels = 6;
