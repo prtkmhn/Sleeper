@@ -40,7 +40,7 @@ describe('playing the reef', () => {
     expect(f.time - fast).toBeLessThan(1);
     expect(f.spread).toBeGreaterThan(tight);
     expect(f.visible).toBe(1);
-    expect(f.alpha[0]).toBeCloseTo(0.26);
+    expect(f.alpha[0]).toBeCloseTo(0.48);
     expect(f.pitch).toBeCloseTo(-1);
     swim(1);
     expect(f.visible).toBe(20);

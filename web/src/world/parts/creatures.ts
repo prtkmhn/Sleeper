@@ -92,7 +92,8 @@ function eyeOf(sp: Species): [number, number, number, number] {
   const u = sp.pattern >= 20 ? 0.145 : sp.pattern === 8 ? 0.068
     : sp.pattern === 3 ? 0.128 : sp.pattern === 13 ? 0.23 : clamp(reach * 0.85, 0.045, 0.15);
   const [hw, hh, yo] = station(sp, u);
-  return [u, yo + hh * 0.22, SCALED.has(sp.pattern) ? Math.min(0.049, hh * 0.52) : Math.max(0.009, hh * 0.31), hw * 0.45];
+  const radius = SCALED.has(sp.pattern) ? Math.min(0.064, hh * 0.7) : clamp(hh * 0.42, 0.023, sp.length > 8 ? 0.025 : 0.036);
+  return [u, yo + hh * 0.18, radius, hw * 0.34];
 }
 
 /** Adds a flat fin as a fan of triangles from its first outline point. */
@@ -337,7 +338,7 @@ void main() {
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
   vec3 side = cross(f, up);
   // A lone muted glint must still be legible as a finger target.
-  float s = iPos.w * (1.0 + 1.7 * uGhost);
+  float s = iPos.w * (1.0 + 1.35 * uGhost);
   vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
   vN = normalize(f * aNrm.x + up * aNrm.y + side * aNrm.z);
@@ -416,8 +417,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c = mix(c, uAccentC, max(s, stripe * 0.5) * shade);
   } else if (p == 9) {
     if (part == 5.0) {
-      float eye = length(vec2(lp.x - 0.45, abs(lp.z) - 0.12));
-      c = mix(uTopC, vec3(0.008), 1.0 - smoothstep(0.009, 0.016, eye));
+      c = uTopC;
     }
   } else if (p == 3) {
     float blaze = (1.0 - smoothstep(0.0, 0.03, abs(lp.y + 0.012 - sin(u * 6.0) * 0.012))) * step(0.15, u) * step(u, 0.72) * step(0.035, abs(lp.z));
@@ -631,14 +631,16 @@ void main() {
     }
   }
   float eyeMask = 0.0; vec2 eyeP = vec2(9.0);
-  if (uEye.z > 0.0 && !finPart) {
+  bool foil = uPattern == 9 && vUv.y == 5.0;
+  if ((uEye.z > 0.0 && !finPart) || foil) {
     // an eye: a dark pupil in a gold or silver iris with a dark rim, set into the side of the head
-    eyeP = vec2(vUv.x - uEye.x, vLp.y - uEye.y) / uEye.z;
+    eyeP = foil ? vec2(vLp.x - 0.46, abs(vLp.z) - 0.114) / 0.025
+                : vec2(vUv.x - uEye.x, vLp.y - uEye.y) / uEye.z;
     float r = length(eyeP);
-    eyeMask = (1.0 - smoothstep(0.85, 1.0, r)) * smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z));
+    eyeMask = (1.0 - smoothstep(0.87, 1.08, r)) * (foil ? 1.0 : smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z)));
     vec3 iris = mix(vec3(0.78, 0.6, 0.22), vec3(0.82, 0.86, 0.9), step(0.5, uFish)) * (0.75 + 0.25 * sin(atan(eyeP.y, eyeP.x) * 14.0));
-    vec3 ec = mix(vec3(0.015, 0.02, 0.03), iris, smoothstep(0.53, 0.63, r));
-    ec = mix(ec, vec3(0.03), smoothstep(0.8, 0.92, r));
+    vec3 ec = mix(vec3(0.003, 0.007, 0.016), iris, smoothstep(0.52, 0.63, r));
+    ec = mix(ec, vec3(0.01), smoothstep(0.79, 0.91, r));
     albedo = mix(albedo, ec, eyeMask);
     n = normalize(mix(n, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eyeMask));
   }
@@ -663,16 +665,30 @@ void main() {
       col = mix(col, water(-v) * 0.9 + albedo * 0.25, finFar * 0.35) + albedo * back * 0.5 * uLight;
     }
   }
-  col = mix(col, albedo * 0.85, eyeMask);
-  // the catchlight that makes an eye look alive
-  col += vec3(0.9, 0.95, 1.0) * eyeMask * (1.0 - smoothstep(0.11, 0.26, length(eyeP - vec2(-0.28, 0.3)))) * (0.6 + 0.6 * uLight);
   // the water's light wraps round the silhouette
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.09 + 0.24 * dark);
   // At phone scale the rim may be subpixel. Carry part of each note into
   // the body, with a pearl highlight so warm fish separate from vent water.
   vec3 pearl = mix(uAccent, vec3(0.82, 0.94, 1.0), 0.34);
   col += albedo * vec3(0.12, 0.16, 0.19) * (0.35 + dark);
-  col += uAccent * emit * (0.7 + 0.6 * uBeat) + pearl * uGlow * (0.045 + 0.38 * fres);
+  // Keep a dark dorsal silhouette against the bright surface, even during
+  // a note. A narrow band picks up the sky along the leading edge of a ray.
+  bool ray = uPattern == 7 || uPattern == 14;
+  float back = smoothstep(-0.38, 0.16, vLn.y + vLp.y * 3.0);
+  float shade = ray ? 0.6 + 0.4 * back : back;
+  if (ray) {
+    float edge = smoothstep(0.68, 1.0, abs(vLn.x));
+    float spots = smoothstep(0.14, 0.38, albedo.r) * back;
+    float mantle = 1.0 - smoothstep(0.02, 0.46, abs(vLp.z));
+    vec3 ink = mix(vec3(0.011, 0.055, 0.12), vec3(0.005, 0.012, 0.035), mantle);
+    col = mix(col, ink, (0.89 + 0.09 * back) * (1.0 - 0.68 * spots));
+    col += pearl * edge * 0.29;
+  } else if (uPattern == 20 || uPattern == 22) {
+    col *= 1.0 - 0.94 * back;
+  }
+  float rim = pow(max(0.0, 1.0 - abs(dot(n, v))), 1.7);
+  col += uAccent * emit * (0.7 + 0.6 * uBeat) + pearl * (0.19 + 0.52 * uGlow) * rim;
+  col += vec3(0.48, 0.78, 1.0) * dark * rim * 0.46;
   if (uPattern == 23) {
     // A diffuse halo survives when the individual light organs are subpixel.
     float halo = 1.0 - smoothstep(0.01, 0.105, abs(vLp.y + 0.035));
@@ -691,9 +707,12 @@ void main() {
   // Alternate the players. The light travels down the flanks as it decays.
   float played = 1.0 - step(0.5, mod(vMember.y - uMusic.z, 3.0));
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
-  vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.62);
-  lit += pearl * uMusic.y * (0.08 + played * (0.5 + fres + trail * 1.5)) * (1.0 - eyeMask);
-  lit += uGhost * vec3(0.22, 0.54, 0.68) * (0.4 + fres);
+  vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
+  lit += pearl * uMusic.y * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
+  // Finish the pupil and catchlight after the fog and note highlights.
+  float glint = 1.0 - smoothstep(0.1, 0.29, length(eyeP - vec2(-0.24, 0.24)));
+  lit = mix(lit, albedo * 0.79 + vec3(1.15) * glint, eyeMask);
+  lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.45 + rim);
   outColor = vec4(lit, vMember.x);
 }`;
 
@@ -776,12 +795,14 @@ export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: num
  * Two neighbours start broadside at different depths. A solitary pod has room for a long pass. */
 export function groupRoute(origin: V3, slot: number, paired: boolean, speed: number): Route {
   const left = slot === 0 || slot === 2;
-  const height = paired ? [14.3, -13.5, -17, 17.5][slot] : slot === 1 ? -15 : 16.5;
-  const x = paired ? (left ? -10 : 10) : 0;
-  const phase = (left ? 1 : -1) * Math.PI * 0.54;
-  const eight = slot === 3;
-  return makeRoute(add(origin, [x, height, 0]), paired ? 5.6 : 14, eight ? 3.6 : 5.2,
-    paired ? 1.5 : 1.8, clamp(0.32 + speed * 0.17, 0.38, 0.88), slot % 2 ? -1 : 1, phase, eight);
+  const height = paired ? [13.6, -10, -14.2, 15.1][slot] : slot === 1 ? -11.5 : 14;
+  const x = paired ? (left ? -7.2 : 7.8) : 0;
+  // Swim into the channel broadside, then bank away. Depth and timing
+  // differ between rows so the whole cast never turns in unison.
+  const phase = [0.69, 0.42, 0.52, 0.34][slot] * Math.PI;
+  const depth = [9, 6, 10, 7][slot];
+  return makeRoute(add(origin, [x, height, depth]), paired ? 4.1 : 10, slot === 3 ? 1.8 : 2.8,
+    1.4, clamp(0.26 + speed * 0.11, 0.35, 0.66), left ? -1 : 1, phase, slot === 3);
 }
 
 const PLANKTON: Partial<Record<Part, [string, string]>> = {
@@ -794,8 +815,8 @@ const PLANKTON: Partial<Record<Part, [string, string]>> = {
 function swarmRoute(origin: V3, i: number, speed: number): Route {
   const side = i % 2 ? 1 : -1;
   const row = Math.floor(i / 2);
-  const p: V3 = [side * (row === 0 ? 10 : 13), [0, -27, 27, -7, 8][row] ?? 0, -1];
-  return makeRoute(add(origin, p), 3.8, 3.4, 1.6, 0.48 + speed * 0.2, side, side * 1.6, true);
+  const p: V3 = [side * (row === 0 ? 10 : 11), [1, -23, 24, -6, 8][row] ?? 0, 4];
+  return makeRoute(add(origin, p), 3, 2.7, 1.6, 0.48 + speed * 0.2, side, side * 1.6, true);
 }
 
 function formation(leader: Swimmer, offset: V3, wave: number): V3 {
@@ -839,7 +860,7 @@ export class Formation {
       const speed = 1 / (1.12 + 0.56 * ((i * 0.618) % 1));
       const life = this.life[i] = clamp(this.life[i] + dt * (entering ? speed : -1.35));
       if (life > 0) this.visible = i + 1;
-      const opacity = !level && !i ? 0.26 : 1;
+      const opacity = !level && !i ? 0.48 : 1;
       this.alpha[i] += (opacity * clamp(life * 2) - this.alpha[i]) * (1 - Math.exp(-dt * 9));
     }
   }
@@ -928,22 +949,24 @@ export class Creatures {
       if (!sp) return;
       const m = buildCreature(this.gl, sp, detail);
       const slot = si % 3;
-      const route = groupRoute(origin, slot, slot === 0 ? voices.length > 3 : animals.length > 2, sp.speed);
+      const route = groupRoute(origin, slot, slot === 0 ? voices.length > animals.length : animals.length > 2, sp.speed);
       const start = routeAt(route, 0), dir = norm(sub(routeAt(route, 0.1), start));
       // Keep small animals legible and leave room for a whale to turn inside a phone frame.
-      const size = clamp((sp.pattern <= 14 ? 5.3 : 4.1) / sp.length, 1, sp.pattern <= 14 ? 3.7 : sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
+      const length = sp.id === 'cell' ? 2.2 : sp.swim === 'wing' ? 6.8
+        : sp.swim === 'paddle' || sp.swim === 'drift' ? 6.2 : 8.5;
+      const size = clamp(sp.length, length, 11.8) / sp.length;
       const leader = new Swimmer(start, dir, size);
       const n = Math.max(5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
         // Alternate above and below the leader so a broadside pod reads as
         // separate silhouettes. Spread the first cells into a loose spiral.
-        const spacing = Math.min(6, size * sp.length);
+        const spacing = Math.min(6.5, size * sp.length);
         const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
         const off: V3 = sp.id === 'cell'
           ? [Math.cos(i * 2.4) * Math.sqrt(i) * 2.2, Math.sin(i * 2.4) * Math.sqrt(i) * 1.35, r.range(-2, 2)]
-          : [-row * spacing * 0.73, side * spacing * (0.31 + row * 0.13), side * spacing * r.range(0.55, 0.95)];
-        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.62, 0.87) * Math.min(1, 7 / (size * sp.length)));
+          : [-Math.sqrt(row) * spacing * 0.51, side * spacing * (0.12 + Math.sqrt(row) * 0.51), -side * spacing * r.range(0.4, 0.85)];
+        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.63, 0.84) * Math.min(1, 9 / (size * sp.length)));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
       this.cast.push({ id, voice: voices[si], school: false, visible: 0 });
@@ -973,7 +996,9 @@ export class Creatures {
         const radius = Math.sqrt(r.next() * (1 - x * x));
         const offset: V3 = ssp.pattern === 31
           ? [radius * Math.cos(a) * 2.1, x * 4.1, radius * Math.sin(a) * 2.1]
-          : [x * 5.4, radius * Math.sin(a) * 2.05 + 0.6 * Math.sin(x * 3), radius * Math.cos(a) * 2];
+          : [x * 5.9, radius * Math.sin(a) * 2.95 + 0.9 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
+        // Keep the first, pickable fish near the centre even when muted.
+        if (!i) offset.fill(0);
         off.set(offset, i * 3);
         pos.set(formation(leader, offset, 0), i * 3);
         phase[i] = r.range(0, 20);
@@ -982,7 +1007,7 @@ export class Creatures {
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.38, 1.12) : ssp.pattern === 24 ? r.range(1.8, 2.65) : r.range(2.55, 3.7);
+        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.47, 1.25) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(3.9, 5.4);
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -1108,6 +1133,12 @@ export class Creatures {
         hit(i, pos);
         const step = scale(sw.dir, sw.size * pod.sp.length * 0.2);
         for (const k of [-2, -1, 1, 2]) hit(i, add(pos, scale(step, k)));
+        if (pod.sp.swim === 'wing') {
+          const model = sw.model(pos);
+          const span = scale([model[8], model[9], model[10]], pod.sp.length * 0.25);
+          const shoulder = add(pos, step);
+          for (const k of [-3, -2, -1, 1, 2, 3]) hit(i, add(shoulder, scale(span, k)));
+        }
       }
     });
     this.schools.forEach((_, i) => {
@@ -1149,13 +1180,14 @@ export class Creatures {
       const previousPitch = form.pitch;
       form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0, this.waiting.includes(group.voice));
       group.visible = form.visible;
-      g.route.c[1] += (form.pitch - previousPitch) * 7;
+      g.route.c[1] += (form.pitch - previousPitch) * 4;
       g.leader.follow(g.route, form.time, dt, this.selected === i);
       return form;
     };
     this.pods.forEach((pod, i) => {
       const form = live(pod, i);
       const L = pod.leader;
+      if (pod.sp.swim === 'wing') L.roll += 0.33 * Math.sin(form.time * 0.52 + i * 2);
       form.place(0, L.pos, 0, f, L.dir);
       let j = 0;
       for (const m of pod.members) {
