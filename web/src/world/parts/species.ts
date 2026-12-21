@@ -177,7 +177,7 @@ export const SPECIES: Record<string, Species> = {
       [0.55, 0.28, 0.15, 0.03], [0.72, 0.21, 0.11, 0.02], [0.86, 0.1, 0.06, 0.01], [0.95, 0.03, 0.03, 0], [1, 0.008, 0.008, 0]],
     flat: 0.6,
     fins: [
-      { kind: 'flipper', at: 0.22, shape: [[0, 0], [0.04, 0.12], [0.1, 0.32], [0.15, 0.48], [0.16, 0.46], [0.12, 0.25], [0.1, 0.06], [0.08, 0]], droop: 0.2, sweep: 0.9 },
+      { kind: 'flipper', at: 0.22, shape: [[0, 0], [0.04, 0.12], [0.1, 0.38], [0.15, 0.5], [0.16, 0.48], [0.12, 0.25], [0.1, 0.06], [0.08, 0]], droop: 0.39, sweep: 0.72 },
       { kind: 'flipper', at: 0.8, shape: [[0, 0], [0.04, 0.06], [0.09, 0.12], [0.1, 0.1], [0.07, 0]], droop: 0.1, sweep: 1.2 },
     ],
     swim: 'paddle', freq: 0.3, amp: 0.4, wave: 0.5, speed: 0.9, pattern: 8,
@@ -500,8 +500,11 @@ for (const [id,[profile,pattern,top,belly,accent]] of Object.entries(stock)) {
   if (profile === 'flatfish') fins.splice(0,fins.length,{kind:'foil',at:.17,shape:mirror([[0,0],[.13,.20],[.26,.26],[.44,.22],[.59,.12],[.68,0]])});
   if (id === 'flyingFish' || id === 'chimera') fins.push({kind:'pectoral',at:.25,shape:[[0,0],[.23,.32],[.47,.5],[.51,.24],[.26,.04]],droop:.17,sweep:.65});
   if (id === 'viperfish') fins.push({kind:'fangs',at:.07,shape:[]});
+  if (id === 'herring') fins[0] = {kind:'dorsal',at:.38,shape:[[0,0],[.035,.092],[.086,.07],[.16,0]]};
+  if (id === 'anchovy') fins[0] = {kind:'dorsal',at:.39,shape:[[0,0],[.055,.037],[.096,.028],[.13,0]]};
+  const proportions = id === 'herring' ? [1.15,1.17] : id === 'anchovy' ? [.81,.89] : [1,1];
   SCHOOLS[id] = {...SCHOOLS.sardine, id, pattern, top, belly, accent, fins,
-    body:[...section.map(([w,h,y],i): Species['body'][number] => [stations[i],w,h,y]), [1,.004,.005,0]],
+    body:[...section.map(([w,h,y],i): Species['body'][number] => [stations[i],w*proportions[0],h*proportions[1],id==='anchovy' && i===0 ? -.023 : y]), [1,.004,.005,0]],
     freq:profile === 'eel' ? 1.75 : 2.6, amp:profile === 'eel' ? .14 : .065,
     wave:profile === 'eel' ? 7.8 : 4.2,
   };

@@ -373,13 +373,18 @@ function diverMesh(g: Geo, L: number): void {
     }, region, PART.body, sides);
   };
   limb([[.42,.028,0],[.395,.025,0],[.354,.018,0],[.327,.005,0]], [.018,.049,.053,.018], .05, 14);
-  limb([[.347,.006,0],[.284,0,0],[.17,0,0],[.065,0,0],[-.067,-.004,0]], [.034,.081,.08,.061,.065], .3, 15);
+  for (const side of [-1,1]) {
+    const z=side*.043;
+    const frame: V3[] = [[.385,.032,z],[.376,.053,z],[.358,.05,z],[.349,.031,z],[.356,.009,z],[.378,.008,z],[.385,.032,z]];
+    addTube(g,frame.map(p=>scale(p,L)),()=>L*.006,.072,PART.head,6);
+  }
+  limb([[.362,.006,0],[.284,0,0],[.17,0,0],[.065,0,0],[-.067,-.004,0]], [.034,.081,.08,.061,.065], .3, 15);
   for (const sign of [-1,1]) {
     const z = sign*.074;
-    limb([[.273,-.011,z],[.18,-.026,z*1.56],[.104,-.012,z*1.7],[-.009,-.012,z*1.5],[-.045,-.013,z*1.36]], [.029,.023,.019,.015,.009], .32);
+    limb([[.273,-.011,z],[.18,-.026,z*1.56],[.104,-.042+sign*.025,z*1.93],[-.009,-.024+sign*.026,z*1.75],[-.045,-.013+sign*.021,z*1.36]], [.029,.023,.019,.015,.009], .32);
     limb([[-.034,-.012,z*1.36],[-.065,-.012,z*1.28]], [.014,.004], .46);
-    limb([[-.054,-.01,z*.53],[-.158,-.022,z*.68],[-.246,-.01,z*.83],[-.326,-.035,z*.98]], [.049,.037,.027,.014], .61);
-    addFinSurface(g,[[-.308,-.035,z],[-.38,-.041,z-sign*.035],[-.536,-.061,z-sign*.046],[-.57,-.068,z+sign*.043],[-.388,-.051,z+sign*.035]].map(v=>scale(v as V3,L)),[0,1,0],.89,PART.tail);
+    limb([[-.054,-.01,z*.53],[-.158,-.022+sign*.023,z*.91],[-.246,-.01+sign*.034,z*1.15],[-.326,-.035+sign*.046,z*1.3]], [.049,.037,.027,.014], .61);
+    addFinSurface(g,[[-.308,-.035,z],[-.38,-.041,z-sign*.035],[-.536,-.061,z-sign*.046],[-.57,-.068+sign*.039,z+sign*.043],[-.388,-.051,z+sign*.035]].map(v=>scale(v as V3,L)),[0,1,0],.89,PART.tail);
   }
 }
 
@@ -603,7 +608,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c = mix(c,uAccentC,smoothstep(.49,.69,vnoise(lp*38.0))*.64);
       if (p == 56) {
         float eyes = min(length(lp.xz-vec2(.345,.074)),length(lp.xz-vec2(.31,-.036)));
-        c = mix(c,vec3(.016,.02,.017),(1.0-smoothstep(.015,.026,eyes))*step(.15,ln.y));
+        c = mix(c,vec3(.016,.02,.017),(1.0-smoothstep(.021,.031,eyes))*step(.15,ln.y));
       }
     } else if (p == 55) {
       float bars = smoothstep(.59,.88,sin(u*91.0+lp.y*29.0+sin(u*19.0+lp.y*38.0)));
@@ -692,7 +697,8 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       shine *= 1.6;
     } else {
       float sc = 1.0 - smoothstep(0.0, 0.12, cells(vec2(lp.x, lp.y + lp.z) * 40.0).y - cells(vec2(lp.x, lp.y + lp.z) * 40.0).x);
-      c = mix(uBellyC, uAccentC * 2.0, sc * 0.5) * (up > 0.0 ? 0.75 : 1.0);
+      c = mix(uBellyC, uAccentC * 2.0, sc * .63) * (up > 0.0 ? .69 : 1.0);
+      if (part == 2.0) c = mix(c,uTopC,.43) + vec3(.067,.075,.037) * smoothstep(.22,.79,abs(lp.z));
     }
   } else if (p == 10) {
     c *= .73 + .48 * fbm(lp * 24.0);
@@ -807,7 +813,8 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c = mix(uAccentC,vec3(.025,.105,.13),mask);
       c = mix(c,vec3(.035,.029,.024),smoothstep(.048,.068,lp.y));
       emit = mask * .08;
-      shine = .6 + mask * 1.1;
+      if (part == 5.0) { c = vec3(.025,.075,.081); mask = 1.0; }
+      shine = .6 + mask * 1.15;
     } else if (u > .43 && u < .49) c = uAccentC;
     else c = mix(uTopC,vec3(.12,.24,.26),smoothstep(.017,.042,abs(lp.z))*.59);
     if (part == 1.0) c = mix(uTopC,vec3(.16,.42,.49),.61);
@@ -1646,7 +1653,11 @@ export class Creatures {
           const x = dot(onPlane,right),y = dot(onPlane,up);
           const need = hero.radius*depth/heroDepth*.74 + radius*.72;
           const outside = Math.hypot(x,y);
-          if (outside < need && outside > .001) for (let k=0;k<3;k++) position[k] += up[k] * ((y<0?-1:1)*Math.sqrt(Math.max(0,need*need-x*x))-y);
+          if (outside < need) {
+            const side = j === 0 && i % 2 === 0 ? 1 : -1;
+            const clearance = side * Math.sqrt(Math.max(0,need*need-x*x));
+            for (let k=0;k<3;k++) position[k] += up[k] * (clearance-y);
+          }
         }
       }
       collision.push({position,radius});
