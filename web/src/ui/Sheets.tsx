@@ -64,7 +64,7 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
       <div className="chips">
         <button className={`chip ${s.timerKind === 'none' ? 'on' : ''}`} onClick={() => setTimer('none')}>No timer</button>
         {opts.map((m) => (
-          <button key={m} className={`chip ${s.timerKind === 'fixed' && s.timerMinutes === m ? 'on' : ''}`} onClick={() => setTimer('fixed', m)}>
+          <button key={m} className={`chip ${s.timerKind === 'fixed' && s.timerMinutes === m ? 'on' : ''}`} aria-pressed={s.timerKind === 'fixed' && s.timerMinutes === m} onClick={() => setTimer('fixed', m)}>
             {m < 60 ? `${m} min` : `${m / 60} h`}
           </button>
         ))}
@@ -82,7 +82,7 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
         <label className="toggle grow"><span>Alarm</span>
           <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
         </label>
-        <input className="time" type="time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
+        <input className="time" type="time" aria-label="Alarm time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
           onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
       </div>
       <div className="divider" />
@@ -100,7 +100,7 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
           </select>
         </label>
       </div>
-      <button className={`wide-btn ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setTimer('intervals')}>
+      <button className={`wide-btn ${s.timerKind === 'intervals' ? 'on' : ''}`} aria-pressed={s.timerKind === 'intervals'} onClick={() => setTimer('intervals')}>
         {s.timerKind === 'intervals' ? 'Intervals on' : 'Use intervals'}
       </button>
     </Sheet>
@@ -239,7 +239,7 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOutput?: () => void }) {
   const st = useSettings();
   const stats = useStats();
   const sessions = stats.sessions.filter((entry) => publicStage(entry.mode));
@@ -250,7 +250,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const total = Object.values(week).reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...Object.values(week));
   return (
-    <Sheet title="You" onClose={onClose}>
+    <Sheet title="Settings" onClose={onClose}>
+      {onOutput && <button type="button" className="wide-btn" onClick={onOutput}>Audio output</button>}
       <div className="stats">
         <div><b>{streak(sessions)}</b><span>day streak</span></div>
         <div><b>{Math.round(total)}</b><span>minutes this week</span></div>

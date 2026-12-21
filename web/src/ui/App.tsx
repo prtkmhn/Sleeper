@@ -1,17 +1,17 @@
-import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 import { useEffect, useState } from 'react';
-import { SoundPicker } from './picker/SoundPicker';
-import { publicStage, stageFromSearch } from './sounds';
-import { modeById } from '../core/modes';
 import { player } from '../audio/player';
 import { boot, getSession, play, selectMode } from '../state/session';
 import { settings, useSettings } from '../state/store';
-import { Spark } from './icons';
-import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
-import { Visual } from './Visual';
+import { EnergyCard } from './Energy';
 import { GardenScreen, type GardenSheet } from './Garden';
-import { useDeliberateTaps } from './taps';
+import { Output } from './Output';
 import { Sheet } from './Sheet';
+import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
+import { Favorites } from './picker/Favorites';
+import { SoundPicker } from './picker/SoundPicker';
+import { publicStage, stageFromSearch } from './sounds';
+import { useDeliberateTaps } from './taps';
+import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
 export const OPEN_SOUND_MOOD = 'lull:open-sound-mood';
 
@@ -19,15 +19,16 @@ export function openSoundMood(): void {
   window.dispatchEvent(new Event(OPEN_SOUND_MOOD));
 }
 
-type SheetName = GardenSheet | { session: string } | null;
+type SheetName = GardenSheet | 'favorites' | 'energy' | 'output' | { session: string } | null;
 
 export function useNow(ms: number): number {
-  const [n, setN] = useState(Date.now());
-  useEffect(() => { const i = window.setInterval(() => setN(Date.now()), ms); return () => window.clearInterval(i); }, [ms]);
-  return n;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(interval);
+  }, [ms]);
+  return now;
 }
-
-const getTelemetry = () => player.telemetry;
 
 export function App() {
   useEffect(() => {
@@ -42,42 +43,59 @@ export function App() {
     return () => window.removeEventListener('click', request, true);
   }, []);
   useDeliberateTaps();
-  const st = useSettings();
+
+  const { onboarded } = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);
+
   useEffect(() => {
     boot();
     const linked = stageFromSearch(window.location.search);
     if (linked && linked.id !== getSession().modeId) selectMode(linked.id);
   }, []);
-
   useEffect(() => {
-    if (!st.onboarded) return;
+    if (!onboarded) return;
     const openMood = () => setSheet('describe');
     window.addEventListener(OPEN_SOUND_MOOD, openMood);
     return () => window.removeEventListener(OPEN_SOUND_MOOD, openMood);
-  }, [st.onboarded]);
+  }, [onboarded]);
+
+  function close() { setSheet(null); }
+  function openLibrary() { setSheet('library'); }
 
   function chooseSound(id: string) {
     if (!publicStage(id)) return;
     selectMode(id);
     if (!getSession().playing && !getSession().starting) void play(id);
-    setSheet(null);
+    close();
   }
 
-  if (!st.onboarded) return <Onboarding />;
+  if (!onboarded) return <Onboarding />;
   return (
     <>
       <GardenScreen onSheet={setSheet} />
-      {sheet === 'library' && <SoundPicker onClose={() => setSheet(null)} onChoose={chooseSound} />}
-      {sheet === 'describe' && <DescribeSheet onClose={() => setSheet(null)} />}
-      {sheet === 'timer' && <TimerSheet onClose={() => setSheet(null)} />}
-      {sheet === 'mix' && <MixerSheet onClose={() => setSheet(null)} />}
-      {sheet === 'sensors' && <SensorsSheet onClose={() => setSheet(null)} />}
-      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet(null)} />}
-      {sheet && typeof sheet === 'object' && (
-        <SessionSheet id={sheet.session} onClose={() => setSheet(null)} onStarted={() => setSheet(null)} />
+      {(sheet === 'library' || sheet === 'describe') && (
+        <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'} />
       )}
+      {sheet === 'favorites' && <Favorites onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
+      {sheet === 'energy' && <EnergySheet onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
+      {sheet === 'timer' && <TimerSheet onClose={close} />}
+      {sheet === 'mix' && <MixerSheet onClose={close} />}
+      {sheet === 'sensors' && <SensorsSheet onClose={close} />}
+      {sheet === 'settings' && (
+        <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />
+      )}
+      {sheet === 'output' && <Output onClose={close} onBack={() => setSheet('settings')} />}
+      {sheet && typeof sheet === 'object' && <SessionSheet id={sheet.session} onClose={close} onStarted={close} />}
     </>
+  );
+}
+
+function EnergySheet({ onClose, onBack, onChoose }: { onClose: () => void; onBack: () => void; onChoose: (id: string) => void }) {
+  const date = new Date(useNow(30000));
+  return (
+    <Sheet title="Energy" onClose={onClose} onBack={onBack} backLabel="Back to Sounds">
+      <EnergyCard hour={date.getHours() + date.getMinutes() / 60} onChoose={onChoose} />
+    </Sheet>
   );
 }
 

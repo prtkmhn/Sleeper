@@ -1,28 +1,41 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+﻿import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import './picker.css';
-import { Close } from './icons';
+import { Back, Close } from './icons';
 
-export function Sheet({ title, onClose, children, variant, initialFocus }: { title: string; onClose: () => void; children: ReactNode; variant?: 'library'; initialFocus?: string }) {
+interface Props {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  variant?: 'library';
+  initialFocus?: string;
+  onBack?: () => void;
+  backLabel?: string;
+}
+
+export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back' }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    dialog.querySelector<HTMLInputElement>('.prompt input')?.focus();
-    useLayoutEffect(() => {
-    if (initialFocus) ref.current?.querySelector<HTMLElement>(initialFocus)?.focus();
-  }, [initialFocus]);
-  return () => dialog.close();
+    return () => dialog.close();
   }, []);
   useLayoutEffect(() => {
     if (initialFocus) ref.current?.querySelector<HTMLElement>(initialFocus)?.focus();
   }, [initialFocus]);
+
   return (
-    <dialog ref={ref} className={`sheet-backdrop${variant ? ` picker-${variant}` : ''}`} aria-label={title} onCancel={onClose} onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grab" />
+    <dialog ref={ref} className={`sheet-backdrop picker-glass${variant ? ` picker-${variant}` : ''}`}
+      aria-labelledby={titleId} aria-label={title}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="sheet">
         <div className="sheet-head">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
+          <div className="picker-heading">
+            {onBack && <button type="button" className="icon-btn" aria-label={backLabel} onClick={onBack}><Back /></button>}
+            <h2 id={titleId}>{title}</h2>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>

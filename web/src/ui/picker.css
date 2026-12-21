@@ -238,3 +238,112 @@ dialog.picker-library .sheet-head {
   .welcome-water::before, .welcome-water::after { animation: none; }
   .welcome-start { transition: none; }
 }
+
+dialog.sheet-backdrop.picker-glass { background: #03101c66; color: var(--picker-ink); }
+dialog.picker-glass:not(.picker-library) .sheet {
+  width: min(100%, 510px);
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-color: #beeaff4f;
+  background: linear-gradient(156deg, #163445ed, #081721f5 72%);
+  box-shadow: inset 0 1px #edfaff32, 0 22px 74px #030a11ad;
+  backdrop-filter: blur(14px) saturate(1.16);
+  animation: picker-arrive .42s ease-out both;
+  animation-timing-function: var(--picker-spring);
+}
+dialog.picker-glass:not(.picker-library) .sheet-head {
+  position: static;
+  margin: 0;
+  padding: 11px max(16px, env(safe-area-inset-right)) 7px max(16px, env(safe-area-inset-left));
+  background: transparent;
+}
+.picker-heading { min-width: 0; display: flex; align-items: center; gap: 10px; }
+dialog.picker-glass:not(.picker-library) .sheet-head h2 {
+  font: 400 clamp(26px, 8vw, 37px)/1.1 var(--picker-serif);
+  letter-spacing: -.035em;
+}
+dialog.picker-glass:not(.picker-library) .sheet-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.picker-glass .sheet-head .icon-btn {
+  flex: none;
+  background: linear-gradient(#d1efff23, #617c9b12);
+  border: 1px solid #c7eaff37;
+  box-shadow: inset 0 1px #e0f6ff28;
+}
+.picker-glass .sheet :is(.chip, .wide-btn, select, .time, .picker-favorite-current, .sound-nav button) {
+  color: var(--picker-ink);
+  border: 1px solid #b8e6fb40;
+  background: linear-gradient(155deg, #d5f2ff16, #97d8fe0c 75%);
+  box-shadow: inset 0 1px #e5f8ff18;
+}
+.picker-glass .sheet :is(.chip, .wide-btn).on {
+  color: #f4fdff;
+  border-color: #aee6ff;
+  background: #2e6784;
+}
+.picker-glass .sheet :is(select, .time) {
+  min-height: 44px;
+  border-radius: 10px;
+  padding-inline: 8px;
+}
+.picker-glass select option { background: #0b2738; }
+.picker-glass .sheet :is(.hint, .insights, .slider, .stats span) { color: var(--picker-muted); }
+.picker-glass .sheet :is(.stats, .week, .energy) {
+  border-color: #c7eaff35;
+  background: #bddffa0b;
+}
+.picker-glass .sheet .stats { margin: 15px 0; }
+.picker-glass .sheet .energy { margin: 0; }
+.picker-glass .sheet .energy .wide-btn { margin-top: 15px; }
+.picker-glass .toggle input { accent-color: #8dddfc; }
+.picker-glass meter { accent-color: #8dddfc; }
+.picker-glass meter::-webkit-meter-bar { border: 1px solid #b5e6fa4f; background: #050f19; }
+.picker-glass meter::-webkit-meter-optimum-value { background: linear-gradient(90deg, #3c8fad, #a8eaff); }
+.output-status { color: #d5f3ff; font-weight: 600; }
+
+.sound-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 13px;
+}
+.picker-glass .sound-nav button {
+  flex: 1;
+  padding-inline: 9px;
+  border-radius: 10px;
+  font-size: .83rem;
+}
+.picker-favorite-current {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  padding: 9px 12px;
+  text-align: left;
+}
+.picker-favorite-current > span:first-child { display: grid; color: #afe6ff; }
+.picker-glass .picker-favorite-current[aria-pressed=true] { border-color: #a3ddfa; }
+.picker-favorite-list { list-style: none; display: grid; gap: 6px; margin: 12px 0 0; padding: 0; }
+.picker-favorite-list li {
+  display: flex;
+  align-items: center;
+  padding: 3px 5px 3px 12px;
+  border: 1px solid #b8e6fb32;
+  border-radius: 12px;
+  background: #c6eaff0c;
+}
+.picker-favorite-play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.picker-favorite-play i { width: 23px; height: 10px; border-radius: 99px; }
+.picker-favorite-list .icon-btn { flex: none; color: #aadff8; }
+
+@media (min-width: 770px) {
+  dialog.picker-glass { align-items: center; padding-block: 12px; }
+  dialog.picker-glass .sheet { border-radius: 24px; border-bottom-width: 1px; }
+}

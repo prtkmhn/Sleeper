@@ -14,7 +14,7 @@ function tempoLabel({ start, end }: Stage['tempo']): string {
   return end === undefined ? `${start} BPM` : `${start} → ${end} BPM`;
 }
 
-export function SoundPicker({ onChoose, onClose, focusMood = false }: { onChoose: (id: string) => void; onClose: () => void; focusMood?: boolean }) {
+export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }: { onChoose: (id: string) => void; onClose: () => void; focusMood?: boolean; onNavigate: (page: 'favorites' | 'energy' | 'settings') => void }) {
   const { modeId } = useSession();
   const [mood, setMood] = useState('');
   return (
@@ -29,6 +29,11 @@ export function SoundPicker({ onChoose, onClose, focusMood = false }: { onChoose
           placeholder="Rainy evening, cozy" enterKeyHint="go" maxLength={240} />
         <button type="submit" disabled={!mood.trim()}>Find sound</button>
       </form>
+      <nav className="sound-nav" aria-label="Listening tools">
+        <button type="button" onClick={() => onNavigate('favorites')}>Favorites</button>
+        <button type="button" onClick={() => onNavigate('energy')}>Energy</button>
+        <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
+      </nav>
       <div className="sound-worlds">
         {STAGE_WORLDS.map((world) => {
           const stages = stagesIn(world).map((id) => STAGES[id]);
