@@ -8,6 +8,10 @@ function checkSpecies(id: string, species: Species) {
   expect(species.id).toBe(id);
   expect(species.length).toBeGreaterThan(0);
   expect(species.length).toBeLessThan(25);
+  expect(species.section ?? 1).toBeGreaterThan(0);
+  expect(species.section ?? 1).toBeLessThanOrEqual(2);
+  expect(species.flat ?? 0).toBeGreaterThanOrEqual(0);
+  expect(species.flat ?? 0).toBeLessThanOrEqual(1);
   expect(species.body.length).toBeGreaterThanOrEqual(3);
   expect(species.body[0][0]).toBe(0);
   expect(species.body.at(-1)?.[0]).toBe(1);
