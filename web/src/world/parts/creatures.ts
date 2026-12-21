@@ -80,7 +80,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
 }
 
 /** Skins that draw their own eyes. Rays get none: on a flat wing it would sit at the tip. */
-const OWN_EYES = new Set([1, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
+const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
 /** Bony fish: scales, rayed fins, a rainbow sheen. */
 const SCALED = new Set([10, 11, 20, 21, 22, 23]);
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
@@ -88,7 +88,8 @@ function eyeOf(sp: Species): [number, number, number, number] {
   if (OWN_EYES.has(sp.pattern) || sp.swim === 'wing') return [0, 0, 0, 0];
   const maxH = Math.max(...sp.body.map((b) => b[2]));
   const reach = sp.body.find((b) => b[2] >= 0.6 * maxH)?.[0] ?? 0.1;
-  const u = sp.pattern >= 20 ? 0.145 : clamp(reach * 0.7, 0.035, 0.14);
+  const u = sp.pattern >= 20 ? 0.145 : sp.pattern === 8 ? 0.068
+    : sp.pattern === 3 ? 0.128 : sp.pattern === 13 ? 0.23 : clamp(reach * 0.85, 0.045, 0.15);
   const [hw, hh, yo] = station(sp, u);
   return [u, yo + hh * 0.22, SCALED.has(sp.pattern) ? Math.min(0.049, hh * 0.52) : Math.max(0.009, hh * 0.31), hw * 0.45];
 }
@@ -288,7 +289,9 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float A = uSwim.z * uLen;
   float ph = t * uSwim.y * 6.2831853;
   float env = 0.1 + 0.9 * u * u;
+#ifndef SCHOOL
   if (part > 0.5 && part < 1.5) env = 1.0;
+#endif
   float w = sin(ph - u * uSwim.w) * env * A;
   if (style < 0.5) p.y += w;
   else if (style < 1.5) p.z += w;
@@ -329,7 +332,7 @@ void main() {
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
   vec3 side = cross(f, up);
   float s = iPos.w;
-  vec3 lp = swim(aPos, u, part, uTime * iCol.z + iDir.w, iCol.y);
+  vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uTime * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
   vN = normalize(f * aNrm.x + up * aNrm.y + side * aNrm.z);
   vVar = iCol.x;
@@ -400,9 +403,16 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float s = spot(vec2(lp.x * 1.0, lp.y + lp.z) * 36.0, 0.22);
     float stripe = 1.0 - smoothstep(0.0, 0.04, abs(fract(lp.x * 11.0) - 0.5) - 0.44);
     c = mix(c, uAccentC, max(s, stripe * 0.5) * shade);
+  } else if (p == 9) {
+    if (part == 5.0) {
+      float eye = length(vec2(lp.x - 0.45, abs(lp.z) - 0.12));
+      c = mix(uTopC, vec3(0.008), 1.0 - smoothstep(0.009, 0.016, eye));
+    }
   } else if (p == 3) {
     float blaze = (1.0 - smoothstep(0.0, 0.03, abs(lp.y + 0.012 - sin(u * 6.0) * 0.012))) * step(0.15, u) * step(u, 0.72) * step(0.035, abs(lp.z));
-    c = mix(c, uAccentC, blaze * 0.55);
+    c = mix(c, uAccentC, blaze * 0.72);
+    float cape = smoothstep(-0.018, 0.018, lp.y - 0.027 * sin(8.0 * u));
+    c *= mix(vec3(1.0), vec3(0.25, 0.47, 0.68), cape);
   } else if (p == 4) {
     c *= 0.95 + 0.08 * vnoise(lp * 30.0);
     shine *= 1.3;
@@ -414,22 +424,23 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float edge = smoothstep(-0.12, 0.12, up);
     c = mix(uBellyC, uTopC, edge);
     if (p == 7) {
-      float patchT = smoothstep(0.38, 0.18, length(vec2((u - 0.26) * 2.2, abs(lp.z) - 0.36))) * edge;
-      c = mix(c, uAccentC * 1.8, patchT * 0.55);
+      float patchT = (1.0 - smoothstep(0.18, 0.38, length(vec2((u - 0.26) * 2.2, abs(lp.z) - 0.36)))) * edge;
+      c = mix(c, uAccentC * 1.8, patchT * 0.9);
       float sp = spot(lp.xz * 9.0, 0.3) * (1.0 - edge) * step(u, 0.58);
       c = mix(c, uTopC * 1.4, sp * 0.8);
     } else {
-      float sp = spot(lp.xz * 24.0, 0.26) * edge;
+      float sp = spot(lp.xz * 15.0, 0.28) * edge;
       c = mix(c, uAccentC, sp);
     }
   } else if (p == 8) {
     bool shell = u > 0.17 && u < 0.93 && part < 0.5 && up > -0.2;
     if (shell) {
-      vec2 d = cells(vec2(lp.x, lp.z) * 13.0);
+      vec2 d = cells(vec2(lp.x, abs(lp.z)) * 9.0);
       float seam = 1.0 - smoothstep(0.0, 0.09, d.y - d.x);
       float streak = vnoise(vec3(lp.x * 40.0, lp.z * 40.0, 0.0));
       c = mix(uTopC * (0.75 + 0.6 * streak), mix(uTopC, vec3(0.42, 0.3, 0.16), 0.6), smoothstep(0.1, 0.5, d.x));
-      c = mix(c, uAccentC, seam * 0.8);
+      c = mix(c, vec3(0.98, 0.56, 0.13), smoothstep(0.55, 0.85, streak) * 0.65);
+      c = mix(c, uAccentC, seam * 0.9);
       shine *= 1.6;
     } else {
       float sc = 1.0 - smoothstep(0.0, 0.12, cells(vec2(lp.x, lp.y + lp.z) * 40.0).y - cells(vec2(lp.x, lp.y + lp.z) * 40.0).x);
@@ -551,6 +562,21 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c = mix(c, vec3(0.08, 0.1, 0.12), head * (1.0 - smoothstep(0.0, 0.008, abs(u - 0.035))) * step(-0.2, ln.y));
     if (part > 0.5 && part < 1.5) { c = mix(vec3(0.05, 0.2, 0.35), vec3(0.2, 0.65, 0.85), smoothstep(0.0, 0.25, abs(lp.z))); shine *= 2.5; }
     if (part > 1.5 && part < 2.5) c = mix(c, uAccentC, smoothstep(0.2, 0.12, lp.x));
+  }
+  if (part < 0.5) {
+    if (p == 2 || p == 9) {
+      float gills = smoothstep(0.3, 0.95, cos((u + lp.y * 0.14) * 360.0));
+      c *= 1.0 - 0.72 * gills * step(0.16, u) * step(u, 0.246) * (1.0 - smoothstep(0.02, 0.052, abs(lp.y)));
+    }
+    if (p == 6 || p == 12) {
+      float pleats = sin((abs(lp.z) + 0.04 * u) * 410.0);
+      c *= 1.0 + 0.21 * pleats * (1.0 - smoothstep(0.29, 0.53, u)) * max(-up, 0.0);
+    }
+    if (p == 3 || p == 4 || p == 5 || p == 6 || p == 12 || p == 13) {
+      float jaw = abs(lp.y + 0.018 + 0.012 * sin(15.0 * u));
+      c *= 1.0 - 0.68 * (1.0 - smoothstep(0.001, 0.006, jaw)) * (1.0 - smoothstep(0.11, 0.21, u));
+      c *= mix(vec3(1.0), vec3(0.56, 0.69, 0.88), smoothstep(0.0, 0.8, up));
+    }
   }
   return c;
 }
@@ -792,7 +818,7 @@ export class Creatures {
       const route = groupRoute(origin, slot, slot === 0 ? hasSchool : species.length > 2, sp.speed);
       const start = routeAt(route, 0), dir = norm(sub(routeAt(route, 0.1), start));
       // Keep small animals legible and leave room for a whale to turn inside a phone frame.
-      const size = clamp(4.1 / sp.length, 1, sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
+      const size = clamp((sp.pattern <= 14 ? 5.3 : 4.1) / sp.length, 1, sp.pattern <= 14 ? 3.7 : sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
       const leader = new Swimmer(start, dir, size);
       const n = Math.round(r.range(sp.group[0], sp.group[1]));
       const members: Pod['members'] = [];
