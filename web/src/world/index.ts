@@ -404,9 +404,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
 
   /** Starts the move to the scene's new place: a dive between depths, or a drift sideways within one. */
+  let departure: V3 = veilColor(shownLook);
   function startDive(): void {
     if (dive.t >= 0 && !dive.swapped) return; // the dive under way will arrive at the newest place
     const sideways = scene.depth === shown.depth;
+    departure = veilColor(shownLook);
     dive.t = 0; dive.swapped = false; dive.sideways = sideways;
     dive.dir = sideways ? 1 : scene.depth < shown.depth ? 1 : -1;
   }
@@ -462,7 +464,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
-      veil = Math.sin(p * Math.PI) ** 2 * 0.92;
+      veil = Math.sin(p * Math.PI) ** 2;
       veilNow = veil;
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
@@ -560,7 +562,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     scenery.renderPlumes(f);
     fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
-      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 0.38, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
+      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+        mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
+      wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
   }
   let current: V3 = [0.5, 0, 0.3];
