@@ -531,11 +531,20 @@ out vec2 vMember;
 uniform float uClock;
 uniform float uGhost;
 
+uniform vec3 uAction;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
+  float stroke=uAction.x;
+  if(uPattern==13) p.y+=stroke*uLen*.15*pow(u,3.);
+  if(uPattern==2) p.z+=stroke*uLen*.13*u*u;
+  if(uPattern==75 && part==27.) p.y-=stroke*.06*uLen*smoothstep(.02,.15,p.y/uLen);
+  if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
+  if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
+  if(uSwim.x==2. || (part==2. && (uPattern==8 || uPattern==12))) p.y+=stroke*.55*abs(p.z);
   vec3 q=p/uLen;
   if(uPattern==70 || uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
-    q.xz*=1.+.105*pulse;
+    q.xz*=1.+.105*pulse+(uPattern==70?-.23:.32)*stroke;
+    q.y+=stroke*.046;
     q.y+=.038*pulse;
     q.x+=lag*.17*sin(t*2.-lag*7.+q.z);
     if(part==21.) q.z+=.016*sin(q.y*94.+t*3.);
@@ -646,6 +655,7 @@ in float vFinEdge;
 in float vVar;
 in vec2 vMember;
 uniform vec3 uMusic;
+uniform vec3 uAction;
 uniform float uGhost;
 out vec4 outColor;
 
@@ -1069,7 +1079,7 @@ void main() {
   vec3 tint = uMusic.x < 0.0 ? vec3(0.10, 0.55, 1.0) : vec3(1.0, 0.47, 0.12);
   col = mix(col, col * tint * 1.8 + tint * (0.1 + fres * 0.43), abs(uMusic.x) * 0.74);
   // Alternate the players. The light travels down the flanks as it decays.
-  float played = 1.0 - step(0.5, mod(vMember.y - uMusic.z, 3.0));
+  float played = uAction.z<.5?1.:1.-step(.5,abs(floor(vMember.y/uAction.z)-uMusic.z));
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
   vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
   lit += pearl * uMusic.y * finGlow * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
@@ -1088,17 +1098,21 @@ void main() {
       lit = mix(lit,lit * vec3(.57,.70,.77) + vec3(.012,.02,.025),cap*.68);
     }
   }
+  float strike=played*uMusic.y;
+  lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
+  if(uPattern==42 && vUv.y==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
   if(uPattern==70 || uPattern==71){
     float radial=pow(.5+.5*cos(16.*atan(vLp.x,vLp.z)),22.);
     float wave=pow(.5+.5*sin(uTime*2.+vLp.x*12.),6.);
     float core=vUv.y==23.?1.:.0;
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
+    lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
     outColor=vec4(lit,vMember.x*(vUv.y==20.?.13+.44*rim+.09*radial:.35)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
-    lit+=uAccentC*dots*(1.3+sin(uTime*5.+vLp.x*27.));
+    lit+=uAccentC*dots*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
   }
   if(vUv.y==24.) lit=vec3(.009,.013,.019)+vec3(.8)*pow(max(dot(n,normalize(v+vec3(.4,.64,0.))),0.),64.);
   if(vUv.y==25.) lit=vec3(.036,.003,.016);
@@ -1252,6 +1266,7 @@ export class Formation {
   pitch = 0;
   spread = 1;
   note = 0;
+  age=99;
   visible = 0;
   private life: Float32Array;
 
@@ -1678,7 +1693,7 @@ export class Creatures {
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; } }); }
+  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0; } }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -1752,6 +1767,7 @@ export class Creatures {
     if(this.staged){
       this.formations.forEach((form,i)=>{
         form.time+=dt;
+        form.age+=dt;
         this.flash[i]*=Math.exp(-dt*3);
         const school=this.schools[i-this.pods.length];
         if(school) this.stepSchool(school,dt,f,disturb,form);
@@ -2004,8 +2020,13 @@ export class Creatures {
       const joining = this.cast[i].voice === this.joining;
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
-      const pulse = this.cast[i].school ? f.beat * Math.min(1, this.levelOf(i)) : 0;
-      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? 0.48 : 0, pulse, this.flashOf(i)), form.note % Math.min(form.visible || 1, 3));
+      const id=this.cast[i].id;
+      const batch=id==='butterflyfish'?2:['lantern','rockfish','jelly'].includes(id)?1:0;
+      const slot=Math.max(0,form.note-1)%Math.ceil(form.capacity/(batch||1));
+      const progress=clamp(form.age/(['spermWhale','manta','batRay','whaleShark','humpback'].includes(id)?1.8:.54));
+      const stroke=Math.sin(Math.PI*progress);
+      gl.uniform3f(p.u.uAction,stroke,form.age*.65,batch);
+      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? .48 : 0,this.flashOf(i)),slot);
       return form;
     };
     p.use(); applyCommon(gl, p, f);
