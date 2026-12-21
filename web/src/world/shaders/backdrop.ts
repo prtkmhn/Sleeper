@@ -1,7 +1,12 @@
 // The water and sky behind everything: one full-screen pass drawn before the reef and the animals.
 // Round 5: the sky lane owns this file. Each stage (core/stage.ts) can have its own backdrop look.
 import type { GL, Program } from '../gl';
+import { STAGE_WORLDS } from '../../core/stage';
 import { COMMON } from './common';
+import { setStageSky, STAGE_LOOK } from './sky-look';
+import { STAGE_SURFACE } from './sky-surface';
+import { STAGE_LIGHTING } from './sky-light';
+import { SPECIAL_SKIES } from './sky-special';
 
 /** What the backdrop knows each frame besides the common uniforms (applyCommon). */
 export interface BackdropState {
@@ -16,10 +21,18 @@ export function setBackdrop(gl: GL, p: Program, s: BackdropState): void {
   gl.uniform1f(p.u.uKelpCanopy, s.realm === 'kelp' ? 1 : 0);
   if (p.u.uSky) gl.uniform1f(p.u.uSky, s.sky);
   if (p.u.uDawn) gl.uniform1f(p.u.uDawn, s.dawn);
+  // Journey eras borrow audio mode IDs from stages but use their own scenery
+  // and original realm sky. The shown realm distinguishes the two.
+  const inStageWorld = STAGE_WORLDS.some(world => world === s.realm);
+  setStageSky(gl, p, inStageWorld ? s.stage : '');
 }
 
 export const BACKDROP_FS = `#version 300 es
 ${COMMON}
+${STAGE_LOOK}
+${SPECIAL_SKIES}
+${STAGE_SURFACE}
+${STAGE_LIGHTING}
 uniform mat4 uInvViewProj;
 uniform float uKelpCanopy;
 uniform float uSky;   // 0..1: how much of the world above shows through the surface
@@ -205,10 +218,24 @@ vec3 openWater(vec3 d) {
 }
 in vec2 vUv; out vec4 o;
 void main() {
-  vec4 a = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
-  vec4 b = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-  vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
-  vec3 c = openWater(d);
-  if (uSky > 0.001) c = withSky(c, d);
+  vec4 nearPoint = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  // Subtract the camera in homogeneous coordinates. Normalization cancels
+  // the perspective divide and the distance to the near plane.
+  vec3 d = normalize(nearPoint.xyz - uCam * nearPoint.w);
+  float stageWeight = uStageLight.w;
+  vec3 c = vec3(0.0);
+  if (stageWeight < 1.0) {
+    c = openWater(d);
+    if (uSky > 0.001) c = withSky(c, d);
+  }
+  if (stageWeight > 0.0) {
+    vec3 stageColor = stageFog(d);
+    if (uStageSurface.x > 0.0) stageColor = stageCeiling(stageColor, d);
+    stageColor += stageShafts(d);
+    if (uStageSurface.x < 1.0) stageColor += abyssVeil(d) * (1.0 - uStageSurface.x);
+    float dither = fract(0.7548777 * gl_FragCoord.x + 0.5698403 * gl_FragCoord.y) - 0.5;
+    stageColor = max(vec3(0.0), stageColor + dither * (0.00006 + stageColor * 0.008));
+    c = mix(c, stageColor, stageWeight);
+  }
   o = vec4(c, 1.0);
 }`;
