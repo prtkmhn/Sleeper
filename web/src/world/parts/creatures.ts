@@ -389,7 +389,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   const strand=(points:V3[],r:number,k:number,end=.06)=>
     addTube(g,points.map(p=>scale(p,L)),t=>L*r*(1-t+t*end),.5,k,detail>.5?6:4);
   function oval(x:number,y:number,z:number,w:number,h:number,d:number,k:number,bell=false) {
-    const n=bell?48:detail>.45?12:8, rows=bell?14:n/2;
+    const n=bell?(detail>.45?48:24):detail>.45?12:8, rows=bell?14:n/2;
     for(let i=0;i<=rows;i++) for(let j=0;j<n;j++){
       const a=j*tau/n,b=.001+i*(bell?1.73:3.139)/rows;
       const X=sin(b)*cos(a),Y=cos(b),Z=sin(b)*sin(a);
@@ -403,7 +403,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
     const jelly=id==='jelly';
     if(jelly) oval(0,.12,0,.35,.24,.35,20,true);
     else oval(0,-.21,0,.34,.2,.34,21);
-    for(let j=0;j<32;j++){
+    for(let j=0;j<(detail>.45?32:16);j++){
       const a=j*2.4, oral=j<4,r=jelly?(oral?.08:.31):.045+.27*j/32;
       const points:V3[]=Array.from({length:23},(_,i)=>{
         const t=i/22, q=r+t*.04*sin(8*t+a)+(jelly?0:.12*t);
@@ -460,7 +460,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       for(let j=0;j<8;j++) strand([[.49,y-.01,.046*side],[.52-j*.005,y+.004,.097*side],[.48-j*.01,y+.028-j*.009,.17*side]],.0019,26);
     }
     oval(.511,y+.011,0,.022,.024,.036,24);
-    if(ot) for(let j=0;j<380;j++){
+    if(ot && detail>.45) for(let j=0;j<380;j++){
       const a=j*2.4,b=Math.acos(1-2*j/380),p:V3=[cos(a)*sin(b),cos(b),sin(a)*sin(b)];
       strand([add([.393,.132,0],scale(p,.112)),add([.393,.132,0],scale(p,.132))],.007,28);
     }
@@ -1251,7 +1251,7 @@ function formation(leader: Swimmer, offset: V3, wave: number): V3 {
   return add(leader.pos, add(scale(leader.dir, offset[0]), add([0, offset[1] + wave, 0], scale(side, offset[2]))));
 }
 
-interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
+interface Pod { coarse?:Mesh; sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
 
 /** One group in the water and the part of the music it plays. */
 export interface Group { id: string; voice: Part; school: boolean; visible: number;
@@ -1526,7 +1526,8 @@ export class Creatures {
           const offset:V3=[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
           members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*r.range(.58,.81)),offset,phase:r.next()*6});
         }
-        this.pods.push({sp,mesh,leader,mind,route,members,role:roleOf(sp,hero,false)});
+        const coarse=detail>.45?buildCreature(this.gl,sp,.12):undefined;
+        this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
       }
     }
     this.controlCount=this.cast.length;
@@ -2150,7 +2151,9 @@ export class Creatures {
         gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j]));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
-        draw(gl, pod.mesh, gl.TRIANGLES);
+        const depth=dot(sub(form.positions[j],f.cam),f.fwd);
+        const pixels=f.height*f.proj[5]*sw.size*pod.sp.length/(2*Math.max(.1,depth));
+        if(depth+sw.size*pod.sp.length>0)draw(gl,pixels<112 && pod.coarse?pod.coarse:pod.mesh,gl.TRIANGLES);
       }
       if(glass){gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
     }
@@ -2169,7 +2172,7 @@ export class Creatures {
 
   clear(): void {
     const gl = this.gl;
-    for (const p of this.pods) freeMesh(gl, p.mesh);
+    for (const p of this.pods) { freeMesh(gl, p.mesh); if(p.coarse) freeMesh(gl,p.coarse); }
     for (const s of this.schools) {
       for (const loc of [4, 5, 6]) gl.deleteBuffer(s.inst.buffers[loc]);
       gl.deleteVertexArray(s.inst.vao);
