@@ -1,3 +1,4 @@
+import { stageFor } from '../core/stage';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
 // The Swift port (ios/LullCore/Sources/LullCore/Engine.swift) follows the same structure.
@@ -400,7 +401,7 @@ export class LullEngine {
   private opened = '';
   private lead?: Part;
   private themeUntil = 0;
-  setWorld(w: WorldMusic | null): void { this.world = w; this.composer.setWorld(w); }
+  setWorld(w: WorldMusic | null): void { if (this.mode && stageFor(this.mode.id)) return; this.world = w; this.composer.setWorld(w); }
 
   /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
   setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
