@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STAGES, STAGE_IDS } from '../../core/stage';
 import { hex } from '../frame';
 import type { GL, Program } from '../gl';
+import { setBackdrop } from './backdrop';
 import { setStageSky } from './sky-look';
 
 function capture() {
@@ -16,7 +17,10 @@ function capture() {
   } as unknown as GL;
   const p = { u: Object.fromEntries(['uStagePalette', 'uStageLight', 'uStageSurface', 'uStageDetail', 'uStageMood', 'uSunriseAge']
     .map(key => [key, key])) } as unknown as Program;
-  return { uniforms, draw: (id: string) => setStageSky(gl, p, id) };
+  const backdrop = (id: string, realm: string) => setBackdrop(gl, p, {
+    realm, stage: id, sky: 1, dawn: 0.5, time: 0, beat: 0, breath: 0,
+  });
+  return { uniforms, draw: (id: string) => setStageSky(gl, p, id), backdrop };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -75,6 +79,17 @@ describe('stage backdrop inputs', () => {
     draw('journey-era');
     draw('wake');
     expect(uniforms.uSunriseAge).toBe(0);
+  });
+
+  it('keeps Journey of Life skies when their music reuses a stage ID', () => {
+    for (const [realm, id] of [['dawn', 'hibernation'], ['devonian', 'relax'], ['surface', 'wake']]) {
+      const { uniforms, backdrop } = capture();
+      backdrop(id, realm);
+      expect((uniforms.uStageLight as number[])[3]).toBe(0);
+    }
+    const { uniforms, backdrop } = capture();
+    backdrop('wake', 'coral');
+    expect((uniforms.uStageLight as number[])[3]).toBe(1);
   });
 
   it('fades into the realm path and fades up the stage palette when returning', () => {

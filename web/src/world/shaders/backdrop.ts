@@ -1,6 +1,7 @@
 // The water and sky behind everything: one full-screen pass drawn before the reef and the animals.
 // Round 5: the sky lane owns this file. Each stage (core/stage.ts) can have its own backdrop look.
 import type { GL, Program } from '../gl';
+import { STAGE_WORLDS } from '../../core/stage';
 import { COMMON } from './common';
 import { setStageSky, STAGE_LOOK } from './sky-look';
 import { STAGE_SURFACE } from './sky-surface';
@@ -20,7 +21,10 @@ export function setBackdrop(gl: GL, p: Program, s: BackdropState): void {
   gl.uniform1f(p.u.uKelpCanopy, s.realm === 'kelp' ? 1 : 0);
   if (p.u.uSky) gl.uniform1f(p.u.uSky, s.sky);
   if (p.u.uDawn) gl.uniform1f(p.u.uDawn, s.dawn);
-  setStageSky(gl, p, s.stage);
+  // Journey eras borrow audio mode IDs from stages but use their own scenery
+  // and original realm sky. The shown realm distinguishes the two.
+  const inStageWorld = STAGE_WORLDS.some(world => world === s.realm);
+  setStageSky(gl, p, inStageWorld ? s.stage : '');
 }
 
 export const BACKDROP_FS = `#version 300 es
