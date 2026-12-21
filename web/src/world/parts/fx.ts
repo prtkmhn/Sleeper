@@ -93,7 +93,10 @@ void main() {
   bool ice = uWater == 4.0 && vKind < 0.5;
   bool wrack = uWater == 3.0 && vKind > 2.5;
   float r = ice ? abs(flake.x) * 1.65 + abs(flake.y) : length(q);
-  if (wrack) r = abs(flake.y) * 0.92 + abs(flake.x - 0.29 * flake.y * flake.y) * 2.9;
+  if (wrack) {
+    float edge = (flake.x - 0.20 * sin(flake.y * 3.3)) * 1.86;
+    r = sqrt(edge * edge + flake.y * flake.y * 1.23);
+  }
   if (r > 1.0) discard;
   vec3 c; float a;
   if (vKind < 0.5) { c = mix(uTop, vec3(1.0), 0.5) * (0.5 + 0.6 * uLight) + uAccent * 0.08; a = (1.0 - r) * 0.35; }
@@ -117,8 +120,9 @@ void main() {
     a = (1.0 - smoothstep(0.65, 0.98, r)) * (0.42 + 0.5 * step(0.0, flake.x - flake.y));
   }
   if (wrack) {
-    c = mix(vec3(0.095, 0.27, 0.14), vec3(0.52, 0.45, 0.19), vTw);
-    a = 0.69 * (1.0 - smoothstep(0.72, 1.0, r));
+    c = mix(vec3(0.08, 0.23, 0.10), vec3(0.22, 0.35, 0.12), vTw);
+    float vein = 1.0 - smoothstep(0.02, 0.18, abs(flake.x - 0.20 * sin(flake.y * 3.3)));
+    a = (0.44 + 0.3 * vein) * (1.0 - smoothstep(0.68, 1.0, r));
   }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;

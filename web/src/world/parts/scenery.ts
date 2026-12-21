@@ -67,7 +67,7 @@ const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
 };
 
 /** Sloping outcrops with a wide submerged foot. Only the ceiling grows downwards. */
-function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false): Spot[] {
+function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false, shelfScale: V3 = [1, 1, 1]): Spot[] {
   const ico = icosphere(R > 7 ? 3 : R > 2 ? 2 : 1);
   const base = g.n, baseIdx = g.idx.length;
   const [cA, cB] = ROCK[style].map(hex);
@@ -94,7 +94,7 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
       y = u[1] * (u[1] > 0 ? 1 : 0.68 + spike * spike * 2.1);
       xz = 1.45 + u[1] * 0.48;
     }
-    const p: V3 = [at[0] + u[0] * rad * xz, at[1] + y * rad, at[2] + u[2] * rad * xz];
+    const p: V3 = [at[0] + u[0] * rad * xz * shelfScale[0], at[1] + y * rad * shelfScale[1], at[2] + u[2] * rad * xz * shelfScale[2]];
     const strata = 0.5 + 0.5 * Math.sin(p[1] * 2.3 + lump * 6);
     const top = Math.max(0, u[1]);
     let c = mix3(cA, cB, strata * 0.6 + top * 0.4);
@@ -474,7 +474,7 @@ void main() {
     // Light from abyssal crystals falls on nearby slopes; the dune troughs stay dark.
     float banks = vnoise(vWp * 0.072 + 6.0);
     col += vec3(0.04, 0.14, 0.26) * uAbyss * (0.1 + 0.9 * banks * banks)
-         * (vMat == 0 ? 0.24 + 0.8 * fres + 0.42 * max(n.y, 0.0) : 0.21 + banks * 0.38);
+         * (vMat == 0 ? 0.24 + 0.8 * fres + 0.42 * max(n.y, 0.0) : 0.39 + banks * 0.65);
   }
   if (vMat == 0 || vMat == 1) {
     col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
@@ -482,6 +482,7 @@ void main() {
   // Keep vent faces readable through the hot haze. Remote cliffs still
   // fade before the edge of the floor.
   float reach = vMat == 9 || vMat == 4 ? 0.83 : 1.0;
+  if (vMat == 1 || vMat == 3) reach -= 0.14 * uAbyss;
   outColor = vec4(fogged(col, mix(uCam, vWp, reach)), 1.0);
 }`;
 
@@ -738,7 +739,7 @@ export class Scenery {
       for (let k = 0; k < n; k++) {
         const t0 = Math.min(0.995, 0.12 + 0.88 * (k + r.range(0, 0.8)) / n);
         // Near blades lean along the edges and away from the swim lane.
-        const turn = layer === 'near' ? ((side > 0 ? 4 : 12) + (k % 3 - 1) * 3) % 16 :
+        const turn = layer === 'near' ? ((side > 0 ? 12 : 4) + (k % 3 - 1) * 3) % 16 :
           (k * 7 + Math.floor(r.range(0, 3))) % 16;
         const width = featured ? r.range(1.05, 1.77) : r.range(0.54, 0.97);
         addPlant(p, dir, L, width * (1.12 - 0.25 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
@@ -851,18 +852,35 @@ export class Scenery {
         ember: [[19,-10,13,5.3], [-23,-3,-21,7.5], [34,7,-49,4.2]],
         abyss: [[-13,-13,21,4.1], [25,-8,-21,5.2], [-28,4,-50,5.6]],
       };
-      for (const [x, y, z, radius] of shelvesByRealm[look.realm]) {
-        const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x, false, true);
+      const shapes: V3[] = [[1.46, 0.68, 0.72], [0.82, 1.26, 0.87], [1.03, 0.54, 1.55]];
+      for (const [index, [x, y, z, radius]] of shelvesByRealm[look.realm].entries()) {
+        const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x, false, true, shapes[index]);
         for (let j = 0; j < shelves.length; j += Math.max(1, Math.ceil(shelves.length / 35))) {
           const p = shelves[j].p;
           if (look.realm === 'lagoon') {
-            if (j % 3) branchCoral(g, r, p, r.range(2.1, 4.5), r.pick(coralCols));
-            else fanCoral(g, r, p, 2.6, r.pick(coralCols));
+            const tint = r.pick(coralCols);
+            if (index === 0) {
+              if (j % 3 === 0) branchCoral(g, r, p, r.range(2.5, 4.5), tint);
+              else brainCoral(g, r, p, r.range(0.4, 1.2), tint);
+            } else if (index === 1) {
+              fanCoral(g, r, p, r.range(1.8, 4.1), tint);
+            } else if (j % 2 === 0) {
+              cup(g, r, p, r.range(0.66, 1.9), tint);
+            }
           } else crystal(g, r, p, r.range(0.7, 2.6), acc);
         }
       }
     }
     if (look.islandStyle === 'ice') {
+      // Stagger a blue glacial curtain and a broken ridge behind the swim lane.
+      for (const [x, y, z, radius] of [[-8,32,-38,10], [12,30,-50,13], [1,42,-67,15]]) {
+        island(g, [x, bandY + y, z], radius, 'ice', seed + x * 7, true);
+      }
+      for (const [x, z, radius] of [[-9,-37,6], [7,-50,7], [-1,-62,8]]) {
+        const base = root(x, z);
+        island(g, base, radius, 'ice', seed + z);
+        crystal(g, r, add(base, [0, radius * 0.48, 0]), radius * 0.43, hex('#84d8fa'));
+      }
       for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
         island(g, [side * (30 + i * 2), bandY - 23 + i * 12, 4 - 7 * i],
           15 + 3 * r.next(), 'ice', seed + side * (78 + i), i > 2);
@@ -980,6 +998,17 @@ export class Scenery {
       }
       // Dress the foreground separately so the floor has a readable scale.
       const bottomRand = new Rand(seed + 701);
+      if (look.realm === 'abyss') {
+        for (let i = 0; i < 21; i++) {
+          const z = -18 - i * 3.2;
+          const x = Math.sin(i * 1.14) * (17 + i * 0.7);
+          const rise = bottomRand.range(1.9, 5.0);
+          const p = root(x, z);
+          mound(g, bottomRand, p, rise, hex('#302c67'));
+          crystal(g, bottomRand, add(p, [0, rise * 0.42, 0]), rise * 0.88,
+            hex(i % 3 ? '#57eeda' : '#a282ff'));
+        }
+      }
       for (let i = 0; i < 29; i++) {
         const x = bottomRand.range(-29, 29), z = bottomRand.range(-14, 41);
         const p = root(x, z), size = bottomRand.range(0.7, 2.8);
@@ -1018,9 +1047,15 @@ export class Scenery {
           if (i % 2) island(g, p, size, 'vent', seed + i);
           else for (let j = 0; j < 5; j++) {
             const foot = add(p, [bottomRand.range(-1, 1), 0, bottomRand.range(-1, 1)]);
-            const tip = add(foot, [bottomRand.range(-0.24, 0.24), bottomRand.range(0.8, 2.25), 0.12]);
+            const tip = add(foot, [bottomRand.range(-0.24, 0.24), bottomRand.range(1.35, 3.1), 0.12]);
             tube(g, [foot, mix3(foot, tip, 0.45), tip], 0.17, 0.12, hex('#baa087'), MAT.rock, 5);
-            cup(g, bottomRand, add(tip, [0, -0.12, 0]), 0.28, hex('#ff513a'));
+            const crown = add(tip, [0, -0.12, 0]);
+            cup(g, bottomRand, crown, 0.39, hex('#ff513a'));
+            for (let k = 0; k < 9; k++) {
+              const angle = k * Math.PI * 2 / 9;
+              addPlant(crown, norm([Math.cos(angle) * 0.85, 1.0, Math.sin(angle) * 0.85]),
+                bottomRand.range(0.43, 0.81), 0.054, 0.06, 1);
+            }
           }
         }
       }
