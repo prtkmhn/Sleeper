@@ -534,6 +534,9 @@ export class LullEngine {
         vel: i === 0 ? 0.85 : 0.74, pan: 0, kind: 'theme', first: !i, inst: w.lead, hold: Math.min(w.sustain, 1.35) });
       elapsed += motif.dur[i] * beat;
     });
+    // Start the next player under the final note's release. In the slowest
+    // cell that note lasts four beats, long enough to leave a hole otherwise.
+    elapsed -= Math.max(0, motif.dur[motif.dur.length - 1] * beat - 0.32);
     this.themeUntil = this.nextEntry = this.sampleClock + elapsed * this.sr;
   }
 
@@ -1094,7 +1097,7 @@ export class LullEngine {
       }
 
       // Pads
-      if (lv.pad > 0.0005) {
+      if (lv.pad > 0.0005 || (this.gateTarget && this.waiting.has('pad'))) {
         const shape = m.padShape * (1 - this.params.warmth * 0.4);
         const g = lv.pad * 0.42 * breath * (this.stringsPlaying ? m.orchestra.padBlend : 1);
         const shimmer = this.bright * this.bright;
