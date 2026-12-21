@@ -397,11 +397,58 @@ uniform mat4 uViewProj;
 uniform vec3 uCurrent;
 uniform vec4 uTouch;                    // xyz, strength
 out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
+// A giant-kelp stipe's centre line at t (0 root, 1 crown): leaning into the current, swaying, and pushed
+// aside by a touch. Stipe and blades both call it, so every blade stays fixed to its stipe.
+vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
+  vec3 c = iBase.xyz + up * t * L;
+  float bendT = pow(t, 1.5);
+  float sway = sin(uTime * 0.45 + ph + t * 2.0);
+  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.7 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
+  bend.y -= length(bend) * 0.3;
+  vec3 away = c - uTouch.xyz;
+  float d = length(away);
+  bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 30.0);
+  return c + bend;
+}
 void main() {
   float t = aPos.y, L = iBase.w, ph = iDir.w;
   vec3 up = normalize(iDir.xyz);
   vec3 side = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   float kind = iLook.z;
+  vKind = kind; vHue = iLook.y; vAcross = aPos.x; vT = t;
+  if (kind > 4.5) {
+    if (kind < 5.5) {
+      // 5: a stipe, a thin rope turned to face the camera so it never vanishes edge-on
+      vec3 c = stemAt(t, L, ph, up, side);
+      vec3 tg = normalize(stemAt(min(t + 0.02, 1.0), L, ph, up, side) - stemAt(max(t - 0.02, 0.0), L, ph, up, side));
+      vec3 sd = normalize(cross(tg, normalize(uCam - c)));
+      vec3 p = c + sd * aPos.x * iLook.x * (1.0 - 0.4 * t);
+      vWp = p; vN = normalize(cross(sd, tg));
+      gl_Position = uViewProj * vec4(p, 1.0);
+      return;
+    }
+    // 6: a blade on its stipe. iLook.w = which way round (whole part, of 16) + how far up (fraction).
+    float t0 = fract(iLook.w), ang = floor(iLook.w) / 16.0 * 6.28318;
+    vec3 a = stemAt(t0, L, ph, up, side);
+    vec3 tg = normalize(stemAt(min(t0 + 0.02, 1.0), L, ph, up, side) - stemAt(max(t0 - 0.02, 0.0), L, ph, up, side));
+    vec3 outw = normalize(side * cos(ang) + cross(up, side) * sin(ang));
+    vec3 dirB = normalize(outw * 0.55 + tg * 0.85);
+    vec3 across = normalize(cross(dirB, outw));
+    vec3 nrm = normalize(cross(across, dirB));
+    float bw = iLook.x, bl = bw * 6.0, bph = ph + t0 * 37.0 + ang;
+    // the blade streams after the current, its tip a beat behind its root
+    vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.8 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 1.1 + bph - t * 3.0);
+    vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl;
+    // a round gas bulb at the root, then a long ruffled blade tapering to a point
+    float bulbT = 0.13;
+    float prof = t < bulbT ? 0.42 * sqrt(sin(3.14159 * t / bulbT)) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
+    float ruffle = t < bulbT ? 0.0 : sin(t * 15.0 + uTime * 1.3 + bph) * 0.16 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
+    float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.35 * bw * sin(3.14159 * t / bulbT) : 0.0;
+    vec3 p = spine + across * aPos.x * bw * prof + nrm * (ruffle + bulge);
+    vWp = p; vN = nrm;
+    gl_Position = uViewProj * vec4(p, 1.0);
+    return;
+  }
   // kinds: 0 kelp ribbon, 1 anemone tentacle, 2 Ediacaran frond, 3 sea-lily stalk, 4 sea-lily arm
   bool kelp = kind < 0.5, frond = kind > 1.5 && kind < 2.5, stalk = kind > 2.5 && kind < 3.5, arm = kind > 3.5;
   // ribbons twist slowly along their length; fronds turn a little
@@ -424,7 +471,7 @@ void main() {
   float d = length(away);
   bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 18.0);
   p += bend;
-  vWp = p; vN = normalize(cross(up, s2)); vT = t; vKind = kind; vHue = iLook.y; vAcross = aPos.x;
+  vWp = p; vN = normalize(cross(up, s2));
   gl_Position = uViewProj * vec4(p, 1.0);
 }`;
 
@@ -450,6 +497,25 @@ void main() {
     // light shining through the blade from above
     float back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * uLight;
     emit = uKelpB * back * 1.2;
+  } else if (vKind > 4.5) {
+    // giant kelp: amber-olive, lit through from above like stained glass
+    vec3 ka = mix(vec3(0.24, 0.17, 0.05), uKelpA, 0.1), kb = mix(vec3(0.8, 0.58, 0.2), uKelpB, 0.1);
+    if (vKind < 5.5) {
+      alb = mix(ka * 0.5, ka * 1.15, vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
+      alb *= 1.0 - 0.35 * smoothstep(0.4, 1.0, abs(vAcross));
+    } else {
+      float bulb = 1.0 - smoothstep(0.1, 0.15, vT);
+      float ridge = 0.5 + 0.5 * sin(vT * 60.0 + vHue * 20.0 + abs(vAcross) * 3.0);
+      float vein = 1.0 - smoothstep(0.0, 0.1, abs(vAcross));
+      alb = mix(ka, kb, 0.2 + 0.35 * vT + 0.25 * vHue) * (0.9 + 0.12 * ridge);
+      alb = mix(alb, alb * 1.3 + vec3(0.05, 0.04, 0.0), smoothstep(0.65, 0.97, abs(vAcross)));
+      alb = mix(alb, ka * 0.9, vein * 0.3);
+      alb = mix(alb, mix(kb, vec3(0.95, 0.8, 0.4), 0.5) * 0.85, bulb);
+      float back = pow(max(dot(-v, uSunDir), 0.0), 2.0) * (0.35 + uLight);
+      // light through the thin middle of the blade, a warm glow behind it
+      float thin = 1.0 - 0.5 * smoothstep(0.2, 0.9, abs(vAcross));
+      emit = kb * (back * 0.75 * thin * (0.85 + 0.3 * ridge) * (1.0 - bulb * 0.5) + 0.06 * uLight);
+    }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
     float seg = abs(fract(vT * 18.0 + abs(vAcross) * 1.2) - 0.5);
@@ -508,8 +574,19 @@ export class Scenery {
     const acc = hex(look.accent);
     const coralCols = [hex('#ff8a6b'), hex('#ff6fa8'), hex('#ffc65c'), hex('#b48cff'), hex('#6fe0d0'), mix3(acc, [1, 0.6, 0.6], 0.3)];
     const plants: number[][] = [[], [], []];
-    const addPlant = (base: V3, dir: V3, L: number, w: number, hue: number, kind: number) => {
-      plants[0].push(base[0], base[1], base[2], L); plants[1].push(dir[0], dir[1], dir[2], r.range(0, 20)); plants[2].push(w, hue, kind, 0);
+    const addPlant = (base: V3, dir: V3, L: number, w: number, hue: number, kind: number, extra = 0, phase = r.range(0, 20)) => {
+      plants[0].push(base[0], base[1], base[2], L); plants[1].push(dir[0], dir[1], dir[2], phase); plants[2].push(w, hue, kind, extra);
+    };
+    /** Giant kelp: a thin stipe from a holdfast to the light, with gas-bulbed blades all the way up it. */
+    const giantKelp = (p: V3, L: number) => {
+      const dir: V3 = norm([r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)]), hue = r.next(), ph = r.range(0, 20);
+      addPlant(p, dir, L, r.range(0.16, 0.26), hue, 5, 0, ph);
+      const n = Math.round((10 + 8 * detail) * L / 45);
+      for (let k = 0; k < n; k++) {
+        const t0 = Math.min(0.995, 0.12 + 0.88 * (k + r.range(0, 0.8)) / n);
+        const turn = (k * 7 + Math.floor(r.range(0, 3))) % 16;
+        addPlant(p, dir, L, r.range(0.5, 0.85) * (1.15 - 0.3 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
+      }
     };
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
     const crinoid = (p: V3, L: number) => {
@@ -619,9 +696,13 @@ export class Scenery {
     }
     if (look.kelp >= 0.8) {
       // Kelp grows in stands with a clearing for the moving schools.
-      for (let i = 0; i < 180 * detail + 40; i++) {
-        const x = r.sign() * r.range(21, 67), z = r.range(-72, 18);
-        addPlant(root(x, z), [r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)], r.range(25, 64), r.range(0.42, 1.05), r.next(), 0);
+      // Stands all round the clearing; on the camera's side they keep to the edges, so a
+      // few near stipes cross the view without hiding the schools.
+      for (let i = 0; i < 120 * detail + 30; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(22, 78);
+        const x = Math.sin(a) * d, z = Math.cos(a) * d;
+        if (z > 12 && Math.abs(x) < 9 + z * 0.12) continue;
+        giantKelp(root(x, z), r.range(25, 64));
       }
     }
     if (look.islandStyle === 'dawn' || look.islandStyle === 'frond' || look.islandStyle === 'reef') {
