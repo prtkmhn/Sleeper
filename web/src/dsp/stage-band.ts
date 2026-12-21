@@ -1,4 +1,4 @@
-import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
+﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
 import { scaleNote } from '../core/music';
@@ -129,11 +129,12 @@ export class StageBand {
           this.note(s, pitch(degree + (slot === 8 ? 3 : 2)) + 12, 0.72, 0.25, beat * 1.4, 0, true);
         return;
       }
+      for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
       const low = s.part === 'bass';
       const chord = low ? [pitch(degree) - 12] : (scale.length === 5 ? [0, 2, 3] : [0, 2, 4]).map(d => pitch(degree + d));
       const rain = this.stage.id === 'rain';
       this.previous = voiceLead(this.previous, chord, low || rain ? 35 : 43, low || rain ? 55 : 68);
-      this.previous.forEach((m, k) => this.note(s, m, low ? 1.4 : 0.85 - 0.08 * k, (k - 1) * 0.18, beat * span / 2 + 0.12, 0, true));
+      this.previous.forEach((m, k) => this.note(s, m, low ? 1.4 : 0.85 - 0.08 * k, (k - 1) * 0.18, Infinity, 0, true));
       this.meter.chord = bar % 4;
       return;
     }
@@ -245,7 +246,10 @@ export class StageBand {
   }
 
   tickAudio(playing: boolean) {
-    if (playing && !this.sub) this.advance();
+    if (!this.sub) {
+      if (playing) this.advance();
+      else for (const s of this.seats) s.rotation?.aim(this.clock / this.sr, block);
+    }
     this.sub = (this.sub + 1) % block;
     let l = 0, r = 0;
     for (let j = 0; j < this.seats.length; j++) {
@@ -277,7 +281,7 @@ export class StageBand {
     }
     // Decimate the diffuse return only. Average pairs before entering the tank.
     this.send += (l + r) * 0.25;
-    if (!this.sub || this.sub % 2 === 0) {
+    if (this.sub % 2 === 0) {
       this.room.tick(this.send, this.wet);
       this.send = 0;
     }

@@ -1,4 +1,4 @@
-import { midiToHz } from '../core/music';
+﻿import { midiToHz } from '../core/music';
 import type { StageInstrument } from '../core/stage';
 import { pickZone, SamplerVoice, type SampleBank } from './sampler';
 
@@ -11,6 +11,7 @@ for (let i = 0; i < wave.length; i++) {
 export class StageNote {
   active = false;
   direct = false;
+  private held = false;
   left = 0;
   right = 0;
   private sample: SamplerVoice;
@@ -38,6 +39,7 @@ export class StageNote {
     this.left = gain * Math.sqrt(1 - pan);
     this.right = gain * Math.sqrt(1 + pan);
     this.hold = seconds * this.sr;
+    this.held = seconds === Infinity;
     if (inst !== 'beat' && inst !== 'synth' && bank[inst]?.length) {
       const zones = bank[inst]!;
       // The bank labels the handbells as unpitched. Tune the dominant partial
@@ -68,6 +70,14 @@ export class StageNote {
     this.attack = 1 / (attack * this.sr);
     this.decay = Math.exp(-1 / (tau * this.sr));
     this.pole = 1 - Math.exp(-2 * Math.PI * cutoff / this.sr);
+  }
+
+  // Held harmony follows the transport, including tempo changes mid-chord.
+  releaseChord() {
+    if (!this.held) return;
+    this.held = false;
+    if (this.kind === 0) this.sample.stop();
+    else this.hold = 0;
   }
 
   tick(rate: number): number {
