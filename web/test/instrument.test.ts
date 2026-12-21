@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../src/core/context';
 import { JOURNEY, WORLDS, modesInRealm, worldMusicFor } from '../src/core/garden';
 import { modeById } from '../src/core/modes';
@@ -52,7 +52,7 @@ describe('playing the reef', () => {
       const music = worldMusicFor(w)!;
       const theme = openingMotif(music);
       themes.add(JSON.stringify([music.lead, theme]));
-      const mode = modeById(modesInRealm(w)[0]);
+      const mode = { ...modeById(modesInRealm(w)[0]), id: 'journey-' + w };
       const engine = new LullEngine(16000, 4);
       engine.setWorld(music);
       engine.setMode(mode, computeSoundParams(mode, { hour: 12 }));
@@ -87,7 +87,7 @@ describe('playing the reef', () => {
   });
 
   it('hands the opening phrase to another audible part when the melody is muted', () => {
-    const mode = modeById('move'), engine = new LullEngine(16000, 9);
+    const mode = { ...modeById('move'), id: 'journey-move' }, engine = new LullEngine(16000, 9);
     engine.setWorld(worldMusicFor('coral'));
     engine.setMode(mode, computeSoundParams(mode, { hour: 12 }));
     engine.play();

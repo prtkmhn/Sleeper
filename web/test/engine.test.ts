@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../src/core/context';
 import { MODES, NOISE_COLORS } from '../src/core/modes';
 import { LullEngine, blendParams } from '../src/dsp/engine';
@@ -59,7 +59,7 @@ describe('engine', () => {
   });
   it('moves to a neighbouring key after a long stretch, and stays near home', () => {
     const base = MODES.find((m) => m.id === 'focus')!;
-    const mode = { ...base, chordSeconds: 0.25 };
+    const mode = { ...base, id: 'composed-focus', chordSeconds: 0.25 };
     const e = new LullEngine(SR, 4);
     e.setMode(mode, computeSoundParams(mode, { hour: 11 }));
     e.play();
@@ -134,12 +134,13 @@ describe('depth blend', () => {
 });
 
 describe('parts led by the animals', () => {
-  const ARP = 4, PULSE = 3, PAD = 2;
+  const ARP = 4, PULSE = 3, MELODY = 0;
   it('counts each part\'s notes, so the animals can light up with them', () => {
     const { e } = render('move', 20);
     expect(e.telemetry.hits[ARP]).toBeGreaterThan(0);
     expect(e.telemetry.hits[PULSE]).toBeGreaterThan(0);
-    expect(e.telemetry.hits[PAD]).toBeGreaterThan(0);
+    expect(e.telemetry.hits[MELODY]).toBeGreaterThan(0);
+    expect(e.telemetry.hits[2]).toBe(0); // Move has no pad.
   });
   it('a calm part plays fewer notes, a busy one more', () => {
     const base = render('move', 20).e.telemetry.hits;

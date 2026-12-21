@@ -1,6 +1,6 @@
 ﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
-import { PARTS } from '../core/voices';
+import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
 import { scaleNote } from '../core/music';
 import { voiceLead, type EngineTelemetry } from './engine';
 import { FdnReverb } from './primitives';
@@ -23,6 +23,7 @@ const block=32;
 class Seat {
   pool:StageNote[];
   active=0;
+  density=0;
   joined=false;
   last=-Infinity;
   rotation?:Rotation;
@@ -61,6 +62,8 @@ export class StageBand {
   cadence?:number;
   bank:SampleBank={};
   trims:LayerTrims={};
+  parts:Parts={};
+  lives:Lives={};
   rates:Partial<Record<Part,number>>={};
   left=0;
   right=0;
@@ -80,6 +83,11 @@ export class StageBand {
 
   private note(s:Seat,midi:number,vel:number,pan:number,hold:number,drum=0,sustain=false) {
     if (s.active>=s.pool.length || (!this.trimsEnabled(s) && this.clock>=s.auditionUntil)) return;
+    const life=this.lives[s.part as Voice];
+    if(life) {
+      pan=Math.max(-1,Math.min(1,pan*0.85+Math.max(-0.3,Math.min(0.3,life.pan))));
+      vel*=Math.max(0.94,Math.min(1.06,life.lift));
+    }
     const inst=s.inst;
     const sampled=inst!=='beat' && inst!=='synth';
     const base=sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
@@ -107,18 +115,27 @@ export class StageBand {
       this.meter.chord=bar%4;
       return;
     }
+    const busy=this.parts[s.part]?.busy ?? 1;
+    if (!first && busy<1) {
+      const positions=s.part==='arp' ? answers : calls;
+      if (s.part==='pulse' ? slot%2===0 || s.inst==='beat' : positions.includes(slot)) {
+        s.density+=busy;
+        if (s.density<1) return;
+        s.density--;
+      }
+    }
     if (s.part==='pulse') {
       if (s.inst==='beat') {
         const drum=slot%2 ? 2 : slot%4===2 && this.stage.id==='study' ? 1 : 0;
         this.note(s,36,[0.95,1.25,0.62][drum],drum===2 ? 0.25 : 0,0.3,drum);
-      } else if (first || slot%2===0 && slot!==14) {
+      } else if (first || slot%2===0 && slot!==14 || busy>1.5) {
         this.note(s,pitch(degree+(slot%4 ? 2 : 0))+(s.inst==='glock' ? 24 : 0),slot%4 ? 0.38 : 0.68,-0.18,beat*0.58);
       }
       return;
     }
     const reply=s.part==='arp';
     const idx=(reply ? answers : calls).indexOf(slot);
-    if (!first && idx<0) return;
+    if (!first && idx<0 && !(busy>1.5 && slot%4===3)) return;
     const j=Math.max(0,idx);
     const contour=shape[(reply ? shape.length-1-j%shape.length : j+bar*(shape.length===4 && calls.length===1 ? 1 : 0))%shape.length];
     const d=degree+contour+(bar%4===2 && !reply ? 1 : 0);

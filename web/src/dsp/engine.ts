@@ -1083,6 +1083,8 @@ export class LullEngine {
   private renderBand(b:StageBand,L:Float32Array,R:Float32Array,n:number) {
     b.bank=this.bank;
     b.rates=this.targetRate;
+    b.parts=this.parts;
+    b.lives=this.lives;
     b.trims=this.trims;
     b.cadence=this.goal.leading==='steps' ? this.goal.tempo : undefined;
     const hits=this.ocean.hits;
