@@ -1,0 +1,78 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { attach } from '../src/ui/conductor/controls';
+import type { Ensemble } from '../src/ui/conductor/players';
+
+const { conduct, volume, flash } = vi.hoisted(()=>({ conduct:vi.fn(), volume:vi.fn(), flash:vi.fn() }));
+vi.mock('../src/audio/player',()=>({player:{conduct,telemetry:{hits:[]}}}));
+vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),setVolume:volume}));
+vi.mock('../src/state/store',()=>({settings:{get:()=>({volume:.5})}}));
+vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash})}));
+
+function setup() {
+  const world = {
+    stage:'sleep', groups:[{id:'spermWhale',voice:'bells',part:'bass'},{id:'angler',voice:'bells'}],
+    groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), mute:vi.fn(), dim:vi.fn(), touch:vi.fn()
+  };
+  const canvas=Object.assign(new EventTarget(),{clientWidth:390,clientHeight:844,setPointerCapture:vi.fn()});
+  const actions={map:vi.fn(),dive:vi.fn(),tools:vi.fn(),update:vi.fn(),step:vi.fn()};
+  const control=attach(canvas as unknown as HTMLCanvasElement,{replaceChildren:vi.fn()} as unknown as HTMLElement,world as unknown as Ensemble,false,actions);
+  const send=(event:string,x=90,y=400,id=1,button=0)=>canvas.dispatchEvent(Object.assign(new Event(event),{clientX:x,clientY:y,pointerId:id,button}));
+  return {control,send,world,actions};
+}
+beforeEach(()=>{
+  vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame',vi.fn());
+  vi.stubGlobal('cancelAnimationFrame',vi.fn());
+  vi.stubGlobal('window',Object.assign(new EventTarget(),{setTimeout}));
+});
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.clearAllMocks()});
+
+it('holds the contracted part, dims its neighbour and releases on capture loss',()=>{
+  const {world,send,control}=setup();
+  send('pointerdown');vi.advanceTimersByTime(510);
+  expect(conduct).toHaveBeenCalledWith({kind:'solo',part:'bass'});
+  expect(world.hold).toHaveBeenCalledWith(0);
+  expect(world.dim).toHaveBeenCalledWith(1,.2);
+  send('lostpointercapture');
+  expect(conduct).toHaveBeenLastCalledWith({kind:'solo',part:null});
+  expect(world.focus).toHaveBeenLastCalledWith(-1);
+  expect(world.dim).toHaveBeenLastCalledWith(1,1);
+  control.dispose();
+});
+it('cancels the solo deadline when a second contact arrives and locks volume',()=>{
+  const {send,actions,control}=setup();
+  send('pointerdown');send('pointerdown',210,400,2);
+  send('pointermove',90,350);send('pointermove',210,350,2);
+  send('pointermove',330,350,2);vi.advanceTimersByTime(600);
+  send('pointerup');send('pointerup',330,350,2);
+  expect(volume).toHaveBeenLastCalledWith(.5+50/300);
+  expect(actions.map).not.toHaveBeenCalled();
+  expect(conduct).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('mutes and recalls without triggering a sweep',()=>{
+  const {send,world,actions,control}=setup();
+  send('pointerdown');send('pointerup',305);
+  expect(actions.step).not.toHaveBeenCalled();
+  expect(world.mute).toHaveBeenCalledWith(0,true);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:-1});
+  control.partAction(0,'mute');
+  expect(world.mute).toHaveBeenLastCalledWith(0,false);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:0});
+  control.dispose();
+});
+it('right drag does not cue, focus or hold a player',()=>{
+  const {send,world,control}=setup();
+  send('pointerdown',90,400,1,2);send('pointermove',90,310);
+  vi.advanceTimersByTime(510);send('pointerup');
+  expect(volume).toHaveBeenCalledWith(.8);
+  expect(conduct).not.toHaveBeenCalled();
+  expect(world.focus).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('locks a player during vertical drags and never cues on release',()=>{
+  const {send,control}=setup();
+  send('pointerdown');send('pointermove',90,320);send('pointermove',220,280);send('pointerup',220,280);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:.75});
+  control.dispose();
+});
