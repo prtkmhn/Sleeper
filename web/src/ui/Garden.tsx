@@ -1,6 +1,6 @@
 import { classify, pairGesture } from './gestures';
 import { bandStep, modesInBand } from '../core/garden';
-import { setTimer, setVolume } from '../state/session';
+import { extendTimer, setVolume } from '../state/session';
 // Listening, drawing and exploring the map have separate input paths.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
@@ -178,6 +178,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => {
     if (!s.playing || status.state !== 'ready' || settings.get().gardenHints) return;
     const appear = window.setTimeout(() => {
+      if (settings.get().gardenHints || press.current || document.querySelector('[role="dialog"]')) return;
       setShowGuide(true);
       settings.set({ gardenHints: true });
     }, 3700);
@@ -312,7 +313,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     say(`New: ${c.mode.name}`);
   }, [say]);
   // Lock the target at contact. Neither a passing animal nor a second
-  // finger can take ownership mid-stroke. Only Draw generates notes.
+  // finger can take ownership mid-stroke.
   const point = (e: React.PointerEvent<HTMLCanvasElement>): Pt => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() };
@@ -559,7 +560,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         else sink(g.dir === 'down' ? 1 : -1);
       } else if (g.kind === 'circle') {
         const minutes = (s.timerKind === 'fixed' ? s.timerMinutes : 0) + g.loops * 5;
-        setTimer('fixed', minutes);
+        extendTimer(g.loops * 5);
         say('Sleep timer · ' + minutes + ' min');
       } else if (g.kind === 'double') {
         const name = (api as (World & { call?: () => string }) | null)?.call?.();
@@ -779,7 +780,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
           : !peek && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
-          {mapOn ? 'Dive back' : 'Finish drawing'}
+          Dive back
         </button>}
         <Dock playing={s.playing} timerText={minutes ? String(minutes) : ''} timerFrac={fraction}
           onPrev={() => step(-1)} onNext={() => step(1)} onTimer={() => onSheet('timer')}

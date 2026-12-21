@@ -284,7 +284,8 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     modeId, playing: true, starting: false, onBreak: false,
     startedAt: modeId !== state.modeId || !state.playing ? now : state.startedAt,
   });
-  armTimer();
+  // Navigating between sounds must not restart an active sleep countdown.
+  if (state.timerKind !== 'fixed' || !state.timerEndsAt) armTimer();
   recompute(changed);
   player.play();
   updateMediaSession();
@@ -330,6 +331,12 @@ export async function recoverAudio(): Promise<void> {
 export function setTimer(kind: TimerKind, minutes = state.timerMinutes): void {
   set({ timerKind: kind, timerMinutes: minutes });
   armTimer();
+}
+
+export function extendTimer(minutes: number): void {
+  if (state.timerKind !== 'fixed') return setTimer('fixed', minutes);
+  set({ timerMinutes: state.timerMinutes + minutes,
+    timerEndsAt: state.timerEndsAt ? state.timerEndsAt + minutes * 60000 : 0 });
 }
 
 function armTimer(): void {
