@@ -776,6 +776,7 @@ export class Scenery {
   private time = 0;
   private stageEnteredAt = 0;
   private timing?: SceneryTiming;
+  private previewNotes = 0;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
@@ -801,6 +802,7 @@ export class Scenery {
       Object.assign(window, {
         lullSceneryNote: (part: Part) => this.note(part),
         lullSceneryTiming: () => ({ stage: this.builtStage?.id, ...this.timing?.snapshot(),
+          notes: this.previewNotes,
           triangles: (this.rocks?.count ?? 0) / 3 + (this.plants?.count ?? 0) * this.plantCount / 3 }),
       });
     }
@@ -809,6 +811,7 @@ export class Scenery {
   note(part: Part): void {
     if (!this.stage || this.builtStage?.id !== this.stage.id) return;
     const player = sceneryPlayer(this.stage, part);
+    if (player && this.preview) this.previewNotes++;
     if (player === 'kelpStalks') this.kelpNotes[this.kelpCursor++ % NOTE_SLOTS] = this.time;
     if (player === 'reefPulse') this.reefNote = this.time;
     if (player === 'stones') {
@@ -1461,6 +1464,7 @@ export class Scenery {
     this.kelpNotes.fill(-100);
     this.kelpCursor = 0;
     this.reefNote = -100;
+    this.previewNotes = 0;
     this.stones?.reset();
     this.timing?.clear();
     this.solids = [];
