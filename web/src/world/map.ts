@@ -11,10 +11,10 @@ export interface MapIsland {
 
 /** The six worlds on the map, from the bright surface down to the dark. */
 export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
-  coral: { x: .64, y: .12 },
-  lagoon: { x: .36, y: .37 },
-  kelp: { x: .64, y: .62 },
-  abyss: { x: .36, y: .87 },
+  coral: { x: .64, y: .195 },
+  lagoon: { x: .36, y: .425 },
+  kelp: { x: .64, y: .655 },
+  abyss: { x: .36, y: .885 },
 };
 
 type RGB = [number, number, number];
@@ -71,7 +71,8 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    const r = Math.min(W * 0.091, H * 0.047, 62);
+    if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .42, r: Math.min(W*.064,H*.13) };
+    const r = Math.min(W * 0.091, H * 0.042, 62);
     const x = W / 2 + (isl.x - 0.5) * Math.min(W * 0.82, H * 0.95);
     return { x, y: 51 + isl.y * Math.max(140, H - 220), r };
   }
@@ -249,12 +250,11 @@ export class OceanMap {
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.font = `300 ${Math.max(13, Math.round(r * 0.3 + 6))}px Inter, system-ui, sans-serif`;
     ctx.fillText(isl.name, cx, cy + r * 1.45);
-    ctx.fillStyle = css(lift(acc, 0.35), 0.85);
-    ctx.font = `500 ${Math.max(10, Math.round(r * 0.14 + 5))}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = css(lift(acc, 0.6), 1);
     const sounds = isl.sounds ?? [isl.feel];
-    ctx.font = '500 12px system-ui, sans-serif';
+    ctx.font = '500 13px system-ui, sans-serif';
     for (let i = 0; i < sounds.length; i += 2) {
-      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * .68));
+      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * (W > H ? .23 : .68)));
     }
     ctx.globalAlpha = 1;
   }
