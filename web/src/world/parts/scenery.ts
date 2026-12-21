@@ -645,8 +645,11 @@ void main() {
     if(uDebug==3.) {outColor=vec4(.5+.5*n,1.);return;}
     if(uDebug==4.) {outColor=vec4(vec3(ao),1.);return;}
     float gloss=pow(max(0.,dot(n,normalize(v+uSunDir))),mix(48.,15.,smoothstep(8.,42.,length(vWp-uCam))));
-    float shine=.075*gloss*max(dot(n,uSunDir),0.)*visibility(vWp,n);
-    col = alb*underwaterLight(vWp,n,ao) + shine + (vec3(.65,.34,.14)+uAccent)*press;
+    float shine=.075*gloss*max(dot(n,uSunDir),0.);
+    if(shine>.003) shine*=visibility(vWp,n)*net(vWp,.6).g;
+    else shine=0.;
+    if(uDebug==2.) {outColor=vec4(net(vWp,0.)*.35,1.);return;}
+    col = alb*underwaterLight(vWp,n,ao,vMat==1?0.:.75) + shine + (vec3(.65,.34,.14)+uAccent)*press;
     outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),1.);
     return;
   }

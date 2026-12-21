@@ -6,6 +6,7 @@ export type { SceneryHit } from './parts/env-ray';
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
 import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
+import { WAVES } from './waves';
 import { tile, RELIEF } from './tile';
 import { units } from './gl';
 import { Shafts } from './shafts';
@@ -197,6 +198,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   say('Filling the water…', 0.1);
   await frameNow();
   const bait = shoal(gl);
+  let waveTile: ReturnType<typeof tile> | undefined;
+  let waveSize = 0;
   let relief: ReturnType<typeof tile> | undefined;
   let shafts: Shafts | undefined;
   const shadows = new Shadows(gl);
@@ -504,6 +507,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         relief.paint(0);
       }
       timer?.begin('shadow');
+      const size = level===0 ? 512 : level===1 ? 256 : 128;
+      if(!waveTile || waveSize!==size) {
+        waveTile?.destroy();
+        waveSize=size;
+        waveTile=tile(gl,size,units.uWaves,WAVES);
+      }
+      waveTile.paint(time);
       shadows.render(f,stage, depth => scenery.cast(depth), depth => {
         if (!reefOnly) creatures.render(depth, scene.glow, true);
       });
@@ -730,7 +740,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
-      relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
+      waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);

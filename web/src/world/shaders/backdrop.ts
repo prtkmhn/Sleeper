@@ -229,7 +229,7 @@ void main() {
     vec3 sea = water(d);
     if (d.y>.08) {
       vec2 hit = uCam.xz + d.xz*max(3.,-uCam.y)/d.y;
-      vec2 slope = .13*sin(hit.yx*1.5+uTime*.4);
+      vec2 slope = (texture(uWaves,hit/12.).gb-.5)*.76+(texture(uWaves,hit.yx/3.).gb-.5)*.27;
       vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
       float cosI = dot(n,d);
       float window = smoothstep(.647,.679,cosI);

@@ -2,6 +2,8 @@
 // The water colour is the heart of the look: it is the backdrop, the fog every object fades into, and the light
 // that falls on things, so a realm's mood comes mostly from the colours fed in here.
 
+import { PROJECT } from '../waves';
+
 export const COMMON = /* glsl */ `
 precision highp float;
 uniform float uEngine;
@@ -45,8 +47,10 @@ float fbm(vec3 p) {
   return s;
 }
 
+${PROJECT}
 // Two moving wave trains fold into lines of light. No neighbour search per fragment.
 float caustics(vec3 wp, float t) {
+  if(uEngine>.5) return net(wp,0.).g;
   vec2 p = wp.xz * 0.82 + wp.y * 0.07;
   p += 1.15 * sin(p.yx * 0.87 + t * vec2(0.18, -0.13));
   vec2 q = sin(p + sin(p.yx * 1.31 - t * 0.19));
@@ -57,6 +61,7 @@ float caustics(vec3 wp, float t) {
 // Round 5 projected caustics. Sample in world space at the receiving
 // point, using the same sun-plane projection for the water and geometry.
 float stageCaustics(vec3 wp, float t, float footprint) {
+  if(uEngine>.5) return net(wp,0.).g;
   if (footprint >= 0.6) return 0.0;
   vec2 p = (wp.xz - wp.y * uSunDir.xz / max(uSunDir.y, 0.2)) * 0.95;
   vec2 lattice = p * 0.34 + t * vec2(-0.12, 0.14);
@@ -166,19 +171,22 @@ float visibility(vec3 wp, vec3 n) {
 }
 
 // Light that reaches a surface: sun and caustics from above, the water's glow around it.
-vec3 underwaterLight(vec3 wp, vec3 n, float ao) {
+vec3 underwaterLight(vec3 wp, vec3 n, float ao, float blur) {
   float sun = max(dot(n, uSunDir), 0.0);
   if(uEngine>.5) {
     vec3 sky = vec3(.28,.46,.53)*(.52+.48*n.y);
     vec3 side = vec3(.045,.14,.16)*(1.-abs(n.y));
     vec3 bounce = vec3(.27,.23,.17)*max(0.,-n.y);
     return vec3(.012)+downLight(wp)*((sky+side+bounce)*ao
-      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*(.83+ .65*caustics(wp,uTime)));
+      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*mix(vec3(1.),net(wp,blur),.91-.22*blur));
   }
   float c = caustics(wp, uTime) * smoothstep(-0.2, 0.7, n.y);
   vec3 hemi = mix(uDeep * 1.6, uTop * 0.9, n.y * 0.5 + 0.5);
   vec3 l = hemi * (0.55 + 0.45 * ao) + uTop * (sun * 0.65 + c * 0.48) * uLight * ao;
   l += vec3(1.0, 0.45, 0.15) * uVent * max(-n.y, 0.0) * 0.6;
   return l;
+}
+vec3 underwaterLight(vec3 wp, vec3 n, float ao) {
+  return underwaterLight(wp,n,ao,1.45);
 }
 `;
