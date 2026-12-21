@@ -1,3 +1,4 @@
+import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 import { useEffect, useState } from 'react';
 import { modeById } from '../core/modes';
 import { REALM_NAMES, WORLDS, modesInRealm } from '../core/garden';
@@ -34,6 +35,17 @@ export function useNow(ms: number): number {
 const getTelemetry = () => player.telemetry;
 
 export function App() {
+  useEffect(() => {
+    if (!tiltSupported() || !tiltNeedsAsk() || !settings.get().tilt) return;
+    const request = () => {
+      void askTilt().then(result => {
+        if (result !== 'error') window.removeEventListener('click', request, true);
+        if (result === 'denied') settings.set({ tilt: false });
+      });
+    };
+    window.addEventListener('click', request, true);
+    return () => window.removeEventListener('click', request, true);
+  }, []);
   useDeliberateTaps();
   const st = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);

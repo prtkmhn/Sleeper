@@ -67,7 +67,7 @@ const DEFAULTS: Settings = {
   favorites: [],
   recents: [],
   gardenHints: false,
-  tilt: false,
+  tilt: true,
   texture: 0.5,
   ocean: 0.5,
   ambience: 0.25,
@@ -98,8 +98,7 @@ export function createStore<T extends object>(key: string, def: T) {
 }
 
 export const settings = createStore<Settings>('lull.settings', DEFAULTS);
-// Motion is opt-in. Version 2 turned tilt on automatically.
-if (settings.get().tiltV !== 3) settings.set({ tilt: false, tiltV: 3 });
+if (settings.get().tiltV !== 4) settings.set({ tilt: true, tiltV: 4 });
 export const stats = createStore<Stats>('lull.stats', { sessions: [] });
 
 export const useSettings = (): Settings => useSyncExternalStore(settings.subscribe, settings.get, settings.get);
