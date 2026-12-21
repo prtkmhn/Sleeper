@@ -129,7 +129,7 @@ const QUALITY = [
 const WATER: Record<string, [deep: string, middle: string, top: string, sunX: number]> = {
   lagoon:   ['#031f3d', '#007f95', '#86fbe0', -0.22],
   coral:    ['#071c42', '#116ca4', '#ffdfba',  0.32],
-  kelp:     ['#041f29', '#167576', '#d9e98d', -0.44],
+  kelp:     ['#062827', '#376e44', '#e1ce80', -0.44],
   drift:    ['#071732', '#345d92', '#b2faff',  0.12],
   ember:    ['#160c1e', '#471726', '#cb6336', -0.42],
   abyss:    ['#04061b', '#211354', '#5341a8',  0.23],

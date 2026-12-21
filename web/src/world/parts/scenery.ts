@@ -533,8 +533,8 @@ out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out fl
 vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   vec3 c = iBase.xyz + up * t * L;
   float bendT = pow(t, 1.5);
-  float sway = sin(uTime * 0.45 + ph + t * 2.0);
-  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.7 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
+  float sway = sin(uTime * 0.28 + ph + t * 2.0);
+  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
   bend.y -= length(bend) * 0.3;
   vec3 away = c - uTouch.xyz;
   float d = length(away);
@@ -563,19 +563,24 @@ void main() {
     vec3 a = stemAt(t0, L, ph, up, side);
     vec3 tg = normalize(stemAt(min(t0 + 0.02, 1.0), L, ph, up, side) - stemAt(max(t0 - 0.02, 0.0), L, ph, up, side));
     vec3 outw = normalize(side * cos(ang) + cross(up, side) * sin(ang));
-    vec3 dirB = normalize(outw * 0.55 + tg * 0.85);
-    vec3 across = normalize(cross(dirB, outw));
+    bool canopy = kind > 6.5;
+    vec3 dirB = normalize(outw * (canopy ? 1.0 : 0.71) + tg * (canopy ? 0.10 : 0.81));
+    vec3 naturalAcross = normalize(cross(dirB, outw));
+    vec3 broadside = normalize(cross(dirB, normalize(uCam - a)));
+    if (dot(broadside, naturalAcross) < 0.0) broadside = -broadside;
+    vec3 across = canopy ? naturalAcross : normalize(mix(naturalAcross, broadside, 0.64));
     vec3 nrm = normalize(cross(across, dirB));
-    float bw = iLook.x, bl = bw * 6.0, bph = ph + t0 * 37.0 + ang;
+    float bw = iLook.x, bl = bw * (canopy ? 6.8 : 4.65), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
-    vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.8 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 1.1 + bph - t * 3.0);
-    vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl;
+    vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0);
+    vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl * (canopy ? 0.17 : 1.0);
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
     float bulbT = 0.19;
-    float prof = t < bulbT ? 0.58 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
+    float neck = 1.0 - 0.37 * exp(-pow((t - 0.215) * 30.0, 2.0));
+    float prof = t < bulbT ? 0.78 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
     float ruffle = t < bulbT ? 0.0 : sin(t * 15.0 + uTime * 1.3 + bph) * 0.16 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
     float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
-    vec3 p = spine + across * aPos.x * bw * prof + nrm * (ruffle + bulge);
+    vec3 p = spine + across * aPos.x * bw * prof * neck * (1.0 + 0.12 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
     float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
     float bulbNormal = (1.0 - smoothstep(0.1, 0.2, t)) * aPos.x * 1.3;
     vWp = p; vN = normalize(nrm + across * (bladeFold + bulbNormal));
@@ -632,9 +637,9 @@ void main() {
     emit = uKelpB * back * 1.2;
   } else if (vKind > 4.5) {
     // giant kelp: amber-olive, lit through from above like stained glass
-    float crown = smoothstep(-uSurf - 22.0, -uSurf + 24.0, vWp.y);
-    vec3 ka = mix(vec3(0.016, 0.14, 0.115), vec3(0.28, 0.16, 0.035), crown);
-    vec3 kb = mix(vec3(0.06, 0.43, 0.29), vec3(1.0, 0.63, 0.16), crown);
+    float crown = smoothstep(-uSurf - 21.0, -uSurf + 15.0, vWp.y);
+    vec3 ka = mix(vec3(0.016, 0.14, 0.115), vec3(0.40, 0.22, 0.033), crown);
+    vec3 kb = mix(vec3(0.06, 0.43, 0.29), vec3(1.0, 0.69, 0.20), crown);
     if (vKind < 5.5) {
       alb = mix(ka * 0.5, ka * 1.15, vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
       alb *= 1.0 - 0.35 * smoothstep(0.4, 1.0, abs(vAcross));
@@ -654,9 +659,9 @@ void main() {
       float rim = smoothstep(0.78, 1.0, abs(vAcross));
       float dapples = caustics(vWp, uTime) * (0.2 + 0.8 * crown);
       float lightVeins = pow(ridge, 7.0) * max(0.0, 1.0 - abs(vAcross));
-      emit = kb * (back * 0.98 * thin + rim * (0.1 + 0.45 * crown)
+      emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.53 * crown) + 0.18 * crown
              + dapples * 0.39 + lightVeins * 0.14)
-             + vec3(0.48, 0.29, 0.07) * bulb * glint * 0.32;
+             + vec3(0.48, 0.29, 0.07) * bulb * glint * (0.32 + 0.39 * crown);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
@@ -725,14 +730,24 @@ export class Scenery {
       plants[0].push(base[0], base[1], base[2], L); plants[1].push(dir[0], dir[1], dir[2], phase); plants[2].push(w, hue, kind, extra);
     };
     /** Giant kelp: a thin stipe from a holdfast to the light, with gas-bulbed blades all the way up it. */
-    const giantKelp = (p: V3, L: number) => {
+    const giantKelp = (p: V3, L: number, layer: 'near' | 'middle' | 'far' = 'far') => {
       const dir: V3 = norm([r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)]), hue = r.next(), ph = r.range(0, 20);
-      addPlant(p, dir, L, r.range(0.16, 0.26), hue, 5, 0, ph);
+      const featured = layer !== 'far', side = Math.sign(p[0]);
+      addPlant(p, dir, L, featured ? r.range(0.26, 0.40) : r.range(0.16, 0.26), hue, 5, 0, ph);
       const n = Math.round((16 + 12 * detail) * L / 45);
       for (let k = 0; k < n; k++) {
         const t0 = Math.min(0.995, 0.12 + 0.88 * (k + r.range(0, 0.8)) / n);
-        const turn = (k * 7 + Math.floor(r.range(0, 3))) % 16;
-        addPlant(p, dir, L, r.range(0.62, 1.06) * (1.15 - 0.3 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
+        // Near blades lean along the edges and away from the swim lane.
+        const turn = layer === 'near' ? ((side > 0 ? 4 : 12) + (k % 3 - 1) * 3) % 16 :
+          (k * 7 + Math.floor(r.range(0, 3))) % 16;
+        const width = featured ? r.range(1.05, 1.77) : r.range(0.54, 0.97);
+        addPlant(p, dir, L, width * (1.12 - 0.25 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
+      }
+      if (featured) for (let k = 0; k < 9; k++) {
+        const azimuth = ((side > 0 ? 4 : 12) + k * 5) % 16;
+        // Central canopy gaps stay open under the camera-facing sunbeams.
+        if (Math.abs(p[0]) < 12 && k % 3 === 0) continue;
+        addPlant(p, dir, L, r.range(0.94, 1.63), hue, 7, azimuth + r.range(0.87, 0.995), ph);
       }
     };
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
@@ -866,12 +881,16 @@ export class Scenery {
     }
     if (look.realm === 'kelp') {
       // Three staggered stands leave an open central swim lane.
-      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-        const x = side * (21 + i * 2.3), z = 26 - i * 8;
+      const stands = [[10.5, 25], [14.1, 18], [9.3, -16], [16.8, -28], [27.5, -40]];
+      for (const side of [-1, 1]) for (let i = 0; i < stands.length; i++) {
+        const [offset, distance] = stands[i];
+        const x = side * offset, z = distance + (side > 0 ? 2.4 : 0);
         const stone = root(x, z), radius = r.range(2.6, 4.5);
         const crown = island(g, stone, radius, 'rock', seed + side * i + 180);
         const anchor = crown.reduce((high, spot) => spot.p[1] > high[1] ? spot.p : high, stone);
-        giantKelp(anchor, r.range(39, 63) + side * 5);
+        const near = i < 2;
+        const crownY = bandY + (near ? 29 + i * 4 : 39 + i * 3);
+        giantKelp(anchor, crownY - anchor[1], near ? 'near' : 'middle');
         for (let j = 0; j < 6; j++) {
           const a = j * Math.PI / 3;
           const toe: V3 = [stone[0] + Math.cos(a) * radius * 0.82, stone[1] + radius * 0.24, stone[2] + Math.sin(a) * radius * 0.82];
