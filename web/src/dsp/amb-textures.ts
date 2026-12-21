@@ -60,6 +60,7 @@ export class WaterTexture implements BedSource {
   private readonly pink: ColoredNoise;
   private readonly upper: Lowpass;
   private readonly lower: Lowpass;
+  private readonly body: Lowpass;
   private readonly drift: Drift;
   private readonly voices: Impact[];
   private next = 0;
@@ -70,9 +71,10 @@ export class WaterTexture implements BedSource {
     this.random = new Rng(seed);
     this.noise = new WhiteNoise(seed + 1);
     this.pink = new ColoredNoise(sr, seed + 2);
-    const edges = { rain: [480, 7300], stream: [190, 1900], reef: [1300, 5900], vinyl: [550, 5100] }[kind];
+    const edges = { rain: [380, 6800], stream: [190, 1900], reef: [1250, 4300], vinyl: [550, 5100] }[kind];
     this.lower = new Lowpass(edges[0], sr);
     this.upper = new Lowpass(edges[1], sr);
+    this.body = new Lowpass(kind === 'reef' ? 3800 : 830, sr);
     this.drift = new Drift(this.random, sr, 0.7, 4.4);
     this.voices = Array.from({ length: kind === 'rain' ? 8 : kind === 'stream' ? 8 : 4 }, () => new Impact(sr));
   }
@@ -85,7 +87,7 @@ export class WaterTexture implements BedSource {
     switch (this.kind) {
       case 'rain': {
         const size = r.next();
-        if (!voice.left) voice.start(3500 - size * 2980, 0.007 + size * 0.029, r.range(0.12, 0.29), 0.14, 0.28);
+        if (!voice.left) voice.start(3200 - size * 2740, 0.012 + size * 0.040, r.range(0.16, 0.33), 0.14, 0.25);
         this.next = this.sr * r.range(0.0025, 0.023) / (0.85 + flow * 0.42);
         break;
       }
@@ -96,7 +98,7 @@ export class WaterTexture implements BedSource {
         break;
       }
       case 'reef':
-        if (!voice.left) voice.start(r.range(1800, 4250), r.range(0.005, 0.025), r.range(0.13, 0.38), 0.07, 0.28);
+        if (!voice.left) voice.start(r.range(1650, 3650), r.range(0.005, 0.025), r.range(0.18, 0.46), 0.07, 0.22);
         if (this.cluster === 0 && r.chance(0.29)) this.cluster = 2 + r.int(4);
         this.next = this.sr * (this.cluster > 0 ? r.range(0.008, 0.045) : r.range(0.032, 0.32));
         if (this.cluster > 0) this.cluster--;
@@ -115,13 +117,14 @@ export class WaterTexture implements BedSource {
     this.pan = (flow - 0.5) * 0.42;
     if (--this.next <= 0) this.drop(flow);
     const white = this.noise.tick();
-    const band = this.upper.tick(white) - this.lower.tick(white);
+    const low = this.lower.tick(white);
+    const band = this.upper.tick(white) - low;
     let impacts = 0;
     for (let i = 0; i < this.voices.length; i++) impacts += this.voices[i].tick(band);
     switch (this.kind) {
-      case 'rain': return band * (0.20 + 0.056 * flow) + impacts;
-      case 'stream': return this.lower.tick(white) * 0.48 + band * 0.19 + impacts;
-      case 'reef': return band * (0.18 + 0.08 * flow) + impacts;
+      case 'rain': return band * (0.16 + 0.05 * flow) + this.body.tick(white) * 0.14 + impacts;
+      case 'stream': return low * 0.57 + band * 0.19 + impacts;
+      case 'reef': return this.body.tick(band) * (0.16 + 0.08 * flow) + impacts;
       case 'vinyl': return this.pink.tick() * 0.43 + band * 0.08 + impacts;
     }
   }
@@ -134,6 +137,7 @@ export class Thunder implements BedSource {
   private readonly low: Lowpass;
   private readonly upper: Lowpass;
   private readonly bottom: Lowpass;
+  private readonly distance: Lowpass;
   private position = 1;
   private age = 0;
   private length = 1;
@@ -147,6 +151,7 @@ export class Thunder implements BedSource {
     this.low = new Lowpass(77, sr);
     this.upper = new Lowpass(210, sr);
     this.bottom = new Lowpass(14, sr);
+    this.distance = new Lowpass(235, sr);
     this.delay = sr * this.random.range(3, 8);
   }
 
@@ -163,7 +168,7 @@ export class Thunder implements BedSource {
     if (this.position >= 1) return 0;
     this.position = ++this.age / this.length;
     const p = this.position;
-    const attack = ease(Math.min(1, p / 0.095));
+    const attack = ease(Math.min(1, p / 0.12));
     const remaining = 1 - p;
     const main = attack * remaining * remaining;
     const reflected = Math.max(0, 1 - Math.abs(p - this.roll) / this.reflection);
@@ -171,7 +176,7 @@ export class Thunder implements BedSource {
     const bottom = this.bottom.tick(white);
     const lows = this.low.tick(white) - bottom;
     const detail = this.upper.tick(white) - bottom - lows;
-    return lows * (4.3 * main + 1.34 * ease(reflected)) + detail * attack * remaining ** 4 * 0.95;
+    return this.distance.tick(lows * (4.9 * main + 1.46 * ease(reflected)) + detail * attack * remaining ** 4 * 0.43);
   }
 }
 

@@ -133,8 +133,10 @@ export class WhaleClicks implements BedSource {
   private readonly lower: Lowpass;
   private readonly pulse: Impact;
   private readonly echo: Impact;
+  private readonly tail: Impact;
   private next: number;
   private echoDelay = 0;
+  private tailDelay = 0;
   private frequency = 0;
   private gap = 1;
   private remaining = 0;
@@ -146,6 +148,7 @@ export class WhaleClicks implements BedSource {
     this.lower = new Lowpass(380, sr);
     this.pulse = new Impact(sr);
     this.echo = new Impact(sr);
+    this.tail = new Impact(sr);
     this.next = sr * this.random.range(2, 6);
   }
 
@@ -159,15 +162,17 @@ export class WhaleClicks implements BedSource {
       }
       this.remaining--;
       this.frequency = r.range(530, 1150);
-      this.pulse.start(this.frequency, r.range(0.044, 0.093), r.range(0.21, 0.38), 0, 0.29);
+      this.pulse.start(this.frequency, r.range(0.036, 0.081), r.range(0.25, 0.43), 0, 0.34);
       this.echoDelay = Math.round(this.sr * r.range(0.017, 0.039));
+      this.tailDelay = Math.round(this.sr * r.range(0.055, 0.086));
       this.next = this.sr * (this.remaining ? this.gap * r.range(0.85, 1.11) : r.range(4, 12));
       this.gap *= 0.96;
     }
-    if (this.echoDelay > 0 && --this.echoDelay === 0) this.echo.start(this.frequency * 0.71, 0.11, 0.14, 0, 0.25);
-    if (!(this.pulse.left || this.echo.left)) return 0;
+    if (this.echoDelay > 0 && --this.echoDelay === 0) this.echo.start(this.frequency * 0.82, 0.17, 0.28, 0, 0.26);
+    if (this.tailDelay > 0 && --this.tailDelay === 0) this.tail.start(this.frequency * 0.61, 0.35, 0.20, 0, 0.24);
+    if (!(this.pulse.left || this.echo.left || this.tail.left)) return 0;
     const white = this.noise.tick();
     const band = this.upper.tick(white) - this.lower.tick(white);
-    return this.pulse.tick(band) + this.echo.tick(band);
+    return this.pulse.tick(band) + this.echo.tick(band) + this.tail.tick(band);
   }
 }

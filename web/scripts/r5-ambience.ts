@@ -112,7 +112,7 @@ function spectrum(left: Float32Array, right: Float32Array) {
 
 function statistics([left, right]: [Float32Array, Float32Array]) {
   const frames = left.length;
-  const frameSize = sr / 100;
+  const frameSize = sr / 200;
   let sumL = 0;
   let sumR = 0;
   let sumSquare = 0;
@@ -136,21 +136,22 @@ function statistics([left, right]: [Float32Array, Float32Array]) {
       windowSquare = 0;
     }
   }
-  // Transients that rise 5 dB above their recent floor, with a 70 ms refractory interval.
+  // Mark rapid attacks at least 6 dB over the local floor and 3.5 dB over the preceding 15 ms.
   let floor = 0;
   let onsets = 0;
-  let last = -7;
+  let last = -14;
   const rms = Math.sqrt(sumSquare / frames);
   for (let i = 0, oneSecondSum = 0; i < envelope.length; i++) {
     const value = envelope[i];
     oneSecondSum += value ** 2;
-    if (i >= 100) oneSecondSum -= envelope[i - 100] ** 2;
-    if (i >= 99) strongestWindow = Math.max(strongestWindow, Math.sqrt(Math.max(0, oneSecondSum) / 100));
-    if (i > 10 && i - last >= 7 && value > Math.max(floor * 1.78, rms * 0.10, 0.0004) && value > envelope[i - 1] * 1.27) {
+    if (i >= 200) oneSecondSum -= envelope[i - 200] ** 2;
+    if (i >= 199) strongestWindow = Math.max(strongestWindow, Math.sqrt(Math.max(0, oneSecondSum) / 200));
+    const earlierPeak = i > 3 ? Math.max(envelope[i - 1], envelope[i - 2], envelope[i - 3]) : 0;
+    if (i > 20 && i - last >= 14 && value > Math.max(floor * 2, rms * 0.78, 0.0004) && value > earlierPeak * 1.5) {
       onsets++;
       last = i;
     }
-    floor += (value - floor) * 0.04;
+    floor += (value - floor) * 0.02;
   }
   return {
     rmsDbfs: db(rms),

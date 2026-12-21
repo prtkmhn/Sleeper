@@ -109,15 +109,15 @@ export class AmbienceMix {
     const fading = this.position < this.duration;
     if (fading) {
       blend = ++this.position / this.duration;
-      this.legacyGain = this.legacyFrom + (this.legacyTarget - this.legacyFrom) * blend;
+      this.legacyGain = blend === 1 ? this.legacyTarget : this.legacyFrom + (this.legacyTarget - this.legacyFrom) * blend;
     }
     let left = 0;
     let right = 0;
     for (let i = 0; i < this.activeSlots.length; i++) {
       const slot = this.activeSlots[i];
       if (fading) {
-        slot.gain = slot.from + (slot.target - slot.from) * blend;
-        slot.filter = slot.filterFrom + (slot.filterTarget - slot.filterFrom) * blend;
+        slot.gain = blend === 1 ? slot.target : slot.from + (slot.target - slot.from) * blend;
+        slot.filter = blend === 1 ? slot.filterTarget : slot.filterFrom + (slot.filterTarget - slot.filterFrom) * blend;
       }
       if (slot.gain <= 0) continue;
       const input = slot.source.tick();
