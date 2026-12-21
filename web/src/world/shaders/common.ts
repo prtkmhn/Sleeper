@@ -54,8 +54,17 @@ float caustics(vec3 wp, float t) {
 // Round 5 projected caustics. Sample in world space at the receiving
 // point, using the same sun-plane projection for the water and geometry.
 float stageCaustics(vec3 wp, float t, float footprint) {
+  if (footprint >= 0.6) return 0.0;
   vec2 p = (wp.xz - wp.y * uSunDir.xz / max(uSunDir.y, 0.2)) * 0.95;
-  float warp = vnoise(vec3(p * 0.34, t * 0.31));
+  vec2 lattice = p * 0.34 + t * vec2(-0.12, 0.14);
+  vec2 cell = floor(lattice);
+  vec2 f = fract(lattice);
+  f = f * f * (3.0 - 2.0 * f);
+  float warp = mix(
+    mix(hash1(vec3(cell, 8.0)), hash1(vec3(cell + vec2(1.0, 0.0), 8.0)), f.x),
+    mix(hash1(vec3(cell + vec2(0.0, 1.0), 8.0)), hash1(vec3(cell + 1.0, 8.0)), f.x),
+    f.y
+  );
   p += vec2(2.2, -1.8) * warp + 0.49 * sin(p.yx * 0.63 + vec2(0.31, -0.24) * t);
   vec2 fold = sin(p + 1.1 * sin(p.yx * 1.43 + t * vec2(-0.33, 0.26)));
   float ridge = abs(fold.x + 0.81 * fold.y + 0.24 * sin(p.x - p.y + t * 0.48));

@@ -15,6 +15,7 @@ vec3 ceilingWave(vec2 p, float t, float swell) {
 }
 
 vec3 stageAir(vec3 d) {
+  if (uStageSurface.w >= 1.0) return sunriseAir(d);
   float elevation = max(d.y, 0.0);
   vec3 sky = mix(uStagePalette[2] * vec3(0.68, 0.78, 0.83),
                  mix(vec3(0.035, 0.23, 0.57), uStagePalette[1], 0.25), sqrt(elevation));
@@ -42,12 +43,10 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   vec3 wave = ceilingWave(p, uTime, uStageSurface.z);
   float overhead = smoothstep(0.025, 0.19, up);
   float detail = smoothstep(0.085, 0.30, up);
-  vec3 rain = vec3(0.0);
-  float drops = 0.0;
+  vec4 rain = vec4(0.0);
   if (uStageSurface.y > 0.0) {
     vec2 rainPlane = p * 0.54;
-    rain = rainImpact(rainPlane, uTime, uStageSurface.y);
-    drops = submergedRain(rainPlane, d.xz, up, uTime, uStageSurface.y);
+    rain = rainImpact(rainPlane, d, uTime, uStageSurface.y);
     wave.xy += rain.xy;
   }
   vec3 n = normalize(vec3(wave.x * detail, -1.0, wave.y * detail));
@@ -55,18 +54,23 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   // Follow the ray from water to air. With a negative discriminant it stays in water.
   float facing = max(-dot(n, d), 0.0);
   float discriminant = 1.0 - WATER_IOR * WATER_IOR * (1.0 - facing * facing);
-  vec3 bounce = reflect(d, n);
+  float bounceUp = up + 2.0 * facing * n.y;
   float sunward = max(dot(d, uSunDir), 0.0);
-  vec3 reflection = mix(stageFog(bounce), waterColor, 0.18 + 0.38 * sunward);
+  vec3 reflectedWater = mix(uStagePalette[0], uStagePalette[1], smoothstep(-0.64, 0.39, bounceUp));
+  vec3 reflection = mix(reflectedWater, waterColor, 0.18 + 0.38 * sunward);
   float crest = abs(wave.x + 0.65 * wave.y);
   float glints = smoothstep(0.023, 0.15, crest);
   vec2 causticPlane = p / 0.64;
-  float lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uTime, length(fwidth(causticPlane)));
+  float footprint = length(fwidth(causticPlane));
+  float lace = 0.0;
+  if (uStageSurface.y < 0.5) {
+    lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uTime, footprint);
+  }
   float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uTime));
   reflection += uStagePalette[2] * (0.026 + glints * 0.19 + lace * (0.23 + 0.20 * uStageMood.w)
                 * smoothstep(0.06, 0.81, swellLight)
                 + rain.z * 0.92) * uStageLight.x * detail;
-  reflection += uStagePalette[3] * drops * detail * 0.76;
+  reflection += uStagePalette[3] * rain.w * detail * 0.76;
   reflection *= 1.0 - 0.39 * max(-uStageMood.x, 0.0) * detail;
   vec3 ceiling = reflection;
   if (discriminant > 0.0) {

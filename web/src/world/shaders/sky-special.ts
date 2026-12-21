@@ -5,9 +5,10 @@ vec2 rainCenter(float seed) {
 
 // The offset field is measured on the surface plane. A hashed time per cell
 // keeps impacts asynchronous and each wave front expands radially from its drop.
-vec3 rainImpact(vec2 p, float t, float amount) {
+vec4 rainImpact(vec2 p, vec3 ray, float t, float amount) {
   vec2 tile = floor(p);
   float seed = hash1(vec3(tile, 12.0));
+  if (seed > amount) return vec4(0.0);
   vec2 offset = rainCenter(seed);
   vec2 delta = fract(p) - 0.5 - offset;
   float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
@@ -15,24 +16,18 @@ vec3 rainImpact(vec2 p, float t, float amount) {
   float wavefront = radius - phase * mix(0.26, 0.41, seed);
   float envelope = (1.0 - smoothstep(0.56, 0.93, phase))
                  * (1.0 - smoothstep(0.017, 0.073, abs(wavefront)))
-                 * smoothstep(0.007, 0.036, radius) * step(seed, amount);
+                 * smoothstep(0.007, 0.036, radius);
   vec2 slope = delta / max(radius, 0.012) * cos(wavefront * 95.0) * envelope * 0.18;
-  return vec3(slope, envelope);
-}
-
-float submergedRain(vec2 p, vec2 ray, float up, float t, float amount) {
-  // Two slices just under the interface. Projecting each slice onto the same
-  // cell grid puts the streak below the impact along the local vertical.
-  vec2 drop = p - ray * (0.14 / max(up, 0.15));
-  vec2 tile = floor(drop);
-  float seed = hash1(vec3(tile, 12.0));
-  vec2 offset = rainCenter(seed);
-  float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
-  vec2 local = fract(drop) - 0.5 - offset;
-  vec2 segment = -ray * (mix(0.18, 0.33, fract(seed * 11.3)) / max(up, 0.18));
-  float along = clamp(dot(local, segment) / max(dot(segment, segment), 0.001), 0.0, 1.0);
-  float line = 1.0 - smoothstep(0.008, 0.025 - along * 0.011, length(local - along * segment));
-  return line * (1.0 - smoothstep(0.055, 0.21, phase)) * step(seed, amount);
+  // Project a short segment below this impact, using the same cell clock
+  // so the submerged stroke fades just after the initial surface dimple.
+  float drops = 0.0;
+  if (phase < 0.21) {
+    vec2 segment = ray.xz * (mix(0.18, 0.33, fract(seed * 11.3)) / max(ray.y, 0.18));
+    float along = clamp(dot(delta, segment) / max(dot(segment, segment), 0.001), 0.0, 1.0);
+    float line = 1.0 - smoothstep(0.008, 0.025 - along * 0.011, length(delta - along * segment));
+    drops = line * (1.0 - smoothstep(0.055, 0.21, phase));
+  }
+  return vec4(slope, envelope, drops);
 }
 
 vec3 sunriseAir(vec3 d) {
