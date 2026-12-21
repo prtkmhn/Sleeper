@@ -1,40 +1,29 @@
 import { useEffect, useState } from 'react';
-// ---------------------------------------------------------------- the bubble dock
 
-const ICON = {
-  prev: <path d="M14.5 6.5 9 12l5.5 5.5" />,
-  next: <path d="M9.5 6.5 15 12l-5.5 5.5" />,
-  play: <path d="M9 6.8v10.4L17.2 12Z" fill="currentColor" stroke="none" />,
-  pause: <><path d="M9.2 7v10" /><path d="M14.8 7v10" /></>,
-  mix: <><path d="M7 4v8" /><circle cx="7" cy="15" r="2.2" /><path d="M7 17.2V20" /><path d="M17 4v3" /><circle cx="17" cy="9.2" r="2.2" /><path d="M17 11.4V20" /></>,
-};
-
-export function Dock({ playing, timerFrac, timerText, onPrev, onToggle, onNext, onTimer, onMix }: {
-  playing: boolean; timerFrac: number; timerText: string;
-  onPrev: () => void; onToggle: () => void; onNext: () => void; onTimer: () => void; onMix: () => void;
+export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools }: {
+  playing: boolean; timerText: string; onToggle(): void; onTimer(): void; onSounds(): void; onTools(): void;
 }) {
-  const b = (id: string, label: string, run: () => void, body: React.ReactNode, big = false) => (
-    <button key={id} className={`bubble ${big ? 'big' : ''} b-${id}`} aria-label={label}
-      onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); run(); }}>
-      <i className="sheen" />{body}
+  const [long, setLong] = useState(0);
+  useEffect(() => () => clearTimeout(long), [long]);
+  return <nav className="dock" aria-label="Controls">
+    <button className="bubble" title="Hold for tools" aria-label="Sounds" onClick={onSounds}
+      onPointerDown={() => setLong(window.setTimeout(onTools, 600))}
+      onPointerUp={() => setLong(0)} onPointerCancel={() => setLong(0)} onPointerLeave={() => setLong(0)}
+      onContextMenu={e => e.preventDefault()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{Array.from({length:9}, (_,i) =>
+        <circle key={i} cx={5+7*(i%3)} cy={5+7*Math.floor(i/3)} r="1.65" fill="currentColor" stroke="none"/>)}</svg>
+      Sounds
     </button>
-  );
-  const C = 2 * Math.PI * 15;
-  return (
-    <nav className="dock" aria-label="Controls">
-      {b('prev', 'Previous sound in this world', onPrev, <svg viewBox="0 0 24 24">{ICON.prev}</svg>)}
-      {b('timer', timerText ? `Timer, ${timerText} left` : 'Set a timer', onTimer, (
-        <svg viewBox="0 0 36 36" className="tring">
-          <circle cx="18" cy="18" r="15" className="track" />
-          {timerFrac > 0 && <circle cx="18" cy="18" r="15" className="fill" strokeDasharray={`${C * timerFrac} ${C}`} transform="rotate(-90 18 18)" />}
-          <text x="18" y="21.5">{timerText || '∞'}</text>
-        </svg>
-      ))}
-      {b('play', playing ? 'Pause' : 'Play', onToggle, <svg viewBox="0 0 24 24">{playing ? ICON.pause : ICON.play}</svg>, true)}
-      {b('mix', 'Mix', onMix, <svg viewBox="0 0 24 24">{ICON.mix}</svg>)}
-      {b('next', 'Next sound in this world', onNext, <svg viewBox="0 0 24 24">{ICON.next}</svg>)}
-    </nav>
-  );
+    <button className="bubble big" aria-label={playing ? 'Pause' : 'Play'} onClick={onToggle}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{playing
+        ? <path d="M8.5 5v14m7-14v14" strokeWidth="3.3"/>
+        : <path fill="currentColor" d="M6.5 4v16L20 12Z"/>}</svg>
+    </button>
+    <button className="bubble" onClick={onTimer} aria-label={timerText ? 'Timer, '+timerText : 'Timer'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5a9.5 9.5 0 1 0 8.5 13A9 9 0 0 1 13 2.5Z"/></svg>
+      {timerText || 'Timer'}
+    </button>
+  </nav>;
 }
 
 const STEPS = [

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { bandStep, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, residentSchool, sceneFor } from '../core/garden';
+import { bandStep, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
-import { smartPick } from '../core/smartpick';
+import { stageFor, stagesIn, WORLD_NAME, STAGES } from '../core/stage';
+import { tags } from './conductor/players';
 import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
@@ -16,28 +17,18 @@ import { classify, drawCanStart, pairGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
 import { Dock, GhostGuide, WorldCard, ZoneCard } from './GardenControls';
-import { animalName, fishAt, noteFishParts, type Fish } from './fish';
+import { fishAt, noteFishParts, type Fish } from './fish';
 import { Sheet } from './Sheet';
 import { Output } from './Output';
 import { reasonFor } from './sounds';
 import type { Part } from '../dsp/entrance';
-import { LAYER_LABEL } from './Sheets';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
 export type GardenSheet = 'library' | 'timer' | 'mix' | 'sensors' | 'settings' | 'describe';
 
-const marks = [
-  'M2 16Q7 10 12 16T22 16M7 11a5 5 0 0 1 10 0',
-  'M12 21V4m0 10Q4 14 4 6m8 12q8 0 8-10M12 9q5 0 5-6',
-  'M7 21C0 12 14 10 7 3m6 18C6 12 20 10 13 3m6 18c-6-7 4-9 0-15',
-  'M12 2v20M3 7l18 10M3 17 21 7M9 5l3 3 3-3M9 19l3-3 3 3',
-  'M12 2Q2 12 6 18T18 18Q22 12 12 2ZM12 20q-5-3 0-8 5 5 0 8',
-  'M3 8Q12 24 21 8M6 4q6 11 12 0M9 19l3 3 3-3',
-];
 const getTelemetry = () => player.telemetry;
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-const partLabel = (k: Part) => k === 'tone' ? 'Steady tones' : k === 'sea' ? 'Sea sounds' : LAYER_LABEL[k];
 const background = (k: Part): k is LayerName => k !== 'tone' && k !== 'sea' && !VOICES.includes(k as Voice);
 
 const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
@@ -116,6 +107,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const st = useSettings();
   const sRef = useRef(s); sRef.current = s;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const tagRoot = useRef<HTMLDivElement>(null);
+  const labels = useRef<ReturnType<typeof tags>>();
   const overlay = useRef<HTMLCanvasElement>(null);
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
@@ -180,18 +173,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   sceneSource = () => scene;
   const voices = era ? era.voices : scene.species;
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
-  const title = s.label ?? sp?.name ?? base.name;
+  const stage = stageFor(s.modeId);
+  const title = s.label ?? sp?.name ?? stage?.name ?? base.name;
+  useEffect(() => {
+    const root = tagRoot.current;
+    if (!root || !api || mapOn) return;
+    labels.current = tags(root,api,performance.now());
+    return () => { root.replaceChildren(); labels.current=undefined; };
+  }, [api,mapOn,s.modeId]);
 
   useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
-  useEffect(() => {
-    if (!s.playing || status.state !== 'ready' || settings.get().gardenHints) return;
-    const appear = window.setTimeout(() => {
-      if (settings.get().gardenHints || press.current || document.querySelector('[role="dialog"]')) return;
-      setShowGuide(true);
-      settings.set({ gardenHints: true });
-    }, 3700);
-    return () => { window.clearTimeout(appear); setShowGuide(false); };
-  }, [s.playing, status.state]);
+
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -275,10 +267,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const navigate = (id: string) => {
     setShowGuide(false);
     selectMode(id);
-    say(REALM_NAMES[realmOf(id)] + ' · ' + modeById(id).name);
   };
   const step = (dir: 1 | -1) => {
-    const id = getSession().modeId, list = modesInRealm(realmOf(id));
+    const id = getSession().modeId, list = stagesIn(stageFor(id)?.world ?? realmOf(id));
     if (!list.length) return;
     const i = list.indexOf(id);
     navigate(list[i < 0 ? 0 : (i + dir + list.length) % list.length]);
@@ -571,6 +562,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       else if (id) pickRealm(id);
     } else if (tool === 'listen') {
       if (a.fish) {
+        labels.current?.show(a.fish.group);
         // A quick tap can finish before the audio context resumes.
         if (a.resume) await a.resume;
         const live = getSession();
@@ -589,7 +581,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const ctx = el.getContext('2d')!;
     let raf = 0, beats = 0, pulse = 0, echoes = player.telemetry.echoes;
     const lastHits = [...player.telemetry.hits];
-    let lastJoining: Part | undefined, since = 0;
     let lastGroups: World['groups'] | undefined;
     let livesAt = 0;
     const draw = (t: number) => {
@@ -681,11 +672,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       const gs = A.groups;
       // the animals' moods and places steer the music a few times a second
       if (ss.playing && now2 - livesAt > 300) { livesAt = now2; player.setLives(A.lives()); }
-      const spot = (i: number) => {
-        const sc = A.groupScreen(i);
-        if (!sc) return null;
-        return { x: ((sc.x + 1) / 2) * w, y: ((1 - sc.y) / 2) * h, r: clampN(sc.r * Math.min(w, h) * 0.4, 30, 140) };
-      };
       const hits = tel.hits ?? lastHits;
       for (let k = 0; k < PARTS.length; k++) {
         if (hits[k] === lastHits[k]) continue;
@@ -695,29 +681,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         A.note(PARTS[k]);
       }
       if (gs !== lastGroups) { noteFishParts(gs); lastGroups = gs; }
-      const coming = ss.playing ? tel.joining : undefined;
-      if (coming !== lastJoining) { lastJoining = coming; since = now2; }
-      if (feedback.current || A.zoomed > 0.48 || A.veiled > 0.3) return;
-      ctx.save();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0, 12, 24, .92)'; ctx.shadowBlur = 6;
-      ctx.font = '500 13px system-ui, sans-serif';
-      gs.forEach((g, i) => {
-        const hover = hoverI.current === i && !press.current;
-        const age = now2 - since;
-        const alpha = hover ? 0.88 : coming === g.voice ? 0.72 * clampN(age / 480, 0, 1) * clampN((1780 - age) / 600, 0, 1) : 0;
-        if (alpha < 0.02) return;
-        const p = spot(i);
-        if (!p || p.x < 0 || p.x > w || p.y < 70 || p.y > h - 74) return;
-        const label = hover ? animalName(g.id) + ' · ' + partLabel(g.voice) : partLabel(g.voice);
-        const edge = ctx.measureText(label).width / 2 + 8;
-        ctx.fillStyle = 'rgba(235,255,251,' + alpha + ')';
-        const tx = clampN(p.x, edge, w - edge - 52), ty = p.y - p.r * 0.75 - 14;
-        ctx.strokeStyle = 'rgba(0,12,28,' + alpha * 0.8 + ')'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-        ctx.strokeText(label, tx, ty);
-        ctx.fillText(label, tx, ty);
-      });
-      ctx.restore();
+      labels.current?.draw(now2,w,h,new Set());
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -729,11 +693,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen' : '';
-  const pick = smartPick({ hour: hourNow(), daylight, weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate });
-  const school = residentSchool(realm);
-  const worlds = Object.keys(REALM_NAMES).filter(id => modesInRealm(id).length) as (keyof typeof REALM_NAMES)[];
-  const minutes = s.timerEndsAt ? clampN(Math.ceil((s.timerEndsAt - now) / 60000), 1, s.timerMinutes) : s.timerKind === 'fixed' ? s.timerMinutes : 0;
-  const fraction = s.timerEndsAt ? clampN((s.timerEndsAt - now) / (s.timerMinutes * 60000), 0, 1) : 0;
   return (
     <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
@@ -744,27 +703,15 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onPointerLeave={(e) => { if (e.pointerType === "mouse") api?.look(0, 0); api?.hover(-1); hoverI.current = -1; }}
         onContextMenu={(e) => e.preventDefault()} />
 
-      {!mapOn && !era && !closingJourney && <>
-        <button className="more-water" aria-label="Tools" onClick={() => setMenu(true)}>•••</button>
-      </>}
-      <header key={base.id} className={s.playing && status.state !== 'loading' && !mapOn && !era && !closingJourney ? 'g-head listening' : 'g-head'}>
-        <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
+      <div ref={tagRoot} aria-hidden="true" />
+      <header className="g-head">
+        <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && !era && !closingJourney && <>
           <nav className="sound-dots" aria-label="Sounds in this world">
-            {modesInRealm(realm).map(id => <button key={id} title={modeById(id).name} aria-label={modeById(id).name}
+            {stagesIn(stage?.world ?? realm).map(id => <button key={id} title={STAGES[id]?.name ?? modeById(id).name} aria-label={STAGES[id]?.name ?? modeById(id).name}
               aria-current={base.id === id} onClick={() => navigate(id)}><i /></button>)}
           </nav>
-          <nav className="worlds" aria-label="Worlds">
-            {worlds.map((r, i) => <button key={r} aria-current={realm === r} title={REALM_NAMES[r]} aria-label={REALM_NAMES[r]}
-              onClick={() => navigate(modesInRealm(r)[0])}>
-              <svg viewBox="0 0 24 24"><path d={marks[i]} /></svg>
-            </button>)}
-          </nav>
-          {pick.mode === base.id && !sp && (reefVisible || status.state !== 'loading') && <div className="picked">
-            <b>Picked for you · {pick.why}</b>
-            {school && <p>with a school of {animalName(school)} today</p>}
-          </div>}
         </>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
@@ -779,10 +726,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           <p>The Journey is complete. Stay with the water a little longer.</p>
         </section>
       )}
-      {!closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
+      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
       {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && peek && (
-        <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: modeById(id).name, why: reasonFor(id) }))}
+        <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: STAGES[id]?.name ?? modeById(id).name, why: reasonFor(id) }))}
           current={s.modeId} onPick={(id) => pickRealm(peek, id)} onGrow={() => grow(peek)} onDive={() => pickRealm(peek)} onClose={() => peekRealm('')} />
       )}
 
@@ -793,9 +740,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
-        <Dock playing={s.playing} timerText={minutes ? String(minutes) : ''} timerFrac={fraction}
-          onPrev={() => step(-1)} onNext={() => step(1)} onTimer={() => onSheet('timer')}
-          onToggle={toggle} onMix={() => onSheet('mix')} />
+        <Dock playing={s.playing} timerText={timerText} onTimer={() => onSheet('timer')}
+          onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
       </footer>
 
       {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
