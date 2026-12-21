@@ -581,7 +581,7 @@ void main() {
     float prof = t < bulbT ? 0.78 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
     float ruffle = t < bulbT ? 0.0 : sin(t * 15.0 + uTime * 1.3 + bph) * 0.16 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
     float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
-    vec3 p = spine + across * aPos.x * bw * prof * neck * (1.0 + 0.12 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
+    vec3 p = spine + across * aPos.x * bw * prof * neck * (1.0 + 0.09 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
     float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
     float bulbNormal = (1.0 - smoothstep(0.1, 0.2, t)) * aPos.x * 1.3;
     vWp = p; vN = normalize(nrm + across * (bladeFold + bulbNormal));
@@ -660,8 +660,8 @@ void main() {
       float rim = smoothstep(0.78, 1.0, abs(vAcross));
       float dapples = caustics(vWp, uTime) * (0.2 + 0.8 * crown);
       float lightVeins = pow(ridge, 7.0) * max(0.0, 1.0 - abs(vAcross));
-      emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.53 * crown) + 0.18 * crown
-             + dapples * 0.39 + lightVeins * 0.14)
+      emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.48 * crown) + 0.104 * crown
+             + dapples * 0.21 + lightVeins * 0.085)
              + vec3(0.48, 0.29, 0.07) * bulb * glint * (0.32 + 0.39 * crown);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
@@ -741,14 +741,15 @@ export class Scenery {
         // Near blades lean along the edges and away from the swim lane.
         const turn = layer === 'near' ? ((side > 0 ? 12 : 4) + (k % 3 - 1) * 3) % 16 :
           (k * 7 + Math.floor(r.range(0, 3))) % 16;
-        const width = featured ? r.range(1.05, 1.77) : r.range(0.54, 0.97);
+        const width = layer === 'near' ? r.range(0.91, 1.42) :
+          featured ? r.range(1.05, 1.66) : r.range(0.54, 0.97);
         addPlant(p, dir, L, width * (1.12 - 0.25 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
       }
-      if (featured) for (let k = 0; k < 9; k++) {
+      if (featured) for (let k = 0; k < 12; k++) {
         const azimuth = ((side > 0 ? 4 : 12) + k * 5) % 16;
         // Central canopy gaps stay open under the camera-facing sunbeams.
         if (Math.abs(p[0]) < 12 && k % 3 === 0) continue;
-        addPlant(p, dir, L, r.range(0.94, 1.63), hue, 7, azimuth + r.range(0.87, 0.995), ph);
+        addPlant(p, dir, L, r.range(1.19, 1.73), hue, 7, azimuth + r.range(0.81, 0.995), ph);
       }
     };
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
@@ -879,7 +880,10 @@ export class Scenery {
       for (const [x, z, radius] of [[-9,-37,6], [7,-50,7], [-1,-62,8]]) {
         const base = root(x, z);
         island(g, base, radius, 'ice', seed + z);
-        crystal(g, r, add(base, [0, radius * 0.48, 0]), radius * 0.43, hex('#84d8fa'));
+        for (let j = 0; j < 3; j++) {
+          crystal(g, r, add(base, [(j - 1) * radius * 0.42, radius * 0.49, j * -1.1]),
+            radius * (0.37 + j * 0.09), hex(j === 1 ? '#c0ebfb' : '#6dbcd6'));
+        }
       }
       for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
         island(g, [side * (30 + i * 2), bandY - 23 + i * 12, 4 - 7 * i],
@@ -899,10 +903,10 @@ export class Scenery {
     }
     if (look.realm === 'kelp') {
       // Three staggered stands leave an open central swim lane.
-      const stands = [[10.5, 25], [14.1, 18], [9.3, -16], [16.8, -28], [27.5, -40]];
+      const stands = [[12.9, 25], [15.8, 18], [9.3, -16], [16.8, -28], [27.5, -40]];
       for (const side of [-1, 1]) for (let i = 0; i < stands.length; i++) {
         const [offset, distance] = stands[i];
-        const x = side * offset, z = distance + (side > 0 ? 2.4 : 0);
+        const x = side * (offset - (side > 0 && i === 0 ? 0.8 : 0)), z = distance + (side > 0 ? 2.4 : 0);
         const stone = root(x, z), radius = r.range(2.6, 4.5);
         const crown = island(g, stone, radius, 'rock', seed + side * i + 180);
         const anchor = crown.reduce((high, spot) => spot.p[1] > high[1] ? spot.p : high, stone);
@@ -998,6 +1002,22 @@ export class Scenery {
       }
       // Dress the foreground separately so the floor has a readable scale.
       const bottomRand = new Rand(seed + 701);
+      if (look.realm === 'ember') {
+        for (const [x, z] of [[-9, 29], [11, 23], [-5, 8]]) {
+          const bank = root(x, z);
+          for (let j = 0; j < 9; j++) {
+            const a = j * 2.4, radius = 0.55 + j * 0.22;
+            const foot = add(bank, [Math.cos(a) * radius, 0, Math.sin(a) * radius]);
+            const head = add(foot, [Math.cos(a) * 0.44, 2.1 + r.next() * 1.7, Math.sin(a) * 0.44]);
+            tube(g, [foot, mix3(foot, head, 0.56), head], 0.23, 0.16, hex('#d5b28f'), MAT.rock, 6);
+            fanCoral(g, r, head, r.range(0.48, 0.86), hex(j % 2 ? '#f53d32' : '#ff7745'));
+            for (let k = 0; k < 8; k++) {
+              const angle = k * Math.PI / 4;
+              addPlant(head, norm([Math.cos(angle), 1.0, Math.sin(angle)]), 0.95, 0.062, 0.2, 1);
+            }
+          }
+        }
+      }
       if (look.realm === 'abyss') {
         for (let i = 0; i < 21; i++) {
           const z = -18 - i * 3.2;
