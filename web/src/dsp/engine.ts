@@ -337,8 +337,7 @@ export class LullEngine {
     for (const k of PARTS) this.targetRate[k] = 2 ** (p[k]?.pitch ?? 0);
     for (const k of ['birds', 'thunder', 'crickets', 'stream', 'tone'] as const) this.extras.busy[k] = this.busy(k);
     this.ocean.busy = this.busy('sea');
-    this.rainHp.set(450 * this.targetRate.rain, 0.7);
-    this.rainLp.set(6500 * this.targetRate.rain, 0.6);
+
     this.fireLp.set(380 * this.targetRate.fire, 0.7);
     this.hissLp.set(5200 * this.targetRate.vinyl, 0.6);
   }
@@ -348,10 +347,16 @@ export class LullEngine {
   // Make tempo audible even between sparse events like gusts and raindrops.
   private swell(k: Part): number {
     const speed = this.busy(k);
+    if (AMBIENT.has(k) && speed !== 1) {
+      const phase = (this.motion[k] ?? 0) + TWO_PI * speed ** 1.5 * this.params.tempo / 60 * SUB / this.sr;
+      this.motion[k] = phase % TWO_PI;
+      const amount = Math.min(1, Math.abs(speed - 1) * 2);
+      return 1 + amount * (0.48 * Math.cos(phase) - 0.36);
+    }
     if (speed === 1) return 1;
     const phase = (this.motion[k] ?? 0) + TWO_PI * speed * this.params.tempo / 60 * SUB / this.sr;
     this.motion[k] = phase % TWO_PI;
-    return 1 - Math.abs(speed - 1) * (AMBIENT.has(k) ? 0.39 : 0.24) * (1 - Math.cos(phase));
+    return 1 - Math.abs(speed - 1) * 0.24 * (1 - Math.cos(phase));
   }
 
   /** The animals' small say: a part a few percent louder while its animals swim near, and leaning to their side. */
@@ -867,7 +872,7 @@ export class LullEngine {
       this.lastMelody = this.sampleClock;
     }
     if (q.kind === 'world' || q.kind === 'theme') {
-      const bus = q.kind === 'theme' ? BUS_THEME : BUS_WORLD;
+      const bus = q.kind === 'theme' ? BUS_THEME : q.echo !== undefined ? BUS_CHIME : BUS_WORLD;
       const inst = q.inst ?? o.melody;
       const z = this.bank[inst];
       if (z) {
@@ -1029,8 +1034,11 @@ export class LullEngine {
     bg[BUS_MELODY] = Math.pow(this.lv.bells, 0.6) * 0.9;
     bg[BUS_ARP] = this.lv.arp * 0.38;
     bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
-    bg[BUS_WORLD] = bg[BUS_MELODY] * (m.id === 'focus' ? 0.55 : 0.9);
+    bg[BUS_WORLD] = (0.3 + 1.4 * this.composer.texture) * bg[BUS_MELODY] * (m.id === 'focus' ? 0.55 : 0.9);
 
+    // Sweep with the smoothed part rates so discrete pitch steps do not click.
+    this.rainHp.set(450 * r.rain ** 2, 0.7);
+    this.rainLp.set(Math.min(13000, 6500 * r.rain ** 3), 0.6);
     // wind filter
     const wc = this.windCenter.tick(this.busy('wind'));
     this.windBp.set((220 + 820 * wc) * r.wind ** 1.6, 1.4);
@@ -1066,7 +1074,7 @@ export class LullEngine {
     const sea = this.ocean.hits;
     const waves = this.busy('waves');
     const breathInc = m.breathRate > 0 ? (TWO_PI * (m.breathRate / 60)) / sr : 0;
-    const dropRate = 38 * this.busy('rain') / sr;
+    const dropRate = 38 * this.busy('rain') ** 2 / sr;
     const crackleRate = 9 * this.busy('fire') / sr;
     const popRate = 0.7 * this.busy('fire') / sr;
     const vinylRate = 4 * this.busy('vinyl') / sr;
@@ -1184,7 +1192,7 @@ export class LullEngine {
         const l = this.noiseL.tick(), r = this.noiseR.tick();
         this.noiseLP[0] += (l - this.noiseLP[0]) * 0.075;
         this.noiseLP[1] += (r - this.noiseLP[1]) * 0.075;
-        const tilt = this.rate.noise < 1 ? 1.85 * (this.rate.noise - 1) : this.rate.noise - 1;
+        const tilt = this.rate.noise < 1 ? 2 * (this.rate.noise - 1) : 1.6 * (this.rate.noise - 1);
         L += (l + tilt * (l - this.noiseLP[0] * 1.5)) * g;
         R += (r + tilt * (r - this.noiseLP[1] * 1.5)) * g;
       }

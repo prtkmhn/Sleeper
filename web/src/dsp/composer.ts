@@ -127,10 +127,10 @@ export class Composer {
     }
     this.nextPhrase -= dt;
     // what you drew comes back, once you've paused, and becomes the motif
-    if (this.heard.length >= 3 && this.heardAgo > 3.5) {
+    if (this.heard.length >= 3 && this.heardAgo > 1.65) {
       const m: Motif = { deg: this.heard.slice(), dur: this.heard.map((_, i) => this.cellDur(w, i)) };
       this.heard = [];
-      const len = this.play(m, w.lead, 0, beat, 0.62, w, 0, true);
+      const len = this.play(m, w.lead, 0, Math.min(beat, 0.46), 0.62, w, 0, true);
       if (this.section === 1) this.motifB = m; else this.motifA = m;
       this.nextPhrase = len + beat * 2;
       return;
