@@ -11,7 +11,7 @@ import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm,
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
 import type { Part, LayerTrims } from '../core/types';
-import { WORLDS } from '../core/garden';
+import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
@@ -36,9 +36,6 @@ export interface WorldHost {
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
 }
-
-/** The feel of each world on the ocean map, from the surface down. */
-const MAP_FEEL: Record<string, string> = { coral: 'Awake', lagoon: 'Awake', kelp: 'Steady', drift: 'Calm', ember: 'Calm', abyss: 'Asleep', whales: 'Calm', cambrian: 'Steady', ediacara: 'Calm' };
 
 export type TouchPhase = 'tap' | 'move' | 'hold' | 'release';
 
@@ -122,7 +119,7 @@ interface Realm {
 }
 const REALMS = data.realms as unknown as Record<string, Realm>;
 export const REALM_IDS = Object.keys(REALMS);
-export const realmName = (id: string): string => REALMS[id]?.name ?? id;
+export const realmName = (id: string): string => WORLD_NAME[id as keyof typeof WORLD_NAME] ?? REALMS[id]?.name ?? id;
 
 export { canRunWorld } from './support';
 
@@ -288,8 +285,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   // the ocean map over the water
   const map = new OceanMap(canvas.parentElement);
   canvas.after(map.canvas);
-  map.setIslands(Object.keys(MAP_LAYOUT).filter((id) => REALMS[id] && (WORLDS as string[]).includes(id)).map((id) => ({
-    id, name: REALMS[id].name, feel: MAP_FEEL[id] ?? '', x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
+  map.setIslands(STAGE_WORLDS.map((id) => ({
+    id, name: WORLD_NAME[id], feel: '', sounds: stagesIn(id).map(s => STAGES[s].name), x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
   let zoomTo = 0, distance = 0;
