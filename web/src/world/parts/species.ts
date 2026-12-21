@@ -327,8 +327,6 @@ export const SPECIES: Record<string, Species> = {
     top: '#3c4a44', belly: '#d2ccb6', accent: '#7c916b', group: [1, 2],
   },
 };
-// Round 5: the Reef and Surface species live in their own file (the reef-surface species lane).
-Object.assign(SPECIES, REEF_SURFACE_SPECIES);
 
 /** Little fish that fill the water in schools. */
 export const SCHOOLS: Record<string, Species> = {
@@ -550,5 +548,7 @@ SPECIES.batRay={...SPECIES.eagleRay,id:'batRay',pattern:76,top:'#372f48',
   body:[[0,.055,.032,.02],[.08,.17,.06,.014],[.21,.66,.05,0],[.31,.82,.026,.04],[.37,.56,.033,0],[.51,.13,.041,0],[.58,.012,.013,0],[1,.003,.003,-.03]]};
 SPECIES.garibaldi={...SCHOOLS.garibaldi,top:'#ff6708',belly:'#ffb327'};
 SPECIES.rockfish={...SCHOOLS.rockfish,top:'#983a20'};
+// Round 5: the Reef and Surface species (their own file) go last, so they override earlier stand-ins like parrotfish.
+Object.assign(SPECIES, REEF_SURFACE_SPECIES);
 export const SPECIES_IDS = Object.keys(SPECIES);
 

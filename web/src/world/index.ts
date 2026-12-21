@@ -438,6 +438,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!reefOnly) {
       while (fx.stirs.length && time - fx.stirs[0].t > 4) fx.stirs.shift();
       fx.rush = rush;
+      creatures.tempo(scene.tempo ?? 1);
       if (target) {
         const wideView = lookAt(wideCam, add(wideCam, fwd), [0,1,0]);
         const wideVP = mul(proj, wideView);
