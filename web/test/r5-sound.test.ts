@@ -110,3 +110,59 @@ for(const kind of ['cue','accent'] as const) it(kind+' sounds within 100 ms with
   rms(e,'bells',0.5);
   expect(e.telemetry.hits[0]).toBe(kind==='cue' ? 3 : 1);
 });
+
+it('never cues an absent chair, even through legacy taps',()=>{
+  const e=engine('wake');
+  e.conduct({kind:'cue',part:'pad'});
+  e.phrase('pad');
+  rms(e,'bells',1);
+  expect(e.telemetry.hits[2]).toBe(0);
+  expect(e.band!.score.order).toEqual(['bells','arp']);
+  expect(engine('relax').band!.score.order).toEqual(['pad','bells','arp']);
+  expect(engine('focus').band!.seats.filter(s=>s.part==='arp')).toHaveLength(1);
+});
+it('accents preserve pitch direction and x even on a rotating stage',()=>{
+  function strike(x:number,y:number){
+    const e=engine('odyssey');
+    e.setTrims({pad:0,arp:0});
+    e.conduct({kind:'accent',x,y});
+    const l=new Float32Array(1200),r=new Float32Array(1200);
+    e.process(l,r,l.length);
+    let balance=0,cross=0;
+    for(let i=1;i<l.length;i++){
+      balance+=l[i]**2-r[i]**2;
+      if(l[i]+r[i]>0 && l[i-1]+r[i-1]<=0) cross++;
+    }
+    return {balance,cross};
+  }
+  const low=strike(-0.8,-0.8),high=strike(0.8,0.8);
+  expect(low.balance).toBeGreaterThan(0);
+  expect(high.balance).toBeLessThan(0);
+  expect(high.cross).toBeGreaterThan(low.cross*2);
+});
+it('tempo is felt on a held note before the next subdivision',()=>{
+  const {a,ratio}=pair();
+  a.conduct({kind:'tempo',scale:1.25});
+  expect(ratio(0.09)).toBeGreaterThan(1.05);
+});
+it('Move tracks cadence and honors bounds when gesturing',()=>{
+  const e=engine('move');
+  expect(e.band!.bpm).toBe(120);
+  for(const [cadence,scale,expected] of [[160,1,160],[160,1.25,176],[100,0.8,90]]) {
+    e.setParams(computeSoundParams(modeById('move'),{hour:10,cadence}));
+    e.conduct({kind:'tempo',scale});
+    rms(e,'pulse',0.02);
+    expect(e.band!.bpm).toBe(expected);
+  }
+});
+it('a score handoff only announces the incoming seats',()=>{
+  const e=engine('move');
+  rms(e,'pulse',1);
+  const m=modeById('ocean');
+  e.setMode(m,computeSoundParams(m,{hour:10}));
+  const prev=e.telemetry.hits.slice();
+  rms(e,'pad',2);
+  expect(e.telemetry.joining).toBeUndefined();
+  expect(e.telemetry.hits[2]).toBeGreaterThan(prev[2]);
+  expect(e.telemetry.hits[3]).toBe(prev[3]);
+});
