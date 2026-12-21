@@ -1,5 +1,81 @@
-// Round 5: the animals of the Sunlit Reef and The Surface that the old sea did not have (shared/stages.json casts).
-// Each is a Species (see species.ts for how the numbers become a body); species.ts merges these into SPECIES.
-import type { Species } from './species';
+﻿// Body stations use [nose-to-tail fraction, half width, half height, vertical centre].
+// Fin coordinates use [chord, span] and are fractions of the same body length.
+import type { FinSpec, Species } from './species';
 
-export const REEF_SURFACE_SPECIES: Record<string, Species> = {};
+const roundTail: FinSpec['shape'] = [
+  [0, .022], [.073, .103], [.129, .108], [.167, .072], [.179, 0],
+  [.164, -.074], [.12, -.106], [.068, -.091], [0, -.022],
+];
+
+export const REEF_SURFACE_SPECIES: Record<string, Species> = {
+  // Queen parrotfish: blunt fused dental plates and a steep, rounded forehead.
+  parrotfish: {
+    id: 'parrotfish', length: .43,
+    body: [[0,.011,.015,-.039],[.021,.032,.034,-.033],[.052,.053,.074,-.014],[.13,.078,.133,.005],
+      [.26,.094,.157,.011],[.44,.088,.151,.008],[.62,.067,.121,.003],[.81,.037,.067,0],[1,.016,.038,0]],
+    fins: [
+      { kind:'dorsal', at:.23, shape:[[0,0],[.046,.074],[.19,.071],[.34,.054],[.51,.016],[.57,-.069]] },
+      { kind:'anal', at:.53, shape:[[0,0],[.044,.057],[.126,.049],[.205,.013],[.26,-.065]] },
+      { kind:'pectoral', at:.29, droop:.31, sweep:.44, shape:[[0,0],[.035,.067],[.097,.153],[.123,.145],[.131,.1],[.071,.018],[.056,0]] },
+      { kind:'caudal', at:.965, shape:[[0,.037],[.065,.089],[.14,.143],[.173,.151],[.136,.073],[.114,0],
+        [.14,-.079],[.17,-.143],[.132,-.134],[.057,-.084],[0,-.037]] },
+    ],
+    swim:'paddle', freq:1.83, amp:.035, wave:2.2, speed:.49, pattern:43,
+    top:'#23c6b7', belly:'#e581a5', accent:'#e86db5', group:[2,4],
+  },
+  clownfish: {
+    id:'clownfish', length:.083,
+    body:[[0,.009,.016,-.026],[.042,.04,.066,-.009],[.125,.073,.137,.005],[.27,.089,.18,.009],
+      [.45,.083,.166,.006],[.63,.061,.126,.004],[.81,.034,.059,0],[1,.013,.031,0]],
+    fins:[
+      {kind:'dorsal',at:.3,shape:[[0,0],[.054,.076],[.115,.092],[.174,.063],[.22,.025],[.28,.054],[.34,.039],[.44,-.056]]},
+      {kind:'anal',at:.57,shape:[[0,0],[.068,.07],[.123,.047],[.21,-.044]]},
+      {kind:'pectoral',at:.29,droop:.6,sweep:.5,shape:[[0,0],[.024,.079],[.061,.109],[.108,.089],[.114,.053],[.072,0]]},
+      {kind:'caudal',at:.976,shape:roundTail},
+    ],
+    swim:'lateral',freq:2.8,amp:.071,wave:4.7,speed:.24,pattern:49,
+    top:'#fa761d',belly:'#ff9b43',accent:'#fff5e7',group:[2,4],
+  },
+  butterflyfish: {
+    id:'butterflyfish',length:.19,
+    body:[[0,.008,.013,-.086],[.06,.023,.041,-.068],[.12,.042,.113,-.034],[.22,.066,.218,.001],
+      [.35,.07,.286,.014],[.51,.067,.279,.01],[.68,.049,.216,.006],[.83,.026,.101,0],[1,.012,.028,0]],
+    fins:[
+      {kind:'dorsal',at:.28,shape:[[0,-.019],[.078,.083],[.18,.105],[.31,.076],[.44,.034],[.5,-.059],[.56,-.12]]},
+      {kind:'anal',at:.48,shape:[[0,0],[.092,.061],[.186,.032],[.27,-.049],[.34,-.139]]},
+      {kind:'pectoral',at:.31,droop:.58,sweep:.42,shape:[[0,0],[.018,.059],[.073,.116],[.108,.088],[.069,.012],[.045,0]]},
+      {kind:'caudal',at:.973,shape:roundTail},
+    ],
+    swim:'paddle',freq:1.55,amp:.028,wave:2.1,speed:.37,pattern:50,
+    top:'#facc34',belly:'#fff6d6',accent:'#171b27',group:[2,6],
+  },
+  // Terminal-phase bluehead wrasse.
+  wrasse: {
+    id:'wrasse',length:.17,
+    body:[[0,.006,.011,-.014],[.052,.026,.038,-.005],[.125,.041,.061,.002],[.28,.051,.09,.004],
+      [.45,.045,.087,.003],[.63,.033,.067,.001],[.83,.017,.039,0],[1,.01,.025,0]],
+    fins:[
+      {kind:'dorsal',at:.27,shape:[[0,0],[.052,.029],[.174,.043],[.342,.042],[.508,.017],[.57,-.05]]},
+      {kind:'anal',at:.57,shape:[[0,0],[.052,.04],[.157,.041],[.229,.012],[.275,-.026]]},
+      {kind:'pectoral',at:.245,droop:.46,sweep:.56,shape:[[0,0],[.021,.048],[.068,.115],[.092,.101],[.084,.046],[.054,0]]},
+      {kind:'caudal',at:.978,shape:[[0,.024],[.06,.072],[.135,.094],[.157,.055],[.148,0],[.154,-.062],[.131,-.091],[.054,-.066],[0,-.024]]},
+    ],
+    swim:'paddle',freq:2.2,amp:.032,wave:3.2,speed:.53,pattern:52,
+    top:'#1bc3b1',belly:'#509adc',accent:'#194f97',group:[2,4],
+  },
+  flyingFish: {
+    id:'flyingFish',length:.27,
+    body:[[0,.009,.014,.004],[.071,.026,.041,.004],[.166,.042,.066,0],[.34,.057,.077,-.002],
+      [.52,.054,.067,-.003],[.71,.036,.049,0],[.87,.02,.03,0],[1,.01,.016,0]],
+    fins:[
+      {kind:'dorsal',at:.65,shape:[[0,0],[.055,.047],[.111,.057],[.146,.009],[.177,-.025]]},
+      {kind:'anal',at:.695,shape:[[0,0],[.048,.041],[.104,.046],[.14,-.012]]},
+      {kind:'pectoral',at:.25,droop:.09,sweep:.46,
+        shape:[[0,0],[.032,.19],[.08,.412],[.159,.647],[.2,.629],[.247,.505],[.196,.338],[.123,.137],[.086,0]]},
+      {kind:'caudal',at:.975,shape:[[0,.017],[.077,.112],[.157,.145],[.179,.139],[.129,.055],[.089,.005],
+        [.137,-.094],[.231,-.246],[.208,-.244],[.128,-.185],[.048,-.088],[0,-.018]]},
+    ],
+    swim:'lateral',freq:2.95,amp:.039,wave:4.25,speed:1.15,pattern:53,
+    top:'#325c77',belly:'#c0d8dd',accent:'#ebfcff',group:[3,6],
+  },
+};
