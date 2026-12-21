@@ -1,3 +1,4 @@
+﻿import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
@@ -64,6 +65,8 @@ export class LullEngine {
   /** Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence. */
   private mrng: Rng;
   mode!: ModeSpec;
+  band?: StageBand;
+  private outgoing?: StageBand;
   /** What is heard now: the goal, or a glide toward it after a swipe to a neighbouring soundscape. */
   private params!: SoundParams;
   private goal!: SoundParams;
@@ -277,6 +280,9 @@ export class LullEngine {
     // while sounding, the old soundscape's tempo, light, density and layers glide into the new one
     this.blendFrom = !first && this.gateTarget > 0 ? this.params : null;
     this.blendLeft = this.blendFrom ? BLEND_SECONDS : 0;
+    const stage = stageFor(mode.id);
+    this.outgoing = this.blendFrom && stage ? this.band : undefined;
+    this.band = stage ? new StageBand(stage,this.sr,this.telemetry) : undefined;
     this.mode = mode;
     this.goal = params;
     if (!this.blendFrom) this.params = params;
@@ -289,7 +295,7 @@ export class LullEngine {
     this.keyShift = 0;
     this.chordsToModulate = 30 + this.mrng.int(40);
     this.initLoops();
-    if (this.gateTarget) this.beginEntrance();
+    if (this.gateTarget && !this.band) this.beginEntrance();
     this.extras.setTone(mode.tone ?? null);
     this.extras.setOrbit(mode.orbit ?? null);
     if (first) {
@@ -383,7 +389,9 @@ export class LullEngine {
 
   play(): void {
     if (!this.gateTarget && this.mode) {
-      this.beginEntrance();
+      if (this.band) {
+        if (this.band.seats.some(s=>s.joined)) this.band=new StageBand(this.band.stage,this.sr,this.telemetry);
+      } else this.beginEntrance();
       this.chordTimer = this.samplesToTick = this.tick = this.subCount = 0;
     }
     this.gateTarget = 1;
@@ -411,8 +419,8 @@ export class LullEngine {
 
   /** An animal calls out now (a double tap on the water). */
   callAnimal(): void { this.ocean.callSoon(); }
-  /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). Stub: the sound lane implements it. */
-  conduct(_cmd: import('../core/stage').ConductCmd): void { /* round 5 sound lane */ }
+  /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). */
+  conduct(cmd: import('../core/stage').ConductCmd): void { this.band?.conduct(cmd); }
 
   private accent: LayerTrims = {};
   private solo: Part | null = null;
@@ -421,6 +429,7 @@ export class LullEngine {
   /** Audition on the audio clock. Dragging plays a single articulation at the
    * new trim. A tap briefly brings the part forward, even a muted ghost. */
   phrase(k: Part, tap = true): void {
+    if (this.band) return this.band.conduct({kind:'cue',part:k});
     if (!this.mode || !this.gateTarget) return;
     this.noteQueue = this.noteQueue.filter(q => q.audition !== k);
     if (!tap) {
@@ -487,6 +496,7 @@ export class LullEngine {
 
   /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
   chime(): void {
+    if (this.band) return this.band.conduct({kind:'cue',part:this.band.score.order[0]});
     if (!this.mode) return;
     const base = this.mode.rootMidi + this.keyShift + 24;
     [0, 2, 4].forEach((step, i) => {
@@ -505,6 +515,7 @@ export class LullEngine {
 
   /** A note plucked by a finger on the water: x -1..1 is left to right, y -1..1 is low to high. */
   pluck(x: number, y: number): void {
+    if (this.band) return this.band.conduct({kind:'accent',x,y},true);
     if (!this.mode) return;
     const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
     const midi = this.fitToChord(scaleNote(this.mode.rootMidi + this.keyShift + 12, this.mode.scale, step));
@@ -1069,12 +1080,51 @@ export class LullEngine {
 
   // ---------------------------------------------------------------- audio
 
+  private renderBand(b:StageBand,L:Float32Array,R:Float32Array,n:number) {
+    b.bank=this.bank;
+    b.rates=this.targetRate;
+    b.trims=this.trims;
+    b.cadence=this.goal.leading==='steps' ? this.goal.tempo : undefined;
+    const hits=this.ocean.hits;
+    this.ocean.rate=this.targetRate.sea;
+    for(let i=0;i<n;i++) {
+      if (this.sampleClock++%SUB===0) {
+        this.gain=this.smGate.tick(this.gateTarget)*this.smVolume.tick(this.volume);
+        this.seaGain+=((this.trims.sea ?? 1)-this.seaGain)*16*SUB/this.sr;
+        this.telemetry.level=this.smLevel.tick(Math.abs(b.left)+Math.abs(b.right));
+      }
+      b.tickAudio(!!this.gateTarget);
+      let a=b.left,c=b.right;
+      if(this.blendLeft>0) {
+        this.blendLeft=Math.max(0,this.blendLeft-1/this.sr);
+        const old=this.outgoing;
+        if(old) {
+          old.tickAudio(false);
+          const t=this.blendLeft/BLEND_SECONDS;
+          a=a*(1-t)+old.left*t;
+          c=c*(1-t)+old.right*t;
+        }
+        if(!this.blendLeft) { this.blendFrom=null; this.outgoing=undefined; }
+      }
+      if(this.ocean.active) {
+        this.ex.fill(0);
+        this.ocean.tick(this.ex);
+        a+=this.ex[0]*this.seaGain;
+        c+=this.ex[1]*this.seaGain;
+      }
+      L[i]=0.85*softClip(a*this.gain*1.5);
+      R[i]=0.85*softClip(c*this.gain*1.5);
+    }
+    if (hits!==this.ocean.hits) this.hit('sea');
+  }
+
   process(outL: Float32Array, outR: Float32Array, frames: number): void {
     if (!this.mode) {
       outL.fill(0, 0, frames);
       outR.fill(0, 0, frames);
       return;
     }
+    if(this.band) return this.renderBand(this.band,outL,outR,frames);
     const m = this.mode;
     const sr = this.sr;
     const lv = this.lv;
