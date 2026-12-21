@@ -80,7 +80,7 @@ float stageCaustics(vec3 wp, float t, float footprint) {
 
 // This low frequency part is shared with fog. Keep the detailed surface,
 // shafts and suspended light in the backdrop, out of every material pass.
-const vec3 extinction = vec3(.052,.024,.017);
+const vec3 extinction = vec3(.034,.022,.018);
 vec3 downLight(vec3 p) {
   return exp(-extinction*max(0.,-p.y)*.39/uSunDir.y);
 }
@@ -124,7 +124,7 @@ vec3 fogged(vec3 col, vec3 wp) {
   float dist = length(v);
   if(uEngine>.5) {
     vec3 sea = water(v/max(dist,.001));
-    vec3 T = exp(-extinction*dist);
+    vec3 T = exp(-extinction*dist*(.64+.68*smoothstep(23.,68.,dist)));
     vec3 S = exp(-vec3(.032,.020,.014)*dist);
     if(uDebug==7.) return T;
     float occlusion = .76+.24*smoothstep(.005,.17,col.g);

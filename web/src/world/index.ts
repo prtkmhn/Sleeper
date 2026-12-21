@@ -8,6 +8,7 @@ import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
 import { tile, RELIEF } from './tile';
 import { units } from './gl';
+import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
 import { engineFor, lighting, particles } from './stage/look';
@@ -197,6 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   await frameNow();
   const bait = shoal(gl);
   let relief: ReturnType<typeof tile> | undefined;
+  let shafts: Shafts | undefined;
   const shadows = new Shadows(gl);
   const post = new Post(gl, QUALITY[level].bloom);
   const backdrop: Program = program(gl, FULLSCREEN_VS, BACKDROP_FS, 'backdrop');
@@ -548,8 +550,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
+    const integrate = engine && level < 3;
+    if (integrate) {
+      timer?.begin('shafts');
+      shafts ??= new Shafts(gl);
+      shafts.render(f,post.scene!,post.hdr);
+    }
     timer?.begin('post');
     post.finish(time, {
+      shafts: integrate ? (debug===5 ? 2 : 1) : 0,
       sea, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
@@ -721,7 +730,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
-      relief?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
+      relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);

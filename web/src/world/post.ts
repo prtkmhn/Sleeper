@@ -57,6 +57,23 @@ uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform f
 uniform sampler2D uDepth;
 uniform vec3 uMist;
 uniform float uDensity;
+uniform float uShaftMode;
+uniform highp sampler2D uShafts;
+vec3 shafts(vec2 uv,float depth) {
+  vec2 size=vec2(textureSize(uShafts,0));
+  vec2 pos=uv*size-.5, f=fract(pos);
+  vec3 sum=vec3(0.);
+  float total=0.;
+  for(int i=0;i<4;i++){
+    vec2 off=vec2(i&1,i>>1);
+    vec4 s=texture(uShafts,(floor(pos)+off+.5)/size);
+    vec2 b=mix(1.-f,f,off);
+    float dz=s.a-min(1.,depth/60.);
+    float w=b.x*b.y/(1.+8000.*dz*dz);
+    sum+=s.rgb*w; total+=w;
+  }
+  return sum/total;
+}
 uniform vec3 uTint;
 uniform vec3 uScatter;
 uniform float uRaw;
@@ -98,6 +115,11 @@ void main() {
   // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
   float z = texture(uDepth,uv).r;
   float meters = 42. / (420. - z * 419.9);
+  if(uShaftMode>.5) {
+    vec3 beam=shafts(uv,meters);
+    if(uShaftMode>1.5) { o=vec4(sqrt(beam*3.),1.); return; }
+    col+=beam;
+  }
   float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
   float haze = (1.-exp(-uDensity * max(meters-19.,0.))) * bank;
   if (uSplit > 0.) haze *= 1.-smoothstep(-.026,-.002,uv.y-waterline(uv.x,uTime));
@@ -131,6 +153,7 @@ void main() {
 }`;
 
 export interface PostSettings {
+  shafts?: number;
   ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
@@ -211,6 +234,7 @@ export class Post {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sc.depthTex ?? null);
     gl.uniform1i(p.u.uDepth, 2);
     gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
+    gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
     gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);
     gl.uniform3fv(p.u.uTint, s.tint ?? s.veilColor);

@@ -1,0 +1,107 @@
+import { FULLSCREEN_VS, type GL, freeTarget, program, target, type Target, units } from './gl';
+import { applyCommon, type Frame } from './frame';
+import { COMMON } from './shaders/common';
+
+const MARCH = `#version 300 es
+${COMMON}
+uniform highp sampler2D uDepth;
+uniform mat4 uInvViewProj;
+in vec2 vUv;
+out vec4 o;
+
+float direct(sampler2DShadow tex,mat4 vp,vec3 p) {
+  vec3 uv=(vp*vec4(p,1.)).xyz*.5+.5;
+  float border=max(abs(uv.x-.5),abs(uv.y-.5));
+  return mix(textureLod(tex,uv,0.),1.,smoothstep(.43,.5,border));
+}
+void main(){
+  float z=texture(uDepth,vUv).r;
+  vec4 h=uInvViewProj*vec4(vUv*2.-1.,z*2.-1.,1.);
+  vec3 delta=h.xyz/h.w-uCam;
+  vec3 d=normalize(delta);
+  float reach=min(length(delta),55.);
+  if(d.y>.001) reach=min(reach,max(4.,-uCam.y)/d.y);
+  int count=uQuality<.5?30:uQuality<1.5?12:8;
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  vec3 integral=vec3(0.);
+  for(int i=0;i<30;i++) {
+    if(i>=count) break;
+    float t=(float(i)+jitter)/float(count);
+    float r=t*t*reach;
+    vec3 p=uCam+d*r;
+    float lit=direct(uStaticDepth,uStaticVP,p)*direct(uMovingDepth,uMovingVP,p);
+    vec2 q=p.xz-p.y*uSunDir.xz/uSunDir.y;
+    float focus=pow(.5+.5*sin(q.x*2.3+.53*q.y+sin(q.y*.81+uTime*.2)),5.);
+    integral+=lit*focus*downLight(p)*exp(-extinction*r)*(2.*t);
+  }
+  float phase=.24+.69/pow(max(.14,1.36-1.2*dot(d,uSunDir)),1.5);
+  o=vec4(integral*vec3(.63,.91,1.)*(phase*reach*.020/float(count)),min(1.,42./(420.-z*419.9)/60.));
+}`;
+
+const FILTER = `#version 300 es
+precision highp float;
+uniform highp sampler2D uInput;
+in vec2 vUv;
+out vec4 o;
+void main(){
+  vec2 pixel=1./vec2(textureSize(uInput,0));
+  vec4 c=texture(uInput,vUv);
+  vec3 sum=vec3(0.);
+  float total=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec4 a=texture(uInput,vUv+vec2(x,y)*pixel);
+    float w=1./(1.+float(x*x+y*y)+5000.*pow(abs(a.a-c.a),2.));
+    total+=w;
+    sum+=a.rgb*w;
+  }
+  o=vec4(sum/total,c.a);
+}`;
+
+export class Shafts {
+  private march;
+  private blur;
+  private raw?: Target;
+  private smooth?: Target;
+  private vao;
+  constructor(private gl: GL) {
+    this.march=program(gl,FULLSCREEN_VS,MARCH,'light integration');
+    this.blur=program(gl,FULLSCREEN_VS,FILTER,'light denoise');
+    this.vao=gl.createVertexArray();
+  }
+  render(f: Frame,scene: Target,hdr: boolean) {
+    const gl=this.gl, scale=f.level<2?2:3;
+    const w=Math.max(1,Math.floor(f.width/scale)),h=Math.max(1,Math.floor(f.height/scale));
+    if(this.raw?.w!==w || this.raw.h!==h || !this.smooth) {
+      this.free();
+      this.raw=target(gl,w,h,hdr,false);
+      this.smooth=target(gl,w,h,hdr,false);
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+    gl.viewport(0,0,w,h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,scene.depthTex!);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.raw.fb);
+    this.march.use();
+    applyCommon(gl,this.march,f);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindTexture(gl.TEXTURE_2D,this.raw.tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.smooth.fb);
+    this.blur.use();
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.activeTexture(gl.TEXTURE0+units.uShafts);
+    gl.bindTexture(gl.TEXTURE_2D,this.smooth.tex);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  private free() {
+    if(this.raw) freeTarget(this.gl,this.raw);
+    if(this.smooth) freeTarget(this.gl,this.smooth);
+  }
+  destroy() {
+    this.free();
+    this.gl.deleteVertexArray(this.vao);
+    this.gl.deleteProgram(this.march.prog);
+    this.gl.deleteProgram(this.blur.prog);
+  }
+}
