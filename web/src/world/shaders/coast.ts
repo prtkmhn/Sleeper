@@ -27,10 +27,12 @@ vec3 headland(vec3 sky,vec2 q) {
     float seed = hash1(vec3(floor(cell),layer,41.));
     float crown = (.012+.038*seed)*(.6+layer*.42);
     float y = (q.y-ground)/crown;
-    float needle = (.38+.15*cos(y*31.))*(1.-y);
+    float twig = hash1(vec3(floor(cell),floor(y*60.),layer));
+    float needle = (.36+.18*cos(y*31.)+.24*twig)*(1.-y);
     vec3 green = mix(vec3(.14,.29,.33),vec3(.011,.085,.047),layer*.46);
     if (y < 0. || (y<1. && abs(fract(cell)-.5)<needle))
-      sky = green*(.78+.3*seed)+vec3(.16,.09,.012)*smoothstep(.3,1.,y);
+      sky = green*(.74+.46*seed)+vec3(.21,.145,.023)*smoothstep(.07,1.,y)
+            *(.35+twig)*smoothstep(.22,.65,fract(cell));
   }
   return sky;
 }
@@ -107,14 +109,17 @@ vec4 shoreline(vec2 uv,vec3 d) {
   float h = uv.y - waterline(uv.x,t);
   if (h < -.026) discard;
   if (uSea > 0.) return oceanView(uv,d,h);
-  vec2 q = vec2(uv.x + .24*d.x,h);
-  float elevation = max(h-.044,0.);
-  vec3 air = normalize(vec3(d.x,elevation*1.73,d.z));
-  vec3 sky = mix(vec3(.59,.84,1.),vec3(.016,.16,.53),smoothstep(.01,.32,h));
-  float cloud = fbm(vec3(q.x*4.+t*.025,q.y*12.,1.9));
-  sky = mix(sky,vec3(.63,.79,.94)*(.6+cloud),smoothstep(.46,.75,cloud));
-  sky *= 1.-.67*smoothstep(.44,1.05,q.x)*smoothstep(.04,.16,h);
-  sky = headland(sky,vec2(q.x,h-.029));
+  // The trees and clouds live beyond the swell. Only their reflection
+  // should travel with the wave against the lens.
+  vec2 q = vec2(uv.x + .24*d.x,uv.y-uSplit);
+  vec3 sky = mix(vec3(.65,1.,1.6),vec3(.016,.21,.78),smoothstep(.03,.27,q.y));
+  vec3 wind = vec3(q.x*3.+t*.017,q.y*10.,1.9);
+  float cloud = fbm(wind+.39*fbm(wind*3.));
+  float storm = smoothstep(.42,1.04,q.x)*smoothstep(.03,.15,q.y);
+  vec3 face = mix(vec3(1.45,1.52,1.47),vec3(.065,.11,.21),storm);
+  face += .33*exp(-abs(.49-cloud)*26.);
+  sky = mix(sky,face*(.3+cloud),smoothstep(.44,.64,cloud+.19*storm));
+  sky = headland(sky,vec2(q.x,q.y-.051));
   for(int i=0;i<5;i++){
     float k = float(i);
     vec2 center = vec2(fract(.21*k+t*.023)*1.4-.24,.111+.036*sin(k*7.+t*.44));
@@ -122,10 +127,11 @@ vec4 shoreline(vec2 uv,vec3 d) {
     sky = mix(sky,vec3(.024,.043,.062),b);
   }
   // Reflected ribbons between the distant horizon and the lens.
-  float glint = sin(490.*h + 3.*sin(18.*q.x-t) + t*2.);
-  float foam = exp(-abs(h)*470.);
-  vec3 sea = mix(vec3(.012,.12,.18),sky,.27+.23*glint);
-  sea += vec3(.44,.86,.91)*(.19+1.9*foam)*(.84+.35*glint);
-  return vec4(mix(sea,sky,smoothstep(.022,.041,h)),smoothstep(-.026,-.002,h));
+  float chop = fbm(vec3(q.x*21.,h*158.,t*.86));
+  float glint = sin(490.*h + 11.*chop + 3.*sin(18.*q.x-t) + t*2.);
+  float foam = exp(-abs(h+.008*(chop-.5))*520.);
+  vec3 sea = mix(vec3(.008,.067,.079),sky,.22+.19*glint);
+  sea += vec3(.44,.86,.91)*(.075+2.1*foam+.7*smoothstep(.59,.75,chop))*(.84+.35*glint);
+  return vec4(mix(sea,sky,smoothstep(.045,.053,q.y+.009*(chop-.5))),smoothstep(-.026,-.002,h));
 }
 `;

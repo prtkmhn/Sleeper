@@ -133,7 +133,7 @@ const QUALITY = [
   { scale: 1.0, particles: 4200, fish: 128, bloom: 5, detail: 1 },
   { scale: 0.75, particles: 3000, fish: 104, bloom: 3, detail: 0.8 },
   { scale: 0.62, particles: 2000, fish: 84, bloom: 2, detail: 0.55 },
-  { scale: 0.5, particles: 1200, fish: 64, bloom: 0, detail: 0.35 },
+  { scale: 0.5, particles: 1200, fish: 64, bloom: 1, detail: 0.35 },
 ];
 
 // Art direction in linear light. The middle colour fills most of a phone, so
@@ -343,7 +343,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
     if (Math.abs(distance - zoomTo) < 0.002) distance = zoomTo;
-    map.zoom = clamp((distance - 0.48) / 0.52);
+    map.zoom = clamp((distance - 0.56) / 0.44);
     map.current = MAP_LAYOUT[scene.realm] ? scene.realm : map.current;
     if (map.zoom === 0 && zoomTo === 0) map.focus = map.current;
     map.draw(dt, beatS);
@@ -434,7 +434,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const wideCam = cam;
     const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) ?? (focused === 0 ? creatures.heroPos() : null) : null;
     const group = target ? creatures.groups[focused] : null;
-    const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : group?.id === 'sailfish' ? 11 : 9.4;
+    // Leave room for the tips of the pectoral fins as the animal banks.
+    const span = group && /whale|humpback|manta|ray/i.test(group.id) ? 19
+      : group?.school ? 13 : group?.id === 'sailfish' ? 11 : 9.4;
     const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
     const response = target ? 5 + 5 * smooth(.65, 1.45, time - focusStart) : 5;
     cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt, response)) as V3;
@@ -587,6 +589,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         scenery.touch = [p[0], p[1], p[2], 0.7];
 
       } else if (phase === 'hold') {
+        scenery.touch = [p[0], p[1], p[2], 1];
         fx.hold = [p[0], p[1], p[2], 1];
       } else {
         fx.hold = [0, 0, 0, 0];

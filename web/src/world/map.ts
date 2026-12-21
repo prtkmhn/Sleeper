@@ -9,7 +9,7 @@ export interface MapIsland {
   deep: string; mid: string; top: string; accent: string;
 }
 
-/** The six worlds on the map, from the bright surface down to the dark. */
+/** The four worlds on the map, from the bright surface down to the dark. */
 export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
   coral: { x: .64, y: .195 },
   lagoon: { x: .36, y: .425 },
@@ -74,7 +74,9 @@ export class OceanMap {
     if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .42, r: Math.min(W*.064,H*.13) };
     const r = Math.min(W * 0.091, H * 0.042, 62);
     const x = W / 2 + (isl.x - 0.5) * Math.min(W * 0.82, H * 0.95);
-    return { x, y: 51 + isl.y * Math.max(140, H - 220), r };
+    // Leave the stage heading and transport controls clear at both ends.
+    const margin = Math.min(89, H*.105);
+    return { x, y: margin + isl.y * Math.max(140, H - margin - 163), r };
   }
 
   draw(dt: number, beat: number): void {
@@ -192,6 +194,15 @@ export class OceanMap {
     ctx.scale(r, r);
     ctx.lineCap = 'round';
     ctx.lineWidth = 0.048;
+    if (isl.id === 'coral') {
+      const glow = ctx.createRadialGradient(0,-.32,.05,0,-.32,.73);
+      glow.addColorStop(0,'rgba(255,218,124,.82)');
+      glow.addColorStop(1,'rgba(255,173,71,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-.8,-1.06,1.6,1.2);
+      ctx.fillStyle = '#ffe2a1';
+      ctx.beginPath(); ctx.arc(0,-.29,.26,Math.PI,2*Math.PI); ctx.fill();
+    }
     for (let j = -3; j <= 3; j++) {
       const x = j * 0.19, h = 0.24 + 0.32 * Math.sin(j * 2.1 + 1) ** 2;
       ctx.strokeStyle = css(lift(acc, 0.56), 0.94);
@@ -201,11 +212,17 @@ export class OceanMap {
       if (isl.id === 'kelp') {
         const sway = Math.sin(t + j) * 0.1;
         ctx.bezierCurveTo(x - 0.18, -h * 0.4, x + 0.18, -h, x + sway, -h * 1.6);
+        for (let k=0;k<4;k++) {
+          const y = -h*(.3+k*.29), turn = k%2 ? -1 : 1;
+          ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(x+.09*turn,y-.012,x+.105*turn+sway*.24,y-.117);
+        }
       } else if (isl.id === 'lagoon') {
         ctx.lineTo(x, -h); ctx.moveTo(x, -h * 0.42); ctx.lineTo(x - 0.1, -h * 0.78);
         ctx.moveTo(x, -h * 0.6); ctx.lineTo(x + 0.11, -h * 0.9);
       } else if (isl.id === 'coral') {
-        ctx.moveTo(x - 0.095, -0.12); ctx.quadraticCurveTo(x, -0.28, x + 0.095, -0.12);
+                const y = -.12+.03*Math.sin(t*1.9+j);
+        ctx.moveTo(x-.095,y); ctx.quadraticCurveTo(x,y-.16,x+.095,y);
       } else if (isl.id === 'abyss') {
         // A cluster of lanterns instead of the ice cave's sharp crown.
         const y = -h + Math.sin(t + j) * 0.05;

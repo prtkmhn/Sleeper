@@ -15,9 +15,19 @@ export function lighting(stage: Stage) {
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.31, wake: -.16, ocean: .13, skipping: .33,
   };
-  return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,
+  const elevation: Record<string, number> = {
+    ocean: .29, move: .09, wake: .03, skipping: .03, hibernation: .41, nature: .74, relax: .62,
+  };
+  // Fine tuning within the shared art-direction fog categories.
+  const clarity: Record<string, number> = {
+    focus:.88, uplift:1.09, deeperfocus:.89, recovery:.93,
+    study:.94, relax:1.09, rain:1.14, nature:.81,
+    sleep:.92, lullaby:.85, hibernation:1.1, odyssey:.88,
+    move:.86, wake:.98, ocean:.9, skipping:.78,
+  };
+  return { deep, mid, top, accent, light, rays, fog: (extinction[fog] ?? .024)*(clarity[stage.id] ?? 1),
     sunX: suns[stage.id] ?? 0, stars: stage.id === 'odyssey' ? .6 : 0, vent: 0,
-    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.world === 'coral' ? (stage.id === 'ocean' ? .29 : stage.id === 'move' ? .09 : .03) : stage.id === 'hibernation' ? .41 : stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
+    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: elevation[stage.id] ?? 0 };
 }
 
 export function particles({ id, world, look: { particles: p } }: Stage): FxLook {

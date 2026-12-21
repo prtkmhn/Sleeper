@@ -187,10 +187,22 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   const yaw = r.range(0, Math.PI), d: V3 = [Math.cos(yaw), 0, Math.sin(yaw)], n: V3 = [-d[2], 0, d[0]];
   const base = g.n, rings = 6, seg = 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
-    const a = (j / seg - 0.5) * 2.4, rr = (i / rings) * size;
+    const a = (j / seg - 0.5) * 2.4;
+    const rr = (i / rings) * size * (.96+.075*Math.sin(13*a+yaw)+.036*Math.sin(23*a));
     const q = add(p, add(scale(d, Math.sin(a) * rr), [0, Math.cos(a) * rr * 0.95 + 0.05, 0]));
     const curl = Math.sin(a * 2 + i) * 0.06 * size;
     g.v(add(q, scale(n, curl)), n, c, MAT.fan);
+  }
+  // Slightly raised structural ribs support the reticulated tissue.
+  if (size > 2.15) {
+    for (let k = 0; k <= seg; k+=2) {
+      const rib: V3[] = [];
+      for (let i=0;i<=rings;i++) {
+        const off = 3*(base+i*(seg+1)+k);
+        rib.push([g.pos[off],g.pos[off+1],g.pos[off+2]]);
+      }
+      tube(g,rib,size*.021,size*.004,mix3(c,[1,.65,.42],.38),MAT.coral,4);
+    }
   }
   for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
     const a = base + i * (seg + 1) + j;
@@ -279,6 +291,15 @@ const BED: Partial<Record<RealmLook['islandStyle'], [string, string]>> = {
 
 // All plants and stones sample the same dunes as the mesh. The raised
 // perimeter hides the edge of the plane behind overlapping reef silhouettes.
+function shelfHeight(floor: Environment['floor'], bandY: number, seed: number) {
+  return (x: number, z: number) => {
+    if (!floor) return bandY;
+    const swell = fbm3(x * 0.042 + seed, 1, z * 0.046, 3);
+    const dunes = 0.67 * Math.sin(x * 0.14 + 1.8 * Math.sin(z * 0.11)) + (swell - 0.5) * 3;
+    return bandY + floor[0] + dunes * floor[1];
+  };
+}
+
 function bedHeight(x: number, z: number, seed: number): number {
   const swell = Math.sin(x * 0.13 + Math.sin(z * 0.08) * 2) * 0.75;
   const dune = fbm3(x * 0.038 + seed, 0, z * 0.038, 3);
@@ -408,18 +429,27 @@ void main() {
     alb *= mix(1.0, 0.82 + 0.86 * smoothstep(0.28, 0.8, bars), barLight);
     float pool = smoothstep(0.27, 0.71, drift);
     float lace = caustics(vWp * 0.78, uTime);
+    if (uStageSediment == 1. && uKelpFloor < .5) {
+      float span = length(fwidth(vWp.xz))*.6;
+      float web = stageCaustics(vWp, uTime, span);
+      lace *= .77;
+      emit += vec3(.64,1.,.97) * web*web * (.055+.36*pool) * uLight*uLight;
+      float grains = hash1(floor(vWp*48.));
+      alb *= .94+.12*grains;
+    }
     alb *= 1.0 + uShelfLight * (0.24 + 0.62 * pool);
     emit += alb * uShelfLight * (0.14 + 0.44 * lace * pool) * (0.48 + uLight);
     if (uStageSediment == 1.0) {
       // Indirect light off pale sediment softens the blue water absorption.
       emit += alb * vec3(0.28, 0.25, 0.21) * (0.63 + pool * 0.37);
       if (uSandBreath > 0.0) {
-        vec2 delta = vWp.xz - vec2(0.0, 14.0);
+        // Centre the pool on the .15 radian Recovery camera bearing.
+        vec2 delta = vWp.xz - vec2(2.4, 15.8);
         float dist = abs(length(delta) - uSandBreath);
-        float arc = 1.0 - smoothstep(0.044, 0.26, dist);
+        float arc = 1.0 - smoothstep(0.075, 0.37, dist);
         float falloff = 0.58 + 0.42 * sin(atan(delta.y, delta.x) * 9.0 + uTime * 0.45);
-        emit += vec3(2.65, 1.22, 0.65) * (arc * (0.12 + falloff * 0.34)
-             + (1.0 - smoothstep(0.0, 0.72, dist)) * 0.065);
+        emit += vec3(3.4, 1.7, 0.85) * (arc * (0.32 + falloff * 0.57)
+             + (1.0 - smoothstep(0.0, 0.98, dist)) * 0.13);
       }
     }
     if (uStageSediment > 1.5) emit += alb * vec3(0.41, 0.55, 0.78) * (0.17 + 0.41 * crest);
@@ -466,9 +496,12 @@ void main() {
     emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
     emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
-    vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
+    // Project onto the fan's own tangent instead of a fixed diagonal.
+    vec2 q = vec2(dot(vWp.xz, vec2(vN.z,-vN.x)), vWp.y)*8.;
+    q += vec2(.65*sin(q.y*.73),.48*cos(q.x*.59)) + 1.8*detail;
     float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
     if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
+    alb *= .51+.34*detail+.32*lattice;
     emit = alb * (uAccent * uGlow * 0.4 * (1.0 - uLight) + vec3(0.46, 0.16, 0.24) * uLight);
   } else if (vMat == 6) {
     // sponge: a skin full of pores
@@ -674,6 +707,7 @@ const FLORA_FS = `#version 300 es
 ${COMMON}
 uniform vec3 uKelpA; uniform vec3 uKelpB; uniform vec3 uAnemA; uniform vec3 uAnemB;
 uniform float uGlow;
+uniform vec4 uContact;
 uniform float uStageKelp;
 in vec3 vWp; in vec3 vN; in float vT; in float vKind; in float vHue; in float vAcross;
 in float vShimmer;
@@ -760,6 +794,8 @@ void main() {
     emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.6 + 0.6 * uBeat);
   }
   vec3 col = alb * underwaterLight(vWp, n, 0.7 + 0.3 * vT) + emit;
+  float pulse = uContact.w * exp(-.23*dot(vWp-uContact.xyz,vWp-uContact.xyz));
+  col += mix(uAccent, vec3(1.,.52,.26),.4) * pulse * (vKind == 1. ? 1.7 : .43) * (.35+.65*vT);
   outColor = vec4(fogged(col, vWp), 1.0);
 }`;
 
@@ -948,7 +984,10 @@ export class Scenery {
     this.solids = [];
     const count = Math.round(look.islands * (0.6 + 0.4 * detail));
     const groundY = bandY + (layout?.floor?.[0] ?? (look.realm === 'whales' ? -41 : look.realm === 'kelp' ? -20 : -25));
-    const root = (x: number, z: number): V3 => [x, groundY + bedHeight(x, z, seed) - 0.3, z];
+    // Propagate the same dunes to the legacy plants and the new shelf.
+    const height = shelfHeight(layout?.floor, bandY, seed);
+    const root = (x: number, z: number): V3 =>
+      [x, (layout?.floor ? Math.max(height(x,z),groundY-5+bedHeight(x,z,seed)) : groundY + bedHeight(x,z,seed)) - .24, z];
     seabed(g, layout?.floor ? groundY - 5 : groundY, seed, look.islandStyle, look.realm === 'coral');
     // Leave the channel between the reefs open. A low home reef sits under the
     // routes. Taller outcrops and their gardens frame the edges of the screen.
@@ -1266,7 +1305,7 @@ export class Scenery {
         for (let j = 0; j < 3; j++) g.col[3 * i + j] *= shade;
       }
     }
-    // Bake the pools of light once per terrain mesh. No per-pixel light loop.
+    // Add the stage shelf and garden before allocating the shared lighting buffer.
     if (layout) {
       this.kelpFloor = layout.world === 'kelp';
       this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : layout.world === 'coral' ? .86 : 0;
@@ -1363,21 +1402,20 @@ export class Scenery {
   ): void {
     const r = new Rand(seed);
     const floor = layout.floor;
-    const height = (x: number, z: number) => {
-      if (!floor) return bandY;
-      const swell = fbm3(x * 0.042 + seed, 1, z * 0.046, 3);
-      const dunes = 0.67 * Math.sin(x * 0.14 + 1.8 * Math.sin(z * 0.11)) + (swell - 0.5) * 3;
-      return bandY + floor[0] + dunes * floor[1];
-    };
+    const height = shelfHeight(floor,bandY,seed);
     if (floor) {
       const first = g.n, firstIndex = g.idx.length;
-      const steps = 48, stride = steps + 1;
+      const steps = this.source && this.source.detail < .6 ? 56 : 96, stride = steps + 1;
       const dark = hex(floor[2]), sand = hex(floor[3]);
       for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
         const x = (i / steps - 0.5) * 286;
         const z = (j / steps - 0.5) * 286;
         const color = mix3(dark, sand, 0.24 + 0.7 * fbm3(x * 0.075, 0, z * 0.09, 2));
         let shade = 1;
+        for (const {p,r} of this.solids) {
+          const d2 = ((x-p[0])**2 + (z-p[2])**2)/(r*r);
+          if (d2 < 1.4) shade *= 1-.89*(1-d2/1.4)**2;
+        }
         for (const [rx, rz, radius] of layout.rocks ?? []) {
           const distance = Math.hypot(x - rx, z - rz) / radius;
           shade *= 1 - 0.54 * Math.max(0, 1 - distance * 0.57) ** 2;
@@ -1499,6 +1537,7 @@ export class Scenery {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
       gl.uniform3fv(p.u.uCurrent, current);
       gl.uniform4fv(p.u.uTouch, this.touch);
+      gl.uniform4fv(p.u.uContact, this.touch);
       for (let i = 0; i < NOTE_SLOTS; i++) this.kelpAges[i] = f.time - this.kelpNotes[i];
       gl.uniform4fv(p.u.uKelpNoteAge, this.kelpAges);
       gl.uniform1f(p.u.uStageKelp, Number(Boolean(this.stageSediment)));

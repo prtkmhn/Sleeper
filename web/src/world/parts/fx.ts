@@ -118,6 +118,7 @@ void main() {
 const PART_FS = `#version 300 es
 ${COMMON}
 uniform float uAmount;
+uniform float uStageMotes;
 uniform float uWater;
 in float vAlpha; in float vKind; in float vTw; in float vAngle;
 out vec4 outColor;
@@ -152,6 +153,7 @@ void main() {
     vec3 pollen = uWater == 4.0 ? vec3(0.48,0.85,1.0) :
       uWater == 6.0 ? mix(vec3(0.04,1.0,0.94),vec3(0.75,0.24,1.0),vTw) :
       uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
+    pollen = mix(pollen,uAccent,uStageMotes*.67);
     if (uWater == 6.) pollen = mix(uAccent, uTop, .35*vTw);
     float core = 1.0 - smoothstep(0.05,0.38,r);
     c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
@@ -435,8 +437,9 @@ export class Fx {
     }
     const p = this.part; p.use(); applyCommon(gl, p, f);
     gl.uniform3fv(p.u.uCurrent, current);
+    gl.uniform1f(p.u.uStageMotes, Number(Boolean(mode)));
     gl.uniform1f(p.u.uDream, Number(nursery));
-    gl.uniform1f(p.u.uSpeed, this.look.slow ? .19 : 1);
+    gl.uniform1f(p.u.uSpeed, this.look.slow ? .19 : mode === 'recovery' || mode === 'relax' || mode === 'ocean' ? .48 : mode === 'move' ? 1.4 : 1);
     gl.uniform1f(p.u.uRush, this.rush);
     gl.uniform4fv(p.u.uHold, this.hold);
     const st = new Float32Array(16).fill(-99);
@@ -446,7 +449,7 @@ export class Fx {
     gl.uniform1f(p.u.uWater, water);
     const N = this.maxParticles * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.043], [3, this.look.sparks, 30, 0.113],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.043], [3, Math.max(this.look.sparks,mode === 'study' ? .37 : 0), 30, 0.113],
     ];
     if (this.look.rings) kinds.push([4, .035, 45, 1.25]);
     if (this.look.rain) kinds.push([5, .055, 45, .22]);
