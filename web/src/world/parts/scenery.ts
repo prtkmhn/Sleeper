@@ -335,8 +335,8 @@ void main() {
     n = normalize(n + vec3(0.05, 0.0, 0.12) * rip);
     alb *= (0.81 + 0.19 * detail) * (0.88 + 0.12 * rip) * (0.32 + drift * 0.56);
     float crest = smoothstep(0.55, 1.0, rip);
-    alb *= 0.92 + 0.28 * crest + 0.35 * smoothstep(0.59, 0.88, detail);
-    alb += vec3(0.095, 0.075, 0.04) * uLight * drift * (0.6 + crest);
+    alb *= 0.96 + 0.12 * crest + 0.35 * smoothstep(0.59, 0.88, detail);
+    alb += vec3(0.095, 0.075, 0.04) * uLight * drift * (0.75 + 0.45 * crest);
     // Magma shows through narrow seams, leaving dark rock between the vents.
     float seam = abs(drift - 0.53);
     emit = vec3(0.65, 0.095, 0.012) * uVent * (0.15 + 0.85 * detail)
@@ -357,11 +357,15 @@ void main() {
     float band = 0.5 + 0.5 * sin(vWp.y * 2.8 - uTime * 0.64 + vWp.x * 0.72);
     vec3 fluor = mix(vec3(0.26, 0.09, 0.88), vec3(0.015, 0.84, 0.92), band);
     emit += fluor * uStars * (0.08 + 0.46 * f + 0.14 * band * band);
+    // Pale glacial facets take their colour from the ice rather than the deep water.
+    emit += alb * smoothstep(0.38, 0.75, alb.r) * (0.2 + 0.38 * max(n.y, 0.0) + 0.26 * f);
     alb *= 0.4;
   } else if (vMat == 4) {
     float lip = smoothstep(0.38, 0.96, alb.r);
     float crack = smoothstep(0.55, 0.75, fbm(vWp * 0.9 + vec3(0.0, -uTime * 0.05, 0.0)));
     emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.8 + 0.4 * uBeat);
+    float fissure = 1.0 - smoothstep(0.0, 0.085, abs(detail - 0.53));
+    emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
     emit += vec3(1.8, 0.42, 0.045) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
     vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
@@ -397,9 +401,10 @@ void main() {
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.045 + 0.065 * dark);
-  if (vMat == 1) col *= 0.54 + 0.4 * uLight;
+  if (vMat == 1) col *= 0.54 + 0.4 * uLight + 0.42 * uVent;
+  col += vec3(0.17, 0.025, 0.006) * uVent * (0.25 + detail) * (0.6 + 0.4 * n.y);
   if (vMat == 0 || vMat == 1) {
-    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6);
+    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
   }
   outColor = vec4(fogged(col, vWp), 1.0);
 }`;

@@ -105,7 +105,12 @@ void main() {
   float t = uTime * sp + ph;
   float pulse = pow(0.5 + 0.5 * sin(t * 1.6), 3.0);
   vec3 c = iSeed.xyz * uBox + vec3(sin(t * 0.13) * 3.0, t * 0.35 - pulse * 0.2, cos(t * 0.11) * 3.0);
-  c = wrapAround(c, uBox);
+  // Keep one moon jelly in the open channel between the two currents.
+  if (iSeed.x < 0.0) {
+    c = vec3(7.0 + 2.0 * sin(t * 0.17), -uSurf + 3.0 + 2.8 * sin(t * 0.11) - pulse * 0.2, 29.0 + 3.0 * cos(t * 0.13));
+  } else {
+    c = wrapAround(c, uBox);
+  }
   // a touch nearby makes them pulse away
   float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
   c += normalize(c - uTouchP + 1e-4) * near * 3.0;
@@ -286,6 +291,7 @@ export class Fx {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
         const seedV = [r.next(), r.next(), r.next(), r.range(0.72, 1.32)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
+        if (i === 0 && look.jellies >= 2) seedV[0] = -1;
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
       }

@@ -662,6 +662,11 @@ void main() {
   vec3 pearl = mix(uAccent, vec3(0.82, 0.94, 1.0), 0.34);
   col += albedo * vec3(0.12, 0.16, 0.19) * (0.35 + dark);
   col += uAccent * emit * (0.7 + 0.6 * uBeat) + pearl * uGlow * (0.045 + 0.38 * fres);
+  if (uPattern == 23) {
+    // A diffuse halo survives when the individual light organs are subpixel.
+    float halo = 1.0 - smoothstep(0.01, 0.105, abs(vLp.y + 0.035));
+    col += mix(uAccentC, vec3(1.0, 0.67, 0.19), uVent) * halo * (0.22 + 0.16 * vVar) * (1.0 - eyeMask);
+  }
   if (uPattern == 31) {
     // a living cell: you see through the membrane to a bright nucleus and drifting grains
     float facing = max(dot(n, v), 0.0);
@@ -670,7 +675,7 @@ void main() {
     col += uAccentC * (pow(facing, 7.0) * 1.4 + grains * 0.35 * facing) * (0.62 + 0.4 * uGlow);
   }
   // animals stay a little clearer than the water around them, so they read from further away
-  outColor = vec4(fogged(col, uCam + (vWp - uCam) * 0.72), 1.0);
+  outColor = vec4(fogged(col, uCam + (vWp - uCam) * 0.62), 1.0);
 }`;
 
 // ---------------------------------------------------------------- swimmers
