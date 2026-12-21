@@ -29,17 +29,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function tempo(value:number) {
     scale=clamp(value,.85,1.15);
     command({kind:'tempo',scale});
+    actions.update();
     light.flash('tempo',Math.round((stageFor(mode)?.tempo.start ?? getSession().params.tempo)*scale));
   }
   const accent=(x=0,y=0)=>{
     command({kind:'accent',x,y});
     light.flash('accent',0,x,y);
-    world?.stir?.(x,y,.75); world?.touch?.(x,y,'tap'); world?.touch?.(x,y,'release');
+    world?.stir?.(x,y,.75);
+    const hit=world?.touch?.(x,y,'tap') as unknown as {kind:Extract<Parameters<typeof player.conduct>[0],{kind:'accent'}>['material'];strength:number}|null;
+    if(hit && hit.kind!=='water') command({kind:'accent',x,y,material:hit.kind,strength:hit.strength});
+    world?.touch?.(x,y,'release');
   };
   function select(i:number) {
     clearTimeout(focusTimer);
     world?.hold?.(i);
-    if(i<0 || !light.reduced) world?.focus?.(i);
+    if(i<0 || (!light.reduced && (world?.groupScreen?.(i)?.r??0)<.2)) world?.focus?.(i);
     labels?.show(i);
   }
   function brightness(i:number) {
@@ -144,7 +148,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(held && hit>=0) return;
     if(pair) {
       const g=geometry(), travel=pair.y-g.y;
-      const kind=conductGesture({target:'pair',spread:g.span-pair.span,travel});
+      const kind=conductGesture({target:'pair',spread:g.span-pair.span,travel,zoomable:true});
       if(!pair.volume && kind==='map') {
         const z=clamp((map?1:0)+(g.span-pair.span)/140,-.6,1);
         world?.zoom?.(z);
@@ -177,7 +181,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       }else if(ds>0){
         const speed=ds/Math.max(1,p.t-prev.t);
         if(path.length%4===0) world?.stir?.(x,y,speed>.7?1:.22);
-        if(speed<.38 && p.t-path[0].t>120){
+        if(speed<.38 && conductGesture({target:'water',path})==='look'){
           const factor=2.3/Math.min(680,el.clientWidth);
           world?.drag?.(dx*factor,dy*factor*.55);
         }
@@ -194,6 +198,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
     if(pair && !pair.volume)world?.zoom?.(map?1:0);
+    if(held && hit<0 && path.length===2) actions.tools();
     if(held || pair || dragging || right) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});

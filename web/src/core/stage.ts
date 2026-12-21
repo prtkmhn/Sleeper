@@ -76,4 +76,4 @@ export type ConductCmd =
   /** Palm down (two fingers pressing down): everyone plays softer for a while. */
   | { kind: 'hush' }
   /** A tap on open water: a soft accent on the next beat. */
-  | { kind: 'accent'; x: number; y: number };
+  | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

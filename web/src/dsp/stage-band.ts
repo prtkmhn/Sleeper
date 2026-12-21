@@ -101,21 +101,21 @@ export class StageBand {
     const beats=motif.dur.reduce((a,b)=>a+b,0);
     const beat=Math.min(3.25/beats,Math.max(2.25/beats,60/(this.bpm*music.pace)));
     const seat=this.seats.find(s=>s.inst!=='beat')??this.seats[0];
-    let at=.49;
+    let at=.9; // leave the first attack clear for an immediate user cue
     motif.deg.forEach((step,i)=>{
       this.pending.push({at:at*sr,seat,step:step+music.register*score.scale.length,pan:0,theme:true});
       at+=motif.dur[i]*beat;
     });
   }
 
-  private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false) {
+  private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false, color?: StageInstrument) {
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const life = this.lives[s.part as Voice];
     if (life && !direct) {
       pan = Math.max(-1, Math.min(1, pan * 0.85 + Math.max(-0.3, Math.min(0.3, life.pan))));
       vel *= Math.max(0.94, Math.min(1.06, life.lift));
     }
-    const inst = s.inst;
+    const inst = color??s.inst;
     const sampled = inst !== 'beat' && inst !== 'synth';
     const base = sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel *= trims[this.stage.id]?.[s.part] ?? 1;
@@ -247,6 +247,13 @@ export class StageBand {
       } else {
         const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
         const pan = Math.max(-1, Math.min(1, cmd.x));
+        if(cmd.material && cmd.material!=='water'){
+          const instruments={kelp:'synth',coral:'glock',anemone:'harp',sponge:'pizz',rock:'marimba',sand:'beat',crystal:'bells',surface:'piano'} as const;
+          const pitch=scaleNote(this.score.root,this.score.scale,step);
+          const pad=cmd.material==='kelp';
+          this.note(s,pitch+(cmd.material==='rock'?-12:pad?0:12),.36*Math.max(.2,Math.min(1,cmd.strength??1)),pan,pad?1.3:.23,2,pad,true,instruments[cmd.material]);
+          return;
+        }
         this.pending.push({ at: this.clock, seat: s, step, pan });
         if (replay) {
           if (this.clock > this.echoTime) this.echo = 0;

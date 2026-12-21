@@ -129,7 +129,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const base = modeById(s.modeId);
   const date = new Date(now);
   const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
-  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo, playing: s.playing };
+  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo*(controller.current?.scale??1), playing: s.playing };
   // in the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place
   const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(base.id, sceneIn);
   const band = era ? bandAtDepth(era.depth) : bandOf(base.id);

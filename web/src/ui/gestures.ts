@@ -72,13 +72,13 @@ export function drawCanStart(path: Sample[]): boolean {
 export const HOLD_MS = 480;
 export type Stroke =
   | { target: 'player' | 'water'; path: Sample[] }
-  | { target: 'pair'; spread: number; travel: number }
+  | { target: 'pair'; spread: number; travel: number; zoomable?:boolean }
   | { target: 'mood' };
 
 export function conductGesture(input: Stroke) {
   if (input.target === 'mood') return 'describe';
   if (input.target === 'pair') {
-    if (Math.abs(input.spread) > 30 && Math.abs(input.spread) > Math.abs(input.travel)*1.45) return 'map';
+    if ((input.spread>0 || input.zoomable) && Math.abs(input.spread) > 30 && Math.abs(input.spread) > Math.abs(input.travel)*1.45) return 'map';
     if (Math.abs(input.travel)>14 && Math.abs(input.spread)<Math.abs(input.travel)) return 'volume';
     return 'none';
   }
@@ -106,5 +106,6 @@ export function conductGesture(input: Stroke) {
   if(Math.min(w,h)>42 && Math.max(w,h)<2.4*Math.min(w,h) &&
     Math.abs(turnsAround(path,(left+right)/2,(top+bottom)/2))>.82) return 'tempo';
   if(path.some((p,i)=>i>0 && p.t-a.t>=300 && Math.hypot(p.x-a.x,p.y-a.y)<12)) return 'draw';
-  return straight && dt<420 && x>dt*.38 ? 'sweep':'look';
+  if(straight && dt<500 && x>dt*.16) return 'sweep';
+  return dt>=120 && length<1.38*Math.hypot(x,y) && length/dt<.38 && length>12 && Math.max(x,y)>1.15*Math.min(x,y)?'look':'none';
 }

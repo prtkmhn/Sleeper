@@ -22,7 +22,7 @@ export function players(cast: readonly CastMember[]): CastMember[] {
 }
 
 export type Ensemble = Creatures & {
-  populateCast?(cast: readonly CastMember[], origin: V3, seed: number, detail: number, realm?: string): void;
+  populateCast?(cast: readonly CastMember[], origin: V3, seed: number, detail: number): void;
 };
 
 export interface Mix { layers: LayerTrims; trims: LayerTrims; parts: Parts }
@@ -33,7 +33,8 @@ export interface Mix { layers: LayerTrims; trims: LayerTrims; parts: Parts }
 export function stock(c: Ensemble, stage: Stage, origin: V3, seed: number, detail: number, mix: Mix) {
   const cast = players(stage.cast);
   if (c.populateCast) {
-    c.populateCast(cast, origin, seed, detail, stage.world);
+    c.configureStage?.(stage);
+    c.populateCast(cast, origin, seed, detail);
     return (m: Mix) => c.setMix(m.layers, m.trims, m.parts);
   }
   const pods = cast.filter(a => SPECIES[a.species] && a.species !== 'cell');
