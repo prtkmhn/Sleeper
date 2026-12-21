@@ -432,26 +432,39 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       const a=tau*j/10;
       strand(Array.from({length:9},(_,i)=>[-.12-i*(j<2?.056:.038),(.04+i*.009)*sin(a+i*.14),.065*cos(a+i*.16)]),.015,21);
     }
-    for(const side of [-1,1]) oval(-.086,.01,side*.066,.042,.04,.027,24);
+    for(const side of [-1,1]){
+      oval(-.086,.01,side*.066,.046,.044,.031,24);
+      const fin:V3[]=[[.49,0,0],[.38,.085,.164*side],[.28,.103,.207*side],[.17,.062,.143*side],[.09,0,0]];
+      addFinSurface(g,fin.map(p=>scale(p,L)),[0,1,0],.2,PART.side);
+    }
   }
   if(id==='rockfish') for(let j=0;j<11;j++){
     const x=.32-j*.04;
     strand([[x,.086,0],[x-.038,.26+.027*sin(j)-.008*j,0]],.016,21);
   }
   if(id==='angler'){
-    oval(.467,-.053,0,.117,.195,.204,25);
+    // Recessed throat and two jutting arcs of mandible.
+    oval(.478,-.053,0,.13,.206,.21,25);
+    const lip:V3[]=[];
     for(let j=0;j<28;j++){
       const a=tau*j/28,b=.175*cos(a),c=.197*sin(a);
-      strand([[.511,b-.05,c],[.572,b*.74-.05,.83*c],[.55,b*(.27+.23*sin(j*7))-.05,.53*c]],.014,26);
-      oval(.495,b-.05,c,.042,.036,.041,21);
+      const x=.484+.153*Math.abs(cos(a))-.22*b;
+      lip.push([x,b-.05,c]);
+      strand([[x,b-.05,c],[x+.016,b*.8-.05,.96*c],[x-.014,b*(.26+.27*sin(j*7))-.05,.84*c]],.009,26);
+      strand([[.377,b-.05,c],[x,b-.05,c]],.048,21,.54);
     }
+    strand([...lip,lip[0]],.022,21,1);
     for(let i=0;i<27;i++) oval(.18+.13*sin(i*5),.03+.28*cos(i*2.4),.246*sin(i*2.4),.025,.032,.036,21);
   }
   if(['seal','seaLion','seaOtter'].includes(id)){
     const ot=id==='seaOtter', y=ot?.14:0;
     for(const side of [-1,1]){
-      oval(.406,y+.052,side*(ot?.094:.064),.026,.027,.019,24);
-      oval(.472,y-.007,.029*side,.052,.037,.04,26);
+      oval(.434,y+.055,side*(ot?.102:.069),.027,.028,.024,24);
+      if(!ot){
+        const span=id==='seal'?.21:.33;
+        strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.041,-span,.207*side],[-.017,-span-.01,.218*side]],.045,21,.17);
+      }
+      oval(.482,y-.007,.036*side,.051,.039,.048,26);
       if(id!=='seal') oval(.312,y+.053,side*.084,.02,.035,.017,21);
       if(ot){
         strand([[.21,.01,.09*side],[.18,.129,.116*side],[.09,.159,.05*side]],.042,27,.76);
@@ -459,10 +472,10 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       }
       for(let j=0;j<8;j++) strand([[.49,y-.01,.046*side],[.52-j*.005,y+.004,.097*side],[.48-j*.01,y+.028-j*.009,.17*side]],.0019,26);
     }
-    oval(.511,y+.011,0,.022,.024,.036,24);
+    oval(.529,y+.015,0,.027,.025,.037,24);
     if(ot && detail>.45) for(let j=0;j<380;j++){
       const a=j*2.4,b=Math.acos(1-2*j/380),p:V3=[cos(a)*sin(b),cos(b),sin(a)*sin(b)];
-      strand([add([.393,.132,0],scale(p,.112)),add([.393,.132,0],scale(p,.132))],.007,28);
+      if(p[0]<.04)strand([add([.393,.132,0],scale(p,.109)),add([.393,.132,0],scale(p,.125))],.004,28);
     }
   }
   return false;
@@ -953,6 +966,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
 }
 
 void main() {
+  float material=floor(vUv.y+.5);
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float emit, shine;
@@ -1127,24 +1141,24 @@ void main() {
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
   float strike=played*uMusic.y;
   lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
-  if(uPattern==42 && vUv.y==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
+  if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
   if(uPattern==70 || uPattern==71){
     float radial=pow(.5+.5*cos(16.*atan(vLp.x,vLp.z)),22.);
     float wave=pow(.5+.5*sin(uTime*2.+vLp.x*12.),6.);
-    float core=vUv.y==23.?1.:.0;
+    float core=material==23.?1.:.0;
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
     lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
-    outColor=vec4(lit*uBrightness,vMember.x*(vUv.y==20.?.13+.44*rim+.09*radial:.35)); return;
+    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?.19:material==20.?.13+.44*rim+.09*radial:.35)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
     lit+=uAccentC*dots*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
   }
-  if(vUv.y==24.) lit=vec3(.009,.013,.019)+vec3(.8)*pow(max(dot(n,normalize(v+vec3(.4,.64,0.))),0.),64.);
-  if(vUv.y==25.) lit=vec3(.036,.003,.016);
-  if(vUv.y==26.) lit+=vec3(.47,.39,.29);
-  if(vUv.y==28.) lit=vec3(.65,.49,.31)*(.6+.4*n.y);
+  if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
+  if(material==25.) lit=vec3(.036,.003,.016);
+  if(material==26.) lit=vec3(.82,.69,.52)*(.64+.33*abs(n.y));
+  if(material==28.) lit=vec3(.39,.24,.12)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
   outColor = vec4(lit*uBrightness, vMember.x * edgeAlpha);
@@ -1528,10 +1542,10 @@ export class Creatures {
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);
-      const y=hero?13:school?4:id==='jelly'?4:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const y=hero?13:school?4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=id==='jelly'?6.1:id==='mola'?10:id==='manta'?12:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
@@ -1551,7 +1565,7 @@ export class Creatures {
       } else {
         const members:Pod['members']=[];
         for(let j=1;j<n;j++){
-          const offset:V3=[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
+          const offset:V3=id==='jelly'?[Math.cos(j*2.4)*Math.sqrt(j)*4,Math.sin(j*2.4)*Math.sqrt(j)*3,-j*.68]:[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
           members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*r.range(.58,.81)),offset,phase:r.next()*6});
         }
         const coarse=detail>.45?buildCreature(this.gl,sp,.12):undefined;
