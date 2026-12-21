@@ -48,7 +48,8 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
       const bumps = sp.id === 'humpback' && u < .26
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
       const y = (yo + bumps + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
-      const z = hw * cz * L;
+      const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
+      const z = hw * cz * L * plates;
       g.pos.push(x, y, z); g.nrm.push(0, 0, 0); g.uv.push(u, PART.body);
     }
   }
@@ -250,7 +251,21 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
             const y = arms ? -.068 + r * Math.sin(sweep) * .62 - .127 * t + .07 * t ** 4 : .088 + t * .096;
             points.push(scale([x, y, r * Math.cos(sweep)], L));
           }
-          addTube(g, points, t => L * (arms ? .046 * (1 - t) ** .83 + .0025 : .0075 * (1 - .9 * t)), k / count, PART.tusk, arms ? 6 : 4);
+          const radius = (t: number) => L * (arms ? .046 * (1 - t) ** .83 + .0025 : .0075 * (1 - .9 * t));
+          addTube(g, points, radius, k / count, PART.tusk, arms ? 6 : 4);
+          // Small paired cups follow exactly the same vertex deformation as the arm.
+          if (arms) for (let j = 3; j <= 17; j += 3) {
+            const r = radius(j / 22), [x,y,z] = points[j];
+            for (const side of [-1, 1]) {
+              const cup: V3 = [x, y - r * .79, z + side * r * .41];
+              const rim: V3[] = [];
+              for (let i = 0; i < 8; i++) {
+                const phase = i * Math.PI / 4;
+                rim.push([cup[0] + Math.cos(phase) * r * .43, cup[1] - r * .32, cup[2] + Math.sin(phase) * r * .36]);
+              }
+              addTube(g, [...rim,rim[0]], () => r * .095, k / count, PART.tusk, 3);
+            }
+          }
         }
         break;
       }
@@ -544,8 +559,10 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     if (part > 2.5) c = uTopC;
   } else if (p == 2) {
     float s = spot(vec2(lp.x * 1.0, lp.y + lp.z) * 36.0, 0.22);
-    float stripe = 1.0 - smoothstep(0.0, 0.04, abs(fract(lp.x * 11.0) - 0.5) - 0.44);
-    c = mix(c, uAccentC, max(s, stripe * 0.5) * shade);
+    float freckles = spot(vec2(u * 21.0, (lp.z + lp.y * .42) * 38.0), .19);
+    float broken = .66 + .34 * vnoise(lp * 61.0);
+    c = mix(c, uAccentC, max(s * .56, freckles * .54) * broken * shade);
+    shine *= .57;
   } else if (p == 9) {
     if (part == 5.0) {
       c = uTopC;
@@ -683,11 +700,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c = mix(c, vec3(.027,.031,.021), eye * step(0.03, abs(lp.z)));
     shine *= 1.4;
   } else if (p == 35) {
-    // ichthyosaur: counter-shaded, faint stripes, and a huge eye ringed with bone
+    // Ichthyosaur with a dark eye set just above the jaw.
     float st = smoothstep(0.45, 0.5, abs(fract(lp.x * 9.0 + lp.y * 3.0) - 0.5)) * smoothstep(0.0, 0.5, ln.y);
     c = mix(c, uTopC * 0.7, st * 0.3);
     float e = length(vec2((u - 0.2) * 1.2, lp.y - 0.025));
-    c = mix(c, uAccentC, (1.0 - smoothstep(0.024, 0.03, e)) * step(0.025, abs(lp.z)));
+    c = mix(c, uTopC * .6, (1.0 - smoothstep(.019,.025,e)) * step(.025,abs(lp.z)));
     c = mix(c, vec3(0.02), (1.0 - smoothstep(0.012, 0.016, e)) * step(0.025, abs(lp.z)));
     shine *= 1.3;
   } else if (p == 36) {
@@ -911,12 +928,13 @@ class Swimmer {
     this.pos = next;
   }
 
-  crossNearCamera(position: V3, direction: V3, t: number, dt: number): void {
+  crossNearCamera(position: V3, direction: V3, t: number, dt: number, bank: boolean): void {
     this.velocity = scale(sub(position, this.pos), 1 / dt);
     this.pos = position;
     this.dir = norm(add(this.dir, scale(sub(direction, this.dir), 1 - Math.exp(-dt * (t < CROSSING_START ? 1.6 : 4)))));
     this.bend *= Math.exp(-dt * 2);
-    this.roll *= Math.exp(-dt * 2);
+    const window = Math.sin(Math.PI * clamp((t - 2.4) / 7.7)) ** 2;
+    this.roll += ((bank ? -.36 * window : 0) - this.roll) * (1 - Math.exp(-dt * 2.7));
   }
 
   model(pos = this.pos): Float32Array {
@@ -1438,7 +1456,7 @@ export class Creatures {
         const ease = approaching ** 2 * (3 - 2 * approaching);
         const from = add(this.approach, scale(this.approachDirection, approaching * 2));
         const direction = norm(add(scale(this.axis, 1), scale(this.passForward, (crossing - .5) * .52)));
-        g.leader.crossNearCamera(add(scale(from, 1 - ease), scale(position, ease)), direction, this.sincePass, dt);
+        g.leader.crossNearCamera(add(scale(from, 1 - ease), scale(position, ease)), direction, this.sincePass, dt, pass.sp.swim === 'vertical');
         return form;
       } else if (school < 0 && touch && f.time - touch.t < 2.1 && i === 0) {
         goal = add(touch.p, [0, 3, 0]);
