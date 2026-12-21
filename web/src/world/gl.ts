@@ -99,7 +99,7 @@ export function freeMesh(gl: GL, m: Mesh): void {
   gl.deleteVertexArray(m.vao);
 }
 
-export interface Target { fb: WebGLFramebuffer; tex: WebGLTexture; depth?: WebGLRenderbuffer; w: number; h: number }
+export interface Target { fb: WebGLFramebuffer; tex: WebGLTexture; depth?: WebGLRenderbuffer; depthTex?: WebGLTexture; w: number; h: number }
 
 export function target(gl: GL, w: number, h: number, hdr: boolean, withDepth: boolean): Target {
   const tex = gl.createTexture()!;
@@ -113,21 +113,26 @@ export function target(gl: GL, w: number, h: number, hdr: boolean, withDepth: bo
   const fb = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  let depth: WebGLRenderbuffer | undefined;
+  let depthTex: WebGLTexture | undefined;
   if (withDepth) {
-    depth = gl.createRenderbuffer()!;
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    depthTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, depthTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
   }
   const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  if (!ok) { freeTarget(gl, { fb, tex, depth, w, h }); throw new Error('framebuffer'); }
-  return { fb, tex, depth, w, h };
+  if (!ok) { freeTarget(gl, { fb, tex, depthTex, w, h }); throw new Error('framebuffer'); }
+  return { fb, tex, depthTex, w, h };
 }
 
 export function freeTarget(gl: GL, t: Target): void {
   gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex);
+  if (t.depthTex) gl.deleteTexture(t.depthTex);
   if (t.depth) gl.deleteRenderbuffer(t.depth);
 }
 

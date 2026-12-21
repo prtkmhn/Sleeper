@@ -51,6 +51,9 @@ const COMPOSITE = `#version 300 es
 precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom;
 uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
+uniform sampler2D uDepth;
+uniform vec3 uMist;
+uniform float uDensity;
 uniform vec3 uTint;
 uniform vec3 uScatter;
 uniform float uRaw;
@@ -73,6 +76,12 @@ void main() {
     vec2 sh = c * uAberr * 0.006;
     col = vec3(texture(uScene, uv + sh).r, texture(uScene, uv).g, texture(uScene, uv - sh).b);
   }
+  // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
+  float z = texture(uDepth,uv).r;
+  float meters = 42. / (420. - z * 419.9);
+  float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
+  float haze = (1.-exp(-uDensity * max(meters-19.,0.))) * bank;
+  col = mix(col, uMist*(.46+.54*uv.y),haze);
   col += texture(uBloom, uv).rgb * uBloomAmt;
   // Integrate bright openings toward the sun. The bloom pyramid
   // prefilters these taps, keeping foliage edges from streaking.
@@ -98,7 +107,7 @@ void main() {
 }`;
 
 export interface PostSettings {
-  tint?: V3; rays?: number; sunX?: number; threshold?: number;
+  mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
@@ -175,6 +184,10 @@ export class Post {
     p.use();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sc.tex); gl.uniform1i(p.u.uScene, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTex ?? sc.tex); gl.uniform1i(p.u.uBloom, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sc.depthTex ?? null);
+    gl.uniform1i(p.u.uDepth, 2);
+    gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
+    gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);
     gl.uniform3fv(p.u.uTint, s.tint ?? s.veilColor);
     gl.uniform3f(p.u.uScatter, bloomTex ? s.rays ?? 0 : 0, s.sunX ?? 0, s.tint ? .23 : 0);

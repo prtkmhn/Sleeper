@@ -262,7 +262,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const style = R.islandStyle as RealmLook['islandStyle'];
     if (reefOnly || shown.key !== keyOf()) {
       scenery.setStage?.(activeStage);
-      scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+      const open = !scenery.setStage && activeStage && (activeStage.world === 'coral' || activeStage.world === 'abyss');
+      scenery.build({ islands: open ? 0 : R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth - (open ? 22 : 0), seed, q.detail);
     }
     if (reefOnly) {
       shown.key = keyOf();
@@ -415,7 +416,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
     const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) : null;
-    const framing = target ? add(target, scale(fwd, -Math.max(9, 5.6 / (Math.tan(fov / 2) * Math.min(1, aspect))))) : cam;
+    const group = target ? creatures.groups[focused] : null;
+    const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : 9.4;
+    const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
     cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt)) as V3;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
@@ -449,7 +452,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
-    scenery.render(f, glow, current);
+    const voidWater = !scenery.setStage && activeStage?.look.props.some(p => p.startsWith('no floor'));
+    if (!voidWater) scenery.render(f, glow, current);
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
       if (slide) {
@@ -458,12 +462,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         creatures.render({ ...f, proj: shifted, viewProj: mul(shifted, view) }, glow);
       } else creatures.render(f, glow);
     }
-    scenery.renderPlumes(f);
+    if (!voidWater) scenery.renderPlumes(f);
     if (!reefOnly) fx.render(f, current, QUALITY[level].particles / QUALITY[0].particles);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
       threshold: deepWater ? .46 : .85,
+      mist: L.mid, density: activeStage ? L.fog * 1.18 : 0,
       rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
       bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .78 + .18 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
