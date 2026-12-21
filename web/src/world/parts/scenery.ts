@@ -2,6 +2,8 @@
 // kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
 import { applyCommon, type Frame, hex } from '../frame';
+import { stageFor, type Stage } from '../../core/stage';
+import { environmentFor, type Environment } from './env-layout';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math';
 
@@ -701,6 +703,10 @@ function strip(gl: GL, segs: number): Mesh {
 }
 
 export class Scenery {
+  private stage: Stage | null = null;
+  private source?: { look: RealmLook; bandY: number; seed: number; detail: number };
+  private builtStage?: { id: string; bandY: number };
+  private readonly preview = import.meta.env.DEV ? new URLSearchParams(location.search).get('sceneryStage') : null;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
@@ -720,7 +726,40 @@ export class Scenery {
     this.blades = strip(gl, 18);
   }
 
+  setStage(stage: Stage | null): void {
+    if (this.preview || stage?.id === this.stage?.id) return;
+    this.stage = stage;
+    this.rebuildStage();
+  }
+
   build(look: RealmLook, bandY: number, seed: number, detail: number): void {
+    this.source = { look, bandY, seed, detail };
+    if (this.preview) this.stage = stageFor(this.preview);
+    if (!this.rebuildStage()) this.buildGeometry(look, bandY, seed, detail);
+  }
+
+  private rebuildStage(): boolean {
+    const { source, stage } = this;
+    if (!source) return false;
+    const { look, bandY, seed, detail } = source;
+    // A mismatched realm defers construction until build() supplies the
+    // matching depth and seed. This also avoids dressing the departure scene.
+    if (stage && stage.world !== look.realm) return false;
+    const layout = stage && environmentFor(stage);
+    if (!layout || !stage) {
+      if (this.builtStage) {
+        this.buildGeometry(look, bandY, seed, detail);
+        return true;
+      }
+      return false;
+    }
+    if (this.builtStage?.id === stage.id && this.builtStage.bandY === bandY) return true;
+    this.buildGeometry(look, bandY, seed, detail, layout);
+    this.builtStage = { id: stage.id, bandY };
+    return true;
+  }
+
+  private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
     this.free();
     const r = new Rand(seed), g = new Geo();
     const acc = hex(look.accent);
@@ -752,6 +791,18 @@ export class Scenery {
         addPlant(p, dir, L, r.range(1.19, 1.73), hue, 7, azimuth + r.range(0.81, 0.995), ph);
       }
     };
+    if (layout) {
+      this.abyss = false;
+      this.kelpFloor = layout.world === 'kelp';
+      this.shelfLight = layout.world === 'lagoon' ? 1.25 : layout.world === 'kelp' ? 0.82 : 0;
+      this.dressStage(g, layout, bandY, seed, giantKelp);
+      this.uploadGeo(g, new Float32Array(g.n), plants);
+      if (layout.kelpColors) {
+        this.colors.kelpA = hex(layout.kelpColors[0]);
+        this.colors.kelpB = hex(layout.kelpColors[1]);
+      }
+      return;
+    }
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
     const crinoid = (p: V3, L: number) => {
       const lean: V3 = norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]);
@@ -1143,7 +1194,88 @@ export class Scenery {
         { loc: 2, size: 1, data: new Float32Array(sizes) },
       ], new Uint16Array(indices));
     }
-    this.rocks = mesh(this.gl, [
+    this.uploadGeo(g, heat, plants);
+    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
+      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
+    this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
+  }
+
+
+  private dressStage(
+    g: Geo, layout: Environment, bandY: number, seed: number,
+    kelp: (p: V3, height: number, layer: 'near' | 'middle' | 'far') => void,
+  ): void {
+    const r = new Rand(seed);
+    const floor = layout.floor;
+    const height = (x: number, z: number) => {
+      if (!floor) return bandY;
+      const swell = fbm3(x * 0.042 + seed, 1, z * 0.046, 3);
+      const dunes = 0.67 * Math.sin(x * 0.14 + 1.8 * Math.sin(z * 0.11)) + (swell - 0.5) * 3;
+      return bandY + floor[0] + dunes * floor[1];
+    };
+    if (floor) {
+      const steps = 48, stride = steps + 1;
+      const dark = hex(floor[2]), sand = hex(floor[3]);
+      for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+        const x = (i / steps - 0.5) * 286;
+        const z = (j / steps - 0.5) * 286;
+        const color = mix3(dark, sand, 0.24 + 0.7 * fbm3(x * 0.075, 0, z * 0.09, 2));
+        let shade = 1;
+        for (const [rx, rz, radius] of layout.rocks ?? []) {
+          const distance = Math.hypot(x - rx, z - rz) / radius;
+          shade *= 1 - 0.54 * Math.max(0, 1 - distance * 0.57) ** 2;
+        }
+        g.v([x, height(x, z), z], [0, 1, 0], scale(color, shade), MAT.sand);
+      }
+      for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) {
+        const a = i * stride + j;
+        g.tri(a, a + 1, a + stride);
+        g.tri(a + 1, a + stride + 1, a + stride);
+      }
+      g.smooth(0, 0);
+    }
+    const crowns = new Map<number, V3>();
+    for (const [x, z, radius, rise = 1] of layout.rocks ?? []) {
+      const p: V3 = [x, height(x, z) - radius * 0.15, z];
+      const crown = island(g, p, radius, layout.world === 'kelp' ? 'rock' : 'coral',
+        seed + z, false, false, [1.16, rise, 1]);
+      const top = crown.reduce((highest, spot) => spot.p[1] > highest[1] ? spot.p : highest, p);
+      crowns.set(z, top);
+      this.solids.push({ p, r: radius });
+    }
+    if (layout.reefWall) {
+      // Overlapping buttresses hang down into the drop-off on one side.
+      for (const [x, y, z, radius] of [[-20, -18, 14, 10], [-24, -18, 2, 11],
+        [-30, -21, -14, 13], [-35, -22, -27, 15], [-50, -25, -55, 18]]) {
+        const p: V3 = [x, bandY + y, z];
+        const crown = island(g, p, radius, 'reef', seed + z, false, false, [0.83, 1.42, 1.05]);
+        const top = crown.reduce((best, spot) => spot.p[1] - Math.abs(spot.p[0] - (x + 4)) * 0.9 >
+          best[1] - Math.abs(best[0] - (x + 4)) * 0.9 ? spot.p : best, p);
+        crowns.set(z + 1, top);
+        this.solids.push({ p, r: radius * 0.83 });
+      }
+    }
+    for (const [x, z, size, form, tint] of layout.coral ?? []) {
+      const top = crowns.get(z);
+      const p: V3 = top ? add(top, [0, -0.24, 0]) : [x, height(x, z), z];
+      const color = hex(tint);
+      if (form === 'branch') branchCoral(g, r, p, size, color);
+      if (form === 'brain') brainCoral(g, r, p, size, color);
+      if (form === 'fan') fanCoral(g, r, p, size, color);
+    }
+    for (const [x, z, size] of layout.sponges ?? []) {
+      const p: V3 = [x, height(x, z), z];
+      cup(g, r, p, size, hex('#7496af'));
+      cup(g, r, add(p, [size * 0.66, -0.22, -size * 0.25]), size * 0.63, hex('#677f9e'));
+    }
+    for (const [x, z, stalkHeight, layer] of layout.kelp ?? []) {
+      const p = crowns.get(z) ?? [x, height(x, z), z];
+      kelp(p, stalkHeight, layer);
+    }
+  }
+
+  private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
+    if (g.n) this.rocks = mesh(this.gl, [
       { loc: 0, size: 3, data: new Float32Array(g.pos) },
       { loc: 1, size: 3, data: new Float32Array(g.nrm) },
       { loc: 2, size: 3, data: new Float32Array(g.col) },
@@ -1152,9 +1284,6 @@ export class Scenery {
     ], new Uint32Array(g.idx));
     this.plantCount = plants[0].length / 4;
     if (this.plantCount) this.plants = this.instanced(plants);
-    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
-      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
-    this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
   }
 
   private instanced(data: number[][]): Mesh {
@@ -1213,6 +1342,8 @@ export class Scenery {
     if (this.rocks) freeMesh(gl, this.rocks);
     if (this.plumes) freeMesh(gl, this.plumes);
     if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
+    this.builtStage = undefined;
+    this.solids = [];
     this.rocks = null; this.plumes = null; this.plants = null; this.plantCount = 0;
   }
 
@@ -1220,5 +1351,7 @@ export class Scenery {
     this.free();
     freeMesh(this.gl, this.blades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
+    this.gl.deleteProgram(this.stat.prog);
+    this.gl.deleteProgram(this.flora.prog);
   }
 }
