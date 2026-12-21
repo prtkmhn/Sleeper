@@ -295,10 +295,11 @@ export class LullEngine {
     this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
     this.keyShift = 0;
     this.chordsToModulate = 30 + this.mrng.int(40);
-    this.initLoops();
+    if (!stage) this.initLoops();
+    else this.loops.length = 0;
     if (this.gateTarget && !this.band) this.beginEntrance();
-    this.extras.setTone(mode.tone ?? null);
-    this.extras.setOrbit(mode.orbit ?? null);
+    this.extras.setTone(stage ? null : mode.tone ?? null);
+    this.extras.setOrbit(stage ? null : mode.orbit ?? null);
     if (first) {
       this.smBright.y = params.brightness;
       this.smReverb.y = mode.reverb;
@@ -1103,11 +1104,15 @@ export class LullEngine {
         const old=this.outgoing;
         if(old) {
           old.tickAudio(false);
-          const t=this.blendLeft/BLEND_SECONDS;
-          a=a*(1-t)+old.left*t;
-          c=c*(1-t)+old.right*t;
+          // Bring the new attack forward. Let the outgoing notes and
+          // room decay over the rest of the existing six-second glide.
+          const tail=this.blendLeft/BLEND_SECONDS;
+          const t=tail*tail*tail*tail;
+          const incoming=Math.sqrt(1-t*t);
+          a=a*incoming+old.left*t;
+          c=c*incoming+old.right*t;
         }
-        if(!this.blendLeft) { this.blendFrom=null; this.outgoing=undefined; }
+        if(!this.blendLeft) { this.params=this.goal; this.blendFrom=null; this.outgoing=undefined; }
       }
       if(this.ocean.active) {
         this.ex.fill(0);
