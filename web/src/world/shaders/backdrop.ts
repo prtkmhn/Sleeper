@@ -240,7 +240,18 @@ void main() {
       float light=pow(max(dot(d,uSunDir),0.),6.);
       vec3 crest=vec3(1.,.9,.65)*(glimmer*light*3.+sparkle*3.5*pow(max(dot(d,uSunDir),0.),3.));
       mirror+=vec3(.008,.16,.14)*smoothstep(.31,.57,d.y);
-      sea = mix(sea,mix(mirror,sky,window)+crest,smoothstep(.19,.53,d.y));
+      vec3 opening=normalize(vec3(uSunDir.x+.045,.54,-.88));
+      float source=max(0.,dot(d,opening));
+      float rim=pow(source,82.);
+      float facet=smoothstep(-.09,.24,slope.x-.65*slope.y);
+      float glint=pow(facet,5.);
+      vec3 transmitted=mix(vec3(.014,.33,.39),vec3(.13,.82,.78),facet);
+      vec3 canopy=mix(mirror,transmitted,.84)+crest*.21;
+      float glints=smoothstep(.07,.18,slope.y+.52*slope.x);
+      canopy+=vec3(1.,.86,.57)*glints*(.43+rim*4.2);
+      canopy=mix(canopy,sky,.28*window);
+      canopy+=vec3(1.,.91,.67)*(.045*glint+rim*(.08+3.4*glint)+pow(source,340.)*1.28);
+      sea = mix(sea,canopy,smoothstep(.23,.51,d.y));
     }
     if(uDebug>1. && uDebug<8. && uDebug!=5.) sea=vec3(0.);
     o = vec4(uDebug==1. ? vec3(1.) : sea,1.);
