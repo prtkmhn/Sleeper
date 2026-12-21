@@ -68,7 +68,7 @@ void main() {
   float dist = max(clip.w, 0.1);
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
-  if (uKind > 2.5) size *= 1.45;
+  if (uKind > 2.5) size *= 0.9;
   gl_PointSize = clamp(size * uViewport.y / dist, 1.5, 27.0);
   float near = smoothstep(1.3, 4.6, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
   vAlpha = near * far;
@@ -358,7 +358,7 @@ export class Fx {
     gl.uniform1f(p.u.uWater, water);
     const N = 9000 * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.155],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.113],
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {

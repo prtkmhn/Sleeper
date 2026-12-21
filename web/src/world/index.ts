@@ -239,11 +239,12 @@ vec3 withSky(vec3 c, vec3 d) {
   // a small boat rocking on the surface overhead, dark against the bright window, its wake trailing behind
   vec2 hit = d.xz / max(d.y, 0.05) * uSurf;
   float ba = 0.45 + sin(uTime * 0.21) * 0.05;
-  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(0.35, -3.4) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
-  float hull = length(vec2(q.x / 1.16, q.y / (0.38 - 0.22 * smoothstep(0.35, 1.16, q.x))));
+  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(0.24, -3.72) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
+  float hull = length(vec2(q.x / 0.93, q.y / (0.32 - 0.18 * smoothstep(0.35, 0.93, q.x))));
   float boat = (1.0 - smoothstep(0.9, 1.0, hull)) * step(0.0, d.y);
-  float wake = (1.0 - smoothstep(0.0, 0.5 + 0.12 * max(-q.x - 2.4, 0.0), abs(q.y))) * smoothstep(-2.3, -2.7, q.x) * (1.0 - smoothstep(-2.7, -12.0, q.x));
-  outc += vec3(0.6, 0.75, 0.85) * wake * 0.12 * near * uSky * win;
+  float trail = abs(abs(q.y) + 0.21 * q.x + 0.045 * sin(q.x * 15.0 + uTime * 1.8));
+  float wake = (1.0 - smoothstep(0.0, 0.11, trail)) * smoothstep(0.7, 1.0, -q.x) * (1.0 - smoothstep(1.0, 3.2, -q.x));
+  outc += vec3(0.6, 0.75, 0.85) * wake * 0.52 * near * uSky * win;
   return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.92);
 }
 // A rippled ceiling in perspective. Compress the waves into the horizon
@@ -263,6 +264,10 @@ vec3 openWater(vec3 d) {
                 + vnoise(vec3(q * 2.34 + t * 0.055, 8.0)) * 0.23 + vnoise(vec3(q * 5.6, t * 0.14)) * 0.11;
     float lace = 1.0 - smoothstep(0.0, 0.088, abs(waves - 0.56));
     float sun = smoothstep(0.46, 0.78, waves);
+    // Low sun through the shallow swell, with narrow broken reflections.
+    float sunset = max(0.0, uTop.r - uTop.b) * reach;
+    float glint = pow(max(0.0, dot(d, normalize(vec3(0.17, 0.42, -1.0)))), 96.0);
+    c += vec3(1.0,0.68,0.27) * sunset * glint * (1.7 + 5.0 * lace + sun);
     float surface = smoothstep(0.1, 0.52, d.y) * reach;
     c *= 1.0 - surface * (0.6 - 0.55 * swell);
     c += light * surface * (0.14 + pool) * (0.12 + uLight)
@@ -275,7 +280,7 @@ vec3 openWater(vec3 d) {
     float beam = vnoise(vec3(x * 13.0, t * 0.058, 5.0));
     float strands = vnoise(vec3(x * 55.0, t * 0.085, 1.0));
     float haze = smoothstep(-0.51, 0.45, d.y) * (0.15 + 0.85 * pool);
-    c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.11 + strands * 0.33);
+    c += light * haze * uRays * (0.04 + uLight) * beam * beam * (0.17 + strands * 0.58);
   }
   if (uStars > 0.0) {
     // In deep water a slow veil of bioluminescence takes the place of sunlight.
@@ -517,7 +522,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const radius = R * Math.cos(angle);
     const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.33 : 0.42);
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
     const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));

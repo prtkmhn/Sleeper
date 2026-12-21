@@ -67,7 +67,7 @@ const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
 };
 
 /** Sloping outcrops with a wide submerged foot. Only the ceiling grows downwards. */
-function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false): Spot[] {
+function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false): Spot[] {
   const ico = icosphere(R > 7 ? 3 : R > 2 ? 2 : 1);
   const base = g.n, baseIdx = g.idx.length;
   const [cA, cB] = ROCK[style].map(hex);
@@ -83,6 +83,11 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
       // Worn basalt terraces under the jagged ridge, broad enough to catch light.
       y += 0.085 * Math.sin(8 * u[1] + seed) * lump;
       xz *= 0.84 + 0.22 * Math.abs(Math.cos(5 * Math.atan2(u[0], u[2]) + seed));
+    }
+    if (shelf) {
+      // A shallow crown broad enough for corals, tapering into a broken keel.
+      xz *= 1.15 - Math.max(0, -u[1]) * 0.94;
+      y = u[1] > 0 ? y * 0.45 : y * (0.7 + 0.52 * lump);
     }
     if (ceiling) {
       const spike = fbm3(u[0] * 3 + seed, 0, u[2] * 3, 3);
@@ -770,11 +775,11 @@ export class Scenery {
     // Small suspended gardens in front of the far ridge leave a clear swim lane.
     if (['lagoon', 'abyss', 'ember'].includes(look.realm)) {
       for (const [x, y, z, radius] of [[-16,-6,11,5.3], [22,1,-13,6.7], [-29,9,-39,4.2]]) {
-        const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x);
-        for (let j = 0; j < shelves.length; j += Math.max(1, Math.ceil(shelves.length / 16))) {
+        const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x, false, true);
+        for (let j = 0; j < shelves.length; j += Math.max(1, Math.ceil(shelves.length / 35))) {
           const p = shelves[j].p;
           if (look.realm === 'lagoon') {
-            if (j % 3) branchCoral(g, r, p, r.range(1.4, 3.8), r.pick(coralCols));
+            if (j % 3) branchCoral(g, r, p, r.range(2.1, 4.5), r.pick(coralCols));
             else fanCoral(g, r, p, 2.6, r.pick(coralCols));
           } else crystal(g, r, p, r.range(0.7, 2.6), acc);
         }
