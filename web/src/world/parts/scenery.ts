@@ -12,7 +12,7 @@ export interface RealmLook {
   fronds?: number; crinoids?: number;
 }
 
-const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6, mat: 7, ice: 8 } as const;
+const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6, mat: 7, ice: 8, basalt: 9 } as const;
 
 /** A growing pile of triangles with a colour and a material on every vertex. */
 class Geo {
@@ -62,7 +62,7 @@ function icosphere(sub: number): { v: V3[]; f: [number, number, number][] } {
 interface Spot { p: V3; n: V3 }
 
 const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
-  coral: ['#b89c86', '#e8cfa5'], rock: ['#3e4a43', '#6f7f57'], vent: ['#201a1a', '#3d2a22'], crystal: ['#252b3f', '#3c4566'],
+  coral: ['#b89c86', '#e8cfa5'], rock: ['#3e4a43', '#6f7f57'], vent: ['#352a2d', '#754435'], crystal: ['#252b3f', '#3c4566'],
   dawn: ['#14191b', '#2c3634'], frond: ['#7d6e5f', '#bfae93'], reef: ['#4f5d5c', '#93a08f'], ice: ['#6f97b8', '#d6ecf8'],
 };
 
@@ -79,6 +79,11 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
     const rad = R * (0.58 + 0.86 * lump);
     let y = u[1] < 0 ? u[1] * 1.6 : u[1] * rise + u[0] * tilt;
     let xz = 1 - u[1] * 0.34;
+    if (style === 'vent' && u[1] > 0) {
+      // Worn basalt terraces under the jagged ridge, broad enough to catch light.
+      y += 0.085 * Math.sin(8 * u[1] + seed) * lump;
+      xz *= 0.84 + 0.22 * Math.abs(Math.cos(5 * Math.atan2(u[0], u[2]) + seed));
+    }
     if (ceiling) {
       const spike = fbm3(u[0] * 3 + seed, 0, u[2] * 3, 3);
       y = u[1] * (u[1] > 0 ? 1 : 0.68 + spike * spike * 2.1);
@@ -93,8 +98,8 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
     if (style === 'frond' && top > 0.5) c = mix3(c, hex('#8f8a62'), 0.5);  // the old microbial mat, like elephant skin
     if (style === 'reef' && top > 0.6) c = mix3(c, hex('#c9c2a4'), 0.4);
     if (style === 'ice' && top > 0.45) c = mix3(c, hex('#f4fbff'), 0.75);   // snow on the ice
-    let m: number = style === 'ice' ? MAT.ice : MAT.rock;
-    if ((style === 'vent' || style === 'dawn') && fbm3(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9, 3) > (style === 'dawn' ? 0.66 : 0.62)) m = MAT.vent;
+    let m: number = style === 'ice' ? MAT.ice : style === 'vent' ? MAT.basalt : MAT.rock;
+    if (style === 'dawn' && fbm3(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9, 3) > 0.66) m = MAT.vent;
     if (style === 'dawn' && top > 0.6 && m !== MAT.vent) { m = MAT.mat; c = mix3(c, hex('#6fa89a'), 0.55); }
     g.v(p, u, c, m);
     if (u[1] > 0.55) tops.push({ p, n: u });
@@ -291,17 +296,22 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 layout(location = 2) in vec3 aCol;
 layout(location = 3) in float aMat;
+layout(location = 4) in float aHeat;
 uniform mat4 uViewProj;
 out vec3 vWp; out vec3 vN; out vec3 vCol; flat out int vMat;
+out float vHeat;
 void main() {
   vWp = aPos; vN = aNrm; vCol = aCol; vMat = int(aMat + 0.5);
+  vHeat = aHeat;
   gl_Position = uViewProj * vec4(aPos, 1.0);
 }`;
 
 const STATIC_FS = `#version 300 es
 ${COMMON}
 uniform float uGlow;
+uniform float uAbyss;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
+in float vHeat;
 out vec4 outColor;
 void main() {
   vec3 n = normalize(vN);
@@ -310,19 +320,25 @@ void main() {
   vec3 emit = vec3(0.0);
   float detail = vnoise(vWp * 1.7);
   vec3 v = normalize(uCam - vWp);
-  if (vMat == 0) {
+  if (vMat == 0 || vMat == 9) {
     n = normalize(n + (detail - 0.5) * vec3(0.32, 0.35, -0.27));
     alb *= 0.75 + 0.5 * detail;
     // cracks and hollows stay dark, upward faces gather a soft dusting of sediment and green
     float cavity = smoothstep(0.35, 0.6, vnoise(vWp * 0.8 + 9.0));
-    alb *= 0.6 + 0.4 * cavity;
+    alb *= 0.62 + 0.38 * cavity;
     // layered strata, bent a little, and patches of encrusting life on the faces
     float strata = sin(vWp.y * 4.5 + vnoise(vWp * 0.35) * 5.0);
     alb *= 0.9 + 0.1 * strata;
     float crust = smoothstep(0.5, 0.85, vnoise(vWp * 0.34 + 3.0)) * (1.0 - smoothstep(0.5, 0.9, n.y));
     alb = mix(alb, alb * vec3(1.4, 0.74, 0.6), crust);
     float dust = smoothstep(0.35, 0.85, n.y) * smoothstep(0.32, 0.84, detail);
-    alb = mix(alb, mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), cavity), dust * 0.22);
+    vec3 mineral = vMat == 9 ? vec3(0.43, 0.21, 0.13) : mix(vec3(0.62, 0.6, 0.5), vec3(0.3, 0.5, 0.28), cavity);
+    alb = mix(alb, mineral, dust * 0.22);
+    if (vMat == 9) {
+      float ridge = smoothstep(0.18, 0.85, n.y) * (0.55 + 0.45 * strata);
+      float seam = 1.0 - smoothstep(0.0, 0.13, abs(vnoise(vWp * 0.58) - 0.57));
+      emit += vec3(0.31, 0.077, 0.027) * (vHeat * (0.4 + 2.4 * ridge) + 0.32 * ridge + seam * vHeat * 0.5);
+    }
     // in the dark, tiny living specks glow on the stone
     float speck = 0.24 * step(0.997, hash1(floor(vWp * 9.0))) * (1.0 - uLight);
     emit += uAccent * speck * (0.6 + 0.6 * sin(uTime * 1.3 + hash1(floor(vWp * 9.0) + 2.0) * 40.0)) * (0.6 + 0.8 * uGlow);
@@ -366,7 +382,7 @@ void main() {
     emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.8 + 0.4 * uBeat);
     float fissure = 1.0 - smoothstep(0.0, 0.085, abs(detail - 0.53));
     emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
-    emit += vec3(1.8, 0.42, 0.045) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
+    emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
     vec2 q = vec2(dot(vWp.xz, vec2(0.7, 0.7)), vWp.y) * 9.0;
     float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
@@ -403,10 +419,55 @@ void main() {
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.045 + 0.065 * dark);
   if (vMat == 1) col *= 0.54 + 0.4 * uLight + 0.42 * uVent;
   col += vec3(0.17, 0.025, 0.006) * uVent * (0.25 + detail) * (0.6 + 0.4 * n.y);
+  float pulse = 0.9 + 0.1 * sin(uTime * 0.8 + vWp.x * 0.16 + vWp.z * 0.1);
+  col += vec3(0.64, 0.14, 0.026) * vHeat * pulse * (0.5 + 0.65 * max(n.y, 0.0));
+  if (vMat == 9) col += vec3(0.60, 0.21, 0.094) * fres * (0.26 + vHeat * 0.75);
+  if (vMat == 0 || vMat == 1) {
+    // Light from abyssal crystals falls on nearby slopes; the dune troughs stay dark.
+    float banks = vnoise(vWp * 0.072 + 6.0);
+    col += vec3(0.04, 0.14, 0.26) * uAbyss * (0.1 + 0.9 * banks * banks)
+         * (vMat == 0 ? 0.24 + 0.8 * fres + 0.42 * max(n.y, 0.0) : 0.21 + banks * 0.38);
+  }
   if (vMat == 0 || vMat == 1) {
     col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
   }
-  outColor = vec4(fogged(col, vWp), 1.0);
+  // Keep vent faces readable through the hot haze. Remote cliffs still
+  // fade before the edge of the floor.
+  float reach = vMat == 9 || vMat == 4 ? 0.83 : 1.0;
+  outColor = vec4(fogged(col, mix(uCam, vWp, reach)), 1.0);
+}`;
+
+const PLUME_VS = `#version 300 es
+${COMMON}
+layout(location = 0) in vec3 aMouth;
+layout(location = 1) in vec2 aUv;
+layout(location = 2) in float aSize;
+uniform mat4 uViewProj;
+out vec2 vUv; out vec3 vMouth;
+void main() {
+  vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uCam - aMouth));
+  vec3 wp = aMouth + side * aUv.x * aSize + vec3(0.0, aUv.y * aSize * 2.7, 0.0);
+  vUv = aUv; vMouth = aMouth;
+  gl_Position = uViewProj * vec4(wp, 1.0);
+}`;
+
+const PLUME_FS = `#version 300 es
+${COMMON}
+in vec2 vUv; in vec3 vMouth;
+out vec4 outColor;
+void main() {
+  float y = vUv.y;
+  float t = uTime * 0.7 + vMouth.x * 0.12;
+  float drift = 0.22 * sin(t + y * 5.2) * y;
+  float gap = (vUv.x - drift) / (0.16 + 0.65 * y);
+  float falloff = (1.0 - smoothstep(0.0, 1.0, abs(gap))) * (1.0 - smoothstep(0.32, 1.0, y));
+  float heat = vnoise(vec3(vUv.x * 6.0, y * 5.0 - t, vMouth.z));
+  vec2 grains = vec2(vUv.x * 16.0 + drift * 3.0, y * 15.0 - t * 2.0);
+  vec2 seed = hash2(floor(grains) + vMouth.x);
+  float emberGrain = (1.0 - smoothstep(0.055, 0.15, length(fract(grains) - (0.2 + 0.6 * seed)))) * step(0.83, seed.x);
+  float light = (falloff * (0.25 + heat * heat + 4.0 * emberGrain)) * exp(-length(uCam - vMouth) * 0.007);
+  vec3 ember = mix(vec3(1.2, 0.34, 0.08), vec3(0.5, 0.1, 0.045), smoothstep(0.0, 0.75, y));
+  outColor = vec4(ember * light * (0.27 + 0.15 * uBeat), 0.0);
 }`;
 
 const FLORA_VS = `#version 300 es
@@ -577,8 +638,10 @@ function strip(gl: GL, segs: number): Mesh {
 }
 
 export class Scenery {
-  private stat: Program; private flora: Program;
+  private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
+  private plumes: Mesh | null = null;
+  private abyss = false;
   private blades: Mesh;
   private plants: Mesh | null = null; private plantCount = 0;
   private colors = { kelpA: hex('#2e4d1a'), kelpB: hex('#a8b545'), anemA: hex('#f0a0c0'), anemB: hex('#ffe3f0') };
@@ -596,6 +659,7 @@ export class Scenery {
     this.free();
     const r = new Rand(seed), g = new Geo();
     const acc = hex(look.accent);
+    this.abyss = look.realm === 'abyss';
     const coralCols = [hex('#ff8a6b'), hex('#ff6fa8'), hex('#ffc65c'), hex('#b48cff'), hex('#6fe0d0'), mix3(acc, [1, 0.6, 0.6], 0.3)];
     const plants: number[][] = [[], [], []];
     const addPlant = (base: V3, dir: V3, L: number, w: number, hue: number, kind: number, extra = 0, phase = r.range(0, 20)) => {
@@ -702,10 +766,6 @@ export class Scenery {
         const p = root(at[0] + Math.cos(a) * d, at[2] + Math.sin(a) * d);
         island(g, p, sr, look.islandStyle, seed + i * 7.3 + k * 1.9 + 40);
       }
-      if (look.islandStyle === 'vent') {
-        const top = add(at, [0, R * 0.25, 0]);
-        tube(g, [top, add(top, [0.2, 1.6, 0]), add(top, [0.1, 3.1, 0.3]), add(top, [0.4, 4.2, 0.2])], 0.9, 0.45, hex('#2b1f1b'), MAT.vent, 8);
-      }
     }
     // Layered slopes beyond the channel. In the ice cave a broken roof
     // mirrors these silhouettes, with cold hanging spires above the channel.
@@ -745,16 +805,37 @@ export class Scenery {
       const a = r.range(0, Math.PI * 2), d = r.range(6, 50);
       crinoid(root(Math.cos(a) * d, Math.sin(a) * d), r.range(2, 5));
     }
+    const lamps: { p: V3; radius: number; height: number }[] = [];
     if (look.islandStyle !== 'dawn' && look.islandStyle !== 'frond' && look.islandStyle !== 'reef') {
       // each world dresses its floor its own way: seagrass meadows on the sand, chimneys and embers by the vents,
       // crystal clusters in the glowing deep, ice shards where it snows
       const st = look.islandStyle;
       const grassy = st === 'coral' || st === 'rock';
-      if (st === 'vent') for (let i = 0; i < 22 * detail + 6; i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(8, 70), h = r.range(4, 12);
-        const p: V3 = root(Math.cos(a) * d, Math.sin(a) * d);
-        tube(g, [p, add(p, [r.range(-0.3, 0.3), h * 0.4, 0]), add(p, [r.range(-0.5, 0.5), h * 0.75, r.range(-0.3, 0.3)]), add(p, [r.range(-0.4, 0.4), h, r.range(-0.4, 0.4)])], r.range(0.5, 1.1), 0.3, hex('#241a16'), MAT.vent, 8);
-        if (r.next() < 0.5) crystal(g, r, add(p, [r.range(-1.5, 1.5), 0, r.range(-1.5, 1.5)]), r.range(0.4, 0.9), hex('#ff7a3a'));
+      if (st === 'vent') {
+        // Place the main black smokers at staggered depths. The camera can
+        // circle the field and see a different side of the same vents.
+        const vents = [[-12, -19, 17], [12, -26, 13], [3, -50, 22], [-30, -46, 18],
+          [32, -13, 19], [-26, 25, 16], [20, 27, 13], [-5, 20, 9], [8, -83, 23], [55, -71, 29], [-44, -86, 27]];
+        const basalt = hex('#44312b');
+        for (const [x, z, h] of vents) {
+          const p = root(x, z);
+          const radius = Math.min(7.6, h * 0.46);
+          const summit = island(g, p, radius, 'vent', seed + x * 5.1 + z * 2.32)
+            .reduce((highest, spot) => spot.p[1] > highest[1] ? spot.p : highest, p);
+          const foot = add(summit, [0, -2, 0]);
+          const mouth = add(p, [r.range(-0.8, 0.8), h, r.range(-0.9, 0.9)]);
+          const stalk = sub(mouth, foot);
+          const girth = Math.max(1, h * 0.102);
+          tube(g, [foot, add(foot, scale(stalk, 0.38)), add(foot, scale(stalk, 0.78)),
+            add(mouth, [-0.38, -0.95, 0.32]), mouth], girth, girth * 0.48, basalt, MAT.vent, 10);
+          lamps.push({ p: mouth, radius: 18 + h * 0.62, height: 3 + h * 0.1 });
+          for (let i = 0; i < 3; i++) {
+            const a = i * 2.4 + r.next(), d = radius * r.range(0.83, 1.36);
+            const base = root(x + Math.cos(a) * d, z + Math.sin(a) * d);
+            const tip = add(base, [r.range(-1, 1), r.range(3, 9), r.range(-1, 1)]);
+            tube(g, [base, add(base, scale(sub(tip, base), 0.65)), tip], girth * 0.67, girth * 0.27, basalt, MAT.vent, 7);
+          }
+        }
       }
       if (st === 'crystal' || st === 'ice') for (let i = 0; i < 30 * detail + 8; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 70);
@@ -794,11 +875,42 @@ export class Scenery {
         for (let j = 0; j < 3; j++) g.col[3 * i + j] *= shade;
       }
     }
+    // Bake the pools of light once per terrain mesh. No per-pixel light loop.
+    const heat = new Float32Array(g.n);
+    for (const { p, radius } of lamps) {
+      const reach = radius * radius;
+      for (let i = 0; i < g.n; i++) {
+        const k = 3 * i;
+        const dx = p[0] - g.pos[k], dy = p[1] - g.pos[k + 1], dz = p[2] - g.pos[k + 2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= reach) continue;
+        const n = (dx * g.nrm[k] + dy * g.nrm[k + 1] + dz * g.nrm[k + 2]) / Math.sqrt(d2 + 0.01);
+        const energy = (1 - d2 / reach) ** 3 * (0.25 + 0.75 * Math.max(n, 0));
+        heat[i] = Math.min(1.25, heat[i] + energy);
+      }
+    }
+    if (lamps.length) {
+      this.plumeProgram ??= program(this.gl, PLUME_VS, PLUME_FS, 'vent plume');
+      const mouths: number[] = [], uv: number[] = [], sizes: number[] = [], indices: number[] = [];
+      lamps.forEach(({ p, height }, i) => {
+        for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
+          mouths.push(...add(p, [0, 0.12, 0])); uv.push(x, y); sizes.push(height);
+        }
+        const j = 4 * i;
+        indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+      });
+      this.plumes = mesh(this.gl, [
+        { loc: 0, size: 3, data: new Float32Array(mouths) },
+        { loc: 1, size: 2, data: new Float32Array(uv) },
+        { loc: 2, size: 1, data: new Float32Array(sizes) },
+      ], new Uint16Array(indices));
+    }
     this.rocks = mesh(this.gl, [
       { loc: 0, size: 3, data: new Float32Array(g.pos) },
       { loc: 1, size: 3, data: new Float32Array(g.nrm) },
       { loc: 2, size: 3, data: new Float32Array(g.col) },
       { loc: 3, size: 1, data: new Float32Array(g.mat) },
+      { loc: 4, size: 1, data: heat },
     ], new Uint32Array(g.idx));
     this.plantCount = plants[0].length / 4;
     if (this.plantCount) this.plants = this.instanced(plants);
@@ -830,6 +942,7 @@ export class Scenery {
     if (this.rocks) {
       const p = this.stat; p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uGlow, glow);
+      gl.uniform1f(p.u.uAbyss, Number(this.abyss));
       draw(gl, this.rocks, gl.TRIANGLES);
     }
     if (this.plants) {
@@ -843,12 +956,29 @@ export class Scenery {
     }
   }
 
+  renderPlumes(f: Frame): void {
+    if (!this.plumes || !this.plumeProgram) return;
+    const gl = this.gl, p = this.plumeProgram;
+    p.use(); applyCommon(gl, p, f);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.depthMask(false);
+    draw(gl, this.plumes, gl.TRIANGLES);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
   free(): void {
     const gl = this.gl;
     if (this.rocks) freeMesh(gl, this.rocks);
+    if (this.plumes) freeMesh(gl, this.plumes);
     if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
-    this.rocks = null; this.plants = null; this.plantCount = 0;
+    this.rocks = null; this.plumes = null; this.plants = null; this.plantCount = 0;
   }
 
-  destroy(): void { this.free(); freeMesh(this.gl, this.blades); }
+  destroy(): void {
+    this.free();
+    freeMesh(this.gl, this.blades);
+    if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
+  }
 }

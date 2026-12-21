@@ -557,6 +557,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const glow = scene.glow;
     scenery.render(f, glow, current);
     creatures.render(f, glow);
+    scenery.renderPlumes(f);
     fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
       bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 0.38, aberr: 0.18, grain: 0.017, flash: flash * 0.045,

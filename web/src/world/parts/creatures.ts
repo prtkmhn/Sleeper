@@ -684,15 +684,19 @@ void main() {
   float shade = ray ? 0.6 + 0.4 * back : back;
   if (ray) {
     float edge = smoothstep(0.68, 1.0, abs(vLn.x));
-    float spots = smoothstep(0.14, 0.38, albedo.r) * back;
+    float spots = smoothstep(0.1, 0.32, albedo.r) * back;
     float mantle = 1.0 - smoothstep(0.02, 0.46, abs(vLp.z));
     vec3 ink = mix(vec3(0.011, 0.055, 0.12), vec3(0.005, 0.012, 0.035), mantle);
-    col = mix(col, ink, (0.89 + 0.09 * back) * (1.0 - 0.68 * spots));
-    col += pearl * edge * 0.29;
+    col = mix(col, ink, (0.93 + 0.05 * back) * (1.0 - 0.32 * spots));
+    col += pearl * edge * 0.18;
   } else if (uPattern == 20 || uPattern == 22) {
     col *= 1.0 - 0.94 * back;
   }
   float rim = pow(max(0.0, 1.0 - abs(dot(n, v))), 1.7);
+  // When a flat wing banks its whole surface can be grazing. Leave
+  // the broad silhouette dark and put the highlight on its leading edge.
+  if (ray) rim *= 0.23 + 0.77 * smoothstep(0.64, 0.96, abs(vLn.x) + abs(vLn.z));
+  if (uPattern == 20) rim *= 1.0 - 0.55 * back;
   col += uAccent * emit * (0.7 + 0.6 * uBeat) + pearl * (0.19 + 0.52 * uGlow) * rim;
   col += vec3(0.48, 0.78, 1.0) * dark * rim * 0.46;
   if (uPattern == 23) {
