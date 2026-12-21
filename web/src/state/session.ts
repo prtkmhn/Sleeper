@@ -147,6 +147,8 @@ function contextInputs(): ContextInputs {
 }
 
 function recompute(sendMode = false): void {
+  // A paused Journey keeps its place through periodic context updates.
+  if (!state.playing && state.sessionPhase && state.sessionId && sessionById(state.sessionId)?.journey) return;
   const before = soundingModeId();
   const base = computeSoundParams(modeById(before), contextInputs());
   const shaped = shapeParams(base, before);
@@ -285,6 +287,11 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     startedAt: modeId !== state.modeId || !state.playing ? now : state.startedAt,
   });
   armTimer();
+  if (state.sessionId && sessionById(state.sessionId)?.journey && state.sessionPhase) {
+    const duration = state.sessionMinutes * 60000;
+    const start = now - state.sessionProgress * duration;
+    set({ sessionStartedAt: start, timerEndsAt: start + duration });
+  }
   recompute(changed);
   player.play();
   updateMediaSession();
@@ -295,7 +302,10 @@ export function pause(): void {
   window.clearTimeout(fadeTimer);
   finishRun();
   player.pause();
-  set({ playing: false, starting: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: null });
+  const journey = state.sessionId && sessionById(state.sessionId)?.journey;
+  const finished = journey && state.sessionPhase === 'done';
+  if (finished) set({ sessionId: null, timerKind: 'none', label: null });
+  set({ playing: false, starting: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: journey && !finished ? state.sessionPhase : null });
   updateMediaSession();
 }
 
@@ -307,7 +317,7 @@ export function endSession(): void {
 
 export function toggle(): void {
   if (state.playing || state.starting) pause();
-  else void play(state.modeId, state.audioError);
+  else void play(state.modeId, state.audioError || !!(state.sessionPhase && state.sessionId && sessionById(state.sessionId)?.journey));
 }
 
 /** Reconnect a suspended or failed graph without restarting the timer or session. */

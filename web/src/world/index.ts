@@ -239,8 +239,8 @@ vec3 withSky(vec3 c, vec3 d) {
   // a small boat rocking on the surface overhead, dark against the bright window, its wake trailing behind
   vec2 hit = d.xz / max(d.y, 0.05) * uSurf;
   float ba = 0.45 + sin(uTime * 0.21) * 0.05;
-  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(9.0, -7.5) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
-  float hull = length(vec2(q.x / 2.6, q.y / (0.85 - 0.45 * smoothstep(0.9, 2.6, q.x))));
+  vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(0.35, -3.4) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
+  float hull = length(vec2(q.x / 1.16, q.y / (0.38 - 0.22 * smoothstep(0.35, 1.16, q.x))));
   float boat = (1.0 - smoothstep(0.9, 1.0, hull)) * step(0.0, d.y);
   float wake = (1.0 - smoothstep(0.0, 0.5 + 0.12 * max(-q.x - 2.4, 0.0), abs(q.y))) * smoothstep(-2.3, -2.7, q.x) * (1.0 - smoothstep(-2.7, -12.0, q.x));
   outc += vec3(0.6, 0.75, 0.85) * wake * 0.12 * near * uSky * win;
@@ -515,7 +515,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const radius = R * Math.cos(angle);
     const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * 0.06;
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.33 : 0.42);
     const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));

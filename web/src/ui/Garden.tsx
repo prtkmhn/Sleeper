@@ -642,7 +642,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {status.state === 'loading' && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p className="g-toast">{toast}</p>}
       </div>
-      {era && !mapOn && <><ZoneCard {...zone} /><EraTrail at={s.sessionProgress} /></>}
+      {!mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
+      {era && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && peek && (
         <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: modeById(id).name, why: reasonFor(id) }))}
           current={s.modeId} onPick={(id) => pickRealm(peek, id)} onGrow={() => grow(peek)} onDive={() => pickRealm(peek)} onClose={() => peekRealm('')} />
