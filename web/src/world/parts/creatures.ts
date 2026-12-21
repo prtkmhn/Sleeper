@@ -7,6 +7,7 @@ import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '..
 import { type FinSpec, type ShellSpec, type Species, habitatShoals, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
+import type { CastMember } from '../../core/stage';
 import { type Mind, newMind, think } from './mind';
 
 // ---------------------------------------------------------------- geometry
@@ -1238,7 +1239,9 @@ function formation(leader: Swimmer, offset: V3, wave: number): V3 {
 interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
 
 /** One group in the water and the part of the music it plays. */
-export interface Group { id: string; voice: Part; school: boolean; visible: number }
+export interface Group { id: string; voice: Part; school: boolean; visible: number;
+  role?: CastMember['role']; part?: Part; instrument?: CastMember['instrument']; species?: string; label?: string;
+}
 
 function entrySide(index: number): number { return (index * 3 + 4) % 5; }
 
@@ -1280,6 +1283,8 @@ export class Formation {
 
   // Approach from just beyond the frame, in the plane of the swimmer.
   // Keep the rendered position for the touch tests between GL frames.
+  settle():void { this.life.fill(1); this.alpha.fill(1); this.visible=this.capacity; }
+
   place(i: number, p: ArrayLike<number>, offset: number, f: Frame, _direction: V3): V3 {
     const x = p[offset], y = p[offset + 1], z = p[offset + 2];
     const v = f.view, pos = this.positions[i], life = this.life[i];
@@ -1369,8 +1374,67 @@ export class Creatures {
 
   get animals(): string[] { return this.pods.map((p) => p.sp.id); }
 
+  private staged=false;
+
+  populateCast(cast: readonly CastMember[], origin: V3, seed:number, detail:number):void {
+    this.clear();
+    this.staged=true;
+    this.population=undefined;
+    this.rnd=new Rand(seed);
+    this.passing=this.selected=this.hover=-1;
+    const r=this.rnd;
+    // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
+    const players=cast.filter(c=>c.role!=='scenery' && c.count>0)
+      .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
+    let remaining=40;
+    for(const c of players){
+      const id=c.species, school=c.role==='school', hero=c.role==='hero';
+      if(this.cast.length>=4 || !remaining || (school && this.schools.length)) continue;
+      const sp=SPECIES[id]??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
+      if(!sp) continue;
+      const n=Math.min(remaining,c.count,school?24:40);
+      remaining-=n;
+      const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
+      const label=name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
+      this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
+      const form=new Formation(n);
+      form.settle();this.formations.push(form);
+      const y=hero?13:school?4:id==='jelly'?4:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const centre=add(origin,[0,y,7]);
+      const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
+      const length=hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const leader=new Swimmer(centre,[1,0,0],length/sp.length);
+      const mind=newMind(()=>r.next());
+      const mesh=buildCreature(this.gl,sp,school?.22:detail);
+      for(let j=0;j<n;j++) form.positions[j]=[...centre];
+      if(school){
+        const pos=new Float32Array(n*3),vel=pos.slice(),off=pos.slice(),phase=new Float32Array(n);
+        const bufPos=new Float32Array(n*4),bufDir=bufPos.slice(),bufCol=bufPos.slice();
+        for(let j=0;j<n;j++){
+          off.set([(j/n-.5)*12,r.range(-1.45,1.45),r.range(-2,2)],3*j);
+          pos.set(add(centre,[off[j*3],off[j*3+1],off[j*3+2]]),3*j);
+          phase[j]=r.next()*6;
+          bufPos[j*4+3]=leader.size*r.range(.71,1.1);
+          bufCol.set([r.next(),0,r.range(.86,1.14),1],4*j);
+        }
+        const inst=this.instanceMesh(mesh,bufPos,bufDir,bufCol);
+        this.schools.push({sp,mesh,leader,mind,route,n,pos,vel,off,phase,bufPos,bufDir,bufCol,inst});
+      } else {
+        const members:Pod['members']=[];
+        for(let j=1;j<n;j++){
+          const offset:V3=[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
+          members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*r.range(.58,.81)),offset,phase:r.next()*6});
+        }
+        this.pods.push({sp,mesh,leader,mind,route,members,role:roleOf(sp,hero,false)});
+      }
+    }
+    this.controlCount=this.cast.length;
+    this.flash=this.cast.map(()=>0);
+  }
+
   /** Fills the water with today's animals and the realm's school fish. */
   populate(species: string[], schoolKind: string, schoolCount: number, origin: V3, seed: number, detail: number): void {
+    schoolCount=Math.min(24,schoolCount);
     this.population = [species, schoolKind, schoolCount, origin, seed, detail];
     this.clear();
     this.rnd = new Rand(seed);
@@ -1435,13 +1499,14 @@ export class Creatures {
     const controls = Math.max(0,voices.length-animals.length);
     const pool = habitatShoals(schoolKind, controls);
     // Journey eras before fish have no native shoal: keep their own school or none, never borrowed modern fish.
-    const stock = pool.length ? pool : hasSchool && controls > 0 ? [schoolKind] : [];
+    const stock = pool.length ? pool.slice(0,1) : hasSchool && controls > 0 ? [schoolKind] : [];
     for (const [si,id] of stock.entries()) {
       const j = animals.length + si;
       const voice = voices[j] ?? 'sea';
       const main = si === 0 && hasSchool;
       const ssp = SCHOOLS[id];
-      const n = si >= controls ? 24 : main ? Math.ceil(schoolCount * 3.45) : 116;
+      const n = Math.min(main?schoolCount:16,40-this.formations.reduce((a,b)=>a+b.capacity,0));
+      if(n<=0) break;
       const slot = 3 + j - animals.length;
       const route = si >= controls
         ? makeRoute(add(origin, [(si%2 ? -1 : 1)*(7+(si%3)*1.7),[-5,4,13,18,-8,8][si%6],13]), 3.1,2,1,ssp.speed,si%2 ? 1 : -1,si*.89,false)
@@ -1684,6 +1749,20 @@ export class Creatures {
   update(dt: number, f: Frame, disturb: Disturbance[]): void {
     if (this.born < 0) this.born = f.time;
     this.clock = f.time; this.lastCam = f.cam;
+    if(this.staged){
+      this.formations.forEach((form,i)=>{
+        form.time+=dt;
+        this.flash[i]*=Math.exp(-dt*3);
+        const school=this.schools[i-this.pods.length];
+        if(school) this.stepSchool(school,dt,f,disturb,form);
+        else {
+          const pod=this.pods[i];
+          form.positions[0]=pod.leader.pos;
+          pod.members.forEach((m,j)=>form.positions[j+1]=m.sw.pos);
+        }
+      });
+      return;
+    }
     const fade = Math.exp(-dt * 2.6);
     this.nextPass -= dt;
     if (this.nextPass <= 0 && this.selected < 0) this.visit();
@@ -1976,6 +2055,7 @@ export class Creatures {
       gl.deleteVertexArray(s.inst.vao);
       freeMesh(gl, s.mesh);
     }
+    this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }
 }
