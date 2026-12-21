@@ -18,9 +18,12 @@ export class Rotation {
     this.pole=1-Math.exp(-2*Math.PI*(1800+11000*(1-Math.abs(p))**2)/this.sr);
   }
   tick(x:number) {
-    const b=this.ring, p=this.pan+=this.step;
+    const b=this.ring, p=this.pan=Math.min(1,Math.max(-1,this.pan+this.step));
     b[this.index]=x;
-    let pos=this.index-Math.min(1,Math.abs(p))*0.0006*this.sr;
+    // The one-pole contributes (1-a)/a samples of low-frequency delay.
+    // Include it in the 600 microsecond budget.
+    const samples=Math.max(0,0.0006*this.sr-(1-this.pole)/this.pole);
+    let pos=this.index-Math.abs(p)*samples;
     if (pos<0) pos+=b.length;
     const i=pos|0;
     const delayed=b[i]+(pos-i)*(b[i+1===b.length ? 0 : i+1]-b[i]);
