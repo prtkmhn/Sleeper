@@ -1,0 +1,46 @@
+import { expect, it } from 'vitest';
+import { classify, pairGesture } from './gestures';
+
+// Chromium pointer traces at 390 × 844. Single samples are x, y, milliseconds.
+// Pair samples are simultaneous contact positions x1, y1, x2, y2.
+const traces = {
+  flick: [[302,225,19916],[266,225,19918],[231,225,19944],[195,225,19960],[159,225,19974],[123,225,19991],[88,225,20022],[52,225,20037],[52,225,20067]],
+  draw: [[22,216,9850],[52,272,10033],[82,272,10284],[112,215,10518],[142,159,10753],[172,161,10997],[202,218,11245],[232,273,11478],[262,271,11726],[292,213,11971],[307,181,12149]],
+  circle: [[285,422,29063],[266,477,29229],[218,509,29400],[161,505,29570],[117,467,29741],[106,410,29912],[131,358,30068],[183,333,30222],[240,344,30392],[278,387,30595],[285,422,30719]],
+  hold: [[100,265,71904],[100,265,72739]],
+  double: [[22,216,37835],[22,216,37897],[22,216,37958],[22,216,38021]],
+  twist: [[22,216,162,216],[22,216,161,201],[22,216,159,187],[22,216,155,173],[22,216,150,160],[22,216,144,147],[22,216,136,134],[22,216,127,123],[22,216,116,113],[22,216,105,103],[22,216,93,95],[22,216,80,89],[22,216,67,83],[22,216,53,79]],
+  orbit: [[22,216,132,216],[30,216,145,216],[43,216,153,216],[51,216,166,216],[64,216,174,216],[72,216,187,216],[85,216,195,216],[93,216,208,216],[106,216,216,216],[114,216,229,216],[127,216,237,216]],
+};
+const path = (rows: number[][]) => rows.map(([x,y,t]) => ({ x, y, t }));
+
+it('separates a flick from a drawn melody', () => {
+  expect(classify(path(traces.flick),195,422)).toEqual({kind:'swipe',dir:'left'});
+  expect(classify(path(traces.draw),195,422).kind).toBe('draw');
+});
+it('counts loops and recognizes a stationary hold', () => {
+  expect(classify(path(traces.circle),195,422)).toEqual({kind:'circle',loops:1});
+  expect(classify(path(traces.hold),195,422).kind).toBe('hold');
+});
+it('pairs taps only when nearby in space and time', () => {
+  const taps = path(traces.double);
+  expect(classify(taps.slice(0,2),195,422).kind).toBe('tap');
+  expect(classify(taps.slice(2),195,422,taps[1]).kind).toBe('double');
+  expect(classify(taps.slice(2),195,422,{ ...taps[1], t: -500 }).kind).toBe('tap');
+  expect(classify(taps.slice(2),195,422,{ ...taps[1], x: -500 }).kind).toBe('tap');
+});
+function replay(rows: number[][]) {
+  const [a,b,c,d] = rows[0];
+  for (const [x,y,u,v] of rows) {
+    const angle = Math.atan2(v-y,u-x) - Math.atan2(d-b,c-a);
+    const ratio = Math.hypot(v-y,u-x) / Math.hypot(d-b,c-a);
+    const travel = Math.hypot(x+u-a-c,y+v-b-d)/2;
+    const kind = pairGesture(angle,ratio,travel);
+    if (kind) return kind;
+  }
+}
+it('locks two contacts to rotation, zoom or translation', () => {
+  expect(replay(traces.twist)).toBe('twist');
+  expect(replay(traces.orbit)).toBe('orbit');
+  expect(pairGesture(0,.6,25)).toBe('zoom');
+});
