@@ -1,7 +1,4 @@
-import { Close, Pause, Play, Sliders } from './icons';
-import type { LayerName } from '../core/types';
-import { LAYER_LABEL } from './Sheets';
-import { setTrim } from '../state/session';
+import { Pause, Play, Sliders } from './icons';
 
 export function Dock({ playing, starting, onSounds, onToggle, onTools }: {
   playing: boolean; starting: boolean;
@@ -18,32 +15,6 @@ export function Dock({ playing, starting, onSounds, onToggle, onTools }: {
       </button>
       <button onClick={onTools}><Sliders />Tools</button>
     </nav>
-  );
-}
-
-export function PartControl({ layer, name, value, onClose }: {
-  layer: LayerName; name: string; value: number; onClose: () => void;
-}) {
-  const label = LAYER_LABEL[layer].toLowerCase();
-  const amount = Math.round(value * 100);
-  return (
-    <section className="part-control" aria-label={name + ' · ' + label}>
-      <div className="part-title">
-        <div aria-live="polite"><small>{name}</small><p>I am the {label}</p></div>
-        <button aria-label="Close part" onClick={onClose}><Close /></button>
-      </div>
-      <div className="part-level">
-        <button aria-label="Quieter" disabled={amount === 0} onClick={() => setTrim(layer, Math.max(0, amount - 10) / 100)}>−</button>
-        <output>
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="27" className="lv-track" pathLength="200" />
-            <circle cx="32" cy="32" r="27" className="lv-fill" pathLength="200" strokeDasharray={amount + ' 200'} />
-          </svg>
-          <span>{amount ? amount + '%' : 'Off'}</span>
-        </output>
-        <button aria-label="Louder" disabled={amount === 200} onClick={() => setTrim(layer, Math.min(200, amount + 10) / 100)}>+</button>
-      </div>
-    </section>
   );
 }
 

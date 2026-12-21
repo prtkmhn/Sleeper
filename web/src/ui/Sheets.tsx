@@ -155,6 +155,12 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
         </label>
       ))}
+      {(['sea', 'tone'] as const).map(k => (k === 'sea' ? st.ocean > 0 : mode.tone) && (
+        <label className="slider" key={k}>
+          <span>{k === 'sea' ? 'Sea sounds' : 'Steady tones'} · {fishFor(k)}</span>
+          <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
+        </label>
+      ))}
       {parts.length > 0 && (
         <>
           <h3>How each part plays</h3>

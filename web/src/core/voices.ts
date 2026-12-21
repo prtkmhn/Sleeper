@@ -34,6 +34,19 @@ export function voiceIn(role: Voice, layers: Partial<Record<string, number>>): V
   return FALLBACK[role].find((v) => (layers[v] ?? 0) > 0) ?? role;
 }
 
+/** Reserve a part for each specialist before filling gaps with spare animals.
+ * Remaining voices get their own living shoal. */
+export function assignParts(roles: Voice[], active: Part[]): Part[] {
+  const free = new Set(active);
+  const assigned = roles.slice(0, active.length).map((role, i) => {
+    const own = !i ? active[0] : role;
+    return free.delete(own) ? own : null;
+  });
+  const rest = [...free];
+  const cast = assigned.map(role => role ?? rest.shift()!);
+  return [...cast, ...rest];
+}
+
 /** The parts in a fixed order, for counting each part's notes. */
 export const VOICES: Voice[] = ['bells', 'bass', 'pad', 'pulse', 'arp'];
 

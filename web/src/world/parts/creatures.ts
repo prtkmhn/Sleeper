@@ -5,7 +5,8 @@ import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, SCHOOLS, SPECIES } from './species';
-import { type Lives, type Voice, roleOf, voiceIn } from '../../core/voices';
+import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
+import type { Part, LayerTrims } from '../../core/types';
 import { type Mind, newMind, think } from './mind';
 
 // ---------------------------------------------------------------- geometry
@@ -765,6 +766,20 @@ export function groupRoute(origin: V3, slot: number, paired: boolean, speed: num
     paired ? 1.5 : 1.8, clamp(0.32 + speed * 0.17, 0.38, 0.88), slot % 2 ? -1 : 1, phase, eight);
 }
 
+const PLANKTON: Partial<Record<Part, [string, string]>> = {
+  sea: ['pearls', '#84f8ff'], rain: ['droplets', '#669fff'], wind: ['spores', '#baffac'],
+  waves: ['foam', '#a1fff2'], fire: ['embers', '#ff6d27'], vinyl: ['goldDust', '#ffc64d'],
+  birds: ['sunflecks', '#ffeb8c'], stream: ['bubbles', '#56ffdf'], thunder: ['sparks', '#ab83ff'],
+  crickets: ['fireflies', '#daff67'], tone: ['chimes', '#ee8bff'], noise: ['motes', '#eeeaff'],
+};
+
+function swarmRoute(origin: V3, i: number, speed: number): Route {
+  const side = i % 2 ? 1 : -1;
+  const row = Math.floor(i / 2);
+  const p: V3 = [side * (row === 0 ? 10 : 13), [0, -27, 27, -7, 8][row] ?? 0, -1];
+  return makeRoute(add(origin, p), 3.8, 3.4, 1.6, 0.48 + speed * 0.2, side, side * 1.6, true);
+}
+
 function formation(leader: Swimmer, offset: V3, wave: number): V3 {
   const side = norm(cross(leader.dir, [0, 1, 0]));
   return add(leader.pos, add(scale(leader.dir, offset[0]), add([0, offset[1] + wave, 0], scale(side, offset[2]))));
@@ -773,7 +788,7 @@ function formation(leader: Swimmer, offset: V3, wave: number): V3 {
 interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
 
 /** One group in the water and the part of the music it plays. */
-export interface Group { id: string; voice: Voice; school: boolean }
+export interface Group { id: string; voice: Part; school: boolean }
 
 interface School {
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; mind: Mind; route: Route;
@@ -790,8 +805,11 @@ export class Creatures {
   private schools: School[] = [];
   private rnd: Rand;
   /** The soundscape's layer levels and your trims: which part each group plays, and how loud. */
-  private layers: Record<string, number> = {};
-  private trims: Record<string, number> = {};
+  private cast: Group[] = [];
+  private active: Part[] = VOICES;
+  private trims: LayerTrims = {};
+  private shapes: Parts = {};
+  private population?: Parameters<Creatures['populate']>;
   /** The group you're holding, or -1. */
   selected = -1;
   /** The group under the mouse, or -1: it lights up to show it can be led. */
@@ -808,6 +826,7 @@ export class Creatures {
 
   /** Fills the water with today's animals and the realm's school fish. */
   populate(species: string[], schoolKind: string, schoolCount: number, origin: V3, seed: number, detail: number): void {
+    this.population = [species, schoolKind, schoolCount, origin, seed, detail];
     this.clear();
     this.rnd = new Rand(seed);
     const r = this.rnd;
@@ -815,12 +834,16 @@ export class Creatures {
     this.flash = [];
     const ssp = SCHOOLS[schoolKind];
     const hasSchool = !!ssp && schoolCount > 0;
-    species.forEach((id, si) => {
+    const animals = species.filter(id => SPECIES[id]).slice(0, this.active.length);
+    const roles = animals.map((id, i) => roleOf(SPECIES[id], i === 0, false));
+    if (hasSchool) roles.push('arp');
+    const voices = assignParts(roles, this.active);
+    animals.forEach((id, si) => {
       const sp = SPECIES[id];
       if (!sp) return;
       const m = buildCreature(this.gl, sp, detail);
       const slot = si % 3;
-      const route = groupRoute(origin, slot, slot === 0 ? hasSchool : species.length > 2, sp.speed);
+      const route = groupRoute(origin, slot, slot === 0 ? voices.length > 3 : animals.length > 2, sp.speed);
       const start = routeAt(route, 0), dir = norm(sub(routeAt(route, 0.1), start));
       // Keep small animals legible and leave room for a whale to turn inside a phone frame.
       const size = clamp((sp.pattern <= 14 ? 5.3 : 4.1) / sp.length, 1, sp.pattern <= 14 ? 3.7 : sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
@@ -838,12 +861,22 @@ export class Creatures {
         const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.74, 0.91));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
+      this.cast.push({ id, voice: voices[si], school: false });
       this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), route });
     });
-    // A single moving shoal per part, with the same route and group index on every quality tier.
-    if (hasSchool) {
-      const n = schoolCount;
-      const route = groupRoute(origin, 3, species.length > 0, ssp.speed);
+    // Additional beds get their own swarms of bioluminescent plankton.
+    for (let j = animals.length; j < voices.length; j++) {
+      const voice = voices[j];
+      const main = j === animals.length && hasSchool;
+      const colour = PLANKTON[voice];
+      const ssp = main ? SCHOOLS[schoolKind] : colour
+        ? { ...SPECIES.cell, id: colour[0], top: colour[1], accent: colour[1] }
+        : SCHOOLS.lantern;
+      const n = main ? schoolCount : colour ? 24 : 40;
+      const slot = 3 + j - animals.length;
+      const route = slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
+        : swarmRoute(origin, slot - 4, ssp.speed);
+      this.cast.push({ id: ssp.id, voice, school: true });
       const start = routeAt(route, 0), dir = norm(sub(routeAt(route, 0.1), start));
       const leader = new Swimmer(start, dir);
       const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), off = new Float32Array(n * 3), phase = new Float32Array(n);
@@ -851,7 +884,9 @@ export class Creatures {
         // A tapered ribbon. Start in formation, avoiding a burst as the scene opens.
         const x = r.range(-1, 1), a = r.range(0, Math.PI * 2);
         const radius = Math.sqrt(r.next() * (1 - x * x));
-        const offset: V3 = [x * 5.4, radius * Math.sin(a) * 2.05 + 0.6 * Math.sin(x * 3), radius * Math.cos(a) * 2];
+        const offset: V3 = ssp.pattern === 31
+          ? [radius * Math.cos(a) * 2.1, x * 4.1, radius * Math.sin(a) * 2.1]
+          : [x * 5.4, radius * Math.sin(a) * 2.05 + 0.6 * Math.sin(x * 3), radius * Math.cos(a) * 2];
         off.set(offset, i * 3);
         pos.set(formation(leader, offset, 0), i * 3);
         phase[i] = r.range(0, 20);
@@ -860,7 +895,7 @@ export class Creatures {
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 24 ? r.range(1.8, 2.65) : r.range(2.2, 3.3);
+        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.38, 1.12) : ssp.pattern === 24 ? r.range(1.8, 2.65) : r.range(2.2, 3.3);
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -893,14 +928,16 @@ export class Creatures {
   }
 
   /** Every group in the water, pods first, then schools, with the part each one plays now. */
-  get groups(): Group[] {
-    return [
-      ...this.pods.map((p) => ({ id: p.sp.id, voice: voiceIn(p.role, this.layers), school: false })),
-      ...this.schools.map((s) => ({ id: s.sp.id, voice: voiceIn('arp', this.layers), school: true })),
-    ];
-  }
+  get groups(): Group[] { return this.cast; }
 
-  setMix(layers: Record<string, number>, trims: Record<string, number>): void { this.layers = layers; this.trims = trims; }
+  setMix(layers: LayerTrims, trims: LayerTrims, parts: Parts): void {
+    this.trims = trims;
+    this.shapes = parts;
+    const active = PARTS.filter(v => (layers[v] ?? 0) > 0);
+    if (active.join() === this.active.join()) return;
+    this.active = active;
+    if (this.population) this.populate(...this.population);
+  }
 
   private leaderOf(i: number): Swimmer | null {
     return i < this.pods.length ? this.pods[i]?.leader ?? null : this.schools[i - this.pods.length]?.leader ?? null;
@@ -927,11 +964,13 @@ export class Creatures {
     const sum: Partial<Record<Voice, { lift: number; pan: number; n: number }>> = {};
     const all = [...this.pods, ...this.schools];
     this.groups.forEach((g, i) => {
+      const voice = g.voice as Voice;
+      if (!VOICES.includes(voice)) return;
       const s = viewProj ? this.screenOf(viewProj, i) : null;
       const r = all[i].route, p = all[i].leader.pos;
       const dc = len(sub(p, this.lastCam)), dm = len(sub(r.c, this.lastCam));
       const near = clamp((dm - dc) / Math.max(4, r.rx), -1, 1);
-      const a = (sum[g.voice] ??= { lift: 0, pan: 0, n: 0 });
+      const a = (sum[voice] ??= { lift: 0, pan: 0, n: 0 });
       a.lift += 1 + 0.05 * near;
       a.pan += s ? clamp(s.x, -1, 1) * 0.3 : 0;
       a.n++;
@@ -988,7 +1027,7 @@ export class Creatures {
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Voice): void { this.groups.forEach((g, i) => { if (g.voice === voice) this.flash[i] = 1; }); }
+  note(voice: Part): void { this.groups.forEach((g, i) => { if (g.voice === voice) this.flash[i] = 1; }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -1042,11 +1081,12 @@ export class Creatures {
     const big = this.pods.filter((p) => p.sp.length >= 3).map((p) => ({ p: p.leader.pos, R: p.sp.length * p.leader.size * 0.65 + 3 }));
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
+    const spread = 1.45 - 0.45 * (this.shapes[this.cast[this.pods.length + this.schools.indexOf(s)].voice]?.busy ?? 1);
     const speed = s.route.len / s.route.lap;
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-      const tight = 1 - 0.04 * f.beat;
+      const tight = (1 - 0.04 * f.beat) * spread;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       oy += Math.sin(t * 0.7 + s.phase[i]) * 0.25;
@@ -1145,6 +1185,6 @@ export class Creatures {
       gl.deleteVertexArray(s.inst.vao);
       freeMesh(gl, s.mesh);
     }
-    this.pods = []; this.schools = [];
+    this.pods = []; this.schools = []; this.cast = [];
   }
 }

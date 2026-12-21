@@ -7,7 +7,8 @@ import { applyCommon, type Frame, hex } from './frame';
 import { COMMON } from './shaders/common';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
-import type { Voice } from '../core/voices';
+import type { Parts } from '../core/voices';
+import type { Part, LayerTrims } from '../core/types';
 import { WORLDS } from '../core/garden';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
@@ -79,7 +80,7 @@ export interface World {
   /** The group under the mouse lights up; -1 for none. */
   hover(i: number): void;
   /** A note of this part sounded: its animals light up. */
-  note(voice: Voice): void;
+  note(voice: Part): void;
   /** Where group i is on screen (-1..1, y up), or null. */
   groupScreen(i: number): { x: number; y: number; r: number } | null;
   /** How lit group i is from its last note, 0..1. */
@@ -91,7 +92,7 @@ export interface World {
   /** How each part's animals feel and where they swim, for the music. */
   lives(): import('../core/voices').Lives;
   /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
-  setMix(layers: Record<string, number>, trims: Record<string, number>): void;
+  setMix(layers: LayerTrims, trims: LayerTrims, parts?: Parts): void;
   destroy(): void;
 }
 
@@ -673,7 +674,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       });
     },
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
-    setMix(layers, trims) { creatures.setMix(layers, trims); },
+    setMix(layers, trims, parts) { creatures.setMix(layers, trims, parts ?? {}); },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();
