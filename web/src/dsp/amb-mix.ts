@@ -121,6 +121,14 @@ export class AmbienceMix {
       }
       if (slot.gain <= 0) continue;
       const input = slot.source.tick();
+      if (input === 0) {
+        if (slot.fast === 0 && slot.slow === 0 && slot.dc === 0) continue;
+        // Sleep settled filter tails during the long gaps in sparse beds.
+        if (Math.abs(slot.fast) + Math.abs(slot.slow) + Math.abs(slot.dc) < 1e-12) {
+          slot.fast = slot.slow = slot.dc = 0;
+          continue;
+        }
+      }
       slot.fast += (input - slot.fast) * slot.filter;
       slot.slow += (slot.fast - slot.slow) * slot.filter;
       slot.dc += (slot.slow - slot.dc) * this.dcPole;

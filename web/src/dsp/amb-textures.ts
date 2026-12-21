@@ -63,6 +63,7 @@ export class WaterTexture implements BedSource {
   private readonly body: Lowpass;
   private readonly drift: Drift;
   private readonly voices: Impact[];
+  private readonly activeVoices: Impact[] = [];
   private next = 0;
   private voiceIndex = 0;
   private cluster = 0;
@@ -83,33 +84,35 @@ export class WaterTexture implements BedSource {
     const r = this.random;
     // The short round-robin pool covers normal overlaps. Drop arrivals before stealing a tail.
     const voice = this.voices[this.voiceIndex];
+    const available = voice.left === 0;
     this.voiceIndex = (this.voiceIndex + 1) % this.voices.length;
     switch (this.kind) {
       case 'rain': {
         const size = r.next();
-        if (!voice.left) voice.start(3200 - size * 2740, 0.012 + size * 0.040, r.range(0.16, 0.33), 0.14, 0.25);
+        if (available) voice.start(3200 - size * 2740, 0.012 + size * 0.040, r.range(0.16, 0.33), 0.14, 0.25);
         this.next = this.sr * r.range(0.0025, 0.023) / (0.85 + flow * 0.42);
         break;
       }
       case 'stream': {
         const size = r.next();
-        if (!voice.left) voice.start(350 + 1500 * size * size, 0.035 + (1 - size) * 0.17, r.range(0.12, 0.28), 0.42, 0.18);
+        if (available) voice.start(350 + 1500 * size * size, 0.035 + (1 - size) * 0.17, r.range(0.12, 0.28), 0.42, 0.18);
         this.next = this.sr * r.range(0.012, 0.098) / (0.65 + flow * 0.85);
         break;
       }
       case 'reef':
-        if (!voice.left) voice.start(r.range(1650, 3650), r.range(0.005, 0.025), r.range(0.18, 0.46), 0.07, 0.22);
+        if (available) voice.start(r.range(1650, 3650), r.range(0.005, 0.025), r.range(0.18, 0.46), 0.07, 0.22);
         if (this.cluster === 0 && r.chance(0.29)) this.cluster = 2 + r.int(4);
         this.next = this.sr * (this.cluster > 0 ? r.range(0.008, 0.045) : r.range(0.032, 0.32));
         if (this.cluster > 0) this.cluster--;
         break;
       case 'vinyl':
-        if (!voice.left) voice.start(r.range(760, 4500), r.range(0.003, 0.022), r.range(0.042, 0.20), 0, 0.64);
+        if (available) voice.start(r.range(760, 4500), r.range(0.003, 0.022), r.range(0.042, 0.20), 0, 0.64);
         if (this.cluster === 0 && r.chance(0.18)) this.cluster = 2 + r.int(4);
         this.next = this.sr * (this.cluster > 0 ? r.range(0.008, 0.067) : r.range(0.05, 0.48));
         if (this.cluster > 0) this.cluster--;
         break;
     }
+    if (available) this.activeVoices.push(voice);
   }
 
   tick(): number {
@@ -120,7 +123,15 @@ export class WaterTexture implements BedSource {
     const low = this.lower.tick(white);
     const band = this.upper.tick(white) - low;
     let impacts = 0;
-    for (let i = 0; i < this.voices.length; i++) impacts += this.voices[i].tick(band);
+    for (let i = this.activeVoices.length - 1; i >= 0; i--) {
+      const voice = this.activeVoices[i];
+      impacts += voice.tick(band);
+      if (voice.left === 0) {
+        const last = this.activeVoices.length - 1;
+        this.activeVoices[i] = this.activeVoices[last];
+        this.activeVoices.length = last;
+      }
+    }
     switch (this.kind) {
       case 'rain': return band * (0.16 + 0.05 * flow) + this.body.tick(white) * 0.14 + impacts;
       case 'stream': return low * 0.57 + band * 0.19 + impacts;
