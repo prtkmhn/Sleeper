@@ -55,6 +55,7 @@ describe('guided playback', () => {
     session.pause();
     vi.advanceTimersByTime(25_000);
     expect(session.getSession().sessionProgress).toBe(progress);
+    expect(session.soundingModeId()).toBe('recovery');
     await session.play(session.getSession().modeId, true);
     expect(session.soundingModeId()).toBe('recovery');
     expect(session.getSession().sessionProgress).toBeCloseTo(progress, 5);
@@ -69,6 +70,43 @@ describe('guided playback', () => {
     expect(session.getSession()).toMatchObject({ modeId: 'odyssey', sessionMinutes: 10, timerMinutes: 10 });
     expect(session.getSession().timerEndsAt - Date.now()).toBeGreaterThan(599_000);
     expect(session.getSession().timerEndsAt - Date.now()).toBeLessThanOrEqual(600_000);
+  });
+
+  it('starts a guided arc when its audio begins, even after a slow connection', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    browserState();
+    audio.start.mockImplementationOnce(async () => { vi.setSystemTime(Date.now() + 45_000); });
+    const session = await import('../src/state/session');
+    await session.startSession('gamma40', 25);
+    const s = session.getSession();
+    expect(s.sessionStartedAt).toBe(s.startedAt);
+    expect(s.sessionProgress).toBe(0);
+    expect(s.timerEndsAt - s.startedAt).toBe(25 * 60_000);
+  });
+
+  it('records the guided session ID when a different sound takes over', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    browserState();
+    const session = await import('../src/state/session');
+    const { stats } = await import('../src/state/store');
+    await session.startSession('gamma40', 25);
+    vi.advanceTimersByTime(120_000);
+    await session.play('study');
+    expect(stats.get().sessions).toMatchObject([{ mode: 'deeperfocus', session: 'gamma40', minutes: 2 }]);
+  });
+
+  it('applies the sounding stage controls when the Journey enters another era', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    browserState({ trims: { hibernation: { pad: 0.4 }, recovery: { pad: 0.75 } } });
+    const session = await import('../src/state/session');
+    session.boot();
+    await session.startSession('journey', 7);
+    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.4 });
+    vi.advanceTimersByTime(65_000);
+    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.75 });
   });
 
   it('returns to the earlier sound in both live and saved state when the Journey ends', async () => {

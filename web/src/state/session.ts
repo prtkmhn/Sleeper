@@ -123,7 +123,8 @@ export function soundingModeId(): string {
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (sp?.outroMode && (state.sessionPhase === 'outro' || state.sessionPhase === 'done')) return sp.outroMode;
   // the Journey of Life: each era of life has its own music, crossfading as the sea rises through time
-  if (sp?.journey && state.playing && state.sessionPhase) return eraAt(state.sessionProgress).era.mode;
+  // A paused Journey keeps its era, so resuming does not jump back to the starting sound.
+  if (sp?.journey && state.sessionPhase) return eraAt(state.sessionProgress).era.mode;
   return state.modeId;
 }
 
@@ -174,9 +175,10 @@ function recompute(sendMode = false): void {
   if (sendMode || player.modeId !== now) {
     player.setMode(mode, params);
     const st = settings.get();
-    player.setTrims(st.trims[state.modeId] ?? {});
-    player.setParts(st.parts[state.modeId] ?? {});
-    player.setNoiseColor(st.noise[state.modeId] ?? mode.noiseColor);
+    // The sounding stage's own controls: a Journey era or a focus break brings its saved mix.
+    player.setTrims(st.trims[now] ?? {});
+    player.setParts(st.parts[now] ?? {});
+    player.setNoiseColor(st.noise[now] ?? mode.noiseColor);
   } else {
     player.setParams(params);
   }
@@ -239,7 +241,8 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
   const mins = Math.round(Math.max(sp.minMinutes, Math.min(sp.maxMinutes, minutes ?? sp.defaultMinutes)));
   if (state.playing) finishRun();
   set({
-    journeyReturning: false, sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
+    // sessionStartedAt is set once the audio actually starts, so a slow start does not eat the intro.
+    journeyReturning: false, sessionId: id, sessionMinutes: mins, sessionStartedAt: 0, sessionPhase: 'intro', sessionProgress: 0,
     layerAdds: extra?.layers ?? {}, label: extra?.label ?? null, playing: false,
     timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false,
   });
@@ -270,6 +273,8 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   modeId = modeById(replacementModeId(modeId)).id;
   if (state.journeyReturning) settleJourneyReturn();
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
+    // Log the guided run under its session before the session is cleared.
+    if (state.playing && modeId !== state.modeId) { finishRun(); set({ startedAt: 0 }); }
     if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
     set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
   }
@@ -297,6 +302,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     modeId, playing: true, starting: false, onBreak: false,
     startedAt: modeId !== state.modeId || !state.playing ? now : state.startedAt,
   });
+  if (state.sessionId && !state.sessionStartedAt) set({ sessionStartedAt: now });
   // Navigating between sounds must not restart an active sleep countdown.
   if (state.timerKind !== 'fixed' || !state.timerEndsAt) armTimer();
   if (state.sessionId && sessionById(state.sessionId)?.journey && state.sessionPhase) {
