@@ -1,4 +1,4 @@
-﻿import { voiceLead } from './voice-leading';
+import { voiceLead } from './voice-leading';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
 // LullEngine: the generative soundscape synth.
@@ -283,7 +283,7 @@ export class LullEngine {
     this.blendLeft = this.blendFrom ? BLEND_SECONDS : 0;
     const stage = stageFor(mode.id);
     this.outgoing = this.blendFrom && stage ? this.band : undefined;
-    this.band = stage ? new StageBand(stage,this.sr,this.telemetry) : undefined;
+    this.band = stage ? new StageBand(stage, this.sr, this.telemetry) : undefined;
     this.mode = mode;
     this.goal = params;
     if (!this.blendFrom) this.params = params;
@@ -392,7 +392,7 @@ export class LullEngine {
   play(): void {
     if (!this.gateTarget && this.mode) {
       if (this.band) {
-        if (this.band.seats.some(s=>s.joined)) this.band=new StageBand(this.band.stage,this.sr,this.telemetry);
+        if (this.band.seats.some(s => s.joined)) this.band = new StageBand(this.band.stage, this.sr, this.telemetry);
       } else this.beginEntrance();
       this.chordTimer = this.samplesToTick = this.tick = this.subCount = 0;
     }
@@ -411,7 +411,7 @@ export class LullEngine {
   private opened = '';
   private lead?: Part;
   private themeUntil = 0;
-  setWorld(w: WorldMusic | null): void { if (this.mode && stageFor(this.mode.id)) return; this.world = w; this.composer.setWorld(w); }
+  setWorld(w: WorldMusic | null): void { if (this.band) return; this.world = w; this.composer.setWorld(w); }
 
   /** 0 sparse .. 1 full: how much the world's voice plays, from two fingers turning on the water. */
   setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
@@ -431,7 +431,7 @@ export class LullEngine {
   /** Audition on the audio clock. Dragging plays a single articulation at the
    * new trim. A tap briefly brings the part forward, even a muted ghost. */
   phrase(k: Part, tap = true): void {
-    if (this.band) return this.band.conduct({kind:'cue',part:k});
+    if (this.band) return this.band.conduct({ kind: 'cue', part: k });
     if (!this.mode || !this.gateTarget) return;
     this.noteQueue = this.noteQueue.filter(q => q.audition !== k);
     if (!tap) {
@@ -498,7 +498,7 @@ export class LullEngine {
 
   /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
   chime(): void {
-    if (this.band) return this.band.conduct({kind:'cue',part:this.band.score.order[0]});
+    if (this.band) return this.band.conduct({ kind: 'cue', part: this.band.score.order[0] });
     if (!this.mode) return;
     const base = this.mode.rootMidi + this.keyShift + 24;
     [0, 2, 4].forEach((step, i) => {
@@ -517,7 +517,7 @@ export class LullEngine {
 
   /** A note plucked by a finger on the water: x -1..1 is left to right, y -1..1 is low to high. */
   pluck(x: number, y: number): void {
-    if (this.band) return this.band.conduct({kind:'accent',x,y},true);
+    if (this.band) return this.band.conduct({ kind: 'accent', x, y }, true);
     if (!this.mode) return;
     const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
     const midi = this.fitToChord(scaleNote(this.mode.rootMidi + this.keyShift + 12, this.mode.scale, step));
@@ -1082,48 +1082,48 @@ export class LullEngine {
 
   // ---------------------------------------------------------------- audio
 
-  private renderBand(b:StageBand,L:Float32Array,R:Float32Array,n:number) {
-    b.bank=this.bank;
-    b.rates=this.targetRate;
-    b.parts=this.parts;
-    b.lives=this.lives;
-    b.trims=this.trims;
-    b.cadence=this.goal.leading==='steps' ? this.goal.tempo : undefined;
-    const hits=this.ocean.hits;
-    this.ocean.rate=this.targetRate.sea;
-    for(let i=0;i<n;i++) {
-      if (this.sampleClock++%SUB===0) {
-        this.gain=this.smGate.tick(this.gateTarget)*this.smVolume.tick(this.volume);
-        this.seaGain+=((this.trims.sea ?? 1)-this.seaGain)*16*SUB/this.sr;
-        this.telemetry.level=this.smLevel.tick(Math.abs(b.left)+Math.abs(b.right));
+  private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number) {
+    b.bank = this.bank;
+    b.rates = this.targetRate;
+    b.parts = this.parts;
+    b.lives = this.lives;
+    b.trims = this.trims;
+    b.cadence = this.goal.leading === 'steps' ? this.goal.tempo : undefined;
+    const hits = this.ocean.hits;
+    this.ocean.rate = this.targetRate.sea;
+    for (let i = 0; i < n; i++) {
+      if (this.sampleClock++ % SUB === 0) {
+        this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
+        this.seaGain += ((this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
+        this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right));
       }
       b.tickAudio(!!this.gateTarget);
-      let a=b.left,c=b.right;
-      if(this.blendLeft>0) {
-        this.blendLeft=Math.max(0,this.blendLeft-1/this.sr);
-        const old=this.outgoing;
-        if(old) {
+      let a = b.left, c = b.right;
+      if (this.blendLeft > 0) {
+        this.blendLeft = Math.max(0, this.blendLeft - 1 / this.sr);
+        const old = this.outgoing;
+        if (old) {
           old.tickAudio(false);
           // Bring the new attack forward. Let the outgoing notes and
           // room decay over the rest of the existing six-second glide.
-          const tail=this.blendLeft/BLEND_SECONDS;
-          const t=tail*tail*tail*tail;
-          const incoming=Math.sqrt(1-t*t);
-          a=a*incoming+old.left*t;
-          c=c*incoming+old.right*t;
+          const tail = this.blendLeft / BLEND_SECONDS;
+          const t = tail * tail * tail * tail;
+          const incoming = Math.sqrt(1 - t * t);
+          a = a * incoming + old.left * t;
+          c = c * incoming + old.right * t;
         }
-        if(!this.blendLeft) { this.params=this.goal; this.blendFrom=null; this.outgoing=undefined; }
+        if (!this.blendLeft) { this.params = this.goal; this.blendFrom = null; this.outgoing = undefined; }
       }
-      if(this.ocean.active) {
+      if (this.ocean.active) {
         this.ex.fill(0);
         this.ocean.tick(this.ex);
-        a+=this.ex[0]*this.seaGain;
-        c+=this.ex[1]*this.seaGain;
+        a += this.ex[0] * this.seaGain;
+        c += this.ex[1] * this.seaGain;
       }
-      L[i]=0.85*softClip(a*this.gain*1.5);
-      R[i]=0.85*softClip(c*this.gain*1.5);
+      L[i] = 0.85 * softClip(a * this.gain * 1.5);
+      R[i] = 0.85 * softClip(c * this.gain * 1.5);
     }
-    if (hits!==this.ocean.hits) this.hit('sea');
+    if (hits !== this.ocean.hits) this.hit('sea');
   }
 
   process(outL: Float32Array, outR: Float32Array, frames: number): void {
@@ -1132,7 +1132,7 @@ export class LullEngine {
       outR.fill(0, 0, frames);
       return;
     }
-    if(this.band) return this.renderBand(this.band,outL,outR,frames);
+    if (this.band) return this.renderBand(this.band, outL, outR, frames);
     const m = this.mode;
     const sr = this.sr;
     const lv = this.lv;
