@@ -3,7 +3,7 @@
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update } from '../gl';
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
-import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
+import { type V3, Rand, add, fbm3, clamp, cross, dot, len, norm, scale, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, habitatShoals, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
@@ -1390,10 +1390,76 @@ export class Creatures {
   get animals(): string[] { return this.pods.map((p) => p.sp.id); }
 
   private staged=false;
+  private origin:V3=[0,0,0];
+  private castSeed=0;
+  private tempoScale=1;
+  tempo(scale:number):void { this.tempoScale=clamp(scale,.4,2.5); }
+
+  private stageMotion(i:number,form:Formation,_dt:number,_f:Frame):void {
+    const g=this.cast[i],id=g.id,school=this.schools[i-this.pods.length];
+    const pod=this.pods[i], group=pod??school, L=group.leader;
+    const t=form.time,a=form.age, {sin,cos}=Math;
+    const hit=sin(Math.PI*clamp(a/.58)), turn=sin(Math.PI*clamp(a/1.54));
+    const surface=-this.origin[1], wake=id==='turtle' && this.cast.some(c=>c.id==='silverside');
+    const resting=g.role==='garden'||id==='rockfish'||id==='angler';
+    const C=group.route.c;
+    const speed=g.role==='hero'?.26:.43;
+    const base=add(C,[resting?0:4*sin(t*speed),resting?0:.79*sin(t*.52),resting?0:1.4*cos(t*speed)]);
+    if(id==='blueWhale'){base[0]+=7*sin(t*.24);base[2]+=7*cos(t*.24);}
+    if(id==='seaOtter') base[1]=-.55+.21*sin(1.4*t);
+    if(wake) base[1]=-4+3.9*cos(t*.57);
+    if(id==='sailfish'||(school && surface<5)) base[1]=-7+sin(t);
+    if(id==='humpback') base[1]=-8+2*sin(t*.31);
+    if(id==='garibaldi'||id==='wrasse') base[0]+=hit*(id==='wrasse'?1.9:1);
+    if(id==='jelly') base[1]+=1.5*turn;
+    if(g.role==='section'&&!resting) base[1]+=.56*hit;
+    if(id==='parrotfish') base[1]-=hit*1.3;
+    const dir=norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
+    for(let j=0;j<form.capacity;j++){
+      if(school&&j) break;
+      const m=j?pod.members[j-1]:null,sw=m?m.sw:L;
+      const p=m?add(base,m.offset):[...base] as V3;
+      let tilt=0,roll=.13*sin(t+j);
+      if(resting||id==='seaOtter'||id==='jelly'||id==='siphonophore') {dir[0]=1;dir[2]=.23;}
+      if(id==='seal'){roll+=.54*sin(t*.85)+.58*turn;tilt=.22*hit;}
+      if(id==='seaLion') roll+=Math.PI*2*clamp(a/1.55);
+      if(id==='spermWhale') tilt=.82*clamp((a-2)/4);
+      if(id==='siphonophore') tilt=.86;
+      if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.52+.3*turn;
+      if(id==='eagleRay'&&j){p[0]=base[0]-5*dir[0];p[2]=base[2]+(j===1?-5:5);p[1]=base[1]+(j===1?-3:3);}
+      if(id==='dolphin'||id==='flyingFish'){
+        const jump=clamp((a-.09*j)/(id==='dolphin'?1.85:.96));
+        const arc=4*jump*(1-jump);
+        p[1]=-1.45+arc*(id==='dolphin'?6:3.4)+.35*sin(3*t+j);
+        tilt=arc*(1-2*jump)*2;
+        if(id==='dolphin') roll+=jump*Math.PI*2;
+      }
+      if(wake) tilt=.32-.36*sin(t*.57);
+      if(id==='parrotfish') tilt=-.46*hit;
+      if(id==='clownfish'||g.role==='garden'||id==='rockfish'){
+        const rock=id==='rockfish',fish=id==='clownfish';
+        const x=(j%2?1:-1)*Math.ceil(j/2)*(fish?1.55:4.2);
+        const z=7-j;
+        const bed=this.origin[1]-(rock?20:25)+sin(x*.13+sin(z*.08)*2)*.75+
+          (fbm3(x*.038+this.castSeed,0,z*.038,3)-.5)*6;
+        p[0]=x+(fish?2*hit:0);p[1]=bed+(fish?3.8+hit+sin(t+j)*.42:rock?1:.33*sw.size);p[2]=z;
+        if(!fish)roll=0;
+      }
+      sw.dir=norm([dir[0],tilt+dir[1],dir[2]]);
+      sw.roll=roll;
+      sw.pos=p;
+      form.positions[j]=p;
+    }
+    if(school){
+      form.spread=1-.31*hit;
+      school.leader.dir=norm([dir[0],0,dir[2]+.62*hit]);
+    }
+  }
 
   populateCast(cast: readonly CastMember[], origin: V3, seed:number, detail:number):void {
     this.clear();
     this.staged=true;
+    this.origin=[...origin]; this.castSeed=seed;
     this.population=undefined;
     this.rnd=new Rand(seed);
     this.passing=this.selected=this.hover=-1;
@@ -1766,7 +1832,8 @@ export class Creatures {
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
       this.formations.forEach((form,i)=>{
-        form.time+=dt;
+        form.time+=dt*this.tempoScale;
+        this.stageMotion(i,form,dt,f);
         form.age+=dt;
         this.flash[i]*=Math.exp(-dt*3);
         const school=this.schools[i-this.pods.length];
@@ -1954,6 +2021,17 @@ export class Creatures {
       let vz = s.vel[i3 + 2] * damp + (wz - s.pos[i3 + 2]) * k * 3;
       // Fan out around the passing body, opening a channel through the middle.
       vy += (i % 2 ? 1 : -1) * burst * dt * 34;
+      // Neighbour separation and velocity matching around the moving ribbon.
+      if(this.staged) for(let j=0;j<s.n;j++){
+        if(i===j) continue;
+        const k3=3*j,dx=s.pos[i3]-s.pos[k3],dy=s.pos[i3+1]-s.pos[k3+1],dz=s.pos[i3+2]-s.pos[k3+2];
+        const d=Math.hypot(dx,dy,dz);
+        if(d>3)continue;
+        const repulse=Math.max(0,1.55-d)*12*dt/(d+.02);
+        vx+=dx*repulse+(s.vel[k3]-vx)*dt*.24;
+        vy+=dy*repulse+(s.vel[k3+1]-vy)*dt*.24;
+        vz+=dz*repulse+(s.vel[k3+2]-vz)*dt*.24;
+      }
       for (const b of big) {
         const dx = s.pos[i3] - b.p[0], dy = s.pos[i3 + 1] - b.p[1], dz = s.pos[i3 + 2] - b.p[2];
         const dd = Math.hypot(dx, dy, dz);
