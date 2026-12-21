@@ -319,3 +319,25 @@ button:active { opacity: .78; }
 }
 .garden.journey-surface .zone.era { top: 35%; }
 .garden.journey-surface .zone.era blockquote { background: radial-gradient(ellipse, #061a32c9 12%, transparent 75%); }
+
+.journey-closing {
+  position: absolute;
+  z-index: 2;
+  top: 35%;
+  left: 9%;
+  right: 9%;
+  padding: 18px 16px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(90deg, transparent, #061729e8 20%, #061729e8 80%, transparent);
+  text-shadow: 0 1px 5px #041320;
+  pointer-events: none;
+  animation: journey-close-in 2.4s ease-out both;
+}
+.journey-closing p:first-child { margin: 0 0 7px; font-size: 1.1rem; }
+.journey-closing p:last-child { margin: 0; font-size: .9rem; color: #dcecf1; }
+.garden.journey-surface .zone.era blockquote {
+  background: linear-gradient(90deg, transparent, #061a32de 16%, #061a32de 84%, transparent);
+  text-shadow: 0 1px 5px #000;
+}
+@keyframes journey-close-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

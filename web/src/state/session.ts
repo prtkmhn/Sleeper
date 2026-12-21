@@ -62,6 +62,7 @@ export interface SessionState {
   sessionStartedAt: number;
   sessionMinutes: number;
   sessionPhase: SessionPhase | null;
+  journeyReturning: boolean;
   sessionProgress: number;
   /** Words the user typed, shown as the session's name. */
   label: string | null;
@@ -89,6 +90,7 @@ let state: SessionState = {
   sessionStartedAt: 0,
   sessionMinutes: 0,
   sessionPhase: null,
+  journeyReturning: false,
   sessionProgress: 0,
   label: null,
   layerAdds: {},
@@ -224,13 +226,16 @@ function finishRun(): void {
 }
 
 /** Starts a timed session: its mode, its length and its arc. */
+let journeyReturnMode = '';
+
 export async function startSession(id: string, minutes?: number, extra?: { layers?: Partial<Record<LayerName, number>>; label?: string }): Promise<void> {
   const sp = sessionById(id);
   if (!sp) return;
+  if (sp.journey && !sessionById(state.sessionId ?? '')?.journey) journeyReturnMode = state.modeId;
   const mins = Math.round(Math.max(sp.minMinutes, Math.min(sp.maxMinutes, minutes ?? sp.defaultMinutes)));
   if (state.playing) finishRun();
   set({
-    sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
+    journeyReturning: false, sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
     layerAdds: extra?.layers ?? {}, label: extra?.label ?? null, playing: false,
     timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins,
   });
@@ -258,6 +263,7 @@ export async function startPrompt(text: string): Promise<void> {
 let playRequest = 0;
 
 export async function play(modeId = state.modeId, keepSession = false): Promise<void> {
+  if (state.journeyReturning) settleJourneyReturn();
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
     if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
     set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
@@ -351,16 +357,31 @@ function armTimer(): void {
 }
 
 /** Gentle stop: 30 s fade, then pause. */
+export function settleJourneyReturn(): void {
+  if (state.journeyReturning) set({ journeyReturning: false });
+}
+
 function fadeOutAndStop(): void {
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || sp.endChime) player.chime();
+  const journey = !!sp?.journey;
   const v0 = settings.get().volume;
   const t0 = Date.now();
   const step = () => {
     const k = Math.min(1, (Date.now() - t0) / 30000);
-    player.setVolume(v0 * (1 - k));
+    player.setVolume(v0 * (journey ? (1 - k) ** 2 : 1 - k));
     if (k < 1 && state.playing) fadeTimer = window.setTimeout(step, 250);
-    else if (state.playing) pause();
+    else if (state.playing) {
+      if (journey) {
+        // Hold the closing copy until the visual handoff. Clearing the session
+        // starts the dive back to the soundscape that preceded the Journey.
+        set({ journeyReturning: true, sessionPhase: 'done' });
+        pause();
+        if (journeyReturnMode) set({ modeId: journeyReturnMode });
+        recompute(true);
+        window.setTimeout(settleJourneyReturn, 5000);
+      } else pause();
+    }
   };
   set({ timerEndsAt: 0 });
   step();

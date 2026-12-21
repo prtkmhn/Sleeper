@@ -9,7 +9,7 @@ import { smartPick } from '../core/smartpick';
 import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -106,6 +106,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
     const ss = sRef.current;
+    if (ss.journeyReturning && realm === realmOf(ss.modeId)) settleJourneyReturn();
     const era = journeyEra(ss);
     if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
     setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
@@ -141,6 +142,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const hoverI = useRef(-1);
 
   const era = journeyEra(s);
+  const closingJourney = s.journeyReturning || (era != null && s.sessionPhase === 'done');
   const eraIdx = era ? JOURNEY.indexOf(era) : -1;
   const mode = modeById(soundingModeId());
   const base = modeById(s.modeId);
@@ -633,17 +635,23 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onContextMenu={(e) => e.preventDefault()} />
 
       <header className="g-head">
-        <p className="g-eyebrow">{mapOn ? 'Explore' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
-        <h1 className="g-title">{mapOn ? 'Ocean map' : era ? REALM_NAMES[realm] : title}</h1>
-        {!mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : era ? title : reasonFor(mode.id)}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
+        <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
+        <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
+        {!mapOn && !closingJourney && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : era ? title : reasonFor(mode.id)}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
       <div className="g-centre" aria-live="polite">
         {status.state === 'loading' && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p className="g-toast">{toast}</p>}
       </div>
-      {!mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
-      {era && !mapOn && <EraTrail at={s.sessionProgress} />}
+      {closingJourney && !mapOn && (
+        <section className="journey-closing" aria-live="polite">
+          <p>From the first cells to this breath.</p>
+          <p>The Journey is complete. Stay with the water a little longer.</p>
+        </section>
+      )}
+      {!closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
+      {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && peek && (
         <WorldCard name={REALM_NAMES[peek as keyof typeof REALM_NAMES] ?? peek} songs={songsInRealm(peek).map((id) => ({ id, name: modeById(id).name, why: reasonFor(id) }))}
           current={s.modeId} onPick={(id) => pickRealm(peek, id)} onGrow={() => grow(peek)} onDive={() => pickRealm(peek)} onClose={() => peekRealm('')} />
@@ -652,7 +660,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <footer className="g-foot">
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
-          : !peek && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
+          : !peek && !closingJourney && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           {mapOn ? 'Dive back' : 'Finish drawing'}
         </button>}
