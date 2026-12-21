@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, STAGE_WORLDS, stagesIn } from '../src/core/stage';
 import { JOURNEY } from '../src/core/garden';
-import { resolveStage, players } from '../src/world/stage/cast';
+import { resolveStage, players, stock, type Ensemble } from '../src/world/stage/cast';
 import { lighting, particles } from '../src/world/stage/look';
 import { Spring, Dolly } from '../src/world/stage/camera';
 import { MAP_LAYOUT } from '../src/world/map';
@@ -21,6 +21,22 @@ describe('stage directions', () => {
     const result = players([many,many,other,other,other,other]);
     expect(result.map(a=>a.count)).toEqual([24,6,6,4]);
     expect(many.count).toBe(100);
+  });
+  it('hands off the cast once and forwards subsequent mix changes', () => {
+    for (const stage of Object.values(STAGES)) {
+      const calls: unknown[][] = [];
+      const ensemble = {
+        populateCast(...args: unknown[]) { calls.push(args); },
+        setMix(...args: unknown[]) { calls.push(args); },
+      } as unknown as Ensemble;
+      const mix = { layers:{ bells:1 }, trims:{ bells:.7 }, parts:{} };
+      const sync = stock(ensemble,stage,[0,-8,0],25,.75,mix);
+      sync(mix);
+      expect(calls).toEqual([
+        [stage.cast.filter(a=>a.role !== 'scenery'),[0,-8,0],25,.75],
+        [mix.layers,mix.trims,mix.parts],
+      ]);
+    }
   });
   it('resolves all directions to distinct compositions', () => {
     const shots = new Set<string>();
