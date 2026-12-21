@@ -1187,6 +1187,7 @@ void main() {
   // Alternate the players. The light travels down the flanks as it decays.
   float played = uAction.z<.5?1.:1.-step(.5,abs(floor(vMember.y/uAction.z)-uMusic.z));
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
+  if (uEngine>.5) col = albedo * underwaterLight(vWp,n,.93);
   vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
   lit += pearl * uMusic.y * finGlow * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
   // Finish the pupil and catchlight after the fog and note highlights.
@@ -1273,7 +1274,7 @@ void main() {
   if(material==28.) lit=vec3(.39,.24,.12)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
-  outColor = vec4(lit*uBrightness, vMember.x * edgeAlpha);
+  outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : lit*uBrightness, vMember.x * edgeAlpha);
 }`;
 
 // ---------------------------------------------------------------- swimmers
@@ -1511,6 +1512,12 @@ export function separateAnimals(spheres: CollisionSphere[], right: V3, up: V3, f
 }
 
 export class Creatures {
+  private depthHero: Program;
+  private depthFish: Program;
+  freeDepth() {
+    this.gl.deleteProgram(this.depthHero.prog);
+    this.gl.deleteProgram(this.depthFish.prog);
+  }
   private hero: Program;
   private fish: Program;
   private pods: Pod[] = [];
@@ -1538,6 +1545,9 @@ export class Creatures {
   /** Each group's light from its last note, 1 on the note and fading. */
   private flash: number[] = [];
   constructor(private gl: GL) {
+    const depth = '#version 300 es\nprecision highp float; void main() {}';
+    this.depthHero = program(gl, VS(false), depth, 'swimmer shadow');
+    this.depthFish = program(gl, VS(true), depth, 'school shadow');
     this.hero = program(gl, VS(false), FS, 'creature');
     this.fish = program(gl, VS(true), FS, 'school');
     this.rnd = new Rand(7);
@@ -2425,12 +2435,12 @@ export class Creatures {
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
 
-  render(f: Frame, glow: number): void {
+  render(f: Frame, glow: number, shadow = false): void {
     const gl = this.gl;
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    let p = this.hero;
+    let p = shadow ? this.depthHero : this.hero;
     const music = (i: number) => {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
@@ -2474,7 +2484,7 @@ export class Creatures {
       }
       if(glass){gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
     }
-    p = this.fish;
+    p = shadow ? this.depthFish : this.fish;
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
       if(s.hidden)continue;

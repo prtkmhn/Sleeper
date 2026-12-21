@@ -3,6 +3,8 @@ import type { GL, Program } from './gl';
 import type { M4, V3 } from './math';
 
 export interface Frame {
+  staticVP?: M4;
+  movingVP?: M4;
   engine: number;
   level: number;
   debug: number;
@@ -26,6 +28,8 @@ export interface Frame {
 
 export function applyCommon(gl: GL, p: Program, f: Frame): void {
   const u = p.u;
+  if (u.uStaticVP && f.staticVP) gl.uniformMatrix4fv(u.uStaticVP,false,f.staticVP);
+  if (u.uMovingVP && f.movingVP) gl.uniformMatrix4fv(u.uMovingVP,false,f.movingVP);
   if (u.uEngine) gl.uniform1f(u.uEngine, f.engine);
   if (u.uQuality) gl.uniform1f(u.uQuality, f.level);
   if (import.meta.env.DEV && u.uDebug) gl.uniform1f(u.uDebug, f.debug);

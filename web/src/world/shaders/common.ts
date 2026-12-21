@@ -118,9 +118,44 @@ vec3 fogged(vec3 col, vec3 wp) {
   return mix(water(v / max(dist, 1e-4)), col, k);
 }
 
+precision highp sampler2DShadow;
+uniform sampler2DShadow uStaticDepth, uMovingDepth;
+uniform mat4 uStaticVP, uMovingVP;
+
+float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float radius) {
+  float pixel = 1./float(textureSize(tex,0).x);
+  vec3 bias = n*span*pixel*(1.6-abs(dot(n,uSunDir)));
+  vec3 p = (vp*vec4(wp+bias,1.)).xyz*.5+.5;
+  float edge = max(abs(p.x-.5),abs(p.y-.5));
+  if(edge>=.5) return 1.;
+  int taps = uQuality<.5 ? 9 : uQuality<1.5 ? 4 : 1;
+  float sum = 0.;
+  float angle = fract(dot(floor(wp.xz*50.),vec2(.75488,.56984)))*6.283;
+  vec2 dir = vec2(cos(angle),sin(angle));
+  for(int i=0;i<9;i++){
+    if(i>=taps) break;
+    vec2 offset = dir*pixel*radius*sqrt(float(i)/float(taps));
+    sum += textureLod(tex,p+vec3(offset,0.),0.);
+    dir = mat2(-.737,.676,-.676,-.737)*dir;
+  }
+  return mix(sum/float(taps),1.,smoothstep(.43,.5,edge));
+}
+float visibility(vec3 wp, vec3 n) {
+  float s = mapLight(uStaticDepth,uStaticVP,wp,n,136.,1.35)
+          * mapLight(uMovingDepth,uMovingVP,wp,n,54.,3.6);
+  return mix(s,1.,smoothstep(50.,95.,distance(wp,uCam)));
+}
+
 // Light that reaches a surface: sun and caustics from above, the water's glow around it.
 vec3 underwaterLight(vec3 wp, vec3 n, float ao) {
   float sun = max(dot(n, uSunDir), 0.0);
+  if(uEngine>.5) {
+    vec3 sky = vec3(.28,.46,.53)*(.52+.48*n.y);
+    vec3 side = vec3(.045,.14,.16)*(1.-abs(n.y));
+    vec3 bounce = vec3(.27,.23,.17)*max(0.,-n.y);
+    return vec3(.018)+(sky+side+bounce)*ao
+      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*(.83+.65*caustics(wp,uTime));
+  }
   float c = caustics(wp, uTime) * smoothstep(-0.2, 0.7, n.y);
   vec3 hemi = mix(uDeep * 1.6, uTop * 0.9, n.y * 0.5 + 0.5);
   vec3 l = hemi * (0.55 + 0.45 * ao) + uTop * (sun * 0.65 + c * 0.48) * uLight * ao;

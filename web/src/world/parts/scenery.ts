@@ -366,8 +366,29 @@ void main() {
   gl_Position = uViewProj * vec4(aPos, 1.0);
 }`;
 
+const FAN_MASK = `
+float fanMask(vec3 vWp,vec3 vN,float detail) {
+    // Project onto the fan's own tangent instead of a fixed diagonal.
+    vec2 q = vec2(dot(vWp.xz, vec2(vN.z,-vN.x)), vWp.y)*8.;
+    q += vec2(.65*sin(q.y*.73),.48*cos(q.x*.59)) + 1.8*detail;
+    float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
+    if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
+    return lattice;
+}`;
+
+const DEPTH_FS = `#version 300 es
+${COMMON}
+${FAN_MASK}
+flat in int vMat;
+in vec3 vWp;
+in vec3 vN;
+void main() {
+  if (vMat == 5) fanMask(vWp,vN,vnoise(vWp*1.7));
+}`;
+
 const STATIC_FS = `#version 300 es
 ${COMMON}
+${FAN_MASK}
 uniform float uGlow;
 uniform float uAbyss;
 uniform float uShelfLight;
@@ -496,11 +517,7 @@ void main() {
     emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
     emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
-    // Project onto the fan's own tangent instead of a fixed diagonal.
-    vec2 q = vec2(dot(vWp.xz, vec2(vN.z,-vN.x)), vWp.y)*8.;
-    q += vec2(.65*sin(q.y*.73),.48*cos(q.x*.59)) + 1.8*detail;
-    float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
-    if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
+    float lattice = fanMask(vWp,vN,detail);
     alb *= .51+.34*detail+.32*lattice;
     emit = alb * (uAccent * uGlow * 0.4 * (1.0 - uLight) + vec3(0.46, 0.16, 0.24) * uLight);
   } else if (vMat == 6) {
@@ -533,6 +550,12 @@ void main() {
   }
   float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.8, n.y);
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
+  if (uEngine > .5) {
+    float press = exp(-.22*dot(vWp-uContact.xyz,vWp-uContact.xyz))*uContact.w;
+    col = alb*underwaterLight(vWp,n,ao) + (vec3(.65,.34,.14)+uAccent)*press;
+    outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),1.);
+    return;
+  }
   // a soft light from your side and a rim of water light, so dark rock keeps its shape instead of going flat
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
@@ -826,6 +849,7 @@ export class Scenery {
   private stageEnteredAt = 0;
   private timing?: SceneryTiming;
   private previewNotes = 0;
+  private depth: Program;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
@@ -842,6 +866,7 @@ export class Scenery {
   touch: [number, number, number, number] = [0, -999, 0, 0];
 
   constructor(private gl: GL) {
+    this.depth = program(gl, STATIC_VS, DEPTH_FS, 'terrain shadow');
     this.stat = program(gl, STATIC_VS, STATIC_FS, 'scenery');
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
     this.blades = strip(gl, 18);
@@ -1508,6 +1533,13 @@ export class Scenery {
     return { vao, count: blades.count, index: blades.index, indexType: blades.indexType, buffers };
   }
 
+  cast(f: Frame) {
+    if (!this.rocks) return;
+    this.depth.use();
+    applyCommon(this.gl,this.depth,f);
+    draw(this.gl,this.rocks,this.gl.TRIANGLES);
+  }
+
   render(f: Frame, glow: number, current: V3): void {
     const gl = this.gl;
     const timing = this.timing?.begin() ?? false;
@@ -1588,6 +1620,7 @@ export class Scenery {
     freeMesh(this.gl, this.blades);
     if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
+    this.gl.deleteProgram(this.depth.prog);
     this.gl.deleteProgram(this.stat.prog);
     this.gl.deleteProgram(this.flora.prog);
   }
