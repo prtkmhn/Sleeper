@@ -242,10 +242,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       shown.key = keyOf();
       return;
     }
-    const hasJelly = scene.species.includes('jelly');
-    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
-    const acc = hex(R.accent);
-    fx.build(fxLook, mix3(acc, [0.7, 0.85, 1], 0.5), mix3(acc, [1, 0.55, 0.85], 0.5), seed, q.detail);
+    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks };
+    fx.build(fxLook);
     creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);
     shown.key = keyOf();
   }
@@ -411,7 +409,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     scenery.render(f, glow, current);
     if (!reefOnly) creatures.render(f, glow);
     scenery.renderPlumes(f);
-    if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    if (!reefOnly) fx.render(f, current, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
       bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
@@ -464,7 +462,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const p = pointAt(nx, ny, stageDist * (phase === 'hold' ? 0.7 : 0.8));
       if (phase === 'tap') {
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
-        fx.touch = { p, t: time };
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
       } else if (phase === 'move') {
