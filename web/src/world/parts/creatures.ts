@@ -80,13 +80,16 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
   }
 }
 
-/** Skins that draw their own eyes. Rays get none: on a flat wing it would sit at the tip. */
+/** Skins that draw their own eyes. */
 const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
 /** Bony fish: scales, rayed fins, a rainbow sheen. */
 const SCALED = new Set([10, 11, 20, 21, 22, 23]);
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
 function eyeOf(sp: Species): [number, number, number, number] {
-  if (OWN_EYES.has(sp.pattern) || sp.swim === 'wing') return [0, 0, 0, 0];
+  if (OWN_EYES.has(sp.pattern)) return [0, 0, 0, 0];
+  if (sp.pattern === 7 || sp.pattern === 14) {
+    return sp.pattern === 7 ? [0.056, 0.22, 0.031, 0] : [0.05, 0.091, 0.028, 0];
+  }
   const maxH = Math.max(...sp.body.map((b) => b[2]));
   const reach = sp.body.find((b) => b[2] >= 0.6 * maxH)?.[0] ?? 0.1;
   const u = sp.pattern >= 20 ? 0.145 : sp.pattern === 8 ? 0.068
@@ -630,14 +633,18 @@ void main() {
       albedo = mix(albedo, albedo * 0.7, ray * 0.6) * (1.0 + 0.35 * finFar);
     }
   }
+  bool ray = uPattern == 7 || uPattern == 14;
   float eyeMask = 0.0; vec2 eyeP = vec2(9.0);
   bool foil = uPattern == 9 && vUv.y == 5.0;
   if ((uEye.z > 0.0 && !finPart) || foil) {
     // an eye: a dark pupil in a gold or silver iris with a dark rim, set into the side of the head
     eyeP = foil ? vec2(vLp.x - 0.46, abs(vLp.z) - 0.114) / 0.025
                 : vec2(vUv.x - uEye.x, vLp.y - uEye.y) / uEye.z;
+    if (ray) eyeP.y = (abs(vLp.z) - uEye.y) / uEye.z;
     float r = length(eyeP);
-    eyeMask = (1.0 - smoothstep(0.87, 1.08, r)) * (foil ? 1.0 : smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z)));
+    float onHead = ray ? smoothstep(-0.24, 0.16, vLn.y) * (1.0 - step(0.5, vUv.y))
+                 : foil ? 1.0 : smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z));
+    eyeMask = (1.0 - smoothstep(0.87, 1.08, r)) * onHead;
     vec3 iris = mix(vec3(0.78, 0.6, 0.22), vec3(0.82, 0.86, 0.9), step(0.5, uFish)) * (0.75 + 0.25 * sin(atan(eyeP.y, eyeP.x) * 14.0));
     vec3 ec = mix(vec3(0.003, 0.007, 0.016), iris, smoothstep(0.52, 0.63, r));
     ec = mix(ec, vec3(0.01), smoothstep(0.79, 0.91, r));
@@ -673,7 +680,6 @@ void main() {
   col += albedo * vec3(0.12, 0.16, 0.19) * (0.35 + dark);
   // Keep a dark dorsal silhouette against the bright surface, even during
   // a note. A narrow band picks up the sky along the leading edge of a ray.
-  bool ray = uPattern == 7 || uPattern == 14;
   float back = smoothstep(-0.38, 0.16, vLn.y + vLp.y * 3.0);
   float shade = ray ? 0.6 + 0.4 * back : back;
   if (ray) {
@@ -712,7 +718,7 @@ void main() {
   // Finish the pupil and catchlight after the fog and note highlights.
   float glint = 1.0 - smoothstep(0.1, 0.29, length(eyeP - vec2(-0.24, 0.24)));
   lit = mix(lit, albedo * 0.79 + vec3(1.15) * glint, eyeMask);
-  lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.45 + rim);
+  lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
   outColor = vec4(lit, vMember.x);
 }`;
 
@@ -769,21 +775,25 @@ class Swimmer {
  * A group's route: a loop round the middle of the stage that it swims again and again.
  * Each lap takes a whole number of 4 second bars, so the sea repeats like a song does.
  */
-export interface Route { c: V3; rx: number; rz: number; bob: number; lap: number; dir: number; phase: number; eight: boolean; len: number }
+export interface Route {
+  c: V3; rx: number; rz: number; bob: number; lap: number; dir: number;
+  phase: number; eight: boolean; len: number; near?: number;
+}
 
 /** Where on its route a group should be at time t. */
 export function routeAt(r: Route, t: number): V3 {
   const a = r.phase + r.dir * (Math.PI * 2 * t) / r.lap;
   const y = r.c[1] + Math.sin(a + 0.48) * r.bob;
+  const approach = (r.near ?? 0) * Math.max(0, Math.sin(a)) ** 4;
   return r.eight
-    ? [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * Math.cos(a) * r.rz * 2]
-    : [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * r.rz];
+    ? [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * Math.cos(a) * r.rz * 2 + approach]
+    : [r.c[0] + Math.cos(a) * r.rx, y, r.c[2] + Math.sin(a) * r.rz + approach];
 }
 
 const BAR = 4;
 /** Makes a route and times its lap to the animal's own cruising speed, rounded to whole bars. */
-export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: number, dir: number, phase: number, eight: boolean): Route {
-  const r: Route = { c, rx, rz, bob, lap: 1, dir, phase, eight, len: 0 };
+export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: number, dir: number, phase: number, eight: boolean, near?: number): Route {
+  const r: Route = { c, rx, rz, bob, lap: 1, dir, phase, eight, len: 0, near };
   let len = 0, prev = routeAt(r, 0);
   for (let k = 1; k <= 96; k++) { const p = routeAt(r, k / 96); len += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]); prev = p; }
   r.len = len;
@@ -794,15 +804,18 @@ export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: num
 /** Stagger the upper and lower currents, leaving the centre free for the play control.
  * Two neighbours start broadside at different depths. A solitary pod has room for a long pass. */
 export function groupRoute(origin: V3, slot: number, paired: boolean, speed: number): Route {
+  // One school passes up the channel and back into the reef. It stays on
+  // a world-space route while the camera moves independently around it.
+  if (slot === 3) return makeRoute(add(origin, [7, 12.4, 5]), 6.6, 3.2, 1.3, 1.55 + 0.25 * speed, 1, 0.18, false, 22);
   const left = slot === 0 || slot === 2;
-  const height = paired ? [13.6, -10, -14.2, 15.1][slot] : slot === 1 ? -11.5 : 14;
+  const height = paired ? [13.6, -10, -14.2][slot] : slot === 1 ? -11.5 : 14;
   const x = paired ? (left ? -7.2 : 7.8) : 0;
   // Swim into the channel broadside, then bank away. Depth and timing
   // differ between rows so the whole cast never turns in unison.
-  const phase = [0.69, 0.42, 0.52, 0.34][slot] * Math.PI;
-  const depth = [9, 6, 10, 7][slot];
-  return makeRoute(add(origin, [x, height, depth]), paired ? 4.1 : 10, slot === 3 ? 1.8 : 2.8,
-    1.4, clamp(0.26 + speed * 0.11, 0.35, 0.66), left ? -1 : 1, phase, slot === 3);
+  const phase = [0.69, 0.42, 0.52][slot] * Math.PI;
+  const depth = [9, 6, 10][slot];
+  return makeRoute(add(origin, [x, height, depth]), paired ? 4.1 : 10, 2.8,
+    1.4, clamp(0.26 + speed * 0.11, 0.35, 0.66), left ? -1 : 1, phase, false);
 }
 
 const PLANKTON: Partial<Record<Part, [string, string]>> = {
@@ -1219,7 +1232,7 @@ export class Creatures {
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-      const tight = (1 - 0.04 * f.beat) * spread * width;
+    const tight = (1 - 0.04 * f.beat) * spread * width;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
