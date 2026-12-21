@@ -1,5 +1,6 @@
 // Tiny persisted store (localStorage) with a React hook.
 import { useSyncExternalStore } from 'react';
+import { replacementModeId } from '../core/modes';
 import type { Taste } from '../core/taste';
 import type { LayerTrims, NoiseColor } from '../core/types';
 
@@ -60,7 +61,7 @@ const DEFAULTS: Settings = {
   focusBreak: 5,
   breathGuide: true,
   restingHeartRate: 62,
-  lastMode: 'focus',
+  lastMode: '',
   tune: {},
   nature: {},
   alarm: { on: false, hour: 7, minute: 0 },
@@ -82,8 +83,9 @@ function load<T>(key: string, def: T): T {
   } catch { return def; }
 }
 
-export function createStore<T extends object>(key: string, def: T) {
-  let state = load(key, def);
+export function createStore<T extends object>(key: string, def: T, migrate?: (s: T) => T) {
+  const saved = load(key, def);
+  let state = migrate ? migrate(saved) : saved;
   const subs = new Set<() => void>();
   return {
     get: () => state,
@@ -97,7 +99,18 @@ export function createStore<T extends object>(key: string, def: T) {
   };
 }
 
-export const settings = createStore<Settings>('lull.settings', DEFAULTS);
+function migratedEntries(saved: unknown): string[] {
+  if (!Array.isArray(saved)) return [];
+  const entries = saved.filter((key): key is string => typeof key === 'string');
+  return [...new Set(entries.map((key) => key.startsWith('m:') ? `m:${replacementModeId(key.slice(2))}` : key))];
+}
+
+export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved) => ({
+  ...saved,
+  lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',
+  favorites: migratedEntries(saved.favorites),
+  recents: migratedEntries(saved.recents),
+}));
 if (settings.get().tiltV !== 4) settings.set({ tilt: true, tiltV: 4 });
 export const stats = createStore<Stats>('lull.stats', { sessions: [] });
 
@@ -155,7 +168,8 @@ export function weekInsights(sessions: Session[], now = Date.now()): WeekInsight
       minutes += s.minutes;
       count++;
       longest = Math.max(longest, s.minutes);
-      byMode[s.mode] = (byMode[s.mode] ?? 0) + s.minutes;
+      const mode = replacementModeId(s.mode);
+      byMode[mode] = (byMode[mode] ?? 0) + s.minutes;
       if (s.session) bySession[s.session] = (bySession[s.session] ?? 0) + s.minutes;
       hours[new Date(s.start).getHours()]++;
     } else if (s.start >= prevStart) last += s.minutes;
@@ -182,6 +196,10 @@ export function streak(sessions: Session[], now = Date.now()): number {
 
 export function minutesByMode(sessions: Session[], sinceMs: number): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const s of sessions) if (s.start >= sinceMs) out[s.mode] = (out[s.mode] ?? 0) + s.minutes;
+  for (const s of sessions) {
+    if (s.start < sinceMs) continue;
+    const mode = replacementModeId(s.mode);
+    out[mode] = (out[mode] ?? 0) + s.minutes;
+  }
   return out;
 }

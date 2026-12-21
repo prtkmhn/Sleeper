@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { composeFromWords } from './compose';
 import { smartPick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
-import { eraAt, realmOf, worldMusicFor } from '../core/garden';
-import { modeById } from '../core/modes';
+import { eraAt } from '../core/garden';
+import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
 import { NATURE_LAYERS } from '../core/types';
@@ -20,7 +20,7 @@ import { addRecent, logSession, settings } from './store';
 import { applyTaste, learn, newTaste, nightReward, nightSeed, planNight, type Taste } from '../core/taste';
 
 /** Soundscapes for falling asleep: these learn your taste. */
-export const SLEEPY = new Set(['sleep', 'hibernation', 'lullaby', 'winddown']);
+export const SLEEPY = new Set(['sleep', 'hibernation', 'lullaby']);
 
 function myTaste(): Taste {
   let t = settings.get().taste;
@@ -79,7 +79,7 @@ function initialPick() {
   return smartPick({ hour, daylight: daylightAt(hour, sun?.sunrise, sun?.sunset) });
 }
 
-const initialMode = initialPick().mode;
+const initialMode = modeById(settings.get().lastMode || replacementModeId(initialPick().mode)).id;
 let state: SessionState = {
   modeId: initialMode,
   playing: false, starting: false, audioError: false,
@@ -172,11 +172,6 @@ function recompute(sendMode = false): void {
   if (!player.ready) return;
   // A replaced AudioContext has a new engine, even if the choice hasn't changed.
   if (sendMode || player.modeId !== now) {
-    // Send the world before the mode. The worklet schedules the opening
-    // phrase immediately, before the next React effect can run.
-    const journey = state.sessionId && sessionById(state.sessionId)?.journey;
-    const realm = journey ? eraAt(state.sessionProgress).era.realm : realmOf(state.modeId);
-    player.setWorld(worldMusicFor(realm));
     player.setMode(mode, params);
     const st = settings.get();
     player.setTrims(st.trims[state.modeId] ?? {});
@@ -246,7 +241,7 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
   set({
     journeyReturning: false, sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
     layerAdds: extra?.layers ?? {}, label: extra?.label ?? null, playing: false,
-    timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins,
+    timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false,
   });
   addRecent(`s:${id}`);
   await play(sp.mode, true);
@@ -272,6 +267,7 @@ export async function startPrompt(text: string): Promise<void> {
 let playRequest = 0;
 
 export async function play(modeId = state.modeId, keepSession = false): Promise<void> {
+  modeId = modeById(replacementModeId(modeId)).id;
   if (state.journeyReturning) settleJourneyReturn();
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
     if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
@@ -393,7 +389,10 @@ function fadeOutAndStop(): void {
         // starts the dive back to the soundscape that preceded the Journey.
         set({ journeyReturning: true, sessionPhase: 'done' });
         pause();
-        if (journeyReturnMode) set({ modeId: journeyReturnMode });
+        if (journeyReturnMode) {
+          settings.set({ lastMode: journeyReturnMode });
+          set({ modeId: journeyReturnMode });
+        }
         recompute(true);
         window.setTimeout(settleJourneyReturn, 5000);
       } else pause();
@@ -484,11 +483,22 @@ export function setNoise(c: import('../core/types').NoiseColor): void {
   player.setNoiseColor(c);
 }
 export function selectMode(id: string): void {
+  id = modeById(replacementModeId(id)).id;
+  if (state.playing && state.sessionId && id === state.modeId) {
+    finishRun();
+    set({ startedAt: Date.now(), sessionProgress: 0 });
+    endSession();
+    updateMediaSession();
+    return;
+  }
   if (state.playing || state.starting) void play(id);
   else {
     playRequest++;
     settings.set({ lastMode: id });
-    set({ modeId: id, audioError: false, sessionId: null, label: null, layerAdds: {} });
+    set({
+      modeId: id, audioError: false, sessionId: null, sessionPhase: null, sessionProgress: 0,
+      label: null, layerAdds: {}, timerKind: state.sessionId ? 'none' : state.timerKind,
+    });
     recompute();
   }
 }

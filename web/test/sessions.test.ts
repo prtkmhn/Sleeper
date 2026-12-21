@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { energyAt, energyTrend, parsePrompt, SESSIONS, sessionShape } from '../src/core/sessions';
 import { MODES, modeById } from '../src/core/modes';
+import { isStage } from '../src/core/stage';
 import { computeSoundParams } from '../src/core/context';
 import { LullEngine } from '../src/dsp/engine';
 
@@ -28,6 +29,15 @@ describe('sessions', () => {
     expect(parsePrompt('deep work for 2 hours')).toMatchObject({ sessionId: 'deepwork', minutes: 120 });
     expect(parsePrompt('nap 999 min').minutes).toBe(240);
     expect(parsePrompt('').label).toBe('Your session');
+  });
+  it.each([
+    ['tinnitus', 'tinnitus', 'ocean'],
+    ['binaural', 'gamma40', 'deeperfocus'],
+    ['orbit', 'brainmassage', 'odyssey'],
+    ['asmr', 'asmr', 'relax'],
+  ])('keeps the saved session ID for %s and plays %s on %s', (prompt, sessionId, modeId) => {
+    expect(parsePrompt(prompt)).toMatchObject({ sessionId, modeId });
+    expect(isStage(modeId)).toBe(true);
   });
   it('energy curve stays in range and has a trend', () => {
     for (let h = 0; h < 24; h += 0.25) {

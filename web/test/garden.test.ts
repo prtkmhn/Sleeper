@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_NAMES, BANDS, REALM_NAMES, WORLDS, animalFor, animalsFor, realmOf, zoneName, bandOf, bandStep, dayOfYear, modesInBand, nextInBand, sceneFor } from '../src/core/garden';
-import { MODES } from '../src/core/modes';
+import { ANIMAL_NAMES, BANDS, REALM_NAMES, WORLDS, animalFor, animalsFor, gardenMode, hexToRgb, realmOf, waterTint, zoneName, bandOf, bandStep, dayOfYear, modesInBand, modesInRealm, nextInBand, sceneFor } from '../src/core/garden';
+import { MODES, replacementModeId } from '../src/core/modes';
+import { STAGES, STAGE_WORLDS, WORLD_NAME, stagesIn } from '../src/core/stage';
 import { smartPick } from '../src/core/smartpick';
 import { readGesture, turnsAround } from '../src/ui/gestures';
 import garden from '../../shared/garden.json';
@@ -8,7 +9,7 @@ import garden from '../../shared/garden.json';
 describe('Deep Garden map', () => {
   it('gives every soundscape a band, a place and real animals', () => {
     for (const m of MODES) {
-      const g = (garden.modes as Record<string, { band: string; place: number; animals: string[] }>)[m.id];
+      const g = gardenMode(m.id);
       expect(g, m.id).toBeDefined();
       expect(BANDS).toContain(g.band);
       expect(g.place).toBeGreaterThanOrEqual(0); expect(g.place).toBeLessThan(6);
@@ -23,9 +24,10 @@ describe('Deep Garden map', () => {
     const jellies = MODES.filter((m) => animalFor(m.id, new Date(2026, 11, 18)) === 'jelly').length;
     expect(jellies).toBeLessThan(MODES.length / 4);
   });
-  it('changes the animal from one day to the next where a soundscape has two', () => {
+  it('keeps the stage lead across calendar days', () => {
     const d1 = new Date(2026, 11, 18), d2 = new Date(2026, 11, 19);
-    expect(animalFor('focus', d1)).not.toBe(animalFor('focus', d2));
+    expect(animalFor('focus', d1)).toBe('manta');
+    expect(animalFor('focus', d2)).toBe('manta');
     expect(dayOfYear(new Date(2026, 0, 1))).toBe(0);
     expect(dayOfYear(new Date(2026, 11, 31))).toBe(364);
   });
@@ -53,23 +55,34 @@ describe('Deep Garden map', () => {
 });
 
 describe('realms', () => {
-  it('puts every soundscape in one of the six worlds, four each, all of them used', () => {
+  it('lists exactly the four worlds and their stages in contract order', () => {
     const used = new Set(MODES.map((m) => realmOf(m.id)));
     expect([...used].sort()).toEqual([...WORLDS].sort());
-    for (const w of WORLDS) expect(MODES.filter((m) => realmOf(m.id) === w), w).toHaveLength(4);
-    for (const r of used) expect(REALM_NAMES[r].length).toBeGreaterThan(3);
+    expect(WORLDS).toEqual(STAGE_WORLDS);
+    for (const w of WORLDS) {
+      expect(modesInRealm(w)).toEqual(stagesIn(w));
+      expect(modesInRealm(w)).toHaveLength(4);
+      expect(REALM_NAMES[w]).toBe(WORLD_NAME[w]);
+    }
+    for (const removed of ['drift', 'ember']) {
+      expect(modesInRealm(removed)).toEqual([]);
+      expect(garden.realms).not.toHaveProperty(removed);
+      expect(garden.realmSongs).not.toHaveProperty(removed);
+    }
     expect(zoneName('focus')).toMatch(/· Awake$/);
     expect(zoneName('sleep')).toMatch(/· Asleep$/);
   });
-  it('fills the water with every kind of the soundscape\'s animals, today\'s first', () => {
+  it.each(Object.values(STAGES))('uses the ordered animal cast and world for $id', ({ id, world, cast }) => {
     const d = new Date(2026, 11, 18);
-    const a = animalsFor('focus', d);
-    expect(a[0]).toBe(animalFor('focus', d));
-    expect(a.length).toBe(3);
-    expect(new Set(a).size).toBe(3);
-    const sc = sceneFor('focus', { date: d, daylight: 1 });
-    expect(sc.species).toEqual(a);
-    expect(sc.realm).toBe(realmOf('focus'));
+    const animals = cast.filter(({ role }) => role !== 'scenery').map(({ species }) => species);
+    expect(animalsFor(id, d)).toEqual(animals);
+    expect(realmOf(id)).toBe(world);
+    expect(sceneFor(id, { date: d, daylight: 1 })).toMatchObject({ mode: id, species: animals, realm: world });
+  });
+  it('uses the stage palette and ambient rain when assigning the garden look', () => {
+    const rain = sceneFor('rain', { date: new Date(2026, 11, 18), daylight: 1 });
+    expect(rain.tint).toEqual(waterTint(hexToRgb(STAGES.rain.look.palette[1])));
+    expect(rain.rain).toBeCloseTo(0.64);
   });
 });
 
@@ -90,7 +103,9 @@ describe('smart pick', () => {
     expect(smartPick({ hour: 18, daylight: 0.4, stepsToday: 14000 }).mode).toBe('recovery');
     expect(smartPick({ hour: 7, daylight: 0.5, sleptMinutes: 300 }).mode).toBe('wake');
     expect(smartPick({ hour: 2, daylight: 0, sleptMinutes: 120 }).mode).toBe('hibernation');
-    for (let h = 0; h < 24; h += 0.5) expect(MODES.map((m) => m.id)).toContain(smartPick({ hour: h, daylight: 0.5 }).mode);
+    for (let h = 0; h < 24; h += 0.5) {
+      expect(MODES.map((m) => m.id)).toContain(replacementModeId(smartPick({ hour: h, daylight: 0.5 }).mode));
+    }
   });
 });
 
@@ -143,10 +158,9 @@ describe('journey of life', () => {
 describe('each world has its songs', () => {
   it('at least eleven songs a world, each with a reason, and every one plays', async () => {
     const { songsInRealm, whyOf, realmOf: realmOfId } = await import('../src/core/garden');
-    const { RECIPE_REALMS } = await import('../src/core/recipe');
     const { modeById: byId } = await import('../src/core/modes');
     const seen = new Set<string>();
-    for (const r of RECIPE_REALMS) {
+    for (const r of Object.keys(garden.realmSongs)) {
       const ids = songsInRealm(r);
       expect(ids.length).toBeGreaterThanOrEqual(11);
       for (const id of ids) {

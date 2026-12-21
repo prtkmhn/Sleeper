@@ -269,9 +269,9 @@
   },
   {
    "id": "tinnitus",
-   "name": "Tinnitus Relief",
-   "tagline": "Masking band around 4500 Hz",
-   "mode": "tinnitus",
+   "name": "Ocean Swell",
+   "tagline": "Slow waves with a humpback mother and calf",
+   "mode": "ocean",
    "group": "calm",
    "defaultMinutes": 30,
    "minMinutes": 10,
@@ -291,9 +291,9 @@
   },
   {
    "id": "gamma40",
-   "name": "40 Hz Binaural",
-   "tagline": "Gamma beats for focus, use headphones",
-   "mode": "binaural",
+   "name": "Steady Focus",
+   "tagline": "A steady reef pulse for a block of deep work",
+   "mode": "deeperfocus",
    "group": "focus",
    "defaultMinutes": 30,
    "minMinutes": 10,
@@ -309,14 +309,13 @@
     "tempoStart": 1,
     "tempoEnd": 1
    },
-   "endChime": true,
-   "headphones": true
+   "endChime": true
   },
   {
    "id": "brainmassage",
    "name": "Brain Massage",
    "tagline": "Sound slowly circles your head",
-   "mode": "orbit",
+   "mode": "odyssey",
    "group": "calm",
    "defaultMinutes": 20,
    "minMinutes": 5,
@@ -337,9 +336,9 @@
   },
   {
    "id": "asmr",
-   "name": "ASMR",
-   "tagline": "Close crackle, soft rain, little music",
-   "mode": "asmr",
+   "name": "Kelp Canopy",
+   "tagline": "Soft piano and strings beneath the kelp",
+   "mode": "relax",
    "group": "calm",
    "defaultMinutes": 20,
    "minMinutes": 5,
@@ -618,7 +617,7 @@
     ]
    },
    {
-    "id": "winddown",
+    "id": "lullaby",
     "words": [
      "wind",
      "evening",
@@ -646,7 +645,7 @@
     ]
    },
    {
-    "id": "fireside",
+    "id": "rain",
     "words": [
      "fire",
      "fireplace",
@@ -665,7 +664,7 @@
     ]
    },
    {
-    "id": "solfeggio",
+    "id": "recovery",
     "words": [
      "solfeggio",
      "528",
@@ -673,7 +672,7 @@
     ]
    },
    {
-    "id": "noise",
+    "id": "rain",
     "words": [
      "noise",
      "white",

@@ -13,7 +13,7 @@ import { LullEngine } from '../src/dsp/engine';
 import { testBank } from '../src/dsp/testbank';
 import { SESSIONS, energyAt, parsePrompt, sessionShape } from '../src/core/sessions';
 import { growSong, songsInRealm } from '../src/core/garden';
-import { RECIPE_REALMS } from '../src/core/recipe';
+import garden from '../../shared/garden.json';
 import { applyTaste, describeTaste, learn, newTaste, nightReward, nightSeed, planNight } from '../src/core/taste';
 
 export const PROMPTS = [
@@ -70,7 +70,7 @@ describe('fixtures', () => {
   });
 
   it('world songs fixture', () => {
-    const out = RECIPE_REALMS.map((realm) => ({
+    const out = Object.keys(garden.realmSongs).map((realm) => ({
       realm,
       songs: songsInRealm(realm),
       grown: Array.from({ length: 14 }, (_, n) => { const recipe = growSong(realm, n)!; return { n, recipe, id: recipeToMode(recipe).mode.id }; }),
