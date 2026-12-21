@@ -210,6 +210,14 @@ export class OceanMap {
         ctx.moveTo(x, -h * 0.6); ctx.lineTo(x + 0.11, -h * 0.9);
       } else if (isl.id === 'coral') {
         ctx.moveTo(x - 0.095, -0.12); ctx.quadraticCurveTo(x, -0.28, x + 0.095, -0.12);
+      } else if (isl.id === 'abyss') {
+        // A cluster of lanterns instead of the ice cave's sharp crown.
+        const y = -h + Math.sin(t + j) * 0.05;
+        ctx.quadraticCurveTo(x + 0.09, y * 0.6, x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, 0.065, 0, Math.PI * 2);
+        ctx.fill();
       } else if (isl.id === 'ember') {
         ctx.fillRect(x - 0.064, -h, 0.128, h);
         ctx.moveTo(x - 0.06, -h); ctx.lineTo(x + 0.06, -h);

@@ -623,7 +623,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     : showGuide ? 'Drag to look · Fish ↕ volume ↔ pitch · Pinch for pace' : '';
 
   return (
-    <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+    <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
       {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}

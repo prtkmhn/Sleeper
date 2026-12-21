@@ -379,7 +379,7 @@ void main() {
     vec3 fluor = mix(vec3(0.26, 0.09, 0.88), vec3(0.015, 0.84, 0.92), band);
     emit += fluor * uStars * (0.08 + 0.46 * f + 0.14 * band * band);
     // Pale glacial facets take their colour from the ice rather than the deep water.
-    emit += alb * smoothstep(0.38, 0.75, alb.r) * (0.2 + 0.38 * max(n.y, 0.0) + 0.26 * f);
+    emit += alb * smoothstep(0.38, 0.75, alb.r) * (0.38 + 0.48 * max(n.y, 0.0) + 0.26 * f);
     alb *= 0.4;
   } else if (vMat == 4) {
     float lip = smoothstep(0.38, 0.96, alb.r);
@@ -464,15 +464,15 @@ void main() {
   float y = vUv.y;
   float t = uTime * 0.7 + vMouth.x * 0.12;
   float drift = 0.22 * sin(t + y * 5.2) * y;
-  float gap = (vUv.x - drift) / (0.16 + 0.65 * y);
+  float gap = (vUv.x - drift) / (0.23 + 0.64 * y);
   float falloff = (1.0 - smoothstep(0.0, 1.0, abs(gap))) * (1.0 - smoothstep(0.32, 1.0, y));
   float heat = vnoise(vec3(vUv.x * 6.0, y * 5.0 - t, vMouth.z));
   vec2 grains = vec2(vUv.x * 16.0 + drift * 3.0, y * 15.0 - t * 2.0);
   vec2 seed = hash2(floor(grains) + vMouth.x);
   float emberGrain = (1.0 - smoothstep(0.055, 0.15, length(fract(grains) - (0.2 + 0.6 * seed)))) * step(0.83, seed.x);
-  float light = (falloff * (0.25 + heat * heat + 4.0 * emberGrain)) * exp(-length(uCam - vMouth) * 0.007);
+  float light = (falloff * (0.32 + 1.6 * heat * heat + 4.0 * emberGrain)) * exp(-length(uCam - vMouth) * 0.007);
   vec3 ember = mix(vec3(1.2, 0.34, 0.08), vec3(0.5, 0.1, 0.045), smoothstep(0.0, 0.75, y));
-  outColor = vec4(ember * light * (0.27 + 0.15 * uBeat), 0.0);
+  outColor = vec4(ember * light * (0.73 + 0.28 * uBeat), 0.0);
 }`;
 
 const FLORA_VS = `#version 300 es
@@ -804,7 +804,7 @@ export class Scenery {
     }
     if (look.kelp >= 0.8) {
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-        giantKelp(root(side * (13 + i * 2.6), 21 - i * 8), r.range(52, 69));
+        giantKelp(root(side * (15.5 + i * 2.6), 21 - i * 8), r.range(47, 66) + side * 5);
       }
       // Kelp grows in stands with a clearing for the moving schools.
       // Stands all round the clearing; on the camera's side they keep to the edges, so a

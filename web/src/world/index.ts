@@ -241,11 +241,17 @@ vec3 withSky(vec3 c, vec3 d) {
   float ba = 0.45 + sin(uTime * 0.21) * 0.05;
   vec2 q = mat2(cos(ba), -sin(ba), sin(ba), cos(ba)) * (hit - vec2(0.24, -3.72) - vec2(sin(uTime * 0.13), cos(uTime * 0.11)) * 0.3);
   float hull = length(vec2(q.x / 0.93, q.y / (0.32 - 0.18 * smoothstep(0.35, 0.93, q.x))));
-  float boat = (1.0 - smoothstep(0.9, 1.0, hull)) * step(0.0, d.y);
+  // A squared stern and paired oars seen through the moving water.
+  float boat = (1.0 - smoothstep(0.94, 1.0, hull)) * smoothstep(-0.73, -0.68, q.x);
+  float span = abs(q.y);
+  float stroke = q.x + 0.13 + span * (0.32 + 0.12 * sin(uTime * 0.9));
+  float width = 0.016 + 0.046 * smoothstep(0.58, 0.69, span);
+  float oars = (1.0 - smoothstep(width, width + 0.012, abs(stroke))) * (1.0 - smoothstep(0.84, 0.88, span));
+  boat = max(boat, oars) * step(0.0, d.y);
   float trail = abs(abs(q.y) + 0.21 * q.x + 0.045 * sin(q.x * 15.0 + uTime * 1.8));
   float wake = (1.0 - smoothstep(0.0, 0.11, trail)) * smoothstep(0.7, 1.0, -q.x) * (1.0 - smoothstep(1.0, 3.2, -q.x));
   outc += vec3(0.6, 0.75, 0.85) * wake * 0.52 * near * uSky * win;
-  return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.92);
+  return mix(outc, vec3(0.012, 0.02, 0.03), boat * near * uSky * 0.99);
 }
 // A rippled ceiling in perspective. Compress the waves into the horizon
 // and let them dissolve underwater instead of drawing a hard waterline.

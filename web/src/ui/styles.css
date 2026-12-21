@@ -317,3 +317,5 @@ button:active { opacity: .78; }
   0%, 100% { opacity: 0; transform: translateY(8px); }
   16%, 79% { opacity: 1; transform: none; }
 }
+.garden.journey-surface .zone.era { top: 35%; }
+.garden.journey-surface .zone.era blockquote { background: radial-gradient(ellipse, #061a32c9 12%, transparent 75%); }

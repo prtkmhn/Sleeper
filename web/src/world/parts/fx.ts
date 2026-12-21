@@ -84,7 +84,8 @@ in float vAlpha; in float vKind; in float vTw;
 out vec4 outColor;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
-  float r = length(q);
+  // Snow crystals catch light on four facets as they sink.
+  float r = uWater == 4.0 && vKind < 0.5 ? abs(q.x) + abs(q.y) : length(q);
   if (r > 1.0) discard;
   vec3 c; float a;
   if (vKind < 0.5) { c = mix(uTop, vec3(1.0), 0.5) * (0.5 + 0.6 * uLight) + uAccent * 0.08; a = (1.0 - r) * 0.35; }
@@ -356,9 +357,9 @@ export class Fx {
     gl.uniform4fv(p.u.uStir, st);
     const water = ['', 'lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss'].indexOf(this.look.realm ?? '');
     gl.uniform1f(p.u.uWater, water);
-    const N = 9000 * Math.pow(amount, 0.82);
+    const N = this.maxParticles * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.113],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.07], [3, this.look.sparks, 30, 0.113],
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
