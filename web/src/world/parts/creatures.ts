@@ -693,7 +693,7 @@ void main() {
   col += albedo * mix(uMid, uAccent, 0.5) * (0.16 + 0.34 * dark) * wrap * wrap;
   vec3 h = normalize(uSunDir + v);
   float nearWater = 1.0 - smoothstep(9.0, 24.0, length(vWp - uCam));
-  float spec = pow(max(dot(n, h), 0.0), mix(40.0, 14.0, nearWater)) * shine * uLight * (1.0 - 0.62 * nearWater);
+  float spec = pow(max(dot(n, h), 0.0), mix(40.0, 14.0, nearWater)) * shine * uLight * (1.0 - 0.77 * nearWater);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uTop * spec * 1.48 + water(-v) * fres * 0.12;
   if (uFish > 0.5) {
@@ -756,7 +756,7 @@ void main() {
   lit += pearl * uMusic.y * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
   // Finish the pupil and catchlight after the fog and note highlights.
   float glint = 1.0 - smoothstep(0.12, 0.36, length(eyeP - vec2(-0.24, 0.24)));
-  lit = mix(lit, albedo * 0.79 + vec3(1.15) * glint, eyeMask);
+  lit = mix(lit, albedo * 0.79 + vec3(1.15 - .44 * nearWater) * glint, eyeMask);
   lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
   lit = mix(lit, mix(uBellyC, uAccent, .64), .15 * nearWater * (1.0 - eyeMask));
   outColor = vec4(lit, vMember.x);
@@ -915,16 +915,16 @@ export class Formation {
     this.positions = Array.from({ length: capacity }, () => [0, 0, 0]);
   }
 
-  advance(dt: number, level: number, busy: number, pitch: number, waiting: boolean): void {
+  advance(dt: number, level: number, busy: number, pitch: number, waiting: boolean, residents = 0): void {
     this.time += dt * busy ** 1.4;
     this.spread = 1.4 - 0.4 * busy;
     this.pitch += (pitch - this.pitch) * (1 - Math.exp(-dt * 3.6));
-    const target = waiting && level > 0 ? 0 : Math.max(1, Math.round(this.capacity * level * 0.5));
+    const target = waiting && level > 0 ? Math.round(this.capacity * residents * Math.min(1, level)) : Math.max(1, Math.round(this.capacity * level * 0.5));
     this.visible = 0;
     for (let i = 0; i < this.capacity; i++) {
       const entering = i < target;
       const speed = 1 / (1.12 + 0.56 * ((i * 0.618) % 1));
-      const life = this.life[i] = clamp(this.life[i] + dt * (entering ? speed : -1.35));
+      const life = this.life[i] = clamp(this.life[i] + dt * (entering ? speed : -(0.62 + .65 * ((i * .73) % 1))));
       if (life > 0) this.visible = i + 1;
       const opacity = !level && !i ? 0.48 : 1;
       this.alpha[i] += (opacity * clamp(life * 2) - this.alpha[i]) * (1 - Math.exp(-dt * 9));
@@ -1309,7 +1309,7 @@ export class Creatures {
       this.axis = scale(right, dot(sub(pass.leader.pos, f.cam), right) > 0 ? -1 : 1);
       this.passDepth = pass.sp.length * pass.leader.size * apparentLength(pass.sp) * f.proj[0] / 1.12;
       this.passForward = f.fwd;
-      this.centre = add(add(f.cam, scale(f.fwd, this.passDepth)), [0, .07 * this.passDepth, 0]);
+      this.centre = add(add(f.cam, scale(f.fwd, this.passDepth)), [0, -.05 * this.passDepth, 0]);
       this.approach = pass.leader.pos;
       this.approachDirection = pass.leader.dir;
     }
@@ -1320,7 +1320,8 @@ export class Creatures {
       think(g.mind, dt, () => this.rnd.next(), this.selected === i ? 1.5 : 1);
       const group = this.cast[i], form = this.formations[i], shape = this.shapes[group.voice];
       const previousPitch = form.pitch;
-      form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0, this.waiting.includes(group.voice));
+      form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0,
+        this.waiting.includes(group.voice), group.school ? .34 : .45);
       group.visible = form.visible;
       g.route.c[1] += (form.pitch - previousPitch) * 4;
       const school = i - this.pods.length;
@@ -1340,7 +1341,10 @@ export class Creatures {
       } else if (school < 0 && touch && f.time - touch.t < 2.1 && i === 0) {
         goal = add(touch.p, [0, 3, 0]);
         g.mind.mood = 'curious';
-      } else if (i === this.foreground && !pass && !g.leader.target) {
+      } else if (!g.leader.target && (
+        (!pass && i === this.foreground) ||
+        (pass && this.sincePass > 8.8 && i === (this.passing + 1) % this.pods.length)
+      )) {
         const depth = g.leader.size * this.pods[i].sp.length * f.proj[0] * 1.48;
         goal = add(f.cam, add(scale(f.fwd, depth), add(scale(right, Math.sin(f.time * .31) * depth * .24), [0, -depth * .12, 0])));
       } else if (school === 0 && pass) {
@@ -1365,10 +1369,10 @@ export class Creatures {
         const lag = Math.sin(form.time * (.32 + .035 * j) + m.phase);
         const offset = scale(m.offset, form.spread);
         offset[0] *= (pod.sp.id === 'octopus' || pod.sp.id === 'narwhal' ? 1.65 : 1.05) + .22 * lag;
-        offset[1] += (i === this.passing ? -1.8 * (j + 1) : 0) + lag;
+        offset[1] += (i === this.passing ? -2.7 * (j + 1) : 0) + lag;
         offset[2] += 1.4 * Math.cos(form.time * .48 + m.phase);
         const want = formation(L, offset, Math.sin(form.time * 0.62 + m.phase) * 0.78);
-        if (i === this.passing) for (let k = 0; k < 3; k++) want[k] += f.fwd[k] * (5 + 2 * j);
+        if (i === this.passing) for (let k = 0; k < 3; k++) want[k] += f.fwd[k] * (8 + 2.8 * j);
         // Roll the far end of the pod back into the viewing channel.
         const lateral = (want[0] - f.cam[0]) * f.view[0] + (want[2] - f.cam[2]) * f.view[8];
         const margin = Math.max(2, dot(sub(want, f.cam), f.fwd) / f.proj[0] - 3);
