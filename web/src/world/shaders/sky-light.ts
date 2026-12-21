@@ -3,6 +3,10 @@ vec3 stageShafts(vec3 d) {
   if (uStageLight.z <= 0.0) return vec3(0.0);
   float t = uTime;
   float up = d.y;
+  // Above this elevation we see transmitted sky. End the underwater
+  // scattering before it can wash over the sky and its critical-angle rim.
+  float ceilingFade = 1.0 - uStageSurface.x * smoothstep(0.49, 0.77, up);
+  if (ceilingFade <= 0.0) return vec3(0.0);
   float sun = max(dot(d, uSunDir), 0.0);
   float reach = smoothstep(-0.63, 0.56, up);
   // Integrate a projected surface mask at three depths. The footprint
@@ -22,6 +26,6 @@ vec3 stageShafts(vec3 d) {
   vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.92;
   light *= 1.0 - 0.76 * max(-uStageMood.x, 0.0) * smoothstep(0.19, 0.70, up);
   light += tint * canopy * scatter * (0.07 + 0.62 * shafts) * uStageDetail.x;
-  return light;
+  return light * ceilingFade;
 }
 `;

@@ -91,17 +91,22 @@ vec3 stageFog(vec3 d) {
   float haze = 1.0 - exp(-uStageLight.y * (9.0 + 20.0 * (1.0 - abs(up))));
   waterColor = mix(waterColor, mix(deep, mid, smoothstep(-0.1, 0.8, up)), haze * 0.55);
   waterColor = mix(waterColor, top, lit * (0.12 + 0.78 * uStageLight.x));
-  waterColor = mix(waterColor, waterColor * vec3(0.30, 0.38, 0.68),
-                   uStageSurface.w * (1.0 - sunriseProgress()) * 0.75);
-  float upperWater = smoothstep(-0.35, 0.6, up);
+  if (uStageSurface.w > 0.0) {
+    waterColor *= mix(vec3(1.0), vec3(0.30, 0.38, 0.68), uStageSurface.w * (1.0 - sunriseProgress()) * 0.75);
+  }
   // These light washes carry the time of day into the open water behind
   // the cast, where the window may be outside the current camera angle.
-  waterColor = mix(waterColor, waterColor * vec3(0.89, 0.64, 0.98), uStageMood.y * upperWater * 0.72);
-  waterColor += vec3(0.30, 0.066, 0.37) * upperWater * uStageMood.y * 0.32;
-  waterColor = mix(waterColor, waterColor * vec3(1.0, 0.68, 0.76), uStageMood.z * upperWater * 0.60);
-  waterColor += vec3(0.53, 0.13, 0.23) * upperWater * uStageMood.z * 0.33;
-  waterColor += accent * upperWater * uStageMood.w * (0.07 + 0.16 * source * source);
-  waterColor += top * upperWater * uStageDetail.w * 0.62;
+  if (uStageMood.y + uStageMood.z + uStageMood.w + uStageDetail.w > 0.0) {
+    float upperWater = smoothstep(-0.35, 0.6, up);
+    vec3 absorption = vec3(1.0)
+                    - upperWater * (vec3(0.11, 0.36, 0.02) * uStageMood.y * 0.72
+                                  + vec3(0.0, 0.32, 0.24) * uStageMood.z * 0.60);
+    vec3 tint = vec3(0.30, 0.066, 0.37) * uStageMood.y * 0.32
+              + vec3(0.53, 0.13, 0.23) * uStageMood.z * 0.33
+              + accent * uStageMood.w * (0.07 + 0.16 * source * source)
+              + top * uStageDetail.w * 0.62;
+    waterColor = waterColor * absorption + tint * upperWater;
+  }
   return waterColor + accent * lit * uStageLight.x * 0.055;
 }
 `;

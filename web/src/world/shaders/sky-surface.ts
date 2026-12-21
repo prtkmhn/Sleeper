@@ -63,8 +63,9 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   vec2 causticPlane = p / 0.64;
   float footprint = length(fwidth(causticPlane));
   float lace = 0.0;
-  if (uStageSurface.y < 0.5) {
+  if (discriminant < 0.19 && uStageSurface.y < 0.5) {
     lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uTime, footprint);
+    lace *= 1.0 - smoothstep(0.035, 0.19, discriminant);
   }
   float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uTime));
   reflection += uStagePalette[2] * (0.026 + glints * 0.19 + lace * (0.23 + 0.20 * uStageMood.w)
