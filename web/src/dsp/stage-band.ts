@@ -1,0 +1,159 @@
+﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
+import type { LayerTrims, Part } from '../core/types';
+import { PARTS } from '../core/voices';
+import { scaleNote } from '../core/music';
+import { voiceLead, type EngineTelemetry } from './engine';
+import { FdnReverb } from './primitives';
+import type { SampleBank } from './sampler';
+import { StageNote } from './stage-note';
+import { Rotation } from './rotation';
+import { breathAt, motifs, scoreFor, subdivision, tempoAt } from './score';
+
+const levels:Record<StageInstrument,number>={
+  piano:1, harp:1, bells:1, glock:0.58, pizz:1, marimba:1, strings:0.42,
+  beat:0.23, synth:0.095, flute:0.72,
+};
+const rooms = {
+  abyss:[0.89,2200,0.32,0.19], kelp:[0.69,3400,0.19,0.42],
+  lagoon:[0.75,6200,0.21,0.72], coral:[0.62,5200,0.16,0.62],
+};
+const mix:Record<string,number>={};
+const block=32;
+
+class Seat {
+  pool:StageNote[];
+  active=0;
+  joined=false;
+  last=-Infinity;
+  rotation?:Rotation;
+  gain=1;
+  swell=1;
+  rate=1;
+  energy=0;
+  auditionUntil=0;
+  constructor(sr:number, readonly part:Part, readonly inst:StageInstrument, orbit:number) {
+    this.pool=Array.from({length:16},()=>new StageNote(sr));
+    if (orbit>=0) this.rotation=new Rotation(sr,orbit);
+  }
+}
+
+export class StageBand {
+  readonly score;
+  readonly seats:Seat[];
+  private clock=0;
+  private tick=0;
+  private remaining=0;
+  private previous:number[]=[];
+  private room:FdnReverb;
+  private wet=new Float64Array(2);
+  private send=0;
+  private pending:{at:number,seat:Seat,step:number,pan:number,echo?:number}[]=[];
+  private scale=1;
+  private solo:Part|null=null;
+  private hush=false;
+  private master=1;
+  private sub=0;
+  private nextJoin=0;
+  private echo=0;
+  private echoTime=0;
+  private entering=true;
+  bpm:number;
+  cadence?:number;
+  bank:SampleBank={};
+  trims:LayerTrims={};
+  rates:Partial<Record<Part,number>>={};
+  left=0;
+  right=0;
+
+  constructor(readonly stage:Stage,private sr:number,private meter:EngineTelemetry) {
+    const score=this.score=scoreFor(stage);
+    this.bpm=score.bpm;
+    this.seats=score.order.map((k,i)=>new Seat(sr,k,score.instruments[k]!,stage.spatial ? i : -1));
+    this.room=new FdnReverb(sr/2);
+    const [feedback,hz]=rooms[stage.world];
+    this.room.feedback=feedback;
+    this.room.setDamping(hz);
+    meter.key=meter.breath=0;
+    meter.joining=undefined;
+    meter.waiting=score.order.slice();
+  }
+
+  private note(s:Seat,midi:number,vel:number,pan:number,hold:number,drum=0,sustain=false) {
+    if (s.active>=s.pool.length || (!this.trimsEnabled(s) && this.clock>=s.auditionUntil)) return;
+    const inst=s.inst;
+    const sampled=inst!=='beat' && inst!=='synth';
+    const base=sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
+    s.pool[s.active++].start(this.bank,inst,midi,vel*base,pan,sustain,hold,drum,rooms[this.stage.world][3]);
+    s.last=this.clock;
+    this.meter.hits[PARTS.indexOf(s.part)]++;
+    this.meter.notes++;
+  }
+  private trimsEnabled(s:Seat) { return (this.trims[s.part] ?? 1)>0; }
+
+  private play(s:Seat,i:number,first=false) {
+    const {root,scale}=this.score;
+    const [calls,shape,answers,progression]=motifs[this.stage.id];
+    const bar=Math.floor(i/16), slot=i%16;
+    const degree=progression[bar%4];
+    const beat=60/this.bpm;
+    const pitch=(d:number)=>scaleNote(root,scale,d);
+    if (s.part==='pad' || s.part==='bass') {
+      const span=this.stage.breath ? 4 : 16;
+      if (!first && slot%span) return;
+      const low=s.part==='bass';
+      const chord=low ? [pitch(degree)-12] : (scale.length===5 ? [0,2,3] : [0,2,4]).map(d=>pitch(degree+d));
+      this.previous=voiceLead(this.previous,chord,low ? 35 : 43,low ? 55 : 68);
+      this.previous.forEach((m,k)=>this.note(s,m,low ? 1.4 : 0.85-0.08*k,(k-1)*0.18,beat*span/2+0.12,0,true));
+      this.meter.chord=bar%4;
+      return;
+    }
+    if (s.part==='pulse') {
+      if (s.inst==='beat') {
+        const drum=slot%2 ? 2 : slot%4===2 && this.stage.id==='study' ? 1 : 0;
+        this.note(s,36,[0.95,1.25,0.62][drum],drum===2 ? 0.25 : 0,0.3,drum);
+      } else if (first || slot%2===0 && slot!==14) {
+        this.note(s,pitch(degree+(slot%4 ? 2 : 0))+(s.inst==='glock' ? 24 : 0),slot%4 ? 0.38 : 0.68,-0.18,beat*0.58);
+      }
+      return;
+    }
+    const reply=s.part==='arp';
+    const idx=(reply ? answers : calls).indexOf(slot);
+    if (!first && idx<0) return;
+    const j=Math.max(0,idx);
+    const contour=shape[(reply ? shape.length-1-j%shape.length : j+bar*(shape.length===4 && calls.length===1 ? 1 : 0))%shape.length];
+    const d=degree+contour+(bar%4===2 && !reply ? 1 : 0);
+    const octave=s.inst==='glock' ? 24 : s.inst==='pizz' || s.inst==='marimba' || reply ? 0 : 12;
+    this.note(s,pitch(d)+octave,(reply ? 0.72 : 1)*(1-0.055*j),reply ? 0.27 : -0.09,beat*(reply ? 1 : 1.65));
+  }
+
+  private advance() {
+    const t=this.clock/this.sr;
+    this.bpm=tempoAt(this.stage,t,this.scale,this.cadence);
+    this.meter.breath=breathAt(this.stage,t);
+    if (this.entering && t>=this.nextJoin) {
+      const s=this.seats.find(a=>!a.joined);
+      this.meter.joining=s?.part;
+      if (s) {
+        s.joined=true;
+        this.meter.waiting=this.seats.filter(a=>!a.joined).map(a=>a.part);
+        this.play(s,this.tick,true);
+        this.nextJoin=this.meter.waiting.length ?
+          this.stage.intro.seconds*(this.seats.length-this.meter.waiting.length)/(this.seats.length-1) : t+1;
+      } else this.entering=false;
+    }
+    if (this.remaining<=0) {
+      if (!(this.tick%2)) this.meter.beats++;
+      for (const s of this.seats) {
+        if (s.joined && this.clock-s.last>this.sr*0.15) this.play(s,this.tick);
+      }
+      this.remaining+=subdivision(this.stage,this.tick++);
+    }
+    this.remaining-=block*this.bpm/(60*this.sr);
+    for (const s of this.seats) s.rotation?.aim(t,block);
+    while (this.pending.length && this.pending[0].at<=this.clock) {
+      const q=this.pending.shift()!;
+      this.note(q.seat,scaleNote(this.score.root+12,this.score.scale,q.step),1,q.pan,0.38,q.step%3);
+      if (q.echo!==undefined) { this.meter.echoes++; this.meter.echoAt=q.echo; }
+    }
+  }
+
