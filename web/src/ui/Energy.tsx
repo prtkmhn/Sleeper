@@ -33,12 +33,12 @@ export function EnergyCard({ hour, sunrise, onChoose }: { hour: number; sunrise?
     if (energyTrend(h, sr) !== trend && energyTrend(h, sr) !== 'steady') { turn = h; break; }
   }
   const line = trend === 'rising'
-    ? `Your energy is rising until about ${clock(turn)}`
-    : trend === 'falling' ? `Your energy is easing until about ${clock(turn)}` : 'Your energy is steady';
+    ? `Energy tends to rise until about ${clock(turn)}`
+    : trend === 'falling' ? `Energy tends to ease until about ${clock(turn)}` : 'Energy is typically steady around now';
   return (
     <div className="energy">
       <div className="energy-head">
-        <span className="eyebrow">Energy today</span>
+        <span className="eyebrow">Typical daily rhythm</span>
         <span className={`trend ${trend}`}>{trend === 'rising' ? '↗' : trend === 'falling' ? '↘' : '→'} {trend}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="energy-svg" preserveAspectRatio="none" aria-hidden>

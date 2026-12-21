@@ -19,7 +19,8 @@ export function openSoundMood(): void {
   window.dispatchEvent(new Event(OPEN_SOUND_MOOD));
 }
 
-type SheetName = GardenSheet | 'favorites' | 'energy' | 'output' | { session: string } | null;
+type ShellSheet = 'library' | 'describe' | 'timer' | 'mix' | 'sensors' | 'settings' | 'favorites' | 'energy' | 'output';
+type SheetName = GardenSheet | ShellSheet | { session: string } | null;
 
 export function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now);
@@ -55,7 +56,11 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!onboarded) return;
-    const openMood = () => setSheet('describe');
+    const openMood = () => {
+      const input = document.getElementById('sound-mood');
+      if (input instanceof HTMLInputElement) input.focus();
+      else setSheet('describe');
+    };
     window.addEventListener(OPEN_SOUND_MOOD, openMood);
     return () => window.removeEventListener(OPEN_SOUND_MOOD, openMood);
   }, [onboarded]);
@@ -64,11 +69,11 @@ export function App() {
     if (!showFirstHint) return;
     const dismiss = () => setShowFirstHint(false);
     const timeout = window.setTimeout(dismiss, 8000);
-    window.addEventListener('pointerdown', dismiss, { once: true });
+    window.addEventListener('pointerdown', dismiss, { capture: true, once: true });
     window.addEventListener('keydown', dismiss, { once: true });
     return () => {
       window.clearTimeout(timeout);
-      window.removeEventListener('pointerdown', dismiss);
+      window.removeEventListener('pointerdown', dismiss, true);
       window.removeEventListener('keydown', dismiss);
     };
   }, [showFirstHint]);

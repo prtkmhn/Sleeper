@@ -38,8 +38,7 @@ export function Output({ onClose, onBack }: { onClose: () => void; onBack?: () =
       <p role="status" className="output-status">{s.starting ? 'Connecting…' : issue ? 'Audio interrupted' : !s.playing ? 'Paused' :
         !st.volume ? 'Volume is off' : level > 0.0001 ? 'Music is reaching the browser' : 'No signal yet'}</p>
       <meter aria-label="Signal level" min={0} max={1} value={Math.min(1, level * 6)} />
-      <p className="hint">Volume {Math.round(st.volume * 100)}% · {player.state}
-        {player.ready && (player.usingWorklet ? ' · AudioWorklet' : ' · Compatibility audio')}</p>
+      <p className="hint">Volume {Math.round(st.volume * 100)}%</p>
       {player.canRoute && (outputs.length > 0 || sink) && (
         <select aria-label="Output device" value={sink} onChange={(e) => void route(e.target.value)}>
           <option value="">System default</option>
@@ -47,10 +46,14 @@ export function Output({ onClose, onBack }: { onClose: () => void; onBack?: () =
         </select>
       )}
       {error && <p role="alert">{error}</p>}
-      <p className="hint">If the meter moves but you hear nothing, unmute this tab and check the browser volume and speaker or headphone output in your system sound settings.</p>
       <button className="wide-btn" disabled={s.starting} onClick={() => void recoverAudio()}>
         {s.playing ? 'Reconnect audio' : 'Start audio'}
       </button>
+      <details className="output-diagnostics">
+        <summary>Audio diagnostics</summary>
+        <p className="hint">{player.state}{player.ready && (player.usingWorklet ? ' · AudioWorklet' : ' · Compatibility audio')}</p>
+        <p className="hint">If the meter moves, check your tab volume and the speaker or headphones selected on your device.</p>
+      </details>
     </Sheet>
   );
 }

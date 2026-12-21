@@ -1,4 +1,4 @@
-﻿import { STAGES, STAGE_IDS, type Stage } from '../core/stage';
+import { STAGES, STAGE_IDS, type Stage } from '../core/stage';
 
 /** Resolve public IDs without reading prototype properties or legacy modes. */
 export function publicStage(id: string | null): Stage | null {

@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { STAGE_IDS, STAGE_WORLDS, stagesIn } from '../src/core/stage';
 import { smartPick } from '../src/core/smartpick';
 import { publicStage, savedStages, stageFromSearch } from '../src/ui/sounds';

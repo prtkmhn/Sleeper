@@ -21,7 +21,6 @@ dialog.sheet-backdrop.picker-library .sheet {
   animation-timing-function: var(--picker-spring);
 }
 
-.picker-library .sheet-grab { display: none; }
 dialog.picker-library .sheet-head {
   flex: none;
   gap: 9px;
@@ -400,7 +399,46 @@ dialog.picker-glass:not(.picker-library) .sheet-body {
   box-shadow: none;
 }
 @media (min-width: 1080px) {
-  .sound-worlds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sound-tile { padding: 9px; }
-  .sound-line { font-size: .75rem; }
+  .sound-picker-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .sound-picker-tools :is(.sound-mood, .sound-nav) { margin: 0; }
+  .sound-world { padding: 10px 12px; }
+  .sound-tile { padding: 8px 11px; }
+  .sound-line { font-size: .8rem; }
+}
+
+.picker-glass .sheet .picker-timer-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.picker-glass .picker-timer-presets .chip { padding-inline: 3px; }
+.picker-settings-controls { display: grid; gap: 11px; margin-bottom: 17px; }
+.picker-glass .picker-settings-controls .wide-btn { margin: 0; }
+.picker-settings-credit { color: var(--picker-muted); margin-top: 15px; font-size: .76rem; line-height: 1.45; }
+.picker-settings-credit a { color: #b9e7ff; }
+.picker-saved-state {
+  margin-left: auto;
+  color: #d2effc;
+  font-size: .75rem;
+  font-weight: 650;
+}
+.output-diagnostics {
+  color: var(--picker-muted);
+  background: #a3dff70b;
+  border: 1px solid #c0e8ff1f;
+  border-radius: 11px;
+  margin-top: 12px;
+}
+.output-diagnostics summary { min-height: 44px; padding: 12px; cursor: pointer; font-size: .84rem; }
+.picker-glass .sheet .output-diagnostics p { padding: 0 12px 10px; margin: 0; }
+.picker-glass .sheet .output-diagnostics summary:focus-visible { outline: 2px solid #d9f6ff; outline-offset: 2px; }
+.sound-name, .sound-current span:last-child { overflow-wrap: anywhere; }
+@media (max-width: 300px) {
+  .sound-grid { grid-template-columns: minmax(0, 1fr); }
+  .picker-glass .sheet .picker-timer-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

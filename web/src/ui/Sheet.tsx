@@ -16,7 +16,7 @@ interface Props {
 function keepTabInSheet(event: KeyboardEvent<HTMLDialogElement>) {
   if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
   const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-    'button, input, select, textarea, a[href], [tabindex]',
+    'button, input, select, textarea, a[href], summary, [tabindex]',
   )).filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length);
   const first = items[0];
   const last = items.at(-1);

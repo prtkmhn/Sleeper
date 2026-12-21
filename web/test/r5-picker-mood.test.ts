@@ -1,4 +1,4 @@
-﻿import { expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { pickMood } from '../src/core/smartpick';
 import { STAGE_IDS, STAGES } from '../src/core/stage';
 

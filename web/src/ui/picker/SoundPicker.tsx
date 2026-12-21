@@ -29,21 +29,23 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
           <span>{current.name}</span>
         </button>
       )}>
-      <form className="sound-mood" onSubmit={(event) => {
-        event.preventDefault();
-        if (mood.trim()) onChoose(pickMood(mood));
-      }}>
-        <span aria-hidden="true"><Spark /></span>
-        <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
-        <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
-          placeholder="Rainy evening, cozy" enterKeyHint="go" maxLength={240} />
-        <button type="submit" disabled={!mood.trim()}>Find sound</button>
-      </form>
-      <nav className="sound-nav" aria-label="Listening tools">
-        <button type="button" onClick={() => onNavigate('favorites')}>Favorites</button>
-        <button type="button" onClick={() => onNavigate('energy')}>Energy</button>
-        <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
-      </nav>
+      <div className="sound-picker-tools">
+        <form className="sound-mood" onSubmit={(event) => {
+          event.preventDefault();
+          if (mood.trim()) onChoose(pickMood(mood));
+        }}>
+          <span aria-hidden="true"><Spark /></span>
+          <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
+          <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
+            placeholder="Rainy evening, cozy" enterKeyHint="go" maxLength={240} />
+          <button type="submit" disabled={!mood.trim()}>Find sound</button>
+        </form>
+        <nav className="sound-nav" aria-label="Listening tools">
+          <button type="button" onClick={() => onNavigate('favorites')}>Favorites</button>
+          <button type="button" onClick={() => onNavigate('energy')}>Energy</button>
+          <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
+        </nav>
+      </div>
       <div className="sound-worlds">
         {STAGE_WORLDS.map((world) => {
           const stages = stagesIn(world).map((id) => STAGES[id]);

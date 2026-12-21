@@ -61,11 +61,11 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   return (
     <Sheet title="Timer" onClose={onClose}>
-      <div className="chips">
+      <div className="chips picker-timer-presets">
         <button className={`chip ${s.timerKind === 'none' ? 'on' : ''}`} onClick={() => setTimer('none')}>No timer</button>
         {opts.map((m) => (
           <button key={m} className={`chip ${s.timerKind === 'fixed' && s.timerMinutes === m ? 'on' : ''}`} aria-pressed={s.timerKind === 'fixed' && s.timerMinutes === m} onClick={() => setTimer('fixed', m)}>
-            {m < 60 ? `${m} min` : `${m / 60} h`}
+            {fmtMin(m)}
           </button>
         ))}
       </div>
@@ -73,11 +73,11 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
         <span>Custom · {fmtMin(custom)}</span>
         <input type="range" min={5} max={240} step={5} value={custom} onChange={(e) => setTimer('fixed', +e.target.value)} />
       </label>
-      <p className="hint">The sound fades out gently over 30 seconds when the timer ends.</p>
+      <p className="hint">Audio fades out over 30 seconds when the timer ends.</p>
       {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
       <div className="divider" />
       <h3>Wake-up alarm</h3>
-      <p className="hint">Sleep plays through the night. 20 minutes before your time it slowly turns into Wake Up, with morning birds. On the web this needs the tab left open; the iPhone app keeps playing in the background.</p>
+      <p className="hint">Sleep eases into Wake Up 20 minutes before your alarm. Keep the browser tab open.</p>
       <div className="row">
         <label className="toggle grow"><span>Alarm</span>
           <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
@@ -251,42 +251,43 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
   const max = Math.max(1, ...Object.values(week));
   return (
     <Sheet title="Settings" onClose={onClose}>
-      {onOutput && <button type="button" className="wide-btn" onClick={onOutput}>Audio output</button>}
-      <div className="stats">
-        <div><b>{streak(sessions)}</b><span>day streak</span></div>
-        <div><b>{Math.round(total)}</b><span>minutes this week</span></div>
-        <div><b>{sessions.length}</b><span>sessions</span></div>
+      <div className="picker-settings-controls">
+        <label className="toggle">
+          <span>Breathing guide in calm modes</span>
+          <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
+        </label>
+        {onOutput && <button type="button" className="wide-btn" onClick={onOutput}>Audio output</button>}
       </div>
-      <h3>This week</h3>
-      <div className="week">
-        {ins.days.map((m, i) => (
-          <div key={i} className="wcol"><i style={{ height: `${Math.max(3, (m / dayMax) * 64)}px` }} /><span>{ins.dayLabels[i]}</span></div>
-        ))}
-      </div>
-      <ul className="insights">
-        {ins.minutes > 0 && <li>{ins.lastWeekMinutes > 0 ? `${Math.abs(delta)} minutes ${delta >= 0 ? 'more' : 'less'} than last week.` : `${ins.minutes} minutes over ${ins.sessions} sessions.`}</li>}
-        {ins.topMode && <li>Most played · {publicStage(ins.topMode)?.name}</li>}
-        {ins.usualHour !== null && <li>You usually start around {clock(ins.usualHour)}.</li>}
-        {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
-      </ul>
-      <div className="bars">
-        {STAGE_IDS.map((id) => STAGES[id]).filter((m) => week[m.id]).map((m) => (
-          <div className="bar" key={m.id}>
-            <span>{m.name}</span>
-            <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.look.palette[1]}, ${m.look.palette[2]})` }} />
-            <em>{Math.round(week[m.id])}m</em>
-          </div>
-        ))}
-        {total === 0 && <p className="hint">Your listening this week will show here.</p>}
-      </div>
-      <div className="divider" />
-      <label className="toggle">
-        <span>Breathing guide in calm modes</span>
-        <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
-      </label>
-      <p className="hint">Lull makes every sound live on your device. Nothing is recorded and nothing is sent anywhere, apart from asking Open-Meteo for the weather when you turn that on.</p>
-      <p className="hint">The sea, its animals and its music are drawn and played live by Lull's own code. The first version of the water was inspired by <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a> by Maksymilian Dendura.</p>
-
+      {sessions.length > 0 ? <>
+        <div className="stats">
+          <div><b>{streak(sessions)}</b><span>day streak</span></div>
+          <div><b>{Math.round(total)}</b><span>minutes this week</span></div>
+          <div><b>{sessions.length}</b><span>sessions</span></div>
+        </div>
+        <h3>This week</h3>
+        <div className="week">
+          {ins.days.map((m, i) => (
+            <div key={i} className="wcol"><i style={{ height: `${Math.max(3, (m / dayMax) * 64)}px` }} /><span>{ins.dayLabels[i]}</span></div>
+          ))}
+        </div>
+        <ul className="insights">
+          {ins.minutes > 0 && <li>{ins.lastWeekMinutes > 0 ? `${Math.abs(delta)} minutes ${delta >= 0 ? 'more' : 'less'} than last week.` : `${ins.minutes} minutes over ${ins.sessions} sessions.`}</li>}
+          {ins.topMode && <li>Most played · {publicStage(ins.topMode)?.name}</li>}
+          {ins.usualHour !== null && <li>You usually start around {clock(ins.usualHour)}.</li>}
+          {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
+        </ul>
+        <div className="bars">
+          {STAGE_IDS.map((id) => STAGES[id]).filter((m) => week[m.id]).map((m) => (
+            <div className="bar" key={m.id}>
+              <span>{m.name}</span>
+              <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.look.palette[1]}, ${m.look.palette[2]})` }} />
+              <em>{Math.round(week[m.id])}m</em>
+            </div>
+          ))}
+          {total === 0 && <p className="hint">Your listening this week will show here.</p>}
+        </div>
+      </> : <p className="hint">Your listening history will appear here.</p>}
+      <p className="picker-settings-credit">Water rendering inspired by Maksymilian Dendura’s <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a>.</p>
     </Sheet>
   );
 }

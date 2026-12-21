@@ -1,4 +1,4 @@
-﻿import { createElement, type ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { STAGE_IDS, STAGES } from '../src/core/stage';
