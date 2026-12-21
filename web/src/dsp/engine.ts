@@ -330,6 +330,7 @@ export class LullEngine {
   private rate = Object.fromEntries(PARTS.map(k => [k, 1])) as Record<Part, number>;
   private targetRate = { ...this.rate };
   private busRate = new Float64Array(7).fill(1);
+  private fullness = 0.5;
   private noiseLP = [0, 0];
   private motion: LayerTrims = {};
   setParts(p: Parts): void {
@@ -1017,9 +1018,13 @@ export class LullEngine {
       if (AMBIENT.has(k)) this.lv[k] *= this.swell(k);
     }
     this.lv.bass *= this.swell('bass');
-    this.lv.pad *= this.swell('pad');
+    // Let a twist thin the sounding harmony even between composer phrases.
+    // Smooth both held samples and the synth pad, leaving neutral mixes unchanged.
+    this.fullness += (this.composer.texture - this.fullness) * Math.min(1, 9 * SUB / this.sr);
+    this.lv.pad *= this.swell('pad') * (0.36 + 1.28 * Math.min(0.5, this.fullness));
+    const colour = 0.48 * (this.fullness - 0.5);
     const warmth = m.id === 'relax' ? 0.1 : 0;
-    this.bright = this.smBright.tick(Math.max(0.04, p.brightness - warmth));
+    this.bright = this.smBright.tick(Math.min(1, Math.max(0.04, p.brightness - warmth + colour)));
     this.cutoff = 220 * Math.pow(2, this.bright * 6.0);
     const intensity = this.smIntensity.tick(p.intensity);
     const gate = this.smGate.tick(this.gateTarget);
@@ -1034,7 +1039,7 @@ export class LullEngine {
     bg[BUS_MELODY] = Math.pow(this.lv.bells, 0.6) * 0.9;
     bg[BUS_ARP] = this.lv.arp * 0.38;
     bg[BUS_CHIME] = Math.max(this.lv.bells + this.lv.arp, 0.3) * 0.5;
-    bg[BUS_WORLD] = (0.3 + 1.4 * this.composer.texture) * bg[BUS_MELODY] * (m.id === 'focus' ? 0.55 : 0.9);
+    bg[BUS_WORLD] = (0.3 + 1.4 * this.fullness) * bg[BUS_MELODY] * (m.id === 'focus' ? 0.55 : 0.9);
 
     // Sweep with the smoothed part rates so discrete pitch steps do not click.
     this.rainHp.set(450 * r.rain ** 2, 0.7);
