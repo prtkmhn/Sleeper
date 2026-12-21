@@ -1513,6 +1513,7 @@ export class Creatures {
     const r=this.rnd;
     // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
     const players=cast.filter(c=>c.role!=='scenery' && c.count>0)
+      .filter((c,i,a)=>c.role!=='school'||a.findIndex(p=>p.role==='school')===i).slice(0,4)
       .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
     let remaining=40;
     for(const c of players){

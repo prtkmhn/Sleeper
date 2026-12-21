@@ -47,3 +47,37 @@ it('picks cast members, solos at 20%, leads, mutes and returns',()=>{
   expect(Math.abs(c.screenOf(vp,0)!.x)).toBeLessThan(.4);
   expect(c.flashOf(0)).toBeLessThan(.001);
 });
+
+it('caps oversized requests and accepts only one school',()=>{
+  const c=animals(),school={...STAGES.study.cast[1],count:128};
+  c.populateCast([school,school,...STAGES.lullaby.cast,...STAGES.sleep.cast],[0,0,0],2,.5);
+  expect(c.groups.filter(g=>g.school)).toHaveLength(1);
+  expect(c.groups.find(g=>g.school)?.visible).toBeLessThanOrEqual(24);
+  expect(c.groups.length).toBeLessThanOrEqual(4);
+  expect(c.groups.reduce((a,g)=>a+g.visible,0)).toBeLessThanOrEqual(40);
+});
+
+it('keeps anemones fixed, breaches the waterline and changes pace',()=>{
+  const c=animals();
+  const view=lookAt([0,0,45],[0,0,0],[0,1,0]);
+  const proj=perspective(1.3,.46,.1,200);
+  const f={time:0,cam:[0,0,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  const step=(n:number)=>{for(let j=0;j<n;j++){f.time+=1/60;c.update(1/60,f,[]);}};
+  c.populateCast(STAGES.focus.cast,[0,-6,0],2,.5);
+  step(1);
+  const garden=c.groups.findIndex(g=>g.role==='garden');
+  const location=c.groupPos(garden);
+  c.note('arp');step(20);
+  expect(c.groupPos(garden)).toEqual(location);
+  for(const stage of [STAGES.move,STAGES.skipping]){
+    c.populateCast(stage.cast,[0,-2,0],4,.5);
+    step(1);expect(c.groupPos(0)![1]).toBeLessThan(0);
+    c.note('bells');step(30);expect(c.groupPos(0)![1]).toBeGreaterThan(0);
+    step(120);expect(c.groupPos(0)![1]).toBeLessThan(0);
+  }
+  const swim=(speed:number,n:number)=>{
+    c.populateCast(STAGES.study.cast,[0,-22,0],2,.5);
+    c.tempo(speed);step(n);return c.groupPos(0)![0];
+  };
+  expect(swim(1,60)).toBeCloseTo(swim(1.25,48));
+});
