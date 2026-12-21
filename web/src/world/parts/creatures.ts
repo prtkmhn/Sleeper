@@ -1460,7 +1460,8 @@ export class Creatures {
   }
   dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount)); }
   brightness(i:number):number {
-    return (this.selected>=0 && this.selected!==i?.2:1)*(1-(this.attenuation.get(i)??0));
+    const focus=this.selected>=0 && this.selected!==i ? .2 : 1;
+    return focus*(1-(this.attenuation.get(i)??0));
   }
 
   private staged=false;
@@ -1486,6 +1487,7 @@ export class Creatures {
     if(id==='humpback') base[1]=-8+2*sin(t*.31);
     if(id==='garibaldi'||id==='wrasse') base[0]+=hit*(id==='wrasse'?1.9:1);
     if(id==='jelly') base[1]+=1.5*turn;
+    if(id==='lantern' && !school) base[1]-=4;
     if(g.role==='section'&&!resting) base[1]+=.56*hit;
     if(id==='parrotfish') base[1]-=hit*1.3;
     const muted=this.muted.has(i)||this.levelOf(i)===0;
@@ -2189,7 +2191,7 @@ export class Creatures {
       const batch=id==='butterflyfish'?2:['lantern','rockfish','jelly'].includes(id)?1:0;
       const slot=Math.max(0,form.note-1)%Math.ceil(form.capacity/(batch||1));
       const progress=clamp(form.age/(['spermWhale','manta','batRay','whaleShark','humpback'].includes(id)?1.8:.54));
-      const stroke=Math.sin(Math.PI*progress);
+      const stroke=id==='anemone' ? Math.max(Math.sin(Math.PI*progress),clamp(f.breath)) : Math.sin(Math.PI*progress);
       gl.uniform3f(p.u.uAction,stroke,form.age*.65,batch);
       gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? .48 : 0,this.flashOf(i)),slot);
       return form;
