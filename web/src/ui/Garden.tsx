@@ -316,7 +316,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => {
     const el = overlay.current; if (!el) return;
     const ctx = el.getContext('2d')!;
-    let raf = 0, beats = 0, pulse = 0, glow = 0, echoes = player.telemetry.echoes;
+    let raf = 0, beats = 0, pulse = 0, echoes = player.telemetry.echoes;
     const lastHits = [...player.telemetry.hits];
     const rings: { x: number; y: number; r: number; t: number }[] = [];
     const ringAt: number[] = [];
@@ -328,29 +328,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       const ss = sRef.current, tel = player.telemetry, m = modeById(ss.onBreak ? 'relax' : ss.modeId);
       if (tel.beats !== beats) { beats = tel.beats; pulse = 1; } else pulse *= 0.92;
-      glow += ((ss.playing ? 1 : 0.35) - glow) * 0.04;
       const breath = ss.playing ? tel.breath : 0.3 + 0.2 * Math.sin(t / 1800);
       apiRef.current?.setLevel(breath, pulse * (ss.playing ? 1 : 0));
-      const cx = w / 2, cy = h * 0.5, R = Math.min(w, h) * 0.13 * (0.82 + 0.25 * breath + 0.04 * pulse) * (0.7 + 0.3 * glow);
-      const [c0, c1, c2] = m.palette;
-      for (const [rr, col, a] of [[3.2, c1, 0.07], [1.9, c2, 0.11], [1.0, c2, 0.22]] as [number, string, number][]) {
-        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * rr);
-        gr.addColorStop(0, hexA(col, a * glow * 1.4)); gr.addColorStop(0.45, hexA(col, a * glow)); gr.addColorStop(1, hexA(c0, 0));
-        ctx.fillStyle = gr; ctx.fillRect(cx - R * rr, cy - R * rr, R * rr * 2, R * rr * 2);
-      }
-      // the timer ring empties as time runs out
-      const end = ss.timerEndsAt || ss.phaseEndsAt;
-      if (ss.playing && end) {
-        const total = ss.timerEndsAt ? ss.timerMinutes * 60000 : (ss.onBreak ? settings.get().focusBreak : settings.get().focusWork) * 60000;
-        const f = Math.max(0, Math.min(1, (end - Date.now()) / total));
-        ctx.lineWidth = 2; ctx.lineCap = 'round';
-        ctx.strokeStyle = hexA(c2, 0.18); ctx.beginPath(); ctx.arc(cx, cy, R * 1.55, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = hexA(c2, 0.75); ctx.beginPath(); ctx.arc(cx, cy, R * 1.55, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
-      }
-      if (ss.sessionId && ss.sessionPhase) {
-        ctx.lineWidth = 1.2; ctx.strokeStyle = hexA(c2, 0.35);
-        ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, -Math.PI / 2, -Math.PI / 2 + ss.sessionProgress * Math.PI * 2); ctx.stroke();
-      }
+      // No glow in the middle of the water: the scene itself is the picture. The timer lives in the header.
+      const c2 = m.palette[2];
       const now2 = performance.now();
       // the finger's trail: a glowing line that fades from the tail
       if (!press.current) trail.current = trail.current.filter((q) => now2 - q.t < 900);

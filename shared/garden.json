@@ -92,7 +92,7 @@
         "dolphin",
         "humpback"
       ],
-      "realm": "coral",
+      "realm": "lagoon",
       "why": "Open sky and bright piano to lift your mood"
     },
     "wake": {
@@ -103,7 +103,7 @@
         "dolphin",
         "eagleRay"
       ],
-      "realm": "lagoon",
+      "realm": "coral",
       "why": "Sunlight and birds at the top of the reef to start the day"
     },
     "binaural": {
@@ -158,7 +158,7 @@
         "whaleShark",
         "eagleRay"
       ],
-      "realm": "cambrian",
+      "realm": "kelp",
       "why": "A busy early reef in warm shallows, with birds and streams from the shore"
     },
     "ocean": {
@@ -169,7 +169,7 @@
         "blueWhale",
         "whaleShark"
       ],
-      "realm": "whales",
+      "realm": "coral",
       "why": "Open-water waves and the whales' long songs, slow as breathing"
     },
     "orbit": {
@@ -180,7 +180,7 @@
         "jelly",
         "spermWhale"
       ],
-      "realm": "abyss",
+      "realm": "ember",
       "why": "Weightless in the dark, the sound drifting round you"
     },
     "asmr": {
@@ -191,7 +191,7 @@
         "turtle",
         "jelly"
       ],
-      "realm": "ediacara",
+      "realm": "drift",
       "why": "Close, crackly little sounds in a soft, still garden"
     },
     "solfeggio": {
@@ -235,7 +235,7 @@
         "manta",
         "beluga"
       ],
-      "realm": "coral",
+      "realm": "lagoon",
       "why": "Floating on the swell: slow waves set slow breathing"
     },
     "winddown": {

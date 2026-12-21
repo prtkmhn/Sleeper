@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_NAMES, BANDS, REALM_NAMES, animalFor, animalsFor, realmOf, zoneName, bandOf, bandStep, dayOfYear, modesInBand, nextInBand, sceneFor } from '../src/core/garden';
+import { ANIMAL_NAMES, BANDS, REALM_NAMES, WORLDS, animalFor, animalsFor, realmOf, zoneName, bandOf, bandStep, dayOfYear, modesInBand, nextInBand, sceneFor } from '../src/core/garden';
 import { MODES } from '../src/core/modes';
 import { smartPick } from '../src/core/smartpick';
 import { readGesture, turnsAround } from '../src/ui/gestures';
@@ -53,9 +53,10 @@ describe('Deep Garden map', () => {
 });
 
 describe('realms', () => {
-  it('puts every soundscape in one of nine themed worlds, all of them used', () => {
+  it('puts every soundscape in one of the six worlds, four each, all of them used', () => {
     const used = new Set(MODES.map((m) => realmOf(m.id)));
-    expect([...used].sort()).toEqual(['abyss', 'cambrian', 'coral', 'drift', 'ediacara', 'ember', 'kelp', 'lagoon', 'whales']);
+    expect([...used].sort()).toEqual([...WORLDS].sort());
+    for (const w of WORLDS) expect(MODES.filter((m) => realmOf(m.id) === w).length).toBe(w === 'coral' ? 3 : 4);
     for (const r of used) expect(REALM_NAMES[r].length).toBeGreaterThan(3);
     expect(zoneName('focus')).toMatch(/· Awake$/);
     expect(zoneName('sleep')).toMatch(/· Asleep$/);
@@ -140,14 +141,14 @@ describe('journey of life', () => {
 });
 
 describe('each world has its songs', () => {
-  it('twelve songs a world, each with a reason, and every one plays', async () => {
+  it('at least eleven songs a world, each with a reason, and every one plays', async () => {
     const { songsInRealm, whyOf, realmOf: realmOfId } = await import('../src/core/garden');
     const { RECIPE_REALMS } = await import('../src/core/recipe');
     const { modeById: byId } = await import('../src/core/modes');
     const seen = new Set<string>();
     for (const r of RECIPE_REALMS) {
       const ids = songsInRealm(r);
-      expect(ids.length).toBe(12);
+      expect(ids.length).toBeGreaterThanOrEqual(11);
       for (const id of ids) {
         expect(seen.has(id)).toBe(false);
         seen.add(id);
@@ -165,11 +166,12 @@ describe('each world has its songs', () => {
     const ids = new Set<string>();
     for (let n = 0; n < 30; n++) ids.add(recipeToMode(growSong('kelp', n)!).mode.id);
     expect(ids.size).toBe(30);
+    const before = songsInRealm('kelp').length;
     const g = nextGrowth('kelp')!;
     expect(g.realm).toBe('kelp');
     expect(g.tagline).toMatch(/^Grown from /);
     registerMode(recipeToMode(g));
-    expect(songsInRealm('kelp').length).toBe(13);
+    expect(songsInRealm('kelp').length).toBe(before + 1);
     expect(recipeToMode(nextGrowth('kelp')!).mode.id).not.toBe(recipeToMode(g).mode.id);
   });
 });

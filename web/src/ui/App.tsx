@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { MODES, modeById } from '../core/modes';
+import { modeById } from '../core/modes';
+import { REALM_NAMES, WORLDS, modesInRealm } from '../core/garden';
 import { SESSIONS, sessionById } from '../core/sessions';
 import { player } from '../audio/player';
 import { boot, play, rateNight, startPrompt, toggle, useSession } from '../state/session';
@@ -19,10 +20,6 @@ import { Sheet } from './Sheet';
 
 type SheetName = GardenSheet | { session: string } | null;
 
-const GROUPS: { id: string; title: string }[] = [
-  { id: 'music', title: 'Soundscapes' }, { id: 'nature', title: 'Nature' },
-  { id: 'tones', title: 'Tones and noise' }, { id: 'artist', title: 'Original series' },
-];
 const SESSION_GROUPS: { id: string; title: string }[] = [
   { id: 'focus', title: 'Focus sessions' }, { id: 'rest', title: 'Rest and wake' }, { id: 'calm', title: 'Calm and care' },
 ];
@@ -78,7 +75,7 @@ function DescribeSheet({ onClose }: { onClose: () => void }) {
 
 function LibrarySheet({ onClose, onSheet }: { onClose: () => void; onSheet: (s: SheetName) => void }) {
   return (
-    <Sheet title="All soundscapes" onClose={onClose}>
+    <Sheet title="Sounds" onClose={onClose}>
       <Home onOpen={(id) => { void play(id); onClose(); }} onSheet={onSheet} onPlayer={onClose} />
     </Sheet>
   );
@@ -128,11 +125,6 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
   const nowName = s.label ?? (s.sessionId ? sessionById(s.sessionId)?.name : null) ?? modeById(s.modeId).name;
   return (
     <div className="home in-sheet">
-      <div className="chips shortcuts">
-        {['relax', 'focus', 'sleep', 'move'].map((id) => (
-          <button key={id} className="chip" onClick={() => onOpen(id)}>{modeById(id).name}</button>
-        ))}
-      </div>
       <p className="eyebrow">{greeting(d)} · {ctx.join(' · ')}</p>
 
       <button className="hero" onClick={() => onOpen(sug.id)} style={{ ['--a' as string]: sug.palette[0], ['--b' as string]: sug.palette[1], ['--c' as string]: sug.palette[2] }}>
@@ -162,6 +154,33 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
       {st.favorites.length > 0 && <KeyRow title="Favorites" keys={st.favorites} name={keyName} color={keyColor} open={openKey} />}
       {st.recents.length > 0 && <KeyRow title="Recent" keys={st.recents} name={keyName} color={keyColor} open={openKey} />}
 
+      {WORLDS.map((w) => (
+        <section key={w} className="world-group">
+          <h2 className="section world-label">{REALM_NAMES[w]}</h2>
+          <div className="grid">
+            {modesInRealm(w).map((id) => {
+              const m = modeById(id);
+              return (
+                <button key={id} className={`tile ${s.modeId === id && !s.sessionId ? 'on' : ''}`} onClick={() => onOpen(id)} style={{ ['--a' as string]: m.palette[0], ['--b' as string]: m.palette[1], ['--c' as string]: m.palette[2] }}>
+                  <span className="tile-orb" />
+                  {st.favorites.includes(`m:${id}`) && <span className="tile-fav"><Heart on /></span>}
+                  <span className="tile-name">{m.name}</span>
+                  <span className="tile-tag">{reasonFor(id)}</span>
+                </button>
+              );
+            })}
+            {w === 'coral' && (
+              <button className="tile" onClick={() => onSheet({ session: 'journey' })}>
+                <span className="tile-orb" />
+                <span className="tile-name">Journey of Life</span>
+                <span className="tile-tag">Rise through seven eras of the sea</span>
+              </button>
+            )}
+          </div>
+        </section>
+      ))}
+
+      <h2 className="section">Timed sessions</h2>
       {SESSION_GROUPS.map((g) => (
         <section key={g.id}>
           <h2 className="section">{g.title}</h2>
@@ -181,21 +200,6 @@ function Home({ onOpen, onSheet, onPlayer }: { onOpen: (id: string) => void; onS
         </section>
       ))}
 
-      {GROUPS.map((g) => (
-        <section key={g.id}>
-          <h2 className="section">{g.title}</h2>
-          <div className="grid">
-            {MODES.filter((m) => m.group === g.id).map((m) => (
-              <button key={m.id} className="tile" onClick={() => onOpen(m.id)} style={{ ['--a' as string]: m.palette[0], ['--b' as string]: m.palette[1], ['--c' as string]: m.palette[2] }}>
-                <span className="tile-orb" />
-                {st.favorites.includes(`m:${m.id}`) && <span className="tile-fav"><Heart on /></span>}
-                <span className="tile-name">{m.name}</span>
-                <span className="tile-tag">{reasonFor(m.id)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
       {days > 0 && <p className="hint center">{days === 1 ? 'You listened today.' : `${days} days in a row.`}</p>}
     </div>
   );

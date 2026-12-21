@@ -8,6 +8,7 @@ import { COMMON } from './shaders/common';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Voice } from '../core/voices';
+import { WORLDS } from '../core/garden';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
@@ -410,7 +411,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   // the ocean map over the water
   const map = new OceanMap(canvas.parentElement);
   canvas.after(map.canvas);
-  map.setIslands(Object.keys(MAP_LAYOUT).filter((id) => REALMS[id]).map((id) => ({
+  map.setIslands(Object.keys(MAP_LAYOUT).filter((id) => REALMS[id] && (WORLDS as string[]).includes(id)).map((id) => ({
     id, name: REALMS[id].name, feel: MAP_FEEL[id] ?? '', x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
@@ -433,7 +434,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (nowMs + 1 < nextDrawMs) return;
     nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
-    const dt = Math.min(0.05, last ? (nowMs - last) / 1000 : 1 / 60);
+    const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
+    const dt = Math.min(0.05, realDt);
     last = nowMs;
     time += dt;
     adapt(dt, interval);
@@ -448,7 +450,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // dives and drifts between realms
     let veil = 0, offY = 0, offX = 0, rush = 0;
     if (dive.t >= 0) {
-      dive.t += dt;
+      // Real time, not the capped step: a slow or throttled browser must still arrive in
+      // a few seconds instead of sitting for a minute behind the veil.
+      dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
       veil = Math.sin(p * Math.PI) ** 2 * 0.92;
       if (!dive.swapped && p >= 0.5) {
