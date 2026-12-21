@@ -17,7 +17,18 @@ const rooms = {
   abyss:[0.89,2200,0.32,0.19], kelp:[0.69,3400,0.19,0.42],
   lagoon:[0.75,6200,0.21,0.72], coral:[0.62,5200,0.16,0.62],
 };
-const mix:Record<string,number>={};
+// Static trims leave the musical dynamics intact. Dry-bus corrections precede the room.
+const mix:Record<string,number>={
+  sleep:0.95,lullaby:0.93,hibernation:0.95,odyssey:0.84,
+  study:1.13,relax:1.12,rain:1.12,nature:1.14,
+  focus:1,deeperfocus:0.98,uplift:1.02,recovery:0.82,
+  move:0.84,wake:1.18,ocean:1.15,skipping:1.05,
+};
+const trims:Record<string,LayerTrims>={
+  sleep:{bells:0.7},lullaby:{bells:0.65},hibernation:{bells:0.4},odyssey:{bells:0.48,arp:1.14},
+  deeperfocus:{pad:0.82,pulse:0.84,arp:1.24},recovery:{bells:1.45},rain:{bells:1.23},
+  nature:{bells:1.1},wake:{arp:2.2},skipping:{bells:2.1},move:{pulse:2},uplift:{arp:2.25},
+};
 const block=32;
 
 class Seat {
@@ -91,6 +102,7 @@ export class StageBand {
     const inst=s.inst;
     const sampled=inst!=='beat' && inst!=='synth';
     const base=sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
+    if (!sampled || this.bank[inst]?.length) vel*=trims[this.stage.id]?.[s.part] ?? 1;
     s.pool[s.active++].start(this.bank,inst,midi,vel*base,pan,sustain,hold,drum,rooms[this.stage.world][3]);
     s.last=this.clock;
     this.meter.hits[PARTS.indexOf(s.part)]++;
@@ -107,10 +119,17 @@ export class StageBand {
     const pitch=(d:number)=>scaleNote(root,scale,d);
     if (s.part==='pad' || s.part==='bass') {
       const span=this.stage.breath ? 4 : 16;
-      if (!first && slot%span) return;
+      if (!first && slot%span) {
+        // In Ocean the humpback is the entire cast. Let one desk answer the
+        // swell, resolving down to a chord tone before the next wave.
+        if (this.stage.id==='ocean' && (slot===8 || slot===11))
+          this.note(s,pitch(degree+(slot===8 ? 3 : 2))+12,0.72,0.25,beat*1.4,0,true);
+        return;
+      }
       const low=s.part==='bass';
       const chord=low ? [pitch(degree)-12] : (scale.length===5 ? [0,2,3] : [0,2,4]).map(d=>pitch(degree+d));
-      this.previous=voiceLead(this.previous,chord,low ? 35 : 43,low ? 55 : 68);
+      const rain=this.stage.id==='rain';
+      this.previous=voiceLead(this.previous,chord,low || rain ? 35 : 43,low || rain ? 55 : 68);
       this.previous.forEach((m,k)=>this.note(s,m,low ? 1.4 : 0.85-0.08*k,(k-1)*0.18,beat*span/2+0.12,0,true));
       this.meter.chord=bar%4;
       return;
@@ -134,13 +153,16 @@ export class StageBand {
       return;
     }
     const reply=s.part==='arp';
-    const idx=(reply ? answers : calls).indexOf(slot);
+    const pickup=this.stage.id==='nature' && reply && slot<8 && !this.seats[1].joined;
+    const idx=(pickup ? calls : reply ? answers : calls).indexOf(slot);
     if (!first && idx<0 && !(busy>1.5 && slot%4===3)) return;
     const j=Math.max(0,idx);
     const contour=shape[(reply ? shape.length-1-j%shape.length : j+bar*(shape.length===4 && calls.length===1 ? 1 : 0))%shape.length];
     const d=degree+contour+(bar%4===2 && !reply ? 1 : 0);
     const octave=s.inst==='glock' ? 24 : s.inst==='pizz' || s.inst==='marimba' || reply ? 0 : 12;
-    this.note(s,pitch(d)+octave,(reply ? 0.72 : 1)*(1-0.055*j),reply ? 0.27 : -0.09,beat*(reply ? 1 : 1.65));
+    if (this.stage.id==='wake' && !reply && (slot===0 || slot===8))
+      this.note(s,pitch(degree+(slot ? 4 : 0))-12,0.76,-0.28,beat*3.7);
+    this.note(s,pitch(d)+octave,(reply ? 0.72 : 1)*(1-0.055*j),reply ? 0.27 : -0.09,beat*(reply ? 1 : this.stage.id==='wake' ? 3 : 1.65));
   }
 
   private advance() {
