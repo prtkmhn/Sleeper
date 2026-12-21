@@ -37,7 +37,7 @@ export function smartPick(i: PickInputs): Pick {
   }
   if (h >= 17 && h < 20) {
     if ((i.stepsToday ?? 0) > 9000) return { mode: 'recovery', why: 'A big day on your feet' };
-    return { mode: wet ? 'fireside' : 'relax', why: wet ? 'A wet evening' : 'Evening' };
+    return { mode: wet ? 'rain' : 'relax', why: wet ? 'A wet evening' : 'Evening' };
   }
-  return { mode: 'winddown', why: 'Winding down for bed' };
+  return { mode: 'lullaby', why: 'Winding down for bed' };
 }

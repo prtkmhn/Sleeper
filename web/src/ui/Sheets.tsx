@@ -9,7 +9,8 @@ import {
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
 import { Headphones, Heart } from './icons';
-import { MODES } from '../core/modes';
+import { publicStage } from './sounds';
+import { STAGES, STAGE_IDS } from '../core/stage';
 import { Sheet } from './Sheet';
 import { BUSY_MAX, BUSY_MIN, VOICES, type Voice, busyWord } from '../core/voices';
 import { fishFor } from './fish';
@@ -28,7 +29,7 @@ export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: 
   const sp = sessionById(id);
   const st = useSettings();
   const [mins, setMins] = useState(sp?.defaultMinutes ?? 30);
-  if (!sp) return null;
+  if (!sp || sp.journey || !publicStage(sp.mode) || (sp.outroMode && !publicStage(sp.outroMode))) return null;
   const mode = modeById(sp.mode);
   const key = `s:${sp.id}`;
   return (
@@ -241,8 +242,9 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const st = useSettings();
   const stats = useStats();
-  const week = minutesByMode(stats.sessions, Date.now() - 7 * 86400000);
-  const ins = weekInsights(stats.sessions);
+  const sessions = stats.sessions.filter((entry) => publicStage(entry.mode));
+  const week = minutesByMode(sessions, Date.now() - 7 * 86400000);
+  const ins = weekInsights(sessions);
   const dayMax = Math.max(1, ...ins.days);
   const delta = ins.minutes - ins.lastWeekMinutes;
   const total = Object.values(week).reduce((a, b) => a + b, 0);
@@ -250,9 +252,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="You" onClose={onClose}>
       <div className="stats">
-        <div><b>{streak(stats.sessions)}</b><span>day streak</span></div>
+        <div><b>{streak(sessions)}</b><span>day streak</span></div>
         <div><b>{Math.round(total)}</b><span>minutes this week</span></div>
-        <div><b>{stats.sessions.length}</b><span>sessions</span></div>
+        <div><b>{sessions.length}</b><span>sessions</span></div>
       </div>
       <h3>This week</h3>
       <div className="week">
@@ -262,15 +264,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </div>
       <ul className="insights">
         {ins.minutes > 0 && <li>{ins.lastWeekMinutes > 0 ? `${Math.abs(delta)} minutes ${delta >= 0 ? 'more' : 'less'} than last week.` : `${ins.minutes} minutes over ${ins.sessions} sessions.`}</li>}
-        {ins.topMode && <li>Most played: {modeById(ins.topMode).name}{ins.topSession ? `, and ${sessionById(ins.topSession)?.name ?? ins.topSession} as a session` : ''}.</li>}
+        {ins.topMode && <li>Most played · {publicStage(ins.topMode)?.name}</li>}
         {ins.usualHour !== null && <li>You usually start around {clock(ins.usualHour)}.</li>}
         {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
       </ul>
       <div className="bars">
-        {MODES.filter((m) => week[m.id]).map((m) => (
+        {STAGE_IDS.map((id) => STAGES[id]).filter((m) => week[m.id]).map((m) => (
           <div className="bar" key={m.id}>
             <span>{m.name}</span>
-            <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.palette[1]}, ${m.palette[2]})` }} />
+            <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.look.palette[1]}, ${m.look.palette[2]})` }} />
             <em>{Math.round(week[m.id])}m</em>
           </div>
         ))}

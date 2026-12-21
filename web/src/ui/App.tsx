@@ -1,10 +1,10 @@
 import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 import { useEffect, useState } from 'react';
 import { SoundPicker } from './picker/SoundPicker';
-import { selectMode } from '../state/session';
+import { publicStage, stageFromSearch } from './sounds';
 import { modeById } from '../core/modes';
 import { player } from '../audio/player';
-import { boot, getSession, play, startPrompt } from '../state/session';
+import { boot, getSession, play, selectMode, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
 import { Spark } from './icons';
 import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
@@ -40,9 +40,14 @@ export function App() {
   useDeliberateTaps();
   const st = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);
-  useEffect(() => { boot(); }, []);
+  useEffect(() => {
+    boot();
+    const linked = stageFromSearch(window.location.search);
+    if (linked && linked.id !== getSession().modeId) selectMode(linked.id);
+  }, []);
 
   function chooseSound(id: string) {
+    if (!publicStage(id)) return;
     selectMode(id);
     if (!getSession().playing && !getSession().starting) void play(id);
     setSheet(null);
@@ -96,7 +101,7 @@ function Onboarding() {
         </ul>
         <button className="primary" onClick={() => {
           player.prepareWater();
-          void play(getSession().modeId);
+          void play((stageFromSearch(window.location.search) ?? publicStage(getSession().modeId))?.id ?? 'sleep');
           settings.set({ onboarded: true });
         }}>Start listening</button>
         <p className="hint center">Best with headphones.</p>
