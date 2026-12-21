@@ -1,4 +1,4 @@
-// Offline render of each stage without external ambience, to WAV, with level stats.
+﻿// Offline render of each stage without external ambience, to WAV, with level stats.
 // Usage: npx tsx scripts/render-worlds.ts <outDir> [seconds]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -89,20 +89,22 @@ function render(id:string,solo?:Part,len=seconds) {
     flux.push(f);
   }
   const onsets:number[]=[];
+  const smooth=flux.map((f,i)=>(f*2+(flux[i-1]??0)+(flux[i+1]??0))*0.25);
+  const floor=2*smooth.reduce((a,v)=>a+v,0)/smooth.length;
   for(let i=8;i<flux.length-8;i++) {
-    const local=flux.slice(i-8,i+9);
-    if(flux[i]>1.65*local.reduce((x,y)=>x+y)/17 && flux[i]===Math.max(...local) && flux[i]>1)
+    const local=smooth.slice(i-8,i+9);
+    if(smooth[i]>1.65*local.reduce((x,y)=>x+y)/17 && smooth[i]===Math.max(...local) && smooth[i]>floor)
       onsets.push(fmt(i*512/sr));
   }
   // Fit the pulse to observed attack intervals, resolving half/double ambiguity
   // with the chart's starting tempo. Sparse pads can span many beats.
-  const attacks=[...new Set(Object.values(hits).flat())].sort((a,b)=>a-b);
+  const attacks=[...new Set(b.stage.swing ? hits.pulse.filter((_,i)=>!(i%2)) : Object.values(hits).flat())].sort((a,b)=>a-b);
   const periods:number[]=[];
   for(let i=1;i<attacks.length;i++){
     const d=attacks[i]-attacks[i-1], beats=Math.round(d*b.score.bpm/30)/2;
     if(beats>=0.5 && Math.abs(d*b.score.bpm/60-beats)<0.14) periods.push(60*beats/d);
   }
-  const bpm=periods.sort((a,b)=>a-b)[periods.length>>1];
+  const bpm=periods.length ? periods.sort((a,b)=>a-b)[periods.length>>1] : 0;
   const row={name,bpm:fmt(bpm),rate:fmt(onsets.length/len),centroid:fmt(moment/mass),rms:fmt(db(sum/(total*2))),
     bands:bands.map(v=>fmt(100*v/mass)),peak:fmt(db(peak*peak)),clicks,jump:fmt(jump),speed:fmt(speed),
     instruments:b.seats.filter(s=>!solo||s.part===solo).map(s=>s.inst).sort(),entries};
