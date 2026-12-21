@@ -1,10 +1,6 @@
-import { classify, pairGesture } from './gestures';
-import { bandStep, modesInBand } from '../core/garden';
-import { extendTimer, setVolume } from '../state/session';
-// Listening, drawing and exploring the map have separate input paths.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
+import { bandStep, modesInBand, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
@@ -12,10 +8,11 @@ import { smartPick } from '../core/smartpick';
 import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { extendTimer, setVolume, endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
+import { classify, pairGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
 import { Dock, GhostGuide, SonarGauge, WorldCard, ZoneCard } from './GardenControls';
@@ -151,6 +148,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   /** The notes you drew, where you drew them: the composer plays them back and each lights up again. */
   const drawn = useRef<Pt[]>([]);
   const echoGlow = useRef<Pt[]>([]);
+  useEffect(() => {
+    trail.current = [];
+    drawn.current = [];
+    echoGlow.current = [];
+    ripples.current = [];
+  }, [s.modeId]);
   const toastTimer = useRef(0);
   const tiltStop = useRef<(() => void) | null>(null);
   const apiRef = useRef(api); apiRef.current = api;
@@ -421,7 +424,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (Math.abs(ratio - 1) < 0.035 && !Number.isFinite(a.sounded)) return;
       const busy = clampN(Math.round((a.busy + Math.log(ratio) * 1.45) * 20) / 20, BUSY_MIN, BUSY_MAX);
       if (busy !== (shape?.busy ?? 1)) setPart(k, { busy });
-      word = busy < a.busy ? 'calmer' : 'busier';
+      word = (busy < a.busy ? 'calmer' : 'busier') + ' · ' + busy.toFixed(2) + '×';
       fraction = (busy - BUSY_MIN) / (BUSY_MAX - BUSY_MIN);
       x = (a.last.x + a.pinch.point.x) / 2;
       y = (a.last.y + a.pinch.point.y) / 2;
@@ -431,7 +434,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       const step = clampN(Math.round((a.pitch * 12 + dx / 10) / 4), -3, 3);
       const pitch = Math.sign(step) * [0, 5, 7, 12][Math.abs(step)] / 12;
       if (pitch !== (shape?.pitch ?? 0)) setPart(k, { pitch });
-      word = dx < 0 ? 'lower' : 'higher';
+      word = background(k) ? (pitch < 0 ? 'darker' : pitch > 0 ? 'brighter' : 'natural') : dx < 0 ? 'lower' : 'higher';
       fraction = (pitch + 1) / 2;
     } else {
       const level = clampN(Math.round((a.level + dy / 128) * 40) / 40, 0, 2);
@@ -492,10 +495,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         return;
       }
       if (b.kind === 'twist') {
-        const v = clampN(b.texture + b.turn / Math.PI, 0, 1);
+        const v = clampN(b.texture + b.turn / 1.35, 0, 1);
         player.setTexture(v);
         api?.stir(...norm(mid), v + 0.3);
-        feedback.current = { ...mid, radius: 55, at: p.t, fraction: v, word: 'Texture · ' + Math.round(v * 100) + '%' };
+        feedback.current = { ...mid, radius: 55, at: p.t, fraction: v, word: (v < 0.35 ? 'Sparse · ' : v > 0.65 ? 'Full · ' : 'Texture · ') + Math.round(v * 100) + '%' };
         return;
       }
       if (mapOn) {
@@ -550,7 +553,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (!a || (a.id !== e.pointerId && a.pinch?.id !== e.pointerId)) return;
     cancel();
     const p = point(e);
-    if (a.pinch?.kind === 'twist') settings.set({ texture: clampN(a.pinch.texture + a.pinch.turn / Math.PI, 0, 1) });
+    if (a.pinch?.kind === 'twist') settings.set({ texture: clampN(a.pinch.texture + a.pinch.turn / 1.35, 0, 1) });
     if (a.pinch || a.orbit) return;
     if (!mapOn && !a.fish && a.volume === undefined) {
       const g = classify([...a.path, p], e.currentTarget.clientWidth / 2, e.currentTarget.clientHeight / 2, previous.current);
@@ -670,7 +673,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.fillStyle = '#effffd';
         const edge = ctx.measureText(word).width / 2 + 10;
         const textY = y - radius < Math.min(175, h * 0.23) ? y + radius + 23 : y - radius - 23;
-        ctx.fillText(word, clampN(x, edge, w - edge), clampN(textY, 32, h - 92));
+        const tx = clampN(x, edge, w - edge - 36), ty = clampN(textY, 32, h - 92);
+        ctx.strokeStyle = 'rgba(0,12,28,.8)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+        ctx.strokeText(word, tx, ty);
+        ctx.fillText(word, tx, ty);
         ctx.restore();
       }
     };
@@ -713,7 +719,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         const label = hover ? animalName(g.id) + ' · ' + partLabel(g.voice) : partLabel(g.voice);
         const edge = ctx.measureText(label).width / 2 + 8;
         ctx.fillStyle = 'rgba(235,255,251,' + alpha + ')';
-        ctx.fillText(label, clampN(p.x, edge, w - edge), p.y - p.r * 0.75 - 14);
+        const tx = clampN(p.x, edge, w - edge - 52), ty = p.y - p.r * 0.75 - 14;
+        ctx.strokeStyle = 'rgba(0,12,28,' + alpha * 0.8 + ')'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+        ctx.strokeText(label, tx, ty);
+        ctx.fillText(label, tx, ty);
       });
       ctx.restore();
     };
