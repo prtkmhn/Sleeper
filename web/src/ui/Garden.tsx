@@ -6,7 +6,7 @@ import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
-import { NATURE_LAYERS, type LayerName } from '../core/types';
+import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
 import { endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
@@ -379,7 +379,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     } else {
       const level = clampN(Math.round((a.level + dy / 128) * 40) / 40, 0, 2);
       if (k === 'sea' && level > 0 && st.ocean === 0) setOceanLevel(0.5);
-      if (background(k) && level > 0 && !st.ambience) settings.set({ ambience: 0.25 });
+      if (background(k) && level > 0 && !settings.get().ambience) {
+        // Opening one ghost mustn't open every other weather part. Transfer
+        // the mute to the other active sliders before raising the master.
+        const now = settings.get(), trims: LayerTrims = { ...now.trims[base.id] };
+        for (const other of PARTS) {
+          if (other !== k && background(other) && s.params.layers[other]) trims[other] = 0;
+        }
+        settings.set({ ambience: 0.25, trims: { ...now.trims, [base.id]: trims } });
+        player.setTrims(trims);
+      }
       if (level !== partLevel(k)) {
         if (natureLayer(k)) setNatureLevel(k, level / 2);
         else setTrim(k, level);

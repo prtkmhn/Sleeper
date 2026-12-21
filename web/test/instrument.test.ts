@@ -68,6 +68,35 @@ describe('playing the reef', () => {
     expect(themes.size).toBe(6);
   });
 
+  it.each(['noise', 'sea'] as const)('auditions %s through a closed master, then falls silent', k => {
+    const mode = modeById('noise'), engine = new LullEngine(16000, 8);
+    engine.setMode(mode, computeSoundParams(mode, { hour: 12 }));
+    engine.setAmbience(0);
+    engine.setOcean({ amount: 0, depth: 1, animals: [] });
+    engine.setTrims(Object.fromEntries(PARTS.map(v => [v, 0])));
+    engine.play();
+    const a = new Float32Array(16000), b = new Float32Array(16000);
+    engine.process(a, b, a.length);
+    expect(a.every(v => v === 0)).toBe(true);
+    engine.phrase(k);
+    engine.process(a, b, a.length);
+    expect(a.some(v => Math.abs(v) > 0.001)).toBe(true);
+    expect(engine.telemetry.hits[PARTS.indexOf(k)]).toBe(3);
+    for (let i = 0; i < 5; i++) engine.process(a, b, a.length);
+    expect(a.every(v => Math.abs(v) < 0.0001)).toBe(true);
+  });
+
+  it('hands the opening phrase to another audible part when the melody is muted', () => {
+    const mode = modeById('move'), engine = new LullEngine(16000, 9);
+    engine.setWorld(worldMusicFor('coral'));
+    engine.setMode(mode, computeSoundParams(mode, { hour: 12 }));
+    engine.play();
+    engine.setTrims({ bells: 0 });
+    engine.process(new Float32Array(32000), new Float32Array(32000), 32000);
+    expect(engine.telemetry.hits[0]).toBe(0);
+    expect(engine.telemetry.hits[PARTS.indexOf('pad')]).toBeGreaterThan(1);
+  });
+
   it('auditions muted fish without unmuting the mix or draining a backlog', () => {
     const mode = modeById('move');
     const engine = new LullEngine(16000, 8);

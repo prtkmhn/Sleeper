@@ -68,7 +68,7 @@ class Glide {
 }
 
 /** A short ringing blip: a bubble (pitch rising as it frees itself), a sonar ping, or one click. */
-class Blip {
+export class Blip {
   active = false;
   private ph = 0;
   private f = 0;
@@ -142,11 +142,6 @@ export class Ocean {
   rate = 1;
   busy = 1;
   hits = 0;
-
-  bubble(): void {
-    this.blip().start(this.rng.range(540, 980), 3, 0.21, 0.19, this.rng.range(-0.45, 0.45));
-    this.hits++;
-  }
 
   get active(): boolean {
     return this.amount > 0 || this.amountS > 0.0005;
