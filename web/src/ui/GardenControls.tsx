@@ -27,13 +27,14 @@ export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools 
 }
 
 const STEPS = [
-  { cls: 'draw', text: 'Draw on the water to play a melody' },
-  { cls: 'side', text: 'Flick sideways for another sound' },
-  { cls: 'down', text: 'Flick down to sink toward sleep' },
-  { cls: 'circle', text: 'Circle the glow to add five minutes' },
-  { cls: 'hold', text: 'Hold still to open the menu' },
-  { cls: 'up', text: 'Drag a fish up to hear more of its part' },
-  { cls: 'tilt', text: 'Tilt your phone to look around' },
+  { cls:'hold', text:'Tap a player to cue it. Hold to hear it alone.' },
+  { cls:'up', text:'Drag up or down on a player to change its volume.' },
+  { cls:'side', text:'Flick a player sideways to mute. Tap its icon to recall.' },
+  { cls:'side', text:'Sweep across open water to switch sounds.' },
+  { cls:'circle', text:'Circle faster or slower to set the tempo.' },
+  { cls:'up', text:'Move two fingers up or down for master volume.' },
+  { cls:'hold', text:'Tap the water for a note. Hold for tools and moods.' },
+  { cls:'tilt', text:'Tilt your phone to look around.' },
 ];
 export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt: boolean }) {
   const steps = withTilt ? STEPS : STEPS.slice(0, -1);
@@ -46,7 +47,7 @@ export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt:
   return (
     <div className="ghost" onClick={() => (i + 1 < steps.length ? setI(i + 1) : onDone())} role="dialog" aria-label="How to use the water">
       <div className={`ghost-stage g-${s.cls}`} key={i}>
-        <i className="g-glow" />
+
         {s.cls === 'circle' && <svg className="g-path" viewBox="0 0 200 200"><circle cx="100" cy="100" r="62" /></svg>}
         {s.cls === 'draw' && <svg className="g-path" viewBox="0 0 200 200"><path d="M30 120 C 60 60, 90 160, 120 90 S 170 70, 180 110" /></svg>}
         {s.cls === 'tilt' ? <i className="g-phone" /> : <i className="g-finger"><b /></i>}

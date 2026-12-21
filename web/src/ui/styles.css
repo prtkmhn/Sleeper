@@ -262,7 +262,6 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 /* ---- the ghost finger ---- */
 .ghost { position: fixed; inset: 0; z-index: 19; display: grid; place-items: center; align-content: center; gap: 18px; background: rgba(2,10,18,.45); animation: w-in .5s ease both; color: #eefaff; }
 .ghost-stage { position: relative; width: 200px; height: 200px; }
-.g-glow { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: radial-gradient(circle, rgba(180,235,255,.22), transparent 70%); }
 .g-finger { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 24px 6px rgba(160,225,255,.55); }
 .g-finger b { position: absolute; inset: -2px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8); opacity: 0; }
 .g-path { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(200,240,255,.35); stroke-width: 2; stroke-dasharray: 6 8; }
@@ -405,3 +404,13 @@ button:active { opacity: .78; }
 .stage-map button { border-radius:40px; padding:12px 18px; border:1px solid var(--light); background:#031625aa;
   box-shadow:inset 0 1px 12px #ffffff21,0 0 28px -9px var(--light); transform:translateX(22%); }
 .stage-map button:nth-child(even) { transform:translateX(-22%); }
+
+.player-dock:not(:focus-within) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.player-dock:focus-within { position:absolute; inset:12% 5% auto; max-width:520px; margin:auto; max-height:76%; overflow:auto;
+  background:#04182df5; border:1px solid #ffffff59; padding:18px; border-radius:24px; z-index:5; }
+.player-dock button { padding:12px; border-radius:16px; margin:3px; background:#ffffff14; }
+.player-dock [aria-pressed=true] { background:#abfaff; color:#00162c; }
+.player-dock fieldset { margin-top:12px; border:1px solid #fff5; border-radius:14px; }
+@media(prefers-reduced-motion:reduce) {
+  .garden *, .garden *::before { animation:none!important; transition:none!important; }
+}

@@ -1,3 +1,4 @@
+import { PlayerDock } from './conductor/Dock';
 import { musician } from './conductor/players';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
@@ -217,6 +218,30 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     return ()=>c.dispose();
   },[api,s.modeId,mapOn,eraIdx]);
 
+  useEffect(()=>{
+    const handle=(e:KeyboardEvent)=>{
+      if(e.key==='Escape' && showGuide) { closeGuide(); return; }
+      if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open],[role="dialog"]')) return;
+      if((e.target as Element)?.closest('input,textarea,select,[contenteditable]')) return;
+      const c=controller.current;
+      if(mapOn) { if(e.key==='Escape') openMap(false); return; }
+      if(!c) return;
+      switch(e.key) {
+        case ' ': if((e.target as Element)?.closest('button')||e.repeat) return; toggle(); break;
+        case 'ArrowLeft': step(-1); break;
+        case 'ArrowRight': step(1); break;
+        case 'ArrowUp': c.tempo(c.scale+.05); break;
+        case 'ArrowDown': c.tempo(c.scale-.05); break;
+        case 'm': mood(); break;
+        case 't': setMenu(true); break;
+        case 'Escape': if(c.solo>=0) c.partAction(c.solo,'solo'); break;
+        default:return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('keydown',handle);
+    return ()=>window.removeEventListener('keydown',handle);
+  });
   const timerText = s.playing && s.timerEndsAt ? countdown(s.timerEndsAt - now)
     : s.playing && s.phaseEndsAt ? countdown(s.phaseEndsAt - now)
     : s.timerKind === 'fixed' ? s.timerMinutes + 'm' : '';
@@ -278,6 +303,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
       </footer>
 
+      <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
+        mood={mood} map={()=>openMap(!mapOn)} dive={dive} />
       {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
