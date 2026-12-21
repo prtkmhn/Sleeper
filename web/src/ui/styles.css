@@ -201,8 +201,6 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .g-eyebrow { font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #c1dfe9; }
 .g-title { font-size: clamp(36px, 5vw, 50px); font-weight: 300; line-height: 1.1; letter-spacing: -.025em; margin-top: 8px; color: #f3fbff; }
 .g-sub { max-width: 32em; font-size: 15px; color: #d6ebf3; margin: 10px auto; line-height: 1.45; text-wrap: balance; }
-.joining { color: #cff8ee; font-size: 15px; letter-spacing: .04em; margin-top: 16px; }
-.joining:not(:empty)::before { content: '♪'; margin-right: 8px; }
 .garden::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#03111bd9, transparent 34%, transparent 67%, #03111bd9); }
 .garden .g-head, .garden .g-foot, .garden .g-centre { z-index: 2; }
 .mapview .g-eyebrow, .mapview .dock { display: none; }
@@ -229,45 +227,41 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .shortcuts .chip { flex: 1; padding-inline: 6px; }
 .tile { min-height: 168px; height: auto; }
 .hero-tag { max-width: 75%; }
-.water-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.water-options button, .water-action, .part-level button { min-height: 48px; background: #c5e7fa12; border: 1px solid #c5e7fa36; border-radius: 16px; font-size: 15px; padding: 8px; }
-.water-action, .part-control, .dock {
-  pointer-events: auto; color: #f1fbff; background: rgba(5,25,40,.84); border: 1px solid #ace0ef40;
-  box-shadow: 0 8px 28px #00131f40; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+.water-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 14px; }
+.water-options button { min-height: 50px; padding: 9px 0; text-align: left; border-bottom: 1px solid #e3ffff22; font-size: 15px; font-weight: 400; }
+dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transparent, #04203130); }
+[aria-label="Tools"] .sheet {
+  background: linear-gradient(155deg, #123b4e96, #041928be);
+  backdrop-filter: blur(24px) saturate(1.35); -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  border: 0; border-top: 1px solid #e6ffff30; color: #f3ffff; text-shadow: 0 1px 5px #00172199;
 }
-.water-action { padding-inline: 24px; border-radius: 28px; }
-.part-control, .dock { width: min(100%, 404px); }
-.part-control { padding: 14px 16px 16px; border-radius: 25px; text-align: left; }
-.part-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.part-title button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; }
-.part-title small { color: #b7d9e9; }
-.part-title p { font-size: 21px; margin-top: 2px; }
-.part-level { display: grid; grid-template-columns: 1fr 76px 1fr; gap: 10px; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
-.part-level button:disabled { opacity: .5; }
-.part-level button { font-size: 26px; line-height: 1; }
-.part-level output { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin: auto; font-size: 13px; }
-.part-level output svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.part-level .lv-track { fill: none; stroke: #c5e7fa22; stroke-width: 3; }
-.part-level .lv-fill { fill: none; stroke: #d9b45a; stroke-width: 3.5; stroke-linecap: round; transition: stroke-dasharray .25s ease; filter: drop-shadow(0 0 4px #d9b45a88); }
-.dock { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; align-items: center; justify-items: center; border-radius: 44px; padding: 9px 10px; }
-.dock button { min-height: 54px; min-width: 44px; width: 100%; display: grid; align-content: center; justify-items: center; gap: 5px; font-size: 12px; border-radius: 24px; font-variant-numeric: tabular-nums; }
-.dock button:not(.transport) svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; }
-.dock .transport { width: clamp(54px, 16vw, 66px); aspect-ratio: 1; border-radius: 50%; background: #d4f6f5; color: #093344; box-shadow: 0 0 22px #a9f8fa3d; }
+[aria-label="Tools"] .sheet-head { background: transparent; position: static; }
+[aria-label="Tools"] .sheet-head h2 { font-size: 23px; font-weight: 300; }
+[aria-label="Tools"] .hint { color: #d0eeef; line-height: 1.55; }
+.water-action { pointer-events: auto; min-height: 44px; color: #effffd; font-size: 15px; padding-inline: 16px; text-shadow: 0 2px 6px #0008; }
+.g-hint.guide { font-size: clamp(11px, 3.15vw, 14px); text-wrap: balance; color: #d9f6f7; animation: reveal-guide 9s both; }
+@keyframes reveal-guide { 0%, 100% {opacity: 0} 12%, 80% {opacity: .85} }
+.dock { display: flex; width: min(92%, 312px); align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.dock button {
+  pointer-events: auto; width: 70px; min-height: 60px; display: grid; align-content: center; justify-items: center; gap: 4px;
+  color: #e0f6fa; font-size: 11px; font-weight: 400; letter-spacing: .05em;
+  filter: drop-shadow(0 2px 6px #04111ccc); transition: color .2s, transform .2s;
+}
+.dock button:not(.transport) svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; }
+.dock .transport { color: #f4ffff; }
+.dock .transport svg { width: 41px; height: 41px; filter: drop-shadow(0 0 12px #9af8ff99); }
 button:active { opacity: .78; }
 @media (hover:hover) {
-  .dock button:not(.transport):hover, .part-title button:hover, .water-options button:hover, .part-level button:hover { background: #c5e7fa24; }
+  .dock button:hover, .water-options button:hover { color: #a2fff3; transform: translateY(-2px); }
 }
 @media (max-height: 540px) {
   .g-head { top: 10px; }
   .g-title { font-size: 26px; }
   .g-sub { margin: 4px auto; }
   .g-eyebrow { display: none; }
-  .joining { margin-top: 6px; }
   .g-foot { bottom: 6px; gap: 4px; }
   .dock { padding-block: 3px; }
   .dock .transport { width: 54px; }
-  .part-control { padding-block: 5px; }
-  .part-title { margin-bottom: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .garden-gl { transition: none; }

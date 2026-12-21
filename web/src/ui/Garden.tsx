@@ -111,7 +111,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [menu, setMenu] = useState(false);
   const [output, setOutput] = useState(false);
   const [tool, setTool] = useState<Tool>('listen');
-  const [joining, setJoining] = useState<Part>();
+  const [showGuide, setShowGuide] = useState(false);
   const press = useRef<Press | null>(null);
   const feedback = useRef<Feedback>();
   const mapOn = tool === 'map';
@@ -150,9 +150,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
   useEffect(() => {
-    if (!s.playing) { setJoining(undefined); return; }
-    return player.onTelemetry((t) => setJoining(t.joining));
-  }, [s.playing, mode.id]);
+    if (!s.playing || status.state !== 'ready' || settings.get().gardenHints) return;
+    const appear = window.setTimeout(() => {
+      setShowGuide(true);
+      settings.set({ gardenHints: true });
+    }, 1600);
+    const fade = window.setTimeout(() => setShowGuide(false), 10600);
+    return () => { window.clearTimeout(appear); window.clearTimeout(fade); setShowGuide(false); };
+  }, [s.playing, status.state]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -291,6 +296,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
+    setShowGuide(false);
     const p = point(e), a = press.current;
     if (a?.pinch || (a && tool === 'draw') || (!a && !e.isPrimary)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -436,8 +442,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const ctx = el.getContext('2d')!;
     let raf = 0, beats = 0, pulse = 0, echoes = player.telemetry.echoes;
     const lastHits = [...player.telemetry.hits];
-    const rings: { x: number; y: number; r: number; t: number }[] = [];
-    const ringAt: number[] = [];
+    let lastJoining: Part | undefined, since = 0;
     let livesAt = 0;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
@@ -492,7 +497,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.strokeStyle = `rgba(220,245,255,${(1 - k) * 0.35 * r.s})`; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(r.x, r.y, 8 + k * 70 * r.s, (8 + k * 70 * r.s) * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
       }
-      drawGroups(now2, w, h, ss, tel, c2);
+      drawGroups(now2, w, h, ss, tel);
       const touch = feedback.current;
       if (touch) {
         const alpha = press.current ? 1 : clampN(1 - (now2 - touch.at) / 950, 0, 1);
@@ -511,8 +516,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.restore();
       }
     };
-    // One ring per sounding part. The readable name lives in the thumb controls.
-    const drawGroups = (now2: number, w: number, h: number, ss: typeof sRef.current, tel: typeof player.telemetry, c2: string) => {
+    // Audio events light the geometry. Keep only a fleeting name above it.
+    const drawGroups = (now2: number, w: number, h: number, ss: typeof sRef.current, tel: typeof player.telemetry) => {
       const A = apiRef.current;
       if (!A) return;
       A.cues(ss.playing ? tel.joining : undefined, ss.playing ? tel.waiting : undefined);
@@ -531,64 +536,28 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         lastHits[k] = hits[k];
         if (!ss.playing || !more) continue;
         A.note(PARTS[k]);
-        gs.forEach((g, i) => {
-          if (g.voice !== PARTS[k] || now2 - (ringAt[i] ?? 0) < 220) return;
-          const p = spot(i);
-          if (p) { ringAt[i] = now2; rings.push({ x: p.x, y: p.y, r: p.r, t: now2 }); }
-        });
       }
-      for (let j = rings.length - 1; j >= 0; j--) {
-        const q = rings[j], k = (now2 - q.t) / 1400;
-        if (k >= 1) { rings.splice(j, 1); continue; }
-        ctx.strokeStyle = hexA(c2, (1 - k) * 0.45); ctx.lineWidth = 1.5 * (1 - k) + 0.5;
-        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.35 + 0.9 * k), 0, Math.PI * 2); ctx.stroke();
-      }
-      if ((A.zoomed ?? 0) > 0.1 || (A.veiled ?? 0) > 0.3) return;
-      // One quiet pearl tag per part, on its biggest group: which animals play what.
-      // The part that is coming in during the intro gets a soft halo and its animal's name.
-      const tg = settings.get().trims[ss.modeId] ?? {};
       noteFishParts(gs);
-      const best = new Map<string, { i: number; p: { x: number; y: number; r: number } }>();
-      gs.forEach((g, i) => {
-        const p = spot(i);
-        if (!p || p.x < 0 || p.x > w || p.y < 60 || p.y > h - 150) return;
-        const b = best.get(g.voice);
-        if (!b || p.r > b.p.r) best.set(g.voice, { i, p });
-      });
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const coming = ss.playing ? tel.joining : undefined;
-      for (const [voice, { i, p }] of best) {
-        const layer = voice as Part;
-        const off = (tg[layer] ?? 1) === 0;
-        const intro = coming === voice;
-        const lit = (A.groupFlash(i) ?? 0) * 0.25 + (press.current?.fish?.group === i || hoverI.current === i ? 0.3 : 0);
-        const y = p.y - p.r * 0.75 - 14;
-        if (intro) {
-          const pulse = 0.5 + 0.5 * Math.sin(now2 / 260);
-          const halo = ctx.createRadialGradient(p.x, p.y, p.r * 0.2, p.x, p.y, p.r * 1.25);
-          halo.addColorStop(0, `rgba(255,232,180,${0.16 + 0.08 * pulse})`);
-          halo.addColorStop(1, 'rgba(255,232,180,0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 1.25, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = `rgba(255,226,160,${0.45 + 0.3 * pulse})`; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.85 + 0.06 * pulse), 0, Math.PI * 2); ctx.stroke();
-        }
-        const text = intro ? `${partLabel(layer)} · ${animalName(gs[i].id)} coming in`
-          : partLabel(layer) + (off ? ' · off' : '');
-        ctx.font = `${intro ? 600 : 500} ${intro ? 13 : 11}px system-ui, sans-serif`;
-        const tw = ctx.measureText(text).width + 16;
-        ctx.fillStyle = intro ? 'rgba(40,30,10,.55)' : `rgba(8,22,30,${0.28 + lit * 0.5})`;
-        const tx = clampN(p.x, tw / 2 + 8, w - tw / 2 - 8);
-        ctx.beginPath(); ctx.roundRect(tx - tw / 2, y - 10, tw, 20, 10); ctx.fill();
-        ctx.fillStyle = intro ? 'rgba(255,236,190,.98)' : `rgba(236,246,244,${off ? 0.4 : 0.62 + lit})`;
-        ctx.fillText(text, tx, y + 0.5);
-      }
-      const i = press.current?.fish?.group ?? hoverI.current;
-      const target = i >= 0 && spot(i);
-      if (target) {
-        ctx.strokeStyle = 'rgba(225,248,255,.65)';
-        ctx.beginPath(); ctx.arc(target.x, target.y, target.r * 0.8, 0, Math.PI * 2); ctx.stroke();
-      }
+      if (coming !== lastJoining) { lastJoining = coming; since = now2; }
+      if (feedback.current || A.zoomed > 0.48 || A.veiled > 0.3) return;
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0, 12, 24, .92)'; ctx.shadowBlur = 6;
+      ctx.font = '500 13px system-ui, sans-serif';
+      gs.forEach((g, i) => {
+        const hover = hoverI.current === i && !press.current;
+        const age = now2 - since;
+        const alpha = hover ? 0.88 : coming === g.voice ? 0.72 * clampN(age / 480, 0, 1) * clampN((1780 - age) / 600, 0, 1) : 0;
+        if (alpha < 0.02) return;
+        const p = spot(i);
+        if (!p || p.x < 0 || p.x > w || p.y < 70 || p.y > h - 74) return;
+        const label = hover ? animalName(g.id) + ' · ' + partLabel(g.voice) : partLabel(g.voice);
+        const edge = ctx.measureText(label).width / 2 + 8;
+        ctx.fillStyle = 'rgba(235,255,251,' + alpha + ')';
+        ctx.fillText(label, clampN(p.x, edge, w - edge), p.y - p.r * 0.75 - 14);
+      });
+      ctx.restore();
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -601,7 +570,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : tool === 'draw' ? (s.playing ? 'Draw on the water to play notes' : 'Press Play to draw notes')
     : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen'
-    : status.state === 'ready' ? 'Tap a fish to change its part' : '';
+    : showGuide ? 'Drag water to look · Fish ↕ volume ↔ pitch · Pinch to vary' : '';
 
   return (
     <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
@@ -617,7 +586,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         <p className="g-eyebrow">{mapOn ? 'Explore' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : era ? title : reasonFor(mode.id)}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
-        {!mapOn && <p className="joining" role="status">{s.playing && joining && st.volume > 0 ? partLabel(joining) + ' coming in' : ''}</p>}
       </header>
 
       <div className="g-centre" aria-live="polite">
@@ -633,7 +601,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <footer className="g-foot">
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
-          : !peek && <p className="g-hint">{hint}</p>}
+          : !peek && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           {mapOn ? 'Dive back' : 'Finish drawing'}
         </button>}
@@ -646,7 +614,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {menu && (
         <Sheet title="Tools" onClose={() => setMenu(false)}>
           <div className="water-options">
-            <button onClick={() => { setMenu(false); onSheet('mix'); }}>Mix · each fish's level</button>
+            <button onClick={() => { setMenu(false); onSheet('mix'); }}>Mix</button>
             <button onClick={() => { setMenu(false); onSheet('timer'); }}>{timerText ? 'Timer · ' + timerText : 'Timer'}</button>
             {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(!mapOn); }}>{mapOn ? 'Close map' : 'Ocean map'}</button>}
             <button onClick={() => { setMenu(false); openMap(false); if (tool !== 'draw') setTool('draw'); }}>{tool === 'draw' ? 'Finish drawing' : 'Draw notes'}</button>
@@ -665,7 +633,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Every group of animals plays one part of the music; its tag on the water says which. Tap a fish to make its part quieter or louder, or use Mix. Fish playing the same part share a level.</p>
+          <p className="hint">Drag the water to look around. Pinch or scroll to zoom out to the ocean map.</p>
+          <p className="hint">Tap a fish or a shimmer to hear its part. Drag up for louder, down to fade it out, or sideways to change pitch. Spread two fingers on it for more activity and pinch for less.</p>
         </Sheet>
       )}
     </main>
