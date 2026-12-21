@@ -5,7 +5,7 @@ import type { GL, Program } from '../gl';
 const fogDensity: Record<string, number> = {
   clear: 0.009, light: 0.019, medium: 0.036, thick: 0.061, 'very thick': 0.095,
 };
-const neutral = new Float32Array(24);
+const neutral = new Float32Array(28);
 const looks = new Map(Object.values(STAGES).map(({ id, world, look, ambience, sunrise }) => [
   id,
   new Float32Array([
@@ -15,6 +15,8 @@ const looks = new Map(Object.values(STAGES).map(({ id, world, look, ambience, su
     id === 'study' ? 1 : 0, id === 'lullaby' ? 1 : 0,
     id === 'odyssey' ? 1 : id === 'hibernation' ? 0.12 : 0,
     id === 'sleep' ? 1 : 0,
+    id === 'nature' ? 1 : 0, id === 'relax' ? 1 : 0,
+    id === 'recovery' ? 1 : 0, id === 'uplift' ? 1 : 0,
   ]),
 ]));
 
@@ -41,7 +43,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
     // Keep the value actually visible, including during an interrupted transition.
     state.previous.set(state.shown);
     // Legacy colours belong to the original shader. Fade its contribution independently.
-    if (state.target === neutral && state.shown[15] === 0) {
+    if (state.shown[15] === 0) {
       state.previous.set(target);
       state.previous[15] = 0;
     }
@@ -59,6 +61,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
   gl.uniform4fv(p.u.uStageLight, state.shown, 12, 4);
   gl.uniform4fv(p.u.uStageSurface, state.shown, 16, 4);
   gl.uniform4fv(p.u.uStageDetail, state.shown, 20, 4);
+  gl.uniform4fv(p.u.uStageMood, state.shown, 24, 4);
   gl.uniform1f(p.u.uStageAge, now - state.start);
 }
 
@@ -67,7 +70,12 @@ uniform vec3 uStagePalette[4];
 uniform vec4 uStageLight;   // light, extinction (per metre), shaft strength, stage weight
 uniform vec4 uStageSurface; // ceiling, rain, rolling swells, sunrise
 uniform vec4 uStageDetail;  // canopy, moon, aurora, snow
+uniform vec4 uStageMood;    // wind, dusk, pastel morning, sparkle
 uniform float uStageAge;
+
+float sunriseProgress() {
+  return smoothstep(0.0, 60.0, uStageAge);
+}
 
 vec3 stageFog(vec3 d) {
   float up = d.y;
@@ -81,6 +89,10 @@ vec3 stageFog(vec3 d) {
   float haze = 1.0 - exp(-uStageLight.y * (9.0 + 20.0 * (1.0 - abs(up))));
   waterColor = mix(waterColor, mix(deep, mid, smoothstep(-0.1, 0.8, up)), haze * 0.55);
   waterColor = mix(waterColor, top, lit * (0.12 + 0.78 * uStageLight.x));
+  waterColor = mix(waterColor, waterColor * vec3(0.30, 0.38, 0.68),
+                   uStageSurface.w * (1.0 - sunriseProgress()) * 0.75);
+  waterColor += vec3(0.45, 0.10, 0.25) * lit * uStageMood.y * 0.28;
+  waterColor += vec3(0.78, 0.25, 0.27) * lit * uStageMood.z * 0.34;
   return waterColor + accent * lit * uStageLight.x * 0.055;
 }
 `;

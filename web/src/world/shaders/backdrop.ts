@@ -5,6 +5,7 @@ import { COMMON } from './common';
 import { setStageSky, STAGE_LOOK } from './sky-look';
 import { STAGE_SURFACE } from './sky-surface';
 import { STAGE_LIGHTING } from './sky-light';
+import { SPECIAL_SKIES } from './sky-special';
 
 /** What the backdrop knows each frame besides the common uniforms (applyCommon). */
 export interface BackdropState {
@@ -25,6 +26,7 @@ export function setBackdrop(gl: GL, p: Program, s: BackdropState): void {
 export const BACKDROP_FS = `#version 300 es
 ${COMMON}
 ${STAGE_LOOK}
+${SPECIAL_SKIES}
 ${STAGE_SURFACE}
 ${STAGE_LIGHTING}
 uniform mat4 uInvViewProj;
@@ -225,6 +227,9 @@ void main() {
     vec3 stageColor = stageFog(d);
     if (uStageSurface.x > 0.0) stageColor = stageCeiling(stageColor, d);
     stageColor += stageShafts(d);
+    if (uStageSurface.x < 1.0) stageColor += abyssVeil(d) * (1.0 - uStageSurface.x);
+    float dither = fract(0.7548777 * gl_FragCoord.x + 0.5698403 * gl_FragCoord.y) - 0.5;
+    stageColor = max(vec3(0.0), stageColor + dither * (0.00006 + stageColor * 0.008));
     c = mix(c, stageColor, stageWeight);
   }
   o = vec4(c, 1.0);

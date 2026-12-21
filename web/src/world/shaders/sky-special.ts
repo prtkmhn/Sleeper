@@ -1,0 +1,72 @@
+export const SPECIAL_SKIES = /* glsl */ `
+// The offset field is measured on the surface plane. A hashed time per cell
+// keeps impacts asynchronous and each wave front expands radially from its drop.
+vec3 rainImpact(vec2 p, float t, float amount) {
+  vec2 tile = floor(p);
+  float seed = hash1(vec3(tile, 12.0));
+  vec2 offset = vec2(seed - 0.5, fract(seed * 15.17) - 0.5) * 0.26;
+  vec2 delta = fract(p) - 0.5 - offset;
+  float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
+  float radius = length(delta);
+  float wavefront = radius - phase * 0.48;
+  float envelope = (1.0 - smoothstep(0.56, 0.93, phase))
+                 * (1.0 - smoothstep(0.033, 0.116, abs(wavefront)))
+                 * smoothstep(0.007, 0.036, radius) * step(seed, amount);
+  vec2 slope = delta / max(radius, 0.012) * cos(wavefront * 95.0) * envelope * 0.18;
+  return vec3(slope, envelope);
+}
+
+float submergedRain(vec2 p, vec2 ray, float up, float t, float amount) {
+  // Two slices just under the interface. Projecting each slice onto the same
+  // cell grid puts the streak below the impact along the local vertical.
+  vec2 drop = p - ray * (0.14 / max(up, 0.15));
+  vec2 tile = floor(drop);
+  float seed = hash1(vec3(tile, 12.0));
+  vec2 offset = vec2(seed - 0.5, fract(seed * 15.17) - 0.5) * 0.26;
+  float phase = fract(t * (0.63 + seed * 0.57) + seed * 9.0);
+  vec2 local = fract(drop) - 0.5 - offset;
+  vec2 segment = -ray * (0.16 / max(up, 0.15));
+  float along = clamp(dot(local, segment) / max(dot(segment, segment), 0.001), 0.0, 1.0);
+  float line = 1.0 - smoothstep(0.006, 0.023, length(local - along * segment));
+  return line * (1.0 - smoothstep(0.035, 0.18, phase)) * step(seed, amount);
+}
+
+vec3 sunriseAir(vec3 d) {
+  float rise = sunriseProgress();
+  float y = max(d.y, 0.0);
+  vec3 upper = mix(vec3(0.047, 0.045, 0.18), vec3(0.22, 0.32, 0.59), rise);
+  vec3 low = mix(vec3(0.57, 0.14, 0.22), vec3(1.0, 0.52, 0.22), rise);
+  vec3 dawn = mix(low, upper, smoothstep(0.03, 0.68, y));
+  float cloud = sin(d.x * 15.0 + sin(d.z * 8.0) + y * 17.0);
+  dawn += vec3(0.38, 0.10, 0.19) * smoothstep(0.32, 0.94, cloud) * (1.0 - y);
+  vec3 sunDir = normalize(vec3(-0.16, mix(0.015, 0.31, rise), -0.86));
+  float sun = max(dot(d, sunDir), 0.0);
+  return dawn + vec3(1.0, 0.65, 0.28) * (0.44 * pow(sun, 24.0) + 3.8 * pow(sun, 420.0));
+}
+
+vec3 abyssVeil(vec3 d) {
+  float t = uTime;
+  vec3 glow = vec3(0.0);
+  if (uStageDetail.z > 0.0) {
+    float ridge = d.y - 0.25 - 0.25 * sin(d.x * 4.5 + d.z * 2.0 + t * 0.13);
+    float fold = 0.48 + 0.52 * sin(d.x * 18.0 + d.z * 8.0 + t * 0.19);
+    float ribbon = exp(-abs(ridge) * 9.4) * (0.31 + 0.69 * fold * fold);
+    vec3 blueGreen = mix(vec3(0.015, 0.13, 0.31), vec3(0.010, 0.30, 0.23), fold);
+    glow += blueGreen * ribbon * 0.34 * uStageDetail.z;
+    glow += uStagePalette[3] * exp(-abs(ridge + 0.17) * 17.0) * 0.056 * uStageDetail.z;
+  }
+  if (uStageDetail.y > 0.0) {
+    float moon = max(dot(d, normalize(vec3(-0.14, 0.51, -0.84))), 0.0);
+    glow += uStagePalette[3] * (0.13 * pow(moon, 9.0) + 0.20 * pow(moon, 160.0))
+          * uStageDetail.y;
+  }
+  if (uStageDetail.w > 0.0) {
+    vec3 cells = d * 52.0 + vec3(uCam.xz * 0.05, t * 0.28).xzy;
+    float seed = hash1(floor(cells));
+    float mote = (1.0 - smoothstep(0.045, 0.25, length(fract(cells) - 0.5)))
+               * step(0.976, seed);
+    glow += uStagePalette[3] * mote * 0.14 * uStageDetail.w;
+  }
+  return glow;
+}
+`;
