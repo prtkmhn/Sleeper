@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_NAMES, BANDS, REALM_NAMES, WORLDS, animalFor, animalsFor, gardenMode, realmOf, zoneName, bandOf, bandStep, dayOfYear, modesInBand, modesInRealm, nextInBand, sceneFor } from '../src/core/garden';
+import { ANIMAL_NAMES, BANDS, REALM_NAMES, WORLDS, animalFor, animalsFor, gardenMode, hexToRgb, realmOf, waterTint, zoneName, bandOf, bandStep, dayOfYear, modesInBand, modesInRealm, nextInBand, sceneFor } from '../src/core/garden';
 import { MODES, replacementModeId } from '../src/core/modes';
 import { STAGES, STAGE_WORLDS, WORLD_NAME, stagesIn } from '../src/core/stage';
 import { smartPick } from '../src/core/smartpick';
@@ -78,6 +78,11 @@ describe('realms', () => {
     expect(animalsFor(id, d)).toEqual(animals);
     expect(realmOf(id)).toBe(world);
     expect(sceneFor(id, { date: d, daylight: 1 })).toMatchObject({ mode: id, species: animals, realm: world });
+  });
+  it('uses the stage palette and ambient rain when assigning the garden look', () => {
+    const rain = sceneFor('rain', { date: new Date(2026, 11, 18), daylight: 1 });
+    expect(rain.tint).toEqual(waterTint(hexToRgb(STAGES.rain.look.palette[1])));
+    expect(rain.rain).toBeCloseTo(0.64);
   });
 });
 

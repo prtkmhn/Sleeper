@@ -206,14 +206,16 @@ export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCo
 export function sceneFor(id: string, inp: SceneInputs): GardenScene {
   const mode = replacementModeId(id);
   const g = gardenMode(mode), m = modeById(mode), band = g.band;
+  const stage = stageFor(mode);
+  const ambience = stage?.ambience ?? m.layers;
   const deepness = BANDS.indexOf(band) / (BANDS.length - 1);
   const wet = inp.weather === 'storm' ? 1 : inp.weather === 'rain' ? 0.75 : inp.weather === 'snow' ? 0.3 : 0;
-  const rainLayer = Math.max(m.layers.rain ?? 0, (m.layers.thunder ?? 0) * 0.8);
+  const rainLayer = Math.max(ambience.rain ?? 0, (ambience.thunder ?? 0) * 0.8);
   const night = Math.min(1, Math.max(0, 1 - inp.daylight) * 0.85 + deepness * 0.25);
   const tempo = inp.tempoBpm ? Math.min(1.4, Math.max(0.5, inp.tempoBpm / 80)) : 1;
   return {
     place: g.place, depth: BAND_DEPTH[band], night, glow: inp.playing ? 0.6 : 0.25,
-    tint: waterTint(hexToRgb(m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
+    tint: waterTint(hexToRgb(stage?.look.palette[1] ?? m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
     realm: g.realm, mode,

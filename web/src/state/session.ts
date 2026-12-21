@@ -389,7 +389,10 @@ function fadeOutAndStop(): void {
         // starts the dive back to the soundscape that preceded the Journey.
         set({ journeyReturning: true, sessionPhase: 'done' });
         pause();
-        if (journeyReturnMode) set({ modeId: journeyReturnMode });
+        if (journeyReturnMode) {
+          settings.set({ lastMode: journeyReturnMode });
+          set({ modeId: journeyReturnMode });
+        }
         recompute(true);
         window.setTimeout(settleJourneyReturn, 5000);
       } else pause();
@@ -481,11 +484,21 @@ export function setNoise(c: import('../core/types').NoiseColor): void {
 }
 export function selectMode(id: string): void {
   id = modeById(replacementModeId(id)).id;
+  if (state.playing && state.sessionId && id === state.modeId) {
+    finishRun();
+    set({ startedAt: Date.now(), sessionProgress: 0 });
+    endSession();
+    updateMediaSession();
+    return;
+  }
   if (state.playing || state.starting) void play(id);
   else {
     playRequest++;
     settings.set({ lastMode: id });
-    set({ modeId: id, audioError: false, sessionId: null, sessionPhase: null, sessionProgress: 0, label: null, layerAdds: {} });
+    set({
+      modeId: id, audioError: false, sessionId: null, sessionPhase: null, sessionProgress: 0,
+      label: null, layerAdds: {}, timerKind: state.sessionId ? 'none' : state.timerKind,
+    });
     recompute();
   }
 }

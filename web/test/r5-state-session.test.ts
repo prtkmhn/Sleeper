@@ -7,7 +7,7 @@ const audio = vi.hoisted(() => ({
   start: vi.fn(async () => {}),
   setMode: vi.fn(), setWorld: vi.fn(), setParams: vi.fn(),
   setVolume: vi.fn(), setTrims: vi.fn(), setParts: vi.fn(), setNoiseColor: vi.fn(),
-  play: vi.fn(), pause: vi.fn(),
+  play: vi.fn(), pause: vi.fn(), chime: vi.fn(),
 }));
 vi.mock('../src/audio/player', () => ({ player: audio }));
 
@@ -70,6 +70,40 @@ describe('guided playback', () => {
     expect(session.getSession().timerEndsAt - Date.now()).toBeGreaterThan(599_000);
     expect(session.getSession().timerEndsAt - Date.now()).toBeLessThanOrEqual(600_000);
   });
+
+  it('returns to the earlier sound in both live and saved state when the Journey ends', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    browserState({ lastMode: 'study' });
+    const session = await import('../src/state/session');
+    const { settings } = await import('../src/state/store');
+    session.boot();
+    await session.startSession('journey', 7);
+    vi.advanceTimersByTime(450_000);
+    expect(session.getSession()).toMatchObject({ playing: false, sessionId: null, modeId: 'study' });
+    expect(settings.get().lastMode).toBe('study');
+  });
+
+  it('leaves a paused Journey when the user picks a regular sound', async () => {
+    browserState({ lastMode: 'study' });
+    const session = await import('../src/state/session');
+    await session.startSession('journey', 7);
+    session.pause();
+    session.selectMode('wake');
+    expect(session.getSession()).toMatchObject({
+      modeId: 'wake', sessionId: null, sessionPhase: null, sessionProgress: 0, timerKind: 'none', timerEndsAt: 0,
+    });
+  });
+
+  it('leaves a running Journey even when the selected stage was its starting sound', async () => {
+    browserState({ lastMode: 'study' });
+    const session = await import('../src/state/session');
+    await session.startSession('journey', 7);
+    session.selectMode('hibernation');
+    await vi.waitFor(() => expect(session.getSession()).toMatchObject({
+      modeId: 'hibernation', playing: true, sessionId: null, timerKind: 'none',
+    }));
+  });
 });
 
 describe('stage selection', () => {
@@ -108,6 +142,28 @@ describe('stage selection', () => {
     expect(sceneFor(session.getSession().modeId, { date, daylight: 0 }).realm).toBe('kelp');
     expect(audio.setMode.mock.calls.map(([mode]) => mode.id)).toEqual(['sleep', 'lullaby', 'study']);
     expect(audio.setWorld).not.toHaveBeenCalled();
+  });
+
+  it('falls back to healthy list defaults when old storage contains malformed entries', async () => {
+    browserState({ lastMode: 'winddown', favorites: null, recents: ['m:noise', 4, {}] });
+    const session = await import('../src/state/session');
+    const { settings } = await import('../src/state/store');
+    expect(session.getSession().modeId).toBe('lullaby');
+    expect(settings.get()).toMatchObject({ favorites: [], recents: ['m:rain'] });
+  });
+
+  it('keeps a saved composition playable while it moves out of a retired realm', async () => {
+    browserState();
+    const session = await import('../src/state/session');
+    const { modeById, registerMode } = await import('../src/core/modes');
+    const garden = await import('../src/core/garden');
+    const mode = { ...modeById('relax'), id: 'ai-kept' };
+    registerMode({ mode, base: 'relax', realm: 'ember' });
+    session.selectMode(mode.id);
+    await session.play();
+    expect(session.soundingModeId()).toBe(mode.id);
+    expect(garden.realmOf(mode.id)).toBe('kelp');
+    expect(garden.nextInWorld(mode.id, -1)).toBe('nature');
   });
 });
 

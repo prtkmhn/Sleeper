@@ -99,15 +99,17 @@ export function createStore<T extends object>(key: string, def: T, migrate?: (s:
   };
 }
 
-function migratedEntry(key: string): string {
-  return key.startsWith('m:') ? `m:${replacementModeId(key.slice(2))}` : key;
+function migratedEntries(saved: unknown): string[] {
+  if (!Array.isArray(saved)) return [];
+  const entries = saved.filter((key): key is string => typeof key === 'string');
+  return [...new Set(entries.map((key) => key.startsWith('m:') ? `m:${replacementModeId(key.slice(2))}` : key))];
 }
 
 export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved) => ({
   ...saved,
-  lastMode: replacementModeId(saved.lastMode),
-  favorites: [...new Set(saved.favorites.map(migratedEntry))],
-  recents: [...new Set(saved.recents.map(migratedEntry))],
+  lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',
+  favorites: migratedEntries(saved.favorites),
+  recents: migratedEntries(saved.recents),
 }));
 if (settings.get().tiltV !== 4) settings.set({ tilt: true, tiltV: 4 });
 export const stats = createStore<Stats>('lull.stats', { sessions: [] });
