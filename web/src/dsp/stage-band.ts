@@ -157,3 +157,78 @@ export class StageBand {
     }
   }
 
+  conduct(cmd:ConductCmd, replay=false) {
+    if (cmd.kind==='tempo') this.scale=cmd.scale;
+    if (cmd.kind==='hush') this.hush=true;
+    if (cmd.kind==='solo' || cmd.kind==='swell') {
+      this.hush=false;
+      if (cmd.kind==='solo') this.solo=cmd.part;
+      else {
+        const s=this.seats.find(a=>a.part===cmd.part);
+        if (s) s.swell=Math.min(2,Math.max(0,1+cmd.amount));
+      }
+    }
+    if (cmd.kind==='accent' || cmd.kind==='cue') {
+      const s=cmd.kind==='cue' ? this.seats.find(a=>a.part===cmd.part) :
+        this.seats.find(a=>a.part==='bells') ?? this.seats[0];
+      if (!s) return;
+      if (cmd.kind==='cue') {
+        s.auditionUntil=this.clock+this.sr;
+        for (let i=0;i<3;i++) this.pending.push({at:this.clock+i*0.18*this.sr,seat:s,step:[0,2,1][i],pan:(i-1)*0.24});
+      } else {
+        const step=Math.round(Math.max(0,Math.min(2,1+cmd.y))*this.score.scale.length);
+        const pan=Math.max(-1,Math.min(1,cmd.x));
+        this.pending.push({at:this.clock,seat:s,step,pan});
+        if (replay) {
+          if (this.clock>this.echoTime) this.echo=0;
+          this.echoTime=Math.max(this.clock+this.sr*2,this.echoTime+this.sr*0.32);
+          this.pending.push({at:this.echoTime,seat:s,step,pan:-pan,echo:this.echo++});
+        }
+      }
+      this.pending.sort((a,b)=>a.at-b.at);
+      this.pending.length=Math.min(this.pending.length,48);
+    }
+  }
+
+  tickAudio(playing:boolean) {
+    if (playing && !this.sub) this.advance();
+    this.sub=(this.sub+1)%block;
+    let l=0,r=0;
+    for (let j=0;j<this.seats.length;j++) {
+      const s=this.seats[j];
+      const trim=this.clock<s.auditionUntil ? 1 : this.trims[s.part] ?? 1;
+      const breath=this.stage.breath && s.part==='pad' ? 0.12+0.88*this.meter.breath : 1;
+      const target=trim*breath*s.swell*(this.solo && s.part!==this.solo ? 0.2 : 1);
+      s.gain+=(target-s.gain)*40/this.sr;
+      s.rate+=((this.rates[s.part] ?? 1)-s.rate)*35/this.sr;
+      let a=0,b=0;
+      for (let i=s.active-1;i>=0;i--) {
+        const n=s.pool[i], x=n.tick(s.rate);
+        a+=x*n.left; b+=x*n.right;
+        if (!n.active) {
+          s.pool[i]=s.pool[--s.active];
+          s.pool[s.active]=n;
+        }
+      }
+      if (s.rotation) {
+        s.rotation.tick((a+b)*0.5);
+        a=s.rotation.left; b=s.rotation.right;
+      }
+      a*=s.gain; b*=s.gain;
+      l+=a; r+=b;
+      s.energy+=(a*a+b*b)*0.5*this.master*this.master;
+    }
+    // Decimate the diffuse return only. Average pairs before entering the tank.
+    this.send+=(l+r)*0.25;
+    if (!this.sub || this.sub%2===0) {
+      this.room.tick(this.send,this.wet);
+      this.send=0;
+    }
+    this.master=this.hush ? Math.max(0.001,this.master-0.5/this.sr) : this.master+(1-this.master)*35/this.sr;
+    const g=this.master*(mix[this.stage.id] ?? 1);
+    const wet=rooms[this.stage.world][2];
+    this.left=g*(l+wet*this.wet[0]);
+    this.right=g*(r+wet*this.wet[1]);
+    if (playing) this.clock++;
+  }
+}
