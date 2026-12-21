@@ -990,7 +990,7 @@ void main() {
       albedo = mix(albedo, albedo * 0.7, ray * 0.6) * (1.0 + 0.35 * finFar);
     }
   }
-  bool ray = uPattern == 7 || uPattern == 14;
+  bool ray = uPattern == 7 || uPattern == 14 || uPattern == 76;
   float eyeMask = 0.0; vec2 eyeP = vec2(9.0);
   bool foil = uPattern == 9 && vUv.y == 5.0;
   if ((uEye.z > 0.0 && !finPart) || foil) {
@@ -1005,6 +1005,25 @@ void main() {
     vec3 ec = mix(vec3(.008,.014,.017), vec3(.076,.065,.049), smoothstep(.54,.91,r) * .52);
     albedo = mix(albedo, ec, eyeMask);
     n = normalize(mix(n, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eyeMask));
+  }
+  // Whale hide has streaks at several scales and localised rake scars.
+  if((uPattern==6 || uPattern==13 || uPattern==12) && eyeMask<.1){
+    vec2 uv=vec2(vLp.x,vLp.y+.2*vLp.z);
+    float wrinkle=vnoise(vec3(uv*vec2(48.,270.),1.));
+    float rake=abs(fract(134.*(uv.x-.56*uv.y+.64*uv.y*uv.y))-.5);
+    float patch=1.-smoothstep(.018,.049,length(uv-vec2(.16,.033)));
+    float scars=patch*(1.-smoothstep(.04,.16,rake));
+    float colony=spot(uv*140.,.24)*smoothstep(.71,.85,vnoise(vLp*18.));
+    albedo=albedo*(.84+.28*wrinkle)+vec3(.23,.29,.31)*(scars*.49+colony);
+    n=normalize(n+vec3(.0,wrinkle-.5,.0)*.13);
+  }
+  if(uPattern==40 && vUv.y==0.){
+    float speckle=spot(vLp.xy*36.+vnoise(vLp*24.),.24);
+    albedo*=1.-.54*speckle;
+  }
+  if(uPattern==75){
+    float fur=vnoise(vLp*vec3(100.,230.,190.));
+    albedo=mix(vec3(.11,.05,.025),vec3(.63,.41,.22),smoothstep(.23,.38,vLp.x))*(.57+.83*fur);
   }
   float ao = 0.55 + 0.45 * smoothstep(-1.0, 0.6, n.y);
   vec3 col = albedo * underwaterLight(vWp, n, ao);
@@ -1099,6 +1118,13 @@ void main() {
       lit = mix(lit,lit * vec3(.57,.70,.77) + vec3(.012,.02,.025),cap*.68);
     }
   }
+  // Diffuse wrap and transmitted sunlight on the thin margins of fins.
+  float ndl=dot(n,uSunDir);
+  float transmitted=finPart?(.22+.78*vFinEdge)*max(-ndl,0.):0.;
+  float softKey=clamp((ndl+.46)/1.46,0.,1.);
+  lit+=albedo*(.22*softKey+.48*transmitted)*uLight;
+  lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
+  lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
   float strike=played*uMusic.y;
   lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
   if(uPattern==42 && vUv.y==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
@@ -2103,7 +2129,7 @@ export class Creatures {
     gl.uniform1i(p.u.uPattern, sp.pattern);
     gl.uniform1f(p.u.uGlow, glow);
     gl.uniform1f(p.u.uShine, sp.pattern >= 20 ? 1.0 : 0.6);
-    const e = eyeOf(sp);
+    const e = [40,70,71,72,73,74,75].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
     gl.uniform4f(p.u.uEye, e[0], e[1], e[2], e[3]);
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
