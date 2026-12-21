@@ -83,7 +83,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
 /** Skins that draw their own eyes. */
 const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
 /** Bony fish: scales, rayed fins, a rainbow sheen. */
-const SCALED = new Set([10, 11, 20, 21, 22, 23]);
+const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46, 47]);
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
 function eyeOf(sp: Species): [number, number, number, number] {
   if (OWN_EYES.has(sp.pattern)) return [0, 0, 0, 0];
@@ -425,6 +425,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p == 42) {
     if (part == 4.0) emit = 4.0 * smoothstep(0.56, 0.63, lp.x);
     else c += uAccentC * spot(lp.xy * 14.0, 0.12) * 0.35;
+  } else if (p == 47) {
+    float seam = smoothstep(.68, .95, cos(44.0 * u));
+    c = mix(uTopC, uAccentC, seam * .92);
+    if (part > .5) c = uBellyC;
+    emit = .22 * seam;
   } else if (p >= 43 && p <= 46) {
     float band = abs(sin(u * 10.0 + lp.y * 1.8));
     if (p == 43) c = mix(c, uAccentC, 0.7 * smoothstep(0.5, 0.95, sin(lp.y * 60.0 + u * 9.0)));
@@ -786,7 +791,8 @@ class Swimmer {
     // Turn through a reversal rather than flipping when a finger changes direction.
     const angle = Math.atan2(this.dir[2], this.dir[0]);
     const turn = Math.atan2(-cross(this.dir, want)[1], this.dir[0] * want[0] + this.dir[2] * want[2]);
-    const heading = angle + clamp(turn * (1 - Math.exp(-dt * 6)), -dt, dt);
+    const turnLimit = dt * (passing ? 2.3 : 1);
+    const heading = angle + clamp(turn * (1 - Math.exp(-dt * 6)), -turnLimit, turnLimit);
     const slope = this.dir[1] + (clamp(want[1], -0.55, 0.55) - this.dir[1]) * (1 - Math.exp(-dt * 5));
     const horizontal = Math.sqrt(1 - slope * slope);
     this.dir = [Math.cos(heading) * horizontal, slope, Math.sin(heading) * horizontal];
@@ -808,7 +814,7 @@ class Swimmer {
 }
 
 /**
- * A group's route: a loop round the middle of the stage that it swims again and again.
+ * The home range of a group. The loop supplies its starting tangent and cruise speed.
  * Each lap takes a whole number of 4 second bars, so the sea repeats like a song does.
  */
 export interface Route {
@@ -871,10 +877,10 @@ interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer
 /** One group in the water and the part of the music it plays. */
 export interface Group { id: string; voice: Part; school: boolean; visible: number }
 
+function entrySide(index: number): number { return (index * 3 + 4) % 5; }
+
 /** Render slots are a prefix. Fades reverse in place if the trim changes
  * direction, and an off part keeps a single pickable silhouette. */
-export function entrySide(index: number): number { return (index * 3 + 4) % 5; }
-
 export class Formation {
   time = 0;
   pitch = 0;
@@ -1035,9 +1041,7 @@ export class Creatures {
         // A tapered ribbon. Start in formation, avoiding a burst as the scene opens.
         const x = r.range(-1, 1), a = r.range(0, Math.PI * 2);
         const radius = Math.sqrt(r.next() * (1 - x * x));
-        const offset: V3 = ssp.pattern === 31
-          ? [radius * Math.cos(a) * 2.1, x * 4.1, radius * Math.sin(a) * 2.1]
-          : [x * 8.2, radius * Math.sin(a) * 4.2 + 2.1 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
+        const offset: V3 = [x * (7.6 + .9 * Math.cos(a)), radius * Math.sin(a) * 4.2 + 2.1 * Math.sin(x * 3), radius * Math.cos(a) * 4.6];
         // Keep the first, pickable fish near the centre even when muted.
         if (!i) offset.fill(0);
         off.set(offset, i * 3);
@@ -1048,7 +1052,7 @@ export class Creatures {
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.47, 1.25) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9);
+        bufPos[i * 4 + 3] = ssp.pattern === 47 ? r.range(3.4, 4.6) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9);
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -1200,7 +1204,7 @@ export class Creatures {
     g.leader.target = p;
   }
 
-  /** The time routes are counted from, so every route starts where it was made. */
+  /** Only one visitor owns the camera at a time. */
   passing = -1;
   private cursor = 0;
   private nextPass = 8;
@@ -1230,7 +1234,7 @@ export class Creatures {
   private clock = 0;
   private lastCam: V3 = [0, 0, 0];
 
-  /** The loops the groups swim, for drawing their paths. */
+  /** Nominal home ranges for the path overlay. */
   routes(): Route[] { return [...this.pods.map((p) => p.route), ...this.schools.map((s) => s.route)]; }
   /** How far into its route each group is right now, seconds since the routes began. */
   get routeTime(): number { return this.born < 0 ? 0 : this.clock - this.born; }
@@ -1263,7 +1267,7 @@ export class Creatures {
       const school = i - this.pods.length;
       let goal: V3 | undefined;
       if (pass && i === this.passing) {
-        goal = add(this.centre, scale(this.axis, clamp((this.sincePass - 4) * 3.6, -8, 11)));
+        goal = add(this.centre, scale(this.axis, clamp((this.sincePass - 3.6) * 3.5, -8, 10)));
       } else if (school < 0 && touch && f.time - touch.t < 2.1 && i === 0) {
         goal = add(touch.p, [0, 3, 0]);
         g.mind.mood = 'curious';
@@ -1287,6 +1291,12 @@ export class Creatures {
       let j = 0;
       for (const m of pod.members) {
         const want = formation(L, scale(m.offset, form.spread), Math.sin(form.time * 0.62 + m.phase) * 0.78);
+        // Roll the far end of the pod back into the viewing channel.
+        const lateral = (want[0] - f.cam[0]) * f.view[0] + (want[2] - f.cam[2]) * f.view[8];
+        const margin = Math.max(2, dot(sub(want, f.cam), f.fwd) / f.proj[0] - 3);
+        const correction = clamp(lateral, -margin, margin) - lateral;
+        want[0] += f.view[0] * correction * .86;
+        want[2] += f.view[8] * correction * .86;
         const to = sub(want, m.sw.pos);
         const k = 1 - Math.exp(-dt * 1.2);
         m.sw.pos = add(m.sw.pos, scale(to, k));
@@ -1320,9 +1330,9 @@ export class Creatures {
       const tight = (1 - 0.26 * beat + burst * .47) * spread * width;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
-      oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
+      oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
       const wx = L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
-      const wy = L.pos[1] + fw[1] * ox + up[1] * oy + side[1] * oz;
+      const wy = L.pos[1] + (fw[1] + beat * .42) * ox + up[1] * oy + side[1] * oz;
       const wz = L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
       let vy = s.vel[i3 + 1] * damp + (wy - s.pos[i3 + 1]) * k * 3;
@@ -1337,7 +1347,8 @@ export class Creatures {
           vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
         }
       }
-      for (const d of disturb) {
+      for (let di = Math.max(0, disturb.length - 4); di < disturb.length; di++) {
+        const d = disturb[di];
         const age = t - d.t;
         if (age > 3) continue;
         // Measure in the touch plane so depth does not shield fish beneath the fingertip.
@@ -1394,7 +1405,8 @@ export class Creatures {
       const joining = this.cast[i].voice === this.joining;
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
-      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? 0.48 : 0, this.flashOf(i)), form.note % Math.min(form.visible || 1, 3));
+      const pulse = this.cast[i].school ? f.beat * Math.min(1, this.levelOf(i)) : 0;
+      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? 0.48 : 0, pulse, this.flashOf(i)), form.note % Math.min(form.visible || 1, 3));
       return form;
     };
     p.use(); applyCommon(gl, p, f);

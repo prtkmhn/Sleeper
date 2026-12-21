@@ -428,6 +428,7 @@ for (const [habitat, ids] of Object.entries(SHOALS)) {
   });
 }
 SCHOOLS.flyingFish.fins = [...SCHOOLS.silverside.fins, {kind:'pectoral',at:.22,shape:[[0,0],[.33,.53],[.53,.6],[.55,.28],[.26,0]]}];
+SCHOOLS.shrimp.pattern = 47;
 SCHOOLS.shrimp.fins = [
   {kind:'tentacles',at:.02,count:2,shape:[[0,0],[.45,.012]]},
   ...[.21,.32,.43,.54,.65].map((at): FinSpec => ({kind:'anal',at,shape:[[0,0],[.15,.16],[.06,0]]})),
