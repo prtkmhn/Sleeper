@@ -2,6 +2,12 @@
 // kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
 import { applyCommon, type Frame, hex } from '../frame';
+import { stageFor, type Stage } from '../../core/stage';
+import { environmentFor, type Environment } from './env-layout';
+import { NOTE_SLOTS, sceneryPlayer } from './env-notes';
+import { SkippingStones } from './env-skipping';
+import { SceneryTiming } from './env-timing';
+import type { Part } from '../../core/types';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math';
 
@@ -67,7 +73,7 @@ const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
 };
 
 /** Sloping outcrops with a wide submerged foot. Only the ceiling grows downwards. */
-function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false, shelfScale: V3 = [1, 1, 1]): Spot[] {
+function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false, shelfScale: V3 = [1, 1, 1], weathered = false): Spot[] {
   const ico = icosphere(R > 7 ? 3 : R > 2 ? 2 : 1);
   const base = g.n, baseIdx = g.idx.length;
   const [cA, cB] = ROCK[style].map(hex);
@@ -75,8 +81,10 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
   const rise = (style === 'vent' ? 1.22 : style === 'coral' ? 0.64 : 0.88) + 0.18 * Math.cos(seed);
   const tops: Spot[] = [];
   for (const u of ico.v) {
-    const lump = fbm3(u[0] * 1.7 + seed, u[1] * 1.7, u[2] * 1.7 + seed * 0.3, 5);
-    const rad = R * (0.58 + 0.86 * lump);
+    const warp = weathered ? fbm3(u[2] * 1.3, u[0] * 1.3 + seed, u[1] * 1.3, 3) - 0.5 : 0;
+    const lump = fbm3(u[0] * 1.7 + seed + warp * 1.9, u[1] * 1.7 + warp,
+      u[2] * 1.7 + seed * 0.3 - warp * 1.7, 5);
+    const rad = R * (0.58 + 0.86 * lump + warp * 0.18);
     let y = u[1] < 0 ? u[1] * 1.6 : u[1] * rise + u[0] * tilt;
     let xz = 1 - u[1] * 0.34;
     if (style === 'vent' && u[1] > 0) {
@@ -103,6 +111,7 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
     if (style === 'frond' && top > 0.5) c = mix3(c, hex('#8f8a62'), 0.5);  // the old microbial mat, like elephant skin
     if (style === 'reef' && top > 0.6) c = mix3(c, hex('#c9c2a4'), 0.4);
     if (style === 'ice' && top > 0.45) c = mix3(c, hex('#f4fbff'), 0.75);   // snow on the ice
+    if (weathered) c = scale(c, 0.52 + 0.31 * top + 0.24 * Math.min(1, lump * 1.7));
     let m: number = style === 'ice' ? MAT.ice : style === 'vent' ? MAT.basalt : MAT.rock;
     if (style === 'dawn' && fbm3(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9, 3) > 0.66) m = MAT.vent;
     if (style === 'dawn' && top > 0.6 && m !== MAT.vent) { m = MAT.mat; c = mix3(c, hex('#6fa89a'), 0.55); }
@@ -341,6 +350,9 @@ uniform float uGlow;
 uniform float uAbyss;
 uniform float uShelfLight;
 uniform float uKelpFloor;
+uniform float uReefNoteAge;
+uniform float uStageSediment; // 0 legacy, 1 stage daylight, 2 low abyssal light
+uniform float uSandBreath;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
 in float vHeat;
 out vec4 outColor;
@@ -378,7 +390,12 @@ void main() {
     // Parallel ripples bend around the dune crests. Broad patches of shade
     // keep the sand subordinate to the silhouettes in the water above.
     float drift = vnoise(vWp * 0.095);
-    float rip = sin(dot(vWp.xz, vec2(1.4, 2.6)) + drift * 11.0);
+    float ripplePhase = dot(vWp.xz, vec2(1.4, 2.6)) + drift * 11.0;
+    if (uStageSediment > 0.0) {
+      float current = vnoise(vec3(vWp.x * 0.087, 0.0, vWp.z * 0.24));
+      ripplePhase = dot(vWp.xz, vec2(1.16, 2.24)) + drift * 7.0 + current * 2.1;
+    }
+    float rip = sin(ripplePhase) * (1.0 - smoothstep(1.3, 3.0, fwidth(ripplePhase)));
     n = normalize(n + vec3(0.05, 0.0, 0.12) * rip);
     alb *= (0.81 + 0.19 * detail) * (0.88 + 0.12 * rip) * (0.32 + drift * 0.56);
     float crest = smoothstep(0.55, 1.0, rip);
@@ -391,6 +408,19 @@ void main() {
     float lace = caustics(vWp * 0.78, uTime);
     alb *= 1.0 + uShelfLight * (0.24 + 0.62 * pool);
     emit += alb * uShelfLight * (0.14 + 0.44 * lace * pool) * (0.48 + uLight);
+    if (uStageSediment == 1.0) {
+      // Indirect light off pale sediment softens the blue water absorption.
+      emit += alb * vec3(0.28, 0.25, 0.21) * (0.63 + pool * 0.37);
+      if (uSandBreath > 0.0) {
+        vec2 delta = vWp.xz - vec2(0.0, 14.0);
+        float dist = abs(length(delta) - uSandBreath);
+        float arc = 1.0 - smoothstep(0.044, 0.26, dist);
+        float falloff = 0.58 + 0.42 * sin(atan(delta.y, delta.x) * 9.0 + uTime * 0.45);
+        emit += vec3(0.88, 0.56, 0.42) * (arc * (0.12 + falloff * 0.34)
+             + (1.0 - smoothstep(0.0, 0.72, dist)) * 0.065);
+      }
+    }
+    if (uStageSediment > 1.5) emit += alb * vec3(0.41, 0.55, 0.78) * (0.17 + 0.41 * crest);
     if (uAbyss > 0.0) {
       vec2 cell = vWp.xz * 0.8;
       vec2 grain = hash2(floor(cell));
@@ -408,10 +438,15 @@ void main() {
     // a skin of tiny polyps: a pale ring round each dark mouth
     vec3 pc = fract(vWp * 11.0) - 0.5;
     float pr = length(pc);
-    alb *= 0.85 + 0.3 * smoothstep(0.22, 0.3, pr) * (1.0 - smoothstep(0.3, 0.42, pr)) - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
+    float polyp = smoothstep(0.19, 0.29, pr) * (1.0 - smoothstep(0.33, 0.45, pr));
+    polyp = mix(polyp, 0.16, smoothstep(0.2, 0.65, length(fwidth(vWp * 11.0))));
+    alb *= 0.85 + 0.3 * polyp - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
     emit += alb * vec3(0.98, 0.45, 0.45) * uLight;
+    float relay = uReefNoteAge - clamp((12.0 - vWp.z) * 0.012, 0.0, 0.35);
+    float accent = smoothstep(0.0, 0.055, relay) * exp(-max(0.0, relay) * 4.5);
+    emit += vec3(0.16, 0.84, 0.71) * accent * (0.21 + 0.98 * polyp);
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
     emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
@@ -438,6 +473,11 @@ void main() {
     alb *= 0.55 + 0.45 * smoothstep(0.28, 0.42, vnoise(vWp * 24.0));
     // pale and a little translucent, so the reef reads even in the half-light
     emit = alb * mix(uTop, vec3(1.0), 0.35) * (0.16 + 0.22 * uGlow) * (0.6 + 0.4 * n.y);
+    if (uStageSediment > 1.5) {
+      float strands = sin(vWp.y * 23.0 + vWp.x * 15.0) * sin(vWp.y * 23.0 - vWp.x * 15.0);
+      float glint = pow(1.0 - abs(dot(n, v)), 2.5);
+      emit += alb * (glint * 0.26 + smoothstep(0.75, 0.98, strands) * 0.12);
+    }
   } else if (vMat == 7) {
     // living mat: thin layers laid down over ages, glowing faintly as it breathes
     alb *= 0.72 + 0.32 * sin(vWp.y * 26.0 + detail * 5.0);
@@ -477,7 +517,8 @@ void main() {
          * (vMat == 0 ? 0.24 + 0.8 * fres + 0.42 * max(n.y, 0.0) : 0.39 + banks * 0.65);
   }
   if (vMat == 0 || vMat == 1) {
-    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), 0.6 - 0.46 * uVent);
+    float waterTint = uStageSediment == 1.0 && vMat == 1 ? 0.24 : 0.6 - 0.46 * uVent;
+    col = mix(col, col * (vec3(0.18, 0.42, 0.62) + uMid * 1.3), waterTint);
   }
   // Keep vent faces readable through the hot haze. Remote cliffs still
   // fade before the edge of the floor.
@@ -528,7 +569,14 @@ layout(location = 6) in vec4 iLook;     // width, hue mix, kind (0 kelp, 1 tenta
 uniform mat4 uViewProj;
 uniform vec3 uCurrent;
 uniform vec4 uTouch;                    // xyz, strength
+uniform vec4 uKelpNoteAge;
 out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
+out float vShimmer;
+float noteFront(float t, float phase) {
+  vec4 travel = uKelpNoteAge - t * 1.12 - mod(phase, 1.0) * 0.16;
+  vec4 front = max(vec4(0.0), 1.0 - abs(travel - 0.08) * 6.2);
+  return dot(front * front, vec4(1.0));
+}
 // A giant-kelp stipe's centre line at t (0 root, 1 crown): leaning into the current, swaying, and pushed
 // aside by a touch. Stipe and blades both call it, so every blade stays fixed to its stipe.
 vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
@@ -536,6 +584,7 @@ vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   float bendT = pow(t, 1.5);
   float sway = sin(uTime * 0.28 + ph + t * 2.0);
   vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
+  bend += side * noteFront(t, ph) * t * (0.45 + 0.68 * sin(t * 7.0 + ph));
   bend.y -= length(bend) * 0.3;
   vec3 away = c - uTouch.xyz;
   float d = length(away);
@@ -547,7 +596,7 @@ void main() {
   vec3 up = normalize(iDir.xyz);
   vec3 side = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   float kind = iLook.z;
-  vKind = kind; vHue = iLook.y; vAcross = aPos.x; vT = t;
+  vKind = kind; vHue = iLook.y; vAcross = aPos.x; vT = t; vShimmer = 0.0;
   if (kind > 4.5) {
     if (kind < 5.5) {
       // 5: a stipe, a thin rope turned to face the camera so it never vanishes edge-on
@@ -561,6 +610,7 @@ void main() {
     }
     // 6: a blade on its stipe. iLook.w = which way round (whole part, of 16) + how far up (fraction).
     float t0 = fract(iLook.w), ang = floor(iLook.w) / 16.0 * 6.28318;
+    vShimmer = noteFront(t0, ph);
     vec3 a = stemAt(t0, L, ph, up, side);
     vec3 tg = normalize(stemAt(min(t0 + 0.02, 1.0), L, ph, up, side) - stemAt(max(t0 - 0.02, 0.0), L, ph, up, side));
     vec3 outw = normalize(side * cos(ang) + cross(up, side) * sin(ang));
@@ -574,6 +624,7 @@ void main() {
     float bw = iLook.x, bl = bw * (canopy ? 6.8 : 4.65), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
     vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0);
+    flow += nrm * vShimmer * 0.2 * sin(t * 5.0 - uTime * 3.0);
     vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl * (canopy ? 0.17 : 1.0);
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
     float bulbT = 0.19;
@@ -618,7 +669,9 @@ const FLORA_FS = `#version 300 es
 ${COMMON}
 uniform vec3 uKelpA; uniform vec3 uKelpB; uniform vec3 uAnemA; uniform vec3 uAnemB;
 uniform float uGlow;
+uniform float uStageKelp;
 in vec3 vWp; in vec3 vN; in float vT; in float vKind; in float vHue; in float vAcross;
+in float vShimmer;
 out vec4 outColor;
 void main() {
   vec3 n = normalize(vN);
@@ -641,12 +694,16 @@ void main() {
     float crown = smoothstep(-uSurf - 21.0, -uSurf + 15.0, vWp.y);
     vec3 ka = mix(vec3(0.016, 0.14, 0.115), vec3(0.40, 0.22, 0.033), crown);
     vec3 kb = mix(vec3(0.06, 0.43, 0.29), vec3(1.0, 0.69, 0.20), crown);
+    ka = mix(ka, uKelpA * (0.87 + crown * 0.4), uStageKelp);
+    kb = mix(kb, uKelpB * (0.5 + crown * 0.52), uStageKelp);
     if (vKind < 5.5) {
       alb = mix(ka * 0.5, ka * 1.15, vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
       alb *= 1.0 - 0.35 * smoothstep(0.4, 1.0, abs(vAcross));
     } else {
       float bulb = 1.0 - smoothstep(0.10, 0.2, vT);
       float ridge = 0.5 + 0.5 * sin(vT * 60.0 + vHue * 20.0 + abs(vAcross) * 3.0);
+      float grain = vnoise(vec3(vAcross * 5.0, vT * 37.0, vHue * 16.0));
+      n = normalize(n + uStageKelp * (grain - 0.5) * vec3(0.29, 0.16, 0.27));
       float vein = 1.0 - smoothstep(0.0, 0.1, abs(vAcross));
       alb = mix(ka, kb, 0.2 + 0.35 * vT + 0.25 * vHue) * (0.9 + 0.12 * ridge);
       alb = mix(alb, alb * 1.3 + vec3(0.05, 0.04, 0.0), smoothstep(0.65, 0.97, abs(vAcross)));
@@ -663,6 +720,7 @@ void main() {
       emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.48 * crown) + 0.104 * crown
              + dapples * 0.21 + lightVeins * 0.085)
              + vec3(0.48, 0.29, 0.07) * bulb * glint * (0.32 + 0.39 * crown);
+      emit += mix(kb, uTop, 0.55) * vShimmer * (0.29 + 0.66 * rim);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
@@ -693,19 +751,39 @@ void main() {
 }`;
 
 /** One strip of quads, x across -1..1 and y along 0..1, shared by every kelp blade and tentacle. */
-function strip(gl: GL, segs: number): Mesh {
+function strip(gl: GL, segs: number, across = 1): Mesh {
   const p: number[] = [], idx: number[] = [];
-  for (let i = 0; i <= segs; i++) p.push(-1, i / segs, 0, 1, i / segs, 0);
-  for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i <= segs; i++) for (let j = 0; j <= across; j++) {
+    p.push(j / across * 2 - 1, i / segs, 0);
+    if (i === segs || j === across) continue;
+    const a = i * (across + 1) + j;
+    idx.push(a, a + 1, a + across + 1, a + 1, a + across + 2, a + across + 1);
+  }
   return mesh(gl, [{ loc: 0, size: 3, data: new Float32Array(p) }], new Uint16Array(idx));
 }
 
 export class Scenery {
+  private stage: Stage | null = null;
+  private source?: { look: RealmLook; bandY: number; seed: number; detail: number };
+  private builtStage?: { id: string; bandY: number };
+  private readonly preview = import.meta.env.DEV && typeof location !== 'undefined'
+    ? new URLSearchParams(location.search).get('sceneryStage') : null;
+  private stones?: SkippingStones;
+  private readonly kelpNotes = new Float32Array(NOTE_SLOTS).fill(-100);
+  private readonly kelpAges = new Float32Array(NOTE_SLOTS);
+  private kelpCursor = 0;
+  private reefNote = -100;
+  private time = 0;
+  private stageEnteredAt = 0;
+  private timing?: SceneryTiming;
+  private previewNotes = 0;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
   private abyss = false;
   private blades: Mesh;
+  private stageBlades?: Mesh;
+  private stageSediment = 0;
   private plants: Mesh | null = null; private plantCount = 0;
   private shelfLight = 0;
   private kelpFloor = false;
@@ -718,13 +796,70 @@ export class Scenery {
     this.stat = program(gl, STATIC_VS, STATIC_FS, 'scenery');
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
     this.blades = strip(gl, 18);
+    if (this.preview) {
+      // Recorder-only seam until the world dispatches stage and worklet notes.
+      this.timing = new SceneryTiming(gl);
+      Object.assign(window, {
+        lullSceneryNote: (part: Part) => this.note(part),
+        lullSceneryTiming: () => ({ stage: this.builtStage?.id, ...this.timing?.snapshot(),
+          notes: this.previewNotes,
+          triangles: (this.rocks?.count ?? 0) / 3 + (this.plants?.count ?? 0) * this.plantCount / 3 }),
+      });
+    }
+  }
+
+  note(part: Part): void {
+    if (!this.stage || this.builtStage?.id !== this.stage.id) return;
+    const player = sceneryPlayer(this.stage, part);
+    if (player && this.preview) this.previewNotes++;
+    if (player === 'kelpStalks') this.kelpNotes[this.kelpCursor++ % NOTE_SLOTS] = this.time;
+    if (player === 'reefPulse') this.reefNote = this.time;
+    if (player === 'stones') {
+      this.stones ??= new SkippingStones(this.gl);
+      this.stones.note(this.time);
+    }
+  }
+
+  setStage(stage: Stage | null): void {
+    if (this.preview || stage?.id === this.stage?.id) return;
+    this.stage = stage;
+    this.rebuildStage();
   }
 
   build(look: RealmLook, bandY: number, seed: number, detail: number): void {
+    this.source = { look, bandY, seed, detail };
+    if (this.preview) this.stage = stageFor(this.preview);
+    if (!this.rebuildStage()) this.buildGeometry(look, bandY, seed, detail);
+  }
+
+  private rebuildStage(): boolean {
+    const { source, stage } = this;
+    if (!source) return false;
+    const { look, bandY, seed, detail } = source;
+    // A mismatched realm defers construction until build() supplies the
+    // matching depth and seed. This also avoids dressing the departure scene.
+    if (stage && stage.world !== look.realm) return false;
+    const layout = stage && environmentFor(stage);
+    if (!layout || !stage) {
+      if (this.builtStage) {
+        this.buildGeometry(look, bandY, seed, detail);
+        return true;
+      }
+      return false;
+    }
+    if (this.builtStage?.id === stage.id && this.builtStage.bandY === bandY) return true;
+    this.buildGeometry(look, bandY, seed, detail, layout);
+    this.builtStage = { id: stage.id, bandY };
+    this.stageEnteredAt = this.time;
+    return true;
+  }
+
+  private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
     this.free();
     const r = new Rand(seed), g = new Geo();
     const acc = hex(look.accent);
     this.abyss = look.realm === 'abyss';
+    this.stageSediment = layout ? this.abyss ? 2 : 1 : 0;
     const coralCols = [hex('#ff8a6b'), hex('#ff6fa8'), hex('#ffc65c'), hex('#b48cff'), hex('#6fe0d0'), mix3(acc, [1, 0.6, 0.6], 0.3)];
     const plants: number[][] = [[], [], []];
     const addPlant = (base: V3, dir: V3, L: number, w: number, hue: number, kind: number, extra = 0, phase = r.range(0, 20)) => {
@@ -752,6 +887,18 @@ export class Scenery {
         addPlant(p, dir, L, r.range(1.19, 1.73), hue, 7, azimuth + r.range(0.81, 0.995), ph);
       }
     };
+    if (layout) {
+      this.abyss = false;
+      this.kelpFloor = layout.world === 'kelp';
+      this.shelfLight = layout.world === 'lagoon' ? 1.25 : layout.world === 'kelp' ? 0.82 : 0;
+      this.dressStage(g, layout, bandY, seed, giantKelp);
+      this.uploadGeo(g, new Float32Array(g.n), plants);
+      if (layout.kelpColors) {
+        this.colors.kelpA = hex(layout.kelpColors[0]);
+        this.colors.kelpB = hex(layout.kelpColors[1]);
+      }
+      return;
+    }
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
     const crinoid = (p: V3, L: number) => {
       const lean: V3 = norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]);
@@ -1143,7 +1290,89 @@ export class Scenery {
         { loc: 2, size: 1, data: new Float32Array(sizes) },
       ], new Uint16Array(indices));
     }
-    this.rocks = mesh(this.gl, [
+    this.uploadGeo(g, heat, plants);
+    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
+      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
+    this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
+  }
+
+
+  private dressStage(
+    g: Geo, layout: Environment, bandY: number, seed: number,
+    kelp: (p: V3, height: number, layer: 'near' | 'middle' | 'far') => void,
+  ): void {
+    const r = new Rand(seed);
+    const floor = layout.floor;
+    const height = (x: number, z: number) => {
+      if (!floor) return bandY;
+      const swell = fbm3(x * 0.042 + seed, 1, z * 0.046, 3);
+      const dunes = 0.67 * Math.sin(x * 0.14 + 1.8 * Math.sin(z * 0.11)) + (swell - 0.5) * 3;
+      return bandY + floor[0] + dunes * floor[1];
+    };
+    if (floor) {
+      const steps = 48, stride = steps + 1;
+      const dark = hex(floor[2]), sand = hex(floor[3]);
+      for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+        const x = (i / steps - 0.5) * 286;
+        const z = (j / steps - 0.5) * 286;
+        const color = mix3(dark, sand, 0.24 + 0.7 * fbm3(x * 0.075, 0, z * 0.09, 2));
+        let shade = 1;
+        for (const [rx, rz, radius] of layout.rocks ?? []) {
+          const distance = Math.hypot(x - rx, z - rz) / radius;
+          shade *= 1 - 0.54 * Math.max(0, 1 - distance * 0.57) ** 2;
+        }
+        g.v([x, height(x, z), z], [0, 1, 0], scale(color, shade), MAT.sand);
+      }
+      for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) {
+        const a = i * stride + j;
+        g.tri(a, a + 1, a + stride);
+        g.tri(a + 1, a + stride + 1, a + stride);
+      }
+      g.smooth(0, 0);
+    }
+    const crowns = new Map<number, V3>();
+    for (const [x, z, radius, rise = 1] of layout.rocks ?? []) {
+      const p: V3 = [x, height(x, z) - radius * 0.15, z];
+      const crown = island(g, p, radius, layout.world === 'kelp' ? 'rock' : 'coral',
+        seed + z, false, false, [1.16, rise, 1], true);
+      const top = crown.reduce((highest, spot) => spot.p[1] > highest[1] ? spot.p : highest, p);
+      crowns.set(z, top);
+      this.solids.push({ p, r: radius });
+    }
+    if (layout.reefWall) {
+      // Overlapping buttresses hang down into the drop-off on one side.
+      for (const [x, y, z, radius] of [[-20, -18, 14, 10], [-24, -18, 2, 11],
+        [-30, -21, -14, 13], [-35, -22, -27, 15], [-50, -25, -55, 18]]) {
+        const p: V3 = [x, bandY + y, z];
+        const crown = island(g, p, radius, 'reef', seed + z, false, false, [0.83, 1.42, 1.05], true);
+        const top = crown.reduce((best, spot) => spot.p[1] + (spot.p[0] - x) * 1.65 >
+          best[1] + (best[0] - x) * 1.65 ? spot.p : best, p);
+        crowns.set(z + 1, top);
+        this.solids.push({ p, r: radius * 0.83 });
+      }
+    }
+    for (const [x, z, size, form, tint] of layout.coral ?? []) {
+      const top = crowns.get(z);
+      const p: V3 = top ? add(top, [layout.reefWall ? Math.max(0, x - top[0]) * 0.45 : 0, -0.24, 0])
+        : [x, height(x, z), z];
+      const color = hex(tint);
+      if (form === 'branch') branchCoral(g, r, p, size, color);
+      if (form === 'brain') brainCoral(g, r, p, size, color);
+      if (form === 'fan') fanCoral(g, r, p, size, color);
+    }
+    for (const [x, z, size] of layout.sponges ?? []) {
+      const p: V3 = [x, height(x, z), z];
+      cup(g, r, p, size, hex('#7496af'));
+      cup(g, r, add(p, [size * 0.66, -0.22, -size * 0.25]), size * 0.63, hex('#677f9e'));
+    }
+    for (const [x, z, stalkHeight, layer] of layout.kelp ?? []) {
+      const p = crowns.get(z) ?? [x, height(x, z), z];
+      kelp(p, stalkHeight, layer);
+    }
+  }
+
+  private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
+    if (g.n) this.rocks = mesh(this.gl, [
       { loc: 0, size: 3, data: new Float32Array(g.pos) },
       { loc: 1, size: 3, data: new Float32Array(g.nrm) },
       { loc: 2, size: 3, data: new Float32Array(g.col) },
@@ -1151,18 +1380,18 @@ export class Scenery {
       { loc: 4, size: 1, data: heat },
     ], new Uint32Array(g.idx));
     this.plantCount = plants[0].length / 4;
-    if (this.plantCount) this.plants = this.instanced(plants);
-    const kelpTint = look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
-      : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a'];
-    this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
+    if (this.plantCount) {
+      const stripMesh = this.stageSediment ? (this.stageBlades ??= strip(this.gl, 18, 4)) : this.blades;
+      this.plants = this.instanced(plants, stripMesh);
+    }
   }
 
-  private instanced(data: number[][]): Mesh {
+  private instanced(data: number[][], blades: Mesh): Mesh {
     const gl = this.gl, vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.blades.buffers[0]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, blades.buffers[0]);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.blades.index!);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, blades.index!);
     const buffers: Record<number, WebGLBuffer> = {};
     data.forEach((d, i) => {
       const b = gl.createBuffer()!, loc = 4 + i;
@@ -1171,11 +1400,13 @@ export class Scenery {
       buffers[loc] = b;
     });
     gl.bindVertexArray(null);
-    return { vao, count: this.blades.count, index: this.blades.index, indexType: this.blades.indexType, buffers };
+    return { vao, count: blades.count, index: blades.index, indexType: blades.indexType, buffers };
   }
 
   render(f: Frame, glow: number, current: V3): void {
     const gl = this.gl;
+    const timing = this.timing?.begin() ?? false;
+    this.time = f.time;
     gl.disable(gl.CULL_FACE);
     if (this.rocks) {
       const p = this.stat; p.use(); applyCommon(gl, p, f);
@@ -1183,17 +1414,33 @@ export class Scenery {
       gl.uniform1f(p.u.uAbyss, Number(this.abyss));
       gl.uniform1f(p.u.uShelfLight, this.shelfLight);
       gl.uniform1f(p.u.uKelpFloor, Number(this.kelpFloor));
+      gl.uniform1f(p.u.uReefNoteAge, f.time - this.reefNote);
+      gl.uniform1f(p.u.uStageSediment, this.stageSediment);
+      const breath = this.stage?.id === this.builtStage?.id ? this.stage?.breath : undefined;
+      let breathRadius = 0;
+      if (breath) {
+        const phase = (f.time - this.stageEnteredAt) % (breath.inSeconds + breath.outSeconds);
+        const linear = phase <= breath.inSeconds ? phase / breath.inSeconds :
+          1 - (phase - breath.inSeconds) / breath.outSeconds;
+        breathRadius = 2.5 + 2.2 * linear * linear * (3 - 2 * linear);
+      }
+      gl.uniform1f(p.u.uSandBreath, breathRadius);
       draw(gl, this.rocks, gl.TRIANGLES);
     }
     if (this.plants) {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
       gl.uniform3fv(p.u.uCurrent, current);
       gl.uniform4fv(p.u.uTouch, this.touch);
+      for (let i = 0; i < NOTE_SLOTS; i++) this.kelpAges[i] = f.time - this.kelpNotes[i];
+      gl.uniform4fv(p.u.uKelpNoteAge, this.kelpAges);
+      gl.uniform1f(p.u.uStageKelp, Number(Boolean(this.stageSediment)));
       gl.uniform3fv(p.u.uKelpA, this.colors.kelpA); gl.uniform3fv(p.u.uKelpB, this.colors.kelpB);
       gl.uniform3fv(p.u.uAnemA, this.colors.anemA); gl.uniform3fv(p.u.uAnemB, this.colors.anemB);
       gl.uniform1f(p.u.uGlow, glow);
       draw(gl, this.plants, gl.TRIANGLES, this.plantCount);
     }
+    this.stones?.render(f);
+    this.timing?.end(timing);
   }
 
   renderPlumes(f: Frame): void {
@@ -1213,12 +1460,24 @@ export class Scenery {
     if (this.rocks) freeMesh(gl, this.rocks);
     if (this.plumes) freeMesh(gl, this.plumes);
     if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
+    this.builtStage = undefined;
+    this.kelpNotes.fill(-100);
+    this.kelpCursor = 0;
+    this.reefNote = -100;
+    this.previewNotes = 0;
+    this.stones?.reset();
+    this.timing?.clear();
+    this.solids = [];
     this.rocks = null; this.plumes = null; this.plants = null; this.plantCount = 0;
   }
 
   destroy(): void {
     this.free();
+    this.stones?.destroy();
     freeMesh(this.gl, this.blades);
+    if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
+    this.gl.deleteProgram(this.stat.prog);
+    this.gl.deleteProgram(this.flora.prog);
   }
 }
