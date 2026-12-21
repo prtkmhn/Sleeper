@@ -74,7 +74,7 @@ export class Calls implements BedSource {
     switch (this.kind) {
       case 'birds':
         this.remaining = 3 + r.int(6);
-        this.base = r.range(1150, 3200);
+        this.base = r.range(960, 2370);
         this.duration = r.range(0.07, 0.24);
         this.gap = r.range(0.025, 0.14);
         break;
@@ -106,7 +106,7 @@ export class Calls implements BedSource {
         break;
       }
       case 'gulls':
-        this.voice.start(base, base * r.range(1.23, 1.41), base * r.range(0.67, 0.89), dur, r.range(0.18, 0.28));
+        this.voice.start(base, base * r.range(1.23, 1.41), base * r.range(0.67, 0.89), dur, r.range(0.22, 0.33));
         this.next = this.sr * (dur + (this.remaining ? this.gap : r.range(5.5, 13.4)));
         break;
       case 'whaleSong':
@@ -158,13 +158,13 @@ export class WhaleClicks implements BedSource {
         this.pan = r.range(-0.54, 0.54);
       }
       this.remaining--;
-      this.frequency = r.range(740, 1560);
-      this.pulse.start(this.frequency, r.range(0.022, 0.073), r.range(0.16, 0.30), 0, 0.52);
-      this.echoDelay = Math.round(this.sr * r.range(0.012, 0.033));
+      this.frequency = r.range(530, 1150);
+      this.pulse.start(this.frequency, r.range(0.044, 0.093), r.range(0.21, 0.38), 0, 0.29);
+      this.echoDelay = Math.round(this.sr * r.range(0.017, 0.039));
       this.next = this.sr * (this.remaining ? this.gap * r.range(0.85, 1.11) : r.range(4, 12));
       this.gap *= 0.96;
     }
-    if (this.echoDelay > 0 && --this.echoDelay === 0) this.echo.start(this.frequency * 0.71, 0.065, 0.086, 0, 0.43);
+    if (this.echoDelay > 0 && --this.echoDelay === 0) this.echo.start(this.frequency * 0.71, 0.11, 0.14, 0, 0.25);
     if (!(this.pulse.left || this.echo.left)) return 0;
     const white = this.noise.tick();
     const band = this.upper.tick(white) - this.lower.tick(white);

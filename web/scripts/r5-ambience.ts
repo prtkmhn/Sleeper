@@ -145,7 +145,7 @@ function statistics([left, right]: [Float32Array, Float32Array]) {
     const value = envelope[i];
     oneSecondSum += value ** 2;
     if (i >= 100) oneSecondSum -= envelope[i - 100] ** 2;
-    if (i >= 99) strongestWindow = Math.max(strongestWindow, Math.sqrt(oneSecondSum / 100));
+    if (i >= 99) strongestWindow = Math.max(strongestWindow, Math.sqrt(Math.max(0, oneSecondSum) / 100));
     if (i > 10 && i - last >= 7 && value > Math.max(floor * 1.78, rms * 0.10, 0.0004) && value > envelope[i - 1] * 1.27) {
       onsets++;
       last = i;

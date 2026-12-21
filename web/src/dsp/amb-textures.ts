@@ -85,7 +85,7 @@ export class WaterTexture implements BedSource {
     switch (this.kind) {
       case 'rain': {
         const size = r.next();
-        if (!voice.left) voice.start(4400 - size * 3700, 0.006 + size * 0.022, r.range(0.11, 0.27), 0.09, 0.36);
+        if (!voice.left) voice.start(3500 - size * 2980, 0.007 + size * 0.029, r.range(0.12, 0.29), 0.14, 0.28);
         this.next = this.sr * r.range(0.0025, 0.023) / (0.85 + flow * 0.42);
         break;
       }
@@ -96,8 +96,10 @@ export class WaterTexture implements BedSource {
         break;
       }
       case 'reef':
-        if (!voice.left) voice.start(r.range(1650, 3900), r.range(0.004, 0.02), r.range(0.08, 0.28), 0.02, 0.48);
-        this.next = this.sr * (0.012 + 0.39 * r.next() ** 2);
+        if (!voice.left) voice.start(r.range(1800, 4250), r.range(0.005, 0.025), r.range(0.13, 0.38), 0.07, 0.28);
+        if (this.cluster === 0 && r.chance(0.29)) this.cluster = 2 + r.int(4);
+        this.next = this.sr * (this.cluster > 0 ? r.range(0.008, 0.045) : r.range(0.032, 0.32));
+        if (this.cluster > 0) this.cluster--;
         break;
       case 'vinyl':
         if (!voice.left) voice.start(r.range(760, 4500), r.range(0.003, 0.022), r.range(0.042, 0.20), 0, 0.64);
@@ -117,10 +119,10 @@ export class WaterTexture implements BedSource {
     let impacts = 0;
     for (let i = 0; i < this.voices.length; i++) impacts += this.voices[i].tick(band);
     switch (this.kind) {
-      case 'rain': return band * (0.35 + 0.08 * flow) + impacts * 0.85;
+      case 'rain': return band * (0.20 + 0.056 * flow) + impacts;
       case 'stream': return this.lower.tick(white) * 0.48 + band * 0.19 + impacts;
-      case 'reef': return band * (0.33 + 0.11 * flow) + impacts;
-      case 'vinyl': return this.pink.tick() * 0.95 + band * 0.15 + impacts;
+      case 'reef': return band * (0.18 + 0.08 * flow) + impacts;
+      case 'vinyl': return this.pink.tick() * 0.43 + band * 0.08 + impacts;
     }
   }
 }
@@ -194,7 +196,7 @@ export class StillWater implements BedSource {
     const pink = this.pink.tick();
     const band = this.cutoff.tick(pink) - this.bottom.tick(pink);
     this.pan = (drift - 0.5) * 0.19;
-    if (this.kind === 'softHush') return band * (1.28 + drift * 0.26);
+    if (this.kind === 'softHush') return band * (0.55 + drift * 0.13);
     this.phase += (31 + drift * 10) * TWO_PI / this.sr;
     this.overtone += (53 - drift * 7) * TWO_PI / this.sr;
     if (this.phase > TWO_PI) this.phase -= TWO_PI;
