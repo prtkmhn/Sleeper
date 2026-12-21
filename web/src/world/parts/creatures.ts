@@ -102,7 +102,7 @@ function eyeOf(sp: Species): [number, number, number, number] {
   }
   const positions: Record<string, [number, number, number]> = {
     dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
-    spermWhale: [.249, -.064, .009], beluga: [.209, -.024, .012],
+    blueWhale:[.188,-.012,.009], spermWhale: [.249, -.064, .011], beluga: [.209, -.024, .012],
     narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
     octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
   };
@@ -1021,7 +1021,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c *= 1.0 - 0.72 * gills * step(0.16, u) * step(u, 0.246) * (1.0 - smoothstep(0.02, 0.052, abs(lp.y)));
     }
     if (p == 6 || p == 12) {
-      float pleats = sin((abs(lp.z) + 0.04 * u) * 410.0);
+      // Rorqual grooves converge on the jaw. Band-limit the ridges when the
+      // body is small enough that several would land in the same pixel.
+      float angle=atan(abs(lp.z),-lp.y+.001);
+      float groove=angle*(p==6?60.:48.)+u*5.;
+      float pleats=sin(groove)*(1.-smoothstep(1.,3.14,fwidth(groove)));
       c *= 1.0 + 0.21 * pleats * (1.0 - smoothstep(0.29, 0.53, u)) * max(-up, 0.0);
     }
     if (p == 3 || p == 4 || p == 5 || p == 6 || p == 12 || p == 13) {
@@ -1247,11 +1251,21 @@ void main() {
     lit=mix(lit,coat*(.58+.42*softKey),material==27.?.82:.46);
     lit+=vec3(.12,.19,.17)*rim*softKey;
   }
-  if(uPattern==13 || uPattern==6 || uPattern==12){
+  if((uPattern==13 || uPattern==6 || uPattern==12) && eyeMask<.1){
+    // Compress bright body highlights without flattening the cyan contour.
+    vec3 mottled=albedo*(.31+.45*softKey);
+    float scatter=smoothstep(.38,.72,vnoise(vLp*vec3(38.,56.,44.)));
+    mottled+=vec3(.023,.046,.063)*scatter;
+    lit=mix(lit/(1.+.72*lit),mottled,uPattern==13?.24:.54);
+    lit+=vec3(.035,.18,.29)*rim*(.55+strike);
     float backlight=smoothstep(-.14,.95,vLn.y);
     float corrugation=vnoise(vec3(vLp.x*115.,vLp.yz*18.));
     lit+=vec3(.035,.114,.21)*backlight*(.28+.72*corrugation);
-    if(material==2.) lit=lit*.7+vec3(.043,.11,.17)*(.32+rim);
+    if(material==2.) lit=lit*.74+vec3(.043,.11,.17)*(.32+rim);
+    if(uPattern==13){
+      float jawLine=abs(vLp.y+.089-.075*vUv.x);
+      lit*=1.-.55*(1.-smoothstep(.003,.011,jawLine))*(1.-smoothstep(.23,.33,vUv.x));
+    }
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
@@ -1656,7 +1670,7 @@ export class Creatures {
         dir[0]=f.view[0];dir[2]=f.view[8];
       }
       if(id==='combJelly'){roll+=.54;p[0]+=5;p[1]-=9;}
-      if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.14;roll+=.28;}
+      if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.25;roll+=.48;}
       if(id==='humpback'){
         roll=.35+.15*sin(t*.63);
         if(j){p[0]=base[0]-3;p[1]=base[1]-7.6+.68*sin(t*.39);}
@@ -1763,7 +1777,7 @@ export class Creatures {
       const y=id==='angler'?-9:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=id==='humpback'?16:background?r.range(.91,1.55):id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=background?r.range(.91,1.55):id==='humpback'?16:id==='blueWhale'?20:id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
