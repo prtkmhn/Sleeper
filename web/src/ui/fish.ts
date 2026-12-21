@@ -17,6 +17,18 @@ type FishWorld = Pick<World, 'groups' | 'groupAt' | 'groupScreen'> & {
 };
 export interface Fish { group: number; name: string; layer: LayerName }
 
+// Which animal plays each part right now, so lists such as Mix can name it.
+let playing: Partial<Record<string, string>> = {};
+export function noteFishParts(groups: readonly { id: string; voice: string }[]) {
+  const next: Partial<Record<string, string>> = {};
+  for (const g of groups) next[g.voice] ??= animalName(g.id);
+  playing = next;
+}
+export const fishFor = (layer: string) => playing[layer];
+
+/** The plain name of a kind of animal, e.g. 'sardine'. */
+export const animalName = (id: string) => names[id] || id.replace(/([A-Z])/g, ' $1').toLowerCase();
+
 export function fishAt(world: FishWorld, x: number, y: number, w: number, h: number, layers: Layers): Fish | null {
   const hit = world.fishAt?.(x, y, 24);
   if (world.fishAt && !hit) return null;
@@ -33,7 +45,7 @@ export function fishAt(world: FishWorld, x: number, y: number, w: number, h: num
   }
   const g = groups[group];
   if (!g) return null;
-  const label = names[g.id] || g.id.replace(/([A-Z])/g, ' $1').toLowerCase();
+  const label = animalName(g.id);
   const twins = groups.filter((q) => q.id === g.id);
   const suffix = twins.length > 1 ? ' · ' + (g.school ? 'school ' : 'pod ') + (twins.indexOf(g) + 1) : '';
   const member = hit ? ' · ' + (hit.member + 1) : '';

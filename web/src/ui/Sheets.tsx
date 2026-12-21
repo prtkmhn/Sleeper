@@ -12,6 +12,7 @@ import { Headphones, Heart } from './icons';
 import { MODES } from '../core/modes';
 import { Sheet } from './Sheet';
 import { BUSY_MAX, BUSY_MIN, VOICES, type Voice, busyWord } from '../core/voices';
+import { fishFor } from './fish';
 import { clock, condLabel, tempLabel } from './format';
 
 export const LAYER_LABEL: Record<LayerName, string> = {
@@ -150,7 +151,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
       )}
       {layers.map((k) => (
         <label className="slider" key={k}>
-          <span>{LAYER_LABEL[k]}</span>
+          <span>{LAYER_LABEL[k]}{fishFor(k) ? ' · ' + fishFor(k) : ''}</span>
           <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
         </label>
       ))}

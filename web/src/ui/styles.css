@@ -238,9 +238,14 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .part-title button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; }
 .part-title small { color: #b7d9e9; }
 .part-title p { font-size: 21px; margin-top: 2px; }
-.part-level { display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.part-level { display: grid; grid-template-columns: 1fr 76px 1fr; gap: 10px; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
 .part-level button:disabled { opacity: .5; }
-.dock { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; column-gap: 8px; align-items: center; justify-items: center; border-radius: 44px; padding: 9px 10px; }
+.part-level button { font-size: 26px; line-height: 1; }
+.part-level output { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin: auto; font-size: 13px; }
+.part-level output svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.part-level .lv-track { fill: none; stroke: #c5e7fa22; stroke-width: 3; }
+.part-level .lv-fill { fill: none; stroke: #d9b45a; stroke-width: 3.5; stroke-linecap: round; transition: stroke-dasharray .25s ease; filter: drop-shadow(0 0 4px #d9b45a88); }
+.dock { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; align-items: center; justify-items: center; border-radius: 44px; padding: 9px 10px; }
 .dock button { min-height: 54px; min-width: 44px; width: 100%; display: grid; align-content: center; justify-items: center; gap: 5px; font-size: 12px; border-radius: 24px; font-variant-numeric: tabular-nums; }
 .dock button:not(.transport) svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; }
 .dock .transport { width: clamp(54px, 16vw, 66px); aspect-ratio: 1; border-radius: 50%; background: #d4f6f5; color: #093344; box-shadow: 0 0 22px #a9f8fa3d; }

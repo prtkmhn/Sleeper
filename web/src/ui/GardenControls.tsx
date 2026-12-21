@@ -1,11 +1,11 @@
-import { Close, Pause, Play, Sliders, Timer } from './icons';
+import { Close, Pause, Play, Sliders } from './icons';
 import type { LayerName } from '../core/types';
 import { LAYER_LABEL } from './Sheets';
 import { setTrim } from '../state/session';
 
-export function Dock({ playing, starting, timerText, onSounds, onToggle, onMore, onTimer, onMix }: {
-  playing: boolean; starting: boolean; timerText: string;
-  onSounds: () => void; onToggle: () => void; onMore: () => void; onTimer: () => void; onMix: () => void;
+export function Dock({ playing, starting, onSounds, onToggle, onTools }: {
+  playing: boolean; starting: boolean;
+  onSounds: () => void; onToggle: () => void; onTools: () => void;
 }) {
   return (
     <nav className="dock" aria-label="Listening controls">
@@ -13,17 +13,10 @@ export function Dock({ playing, starting, timerText, onSounds, onToggle, onMore,
         <svg viewBox="0 0 24 24"><path d="M3 9v6m4-10v14m5-16v18m5-14v10m4-8v6" /></svg>
         Sounds
       </button>
-      <button onClick={onTimer} aria-label={timerText ? 'Timer, ' + timerText : 'Timer'}>
-        <Timer />{timerText || 'Timer'}
-      </button>
       <button className="transport" aria-label={starting ? 'Cancel start' : playing ? 'Pause' : 'Play'} onClick={onToggle}>
         {starting ? '…' : playing ? <Pause /> : <Play />}
       </button>
-      <button onClick={onMix}><Sliders />Mix</button>
-      <button onClick={onMore}>
-        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
-        More
-      </button>
+      <button onClick={onTools}><Sliders />Tools</button>
     </nav>
   );
 }
@@ -40,9 +33,15 @@ export function PartControl({ layer, name, value, onClose }: {
         <button aria-label="Close part" onClick={onClose}><Close /></button>
       </div>
       <div className="part-level">
-        <button disabled={amount === 0} onClick={() => setTrim(layer, Math.max(0, amount - 10) / 100)}>Quieter</button>
-        <output>{amount ? amount + '%' : 'Off'}</output>
-        <button disabled={amount === 200} onClick={() => setTrim(layer, Math.min(200, amount + 10) / 100)}>Louder</button>
+        <button aria-label="Quieter" disabled={amount === 0} onClick={() => setTrim(layer, Math.max(0, amount - 10) / 100)}>−</button>
+        <output>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="27" className="lv-track" pathLength="200" />
+            <circle cx="32" cy="32" r="27" className="lv-fill" pathLength="200" strokeDasharray={amount + ' 200'} />
+          </svg>
+          <span>{amount ? amount + '%' : 'Off'}</span>
+        </output>
+        <button aria-label="Louder" disabled={amount === 200} onClick={() => setTrim(layer, Math.min(200, amount + 10) / 100)}>+</button>
       </div>
     </section>
   );
