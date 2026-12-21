@@ -1,6 +1,8 @@
 // Tide: Lull's own 3D water world, written for this app in WebGL2 so it runs on any iPhone from iOS 15 and in every
 // modern browser. You float in open water among drifting islands; each soundscape lives in a realm with its own
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
+import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
+import type { Stage } from '../core/stage';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
@@ -181,15 +183,26 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const emptyVao = gl.createVertexArray()!;
   say('Growing the reefs…', 0.35);
   await frameNow();
-  const scenery = new Scenery(gl);
-  let creatures: Creatures;
+  const scenery: Scenery & { setStage?(s: Stage | null): void; note?(p: Part): void } = new Scenery(gl);
+  let mixState: Mix = { layers: {}, trims: {}, parts: {} };
+  let syncMix = (m: Mix) => creatures.setMix(m.layers, m.trims, m.parts);
+  let creatures: Ensemble;
   let fx: Fx;
 
   // ---------------------------------------------------------------- state
   let scene: Required<WorldSceneInput> = {
-    place: 0, depth: -8, night: 0, glow: 0.3, tint: [0.2, 0.6, 0.9], tintAmt: 0.1, rain: 0, tempo: 1, species: ['dolphin'], seed: 1, realm: 'lagoon', mode: 'focus',
+    place: 0, depth: -8, night: 0, glow: 0.3, tint: [0.2, 0.6, 0.9], tintAmt: 0.1, rain: 0, tempo: 1, species: ['dolphin'], seed: 1, realm: 'lagoon', mode: host.scene?.realm ? '' : 'focus',
     ...host.scene,
   } as Required<WorldSceneInput>;
+  function normalizeScene() {
+    const stage = resolveStage(scene.mode, scene.realm);
+    if (stage) {
+      scene.realm = stage.world;
+      scene.depth = { abyss: -80, kelp: -22, lagoon: -6, coral: -2 }[stage.world];
+    }
+    return stage;
+  }
+  let activeStage = normalizeScene();
   let shown = { realm: scene.realm, depth: scene.depth, key: '' };
   let breath = 0.3, beat = 0, beatS = 0;
   let running = false, raf = 0, lost = false;
@@ -237,20 +250,30 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const q = QUALITY[level];
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
-    if (reefOnly || shown.key !== keyOf()) scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+    if (reefOnly || shown.key !== keyOf()) {
+      scenery.setStage?.(activeStage);
+      scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+    }
     if (reefOnly) {
       shown.key = keyOf();
       return;
     }
     const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks };
     fx.build(fxLook);
-    creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);
+    const origin: V3 = [0, shown.depth, 0];
+    if (activeStage) {
+      syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
+    } else {
+      syncMix = m => creatures.setMix(m.layers, m.trims, m.parts);
+      syncMix(mixState);
+      creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), origin, seed, q.detail);
+    }
     shown.key = keyOf();
   }
 
   // Adapt pixel cost and particle count live. Only change geometry at the next
   // dive, so a slow frame can't restart the loops or move a held animal.
-  function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
+  function keyOf(): string { return `${resolveStage(scene.mode, scene.realm)?.id ?? ''}|${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
 
   /** Starts the move to the scene's new place: a dive between depths, or a drift sideways within one. */
   let departure: V3 = veilColor(shownLook);
@@ -315,6 +338,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
+        activeStage = normalizeScene();
         shownLook = look;
         dragYaw = yaw = dragPitch = elevation = 0;
         rebuild();
@@ -401,7 +425,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
-    setBackdrop(gl, backdrop, { realm: shown.realm, stage: scene.mode ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
+    setBackdrop(gl, backdrop, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -446,6 +470,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const world: World = {
     setScene(s) {
       scene = { ...scene, ...s } as Required<WorldSceneInput>;
+      if (s.mode && !s.realm) scene.realm = resolveStage(s.mode, '')?.world ?? scene.realm;
+      normalizeScene();
       look = lookFor(scene);
       if (keyOf() !== shown.key) startDive();
     },
@@ -516,7 +542,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     hold(i) { lastTouch = time; creatures.selected = i; },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
-    note(v) { creatures.note(v); },
+    note(v) { creatures.note(v); scenery.note?.(v); },
     groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
     groupFlash(i) { return creatures.flashOf(i); },
     groupMood(i) { return creatures.moodOf(i); },
@@ -535,9 +561,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       });
     },
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
-    setMix(layers, trims, parts) { creatures.setMix(layers, trims, parts ?? {}); },
+    setMix(layers, trims, parts) { mixState = { layers, trims, parts: parts ?? {} }; syncMix(mixState); },
     focus(i) { if (i >= 0) { inspectT = time; creatures.selected = i; } else { inspectT = -99; } },
-    get stage() { return scene.mode ?? ''; },
+    get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();
