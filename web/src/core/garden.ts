@@ -27,7 +27,10 @@ export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady'
 export const gardenMode = (id: string): GardenMode => {
   if (GM[id]) return GM[id];
   const c = composedMode(id);
-  return c ? { ...(Object.values(GM).find(m => m.realm === c.realm) ?? GM[c.base] ?? GM.focus), realm: c.realm as Realm } : GM.focus;
+  if (!c) return GM.focus;
+  const base = GM[c.base] ?? GM.focus;
+  const cast = Object.values(GM).find(m => m.realm === c.realm)?.animals;
+  return { ...base, realm: c.realm as Realm, animals: cast ?? base.animals };
 };
 export const bandOf = (id: string): Band => gardenMode(id).band;
 export const realmOf = (id: string): Realm => gardenMode(id).realm;
