@@ -4,6 +4,9 @@ import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from 
 import { applyCommon, type Frame, hex } from '../frame';
 import { stageFor, type Stage } from '../../core/stage';
 import { environmentFor, type Environment } from './env-layout';
+import { NOTE_SLOTS, sceneryPlayer } from './env-notes';
+import { SkippingStones } from './env-skipping';
+import type { Part } from '../../core/types';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, cross, fbm3, mix3, norm, scale, sub } from '../math';
 
@@ -343,6 +346,7 @@ uniform float uGlow;
 uniform float uAbyss;
 uniform float uShelfLight;
 uniform float uKelpFloor;
+uniform float uReefNoteAge;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
 in float vHeat;
 out vec4 outColor;
@@ -410,10 +414,14 @@ void main() {
     // a skin of tiny polyps: a pale ring round each dark mouth
     vec3 pc = fract(vWp * 11.0) - 0.5;
     float pr = length(pc);
-    alb *= 0.85 + 0.3 * smoothstep(0.22, 0.3, pr) * (1.0 - smoothstep(0.3, 0.42, pr)) - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
+    float polyp = smoothstep(0.19, 0.29, pr) * (1.0 - smoothstep(0.33, 0.45, pr));
+    alb *= 0.85 + 0.3 * polyp - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
     emit += alb * vec3(0.98, 0.45, 0.45) * uLight;
+    float relay = uReefNoteAge - clamp((12.0 - vWp.z) * 0.012, 0.0, 0.35);
+    float accent = smoothstep(0.0, 0.055, relay) * exp(-max(0.0, relay) * 4.5);
+    emit += vec3(0.16, 0.84, 0.71) * accent * (0.21 + 0.98 * polyp);
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
     emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
@@ -530,7 +538,14 @@ layout(location = 6) in vec4 iLook;     // width, hue mix, kind (0 kelp, 1 tenta
 uniform mat4 uViewProj;
 uniform vec3 uCurrent;
 uniform vec4 uTouch;                    // xyz, strength
+uniform vec4 uKelpNoteAge;
 out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
+out float vShimmer;
+float noteFront(float t, float phase) {
+  vec4 travel = uKelpNoteAge - t * 1.12 - mod(phase, 1.0) * 0.16;
+  vec4 front = max(vec4(0.0), 1.0 - abs(travel - 0.08) * 6.2);
+  return dot(front * front, vec4(1.0));
+}
 // A giant-kelp stipe's centre line at t (0 root, 1 crown): leaning into the current, swaying, and pushed
 // aside by a touch. Stipe and blades both call it, so every blade stays fixed to its stipe.
 vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
@@ -538,6 +553,7 @@ vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   float bendT = pow(t, 1.5);
   float sway = sin(uTime * 0.28 + ph + t * 2.0);
   vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
+  bend += side * noteFront(t, ph) * t * (0.45 + 0.68 * sin(t * 7.0 + ph));
   bend.y -= length(bend) * 0.3;
   vec3 away = c - uTouch.xyz;
   float d = length(away);
@@ -549,7 +565,7 @@ void main() {
   vec3 up = normalize(iDir.xyz);
   vec3 side = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   float kind = iLook.z;
-  vKind = kind; vHue = iLook.y; vAcross = aPos.x; vT = t;
+  vKind = kind; vHue = iLook.y; vAcross = aPos.x; vT = t; vShimmer = 0.0;
   if (kind > 4.5) {
     if (kind < 5.5) {
       // 5: a stipe, a thin rope turned to face the camera so it never vanishes edge-on
@@ -563,6 +579,7 @@ void main() {
     }
     // 6: a blade on its stipe. iLook.w = which way round (whole part, of 16) + how far up (fraction).
     float t0 = fract(iLook.w), ang = floor(iLook.w) / 16.0 * 6.28318;
+    vShimmer = noteFront(t0, ph);
     vec3 a = stemAt(t0, L, ph, up, side);
     vec3 tg = normalize(stemAt(min(t0 + 0.02, 1.0), L, ph, up, side) - stemAt(max(t0 - 0.02, 0.0), L, ph, up, side));
     vec3 outw = normalize(side * cos(ang) + cross(up, side) * sin(ang));
@@ -576,6 +593,7 @@ void main() {
     float bw = iLook.x, bl = bw * (canopy ? 6.8 : 4.65), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
     vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0);
+    flow += nrm * vShimmer * 0.2 * sin(t * 5.0 - uTime * 3.0);
     vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl * (canopy ? 0.17 : 1.0);
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
     float bulbT = 0.19;
@@ -621,6 +639,7 @@ ${COMMON}
 uniform vec3 uKelpA; uniform vec3 uKelpB; uniform vec3 uAnemA; uniform vec3 uAnemB;
 uniform float uGlow;
 in vec3 vWp; in vec3 vN; in float vT; in float vKind; in float vHue; in float vAcross;
+in float vShimmer;
 out vec4 outColor;
 void main() {
   vec3 n = normalize(vN);
@@ -665,6 +684,7 @@ void main() {
       emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.48 * crown) + 0.104 * crown
              + dapples * 0.21 + lightVeins * 0.085)
              + vec3(0.48, 0.29, 0.07) * bulb * glint * (0.32 + 0.39 * crown);
+      emit += mix(kb, uTop, 0.55) * vShimmer * (0.29 + 0.66 * rim);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
@@ -707,6 +727,12 @@ export class Scenery {
   private source?: { look: RealmLook; bandY: number; seed: number; detail: number };
   private builtStage?: { id: string; bandY: number };
   private readonly preview = import.meta.env.DEV ? new URLSearchParams(location.search).get('sceneryStage') : null;
+  private stones?: SkippingStones;
+  private readonly kelpNotes = new Float32Array(NOTE_SLOTS).fill(-100);
+  private readonly kelpAges = new Float32Array(NOTE_SLOTS);
+  private kelpCursor = 0;
+  private reefNote = -100;
+  private time = 0;
   private stat: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
@@ -724,6 +750,21 @@ export class Scenery {
     this.stat = program(gl, STATIC_VS, STATIC_FS, 'scenery');
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
     this.blades = strip(gl, 18);
+    if (this.preview) {
+      // Recorder-only seam until the world dispatches stage and worklet notes.
+      Object.assign(window, { lullSceneryNote: (part: Part) => this.note(part) });
+    }
+  }
+
+  note(part: Part): void {
+    if (!this.stage || this.builtStage?.id !== this.stage.id) return;
+    const player = sceneryPlayer(this.stage, part);
+    if (player === 'kelpStalks') this.kelpNotes[this.kelpCursor++ % NOTE_SLOTS] = this.time;
+    if (player === 'reefPulse') this.reefNote = this.time;
+    if (player === 'stones') {
+      this.stones ??= new SkippingStones(this.gl);
+      this.stones.note(this.time);
+    }
   }
 
   setStage(stage: Stage | null): void {
@@ -1305,6 +1346,7 @@ export class Scenery {
 
   render(f: Frame, glow: number, current: V3): void {
     const gl = this.gl;
+    this.time = f.time;
     gl.disable(gl.CULL_FACE);
     if (this.rocks) {
       const p = this.stat; p.use(); applyCommon(gl, p, f);
@@ -1312,17 +1354,21 @@ export class Scenery {
       gl.uniform1f(p.u.uAbyss, Number(this.abyss));
       gl.uniform1f(p.u.uShelfLight, this.shelfLight);
       gl.uniform1f(p.u.uKelpFloor, Number(this.kelpFloor));
+      gl.uniform1f(p.u.uReefNoteAge, f.time - this.reefNote);
       draw(gl, this.rocks, gl.TRIANGLES);
     }
     if (this.plants) {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
       gl.uniform3fv(p.u.uCurrent, current);
       gl.uniform4fv(p.u.uTouch, this.touch);
+      for (let i = 0; i < NOTE_SLOTS; i++) this.kelpAges[i] = f.time - this.kelpNotes[i];
+      gl.uniform4fv(p.u.uKelpNoteAge, this.kelpAges);
       gl.uniform3fv(p.u.uKelpA, this.colors.kelpA); gl.uniform3fv(p.u.uKelpB, this.colors.kelpB);
       gl.uniform3fv(p.u.uAnemA, this.colors.anemA); gl.uniform3fv(p.u.uAnemB, this.colors.anemB);
       gl.uniform1f(p.u.uGlow, glow);
       draw(gl, this.plants, gl.TRIANGLES, this.plantCount);
     }
+    this.stones?.render(f);
   }
 
   renderPlumes(f: Frame): void {
@@ -1343,12 +1389,17 @@ export class Scenery {
     if (this.plumes) freeMesh(gl, this.plumes);
     if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
     this.builtStage = undefined;
+    this.kelpNotes.fill(-100);
+    this.kelpCursor = 0;
+    this.reefNote = -100;
+    this.stones?.reset();
     this.solids = [];
     this.rocks = null; this.plumes = null; this.plants = null; this.plantCount = 0;
   }
 
   destroy(): void {
     this.free();
+    this.stones?.destroy();
     freeMesh(this.gl, this.blades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
     this.gl.deleteProgram(this.stat.prog);
