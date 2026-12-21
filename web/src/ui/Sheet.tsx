@@ -1,4 +1,4 @@
-﻿import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import './picker.css';
 import { Back, Close } from './icons';
 
@@ -10,6 +10,20 @@ interface Props {
   initialFocus?: string;
   onBack?: () => void;
   backLabel?: string;
+}
+
+function keepTabInSheet(event: KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+    'button, input, select, textarea, a[href], [tabindex]',
+  )).filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length);
+  const first = items[0];
+  const last = items.at(-1);
+  if (!first || !last) return;
+  const edge = event.shiftKey ? first : last;
+  if (document.activeElement !== edge) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
 }
 
 export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back' }: Props) {
@@ -26,7 +40,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
 
   return (
     <dialog ref={ref} className={`sheet-backdrop picker-glass${variant ? ` picker-${variant}` : ''}`}
-      aria-labelledby={titleId} aria-label={title}
+      aria-labelledby={titleId} aria-label={title} onKeyDown={keepTabInSheet}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="sheet">
