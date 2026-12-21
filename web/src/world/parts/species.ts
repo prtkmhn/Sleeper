@@ -123,7 +123,7 @@ export const SPECIES: Record<string, Species> = {
     body: [[0, 0.012, 0.012, -0.006], [0.03, 0.05, 0.05, -0.006], [0.1, 0.095, 0.1, 0.002], [0.3, 0.115, 0.12, 0.003], [0.5, 0.11, 0.115, 0],
       [0.7, 0.075, 0.085, 0], [0.86, 0.035, 0.045, 0], [0.96, 0.015, 0.019, 0], [1, 0.007, 0.008, 0]],
     fins: [
-      { kind: 'tusk', at: 0, shape: [[0, 0], [0.55, 0.012]] },
+      { kind: 'tusk', at: 0, shape: [[0, 0], [0.36, 0.012]] },
       { kind: 'pectoral', at: 0.2, shape: PADDLE.map(([a, b]) => [a * 0.7, b * 0.7] as [number, number]), droop: 0.6, sweep: 0.5 },
       { kind: 'fluke', at: 0.95, shape: mirror(FLUKE) },
     ],
@@ -184,7 +184,7 @@ export const SPECIES: Record<string, Species> = {
       { kind: 'flipper', at: 0.8, shape: [[0, 0], [0.04, 0.06], [0.09, 0.12], [0.1, 0.1], [0.07, 0]], droop: 0.1, sweep: 1.2 },
     ],
     swim: 'paddle', freq: 0.3, amp: 0.4, wave: 0.5, speed: 0.9, pattern: 8,
-    top: '#5d6a3c', belly: '#d8c88f', accent: '#2f2a1d', group: [1, 2],
+    top: '#354f29', belly: '#b1ad61', accent: '#172c23', group: [1, 2],
   },
   mola: {
     id: 'mola', length: 2.2,
@@ -389,7 +389,7 @@ SPECIES.octopus = {
   ...SPECIES.ammonite, shell: undefined, id: 'octopus', length: 1, pattern: 41,
   top: '#e85024', belly: '#ffb572', accent: '#ffddaa',
   body: [[0,.14,.15,0],[.17,.23,.23,0],[.33,.2,.18,.05],[.61,.32,.31,.12],[.81,.28,.26,.14],[1,.03,.03,.15]],
-  fins: [{kind:'tentacles', at:.04, count:8, shape:[[0,0],[.92,.065]]}],
+  fins: [{kind:'tentacles', at:.04, count:8, shape:[[0,0],[.72,.065]]}],
 };
 SPECIES.angler = {
   ...SCHOOLS.lantern, id:'angler', length:1, pattern:42, freq:1, group:[1,2], top:'#273052', belly:'#755173',
@@ -413,7 +413,7 @@ export const SHOALS: Record<string, string[]> = {
 const colours: Record<string, string[]> = {
   tang:['#ff7521','#fff4c1','#252145'], silverside:['#095dae','#c2fcff','#12b9df'],
   sardine:['#ee5917','#ffcd45','#aa3517'], cod:['#4779bf','#ecffff','#8defff'],
-  shrimp:['#dc331c','#ffa04e','#ffdb96'], lantern:['#30175c','#4840a1','#6fffe8'],
+  shrimp:['#dc331c','#ffa04e','#ffdb96'], lantern:['#492449','#854c89','#e4b6aa'],
 };
 for (const [habitat, ids] of Object.entries(SHOALS)) {
   ids.forEach((id, i) => {
@@ -429,6 +429,7 @@ for (const [habitat, ids] of Object.entries(SHOALS)) {
 }
 SCHOOLS.flyingFish.fins = [...SCHOOLS.silverside.fins, {kind:'pectoral',at:.22,shape:[[0,0],[.33,.53],[.53,.6],[.55,.28],[.26,0]]}];
 SCHOOLS.shrimp.pattern = 47;
+SCHOOLS.shrimp.belly = '#ffe2ac';
 SCHOOLS.shrimp.fins = [
   {kind:'tentacles',at:.02,count:2,shape:[[0,0],[.45,.012]]},
   ...[.21,.32,.43,.54,.65].map((at): FinSpec => ({kind:'anal',at,shape:[[0,0],[.15,.16],[.06,0]]})),

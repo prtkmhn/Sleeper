@@ -499,7 +499,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const aspect = W / H;
     lastFov = 62 + 20 * smooth(1, 0.46, aspect);
     const fov = lastFov * Math.PI / 180;
-    const R = Math.max(43, 20.3 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
+    const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
     yaw = damp(yaw, dragYaw, 9, dt);

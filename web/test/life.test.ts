@@ -41,7 +41,7 @@ describe('living cast', () => {
     expect(counts).toEqual([8,8,8,8,8]);
   });
 
-  it('calling selects the hero, flashes its voice and queues a different visitor', () => {
+  it('calling selects the hero, flashes its voice and records the visitor for the next selection', () => {
     const animals = Object.assign(Object.create(Creatures.prototype), {
       pods: [{ sp: SPECIES.mola }, { sp: SPECIES.octopus }],
       cast: [{ voice: 'pad' }, { voice: 'bells' }], flash: [], formations: [new Formation(2), new Formation(2)],
@@ -49,7 +49,7 @@ describe('living cast', () => {
     expect(animals.call()).toBe('mola');
     expect(animals.passing).toBe(0);
     expect(animals.flashOf(0)).toBe(1);
-    expect(animals.cursor).toBe(1);
+    expect(animals.lastVisitor).toBe(0);
     expect(animals.nextPass).toBe(20);
   });
 });
