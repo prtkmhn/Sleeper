@@ -10,19 +10,19 @@ export function lighting(stage: Stage) {
   const { palette, light, fog, rays } = stage.look;
   const [deep, mid, top, accent] = palette.map(hex);
   const suns: Record<string, number> = {
-    sleep: -.19, lullaby: .08, hibernation: .01, odyssey: .36,
+    sleep: -.29, lullaby: -.14, hibernation: .01, odyssey: .36,
     study: .42, relax: .05, rain: -.22, nature: .25,
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.35, wake: .04, ocean: .19, skipping: .44,
   };
   return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,
     sunX: suns[stage.id] ?? 0, stars: stage.id === 'odyssey' ? .6 : 0, vent: 0,
-    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
+    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.id === 'hibernation' ? .41 : stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
 }
 
-export function particles({ world, look: { particles: p } }: Stage): FxLook {
+export function particles({ id, world, look: { particles: p } }: Stage): FxLook {
   const slow = p.includes('very slow'), rain = p.startsWith('rain');
-  return { realm: world, slow, rain, rings: rain || p.includes('rings'),
+  return { realm: world, mode: id, slow: slow || id === 'sleep', rain, rings: rain || p.includes('rings'),
     snow: p.includes('snow') ? slow ? .12 : .46 : 0,
     bubbles: p.includes('bubbles') ? p.includes('breaking') ? .5 : .27 : 0,
     plankton: p.includes('few') ? .046 : p.includes('plankton') ? p.startsWith('light') ? .12 : .35 : 0,

@@ -1150,7 +1150,7 @@ export class Scenery {
       }
       // Dress the foreground separately so the floor has a readable scale.
       const bottomRand = new Rand(seed + 701);
-      if (look.realm === 'ember') {
+      if (look.realm === 'ember' || look.realm === 'abyss') {
         for (const [x, z] of [[-9, 29], [11, 23], [-5, 8]]) {
           const bank = root(x, z);
           for (let j = 0; j < 9; j++) {

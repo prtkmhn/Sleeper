@@ -17,8 +17,10 @@ void main() {
   c += texture(uSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   c *= 0.25;
   float b = max(c.r, max(c.g, c.b));
-  float soft = clamp(b - uThreshold + 0.5, 0.0, 1.0);
-  soft = soft * soft * 0.5;
+  // A knee wider than the threshold turns even black water luminous.
+  float knee = min(.5, uThreshold*.65);
+  float soft = clamp(b - uThreshold + knee, 0., 2.*knee);
+  soft = soft*soft / max(4.*knee,1e-4);
   float w = max(soft, b - uThreshold) / max(b, 1e-4);
   o = vec4(c * w, 1.0);
 }`;

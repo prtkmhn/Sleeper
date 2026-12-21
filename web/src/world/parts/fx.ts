@@ -24,6 +24,7 @@ uniform float uBox;
 uniform float uSize;
 uniform vec3 uCurrent;
 uniform float uSpeed;
+uniform float uDream;
 uniform vec4 uBurst;
 uniform float uRush;       // how fast you are diving, -1..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
@@ -96,6 +97,13 @@ void main() {
     gl_PointSize = clamp(size * uViewport.y / dist * (.1 + vTw), 2., 110.);
     vAlpha *= sin(vTw*3.14159);
   }
+  // Blur foreground snow into a circle of confusion and conserve energy
+  // as the disk grows. In Lullaby, nearby plankton become soft pink bokeh.
+  if (uWater == 6. && uKind < 1.5) {
+    float blur = 1.-smoothstep(2.,10.,dist);
+    gl_PointSize *= mix(.50,1.+uDream*1.35,blur);
+    vAlpha *= (1.-.82*blur);
+  }
   vKind = uKind;
   if (uKind >= 6.) {
     vKind = uKind == 7. ? 2. : uKind == 6. ? 0. : 1.;
@@ -144,6 +152,7 @@ void main() {
     vec3 pollen = uWater == 4.0 ? vec3(0.48,0.85,1.0) :
       uWater == 6.0 ? mix(vec3(0.04,1.0,0.94),vec3(0.75,0.24,1.0),vTw) :
       uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
+    if (uWater == 6.) pollen = mix(uAccent, uTop, .35*vTw);
     float core = 1.0 - smoothstep(0.05,0.38,r);
     c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
     if (uWater == 6.0 && vKind < .5) c = mix(uAccent, uTop, .4) * .56;
@@ -173,6 +182,7 @@ layout(location = 5) in vec4 iMore;     // phase, hue, tentacle index (-1 for th
 uniform mat4 uViewProj;
 uniform float uBox;
 uniform float uIceChannel;
+uniform float uNursery;
 uniform float uTouchT;
 uniform vec3 uTouchP;
 out vec3 vWp; out vec3 vN; out vec2 vUv; out float vHue; out float vPart;
@@ -186,6 +196,11 @@ void main() {
     c = vec3(7.0 + 2.0 * sin(t * 0.17), -uSurf + 3.0 + 2.8 * sin(t * 0.11) - pulse * 0.2, 29.0 + 3.0 * cos(t * 0.13));
   } else {
     c = wrapAround(c, uBox);
+  }
+  if (uNursery > .5 && iSeed.x < 0.) {
+    float j = -1.-iSeed.x;
+    c = vec3(-11.+9.*j+1.7*sin(t*.37),-uSurf+8.-j*5.+1.7*cos(t*.4),17.-3.*j);
+    size *= 1.95-.31*j;
   }
   if (uIceChannel > 0.0) {
     // The cave walls flank this corridor. Keep the bells and their trailing
@@ -228,6 +243,7 @@ void main() {
 
 const JELLY_FS = `#version 300 es
 ${COMMON}
+uniform float uBellLight;
 uniform vec3 uJellyA; uniform vec3 uJellyB;
 uniform float uGlow;
 in vec3 vWp; in vec3 vN; in vec2 vUv; in float vHue; in float vPart;
@@ -236,15 +252,15 @@ void main() {
   vec3 v = normalize(uCam - vWp);
   vec3 tint = mix(uJellyA, uJellyB, vHue);
   float dist = length(uCam - vWp);
-  float k = exp(-dist * uFog * 0.8);
-  float near = smoothstep(15.0, 28.0, dist) * (1.0 - smoothstep(47.0, 62.0, dist)) * 0.6;
+  float k = exp(-dist * uFog * 0.62) * uBellLight;
+  float near = smoothstep(9.0, 21.0, dist) * (1.0 - smoothstep(47.0, 62.0, dist)) * 0.6;
   if (vPart < 0.5) {
     vec3 n = normalize(vN);
     float rim = pow(1.0 - abs(dot(n, v)), 2.2);
     float canals = smoothstep(0.85, 1.0, abs(sin(atan(n.z, n.x) * 4.0 + vUv.y * 0.65))) * (1.0 - vUv.y);
     float gonads = (1.0 - smoothstep(0.06, 0.22, abs(vUv.y - 0.55))) * (0.5 + 0.5 * cos(atan(n.z, n.x) * 4.0)) * 0.6;
     float edge = 1.0 - smoothstep(0.0, 0.1, vUv.y);
-    vec3 c = tint * (rim * 1.2 + canals * 0.68 + gonads * 1.3 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
+    vec3 c = tint * (.16 + rim * 1.45 + canals * 0.68 + gonads * 1.3 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
     outColor = vec4(c * k * near, 0.0);
   } else {
     float a = (1.0 - abs(vUv.x)) * (1.0 - vUv.y) * 1.2;
@@ -290,7 +306,7 @@ void main() {
 }`;
 
 export interface FxLook {
-  realm?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies?: number; siphon?: number; slow?: boolean; rings?: boolean; rain?: boolean;
+  realm?: string; mode?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies?: number; siphon?: number; slow?: boolean; rings?: boolean; rain?: boolean;
 }
 
 export interface Stir { p: V3; t: number }
@@ -376,7 +392,7 @@ export class Fx {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
         const seedV = [r.next(), r.next(), r.next(), r.range(1.04, 1.86)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
-        if (i === 0 && (look.jellies ?? 0) >= 2) seedV[0] = -1;
+        if (i < (look.mode === 'lullaby' ? 3 : 1) && (look.jellies ?? 0) >= 2) seedV[0] = -1-i;
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
       }
@@ -399,9 +415,12 @@ export class Fx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
+    const mode = this.look.mode, nursery = mode === 'lullaby', still = mode === 'hibernation';
     if (this.bells) {
       const p = this.jelly; p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uBox, 100);
+      gl.uniform1f(p.u.uNursery, Number(nursery));
+      gl.uniform1f(p.u.uBellLight, nursery ? 1.51 : still ? .008 : mode === 'sleep' ? 1.58 : 1);
       gl.uniform1f(p.u.uIceChannel, this.look.realm === 'drift' ? 1 : 0);
       gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
       gl.uniform1f(p.u.uGlow, glow);
@@ -416,6 +435,7 @@ export class Fx {
     }
     const p = this.part; p.use(); applyCommon(gl, p, f);
     gl.uniform3fv(p.u.uCurrent, current);
+    gl.uniform1f(p.u.uDream, Number(nursery));
     gl.uniform1f(p.u.uSpeed, this.look.slow ? .19 : 1);
     gl.uniform1f(p.u.uRush, this.rush);
     gl.uniform4fv(p.u.uHold, this.hold);
@@ -445,7 +465,7 @@ export class Fx {
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;
       gl.uniform1f(p.u.uKind, kind); gl.uniform1f(p.u.uBox, box); gl.uniform1f(p.u.uSize, size);
-      gl.uniform1f(p.u.uAmount, kind === 0 && water === 6 ? .65 : 1);
+      gl.uniform1f(p.u.uAmount, still && kind < 6 ? .028 : kind === 0 && water === 6 ? .65 : 1);
       gl.bindVertexArray(this.seeds.vao);
       gl.drawArrays(gl.POINTS, start, Math.min(n, this.maxParticles - start));
     }

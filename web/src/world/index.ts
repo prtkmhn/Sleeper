@@ -278,8 +278,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const motes = activeStage ? particles(activeStage) : fxLook;
     for (const key of ['snow','plankton','bubbles','sparks'] as const)
       motes[key] = Math.max(motes[key], fxLook[key]);
-    const acc = hex(R.accent);
-    fx.build({ ...motes, jellies: R.jellies, siphon: R.siphon },
+    const acc = activeStage?.world === 'abyss' ? hex(activeStage.look.palette[3]) : hex(R.accent);
+    fx.build({ ...motes, jellies: Math.max(R.jellies,scene.species.includes('jelly') ? 1 : 0), siphon: R.siphon },
       mix3(acc, [.7,.85,1], .5), mix3(acc, [1,.55,.85], .5), seed, q.detail);
     const origin: V3 = [0, shown.depth, 0];
     if (activeStage) {
@@ -500,10 +500,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
-      split, threshold: deepWater ? .46 : .85,
+      split, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
       rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
-      bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+      bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);

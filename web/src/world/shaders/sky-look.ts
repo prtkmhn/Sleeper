@@ -13,7 +13,7 @@ const looks = new Map(Object.values(STAGES).map(({ id, world, look, ambience, su
     look.light, fogDensity[look.fog.split(' (')[0]] ?? fogDensity.medium, look.rays, 1,
     world === 'abyss' ? 0 : 1, ambience.rain ?? 0, id === 'ocean' ? 1 : 0, sunrise ? 1 : 0,
     id === 'study' ? 1 : 0, id === 'lullaby' ? 1 : 0,
-    id === 'odyssey' ? 1 : id === 'hibernation' ? 0.12 : 0,
+    id === 'odyssey' ? 1 : 0,
     id === 'sleep' ? 1 : 0,
     id === 'nature' ? 1 : id === 'skipping' ? -0.65 : 0, id === 'relax' ? 1 : 0,
     id === 'recovery' ? 1 : 0, id === 'uplift' ? 1 : 0,
@@ -107,7 +107,7 @@ vec3 stageFog(vec3 d) {
     vec3 tint = vec3(0.30, 0.066, 0.37) * uStageMood.y * 0.32
               + vec3(0.53, 0.13, 0.23) * uStageMood.z * 0.33
               + accent * uStageMood.w * (0.07 + 0.16 * source * source)
-              + top * uStageDetail.w * 0.62;
+              + top * uStageDetail.w * 0.17;
     waterColor = waterColor * absorption + tint * upperWater;
   }
   return waterColor + accent * lit * uStageLight.x * 0.055;

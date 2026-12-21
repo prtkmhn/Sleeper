@@ -47,10 +47,25 @@ vec3 abyssVeil(vec3 d) {
   float t = uTime;
   vec3 glow = vec3(0.0);
   if (uStageDetail.z > 0.0) {
+    if (uStageDetail.z > .5) {
+      vec2 q = vec2(d.x,d.y-.02);
+      float angle = atan(q.y,q.x);
+      float orbit = length(q) + .038*sin(3.*angle-t*.26) + .021*cos(angle*5.+t*.37);
+      for(int i=0;i<5;i++) {
+        float k=float(i);
+        float path=orbit-.32-.043*k+.027*sin(angle*2.+k+t*.28);
+        float tail = pow(.5+.5*cos(angle*2.+k*2.5-t*.81),3.);
+        vec3 neon = mix(vec3(.49,.014,.94),vec3(.02,.73,1.),.5+.5*sin(k*4.+angle));
+        glow += neon * (.055+tail)*(.65*exp(-abs(path)*380.)+.16*exp(-abs(path)*62.));
+      }
+      vec3 grid = d*143.;
+      float star = step(.988,hash1(floor(grid))) * (1.-smoothstep(.04,.29,length(fract(grid)-.5)));
+      glow += vec3(.38,.67,1.)*star;
+    }
     float ridge = d.y - 0.25 - 0.25 * sin(d.x * 4.5 + d.z * 2.0 + t * 0.13);
     float fold = 0.48 + 0.52 * sin(d.x * 18.0 + d.z * 8.0 + t * 0.19);
     float ribbon = exp(-abs(ridge) * 9.4) * (0.31 + 0.69 * fold * fold);
-    vec3 blueGreen = mix(vec3(0.015, 0.13, 0.31), vec3(0.010, 0.30, 0.23), fold);
+    vec3 blueGreen = mix(vec3(0.015, 0.13, 0.31), vec3(0.16, 0.007, 0.37), fold);
     glow += blueGreen * ribbon * 0.34 * uStageDetail.z;
     glow += uStagePalette[3] * exp(-abs(ridge + 0.17) * 17.0) * 0.056 * uStageDetail.z;
   }
@@ -58,7 +73,7 @@ vec3 abyssVeil(vec3 d) {
     float moon = max(dot(d, normalize(vec3(-0.14, 0.51, -0.84))), 0.0);
     vec3 moonlight = uStagePalette[3] * (0.067 * pow(moon, 10.0) + 0.29 * pow(moon, 165.0));
     moonlight += vec3(0.33, 0.040, 0.29) * pow(moon, 5.0) * 0.23;
-    glow += moonlight * uStageDetail.y;
+    glow += moonlight * uStageDetail.y * .54;
   }
   if (uStageDetail.w > 0.0) {
     vec3 cells = d * 52.0 + vec3(uCam.xz * 0.05, t * 0.28).xzy;

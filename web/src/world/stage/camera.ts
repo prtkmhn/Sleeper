@@ -2,7 +2,7 @@ import { damp } from '../math';
 
 // Height above the ensemble, horizontal bearing, lens angle, sway amplitude.
 const shots: Record<string, [number, number, number, number]> = {
-  'low, looking up at the hanging whale': [-9, -.12, 72, .38],
+  'low, looking up at the hanging whale': [-5, -.38, 75, .38],
   'mid-water, looking slightly up': [-4, .18, 82, .65],
   'still, almost no drift': [1, 0, 65, .025],
   'slow orbit': [3, 0, 76, .7],

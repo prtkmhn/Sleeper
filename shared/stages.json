@@ -37,7 +37,7 @@
         { "species": "angler",     "role": "section", "part": "bells", "instrument": "bells",   "count": 1,  "plays": "its lure flares on each bell, then fades" }
       ],
       "ambience": { "deepHum": 0.5, "whaleClicks": 0.15 },
-      "look": { "palette": ["#02030c", "#0b0f2e", "#2a3470", "#7fd6ff"], "light": 0.08, "fog": "thick", "rays": 0, "particles": "marine snow, slow", "props": ["soft sediment floor far below", "a few glass sponges"], "camera": "low, looking up at the hanging whale" }
+      "look": { "palette": ["#00020a", "#050b23", "#132758", "#7fd6ff"], "light": 0.08, "fog": "thick", "rays": 0, "particles": "marine snow, slow", "props": ["soft sediment floor far below", "a few glass sponges"], "camera": "low, looking up at the hanging whale" }
     },
     "lullaby": {
       "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight and ring like a music box.",
@@ -48,7 +48,7 @@
         { "species": "mola",  "role": "hero",    "part": "pad",   "instrument": "strings", "count": 1, "plays": "slow fin beats on each chord change" }
       ],
       "ambience": { "softHush": 0.4 },
-      "look": { "palette": ["#040817", "#14204e", "#4a5fb0", "#cfe4ff"], "light": 0.18, "fog": "medium", "rays": 0.15, "particles": "few motes", "props": ["no floor, open water column", "a moon glow far above"], "camera": "mid-water, looking slightly up" }
+      "look": { "palette": ["#100824", "#44285d", "#d082bc", "#ffa6dc"], "light": 0.18, "fog": "medium", "rays": 0.15, "particles": "few motes", "props": ["no floor, open water column", "a moon glow far above"], "camera": "mid-water, looking slightly up" }
     },
     "hibernation": {
       "world": "abyss", "name": "Hibernation", "line": "A long siphonophore glows like a string of lights in very deep, very still water.",
@@ -59,7 +59,7 @@
         { "species": "lantern",      "role": "section", "part": "bells", "instrument": "bells", "count": 6, "plays": "a single fish lights per note, far apart" }
       ],
       "ambience": { "deepHum": 0.7 },
-      "look": { "palette": ["#010208", "#060a1c", "#1a2350", "#9a7cff"], "light": 0.04, "fog": "very thick", "rays": 0, "particles": "very slow marine snow", "props": ["dark seafloor with pale sediment ripples"], "camera": "still, almost no drift" }
+      "look": { "palette": ["#000001", "#02030a", "#070a18", "#9a7cff"], "light": 0.04, "fog": "very thick", "rays": 0, "particles": "very slow marine snow", "props": ["dark seafloor with pale sediment ripples"], "camera": "still, almost no drift" }
     },
     "odyssey": {
       "world": "abyss", "name": "8D Odyssey", "line": "A blue whale circles you in a vast dark sea full of firefly squid.",
@@ -72,7 +72,7 @@
         { "species": "lantern",     "role": "section", "part": "bells", "instrument": "bells",   "count": 5,  "plays": "lights on each bell" }
       ],
       "ambience": { "deepHum": 0.3 },
-      "look": { "palette": ["#020513", "#0a1640", "#1e3c8a", "#4fd2ff"], "light": 0.12, "fog": "light (feels vast)", "rays": 0, "particles": "blue bioluminescent sparks", "props": ["no floor, vast void"], "camera": "slow orbit" }
+      "look": { "palette": ["#03031a", "#111049", "#165894", "#4fd2ff"], "light": 0.12, "fog": "light (feels vast)", "rays": 0, "particles": "blue bioluminescent sparks", "props": ["no floor, vast void"], "camera": "slow orbit" }
     },
     "study": {
       "world": "kelp", "name": "Study", "line": "A harbour seal plays lo-fi piano in warm afternoon kelp light while sardines keep the beat.",
