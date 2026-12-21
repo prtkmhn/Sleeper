@@ -4,7 +4,7 @@ import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
-import { type FinSpec, type ShellSpec, type Species, SHOALS, SCHOOLS, SPECIES } from './species';
+import { type FinSpec, type ShellSpec, type Species, habitatShoals, SHOALS, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
 import { type Mind, newMind, think } from './mind';
@@ -87,9 +87,9 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
 }
 
 /** Skins that draw their own eyes. */
-const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
+const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 56]);
 /** Bony fish: scales, rayed fins, a rainbow sheen. */
-const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46]);
+const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
 function eyeOf(sp: Species): [number, number, number, number] {
   if (OWN_EYES.has(sp.pattern)) return [0, 0, 0, 0];
@@ -216,6 +216,13 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       addTube(g, stalk, t => L * (.009 + .049 * Math.exp(-((t - .94) ** 2) * 460)), 0, PART.tusk, 8);
       break;
     }
+    case 'fangs':
+      for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+        const x = (.455 - i*.024) * L;
+        addTube(g, [[x,-.021*L,side*.017*L],[x+.009*L,(-.084+i*.011)*L,side*.016*L]],
+          t => (.006 - .0055*t)*L, 0, PART.tusk, 4);
+      }
+      break;
     case 'cephalic':
       for (const sign of [-1, 1]) {
         const tip: V3[] = [];
@@ -350,21 +357,57 @@ function addShell(g: Geo, sp: Species, sh: ShellSpec, detail: number): void {
   }
 }
 
+function sealWhiskers(g: Geo, L: number): void {
+  for (const sign of [-1,1]) for (let i=0;i<5;i++) {
+    const spread = i * .014;
+    const points: V3[] = [[.474,-.027 + spread*.5,sign*.026],[.501+spread,-.04+spread,sign*.084],[.505+spread,-.062+spread,sign*.14]];
+    addTube(g, points.map(p=>scale(p,L)), t=>L*.0015*(1-.68*t), .03, PART.tusk, 3);
+  }
+}
+
+function diverMesh(g: Geo, L: number): void {
+  const limb = (points: V3[], radius: number[], region: number, sides=9) => {
+    addTube(g, points.map(p=>scale(p,L)), t=> {
+      const at = t*(radius.length-1), lo = Math.min(radius.length-2,Math.floor(at));
+      return L*(radius[lo] +(radius[lo+1]-radius[lo])*(at-lo));
+    }, region, PART.body, sides);
+  };
+  limb([[.42,.028,0],[.395,.025,0],[.354,.018,0],[.327,.005,0]], [.018,.049,.053,.018], .05, 14);
+  limb([[.347,.006,0],[.284,0,0],[.17,0,0],[.065,0,0],[-.067,-.004,0]], [.034,.081,.08,.061,.065], .3, 15);
+  for (const sign of [-1,1]) {
+    const z = sign*.074;
+    limb([[.273,-.011,z],[.18,-.026,z*1.56],[.104,-.012,z*1.7],[-.009,-.012,z*1.5],[-.045,-.013,z*1.36]], [.029,.023,.019,.015,.009], .32);
+    limb([[-.034,-.012,z*1.36],[-.065,-.012,z*1.28]], [.014,.004], .46);
+    limb([[-.054,-.01,z*.53],[-.158,-.022,z*.68],[-.246,-.01,z*.83],[-.326,-.035,z*.98]], [.049,.037,.027,.014], .61);
+    addFinSurface(g,[[-.308,-.035,z],[-.38,-.041,z-sign*.035],[-.536,-.061,z-sign*.046],[-.57,-.068,z+sign*.043],[-.388,-.051,z+sign*.035]].map(v=>scale(v as V3,L)),[0,1,0],.89,PART.tail);
+  }
+}
+
+const meshRadius = new WeakMap<Mesh, number>();
+
 export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   const g: Geo = { pos: [], nrm: [], uv: [], idx: [] };
-  addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
-  for (const f of sp.fins) addFin(g, sp, f);
-  if (SCALED.has(sp.pattern) && sp.pattern !== 10) {
+  if (sp.id === 'freediver') diverMesh(g, sp.length);
+  else {
+    addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
+    for (const f of sp.fins) addFin(g, sp, f);
+  }
+  if (sp.id === 'seal') sealWhiskers(g,sp.length);
+  if (SCALED.has(sp.pattern) && sp.pattern !== 10 && sp.pattern !== 56) {
     const paired: [number, number][] = [[0,0],[.022,.036],[.069,.107],[.095,.085],[.072,.017],[.047,0]];
     if (!sp.fins.some(f => f.kind === 'pectoral')) addFin(g, sp, {kind:'pectoral', at:.27, shape:paired});
     addFin(g, sp, {kind:'pectoral', at:.52, droop:1.03, sweep:.59, shape:paired.map(([x,y])=>[x*.72,y*.64])});
   }
   if (sp.shell) addShell(g, sp, sp.shell, detail);
-  return mesh(gl, [
+  const result = mesh(gl, [
     { loc: 0, size: 3, data: new Float32Array(g.pos) },
     { loc: 1, size: 3, data: new Float32Array(g.nrm) },
     { loc: 2, size: 2, data: new Float32Array(g.uv) },
   ], new Uint32Array(g.idx));
+  let radius = 0;
+  for (let i=0;i<g.pos.length;i+=3) radius = Math.max(radius,Math.hypot(g.pos[i],g.pos[i+1],g.pos[i+2]));
+  meshRadius.set(result,radius * 1.11);
+  return result;
 }
 
 // ---------------------------------------------------------------- shaders
@@ -526,6 +569,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float flecks = smoothstep(0.55, 0.74, vnoise(lp * 28.0));
     c = mix(c, uAccentC, flecks * 0.6);
     if (p == 40 && u < 0.035) c *= 0.16;
+    if (p == 40 && part == 4.0) c = vec3(.52,.46,.35);
     if (p == 41 && part == 4.0) {
       float cup = smoothstep(.56,.95,cos(lp.x * 154.0 + u * 2.0)) * smoothstep(.05,.82,-ln.y);
       float well = smoothstep(.86,.99,cos(lp.x * 154.0 + u * 2.0));
@@ -534,6 +578,45 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p == 42) {
     if (part == 4.0) emit = 4.0 * smoothstep(0.56, 0.63, lp.x);
     else c += uAccentC * spot(lp.xy * 14.0, 0.12) * 0.35;
+  } else if (p >= 48 && p <= 59) {
+    float stripe = abs(lp.y + .012*sin(u*14.0));
+    if (p == 48) {
+      c = mix(uTopC * .58,uTopC,smoothstep(.025,.065,abs(lp.y + .036 * sin(u*7.0))));
+      c = mix(c,uAccentC,smoothstep(.78,.94,u));
+    } else if (p == 49) {
+      float band = min(abs(u-.21+.43*lp.y),min(abs(u-.52-.26*lp.y),abs(u-.82)));
+      c = mix(uTopC,vec3(.023,.018,.015),1.0-smoothstep(.044,.061,band));
+      c = mix(c,uAccentC,1.0-smoothstep(.028,.043,band));
+    } else if (p == 50) {
+      c *= .85 + .19 * sin(u*75.0 + lp.y*23.0);
+      c = mix(c,uAccentC,1.0-smoothstep(.024,.041,abs(u-.129+lp.y*.29)));
+    } else if (p == 51) {
+      float band = abs(sin(u*13.3+lp.y*.74));
+      c = mix(c,uAccentC,smoothstep(.76,.92,band)*.91);
+    } else if (p == 52) {
+      if (lp.y < .02) c = mix(c,uBellyC,.28);
+      c = mix(c,uAccentC,(1.0-smoothstep(.006,.026,stripe))*.66);
+    } else if (p == 53) {
+      c = mix(c,uAccentC,(1.0-smoothstep(.008,.035,stripe))*.55);
+      shine = .86;
+    } else if (p == 54 || p == 56) {
+      c = mix(c,uAccentC,smoothstep(.49,.69,vnoise(lp*38.0))*.64);
+      if (p == 56) {
+        float eyes = min(length(lp.xz-vec2(.345,.074)),length(lp.xz-vec2(.31,-.036)));
+        c = mix(c,vec3(.016,.02,.017),(1.0-smoothstep(.015,.026,eyes))*step(.15,ln.y));
+      }
+    } else if (p == 55) {
+      float bars = smoothstep(.59,.88,sin(u*91.0+lp.y*29.0+sin(u*19.0+lp.y*38.0)));
+      c = mix(c,uAccentC,bars*smoothstep(-.012,.039,lp.y)*.73);
+    } else if (p == 57) {
+      c = mix(c,uAccentC,spot(lp.xy*26.0,.155)*.65);
+    } else if (p == 58) {
+      float lamps = smoothstep(.77,.96,cos(u*75.0));
+      emit = lamps*(1.0-smoothstep(.004,.017,abs(lp.y+.03)))*step(.24,u)*step(u,.84)*.75;
+      if (part == 4.0) c = mix(uBellyC,vec3(.64,.58,.45),.52);
+    } else {
+      c = mix(c,uAccentC,(1.0-smoothstep(.08,.21,abs(u-.12)))*smoothstep(.025,.07,lp.y));
+    }
   } else if (p == 47) {
     float seam = smoothstep(.78,.98,cos(56.0 * u + lp.y * 10.0)) * smoothstep(.32,.49,u);
     c *= (1.0 - seam * .58) * (.91 + .14 * vnoise(lp * 38.0));
@@ -719,15 +802,15 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float eye = 1.0 - smoothstep(0.01, 0.018, length(vec2(u - 0.09, abs(lp.z) - 0.04)));
     c = mix(c, vec3(.031,.028,.02), eye * step(0.2, ln.y));
   } else if (p == 38) {
-    // a freediver: dark wetsuit with a pale side stripe, bare face and hands, dark hair, a mask strap, a glossy monofin
-    c = mix(uTopC, uBellyC, smoothstep(0.3, -0.3, ln.y));
-    c = mix(c, vec3(0.55, 0.75, 0.85), (1.0 - smoothstep(0.0, 0.01, abs(lp.y))) * step(0.15, u) * step(u, 0.78) * 0.5);
-    float head = step(u, 0.105);
-    c = mix(c, uAccentC * (0.85 + 0.15 * ln.y), head);
-    c = mix(c, vec3(0.07, 0.05, 0.04), head * smoothstep(0.0, 0.5, ln.y - ln.x * 0.6) * 0.95);
-    c = mix(c, vec3(0.08, 0.1, 0.12), head * (1.0 - smoothstep(0.0, 0.008, abs(u - 0.035))) * step(-0.2, ln.y));
-    if (part > 0.5 && part < 1.5) { c = mix(vec3(0.05, 0.2, 0.35), vec3(0.2, 0.65, 0.85), smoothstep(0.0, 0.25, abs(lp.z))); shine *= 2.5; }
-    if (part > 1.5 && part < 2.5) c = mix(c, uAccentC, smoothstep(0.2, 0.12, lp.x));
+    if (u < .09) {
+      float mask = smoothstep(.014,.047,abs(lp.z)) * (1.0-smoothstep(.019,.037,abs(lp.y-.014)));
+      c = mix(uAccentC,vec3(.025,.105,.13),mask);
+      c = mix(c,vec3(.035,.029,.024),smoothstep(.048,.068,lp.y));
+      emit = mask * .08;
+      shine = .6 + mask * 1.1;
+    } else if (u > .43 && u < .49) c = uAccentC;
+    else c = mix(uTopC,vec3(.12,.24,.26),smoothstep(.017,.042,abs(lp.z))*.59);
+    if (part == 1.0) c = mix(uTopC,vec3(.16,.42,.49),.61);
   }
   if (part < 0.5) {
     if (p == 2 || p == 9) {
@@ -1080,6 +1163,33 @@ interface School {
 
 export interface Disturbance { p: V3; t: number; s: number }
 
+interface CollisionSphere { position: V3; radius: number }
+
+/** Place in priority order and preserve depth. A displaced companion can never cross a placed silhouette. */
+export function separateAnimals(spheres: CollisionSphere[], right: V3, up: V3, forward: V3): void {
+  const accepted: CollisionSphere[] = [];
+  for (const animal of spheres) {
+    const p = animal.position;
+    // The outermost boundary of all accepted clearance circles on the shortest exit ray.
+    const nearest = accepted.find(other => len(sub(p, other.position)) < animal.radius + other.radius);
+    if (nearest) {
+      const delta = sub(p,nearest.position);
+      const x = dot(delta,right),y = dot(delta,up);
+      const axis = Math.hypot(x,y) > .001 ? norm(add(scale(right,x),scale(up,y))) : up;
+      let extent = 0;
+      for (const other of accepted) {
+        const d = sub(p,other.position);
+        const parallel = dot(d,axis);
+        const rr = (animal.radius+other.radius+.06) ** 2;
+        const perpendicular = dot(d,forward) ** 2 + Math.max(0,dot(d,d)-parallel*parallel-dot(d,forward)**2);
+        if (perpendicular < rr) extent = Math.max(extent,-parallel + Math.sqrt(rr-perpendicular));
+      }
+      for (let k=0;k<3;k++) p[k] += axis[k]*extent;
+    }
+    accepted.push(animal);
+  }
+}
+
 export class Creatures {
   private hero: Program;
   private fish: Program;
@@ -1176,14 +1286,20 @@ export class Creatures {
       }
     }
     // Each additional layer gets a different native shoal.
-    for (let j = animals.length; j < voices.length; j++) {
-      const voice = voices[j];
-      const main = j === animals.length && hasSchool;
-      const pool = SHOALS[schoolKind] ?? SHOALS.lantern;
-      const ssp = main ? SCHOOLS[schoolKind] : SCHOOLS[pool[j - animals.length]];
-      const n = main ? Math.ceil(schoolCount * 3.45) : 116;
+    this.controlCount = voices.length;
+    const controls = Math.max(0,voices.length-animals.length);
+    const pool = habitatShoals(schoolKind, controls);
+    const stock = pool.length ? pool : Array.from({length:controls},(_,i)=>i===0&&hasSchool ? schoolKind : SHOALS.lantern[i]);
+    for (const [si,id] of stock.entries()) {
+      const j = animals.length + si;
+      const voice = voices[j] ?? 'sea';
+      const main = si === 0 && hasSchool;
+      const ssp = SCHOOLS[id];
+      const n = si >= controls ? 24 : main ? Math.ceil(schoolCount * 3.45) : 116;
       const slot = 3 + j - animals.length;
-      const route = slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
+      const route = si >= controls
+        ? makeRoute(add(origin, [(si%2 ? -1 : 1)*(7+(si%3)*1.7),[-5,4,13,18,-8,8][si%6],13]), 3.1,2,1,ssp.speed,si%2 ? 1 : -1,si*.89,false)
+        : slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
         : swarmRoute(origin, slot - 4, ssp.speed);
       this.cast.push({ id: ssp.id, voice, school: true, visible: 0 });
       this.formations.push(new Formation(n));
@@ -1238,7 +1354,8 @@ export class Creatures {
   }
 
   /** Every group in the water, pods first, then schools, with the part each one plays now. */
-  get groups(): Group[] { return this.cast; }
+  get groups(): Group[] { return this.cast.slice(0,this.controlCount); }
+  private controlCount = 0;
 
   setMix(layers: LayerTrims, trims: LayerTrims, parts: Parts): void {
     this.trims = trims;
@@ -1255,8 +1372,8 @@ export class Creatures {
 
   /** How loud group i's part plays (your trim on it), 1 as composed. */
   levelOf(i: number): number {
-    const g = this.groups[i];
-    return g ? this.trims[g.voice] ?? 1 : 1;
+    const g = this.cast[i];
+    return g && i < this.controlCount ? this.trims[g.voice] ?? 1 : 1;
   }
 
   /** Group i's mood now: what it feels like doing, which colours its part of the music. */
@@ -1341,13 +1458,14 @@ export class Creatures {
     });
     this.schools.forEach((_, i) => {
       const index = this.pods.length + i, formation = this.formations[index];
+      if (index >= this.controlCount) return;
       for (let j = 0; j < formation.visible; j++) if (formation.alpha[j] >= 0.1) hit(index, formation.positions[j]);
     });
     return best;
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Part): void { this.groups.forEach((g, i) => { if (g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; } }); }
+  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; } }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -1438,10 +1556,10 @@ export class Creatures {
     const live = (g: Pod | School, i: number) => {
       this.flash[i] = (this.flash[i] ?? 0) * fade;
       think(g.mind, dt, () => this.rnd.next(), this.selected === i ? 1.5 : 1);
-      const group = this.cast[i], form = this.formations[i], shape = this.shapes[group.voice];
+      const group = this.cast[i], form = this.formations[i], shape = i < this.controlCount ? this.shapes[group.voice] : undefined;
       const previousPitch = form.pitch;
       form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0,
-        this.waiting.includes(group.voice), group.school ? .34 : .45);
+        i < this.controlCount && this.waiting.includes(group.voice), group.school ? .34 : .45);
       group.visible = form.visible;
       g.route.c[1] += (form.pitch - previousPitch) * 4;
       const school = i - this.pods.length;
@@ -1482,7 +1600,10 @@ export class Creatures {
     this.pods.forEach((pod, i) => {
       const form = live(pod, i);
       const L = pod.leader;
-      if (pod.sp.swim === 'wing') L.roll += 0.33 * Math.sin(form.time * 0.52 + i * 2);
+      if (pod.sp.swim === 'wing') L.roll += pod.sp.id === 'eagleRay'
+        ? -.53 + .30 * Math.sin(form.time*.62 + i)
+        : .33 * Math.sin(form.time * .52 + i * 2);
+      if (pod.sp.id === 'mola') L.roll += .24 * Math.sin(form.time*.61 + .52);
       form.place(0, L.pos, 0, f, L.dir);
       let j = 0;
       for (const m of pod.members) {
@@ -1508,6 +1629,31 @@ export class Creatures {
         m.sw.bend = L.bend; m.sw.roll = L.roll;
       }
     });
+    const up = norm(cross(right, f.fwd));
+    const collision: CollisionSphere[] = [];
+    const priority = this.pods.map((_,i)=>i);
+    if (this.passing >= 0) priority.unshift(...priority.splice(this.passing,1));
+    const collect = (i: number, j: number) => {
+      const pod = this.pods[i], form = this.formations[i];
+      const sw = j === 0 ? pod.leader : pod.members[j-1].sw;
+      const position = form.positions[j];
+      const radius = (meshRadius.get(pod.mesh) ?? pod.sp.length*.58)*sw.size;
+      if ((i !== this.passing || j > 0) && collision.length && this.passing >= 0) {
+        const hero = collision[0], depth = dot(sub(position,f.cam), f.fwd);
+        const heroDepth = dot(sub(hero.position,f.cam), f.fwd);
+        if (depth > 3 && heroDepth > 3) {
+          const onPlane = sub(position, add(f.cam,scale(sub(hero.position,f.cam),depth/heroDepth)));
+          const x = dot(onPlane,right),y = dot(onPlane,up);
+          const need = hero.radius*depth/heroDepth*.74 + radius*.72;
+          const outside = Math.hypot(x,y);
+          if (outside < need && outside > .001) for (let k=0;k<3;k++) position[k] += up[k] * ((y<0?-1:1)*Math.sqrt(Math.max(0,need*need-x*x))-y);
+        }
+      }
+      collision.push({position,radius});
+    };
+    for (const i of priority) if (this.formations[i].visible) collect(i,0);
+    for (const i of priority) for (let j=1;j<this.formations[i].visible;j++) collect(i,j);
+    separateAnimals(collision,right,up,f.fwd);
     this.schools.forEach((s, i) => {
       const form = live(s, this.pods.length + i);
       this.stepSchool(s, dt, f, disturb, form);

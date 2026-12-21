@@ -4,7 +4,7 @@
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
 
 export type SwimStyle = 'vertical' | 'lateral' | 'wing' | 'paddle' | 'drift';
-export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure' | 'cephalic' | 'swimmerets';
+export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure' | 'cephalic' | 'swimmerets' | 'fangs';
 
 export interface FinSpec {
   kind: FinKind;
@@ -379,8 +379,8 @@ export const SCHOOLS: Record<string, Species> = {
 
 SPECIES.seal = {
   ...SPECIES.beluga, id: 'seal', length: 2, pattern: 40, top: '#665446', belly: '#ead4ab', accent: '#291f22',
-  body: [[0,.04,.04, .06],[.09,.091,.095,.07],[.21,.083,.08,.044],[.43,.14,.15,0],[.72,.109,.1,0],[1,.03,.02,-.02]],
-  fins: [.29,.91].map(at => ({ kind: 'flipper', at, droop: at < .5 ? .7 : .1, shape: [[0,0],[.13,.15],[.2,.16],[.17,.06],[.09,0]] })),
+  body: [[0,.023,.032,-.02],[.05,.066,.052,-.01],[.12,.082,.085,.029],[.21,.067,.069,.024],[.36,.117,.106,.004],[.53,.126,.105,0],[.72,.093,.073,-.009],[.87,.041,.035,-.022],[1,.025,.019,-.019]],
+  fins: [.29,.91].map(at => ({ kind: 'flipper', at, droop: at < .5 ? .62 : .14, sweep: at < .5 ? .57 : 1.03, shape: [[0,0],[.038,.072],[.085,.17],[.13,.18],[.14,.083],[.095,0]] })),
 };
 SPECIES.octopus = {
   ...SPECIES.ammonite, shell: undefined, id: 'octopus', length: 1, pattern: 41,
@@ -398,35 +398,122 @@ SPECIES.parrotfish = {
   top:'#05ad93', belly:'#ff9686', accent:'#6a39cf',
 };
 
-// Each habitat has enough local species for every layer, including custom mixes.
+// The first six species in each habitat live there even with a sparse mix.
 export const SHOALS: Record<string, string[]> = {
-  tang: 'tang clownfish butterflyfish wrasse anthias damselfish chromis bannerfish goby goatfish sweetlips snapper surgeonfish fusilier'.split(' '),
-  silverside: 'silverside flyingFish needlefish bonito scad herring anchovy saury halfbeak mackerel mullet ballyhoo jack pompano'.split(' '),
-  sardine: 'sardine garibaldi kelpBass perch rockfish senorita opaleye sheephead halfmoon blacksmith greenling smelt cabezon gunnel'.split(' '),
-  cod: 'cod capelin char pollock haddock wolffish lumpfish sculpin cisco whitefish eelpout halibut snailfish sandLance'.split(' '),
-  shrimp: 'shrimp rattail brotula cuskEel slickhead grenadier chimera hagfish beardfish prickleback cutthroatEel roughy dory oreo'.split(' '),
-  lantern: 'lantern hatchetfish viperfish bristlemouth dragonfish fangtooth barreleye lightfish gulper loosejaw blackSwallower pearlEye sabertooth wolftrap'.split(' '),
+  tang: 'tang clownfish butterflyfish angelfish wrasse goby anthias damselfish chromis bannerfish goatfish sweetlips snapper surgeonfish fusilier'.split(' '),
+  silverside: 'silverside flyingFish herring anchovy mackerel needlefish bonito scad saury halfbeak mullet ballyhoo jack pompano'.split(' '),
+  sardine: 'sardine garibaldi kelpBass rockfish sheephead senorita perch opaleye halfmoon blacksmith greenling smelt cabezon gunnel'.split(' '),
+  cod: 'cod halibut lumpfish char wolffish capelin pollock haddock sculpin cisco whitefish eelpout snailfish sandLance'.split(' '),
+  shrimp: 'shrimp rattail cuskEel chimera dory roughy brotula slickhead grenadier hagfish beardfish prickleback cutthroatEel oreo'.split(' '),
+  lantern: 'lantern hatchetfish viperfish dragonfish gulper barreleye bristlemouth fangtooth lightfish loosejaw blackSwallower pearlEye sabertooth wolftrap'.split(' '),
 };
-const colours: Record<string, string[]> = {
-  tang:['#ff7521','#fff4c1','#252145'], silverside:['#095dae','#c2fcff','#12b9df'],
-  sardine:['#ee5917','#ffcd45','#aa3517'], cod:['#4779bf','#ecffff','#8defff'],
-  shrimp:['#dc331c','#ffa04e','#ffdb96'], lantern:['#492449','#854c89','#e4b6aa'],
-};
-for (const [habitat, ids] of Object.entries(SHOALS)) {
-  ids.forEach((id, i) => {
-    if (SCHOOLS[id]) return;
-    const base = i % 3 === 1 ? SCHOOLS.tang : SCHOOLS.sardine;
-    const [top, belly, accent] = colours[habitat];
-    SCHOOLS[id] = {
-      ...base, id, top, belly, accent, pattern: habitat === 'lantern' ? 23 : 44 + i % 3,
-      body: base.body.map(([u,x,y,h]) => [u,x,y * (.8 + i * .055),h + .04 * Math.sin(u * Math.PI * (1 + i % 2))]),
-      freq: 1.4 + i % 4 * .35, wave: 3 + i * .2,
-    };
-  });
+
+type Profile = 'disc' | 'angel' | 'oval' | 'clown' | 'wrasse' | 'goby' | 'silver' | 'sprat' | 'needle' | 'mackerel'
+  | 'bass' | 'rockfish' | 'cod' | 'flatfish' | 'round' | 'eel' | 'rattail' | 'chimera' | 'hatchet' | 'fang' | 'gulper' | 'barrel';
+
+interface FishProfile {
+  // Width, height and lift at the nose, head, shoulder, waist and tail root.
+  section: [number,number,number][];
+  dorsal: [number,number][];
+  tail: 'fork' | 'fan' | 'point';
 }
-SCHOOLS.flyingFish.fins = [...SCHOOLS.silverside.fins, {kind:'pectoral',at:.22,shape:[[0,0],[.33,.53],[.53,.6],[.55,.28],[.26,0]]}];
+
+const profiles: Record<Profile,FishProfile> = {
+  disc: {section:[[.008,.02,0],[.04,.13,0],[.054,.245,0],[.039,.174,0],[.013,.039,0]], dorsal:[[0,0],[.07,.105],[.16,.11],[.47,0]],tail:'fan'},
+  angel:{section:[[.009,.024,-.02],[.04,.12,0],[.054,.218,0],[.038,.138,0],[.011,.033,0]], dorsal:[[0,0],[.07,.15],[.24,.35],[.35,.47],[.34,.17],[.49,0]],tail:'fan'},
+  oval:{section:[[.012,.022,0],[.05,.10,0],[.082,.173,0],[.056,.139,0],[.016,.037,0]], dorsal:[[0,0],[.04,.066],[.17,.093],[.43,.04],[.48,0]],tail:'fan'},
+  clown:{section:[[.018,.04,0],[.081,.09,0],[.105,.135,0],[.069,.105,0],[.02,.039,0]],dorsal:[[0,0],[.07,.078],[.2,.09],[.39,.043],[.44,0]],tail:'fan'},
+  wrasse:{section:[[.006,.016,-.007],[.042,.052,.007],[.056,.081,0],[.039,.059,0],[.016,.024,0]],dorsal:[[0,0],[.08,.037],[.25,.056],[.5,.03],[.56,0]],tail:'fan'},
+  goby:{section:[[.039,.027,-.012],[.102,.064,0],[.09,.067,0],[.049,.044,0],[.014,.025,0]],dorsal:[[0,0],[.035,.092],[.11,.08],[.17,0],[.27,.051],[.44,.027],[.49,0]],tail:'fan'},
+  silver:{section:[[.01,.015,0],[.044,.051,0],[.052,.089,.005],[.033,.061,0],[.013,.019,0]],dorsal:[[0,0],[.08,.082],[.13,.045],[.22,0]],tail:'fork'},
+  sprat:{section:[[.006,.009,-.012],[.024,.033,.002],[.032,.052,0],[.02,.043,0],[.008,.009,0]],dorsal:[[0,0],[.07,.046],[.13,.032],[.18,0]],tail:'fork'},
+  needle:{section:[[.004,.006,-.025],[.012,.014,-.02],[.034,.044,0],[.035,.048,0],[.008,.009,0]],dorsal:[[0,0],[.35,.013],[.4,.062],[.48,.04],[.53,0]],tail:'fork'},
+  mackerel:{section:[[.005,.012,0],[.045,.049,.006],[.063,.071,0],[.042,.056,0],[.008,.009,0]],dorsal:[[0,0],[.075,.09],[.127,.08],[.18,0],[.3,.041],[.43,0]],tail:'fork'},
+  bass:{section:[[.021,.034,-.008],[.072,.082,.008],[.093,.114,0],[.063,.092,0],[.019,.038,0]],dorsal:[[0,0],[.035,.093],[.096,.139],[.173,.065],[.29,.053],[.52,0]],tail:'fan'},
+  rockfish:{section:[[.025,.045,0],[.087,.124,.017],[.102,.154,.014],[.059,.082,0],[.015,.026,0]],dorsal:[[0,0],[.038,.137],[.085,.098],[.115,.121],[.16,.085],[.21,.095],[.42,.028],[.47,0]],tail:'fan'},
+  cod:{section:[[.022,.027,-.024],[.081,.079,0],[.091,.111,.005],[.06,.079,0],[.018,.03,0]],dorsal:[[0,0],[.05,.086],[.13,.08],[.18,0],[.24,.068],[.3,0],[.37,.034],[.48,0]],tail:'fan'},
+  flatfish:{section:[[.034,.01,0],[.18,.024,0],[.253,.03,0],[.146,.025,0],[.032,.012,0]],dorsal:[[0,0],[.04,.035],[.21,.045],[.46,.04],[.59,0]],tail:'fan'},
+  round:{section:[[.02,.028,-.012],[.108,.14,.022],[.145,.178,.024],[.09,.12,0],[.026,.04,0]],dorsal:[[0,0],[.085,.08],[.15,.068],[.29,0]],tail:'fan'},
+  eel:{section:[[.023,.022,0],[.044,.036,0],[.04,.044,.001],[.028,.029,0],[.011,.009,0]],dorsal:[[0,0],[.05,.025],[.19,.031],[.4,.028],[.66,.005]],tail:'point'},
+  rattail:{section:[[.012,.025,-.023],[.08,.078,0],[.073,.087,.01],[.025,.036,0],[.004,.005,0]],dorsal:[[0,0],[.043,.125],[.09,.145],[.15,.031],[.54,.008],[.59,0]],tail:'point'},
+  chimera:{section:[[.01,.024,-.019],[.085,.072,0],[.084,.088,0],[.034,.044,0],[.004,.004,0]],dorsal:[[0,0],[.044,.145],[.078,.15],[.11,.02],[.51,0]],tail:'point'},
+  hatchet:{section:[[.008,.049,-.016],[.026,.147,-.033],[.034,.209,-.071],[.018,.076,.008],[.006,.017,.028]],dorsal:[[0,0],[.065,.101],[.092,.046],[.17,0]],tail:'fork'},
+  fang:{section:[[.013,.043,-.009],[.05,.071,.002],[.043,.054,0],[.022,.026,.002],[.008,.012,0]],dorsal:[[0,0],[.39,.026],[.48,.051],[.54,0]],tail:'fork'},
+  gulper:{section:[[.025,.083,-.035],[.10,.15,-.045],[.075,.11,-.026],[.021,.026,0],[.005,.006,0]],dorsal:[[0,0],[.33,.019],[.54,0]],tail:'point'},
+  barrel:{section:[[.014,.037,.014],[.074,.091,.027],[.073,.078,.015],[.037,.051,0],[.013,.017,0]],dorsal:[[0,0],[.13,.051],[.22,.046],[.32,0]],tail:'fork'},
+};
+
+type Stock = [Profile, number, string, string, string];
+const stock: Record<string,Stock> = {
+  tang:['oval',48,'#1944b2','#466cce','#edc640'], clownfish:['clown',49,'#e16b23','#eea766','#e9e6d7'],
+  butterflyfish:['disc',50,'#e6b838','#e1cc73','#252530'], angelfish:['angel',51,'#677677','#b4b7a6','#222a34'],
+  wrasse:['wrasse',52,'#50815a','#d2948c','#ae4e71'], goby:['goby',54,'#787264','#d5b48e','#514250'],
+  anthias:['silver',52,'#aa3f59','#e6a963','#d05888'], damselfish:['oval',54,'#233d78','#7284a3','#4e5bb4'],
+  chromis:['silver',52,'#69a487','#b1bf9d','#3b897d'], bannerfish:['angel',51,'#e6d9a5','#e8e1c6','#2e2e36'],
+  goatfish:['bass',52,'#ac572f','#d9be9a','#6f382d'], sweetlips:['clown',51,'#655349','#c6ae89','#362e32'],
+  snapper:['bass',54,'#88413f','#bd8578','#dda792'], surgeonfish:['disc',48,'#3b716e','#8ca79a','#dad37f'],
+  fusilier:['silver',52,'#475d8e','#9bb8bd','#d4bd52'],
+  silverside:['silver',53,'#435e66','#bac8c6','#c4d2cf'], flyingFish:['sprat',53,'#354f67','#91afba','#a8c5cb'],
+  herring:['silver',53,'#5d655b','#c6c8ae','#dde1ca'], anchovy:['sprat',53,'#596f71','#c4dbd9','#c8e0d9'],
+  mackerel:['mackerel',55,'#596f43','#b4baa5','#263e36'], needlefish:['needle',53,'#4d715c','#b1c5af','#8bb096'],
+  bonito:['mackerel',55,'#334e67','#b0bfc4','#2a3a4c'], scad:['silver',53,'#60755b','#adbda7','#bba754'],
+  saury:['needle',53,'#466375','#afc0c0','#a3b3bb'], halfbeak:['needle',52,'#6d817e','#a9c0ac','#ad6443'],
+  mullet:['cod',53,'#676b62','#b6b8a2','#9ea78c'], ballyhoo:['needle',53,'#526258','#bbc1a2','#e68856'],
+  jack:['mackerel',53,'#48595c','#b4beb4','#d0aa54'], pompano:['disc',53,'#586c76','#c3c4ac','#d0bf70'],
+  sardine:['silver',53,'#3d5861','#a8adab','#d2cfbd'], garibaldi:['round',52,'#b94316','#e47b2c','#cf5921'],
+  kelpBass:['bass',54,'#666546','#b2a77d','#433b2b'], rockfish:['rockfish',54,'#814a3b','#bb8e6d','#482e35'],
+  sheephead:['wrasse',51,'#733637','#a56158','#2d3039'], senorita:['needle',52,'#9a7848','#c1bc7f','#65563c'],
+  perch:['bass',55,'#6d7854','#b3b590','#514d36'], opaleye:['oval',54,'#57634b','#949a73','#c6c288'],
+  halfmoon:['disc',53,'#547071','#a4ab94','#5d7d79'], blacksmith:['oval',54,'#384b63','#7e8792','#292d3c'],
+  greenling:['wrasse',54,'#5b6e52','#a1a87e','#ab6745'], smelt:['sprat',53,'#54645e','#b9c3b0','#a2ab75'],
+  cabezon:['goby',54,'#756954','#ad9a79','#413d30'], gunnel:['eel',55,'#786747','#b3a37f','#403c35'],
+  cod:['cod',54,'#74765f','#babaa7','#5c5948'], halibut:['flatfish',56,'#777363','#b7b1a0','#575345'],
+  lumpfish:['round',54,'#536d71','#88a1a0','#364d59'], char:['wrasse',57,'#425a58','#c5835c','#d3ac87'],
+  wolffish:['eel',55,'#525969','#8d929a','#363b48'], capelin:['sprat',53,'#598275','#aebdb4','#bed0c0'],
+  pollock:['cod',53,'#5a685f','#9da9a2','#8a9b88'], haddock:['cod',54,'#686876','#aeb3ba','#292b38'],
+  sculpin:['goby',54,'#615b50','#aa9272','#34393a'], cisco:['silver',53,'#54717b','#b0c5c8','#b3bdba'],
+  whitefish:['silver',53,'#6c796f','#c1c5b3','#c3cbb9'], eelpout:['eel',54,'#777363','#9d8b6a','#554b3f'],
+  snailfish:['rattail',52,'#82878b','#b9ac9f','#867c88'], sandLance:['needle',53,'#53736b','#b2c19d','#9aab83'],
+  rattail:['rattail',54,'#756673','#b0a0a5','#5b4a56'], cuskEel:['eel',54,'#a46a57','#bea28e','#805347'],
+  chimera:['chimera',54,'#7b786e','#ad9b8e','#514b52'], dory:['disc',54,'#938b65','#b3a681','#3e3e3e'],
+  roughy:['bass',54,'#ad552f','#d39468','#6e473a'], brotula:['eel',54,'#8d6e62','#b49a89','#5c554c'],
+  slickhead:['silver',53,'#534d52','#968789','#77686f'], grenadier:['rattail',54,'#817a68','#a5a18c','#655651'],
+  hagfish:['eel',52,'#796c76','#b4a2a6','#927d8b'], beardfish:['silver',54,'#9e7456','#c6ab85','#71594d'],
+  prickleback:['eel',55,'#6b4837','#a79675','#464344'], cutthroatEel:['eel',58,'#6f5150','#a48980','#a36654'],
+  oreo:['oval',54,'#6c6069','#a49c9b','#524553'],
+  hatchetfish:['hatchet',53,'#576973','#bcc4be','#d8dbcb'], viperfish:['fang',58,'#334650','#777d83','#b1c9bc'],
+  dragonfish:['eel',58,'#403d56','#6a5e73','#c28a92'], gulper:['gulper',58,'#403c50','#74556c','#a68595'],
+  barreleye:['barrel',59,'#394b4f','#758a82','#a5b796'], bristlemouth:['fang',58,'#564449','#805b5d','#d5a991'],
+  fangtooth:['gulper',54,'#6e554c','#a7806a','#503e38'], lightfish:['sprat',58,'#505b65','#8c989a','#b9b4a0'],
+  loosejaw:['fang',58,'#4c3e48','#876a70','#e49283'], blackSwallower:['gulper',54,'#4a4150','#827283','#54475f'],
+  pearlEye:['barrel',59,'#4a6264','#8f9e99','#b1c5bb'], sabertooth:['fang',58,'#62616b','#a39699','#b89c9f'],
+  wolftrap:['gulper',58,'#685362','#967d84','#ac9594'],
+};
+
+for (const [id,[profile,pattern,top,belly,accent]] of Object.entries(stock)) {
+  const {section,dorsal,tail} = profiles[profile];
+  const stations = [0,.15,.36,.66,.89];
+  const fins: FinSpec[] = [{kind:'dorsal',at:.23,shape:dorsal},
+    {kind:'anal',at:.6,shape:[[0,0],[.055,.043],[.129,.026],[.18,0]]}];
+  if (tail !== 'point') fins.push({kind:'caudal',at:.9,shape:tail === 'fork' ? FISH_TAIL : [[0,.024],[.085,.084],[.126,.077],[.151,.035],[.158,0],[.151,-.035],[.126,-.077],[.085,-.084],[0,-.024]]});
+  if (profile === 'angel') fins[1] = {kind:'anal',at:.33,shape:[[0,0],[.08,.14],[.27,.32],[.39,.43],[.35,.12],[.49,0]]};
+  if (profile === 'flatfish') fins.splice(0,fins.length,{kind:'foil',at:.17,shape:mirror([[0,0],[.13,.20],[.26,.26],[.44,.22],[.59,.12],[.68,0]])});
+  if (id === 'flyingFish' || id === 'chimera') fins.push({kind:'pectoral',at:.25,shape:[[0,0],[.23,.32],[.47,.5],[.51,.24],[.26,.04]],droop:.17,sweep:.65});
+  if (id === 'viperfish') fins.push({kind:'fangs',at:.07,shape:[]});
+  SCHOOLS[id] = {...SCHOOLS.sardine, id, pattern, top, belly, accent, fins,
+    body:[...section.map(([w,h,y],i): Species['body'][number] => [stations[i],w,h,y]), [1,.004,.005,0]],
+    freq:profile === 'eel' ? 1.75 : 2.6, amp:profile === 'eel' ? .14 : .065,
+    wave:profile === 'eel' ? 7.8 : 4.2,
+  };
+}
+
+export function habitatShoals(schoolKind: string, controls: number): string[] {
+  const native = SHOALS[schoolKind];
+  return native ? native.slice(0, Math.max(6, controls)) : [];
+}
+
 SCHOOLS.shrimp = {
-  ...SCHOOLS.shrimp, pattern: 47, swim: 'paddle', freq: 1.8, top: '#a45038', belly: '#bf9680', accent: '#71392d',
+  ...SCHOOLS.sardine, id: 'shrimp', pattern: 47, swim: 'paddle', freq: 1.8, top: '#a45038', belly: '#bf9680', accent: '#71392d',
   body: [[0,.017,.031,.065],[.08,.058,.072,.056],[.24,.072,.093,.047],
     [.42,.065,.092,.012],[.55,.058,.082,-.016],[.7,.047,.066,-.061],[.84,.036,.046,-.116],[1,.021,.031,-.157]],
   fins: [{kind:'tentacles',at:.02,count:2,shape:[[0,0],[.64,.005]]},
