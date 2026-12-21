@@ -117,7 +117,7 @@ void main() {
     a = (1.0 - smoothstep(0.65, 0.98, r)) * (0.42 + 0.5 * step(0.0, flake.x - flake.y));
   }
   if (wrack) {
-    c = mix(vec3(0.095, 0.27, 0.14), vec3(0.65, 0.49, 0.2), vTw);
+    c = mix(vec3(0.095, 0.27, 0.14), vec3(0.52, 0.45, 0.19), vTw);
     a = 0.69 * (1.0 - smoothstep(0.72, 1.0, r));
   }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
@@ -153,7 +153,7 @@ void main() {
     // tentacles in the water column between the opposing ice faces.
     c = vec3((iSeed.y - 0.5) * 21.0 + sin(t * 0.21) * 2.2,
       -uSurf + 4.1 + (iSeed.z - 0.48) * 18.0 + sin(t * 0.29) * 1.8,
-      5.0 + fract(iSeed.z * 3.71) * 24.0 + cos(t * 0.19) * 2.5);
+      -23.0 + fract(iSeed.z * 3.71) * 52.0 + cos(t * 0.19) * 2.5);
   }
   // a touch nearby makes them pulse away
   float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
@@ -331,6 +331,7 @@ export class Fx {
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
     this.jellyN = Math.ceil(Math.pow(look.jellies, 0.68) * (6 + 9 * detail));
+    if (look.realm === 'drift') this.jellyN = Math.min(this.jellyN, 11);
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {

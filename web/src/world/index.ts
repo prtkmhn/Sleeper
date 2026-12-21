@@ -300,8 +300,8 @@ vec3 openWater(vec3 d) {
     float sway = sin(t * 0.19 + d.z * 4.0) * 0.021;
     float x = (d.x + 0.55 * d.y) / (0.87 - 0.43 * d.y) + sway;
     float beams = kelpOpenings(x);
-    float filaments = 0.71 + 0.29 * sin(x * 171.0 + t * 0.54);
-    float fade = smoothstep(-0.63, 0.36, d.y);
+    float filaments = 0.65 + 0.35 * sin(x * 171.0 + t * 0.54);
+    float fade = smoothstep(-0.84, 0.44, d.y);
     c += mix(vec3(0.09, 0.56, 0.45), vec3(1.0, 0.92, 0.52), fade)
        * beams * filaments * fade * (0.12 + uLight * 0.66) * uKelpCanopy;
     if (d.y > 0.17) {

@@ -340,6 +340,7 @@ ${COMMON}
 uniform float uGlow;
 uniform float uAbyss;
 uniform float uShelfLight;
+uniform float uKelpFloor;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
 in float vHeat;
 out vec4 outColor;
@@ -383,6 +384,9 @@ void main() {
     float crest = smoothstep(0.55, 1.0, rip);
     alb *= 0.96 + 0.12 * crest + 0.35 * smoothstep(0.59, 0.88, detail);
     alb += vec3(0.095, 0.075, 0.04) * uLight * drift * (0.75 + 0.45 * crest);
+    float bars = 0.5 + 0.5 * sin(vWp.z * 0.29 + sin(vWp.x * 0.12) * 1.8);
+    float barLight = smoothstep(1.35, 1.5, uShelfLight) * (1.0 - uKelpFloor);
+    alb *= mix(1.0, 0.82 + 0.86 * smoothstep(0.28, 0.8, bars), barLight);
     float pool = smoothstep(0.27, 0.71, drift);
     float lace = caustics(vWp * 0.78, uTime);
     alb *= 1.0 + uShelfLight * (0.24 + 0.62 * pool);
@@ -458,6 +462,9 @@ void main() {
   float dark = 1.0 - uLight, fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += alb * mix(uMid, uAccent, 0.4) * (0.1 + 0.25 * dark) * pow(dot(n, v) * 0.5 + 0.5, 2.0);
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.045 + 0.065 * dark);
+  if (vMat == 0) {
+    col += alb * uKelpFloor * vec3(0.15, 0.42, 0.38) * (0.36 + 0.64 * max(n.y, 0.0));
+  }
   if (vMat == 1) col *= 0.54 + 0.4 * uLight + 0.42 * uVent;
   col += vec3(0.17, 0.025, 0.006) * uVent * (0.25 + detail) * (0.6 + 0.4 * n.y);
   float pulse = 0.9 + 0.1 * sin(uTime * 0.8 + vWp.x * 0.16 + vWp.z * 0.1);
@@ -695,6 +702,7 @@ export class Scenery {
   private blades: Mesh;
   private plants: Mesh | null = null; private plantCount = 0;
   private shelfLight = 0;
+  private kelpFloor = false;
   private colors = { kelpA: hex('#2e4d1a'), kelpB: hex('#a8b545'), anemA: hex('#f0a0c0'), anemB: hex('#ffe3f0') };
   /** Where the islands are, so animals and the camera can keep clear of them. */
   solids: { p: V3; r: number }[] = [];
@@ -764,6 +772,7 @@ export class Scenery {
         }
       }
     };
+    this.kelpFloor = look.realm === 'kelp';
     this.shelfLight = look.realm === 'coral' ? 1.5 : look.realm === 'lagoon' ? 1.24 :
       look.realm === 'kelp' ? 1.45 : look.realm === 'drift' ? 0.46 : 0;
     this.solids = [];
@@ -940,6 +949,16 @@ export class Scenery {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 70);
         crystal(g, r, root(Math.cos(a) * d, Math.sin(a) * d), r.range(1.2, 3.4), st === 'ice' ? mix3(hex('#dff6ff'), acc, 0.2) : acc);
       }
+      if (look.realm === 'kelp') {
+        for (const [x, z, radius] of [[-8, 29, 3.8], [11, 34, 3.1], [2, 12, 3.5]]) {
+          const base = root(x, z);
+          const crown = island(g, base, radius, 'rock', seed + x);
+          const top = crown.reduce((high, spot) => spot.p[1] > high[1] ? spot.p : high, base);
+          starfish(g, add(top, [0, 0.05, 0.05]), radius * 0.49, r.next());
+          const shoulder = crown[Math.floor(crown.length / 3)]?.p ?? top;
+          urchin(g, r, add(shoulder, [0, 0.63, 0]), 0.63);
+        }
+      }
       // Dress the foreground separately so the floor has a readable scale.
       const bottomRand = new Rand(seed + 701);
       for (let i = 0; i < 29; i++) {
@@ -968,7 +987,7 @@ export class Scenery {
           if (i % 3 === 0) island(g, p, size, 'coral', seed + i);
           else for (let j = 0; j < 10; j++) {
             addPlant(add(p, [bottomRand.range(-0.55, 0.55), 0.1, bottomRand.range(-0.7, 0.7)]),
-              norm([bottomRand.range(-0.35, 0.35), 1, -0.2]), size * bottomRand.range(0.55, 1.1), 0.12, 0.32, 0);
+              norm([bottomRand.range(-0.35, 0.35), 1, -0.2]), size * bottomRand.range(0.32, 0.78), 0.12, 0.32, 0);
           }
         } else if (look.realm === 'drift') {
           if (i % 2) island(g, p, size * 1.15, 'ice', seed + i);
@@ -1089,6 +1108,7 @@ export class Scenery {
       gl.uniform1f(p.u.uGlow, glow);
       gl.uniform1f(p.u.uAbyss, Number(this.abyss));
       gl.uniform1f(p.u.uShelfLight, this.shelfLight);
+      gl.uniform1f(p.u.uKelpFloor, Number(this.kelpFloor));
       draw(gl, this.rocks, gl.TRIANGLES);
     }
     if (this.plants) {
