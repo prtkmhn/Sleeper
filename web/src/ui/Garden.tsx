@@ -216,7 +216,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     });
     controller.current=c;
     return ()=>c.dispose();
-  },[api,s.modeId,mapOn,eraIdx]);
+  },[api,s.modeId,eraIdx]);
+  useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
 
   useEffect(()=>{
     const handle=(e:KeyboardEvent)=>{
@@ -255,7 +256,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
         onContextMenu={(e) => e.preventDefault()} />
 
-      <div ref={tagRoot} aria-hidden="true" />
+      <div ref={tagRoot} hidden={mapOn} aria-hidden="true" />
       <aside className="recalls">
         {!mapOn && api && Array.from(controller.current?.muted ?? []).map(i=>api.groups[i] &&
           <button className="recall" key={i} aria-label={'Recall '+musician(api,i).label}

@@ -6,7 +6,7 @@ const { conduct, volume, flash } = vi.hoisted(()=>({ conduct:vi.fn(), volume:vi.
 vi.mock('../src/audio/player',()=>({player:{conduct,telemetry:{hits:[]}}}));
 vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),setVolume:volume}));
 vi.mock('../src/state/store',()=>({settings:{get:()=>({volume:.5})}}));
-vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash})}));
+vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash,clear:vi.fn()})}));
 
 function setup() {
   const world = {
@@ -74,5 +74,16 @@ it('locks a player during vertical drags and never cues on release',()=>{
   const {send,control}=setup();
   send('pointerdown');send('pointermove',90,320);send('pointermove',220,280);send('pointerup',220,280);
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:.75});
+  control.dispose();
+});
+
+it('keeps the mute and tempo settings across a map visit',()=>{
+  const {control}=setup();
+  control.partAction(0,'mute');
+  control.tempo(.9);
+  control.setMap(true);
+  control.setMap(false);
+  expect(control.muted.has(0)).toBe(true);
+  expect(control.scale).toBe(.9);
   control.dispose();
 });

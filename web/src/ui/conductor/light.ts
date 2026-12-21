@@ -7,6 +7,11 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let fx: Light|undefined, dirty=false;
   return {
+    get reduced() { return reduced.matches; },
+    clear() {
+      fx=undefined;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+    },
     flash(kind:Light['kind'],value=0,x=0,y=0) {
       if(kind==='accent'||kind==='cue'||kind==='solo') navigator.vibrate?.(kind==='solo'?25:10);
       fx={kind,value,x,y,t:performance.now()};
@@ -32,7 +37,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       const f:Light|undefined=solo>=0?{kind:'solo',value:1,x:solo,y:0,t}:fx;
       if(f) {
         const age=Math.max(0,(t-f.t)/1300);
-        const k=reduced.matches?.25:age;
+        const k=reduced.matches ? .25 : age;
         ctx.globalAlpha=Math.max(0,Math.min(1,(1-age)*2));
         const label=(s:string,x:number,y:number)=>{
           ctx.font='600 15px system-ui'; ctx.textAlign='center';

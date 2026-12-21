@@ -14,8 +14,9 @@ interface Actions {
   update():void;
 }
 
-export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, map:boolean, actions:Actions) {
+export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, initialMap:boolean, actions:Actions) {
   const light=feedback(el,world);
+  let map=initialMap;
   const labels=world && tags(root,world,performance.now());
   const muted=new Set<number>(), levels=new Map<number,number>();
   let solo=-1, scale=1, timer=0, focusTimer=0;
@@ -37,7 +38,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   };
   function select(i:number) {
     clearTimeout(focusTimer);
-    world?.hold(i); world?.focus?.(i);
+    world?.hold(i);
+    if(i<0 || !light.reduced) world?.focus?.(i);
     labels?.show(i);
   }
   function partAction(i:number,kind:'solo'|'cue'|'mute'|'swell',amount=0) {
@@ -202,12 +204,23 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   raf=requestAnimationFrame(frame);
   return {
+    setMap(on:boolean) {
+      if(map===on) return;
+      cancel();
+      if(solo>=0) partAction(solo,'solo');
+      select(-1);
+      leave();
+      light.clear();
+      root.hidden=on;
+      map=on;
+    },
     partAction, muted, levels, accent, volume, tempo, get scale(){return scale;}, get solo(){return solo;},
     dispose(){
       cancel(); clearTimeout(focusTimer);
       if(solo>=0) command({kind:'solo',part:null});
       world?.hold(-1); world?.focus?.(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
+      light.clear();
       root.replaceChildren(); cancelAnimationFrame(raf);
       el.removeEventListener('wheel',wheel);
       el.removeEventListener('pointerdown',down);
