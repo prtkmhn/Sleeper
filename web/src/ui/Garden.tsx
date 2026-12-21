@@ -6,9 +6,9 @@ import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
 import { smartPick } from '../core/smartpick';
-import { PARTS, BUSY_MAX, BUSY_MIN } from '../core/voices';
+import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, play, recoverAudio, selectMode, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { endSession, play, recoverAudio, selectMode, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -198,9 +198,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
   useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
   useEffect(() => {
-    api?.setMix({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: st.ocean },
-      st.trims[base.id] ?? {}, st.parts[base.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean]);
+    const trims = { ...st.trims[base.id] };
+    // Background and sea are master sliders in addition to individual trims.
+    trims.sea = Math.min(2, st.ocean * 2 * (trims.sea ?? 1));
+    for (const k of PARTS) {
+      if (k === 'tone' || k === 'sea' || VOICES.includes(k as Voice)) continue;
+      const nature = mode.id === 'nature' && st.nature[k] !== undefined ? st.nature[k] * 2 : 1;
+      trims[k] = Math.min(2, nature * st.ambience * 4 * (trims[k] ?? 1));
+    }
+    api?.setMix({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
+  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -277,7 +284,20 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (!el || !api || tool === 'draw') return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (press.current) return;
+      const held = press.current;
+      if (held?.fish && !held.pinch) {
+        // A mouse can spread or gather the school with the wheel while held.
+        const k = held.fish.layer;
+        const old = settings.get().parts[base.id]?.[k]?.busy ?? 1;
+        const busy = clampN(old - event.deltaY * (event.deltaMode === 1 ? 0.08 : 0.003), BUSY_MIN, BUSY_MAX);
+        setPart(k, { busy });
+        held.moved = true;
+        feedback.current = { ...held.last, at: performance.now(), radius: 36, fraction: (busy - BUSY_MIN) / (BUSY_MAX - BUSY_MIN),
+          word: partLabel(k) + (busy < old ? ' · calmer' : ' · busier') };
+        if (performance.now() - held.sounded > 310) { player.phrase(k, false); held.sounded = performance.now(); }
+        return;
+      }
+      if (held) return;
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : event.ctrlKey ? 7 : 1);
       const track = scroll.current, t = performance.now();
       if (t - track.at > 300 || delta * track.total < 0) track.total = 0;
@@ -290,7 +310,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [api, tool, pickRealm, realm]);
+  }, [api, tool, pickRealm, realm, base.id]);
   const cancel = () => {
     if (!press.current) return;
     press.current = null;
@@ -314,7 +334,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     }
     const hit = tool === 'listen' ? fish(p) : null;
     const shape = hit && st.parts[base.id]?.[hit.layer];
-    const level = hit ? st.trims[base.id]?.[hit.layer] ?? 1 : 1;
+    const level = hit?.layer === 'sea' && !st.ocean ? 0 : hit ? st.trims[base.id]?.[hit.layer] ?? 1 : 1;
     press.current = { id: e.pointerId, tool, start: p, last: p, moved: false, fish: hit,
       level, pitch: shape?.pitch ?? 0, busy: shape?.busy ?? 1, sounded: -Infinity };
     feedback.current = undefined;
@@ -352,6 +372,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       fraction = (pitch + 1) / 2;
     } else {
       const level = clampN(Math.round((a.level + dy / 128) * 40) / 40, 0, 2);
+      if (k === 'sea' && level > 0 && st.ocean === 0) setOceanLevel(0.5);
       if (level !== trim) setTrim(k, level);
       word = !level ? 'off' : dy > 0 ? 'louder' : 'softer';
       fraction = level / 2;
@@ -448,6 +469,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     let raf = 0, beats = 0, pulse = 0, echoes = player.telemetry.echoes;
     const lastHits = [...player.telemetry.hits];
     let lastJoining: Part | undefined, since = 0;
+    let lastGroups: World['groups'] | undefined;
     let livesAt = 0;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
@@ -513,11 +535,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.lineCap = 'round'; ctx.lineWidth = 1.5;
         ctx.shadowColor = 'rgba(0,12,28,.95)'; ctx.shadowBlur = 6;
         ctx.strokeStyle = 'rgba(223,255,253,.94)';
-        ctx.beginPath(); ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.015, fraction)); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * (0.12 + 1.84 * fraction)); ctx.stroke();
         ctx.font = '500 14px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#effffd';
         const edge = ctx.measureText(word).width / 2 + 10;
-        ctx.fillText(word, clampN(x, edge, w - edge), clampN(y - radius - 23, 32, h - 92));
+        const textY = y - radius < Math.min(175, h * 0.23) ? y + radius + 23 : y - radius - 23;
+        ctx.fillText(word, clampN(x, edge, w - edge), clampN(textY, 32, h - 92));
         ctx.restore();
       }
     };
@@ -542,7 +565,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         if (!ss.playing || !more) continue;
         A.note(PARTS[k]);
       }
-      noteFishParts(gs);
+      if (gs !== lastGroups) { noteFishParts(gs); lastGroups = gs; }
       const coming = ss.playing ? tel.joining : undefined;
       if (coming !== lastJoining) { lastJoining = coming; since = now2; }
       if (feedback.current || A.zoomed > 0.48 || A.veiled > 0.3) return;

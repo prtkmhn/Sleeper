@@ -287,6 +287,7 @@ out vec2 vUv;
 out float vVar;
 out vec2 vMember;
 uniform float uClock;
+uniform float uGhost;
 
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float style = uSwim.x;
@@ -335,7 +336,8 @@ void main() {
   vec3 f = normalize(iDir.xyz);
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
   vec3 side = cross(f, up);
-  float s = iPos.w;
+  // A lone muted glint must still be legible as a finger target.
+  float s = iPos.w * (1.0 + 1.7 * uGhost);
   vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
   vN = normalize(f * aNrm.x + up * aNrm.y + side * aNrm.z);
@@ -373,6 +375,7 @@ in vec2 vUv;
 in float vVar;
 in vec2 vMember;
 uniform vec3 uMusic;
+uniform float uGhost;
 out vec4 outColor;
 
 vec2 cells(vec2 p) {
@@ -690,6 +693,7 @@ void main() {
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
   vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.62);
   lit += pearl * uMusic.y * (0.08 + played * (0.5 + fres + trail * 1.5)) * (1.0 - eyeMask);
+  lit += uGhost * vec3(0.22, 0.54, 0.68) * (0.4 + fres);
   outColor = vec4(lit, vMember.x);
 }`;
 
@@ -773,10 +777,10 @@ export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: num
 export function groupRoute(origin: V3, slot: number, paired: boolean, speed: number): Route {
   const left = slot === 0 || slot === 2;
   const height = paired ? [14.3, -13.5, -17, 17.5][slot] : slot === 1 ? -15 : 16.5;
-  const x = paired ? (left ? -11.2 : 11.2) : 0;
+  const x = paired ? (left ? -10 : 10) : 0;
   const phase = (left ? 1 : -1) * Math.PI * 0.54;
   const eight = slot === 3;
-  return makeRoute(add(origin, [x, height, 0]), paired ? 6.35 : 16, eight ? 3.6 : 5.2,
+  return makeRoute(add(origin, [x, height, 0]), paired ? 5.6 : 14, eight ? 3.6 : 5.2,
     paired ? 1.5 : 1.8, clamp(0.32 + speed * 0.17, 0.38, 0.88), slot % 2 ? -1 : 1, phase, eight);
 }
 
@@ -929,7 +933,7 @@ export class Creatures {
       // Keep small animals legible and leave room for a whale to turn inside a phone frame.
       const size = clamp((sp.pattern <= 14 ? 5.3 : 4.1) / sp.length, 1, sp.pattern <= 14 ? 3.7 : sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
       const leader = new Swimmer(start, dir, size);
-      const n = Math.max(5, Math.min(24, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
+      const n = Math.max(5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
         // Alternate above and below the leader so a broadside pod reads as
@@ -978,7 +982,7 @@ export class Creatures {
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.38, 1.12) : ssp.pattern === 24 ? r.range(1.8, 2.65) : r.range(2.2, 3.3);
+        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.38, 1.12) : ssp.pattern === 24 ? r.range(1.8, 2.65) : r.range(2.55, 3.7);
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -1178,11 +1182,12 @@ export class Creatures {
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
     const spread = form.spread;
+    const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
     const speed = s.route.len / s.route.lap;
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-      const tight = (1 - 0.04 * f.beat) * spread;
+      const tight = (1 - 0.04 * f.beat) * spread * width;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
@@ -1254,6 +1259,7 @@ export class Creatures {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
       gl.uniform1f(p.u.uClock, form.time);
+      gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? 0.48 : 0, this.flashOf(i)), form.note % Math.min(form.visible || 1, 3));
       return form;
     };
