@@ -119,3 +119,43 @@ dialog.picker-library .sheet-head {
   .sound-swatch { animation: none; }
   .sound-tile { transition: none; }
 }
+
+.picker-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sound-mood {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 3px 4px 3px 11px;
+  border-radius: 13px;
+  background: #06141e9c;
+  border: 1px solid #ace1fb38;
+}
+.sound-mood > span { display: grid; color: #a5dbfe; }
+.sound-mood input {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 3px;
+  background: transparent;
+  color: var(--picker-ink);
+  font: inherit;
+}
+.sound-mood input::placeholder { color: #9db6c8; }
+.sound-mood button {
+  padding-inline: 10px;
+  border-radius: 9px;
+  background: #97daf826;
+  font-size: .79rem;
+  font-weight: 650;
+}
+.sound-mood button:disabled { color: #aac1ce; background: #c9edff0b; cursor: default; }

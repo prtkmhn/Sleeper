@@ -1,7 +1,9 @@
-﻿import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
+import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
 import { useSession } from '../../state/session';
 import { Sheet } from '../Sheet';
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { pickMood } from '../../core/smartpick';
+import { Spark } from '../icons';
 
 function paletteStyle(stage: Stage): CSSProperties {
   const [deep, mid, top, accent] = stage.look.palette;
@@ -12,10 +14,21 @@ function tempoLabel({ start, end }: Stage['tempo']): string {
   return end === undefined ? `${start} BPM` : `${start} → ${end} BPM`;
 }
 
-export function SoundPicker({ onChoose, onClose }: { onChoose: (id: string) => void; onClose: () => void }) {
+export function SoundPicker({ onChoose, onClose, focusMood = false }: { onChoose: (id: string) => void; onClose: () => void; focusMood?: boolean }) {
   const { modeId } = useSession();
+  const [mood, setMood] = useState('');
   return (
-    <Sheet title="Sounds" onClose={onClose} variant="library">
+    <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}>
+      <form className="sound-mood" onSubmit={(event) => {
+        event.preventDefault();
+        if (mood.trim()) onChoose(pickMood(mood));
+      }}>
+        <span aria-hidden="true"><Spark /></span>
+        <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
+        <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
+          placeholder="Rainy evening, cozy" enterKeyHint="go" maxLength={240} />
+        <button type="submit" disabled={!mood.trim()}>Find sound</button>
+      </form>
       <div className="sound-worlds">
         {STAGE_WORLDS.map((world) => {
           const stages = stagesIn(world).map((id) => STAGES[id]);

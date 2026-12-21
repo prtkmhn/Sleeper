@@ -1,5 +1,6 @@
 // Smart pick: the soundscape that fits right now, from the time, the light, the weather and,
 // when you allow them, your steps and heart rate. Mirrored in Swift (LullCore/SmartPick.swift).
+import { STAGE_IDS, STAGES } from './stage';
 import type { WeatherCondition } from './types';
 
 export interface PickInputs {
@@ -40,4 +41,54 @@ export function smartPick(i: PickInputs): Pick {
     return { mode: wet ? 'rain' : 'relax', why: wet ? 'A wet evening' : 'Evening' };
   }
   return { mode: 'lullaby', why: 'Winding down for bed' };
+}
+
+const moodWords: Record<string, readonly string[]> = {
+  sleep: ['sleep', 'sleepy', 'bedtime', 'fall asleep', 'insomnia', 'nap', 'tired'],
+  lullaby: ['lullaby', 'music box', 'wind down', 'winding down', 'goodnight'],
+  hibernation: ['hibernation', 'hibernate', 'deep sleep', 'very still', 'total silence'],
+  odyssey: ['odyssey', '8d', 'spatial audio', 'surround sound', 'floating in space', 'nebula'],
+  study: ['study', 'studying', 'homework', 'reading', 'read', 'lo fi', 'lofi', 'revision'],
+  relax: ['relax', 'relaxing', 'calm', 'cozy', 'cosy', 'unwind', 'peaceful', 'quiet', 'soothing'],
+  rain: ['rain', 'rainy', 'raining', 'rainfall', 'drizzle', 'downpour', 'storm', 'stormy', 'thunderstorm'],
+  nature: ['nature', 'forest', 'woods', 'birdsong', 'birds', 'stream', 'outdoors', 'waterfall'],
+  focus: ['focus', 'focused', 'concentrate', 'concentration', 'work', 'coding', 'productive'],
+  deeperfocus: ['deeper focus', 'deep focus', 'deep work', 'in the zone', 'intense concentration'],
+  uplift: ['uplift', 'uplifting', 'cheer up', 'pick me up', 'energy boost', 'energy', 'energize', 'brighten'],
+  recovery: ['recover', 'recovery', 'breathe', 'breathing', 'breathwork', 'anxious', 'stressed', 'reset'],
+  move: ['move', 'run', 'running', 'walk', 'walking', 'workout', 'exercise', 'jog', 'gym'],
+  wake: ['wake', 'wake up', 'morning', 'sunrise', 'dawn', 'daybreak'],
+  ocean: ['ocean', 'sea', 'shore', 'waves', 'surf', 'beach', 'tidal', 'whale song'],
+  skipping: ['skipping stones', 'skip stones', 'pebble', 'ripples', 'playful'],
+};
+
+const normalizeMood = (value: string): string => value.toLowerCase()
+  .normalize('NFKD')
+  .replace(/\p{M}/gu, '')
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+
+const stageNames = new Map(STAGE_IDS.flatMap((id) => [[normalizeMood(STAGES[id].name), id], [id, id]]));
+
+/** A direct stage name wins. For a description, a specific phrase outweighs broad mood words. */
+export function pickMood(text: string, fallback = 'relax'): string {
+  const mood = normalizeMood(text);
+  const exact = stageNames.get(mood);
+  if (exact) return exact;
+
+  const query = ` ${mood} `;
+  let match = STAGE_IDS.includes(fallback) ? fallback : 'relax';
+  let best = 0;
+  let first = Infinity;
+  for (const id of STAGE_IDS) {
+    for (const word of moodWords[id] ?? []) {
+      const at = query.indexOf(` ${word} `);
+      const score = word.split(' ').length * 25 + word.length;
+      if (at < 0 || score < best || (score === best && at >= first)) continue;
+      match = id;
+      best = score;
+      first = at;
+    }
+  }
+  return match;
 }
