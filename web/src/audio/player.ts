@@ -180,6 +180,7 @@ export class LullPlayer {
   chime(): void { this.send({ type: 'chime' }); }
   private lastOcean?: OceanParams;
   setOcean(ocean: OceanParams): void { this.lastOcean = ocean; this.send({ type: 'ocean', ocean }); }
+  phrase(part: import('../core/types').Part, tap = true): void { this.send({ type: 'phrase', part, tap }); }
   pluck(x: number, y: number): void { this.send({ type: 'pluck', x, y }); }
   /** The world of the sea gives the music its own voice. */
   setWorld(world: WorldMusic | null): void { this.lastWorld = world; this.send({ type: 'world', world }); }

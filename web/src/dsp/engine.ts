@@ -37,7 +37,7 @@ interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: nu
 const ARP_PATTERNS = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]];
 /** Neighbouring keys the music can move to, in semitones. */
 const KEY_MOVES = [7, -5, 5, -7, 2, -2];
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; extra?: boolean }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; extra?: boolean; audition?: Part; tap?: boolean }
 
 const SUB = 32; // samples per control update
 
@@ -396,6 +396,74 @@ export class LullEngine {
   /** An animal calls out now (a double tap on the water). */
   callAnimal(): void { this.ocean.callSoon(); }
 
+  private accent: LayerTrims = {};
+  private solo: Part | null = null;
+  private duck = 1;
+
+  /** Audition on the audio clock. Dragging plays a single articulation at the
+   * new trim. A tap briefly brings the part forward, even a muted ghost. */
+  phrase(k: Part, tap = true): void {
+    if (!this.mode || !this.gateTarget) return;
+    this.noteQueue = this.noteQueue.filter(q => q.audition !== k);
+    if (!tap) {
+      this.waiting.delete(k);
+      this.accent[k] = 0;
+      if (this.solo === k) this.solo = null;
+      if (!(this.trims[k] ?? 1)) return;
+    }
+    const gap = Math.max(0.14, Math.min(0.44, 24 / this.goal.tempo / this.busy(k)));
+    const steps = tap ? [0, 2, 1] : [0];
+    steps.forEach((step, i) => this.enqueue({
+      at: this.sampleClock + Math.round(gap * i * this.sr),
+      midi: step, first: i === 0, audition: k, tap, kind: 'pluck',
+      vel: i === 0 ? 0.83 : 0.65, pan: (i - 1) * 0.18,
+    }));
+  }
+
+  private articulate(k: Part, q: QueuedNote): void {
+    if (q.tap) {
+      this.solo = k;
+      this.accent[k] = 1;
+      if (k !== 'sea' && k !== 'tone') {
+        this.sm[k].setHz(this.sr / SUB, 6);
+        this.fastUntil[k] = this.sampleClock + this.sr * 0.65;
+      }
+    }
+    this.hit(k);
+    if (k === 'pulse') {
+      this.kicks[this.freeIn(this.kicks)].trigger(q.vel);
+    } else if (k === 'bells' || k === 'arp' || k === 'pad' || k === 'bass') {
+      const o = this.mode.orchestra;
+      const inst = k === 'arp' ? o.arp : k === 'bells' ? o.melody : 'strings';
+      const bus = k === 'arp' ? BUS_ARP : k === 'bells' ? BUS_MELODY : k === 'pad' ? BUS_PAD : BUS_BASS;
+      const root = this.chord[q.midi] || this.mode.rootMidi + 12;
+      const midi = root + (k === 'bass' ? -12 : k === 'arp' ? 12 : 0);
+      const bank = this.bank[inst];
+      if (bank && !(k === 'pad' && o.pad === 'synth')) {
+        this.playSample(inst, bank, midi, q.vel, inst === 'strings' ? 0.055 : 0.006, 0.38, 0.68, q.pan, 6, 0, bus);
+        this.telemetry.notes++;
+      } else this.playBell(midi, k === 'bells' ? 2 : 1, k === 'bass' ? 0.25 : 0.65, 1.25, q.vel, q.pan, bus);
+    } else if (k === 'sea') this.ocean.bubble();
+    else if (k === 'rain') {
+      const i = this.freeIn(this.drops);
+      this.drops[i].trigger((1900 + 480 * q.midi) * this.rate.rain, 0.085, q.pan);
+      panGains(q.pan, this.dropPan[i]);
+    } else if (k === 'fire' || k === 'vinyl') {
+      const i = this.freeIn(this.crackles);
+      this.crackles[i].trigger((k === 'fire' ? 1200 : 4700) * this.rate[k], 1, k === 'fire' ? 0.04 : 0.009, 0.22, q.pan, 1);
+      panGains(q.pan, this.cracklePan[i]);
+    } else if (q.first) this.extras.accent(k);
+  }
+
+  private emphasis(k: Part): number {
+    const pulse = this.accent[k] ?? 0;
+    if (pulse > 0) {
+      this.accent[k] = Math.max(0, pulse - 1.8 * SUB / this.sr);
+      return pulse;
+    }
+    return 0;
+  }
+
   /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
   chime(): void {
     if (!this.mode) return;
@@ -434,6 +502,7 @@ export class LullEngine {
   // ---------------------------------------------------------------- scheduling
 
   private beginEntrance(): void {
+    this.solo = null; this.accent = {};
     this.waiting = new Set(entrance(this.mode, this.goal, this.ocean.active));
     this.entryGap = this.sr * Math.max(1.65, Math.min(2.6, 120 / this.goal.tempo));
     this.nextEntry = this.sampleClock;
@@ -711,6 +780,7 @@ export class LullEngine {
   }
 
   private playQueued(q: QueuedNote): void {
+    if (q.audition) return this.articulate(q.audition, q);
     if (q.echo !== undefined) { this.telemetry.echoes++; this.telemetry.echoAt = q.echo; }
     if ((q.kind === 'melody' || q.kind === 'sparkle' || q.kind === 'world') && q.echo === undefined) {
       // Calm leaves space. Busy adds a chord tone after the melody.
@@ -870,8 +940,12 @@ export class LullEngine {
     this.busRate[BUS_ARP] = r.arp;
     this.ocean.rate = r.sea;
     for (const k of ['birds', 'thunder', 'crickets', 'stream', 'tone'] as const) this.extras.rate[k] = r[k];
-    this.seaGain += ((this.waiting.has('sea') ? 0 : this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
-    this.toneGain += ((this.waiting.has('tone') ? 0 : (this.trims.tone ?? 1) * this.swell('tone')) - this.toneGain) * 16 * SUB / this.sr;
+    if (this.solo && !this.accent[this.solo]) this.solo = null;
+    this.duck += ((this.solo ? 0.34 : 1) - this.duck) * SUB / this.sr * (this.solo ? 18 : 4);
+    const sea = this.waiting.has('sea') ? 0 : this.trims.sea ?? 1;
+    const tone = this.waiting.has('tone') ? 0 : (this.trims.tone ?? 1) * this.swell('tone');
+    this.seaGain += (sea * this.duck + this.emphasis('sea') * 1.3 - this.seaGain) * 16 * SUB / this.sr;
+    this.toneGain += (tone * this.duck + this.emphasis('tone') - this.toneGain) * 16 * SUB / this.sr;
     const tr = this.trims;
     for (const k of LAYER_NAMES) {
       if (this.fastUntil[k] && this.fastUntil[k]! <= this.sampleClock) {
@@ -879,7 +953,9 @@ export class LullEngine {
         this.fastUntil[k] = 0;
       }
       const trim = (tr[k] ?? 1) * (AMBIENT.has(k) ? this.ambience : 1) * (VOICE_SET.has(k) ? this.lift(k as Voice) : 1);
-      this.lv[k] = this.sm[k].tick(this.waiting.has(k) ? 0 : p.layers[k] * trim);
+      const level = this.waiting.has(k) ? 0 : p.layers[k] * trim * (this.solo === k ? 1 : this.duck);
+      const peak = AMBIENT.has(k) ? Math.min(this.ambience, 0.65) : 0.4;
+      this.lv[k] = this.sm[k].tick(level + this.emphasis(k) * peak);
     }
     this.lv.bass *= this.swell('bass');
     this.lv.pad *= this.swell('pad');

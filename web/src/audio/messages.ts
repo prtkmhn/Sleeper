@@ -18,6 +18,7 @@ export type ToEngine =
   | { type: 'chime' }
   | { type: 'bank'; bank: SampleBank }
   | { type: 'ocean'; ocean: OceanParams }
+  | { type: 'phrase'; part: import('../core/types').Part; tap: boolean }
   | { type: 'pluck'; x: number; y: number }
   | { type: 'world'; world: WorldMusic | null }
   | { type: 'texture'; t: number }
@@ -41,6 +42,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'chime': e.chime(); break;
     case 'bank': e.setBank(m.bank); break;
     case 'ocean': e.setOcean(m.ocean); break;
+    case 'phrase': e.phrase(m.part, m.tap); break;
     case 'pluck': e.pluck(m.x, m.y); break;
     case 'world': e.setWorld(m.world); break;
     case 'texture': e.setTexture(m.t); break;
