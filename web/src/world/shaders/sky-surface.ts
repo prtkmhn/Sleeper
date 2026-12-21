@@ -26,6 +26,7 @@ vec3 stageAir(vec3 d) {
   float sun = max(dot(d, sunDir), 0.0);
   sky += (pow(sun, 16.0) * 0.22 + pow(sun, 280.0) * 1.7)
        * mix(uStagePalette[2], uStagePalette[3], 0.38) * uStageLight.x;
+  sky += vec3(0.018, 0.10, 0.19) * max(-uStageMood.x, 0.0);
   sky = mix(sky, sky * vec3(0.63, 0.80, 0.85), uStageSurface.y);
   sky += vec3(0.30, 0.07, 0.17) * uStageMood.y * (1.0 - elevation);
   if (uStageSurface.w > 0.0) sky = mix(sky, sunriseAir(d), uStageSurface.w);
@@ -66,6 +67,7 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
                 * smoothstep(0.06, 0.81, swellLight)
                 + rain.z * 0.92) * uStageLight.x * detail;
   reflection += uStagePalette[3] * drops * detail * 0.76;
+  reflection *= 1.0 - 0.39 * max(-uStageMood.x, 0.0) * detail;
   vec3 ceiling = reflection;
   if (discriminant > 0.0) {
     vec3 air = WATER_IOR * d + (WATER_IOR * facing - sqrt(discriminant)) * n;

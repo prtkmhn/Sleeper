@@ -25,6 +25,7 @@ vec3 stageShafts(vec3 d) {
   float canopy = exp(-abs(x + 3.4) * 0.32) + 0.63 * exp(-abs(x - 3.5) * 0.43);
   tint = mix(tint, mix(vec3(0.14, 0.37, 0.14), vec3(1.0, 0.84, 0.36), reach), uStageDetail.x);
   vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.92;
+  light *= 1.0 - 0.76 * max(-uStageMood.x, 0.0) * smoothstep(0.19, 0.70, up);
   light += tint * canopy * scatter * (0.07 + 0.62 * shafts) * uStageDetail.x;
   return light;
 }

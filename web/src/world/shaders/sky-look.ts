@@ -15,7 +15,7 @@ const looks = new Map(Object.values(STAGES).map(({ id, world, look, ambience, su
     id === 'study' ? 1 : 0, id === 'lullaby' ? 1 : 0,
     id === 'odyssey' ? 1 : id === 'hibernation' ? 0.12 : 0,
     id === 'sleep' ? 1 : 0,
-    id === 'nature' ? 1 : 0, id === 'relax' ? 1 : 0,
+    id === 'nature' ? 1 : id === 'skipping' ? -0.65 : 0, id === 'relax' ? 1 : 0,
     id === 'recovery' ? 1 : 0, id === 'uplift' ? 1 : 0,
   ]),
 ]));
