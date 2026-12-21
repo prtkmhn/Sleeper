@@ -35,3 +35,16 @@ export class Dolly {
     this.initialized = true;
   }
 }
+
+/** Exact critically damped spring for a piecewise constant target. */
+export class Spring {
+  velocity = 0;
+  constructor(public value = 0) {}
+  step(target: number, dt: number, frequency = 5) {
+    const offset = this.value - target;
+    const impulse = this.velocity + frequency * offset;
+    const decay = Math.exp(-frequency * dt);
+    this.velocity = (this.velocity - frequency * impulse * dt) * decay;
+    return this.value = target + (offset + impulse * dt) * decay;
+  }
+}
