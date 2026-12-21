@@ -4,6 +4,7 @@
 import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
 import { lighting, particles } from './stage/look';
+import { Dolly } from './stage/camera';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
@@ -224,6 +225,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const sorted = values.slice(0, Math.min(samples, values.length)).sort();
     return sorted[sorted.length >> 1] ?? 0;
   };
+  const dolly = new Dolly();
   let inspectT = -99;
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -377,14 +379,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // A gentle arc preserves the left/right order of the animals as you watch.
     const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
     const aspect = W / H;
-    lastFov = 62 + 20 * smooth(1, 0.46, aspect);
+    dolly.step(activeStage?.look.camera ?? '', time, dt);
+    lastFov = dolly.lens - 20 * smooth(.46, 1, aspect);
     const fov = lastFov * Math.PI / 180;
     const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
     yaw = damp(yaw, dragYaw, 9, dt);
     elevation = damp(elevation, dragPitch, 9, dt);
-    const orbit = yaw;
+    const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
     const glance = reefOnly ? null : creatures.glance();
@@ -396,16 +399,16 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
-    const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
+    const base: V3 = [Math.sin(orbit) * radius, shown.depth + dolly.height + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 * dolly.sway + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
     const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
     const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
-    cam = add(add(add(base, [0, offY, 0]), bob), par);
+    cam = add(add(add(base, [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
