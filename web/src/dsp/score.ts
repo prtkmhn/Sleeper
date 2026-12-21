@@ -14,3 +14,21 @@ export function scoreFor(stage: Stage) {
   const order = [...new Set([...stage.intro.order, ...stage.cast.map(c => c.part)])].filter(k => instruments[k]);
   return { instruments, order, root:48 + keys[stage.key], scale:scales[stage.scale], bpm:stage.tempo.start };
 }
+
+export function tempoAt(stage:Stage, seconds:number, scale=1, cadence?:number) {
+  const t=stage.tempo;
+  const progress=Math.max(0,Math.min(1,seconds/(60*(t.overMinutes ?? 1))));
+  const base=t.follows && cadence ? cadence : t.start+((t.end ?? t.start)-t.start)*progress;
+  return Math.max(t.min ?? 0,Math.min(t.max ?? Infinity,base*Math.max(0.8,Math.min(1.25,scale))));
+}
+
+export function breathAt(stage:Stage, seconds:number) {
+  if (!stage.breath) return 0;
+  const {inSeconds:a,outSeconds:b}=stage.breath;
+  const t=seconds%(a+b);
+  return 0.5-0.5*Math.cos(Math.PI*(t<a ? t/a : (a+b-t)/b));
+}
+
+export function subdivision(stage:Stage, index:number) {
+  return 0.5 + (index%2 ? -1 : 1)*(stage.swing ?? 0);
+}
