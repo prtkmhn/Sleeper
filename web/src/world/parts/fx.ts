@@ -47,7 +47,8 @@ void main() {
   if (uWater == 5.0) drift.y += 0.18;
   if (uWater == 6.0) drift *= 0.42;
   vec3 p = s * uBox + drift * uTime * uSpeed;
-  p += vec3(sin(uTime * 0.31 + ph), sin(uTime * 0.23 + ph * 1.3), cos(uTime * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
+  float t = uTime*uSpeed;
+  p += vec3(sin(t * 0.31 + ph), sin(t * 0.23 + ph * 1.3), cos(t * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
   p = wrapAround(p, uBox);
   for (int i = 0; i < 4; i++) {
     float age = uTime - uStir[i].w;
@@ -129,6 +130,7 @@ void main() {
       uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
     float core = 1.0 - smoothstep(0.05,0.38,r);
     c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
+    if (uWater == 6.0 && vKind < .5) c = mix(uAccent, uTop, .4) * .56;
     a = (core + 0.48 * (1.0-r)*(1.0-r)) * (0.22 + 0.94*vTw);
   }
   if (vKind == 3.0) c = mix(uAccent, uTop, vTw*.38) * (1.+uBeat)*vTw;
@@ -196,7 +198,7 @@ export class Fx {
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;
       gl.uniform1f(p.u.uKind, kind); gl.uniform1f(p.u.uBox, box); gl.uniform1f(p.u.uSize, size);
-      gl.uniform1f(p.u.uAmount, 1);
+      gl.uniform1f(p.u.uAmount, kind === 0 && water === 6 ? .65 : 1);
       gl.bindVertexArray(this.seeds.vao);
       gl.drawArrays(gl.POINTS, start, Math.min(n, this.maxParticles - start));
     }
