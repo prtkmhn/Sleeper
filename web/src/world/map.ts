@@ -75,8 +75,8 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    const r = Math.min(W, H) * 0.115;
-    return { x: W * (0.12 + isl.x * 0.76), y: H * (0.1 + isl.y * 0.8), r };
+    const r = Math.min(W * 0.104, H * 0.065);
+    return { x: W * (0.12 + isl.x * 0.76), y: H * (0.09 + isl.y * 0.75), r };
   }
 
   draw(dt: number, beat: number): void {
@@ -145,16 +145,6 @@ export class OceanMap {
     for (const isl of this.islands) this.drawIsland(ctx, isl, W, H, beat, k);
     ctx.restore();
 
-    // the hint
-    ctx.globalAlpha = Math.max(0, (k - 0.6) / 0.4);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '500 11px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('THE OCEAN', W / 2, 28);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.font = '13px Inter, system-ui, sans-serif';
-    ctx.fillText('Tap a world, or pinch into it, to dive in', W / 2, H - 26);
-    ctx.globalAlpha = 1;
   }
 
   private drawIsland(ctx: CanvasRenderingContext2D, isl: MapIsland, W: number, H: number, beat: number, k: number): void {

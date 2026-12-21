@@ -205,6 +205,10 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .joining:not(:empty)::before { content: '♪'; margin-right: 8px; }
 .garden::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#03111bd9, transparent 34%, transparent 67%, #03111bd9); }
 .garden .g-head, .garden .g-foot, .garden .g-centre { z-index: 2; }
+.mapview .g-eyebrow, .mapview .dock { display: none; }
+.mapview .g-title { font-size: 26px; margin: 0; }
+.mapview .g-foot { gap: 2px; }
+.mapview.garden::after { background: linear-gradient(#03111b77, transparent 15%, transparent 86%, #03111b88); }
 .g-centre { left: 0; right: 0; top: 58%; display: grid; place-items: center; }
 .g-toast { font-size: 15px; letter-spacing: .06em; color: #eefaff; animation: g-fade 2.6s ease both; }
 .g-toast.soft { animation: g-breathe 5s ease-in-out infinite; color: rgba(225, 245, 255, .7); letter-spacing: .2em; text-transform: uppercase; font-size: 12px; }

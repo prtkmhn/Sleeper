@@ -46,6 +46,8 @@ export interface World {
   touch(nx: number, ny: number, phase: TouchPhase): void;
   /** Where the phone is pointing, from the gyro: yaw and pitch in radians, 0 when held as at the start. */
   look(yaw: number, pitch: number): void;
+  /** Orbit the reef in radians. Tilt remains an independent offset. */
+  drag(dx: number, dy: number): void;
   start(): void;
   stop(): void;
   /** The most frames a second while the water is still: 60 (the default), 30 to save battery, 20 when asleep.
@@ -56,7 +58,7 @@ export interface World {
   readonly realm: string;
   /** Turns the camera toward the main animal (for pictures and the "find the animal" word). */
   inspect(kind: string, yaw?: number): void;
-  /** How far out you've pinched, 0 (in the water) .. 1 (the whole ocean map). Eases there unless `now`. */
+  /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
   /** How dark the dive veil is right now, 0 (clear) .. ~0.9 (mid-dive). */
@@ -345,7 +347,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let time = 0, last = 0;
   let yaw = 0, pitch = 0;                     // where the camera looks by itself
   let gyro = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
-  let dragYaw = 0;
+  let dragYaw = 0, dragPitch = 0, elevation = 0;
   let cam: V3 = [0, scene.depth, 0];
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 3.4, sideways: false };
   let flash = 0, veilNow = 0;
@@ -417,13 +419,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     id, name: REALMS[id].name, feel: MAP_FEEL[id] ?? '', x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
-  let zoomTo = 0;
+  let zoomTo = 0, distance = 0;
 
   // ---------------------------------------------------------------- the frame
   function frame(nowMs: number): void {
     if (!running || lost) return;
     raf = requestAnimationFrame(frame);
-    const busy = dive.t >= 0 || zoomTo > 0 || map.zoom > 0 || time - lastTouch < 3;
+    const busy = dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
@@ -442,8 +444,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     time += dt;
     adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
-    map.zoom = damp(map.zoom, zoomTo, 1.6, dt);
-    if (Math.abs(map.zoom - zoomTo) < 0.002) map.zoom = zoomTo;
+    distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
+    if (Math.abs(distance - zoomTo) < 0.002) distance = zoomTo;
+    map.zoom = clamp((distance - 0.48) / 0.52);
     map.current = MAP_LAYOUT[scene.realm] ? scene.realm : map.current;
     if (map.zoom === 0 && zoomTo === 0) map.focus = map.current;
     map.draw(dt, beatS);
@@ -492,9 +495,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const aspect = W / H;
     lastFov = 62 + 20 * smooth(1, 0.46, aspect);
     const fov = lastFov * Math.PI / 180;
-    const R = Math.max(54, 25.5 / (Math.tan(fov / 2) * aspect));
+    const R = Math.max(54, 25.5 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
-    dragYaw = damp(dragYaw, 0, 0.15, dt);
+    // Follow the accumulating target, so releasing a drag coasts to a stop.
+    yaw = damp(yaw, dragYaw, 9, dt);
+    elevation = damp(elevation, dragPitch, 9, dt);
     const orbit = yaw + Math.sin(time * 0.023) * 0.14;
     const stage: V3 = [0, shown.depth, 0];
     let aim: V3 = stage;
@@ -503,19 +508,18 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const h = creatures.heroPos(), w = Math.sin(clamp((time - inspectT) / 12) * Math.PI);
       if (h) aim = add(stage, scale(sub(h, stage), w));
     }
-    const base: V3 = [Math.sin(orbit) * R, shown.depth + 8, Math.cos(orbit) * R];
+    const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
+    const radius = R * Math.cos(angle);
+    const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
     pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * 0.06;
-    const ly = Math.atan2(toAim[0], -toAim[2]) + dragYaw + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.1, 1.1);
+    const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
     const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
     cam = add(add(add(base, [offX * Math.cos(yaw), offY, -offX * Math.sin(yaw)]), bob), par);
-    // pinching out pulls you back from the island before the map takes over
-    const zk = map.zoom;
-    if (zk > 0) cam = add(cam, add(scale([fwd[0], 0, fwd[2]], -zk * 30), [0, zk * 6, 0]));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
@@ -608,13 +612,19 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         if (fx.stirs.length === 0 || time - fx.stirs[fx.stirs.length - 1].t > 0.12) fx.stirs.push({ p, t: time });
         disturb.push({ p, t: time, s: 0.6 });
         scenery.touch = [p[0], p[1], p[2], 0.7];
-        dragYaw += nx * 0.002;
+
       } else if (phase === 'hold') {
         fx.hold = [p[0], p[1], p[2], 1];
       } else {
         fx.hold = [0, 0, 0, 0];
         scenery.touch = [scenery.touch[0], scenery.touch[1], scenery.touch[2], 0];
       }
+    },
+    drag(dx, dy) {
+      inspectT = -99;
+      dragYaw += dx;
+      dragPitch = clamp(dragPitch + dy, -0.65, 0.62);
+      lastTouch = time;
     },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
@@ -623,12 +633,16 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get level() { return level; },
     get animals() { return creatures.animals; },
     get realm() { return shown.realm; },
-    zoom(z, now) { zoomTo = clamp(z); if (now) map.zoom = zoomTo; if (zoomTo === 0 && map.zoom < 0.01) map.focus = ''; },
-    get zoomed() { return map.zoom; },
+    zoom(z, now) {
+      lastTouch = time;
+      zoomTo = clamp(z, -1, 1);
+      if (now) distance = zoomTo;
+    },
+    get zoomed() { return distance; },
     get veiled() { return veilNow; },
     mapHit(nx, ny) { return map.zoom > 0.6 ? map.hit(nx, ny) : ''; },
     mapHover(id) { map.highlight(id); },
-    diveInto(id) { map.focus = id; map.highlight(''); zoomTo = 0; },
+    diveInto(id) { dragYaw = dragPitch = 0; map.focus = id; map.highlight(''); zoomTo = 0; },
     get groups() { return creatures.groups; },
     groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
     lead(i, nx, ny) {
@@ -660,7 +674,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
     setMix(layers, trims) { creatures.setMix(layers, trims); },
-    inspect(kind, y) { if (y !== undefined) yaw = y; if (kind !== 'none') inspectT = time; },
+    inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; if (kind !== 'none') inspectT = time; },
     destroy() {
       world.stop();
       scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();

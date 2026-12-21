@@ -88,7 +88,8 @@ function hourNow(): number { const d = new Date(); return d.getHours() + d.getMi
 interface Ripple { x: number; y: number; t: number; s: number }
 interface Pt { x: number; y: number; t: number }
 type Tool = 'listen' | 'draw' | 'map';
-interface Press { id: number; tool: Tool; start: Pt; last: Pt; moved: boolean; fish: Fish | null }
+interface Pinch { id: number; point: Pt; span: number; from: number; target: string }
+interface Press { pinch?: Pinch; id: number; tool: Tool; start: Pt; last: Pt; moved: boolean; fish: Fish | null }
 
 export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session: string }) => void }) {
   const s = useSession();
@@ -111,6 +112,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [joining, setJoining] = useState<Part>();
   const press = useRef<Press | null>(null);
   const mapOn = tool === 'map';
+  const distance = useRef(0);
+  const scroll = useRef({ at: 0, total: 0 });
   const [toast, setToast] = useState<string>('');
   const [now, setNow] = useState(Date.now());
   const ripples = useRef<Ripple[]>([]);
@@ -156,7 +159,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (document.querySelector('dialog[open], [role="dialog"]')) return;
       if (e.key === 'Escape') {
         if (peek) { api?.mapHover(''); setPeek(''); }
-        else if (mapOn) { api?.zoom(0); setTool('listen'); }
+        else if (mapOn) openMap(false);
         else { setSelected(null); setTool('listen'); }
       }
       if (e.key !== ' ' || e.repeat || (e.target as HTMLElement)?.closest('input,textarea,select,button,[contenteditable]')) return;
@@ -222,11 +225,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   const openMap = (on: boolean) => {
     api?.mapHover('');
-    api?.zoom(on ? 1 : 0);
+    distance.current = on ? 1 : 0;
+    api?.zoom(distance.current);
     setTool(on ? 'map' : 'listen');
     setPeek('');
   };
   const pickRealm = useCallback((id: string, song?: string) => {
+    distance.current = 0;
     apiRef.current?.diveInto(id);
     setTool('listen');
     setPeek('');
@@ -251,6 +256,30 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const norm = (p: Pt) => [2 * p.x / overlay.current!.clientWidth - 1, 1 - 2 * p.y / overlay.current!.clientHeight] as const;
   const fish = (p: Pt) => api && status.state === 'ready'
     ? fishAt(api, ...norm(p), overlay.current!.clientWidth, overlay.current!.clientHeight, s.params.layers) : null;
+  // Dolly through the water first. Past the reef, finish rising into the map.
+  const zoom = (z: number) => {
+    distance.current = clampN(z, -1, 0.48);
+    api?.zoom(distance.current);
+  };
+  useEffect(() => {
+    const el = overlay.current;
+    if (!el || !api || tool === 'draw') return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (press.current) return;
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : event.ctrlKey ? 7 : 1);
+      const track = scroll.current, t = performance.now();
+      if (t - track.at > 300 || delta * track.total < 0) track.total = 0;
+      track.at = t;
+      track.total += delta;
+      if (mapOn) {
+        if (track.total < -55) pickRealm(api.mapHit(2 * event.offsetX / el.clientWidth - 1, 1 - 2 * event.offsetY / el.clientHeight) || realm);
+      } else if (distance.current + delta / 550 >= 0.48) openMap(true);
+      else zoom(distance.current + delta / 550);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [api, tool, pickRealm, realm]);
   const cancel = () => {
     if (!press.current) return;
     press.current = null;
@@ -258,9 +287,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
-    if (!e.isPrimary || press.current) { cancel(); return; }
+    const p = point(e), a = press.current;
+    if (a?.pinch || (a && tool === 'draw') || (!a && !e.isPrimary)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const p = point(e);
+    if (a) {
+      const mid = { x: (a.last.x + p.x) / 2, y: (a.last.y + p.y) / 2, t: p.t };
+      const target = api?.mapHit(...norm(mid)) || api?.mapHit(...norm(a.start)) || realm;
+      a.pinch = { id: e.pointerId, point: p, span: Math.max(16, Math.hypot(a.last.x - p.x, a.last.y - p.y)), from: distance.current, target };
+      a.moved = true;
+      if (mapOn) api?.mapHover(target);
+      return;
+    }
     press.current = { id: e.pointerId, tool, start: p, last: p, moved: false, fish: tool === 'listen' ? fish(p) : null };
     plucked.current = 0;
     if (tool === 'draw') trail.current = [p];
@@ -276,8 +313,29 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       }
       return;
     }
+    if (a.pinch) {
+      const b = a.pinch;
+      if (a.id === e.pointerId) a.last = p;
+      else if (b.id === e.pointerId) b.point = p;
+      else return;
+      const ratio = Math.max(8, Math.hypot(a.last.x - b.point.x, a.last.y - b.point.y)) / b.span;
+      if (a.fish) return;
+      if (mapOn) {
+        if (ratio > 1.24) { cancel(); pickRealm(b.target); }
+      } else {
+        const z = b.from - Math.log(ratio) * 0.95;
+        if (z >= 0.48) { cancel(); openMap(true); }
+        else zoom(z);
+      }
+      return;
+    }
     if (a.id !== e.pointerId || a.tool !== tool) return;
     if (Math.hypot(p.x - a.start.x, p.y - a.start.y) > 10) a.moved = true;
+    if (tool === 'listen' && !a.fish && a.moved) {
+      const scale = 2.3 / Math.min(680, e.currentTarget.clientWidth);
+      api?.drag((a.last.x - p.x) * scale, (a.last.y - p.y) * scale * 0.55);
+      a.last = p;
+    }
     if (tool !== 'draw') return;
     const distance = Math.hypot(p.x - a.last.x, p.y - a.last.y);
     if (distance < 3) return;
@@ -298,14 +356,15 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const a = press.current;
-    if (!a || a.id !== e.pointerId) return;
+    if (!a || (a.id !== e.pointerId && a.pinch?.id !== e.pointerId)) return;
     cancel();
     const p = point(e);
     if (tool !== a.tool || a.moved || Math.hypot(p.x - a.start.x, p.y - a.start.y) > 10) return;
     const [x, y] = norm(a.start);
     if (mapOn) {
       const id = api?.mapHit(x, y);
-      if (id) peekRealm(id);
+      if (id && p.t - a.start.t > 500) peekRealm(id);
+      else if (id) pickRealm(id);
     } else if (tool === 'listen') {
       setSelected(a.fish);
       ripples.current.push({ ...p, s: 1.4 });
@@ -466,7 +525,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : tool === 'draw' ? (s.playing ? 'Draw on the water to play notes' : 'Press Play to draw notes')
-    : mapOn ? 'Tap a place to explore its sounds' : !s.playing ? 'Press Play to listen'
+    : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen'
     : status.state === 'ready' && !selected ? 'Tap a fish to change its part' : '';
 
   return (
@@ -483,7 +542,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         <p className="g-eyebrow">{mapOn ? 'Explore' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : era ? title : reasonFor(mode.id)}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
-        <p className="joining" role="status">{s.playing && joining && st.volume > 0 ? partLabel(joining) + ' coming in' : ''}</p>
+        {!mapOn && <p className="joining" role="status">{s.playing && joining && st.volume > 0 ? partLabel(joining) + ' coming in' : ''}</p>}
       </header>
 
       <div className="g-centre" aria-live="polite">
@@ -503,7 +562,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
           : !peek && <p className="g-hint">{hint}</p>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
-          {mapOn ? 'Close map' : 'Finish drawing'}
+          {mapOn ? 'Dive back' : 'Finish drawing'}
         </button>}
         <Dock playing={s.playing} starting={s.starting}
           onSounds={() => { openMap(false); onSheet('library'); }}
