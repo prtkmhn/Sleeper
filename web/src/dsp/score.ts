@@ -38,7 +38,7 @@ export function subdivision(stage: Stage, index: number) {
 export const motifs: Record<string, [number[], number[], number[], number[]]> = {
   //            calls              contour           answer slots      harmonic rhythm (degrees)
   sleep: [[0], [3, 2, 1, 0], [4, 7, 10], [0, 0, 3, 2]],
-  lullaby: [[0, 3, 4, 8, 10, 12], [4, 3, 2, 0, 1, 2], [], [0, 3, 1, 0]],
+  lullaby: [[0, 3, 4, 8, 10, 12], [4, 3, 2, 0, 1, 2], [6, 14], [0, 3, 1, 0]],
   hibernation: [[0], [4, 2, 1, 0], [], [0, 0, 3, 0]],
   odyssey: [[0, 2, 3, 6], [0, 2, 4, 3], [8, 9, 11, 12, 14], [0, 1, 5, 4]],
   study: [[0, 3, 6, 10], [2, 4, 5, 2], [7, 11, 12, 15], [0, 5, 1, 4]],

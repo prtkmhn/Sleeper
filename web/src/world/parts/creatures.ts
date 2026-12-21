@@ -49,7 +49,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
       const cy = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** section;
       const cz = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** section;
       // Uneven tubercles on the humpback's rostrum interrupt the silhouette.
-      const bumps = sp.id === 'humpback' && u < .26
+      const bumps = (sp.id === 'humpback'||sp.id==='babyHumpback') && u < .26
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
       const y = (yo + bumps + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
       const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
@@ -101,7 +101,7 @@ function eyeOf(sp: Species): [number, number, number, number] {
     return sp.pattern === 7 ? [0.063, 0.22, 0.017, 0] : [0.05, 0.091, 0.017, 0];
   }
   const positions: Record<string, [number, number, number]> = {
-    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009],
+    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
     spermWhale: [.249, -.064, .009], beluga: [.209, -.024, .012],
     narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
     octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
@@ -392,7 +392,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   const strand=(points:V3[],r:number,k:number,end=.06)=>
     addTube(g,points.map(p=>scale(p,L)),t=>L*r*(1-t+t*end),.5,k,detail>.5?6:4);
   function oval(x:number,y:number,z:number,w:number,h:number,d:number,k:number,bell=false) {
-    const n=bell?(detail>.45?48:24):detail>.45?12:8, rows=bell?14:n/2;
+    const n=bell?(detail>.45?48:24):k===29?32:detail>.45?12:8, rows=bell?14:n/2;
     for(let i=0;i<=rows;i++) for(let j=0;j<n;j++){
       const a=j*tau/n,b=.001+i*(bell?1.73:3.139)/rows;
       const X=sin(b)*cos(a),Y=cos(b),Z=sin(b)*sin(a);
@@ -423,6 +423,19 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       });
       strand(points,jelly?(oral?.036:.003):.026,oral?21:22,jelly?.12:.61);
       if(!jelly) oval(...points[22],.022,.03,.022,23);
+    }
+    return true;
+  }
+  if(id==='combJelly'){
+    oval(0,0,0,.295,.49,.295,29);
+    // Eight meridional combs. The moving light is evaluated on their actual curved ridges.
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      const row=Array.from({length:25},(_,j):V3=>{
+        const b=.24+j*(Math.PI-.48)/24;
+        return [.297*sin(b)*cos(a),.49*cos(b),.297*sin(b)*sin(a)];
+      });
+      strand(row,.008,30,1);
     }
     return true;
   }
@@ -589,6 +602,10 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     q.x+=lag*.17*sin(t*2.-lag*7.+q.z);
     if(part==21.) q.z+=.016*sin(q.y*94.+t*3.);
     return q*uLen;
+  }
+  if(uPattern==77){
+    p.xz*=1.+.026*sin(t*2.-q.y*4.)+.04*stroke;
+    return p;
   }
   if(uPattern==71){
     q.y+=.078*sin(t*1.3+q.x*8.);
@@ -1193,6 +1210,13 @@ void main() {
   float strike=played*uMusic.y;
   lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
   if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
+  if(uPattern==77){
+    float phase=5.*vLp.y-uTime*2.7+atan(vLp.z,vLp.x);
+    vec3 spectrum=.56+.44*cos(phase*2.+vec3(0.,2.1,4.2));
+    float comb=.6+.4*cos(148.*vLp.y-uTime*13.);
+    vec3 sheen=material==30.?spectrum*(1.15+strike)*comb:uTopC*(.08+rim*.64);
+    outColor=vec4(sheen*uBrightness,vMember.x*(material==30.?.75:.28));return;
+  }
   if(uPattern==70 || uPattern==71){
     float radial=pow(.5+.5*cos(16.*atan(vLp.x,vLp.z)),22.);
     float wave=pow(.5+.5*sin(uTime*2.+vLp.x*12.),6.);
@@ -1200,7 +1224,7 @@ void main() {
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
     lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
-    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?.19:material==20.?.13+.44*rim+.09*radial:.35)); return;
+    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?(core>.5?.19:.075):material==20.?.13+.44*rim+.09*radial:.35)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
@@ -1212,6 +1236,12 @@ void main() {
     vec3 coat=mix(uBellyC,uTopC,.32+.68*saddle)*(.59+.41*guardHair);
     lit=mix(lit,coat*(.58+.42*softKey),material==27.?.82:.46);
     lit+=vec3(.12,.19,.17)*rim*softKey;
+  }
+  if(uPattern==13 || uPattern==6 || uPattern==12){
+    float backlight=smoothstep(-.14,.95,vLn.y);
+    float corrugation=vnoise(vec3(vLp.x*115.,vLp.yz*18.));
+    lit+=vec3(.035,.114,.21)*backlight*(.28+.72*corrugation);
+    if(material==2.) lit=lit*.7+vec3(.043,.11,.17)*(.32+rim);
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
@@ -1537,7 +1567,7 @@ export class Creatures {
     const C=group.route.c;
     const speed=g.role==='hero'?.26:.43;
     const base=add(C,[resting?0:4*sin(t*speed),resting?0:.79*sin(t*.52),resting?0:1.4*cos(t*speed)]);
-    if(id==='blueWhale'){base[0]+=7*sin(t*.24);base[2]+=7*cos(t*.24);}
+    if(id==='blueWhale'){base[0]=4*sin(t*.24);base[2]=2+2*cos(t*.24);}
     if(id==='seaOtter') base[1]=this.origin[1]+9+.72*sin(.69*t);
     if(wake) base[1]=-4+3.9*cos(t*.57);
     if(id==='sailfish'||(school && surface<5)) base[1]=-7+sin(t);
@@ -1556,7 +1586,7 @@ export class Creatures {
       form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
     } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
     if(this.selected!==i)L.target=null;
-    const broadside=['seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
+    const broadside=['blueWhale','spermWhale','humpback','babyHumpback','seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
     const dir=broadside?norm([i%2?-1:1,.09*sin(t*.66),.19*sin(speed*t)]):norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
     for(let j=0;j<form.capacity;j++){
       if(school&&j) break;
@@ -1570,8 +1600,14 @@ export class Creatures {
         roll+=Math.PI*2*form.spin;
         if(j){p[0]=base[0]-5;p[1]=base[1]-5;}
       }
-      if(id==='spermWhale') tilt=.82*clamp((a-2)/4);
-      if(id==='siphonophore') tilt=.86;
+      if(id==='spermWhale'||id==='babyHumpback'||id==='humpback'){
+        tilt=.09+.055*sin(t*.34);
+        dir[0]=1;dir[2]=.06*sin(t*.27);
+      }
+      if(id==='combJelly'){roll+=.54;p[0]+=5;p[1]-=9;}
+      if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.14;roll+=.28;}
+      if(id==='spermWhale') roll=.43+.17*sin(t*.38);
+      if(id==='siphonophore') tilt=1.05;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
       if(id==='eagleRay'&&j){p[0]=base[0]-5*dir[0];p[2]=base[2]+(j===1?-5:5);p[1]=base[1]+(j===1?-3:3);}
       if(id==='dolphin'||id==='flyingFish'){
@@ -1640,14 +1676,14 @@ export class Creatures {
       if(!sp) continue;
       const n=c.count;
       const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
-      const label=name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
+      const label=id==='babyHumpback'?'Humpback calf · warm strings':id==='combJelly'?'Comb jelly · chimes':id==='jelly'?'Moon jellies · music box':name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);
-      const y=id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const y=id==='angler'?-9:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=background?r.range(.91,1.55):id==='jelly'?6.1:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=background?r.range(.91,1.55):id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
@@ -2270,7 +2306,7 @@ export class Creatures {
     gl.uniform1i(p.u.uPattern, sp.pattern);
     gl.uniform1f(p.u.uGlow, glow);
     gl.uniform1f(p.u.uShine, sp.pattern >= 20 ? 1.0 : 0.6);
-    const e = [40,70,71,72,73,74,75].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
+    const e = [40,70,71,72,73,74,75,77].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
     gl.uniform4f(p.u.uEye, e[0], e[1], e[2], e[3]);
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
@@ -2306,7 +2342,7 @@ export class Creatures {
     for (const [pi, pod] of this.pods.entries()) {
       this.setSpecies(p, pod.sp, glowOf(pi));
       const form = music(pi);
-      const glass=pod.sp.pattern===70||pod.sp.pattern===71;
+      const glass=[70,71,77].includes(pod.sp.pattern);
       const order=Array.from({length:form.visible},(_,j)=>j);
       if(glass){
         order.sort((a,b)=>dot(sub(form.positions[b],form.positions[a]),f.fwd));

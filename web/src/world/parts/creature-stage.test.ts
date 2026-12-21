@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { STAGES } from '../../core/stage';
+import { lookAt, mul, perspective } from '../math';
+import type { Frame } from '../frame';
+import { players, stock } from '../stage/cast';
+import { Creatures } from './creatures';
+
+function ensemble(){
+  const gl=new Proxy({}, {get:(_,k)=>k==='getProgramParameter'?()=>true:k==='getActiveUniform'?()=>({name:'test'}):()=>({})});
+  return new Creatures(gl as WebGL2RenderingContext);
+}
+
+it('keeps five performers even if two schools exceed the old allocation',()=>{
+  const a={...STAGES.study.cast[1],count:42};
+  const b={...STAGES.sleep.cast[1],count:58};
+  const cast=players([a,b,...STAGES.lullaby.cast,...STAGES.focus.cast]);
+  const c=ensemble();
+  c.populateCast(cast,[0,-10,0],7,.5);
+  expect(c.groups).toHaveLength(5);
+  expect(c.groups.filter(g=>g.school).map(g=>g.visible)).toEqual([42,58]);
+  c.clear();
+});
+
+it.each(['focus','study','sleep','move'])('stocks passing shoals outside the %s controls',id=>{
+  const stage=STAGES[id],c=ensemble();
+  stock(c,stage,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]);
+  const proj=perspective(1.3,.46,.1,200);
+  const vp=mul(proj,view);
+  const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  for(let j=0;j<300;j++){
+    frame.time+=1/30;
+    c.update(1/30,frame,[]);
+  }
+  expect(c.groups.length).toBe(players(stage.cast).length);
+  expect(c.routes()).toHaveLength(c.groups.length+6);
+  expect(c.lives(vp)).toMatchObject({arrivals:1,background:expect.any(Number)});
+  for(const [i] of c.groups.entries()){
+    const p=c.screenOf(vp,i);
+    expect(p).toBeTruthy();
+    expect(c.groupAt(vp,p!.x,p!.y,390,844)).toBe(i);
+  }
+  c.clear();
+});

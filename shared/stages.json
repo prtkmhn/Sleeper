@@ -32,7 +32,7 @@
       "tempo": { "start": 52, "end": 44, "overMinutes": 45 }, "key": "A", "scale": "minor pentatonic",
       "intro": { "seconds": 14, "order": ["bass", "arp", "bells"], "line": "Low strings first as the whale turns, then the lanternfish, then one bell from the anglerfish." },
       "cast": [
-        { "species": "spermWhale", "role": "hero",    "part": "bass",  "instrument": "strings", "count": 1,  "plays": "a slow fluke sweep on every low string note; hangs upright between phrases" },
+        { "species": "spermWhale", "role": "hero",    "part": "bass",  "instrument": "strings", "count": 1,  "plays": "a slow fluke sweep on every low string note; glides broadside between phrases" },
         { "species": "lantern",    "role": "school",  "part": "arp",   "instrument": "harp",    "count": 20, "plays": "a wave of light runs through the school, one fish per harp note" },
         { "species": "angler",     "role": "section", "part": "bells", "instrument": "bells",   "count": 1,  "plays": "its lure flares on each bell, then fades" }
       ],
@@ -42,10 +42,11 @@
     "lullaby": {
       "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight and ring like a music box.",
       "tempo": { "start": 66 }, "key": "D", "scale": "major pentatonic",
-      "intro": { "seconds": 12, "order": ["bells", "pad"], "line": "One jelly rings, then the others, then the sunfish's soft strings." },
+      "intro": { "seconds": 12, "order": ["bells", "pad", "arp"], "line": "Moon jellies ring, the calf hums, then the comb jelly chimes." },
       "cast": [
-        { "species": "jelly", "role": "section", "part": "bells", "instrument": "bells",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
-        { "species": "mola",  "role": "hero",    "part": "pad",   "instrument": "strings", "count": 1, "plays": "slow fin beats on each chord change" }
+        { "species": "jelly", "role": "hero", "part": "bells", "instrument": "bells",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
+        { "species": "babyHumpback", "role": "section", "part": "pad", "instrument": "strings", "count": 1, "plays": "the calf glides on warm strings" },
+        { "species": "combJelly", "role": "section", "part": "arp", "instrument": "glock", "count": 1, "plays": "eight shimmering comb rows pass a chime along the body" }
       ],
       "ambience": { "softHush": 0.4 },
       "look": { "palette": ["#040817", "#14204e", "#4a5fb0", "#cfe4ff"], "light": 0.18, "fog": "medium", "rays": 0.15, "particles": "few motes", "props": ["no floor, open water column", "a moon glow far above"], "camera": "mid-water, looking slightly up" }
