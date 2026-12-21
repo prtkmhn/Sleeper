@@ -1,0 +1,30 @@
+import type { Stage } from '../../core/stage';
+import { hex } from '../frame';
+import type { FxLook } from '../parts/fx';
+
+const extinction: Record<string,number> = {
+  clear: .009, light: .016, 'light (feels vast)': .011, medium: .026, thick: .041, 'very thick': .063,
+};
+
+export function lighting(stage: Stage) {
+  const { palette, light, fog, rays } = stage.look;
+  const [deep, mid, top, accent] = palette.map(hex);
+  const suns: Record<string, number> = {
+    sleep: -.19, lullaby: .08, hibernation: .01, odyssey: .36,
+    study: .36, relax: -.13, rain: -.3, nature: .18,
+    focus: .25, deeperfocus: -.48, uplift: -.18, recovery: .12,
+    move: -.35, wake: .04, ocean: .19, skipping: .44,
+  };
+  return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,
+    sunX: suns[stage.id] ?? 0, stars: stage.id === 'odyssey' ? .6 : 0, vent: 0,
+    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: 0 };
+}
+
+export function particles({ world, look: { particles: p } }: Stage): FxLook {
+  const slow = p.includes('very slow'), rain = p.startsWith('rain');
+  return { realm: world, slow, rain, rings: rain || p.includes('rings'),
+    snow: p.includes('snow') ? slow ? .12 : .46 : 0,
+    bubbles: p.includes('bubbles') ? p.includes('breaking') ? .5 : .27 : 0,
+    plankton: p.includes('few') ? .046 : p.includes('plankton') ? p.startsWith('light') ? .12 : .35 : 0,
+    sparks: p.includes('spark') ? .29 : 0 };
+}

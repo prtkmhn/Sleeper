@@ -3,7 +3,7 @@
 // Drawn on a 2D canvas over the 3D water, so it costs nothing while hidden.
 
 export interface MapIsland {
-  id: string; name: string; feel: string;
+  id: string; name: string; feel: string; sounds?: string[];
   /** Where it floats on the map, 0..1 across and 0 (surface) .. 1 (deepest) down. */
   x: number; y: number;
   deep: string; mid: string; top: string; accent: string;
@@ -11,15 +11,10 @@ export interface MapIsland {
 
 /** The six worlds on the map, from the bright surface down to the dark. */
 export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
-  coral: { x: 0.62, y: 0.12 },
-  lagoon: { x: 0.3, y: 0.27 },
-  kelp: { x: 0.68, y: 0.44 },
-  drift: { x: 0.32, y: 0.6 },
-  ember: { x: 0.66, y: 0.76 },
-  abyss: { x: 0.4, y: 0.9 },
-  whales: { x: 0.86, y: 0.3 },
-  cambrian: { x: 0.13, y: 0.45 },
-  ediacara: { x: 0.86, y: 0.6 },
+  coral: { x: .64, y: .195 },
+  lagoon: { x: .36, y: .425 },
+  kelp: { x: .64, y: .655 },
+  abyss: { x: .36, y: .885 },
 };
 
 type RGB = [number, number, number];
@@ -66,7 +61,7 @@ export class OceanMap {
     for (const isl of this.islands) {
       const p = this.place(isl, W, H);
       const d = Math.hypot(px - p.x, py - p.y) / p.r;
-      const label = Math.abs(px - p.x) < 66 && py > p.y + p.r && py < p.y + p.r * 1.8 + 10;
+      const label = Math.abs(px - p.x) < 100 && py > p.y + p.r && py < p.y + p.r * 1.45 + 38;
       if ((d < 1.55 || label) && d < bd) { bd = d; best = isl.id; }
     }
     return best;
@@ -76,7 +71,8 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    const r = Math.min(W * 0.1, H * 0.059, 62);
+    if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .42, r: Math.min(W*.064,H*.13) };
+    const r = Math.min(W * 0.091, H * 0.042, 62);
     const x = W / 2 + (isl.x - 0.5) * Math.min(W * 0.82, H * 0.95);
     return { x, y: 51 + isl.y * Math.max(140, H - 220), r };
   }
@@ -218,9 +214,6 @@ export class OceanMap {
         ctx.beginPath();
         ctx.arc(x, y, 0.065, 0, Math.PI * 2);
         ctx.fill();
-      } else if (isl.id === 'ember') {
-        ctx.fillRect(x - 0.064, -h, 0.128, h);
-        ctx.moveTo(x - 0.06, -h); ctx.lineTo(x + 0.06, -h);
       } else {
         ctx.lineTo(x + 0.07, -h); ctx.lineTo(x + 0.14, 0); ctx.fill();
       }
@@ -257,9 +250,12 @@ export class OceanMap {
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.font = `300 ${Math.max(13, Math.round(r * 0.3 + 6))}px Inter, system-ui, sans-serif`;
     ctx.fillText(isl.name, cx, cy + r * 1.45);
-    ctx.fillStyle = css(lift(acc, 0.35), 0.85);
-    ctx.font = `500 ${Math.max(10, Math.round(r * 0.14 + 5))}px Inter, system-ui, sans-serif`;
-    ctx.fillText((on ? 'You are here · ' : '') + isl.feel.toUpperCase(), cx, cy + r * 1.45 + Math.max(13, r * 0.3 + 4));
+    ctx.fillStyle = css(lift(acc, 0.6), 1);
+    const sounds = isl.sounds ?? [isl.feel];
+    ctx.font = '500 13px system-ui, sans-serif';
+    for (let i = 0; i < sounds.length; i += 2) {
+      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * (W > H ? .23 : .68)));
+    }
     ctx.globalAlpha = 1;
   }
 

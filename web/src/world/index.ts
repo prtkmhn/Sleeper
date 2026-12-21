@@ -1,6 +1,10 @@
 // Tide: Lull's own 3D water world, written for this app in WebGL2 so it runs on any iPhone from iOS 15 and in every
 // modern browser. You float in open water among drifting islands; each soundscape lives in a realm with its own
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
+import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
+import type { Stage } from '../core/stage';
+import { lighting, particles } from './stage/look';
+import { Dolly, Spring } from './stage/camera';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
@@ -9,7 +13,7 @@ import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm,
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
 import type { Part, LayerTrims } from '../core/types';
-import { WORLDS } from '../core/garden';
+import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Post } from './post';
@@ -34,9 +38,6 @@ export interface WorldHost {
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
 }
-
-/** The feel of each world on the ocean map, from the surface down. */
-const MAP_FEEL: Record<string, string> = { coral: 'Awake', lagoon: 'Awake', kelp: 'Steady', drift: 'Calm', ember: 'Calm', abyss: 'Asleep', whales: 'Calm', cambrian: 'Steady', ediacara: 'Calm' };
 
 export type TouchPhase = 'tap' | 'move' | 'hold' | 'release';
 
@@ -67,6 +68,7 @@ export interface World {
   focus(i: number): void;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
+  stats(): { animals: number; maxAnimals: number; groups: number; medianMs: number; medianCpuMs: number };
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
@@ -120,7 +122,7 @@ interface Realm {
 }
 const REALMS = data.realms as unknown as Record<string, Realm>;
 export const REALM_IDS = Object.keys(REALMS);
-export const realmName = (id: string): string => REALMS[id]?.name ?? id;
+export const realmName = (id: string): string => WORLD_NAME[id as keyof typeof WORLD_NAME] ?? REALMS[id]?.name ?? id;
 
 export { canRunWorld } from './support';
 
@@ -181,15 +183,26 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const emptyVao = gl.createVertexArray()!;
   say('Growing the reefs…', 0.35);
   await frameNow();
-  const scenery = new Scenery(gl);
-  let creatures: Creatures;
+  const scenery: Scenery & { setStage?(s: Stage | null): void; note?(p: Part): void } = new Scenery(gl);
+  let mixState: Mix = { layers: {}, trims: {}, parts: {} };
+  let syncMix = (m: Mix) => creatures.setMix(m.layers, m.trims, m.parts);
+  let creatures: Ensemble;
   let fx: Fx;
 
   // ---------------------------------------------------------------- state
   let scene: Required<WorldSceneInput> = {
-    place: 0, depth: -8, night: 0, glow: 0.3, tint: [0.2, 0.6, 0.9], tintAmt: 0.1, rain: 0, tempo: 1, species: ['dolphin'], seed: 1, realm: 'lagoon', mode: 'focus',
+    place: 0, depth: -8, night: 0, glow: 0.3, tint: [0.2, 0.6, 0.9], tintAmt: 0.1, rain: 0, tempo: 1, species: ['dolphin'], seed: 1, realm: 'lagoon', mode: host.scene?.realm ? '' : 'focus',
     ...host.scene,
   } as Required<WorldSceneInput>;
+  function normalizeScene() {
+    const stage = resolveStage(scene.mode, scene.realm);
+    if (stage) {
+      scene.realm = stage.world;
+      scene.depth = { abyss: -80, kelp: -22, lagoon: -6, coral: -2 }[stage.world];
+    }
+    return stage;
+  }
+  let activeStage = normalizeScene();
   let shown = { realm: scene.realm, depth: scene.depth, key: '' };
   let breath = 0.3, beat = 0, beatS = 0;
   let running = false, raf = 0, lost = false;
@@ -206,11 +219,21 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let frameMs = 16, slowFor = 0, fastFor = 0;
   // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
   let maxFps = 60, lastTouch = -99, nextDrawMs = 0, lastCap = 0;
-  let inspectT = -99;
+  const intervals = new Float32Array(180), costs = new Float32Array(180);
+  let samples = 0, animals = 0, maxAnimals = 0;
+  const median = (values: Float32Array) => {
+    const sorted = values.slice(0, Math.min(samples, values.length)).sort();
+    return sorted[sorted.length >> 1] ?? 0;
+  };
+  const dolly = new Dolly();
+  let focused = -1, focusStart = 0;
+  const follow = [new Spring(), new Spring(), new Spring()];
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
 
   function lookFor(s: Required<WorldSceneInput>): Look {
+    const stage = resolveStage(s.mode, s.realm);
+    if (stage) return lighting(stage);
     const R = REALMS[s.realm] ?? REALMS.lagoon;
     const bandIdx = s.depth > -12 ? 0 : s.depth > -30 ? 1 : s.depth > -60 ? 2 : 3;
     const light = [1, 0.62, 0.3, 0.12][bandIdx] * (1 - s.night * 0.65);
@@ -237,28 +260,37 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const q = QUALITY[level];
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
-    if (reefOnly || shown.key !== keyOf()) scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+    if (reefOnly || shown.key !== keyOf()) {
+      scenery.setStage?.(activeStage);
+      const open = !scenery.setStage && activeStage && (activeStage.world === 'coral' || activeStage.world === 'abyss');
+      scenery.build({ islands: open ? 0 : R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth - (open ? 22 : 0), seed, q.detail);
+    }
     if (reefOnly) {
       shown.key = keyOf();
       return;
     }
-    const hasJelly = scene.species.includes('jelly');
-    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
-    const acc = hex(R.accent);
-    fx.build(fxLook, mix3(acc, [0.7, 0.85, 1], 0.5), mix3(acc, [1, 0.55, 0.85], 0.5), seed, q.detail);
-    creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);
+    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks };
+    fx.build(activeStage ? particles(activeStage) : fxLook);
+    const origin: V3 = [0, shown.depth, 0];
+    if (activeStage) {
+      syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
+    } else {
+      syncMix = m => creatures.setMix(m.layers, m.trims, m.parts);
+      syncMix(mixState);
+      creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), origin, seed, q.detail);
+    }
     shown.key = keyOf();
   }
 
   // Adapt pixel cost and particle count live. Only change geometry at the next
   // dive, so a slow frame can't restart the loops or move a held animal.
-  function keyOf(): string { return `${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
+  function keyOf(): string { return `${resolveStage(scene.mode, scene.realm)?.id ?? ''}|${scene.realm}|${scene.depth}|${scene.species.join(',')}|${scene.seed}`; }
 
   /** Starts the move to the scene's new place: a dive between depths, or a drift sideways within one. */
   let departure: V3 = veilColor(shownLook);
   function startDive(): void {
     if (dive.t >= 0 && !dive.swapped) return; // the dive under way will arrive at the newest place
-    const sideways = scene.depth === shown.depth;
+    const sideways = !!activeStage && scene.realm === shown.realm && scene.depth === shown.depth;
     departure = veilColor(shownLook);
     dive.t = 0; dive.swapped = false; dive.sideways = sideways;
     dive.dir = sideways ? 1 : scene.depth < shown.depth ? 1 : -1;
@@ -267,8 +299,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   // the ocean map over the water
   const map = new OceanMap(canvas.parentElement);
   canvas.after(map.canvas);
-  map.setIslands(Object.keys(MAP_LAYOUT).filter((id) => REALMS[id] && (WORLDS as string[]).includes(id)).map((id) => ({
-    id, name: REALMS[id].name, feel: MAP_FEEL[id] ?? '', x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
+  map.setIslands(STAGE_WORLDS.map((id) => ({
+    id, name: WORLD_NAME[id], feel: '', sounds: stagesIn(id).map(s => STAGES[s].name), x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
   let zoomTo = 0, distance = 0;
@@ -277,7 +309,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number, reefOnly = false): void {
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
-    const busy = dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
+    const busy = focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
@@ -290,6 +322,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (nowMs + 1 < nextDrawMs) return;
     nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
+    const started = performance.now();
     const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
     const dt = Math.min(0.05, realDt);
     last = nowMs;
@@ -305,34 +338,37 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     flash = Math.max(0, flash - dt * 2.5);
 
     // dives and drifts between realms
-    let veil = 0, offY = 0, offX = 0, rush = 0;
+    let slide = 0, veil = 0, offY = 0, rush = 0;
     veilNow = 0;
     if (dive.t >= 0) {
       // Real time, not the capped step: a slow or throttled browser must still arrive in
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
-      veil = Math.sin(p * Math.PI) ** 2;
+      veil = Math.sin(p * Math.PI) ** 2 * (dive.sideways ? .14 : 1);
       veilNow = veil;
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
-        shownLook = look;
+        focused = -1;
+        samples = maxAnimals = 0;
+        activeStage = normalizeScene();
+        if (!dive.sideways) shownLook = look;
         dragYaw = yaw = dragPitch = elevation = 0;
         rebuild();
         cam = [cam[0], shown.depth, cam[2]];
         host.onArrive?.(scene.realm, realmName(scene.realm));
       }
       const e = p < 0.5 ? smooth(0, 0.5, p) : smooth(1, 0.5, p);
-      if (dive.sideways) offX = (p < 0.5 ? 1 : -1) * e * 22 * dive.dir;
+      if (dive.sideways) slide = (p < .5 ? -1 : 1) * e * 3.2;
       else offY = (p < 0.5 ? -1 : 1) * e * 16 * dive.dir;
-      rush = dive.sideways ? 0.4 : Math.sin(p * Math.PI) * dive.dir;
+      rush = dive.sideways ? 0 : Math.sin(p * Math.PI) * dive.dir;
       if (p >= 1) dive.t = -1;
     }
     if (dive.t < 0 && shown.key !== keyOf()) startDive();
     // colours ease toward the current look, outside dives too (night, rain, mood colour)
-    if (dive.t < 0 || dive.swapped) {
-      const k = 1 - Math.exp(-dt * 1.2);
+    if (dive.t < 0 || dive.swapped || dive.sideways) {
+      const k = 1 - Math.exp(-Math.min(.25, realDt) * 1.8);
       shownLook = {
         deep: mix3(shownLook.deep, look.deep, k), mid: mix3(shownLook.mid, look.mid, k), top: mix3(shownLook.top, look.top, k),
         accent: mix3(shownLook.accent, look.accent, k), light: mix(shownLook.light, look.light, k), rays: mix(shownLook.rays, look.rays, k),
@@ -346,40 +382,45 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // A gentle arc preserves the left/right order of the animals as you watch.
     const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
     const aspect = W / H;
-    lastFov = 62 + 20 * smooth(1, 0.46, aspect);
+    dolly.step(activeStage?.look.camera ?? '', time, dt);
+    lastFov = dolly.lens - 20 * smooth(.46, 1, aspect);
     const fov = lastFov * Math.PI / 180;
     const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
     yaw = damp(yaw, dragYaw, 9, dt);
     elevation = damp(elevation, dragPitch, 9, dt);
-    const orbit = yaw;
+    const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
-    const glance = reefOnly ? null : creatures.glance();
-    let aim: V3 = glance ? add(stage, glance) : stage;
-    if (!reefOnly && time - inspectT < 12) {
-      // "find the animal": the view turns to the lead animal for a while, then settles back
-      const h = creatures.heroPos(), w = Math.sin(clamp((time - inspectT) / 12) * Math.PI);
-      if (h) aim = add(stage, scale(sub(h, stage), w));
-    }
+    const glance = reefOnly || activeStage ? null : creatures.glance();
+    const aim: V3 = glance ? add(stage, glance) : stage;
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
-    const base: V3 = [Math.sin(orbit) * radius, shown.depth + 8 + R * Math.sin(angle), Math.cos(orbit) * radius];
+    const base: V3 = [Math.sin(orbit) * radius, shown.depth + dolly.height + R * Math.sin(angle), Math.cos(orbit) * radius];
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
+    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 * dolly.sway + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
     const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
     const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
-    cam = add(add(add(base, [offX * Math.cos(yaw), offY, -offX * Math.sin(yaw)]), bob), par);
+    cam = add(add(add(base, [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     post.resize(cw, ch, QUALITY[level].bloom);
+    // Steer swimmers relative to the wide shot. Otherwise the foreground
+    // swimmer chases our close-up camera, causing runaway feedback.
+    const wideCam = cam;
+    const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) : null;
+    const group = target ? creatures.groups[focused] : null;
+    const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : group?.id === 'sailfish' ? 11 : 9.4;
+    const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
+    const response = target ? 5 + 5 * smooth(.65, 1.45, time - focusStart) : 5;
+    cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt, response)) as V3;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
@@ -397,26 +438,51 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!reefOnly) {
       while (fx.stirs.length && time - fx.stirs[0].t > 4) fx.stirs.shift();
       fx.rush = rush;
-      creatures.update(dt, f, disturb);
+      if (target) {
+        const wideView = lookAt(wideCam, add(wideCam, fwd), [0,1,0]);
+        const wideVP = mul(proj, wideView);
+        creatures.update(dt, { ...f, cam: wideCam, view: wideView, viewProj: wideVP, invViewProj: invert(wideVP) }, disturb);
+      } else creatures.update(dt, f, disturb);
     }
     // draw
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
-    setBackdrop(gl, backdrop, { realm: shown.realm, stage: scene.mode ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
+    setBackdrop(gl, backdrop, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
-    scenery.render(f, glow, current);
-    if (!reefOnly) creatures.render(f, glow);
-    scenery.renderPlumes(f);
-    if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    const voidWater = !scenery.setStage && activeStage &&
+      ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
+    if (!voidWater) scenery.render(f, glow, current);
+    if (!reefOnly) {
+      // Translate the live swimmers in clip space. No second crowd during a handoff.
+      if (slide) {
+        const shifted = proj.slice();
+        shifted[8] -= slide;
+        creatures.render({ ...f, proj: shifted, viewProj: mul(shifted, view) }, glow);
+      } else creatures.render(f, glow);
+    }
+    if (!voidWater) scenery.renderPlumes(f);
+    if (!reefOnly) fx.render(f, current, QUALITY[level].particles / QUALITY[0].particles);
+    const deepWater = activeStage?.world === 'abyss';
+    if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
-      bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+      threshold: deepWater ? .46 : .85,
+      mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
+      rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
+      bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
+    if (!reefOnly) {
+      // Submitted animals are a conservative upper bound including any outside the frustum.
+      animals = creatures.groups.reduce((sum,g) => sum + g.visible, 0);
+      maxAnimals = Math.max(animals, maxAnimals);
+      intervals[samples % intervals.length] = realDt * 1000;
+      costs[samples++ % costs.length] = performance.now() - started;
+    }
   }
   let current: V3 = [0.5, 0, 0.3];
   let lastViewProj: Float32Array | null = null;
@@ -448,6 +514,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const world: World = {
     setScene(s) {
       scene = { ...scene, ...s } as Required<WorldSceneInput>;
+      if (s.mode && !s.realm) scene.realm = resolveStage(s.mode, '')?.world ?? scene.realm;
+      normalizeScene();
       look = lookFor(scene);
       if (keyOf() !== shown.key) startDive();
     },
@@ -464,7 +532,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const p = pointAt(nx, ny, stageDist * (phase === 'hold' ? 0.7 : 0.8));
       if (phase === 'tap') {
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
-        fx.touch = { p, t: time };
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
       } else if (phase === 'move') {
@@ -480,7 +547,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       }
     },
     drag(dx, dy) {
-      inspectT = -99;
+      focused = -1;
       dragYaw += dx;
       dragPitch = clamp(dragPitch + dy, -0.65, 0.62);
       lastTouch = time;
@@ -519,7 +586,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     hold(i) { lastTouch = time; creatures.selected = i; },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
-    note(v) { creatures.note(v); },
+    note(v) { creatures.note(v); scenery.note?.(v); },
     groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
     groupFlash(i) { return creatures.flashOf(i); },
     groupMood(i) { return creatures.moodOf(i); },
@@ -538,13 +605,19 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       });
     },
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
-    setMix(layers, trims, parts) { creatures.setMix(layers, trims, parts ?? {}); },
-    focus(i) { if (i >= 0) { inspectT = time; creatures.selected = i; } else { inspectT = -99; } },
-    get stage() { return scene.mode ?? ''; },
-    inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; if (kind !== 'none') inspectT = time; },
+    setMix(layers, trims, parts) { mixState = { layers, trims, parts: parts ?? {} }; syncMix(mixState); },
+    focus(i) {
+      if (focused !== i) focusStart = time;
+      focused = i >= 0 && creatures.groupPos(i) ? i : -1;
+      lastTouch = time;
+    },
+    stats: () => ({ animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
+    get stage() { return activeStage?.id ?? ''; },
+    inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
       scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
+      gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },

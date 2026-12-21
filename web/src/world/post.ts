@@ -51,11 +51,21 @@ const COMPOSITE = `#version 300 es
 precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom;
 uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
+uniform sampler2D uDepth;
+uniform vec3 uMist;
+uniform float uDensity;
+uniform vec3 uTint;
+uniform vec3 uScatter;
+uniform float uRaw;
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
+  if (uRaw > .5) {
+    o = vec4(pow(max(texture(uScene,vUv).rgb,vec3(0.)),vec3(1./2.2)),1.);
+    return;
+  }
   vec2 uv = vUv;
   // the water bends the view slightly
   uv += uWobble * vec2(sin(uv.y * 14.0 + uTime * 0.9) + sin(uv.y * 31.0 - uTime * 1.3) * 0.4, cos(uv.x * 12.0 + uTime * 0.7)) * 0.0016;
@@ -66,10 +76,27 @@ void main() {
     vec2 sh = c * uAberr * 0.006;
     col = vec3(texture(uScene, uv + sh).r, texture(uScene, uv).g, texture(uScene, uv - sh).b);
   }
+  // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
+  float z = texture(uDepth,uv).r;
+  float meters = 42. / (420. - z * 419.9);
+  float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
+  float haze = (1.-exp(-uDensity * max(meters-19.,0.))) * bank;
+  col = mix(col, uMist*(.46+.54*uv.y),haze);
   col += texture(uBloom, uv).rgb * uBloomAmt;
+  // Integrate bright openings toward the sun. The bloom pyramid
+  // prefilters these taps, keeping foliage edges from streaking.
+  if (uScatter.x > .01) {
+    vec2 delta = (vec2(.5 + uScatter.y,1.18) - uv) * .095;
+    vec3 light = vec3(0.);
+    for (int i = 1; i <= 6; ++i) {
+      light += texture(uBloom, min(uv + delta * float(i),vec2(.999))).rgb * (7.-float(i));
+    }
+    col += min(light * .003,vec3(.15)) * uScatter.x * smoothstep(.05,.95,uv.y);
+  }
+  col *= 1. + (uTint-.5) * uScatter.z;
   col *= uExposure * (1.0 + uFlash);
   col = aces(col);
-  float vig = smoothstep(1.05, 0.25, length(c * vec2(1.0, 0.85)));
+  float vig = 1. - smoothstep(.26,.79,length(c * vec2(1.,.85)));
   col *= mix(0.55, 1.0, vig);
   col = pow(col, vec3(1.0 / 2.2));
   // Moving bands of scattered light conceal the geometry handoff.
@@ -80,10 +107,12 @@ void main() {
 }`;
 
 export interface PostSettings {
+  mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
 export class Post {
+  raw = false;
   hdr: boolean;
   scene: Target | null = null;
   private mips: Target[] = [];
@@ -138,7 +167,7 @@ export class Post {
     const sc = this.scene!;
     let bloomTex = this.mips[0]?.tex;
     if (this.mips.length && s.bloom > 0) {
-      this.pre.use(); gl.uniform1f(this.pre.u.uThreshold, this.hdr ? 0.9 : 0.6);
+      this.pre.use(); gl.uniform1f(this.pre.u.uThreshold, s.threshold ?? (this.hdr ? 0.9 : 0.6));
       this.pass(this.pre, sc.tex, this.mips[0], this.mips[0].w, this.mips[0].h, sc.w, sc.h);
       for (let i = 1; i < this.mips.length; i++) this.pass(this.down, this.mips[i - 1].tex, this.mips[i], this.mips[i].w, this.mips[i].h, this.mips[i - 1].w, this.mips[i - 1].h);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -155,6 +184,13 @@ export class Post {
     p.use();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sc.tex); gl.uniform1i(p.u.uScene, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTex ?? sc.tex); gl.uniform1i(p.u.uBloom, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sc.depthTex ?? null);
+    gl.uniform1i(p.u.uDepth, 2);
+    gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
+    gl.uniform1f(p.u.uDensity, s.density ?? 0);
+    gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);
+    gl.uniform3fv(p.u.uTint, s.tint ?? s.veilColor);
+    gl.uniform3f(p.u.uScatter, bloomTex ? s.rays ?? 0 : 0, s.sunX ?? 0, s.tint ? .23 : 0);
     gl.uniform1f(p.u.uTime, time);
     gl.uniform1f(p.u.uBloomAmt, bloomTex ? s.bloom : 0);
     gl.uniform1f(p.u.uExposure, s.exposure);
@@ -177,5 +213,9 @@ export class Post {
     this.scene = null; this.mips = []; this.w = this.h = 0;
   }
 
-  destroy(): void { this.free(); this.gl.deleteVertexArray(this.vao); }
+  destroy(): void {
+    this.free();
+    for (const p of [this.pre,this.down,this.up,this.comp]) this.gl.deleteProgram(p.prog);
+    this.gl.deleteVertexArray(this.vao);
+  }
 }
