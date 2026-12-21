@@ -214,7 +214,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         const t = i / 16;
         stalk.push([(.23 + .44 * t) * L, (.26 + .29 * Math.sin(t * 2.84)) * L, 0]);
       }
-      addTube(g, stalk, t => L * (.009 + .049 * Math.exp(-((t - .94) ** 2) * 460)), 0, PART.tusk, 8);
+      addTube(g, stalk, () => L*.008, 0, PART.tusk, 8);
       break;
     }
     case 'fangs':
@@ -401,7 +401,16 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   }
   if(id==='jelly'||id==='anemone'){
     const jelly=id==='jelly';
-    if(jelly) oval(0,.12,0,.35,.24,.35,20,true);
+    if(jelly) {
+      oval(0,.12,0,.35,.24,.35,20,true);
+      for(let k=0;k<4;k++){
+        const a=k*tau/4;
+        strand(Array.from({length:20},(_,j)=>{
+          const b=a+.42+j*.28;
+          return [.102*cos(a)+.069*cos(b),.243+.014*sin(b-a),.102*sin(a)+.069*sin(b)];
+        }),.009,23,1);
+      }
+    }
     else oval(0,-.21,0,.34,.2,.34,21);
     for(let j=0;j<(detail>.45?32:16);j++){
       const a=j*2.4, oral=j<4,r=jelly?(oral?.08:.31):.045+.27*j/32;
@@ -434,7 +443,10 @@ function anatomy(g:Geo, sp:Species, detail:number) {
     }
     for(const side of [-1,1]){
       oval(-.086,.01,side*.066,.046,.044,.031,24);
-      const fin:V3[]=[[.49,0,0],[.38,.085,.164*side],[.28,.103,.207*side],[.17,.062,.143*side],[.09,0,0]];
+      const fin:V3[]=Array.from({length:17},(_,i)=>{
+        const t=i/16,q=Math.sin(t*Math.PI);
+        return [.49-.4*t,.098*q,.202*side*q**.84];
+      });
       addFinSurface(g,fin.map(p=>scale(p,L)),[0,1,0],.2,PART.side);
     }
   }
@@ -443,6 +455,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
     strand([[x,.086,0],[x-.038,.26+.027*sin(j)-.008*j,0]],.016,21);
   }
   if(id==='angler'){
+    oval(.67,.346,0,.047,.055,.047,4);
     // Recessed throat and two jutting arcs of mandible.
     oval(.478,-.053,0,.13,.206,.21,25);
     const lip:V3[]=[];
@@ -451,20 +464,24 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       const x=.484+.153*Math.abs(cos(a))-.22*b;
       lip.push([x,b-.05,c]);
       strand([[x,b-.05,c],[x+.016,b*.8-.05,.96*c],[x-.014,b*(.26+.27*sin(j*7))-.05,.84*c]],.009,26);
-      strand([[.377,b-.05,c],[x,b-.05,c]],.048,21,.54);
+
     }
-    strand([...lip,lip[0]],.022,21,1);
+    strand([...lip,lip[0]],.025,21,1);
+    for(const sign of [-1,1]){
+      const side=lip.slice(sign===1?0:14,sign===1?15:28);
+      addFinSurface(g,[[.286,-.064,.231*sign] as V3,...side].map(p=>scale(p,L)),[0,0,sign],.12,21);
+    }
     for(let i=0;i<27;i++) oval(.18+.13*sin(i*5),.03+.28*cos(i*2.4),.246*sin(i*2.4),.025,.032,.036,21);
   }
   if(['seal','seaLion','seaOtter'].includes(id)){
     const ot=id==='seaOtter', y=ot?.14:0;
     for(const side of [-1,1]){
-      oval(.434,y+.055,side*(ot?.102:.069),.027,.028,.024,24);
+      oval(.434,y+.055,side*(ot?.102:.069),.021,.022,.018,24);
       if(!ot){
-        const span=id==='seal'?.21:.33;
-        strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.041,-span,.207*side],[-.017,-span-.01,.218*side]],.045,21,.17);
+        const span=id==='seal'?.19:.275;
+        strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.071,-span*.78,.19*side],[.027,-span*.94,.207*side],[-.012,-span,.218*side]],.052,21,.13);
       }
-      oval(.482,y-.007,.036*side,.051,.039,.048,26);
+      oval(.482,y-.007,.029*side,.046,.032,.038,26);
       if(id!=='seal') oval(.312,y+.053,side*.084,.02,.035,.017,21);
       if(ot){
         strand([[.21,.01,.09*side],[.18,.129,.116*side],[.09,.159,.05*side]],.042,27,.76);
@@ -472,7 +489,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       }
       for(let j=0;j<8;j++) strand([[.49,y-.01,.046*side],[.52-j*.005,y+.004,.097*side],[.48-j*.01,y+.028-j*.009,.17*side]],.0019,26);
     }
-    oval(.529,y+.015,0,.027,.025,.037,24);
+    oval(.529,y+.015,0,.021,.019,.029,24);
     if(ot && detail>.45) for(let j=0;j<380;j++){
       const a=j*2.4,b=Math.acos(1-2*j/380),p:V3=[cos(a)*sin(b),cos(b),sin(a)*sin(b)];
       if(p[0]<.04)strand([add([.393,.132,0],scale(p,.109)),add([.393,.132,0],scale(p,.125))],.004,28);
@@ -487,7 +504,10 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
     addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
-    for (const f of sp.fins) addFin(g, sp, f);
+    for (const f of sp.fins) {
+      if((sp.id==='seaLion'||sp.id==='seal') && f.kind==='flipper' && f.at<.5) continue;
+      addFin(g, sp, f);
+    }
   }
   
   if (sp.id === 'mola') for (let i=0;i<g.pos.length;i+=3) {
@@ -1153,11 +1173,11 @@ void main() {
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
-    lit+=uAccentC*dots*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
+    lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
-  if(material==26.) lit=vec3(.82,.69,.52)*(.64+.33*abs(n.y));
+  if(material==26.) lit=(uPattern==42?vec3(.9,.81,.62):vec3(.53,.39,.27))*(.44+.56*max(dot(normalize(vN),uSunDir),0.));
   if(material==28.) lit=vec3(.39,.24,.12)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
