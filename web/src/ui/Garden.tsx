@@ -9,7 +9,7 @@ import { smartPick } from '../core/smartpick';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { endSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -93,6 +93,7 @@ type Tool = 'listen' | 'draw' | 'map';
 interface Pinch { id: number; point: Pt; span: number; from: number; target: string }
 interface Feedback { x: number; y: number; radius: number; fraction: number; word: string; at: number }
 interface Press {
+  resume?: Promise<void>;
   axis?: 'level' | 'pitch'; level: number; pitch: number; busy: number; sounded: number;
   pinch?: Pinch; id: number; tool: Tool; start: Pt; last: Pt; moved: boolean; fish: Fish | null }
 
@@ -347,7 +348,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (hit) {
       api?.hold(hit.group);
       feedback.current = { ...p, at: p.t, radius: 36, fraction: level / 2, word: partLabel(hit.layer) };
-      if (!s.playing && !s.starting) void play(base.id, true);
+      if (!s.playing && !s.starting) press.current.resume = play(base.id, true);
     }
     plucked.current = 0;
     if (tool === 'draw') trail.current = [p];
@@ -449,7 +450,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       d.push(p); if (d.length > 8) d.shift();
     }
   };
-  const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const onUp = async (e: React.PointerEvent<HTMLCanvasElement>) => {
     const a = press.current;
     if (!a || (a.id !== e.pointerId && a.pinch?.id !== e.pointerId)) return;
     cancel();
@@ -462,7 +463,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       else if (id) pickRealm(id);
     } else if (tool === 'listen') {
       if (a.fish) {
-        player.phrase(a.fish.layer);
+        // A quick tap can finish before the audio context resumes.
+        if (a.resume) await a.resume;
+        const live = getSession();
+        if (live.playing && live.modeId === base.id) player.phrase(a.fish.layer);
         return;
       }
       ripples.current.push({ ...p, s: 1.4 });
