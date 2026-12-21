@@ -1546,6 +1546,7 @@ export class Creatures {
   private floor?:readonly [number,number,string,string];
   private trail?:{i:number;p:V3;until:number};
   private surfaceStage=false;
+  private orbiting=false;
   private elapsed=0;
   private arrivals=0;
   private staged=false;
@@ -1560,8 +1561,8 @@ export class Creatures {
     const side=lane%2===0?1:-1, row=Math.floor(lane/2);
     const phase=t*(.075+.009*(row%4))+lane*2.4;
     const h=this.surfaceStage?-6-row%6*2.5:this.origin[1]-5+row%5*5;
-    const p:V3=[side*(41+row%3*10+6*Math.sin(phase)),h+2*Math.sin(phase*.72),
-      -8+Math.floor(row/3)*14+10*Math.cos(phase)];
+    const p:V3=[side*((this.orbiting?57:41)+row%3*10+6*Math.sin(phase)),h+2*Math.sin(phase*.72),
+      (this.orbiting?9:-8)+Math.floor(row/3)*14+10*Math.cos(phase)];
     s.leader.pos=p;
     s.leader.dir=norm([side*6*Math.cos(phase),1.44*Math.cos(phase*.72),-10*Math.sin(phase)]);
     // Cull only when the whole ribbon is well outside the lens. Re-seed
@@ -1651,7 +1652,8 @@ export class Creatures {
       }
       if(id==='spermWhale'||id==='babyHumpback'||id==='humpback'){
         tilt=.09+.055*sin(t*.34);
-        dir[0]=1;dir[2]=.06*sin(t*.27);
+        // Keep the flank visible even during an orbit or device tilt.
+        dir[0]=f.view[0];dir[2]=f.view[8];
       }
       if(id==='combJelly'){roll+=.54;p[0]+=5;p[1]-=9;}
       if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.14;roll+=.28;}
@@ -1724,6 +1726,7 @@ export class Creatures {
       .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
     const realm=stage?.world;
     this.surfaceStage=realm==='coral';
+    this.orbiting=stage?.id==='odyssey';
     this.floor=stage && environmentFor(stage)?.floor;
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
     const controls=players.length;
