@@ -10,6 +10,7 @@ for (let i=0; i<wave.length; i++) {
 // One pooled mono source. Spatialisation follows the envelope.
 export class StageNote {
   active = false;
+  direct = false;
   left = 0;
   right = 0;
   private sample: SamplerVoice;
@@ -45,7 +46,8 @@ export class StageNote {
       const z=bell ? zones[1] ?? zones[0] : pickZone(zones,midi);
       this.kind=0;
       this.sample.start(inst,z,bell ? midi-(zones.length===1 ? 76.02 : 110.64) : midi,
-        0.86,sustain ? 0.38 : 0.004,seconds,sustain ? 2.4 : 0.65,0,bright,0,0);
+        0.86,sustain ? 0.38 : inst==='glock' ? 0.016 : 0.004,
+        seconds,sustain ? 2.4 : 0.65,0,bright,0,0,inst==='glock' ? 2100 : Infinity);
       return;
     }
     this.kind=inst==='beat' ? 2+drum : 1;

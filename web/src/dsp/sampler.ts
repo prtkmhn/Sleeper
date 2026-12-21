@@ -1,4 +1,4 @@
-// Sampler: plays real instrument recordings (VSCO-2 CE, CC0) with pitch shifting,
+﻿// Sampler: plays real instrument recordings (VSCO-2 CE, CC0) with pitch shifting,
 // seamless baked loops for sustained notes, a soft two-pole tone filter and a
 // second, slightly delayed read head that gives each note natural stereo width.
 // The Swift port lives in ios/LullCore/Sources/LullCore/Sampler.swift.
@@ -80,7 +80,7 @@ export class SamplerVoice {
    */
   start(
     inst: InstrumentName, zone: Zone, midi: number, velocity: number, attackSec: number,
-    holdSec: number, releaseSec: number, pan: number, bright: number, widthMs: number, delaySec: number,
+    holdSec: number, releaseSec: number, pan: number, bright: number, widthMs: number, delaySec: number, toneLimit = Infinity,
   ): void {
     this.inst = inst;
     this.zone = zone;
@@ -96,7 +96,7 @@ export class SamplerVoice {
     this.gl = Math.cos(ang);
     this.gr = Math.sin(ang);
     const [lo, span] = TONE[inst];
-    const cutoff = Math.min(0.45 * this.sr, lo + span * (0.35 * bright + 0.65 * bright * velocity) + 400 * velocity);
+    const cutoff = Math.min(toneLimit, 0.45 * this.sr, lo + span * (0.35 * bright + 0.65 * bright * velocity) + 400 * velocity);
     this.a = 1 - Math.exp((-2 * Math.PI * cutoff) / this.sr);
     this.l1 = this.l2 = this.r1 = this.r2 = 0;
     this.delay = Math.max(0, Math.round(delaySec * this.sr));
@@ -169,7 +169,11 @@ export class SamplerVoice {
     this.l2 += a * (this.l1 - this.l2);
     this.r1 += a * (sr - this.r1);
     this.r2 += a * (this.r1 - this.r2);
-    const g = this.env * this.gain;
+    // Feather the final 4 ms of a finite sample even when the recording
+    // runs out before its musical release envelope does.
+    const tail = this.zone.loopEnd === undefined
+      ? Math.min(1, (this.zone.data.length - this.posL) / (0.004 * this.zone.rate)) : 1;
+    const g = this.env * this.gain * tail;
     // Mostly the same signal on both sides, with a little of the delayed head for width (keeps mono playback clean).
     this.outL = this.l2 * g * this.gl * 1.41;
     this.outR = (0.6 * this.l2 + 0.4 * this.r2) * g * this.gr * 1.41;

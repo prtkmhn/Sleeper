@@ -27,7 +27,7 @@ const mix:Record<string,number>={
 const trims:Record<string,LayerTrims>={
   sleep:{bells:0.7},lullaby:{bells:0.65},hibernation:{bells:0.4},odyssey:{bells:0.48,arp:1.14},
   deeperfocus:{pad:0.82,pulse:0.84,arp:1.24},recovery:{bells:1.45},rain:{bells:1.23},
-  nature:{bells:1.1},wake:{arp:2.2},skipping:{bells:2.1},move:{pulse:2},uplift:{arp:2.25},
+  nature:{bells:1.1},relax:{pad:0.9,bells:1.2},wake:{arp:1.95},skipping:{bells:2.1},move:{pulse:2},uplift:{arp:2.25},
 };
 const block=32;
 
@@ -92,10 +92,10 @@ export class StageBand {
     meter.waiting=score.order.slice();
   }
 
-  private note(s:Seat,midi:number,vel:number,pan:number,hold:number,drum=0,sustain=false) {
+  private note(s:Seat,midi:number,vel:number,pan:number,hold:number,drum=0,sustain=false,direct=false) {
     if (s.active>=s.pool.length || (!this.trimsEnabled(s) && this.clock>=s.auditionUntil)) return;
     const life=this.lives[s.part as Voice];
-    if(life) {
+    if(life && !direct) {
       pan=Math.max(-1,Math.min(1,pan*0.85+Math.max(-0.3,Math.min(0.3,life.pan))));
       vel*=Math.max(0.94,Math.min(1.06,life.lift));
     }
@@ -103,6 +103,7 @@ export class StageBand {
     const sampled=inst!=='beat' && inst!=='synth';
     const base=sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel*=trims[this.stage.id]?.[s.part] ?? 1;
+    s.pool[s.active].direct=direct;
     s.pool[s.active++].start(this.bank,inst,midi,vel*base,pan,sustain,hold,drum,rooms[this.stage.world][3]);
     s.last=this.clock;
     this.meter.hits[PARTS.indexOf(s.part)]++;
@@ -146,9 +147,14 @@ export class StageBand {
     if (s.part==='pulse') {
       if (s.inst==='beat') {
         const drum=slot%2 ? 2 : slot%4===2 && this.stage.id==='study' ? 1 : 0;
-        this.note(s,36,[0.95,1.25,0.62][drum],drum===2 ? 0.25 : 0,0.3,drum);
+        // Open the hats gradually over the Deeper Focus accelerando.
+        const rise=this.stage.id==='deeperfocus' ? Math.min(1,this.clock/(1200*this.sr)) : 1;
+        if (drum===2 && slot%4===3 && rise<0.45) return;
+        this.note(s,36,[0.95,1.25,0.42+0.2*rise][drum],drum===2 ? 0.25 : 0,0.3,drum);
       } else if (first || slot%2===0 && slot!==14 || busy>1.5) {
         this.note(s,pitch(degree+(slot%4 ? 2 : 0))+(s.inst==='glock' ? 24 : 0),slot%4 ? 0.38 : 0.68,-0.18,beat*0.58);
+      } else if (this.stage.id==='move' && slot===15 && bar%2) {
+        this.note(s,pitch(degree+1)+24,0.36,0.14,beat*0.36);
       }
       return;
     }
@@ -158,11 +164,15 @@ export class StageBand {
     if (!first && idx<0 && !(busy>1.5 && slot%4===3)) return;
     const j=Math.max(0,idx);
     const contour=shape[(reply ? shape.length-1-j%shape.length : j+bar*(shape.length===4 && calls.length===1 ? 1 : 0))%shape.length];
-    const d=degree+contour+(bar%4===2 && !reply ? 1 : 0);
+    // On alternate repeats turn back towards the tonic instead of
+    // restating the high point. The section answers the changed ending.
+    const turn=bar%8>=4 && j>=2;
+    const d=turn ? degree+Math.max(0,contour-2) : degree+contour+(bar%4===2 && !reply ? 1 : 0);
     const octave=s.inst==='glock' ? 24 : s.inst==='pizz' || s.inst==='marimba' || reply ? 0 : 12;
     if (this.stage.id==='wake' && !reply && (slot===0 || slot===8))
       this.note(s,pitch(degree+(slot ? 4 : 0))-12,0.76,-0.28,beat*3.7);
-    this.note(s,pitch(d)+octave,(reply ? 0.72 : 1)*(1-0.055*j),reply ? 0.27 : -0.09,beat*(reply ? 1 : this.stage.id==='wake' ? 3 : 1.65));
+    const taper=this.stage.id==='skipping' ? 0.13 : 0.055;
+    this.note(s,pitch(d)+octave,(reply ? 0.72 : 1)*(1-taper*j),reply ? 0.27 : -0.09,beat*(reply ? 1 : this.stage.id==='wake' ? 3 : 1.65));
   }
 
   private advance() {
@@ -183,7 +193,7 @@ export class StageBand {
     if (this.remaining<=0) {
       if (!(this.tick%2)) this.meter.beats++;
       for (const s of this.seats) {
-        if (s.joined && this.clock-s.last>this.sr*0.15) this.play(s,this.tick);
+        if (s.joined && this.clock-s.last>this.sr*(s.inst==='bells' && this.stage.world==='abyss' && !this.stage.spatial ? 0.8 : 0.15)) this.play(s,this.tick);
       }
       this.remaining+=subdivision(this.stage,this.tick++);
     }
@@ -191,7 +201,7 @@ export class StageBand {
     for (const s of this.seats) s.rotation?.aim(t,block);
     while (this.pending.length && this.pending[0].at<=this.clock) {
       const q=this.pending.shift()!;
-      this.note(q.seat,scaleNote(this.score.root+12,this.score.scale,q.step),1,q.pan,0.38,q.step%3);
+      this.note(q.seat,scaleNote(this.score.root+12,this.score.scale,q.step),1,q.pan,0.38,q.step%3,false,true);
       if (q.echo!==undefined) { this.meter.echoes++; this.meter.echoAt=q.echo; }
     }
   }
@@ -240,10 +250,11 @@ export class StageBand {
       const target=trim*breath*s.swell*(this.solo && s.part!==this.solo ? 0.2 : 1);
       s.gain+=(target-s.gain)*40/this.sr;
       s.rate+=((this.rates[s.part] ?? 1)-s.rate)*35/this.sr;
-      let a=0,b=0;
+      let a=0,b=0,directL=0,directR=0;
       for (let i=s.active-1;i>=0;i--) {
         const n=s.pool[i], x=n.tick(s.rate);
-        a+=x*n.left; b+=x*n.right;
+        if (n.direct) { directL+=x*n.left; directR+=x*n.right; }
+        else { a+=x*n.left; b+=x*n.right; }
         if (!n.active) {
           s.pool[i]=s.pool[--s.active];
           s.pool[s.active]=n;
@@ -253,7 +264,7 @@ export class StageBand {
         s.rotation.tick((a+b)*0.5);
         a=s.rotation.left; b=s.rotation.right;
       }
-      a*=s.gain; b*=s.gain;
+      a=(a+directL)*s.gain; b=(b+directR)*s.gain;
       l+=a; r+=b;
       s.energy+=(a*a+b*b)*0.5*this.master*this.master;
     }
