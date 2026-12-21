@@ -82,25 +82,22 @@ export function App() {
 }
 
 function Onboarding() {
-  const m = modeById('relax');
+  const stage = stageFromSearch(window.location.search) ?? publicStage(getSession().modeId);
+  function start() {
+    player.prepareWater();
+    void play(stage?.id ?? 'sleep');
+    settings.set({ onboarded: true });
+  }
   return (
-    <div className="onboard">
-      <Visual className="bg" palette={m.palette} telemetry={getTelemetry} bright={0.5} density={0.4} orb={0.8} />
-      <div className="onboard-inner">
-        <h1 className="wordmark">Lull</h1>
-        <p className="lede">A little room to listen.</p>
-        <ul className="points">
-          <li>Start with music made for this time of day. Choose another sound anytime.</li>
-          <li>Tap an animal to hear its part. Drag to shape the sound.</li>
-        </ul>
-        <button className="primary" onClick={() => {
-          player.prepareWater();
-          void play((stageFromSearch(window.location.search) ?? publicStage(getSession().modeId))?.id ?? 'sleep');
-          settings.set({ onboarded: true });
-        }}>Start listening</button>
-        <p className="hint center">Best with headphones.</p>
+    <main className="picker-welcome">
+      <div className="welcome-water" aria-hidden="true" />
+      <div className="welcome-copy">
+        <h1>Lull</h1>
+        <p className="welcome-line">An ocean to listen to.</p>
+        <p className="welcome-gesture">Tap a player to hear its part. Sweep across the water to change sounds.</p>
+        <button type="button" className="welcome-start" onClick={start}>Start listening</button>
+        <p className="welcome-tip">Best with headphones</p>
       </div>
-    </div>
+    </main>
   );
 }
-
