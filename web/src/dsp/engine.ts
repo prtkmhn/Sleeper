@@ -8,7 +8,7 @@ import { Rng } from '../core/rng';
 import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import { LAYER_NAMES } from '../core/types';
 import type { Lives, Parts, Voice } from '../core/voices';
-import { VOICES } from '../core/voices';
+import { PARTS, VOICES } from '../core/voices';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
@@ -52,7 +52,7 @@ export interface EngineTelemetry {
   key: number;        // semitones the music has moved from the mode's home key
   echoes: number;     // count of drawn-melody notes played back so far
   echoAt: number;     // which drawn note sounded last (0 = the first)
-  hits: number[];     // notes so far per part, in VOICES order: the animals light up with them
+  hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
 export class LullEngine {
@@ -150,6 +150,7 @@ export class LullEngine {
 
   // smoothing
   private sm: Record<LayerName, OnePole>;
+  private fastUntil: LayerTrims = {};
   private smBright: OnePole;
   private smIntensity: OnePole;
   private smGate: OnePole;
@@ -177,7 +178,7 @@ export class LullEngine {
   private noteQueue: QueuedNote[] = [];
   private sampleClock = 0;
 
-  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0, hits: [0, 0, 0, 0, 0] };
+  readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0, hits: PARTS.map(() => 0) };
 
   constructor(sampleRate: number, seed = 1) {
     this.sr = sampleRate;
@@ -310,15 +311,43 @@ export class LullEngine {
   }
 
   setTrims(t: LayerTrims): void {
+    for (const k of LAYER_NAMES) {
+      if ((this.trims[k] ?? 1) !== (t[k] ?? 1)) {
+        this.sm[k].setHz(this.sr / SUB, 5);
+        this.fastUntil[k] = this.sampleClock + this.sr * 0.3;
+      }
+    }
     this.trims = { ...t };
   }
 
   /** Each part's pitch and busyness, from the animals you lead. */
   private parts: Parts = {};
-  setParts(p: Parts): void { this.parts = { ...p }; }
-  private oct(v: Voice): number { return Math.round(this.parts[v]?.pitch ?? 0); }
-  private busy(v: Voice): number { return this.parts[v]?.busy ?? 1; }
-  private hit(v: Voice): void { this.telemetry.hits[VOICES.indexOf(v)]++; }
+  // Retune already ringing notes too, without restarting a sample or its envelope.
+  private rate = Object.fromEntries(PARTS.map(k => [k, 1])) as Record<Part, number>;
+  private targetRate = { ...this.rate };
+  private busRate = new Float64Array(6).fill(1);
+  private noiseLP = [0, 0];
+  private motion = { noise: 0, bass: 0, pad: 0, tone: 0 };
+  setParts(p: Parts): void {
+    this.parts = { ...p };
+    for (const k of PARTS) this.targetRate[k] = 2 ** (p[k]?.pitch ?? 0);
+    for (const k of ['birds', 'thunder', 'crickets', 'stream', 'tone'] as const) this.extras.busy[k] = this.busy(k);
+    this.ocean.busy = this.busy('sea');
+    this.rainHp.set(450 * this.targetRate.rain, 0.7);
+    this.rainLp.set(6500 * this.targetRate.rain, 0.6);
+    this.fireLp.set(380 * this.targetRate.fire, 0.7);
+    this.hissLp.set(5200 * this.targetRate.vinyl, 0.6);
+  }
+  private busy(v: Part): number { return this.parts[v]?.busy ?? 1; }
+  private hit(v: Part): void { this.telemetry.hits[PARTS.indexOf(v)]++; }
+
+  // A small rhythmic swell for sustained sounds, neutral at the composed setting.
+  private swell(k: keyof typeof this.motion): number {
+    const speed = this.busy(k);
+    if (speed === 1) return 1;
+    this.motion[k] += TWO_PI * speed * this.params.tempo / 60 * SUB / this.sr;
+    return 1 - Math.abs(speed - 1) * 0.24 * (1 - Math.cos(this.motion[k]));
+  }
 
   /** The animals' small say: a part a few percent louder while its animals swim near, and leaning to their side. */
   private lives: Lives = {};
@@ -417,6 +446,7 @@ export class LullEngine {
     this.telemetry.joining = undefined;
     for (const k of this.waiting) {
       this.waiting.delete(k);
+      if ((this.trims[k] ?? 1) === 0) continue;
       if (k === 'sea' ? !this.ocean.active : k !== 'tone' &&
           (!this.trimsEnabled(k) || !this.goal.layers[k])) continue;
       this.telemetry.joining = k;
@@ -455,8 +485,8 @@ export class LullEngine {
     for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
     this.voiced = voiceLead(this.voiced, notes, root + 5, root + 31);
     // a part led higher or lower plays its chord an octave up or down; a calm part fewer notes of it
-    const po = 12 * this.oct('pad'), pb = this.busy('pad');
-    const voiced = (pb < 1 ? this.voiced.slice(0, Math.max(1, Math.round(this.voiced.length * pb))) : this.voiced).map((v) => v + po);
+    const pb = this.busy('pad');
+    const voiced = pb < 1 ? this.voiced.slice(0, Math.max(1, Math.round(this.voiced.length * pb))) : this.voiced.slice();
     if (pb > 1.3) voiced.push(voiced[voiced.length - 1] + 12);
     // Notes the old and new chords share keep ringing; only the voices that move let go and come back in.
     const padKept: boolean[] = voiced.map(() => false);
@@ -504,7 +534,7 @@ export class LullEngine {
         }
       }
     }
-    const bassMidi = scaleNote(root - 12, m.scale, degree) + 12 * this.oct('bass');
+    const bassMidi = scaleNote(root - 12, m.scale, degree);
     this.bassTarget = midiToHz(bassMidi);
     if (m.layers.bass > 0 && !this.waiting.has('bass') && this.telemetry.joining !== 'bass' && this.trimsEnabled('bass')) this.hit('bass');
     const bassWidth = this.rng.range(3, 7);
@@ -683,11 +713,10 @@ export class LullEngine {
   private playQueued(q: QueuedNote): void {
     if (q.echo !== undefined) { this.telemetry.echoes++; this.telemetry.echoAt = q.echo; }
     if ((q.kind === 'melody' || q.kind === 'sparkle' || q.kind === 'world') && q.echo === undefined) {
-      // the melody's animal: led higher or lower it sings an octave up or down; calm, some notes rest; busy, it adds a chord tone after
-      const b = this.busy('bells'), o = this.oct('bells');
+      // Calm leaves space. Busy adds a chord tone after the melody.
+      const b = this.busy('bells');
       if (!q.extra) {
         if (b < 1 && this.rng.chance(1 - b)) return;
-        if (o) q = { ...q, midi: Math.max(28, Math.min(100, q.midi + 12 * o)) };
         if (b > 1 && this.rng.chance(b - 1)) {
           let n = this.chord[this.rng.int(4)];
           while (n <= q.midi) n += 12;
@@ -772,7 +801,7 @@ export class LullEngine {
     if (m.layers.arp > 0 && lv.arp > 0.002 && !this.waiting.has('arp') && this.trimsEnabled('arp') && (this.firstArp || this.rng.chance(Math.min(1, (0.55 + density * 0.4) * (1 - 0.7 * (p.settle || 0)) * this.busy('arp'))))) {
       this.firstArp = false;
       const pat = this.arpPattern;
-      const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24) + 12 * this.oct('arp');
+      const n = this.chord[pat[this.arpIndex % pat.length]] + (Math.floor(this.arpIndex / pat.length) % 2 === 0 ? 12 : 24);
       this.hit('arp');
       this.arpIndex++;
       const pan = this.place('arp', Math.sin(this.arpIndex * 0.9) * 0.6);
@@ -792,7 +821,7 @@ export class LullEngine {
     // Pulse
     if (m.layers.pulse > 0 && !this.waiting.has('pulse') && this.trimsEnabled('pulse') && lv.pulse > 0.002) {
       // the pulse's animals: calm, the beat thins to one a bar; busy, it plays every beat with shakers between
-      const pb = this.busy('pulse'), lift = Math.pow(2, this.oct('pulse') * 0.7);
+      const pb = this.busy('pulse'), lift = this.rate.pulse;
       const everyBeat = m.pulseFollows === 'cadence' || pb > 1.3;
       const kickEvery = pb < 0.7 ? 16 : everyBeat ? 4 : 8;
       if (this.firstPulse || t % kickEvery === 0) {
@@ -833,13 +862,28 @@ export class LullEngine {
     const p = this.params;
     const m = this.mode;
     if (this.gateTarget && this.sampleClock >= this.nextEntry) this.advanceEntrance();
-    this.seaGain += ((this.waiting.has('sea') ? 0 : 1) - this.seaGain) * SUB / this.sr;
-    this.toneGain += ((this.waiting.has('tone') ? 0 : 1) - this.toneGain) * 2 * SUB / this.sr;
+    for (const k of PARTS) this.rate[k] += (this.targetRate[k] - this.rate[k]) * Math.min(1, 45 * SUB / this.sr);
+    const r = this.rate;
+    this.busRate[BUS_PAD] = r.pad;
+    this.busRate[BUS_BASS] = r.bass;
+    this.busRate[BUS_MELODY] = this.busRate[BUS_WORLD] = r.bells;
+    this.busRate[BUS_ARP] = r.arp;
+    this.ocean.rate = r.sea;
+    for (const k of ['birds', 'thunder', 'crickets', 'stream', 'tone'] as const) this.extras.rate[k] = r[k];
+    this.seaGain += ((this.waiting.has('sea') ? 0 : this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
+    this.toneGain += ((this.waiting.has('tone') ? 0 : (this.trims.tone ?? 1) * this.swell('tone')) - this.toneGain) * 16 * SUB / this.sr;
     const tr = this.trims;
     for (const k of LAYER_NAMES) {
+      if (this.fastUntil[k] && this.fastUntil[k]! <= this.sampleClock) {
+        this.sm[k].setHz(this.sr / SUB, 0.25);
+        this.fastUntil[k] = 0;
+      }
       const trim = (tr[k] ?? 1) * (AMBIENT.has(k) ? this.ambience : 1) * (VOICE_SET.has(k) ? this.lift(k as Voice) : 1);
       this.lv[k] = this.sm[k].tick(this.waiting.has(k) ? 0 : p.layers[k] * trim);
     }
+    this.lv.bass *= this.swell('bass');
+    this.lv.pad *= this.swell('pad');
+    this.lv.noise *= this.swell('noise');
     const warmth = m.id === 'relax' ? 0.1 : 0;
     this.bright = this.smBright.tick(Math.max(0.04, p.brightness - warmth));
     this.cutoff = 220 * Math.pow(2, this.bright * 6.0);
@@ -857,14 +901,14 @@ export class LullEngine {
     bg[BUS_WORLD] = bg[BUS_MELODY] * (m.id === 'focus' ? 0.55 : 0.9);
 
     // wind filter
-    const wc = this.windCenter.tick();
-    this.windBp.set(220 + 820 * wc, 1.4);
-    this.windBp2.set(500 + 1400 * wc, 3);
+    const wc = this.windCenter.tick(this.busy('wind'));
+    this.windBp.set((220 + 820 * wc) * r.wind, 1.4);
+    this.windBp2.set((500 + 1400 * wc) * r.wind, 3);
     // waves filter cutoff follows envelope
     const eL = this.waveEnv(this.wavePhaseL);
     const eR = this.waveEnv(this.wavePhaseR);
-    this.waveLpL.set(250 + 2600 * eL * eL, 0.7);
-    this.waveLpR.set(250 + 2600 * eR * eR, 0.7);
+    this.waveLpL.set((250 + 2600 * eL * eL) * r.waves, 0.7);
+    this.waveLpR.set((250 + 2600 * eR * eR) * r.waves, 0.7);
     this.telemetry.wave = (eL + eR) * 0.5;
   }
 
@@ -887,11 +931,14 @@ export class LullEngine {
     const m = this.mode;
     const sr = this.sr;
     const lv = this.lv;
+    const { birds, thunder, crickets } = this.extras.hits;
+    const sea = this.ocean.hits;
+    const waves = this.busy('waves');
     const breathInc = m.breathRate > 0 ? (TWO_PI * (m.breathRate / 60)) / sr : 0;
-    const dropRate = 38 / sr;
-    const crackleRate = 9 / sr;
-    const popRate = 0.7 / sr;
-    const vinylRate = 4 / sr;
+    const dropRate = 38 * this.busy('rain') / sr;
+    const crackleRate = 9 * this.busy('fire') / sr;
+    const popRate = 0.7 * this.busy('fire') / sr;
+    const vinylRate = 4 * this.busy('vinyl') / sr;
 
     for (let n = 0; n < frames; n++) {
       if (this.subCount-- <= 0) {
@@ -935,7 +982,7 @@ export class LullEngine {
         for (let i = 0; i < this.pads.length; i++) {
           const v = this.pads[i];
           if (!v.active) continue;
-          v.tick(shape, this.cutoff, updateFilter, shimmer);
+          v.tick(shape, this.cutoff, updateFilter, shimmer, this.rate.pad);
           const pl = this.padPan[i][0] * 1.41;
           const pr = this.padPan[i][1] * 1.41;
           L += v.outL * g * pl;
@@ -946,7 +993,7 @@ export class LullEngine {
       // Bass: sine with soft harmonics so phones can hear it
       if (lv.bass > 0.0005) {
         this.bassFreq += (this.bassTarget - this.bassFreq) * 0.00004;
-        this.bassPhase += (TWO_PI * this.bassFreq) / sr;
+        this.bassPhase += (TWO_PI * this.bassFreq * this.rate.bass) / sr;
         if (this.bassPhase > TWO_PI) this.bassPhase -= TWO_PI;
         this.bassEnv += (1 - this.bassEnv) * 0.00002;
         const ph = this.bassPhase;
@@ -962,7 +1009,7 @@ export class LullEngine {
         for (let i = 0; i < this.bells.length; i++) {
           const v = this.bells[i];
           if (!v.active) continue;
-          const s = v.tick() * this.busGain[this.bellBus[i]] * 0.28;
+          const s = v.tick(this.busRate[this.bellBus[i]]) * this.busGain[this.bellBus[i]] * 0.28;
           L += s * this.bellPan[i][0];
           R += s * this.bellPan[i][1];
         }
@@ -972,8 +1019,8 @@ export class LullEngine {
       for (let i = 0; i < this.samplers.length; i++) {
         const v = this.samplers[i];
         if (!v.active) continue;
-        v.tick();
         const bus = this.samplerBus[i];
+        v.tick(this.busRate[bus]);
         const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
         L += v.outL * g;
         R += v.outR * g;
@@ -984,7 +1031,7 @@ export class LullEngine {
         const g = lv.pulse * 0.55;
         for (const k of this.kicks) {
           if (!k.active) continue;
-          const s = k.tick() * g;
+          const s = k.tick(this.rate.pulse) * g;
           L += s;
           R += s;
         }
@@ -1001,8 +1048,12 @@ export class LullEngine {
       // Noise bed
       if (lv.noise > 0.0005) {
         const g = lv.noise * 0.55;
-        L += this.noiseL.tick() * g;
-        R += this.noiseR.tick() * g;
+        const l = this.noiseL.tick(), r = this.noiseR.tick();
+        this.noiseLP[0] += (l - this.noiseLP[0]) * 0.075;
+        this.noiseLP[1] += (r - this.noiseLP[1]) * 0.075;
+        const tilt = this.rate.noise - 1;
+        L += (l + tilt * (l - this.noiseLP[0] * 1.5)) * g;
+        R += (r + tilt * (r - this.noiseLP[1] * 1.5)) * g;
       }
 
       // Rain: a soft bed plus individual drops
@@ -1014,9 +1065,10 @@ export class LullEngine {
         L += bed;
         R += bed * 0.92;
         if (this.rng.next() < dropRate * lv.rain * 1.6) {
+          this.hit('rain');
           const i = this.freeIn(this.drops);
           const pan = this.rng.range(-0.95, 0.95);
-          this.drops[i].trigger(this.rng.range(1600, 4600), this.rng.range(0.04, 0.16) * lv.rain, pan);
+          this.drops[i].trigger(this.rng.range(1600, 4600) * this.rate.rain, this.rng.range(0.04, 0.16) * lv.rain, pan);
           panGains(pan, this.dropPan[i]);
         }
         for (let i = 0; i < this.drops.length; i++) {
@@ -1030,7 +1082,7 @@ export class LullEngine {
 
       // Wind
       if (lv.wind > 0.0005) {
-        const g = lv.wind * (0.3 + 0.7 * this.gust.tick()) * 1.6;
+        const g = lv.wind * (0.3 + 0.7 * this.gust.tick(this.busy('wind'))) * 1.6;
         const w = this.windNoise.tick();
         this.windBp.tick(w);
         this.windBp2.tick(w);
@@ -1041,9 +1093,10 @@ export class LullEngine {
 
       // Waves
       if (lv.waves > 0.0005) {
-        this.wavePhaseL += this.waveRate / sr;
-        this.wavePhaseR += (this.waveRate * 0.97) / sr;
+        this.wavePhaseL += this.waveRate * waves / sr;
+        this.wavePhaseR += (this.waveRate * waves * 0.97) / sr;
         if (this.wavePhaseL >= 1) {
+          this.hit('waves');
           this.wavePhaseL -= 1;
           this.waveRate = 1 / this.rng.range(7.5, 11.5);
         }
@@ -1064,15 +1117,17 @@ export class LullEngine {
         L += roar;
         R += roar;
         if (this.rng.next() < crackleRate * lv.fire * 1.5) {
+          this.hit('fire');
           const i = this.freeIn(this.crackles);
           const pan = this.rng.range(-0.7, 0.7);
-          this.crackles[i].trigger(this.rng.range(1800, 6500), 0.8, this.rng.range(0.003, 0.018), this.rng.range(0.15, 0.55) * lv.fire, pan, 2);
+          this.crackles[i].trigger(this.rng.range(1800, 6500) * this.rate.fire, 0.8, this.rng.range(0.003, 0.018), this.rng.range(0.15, 0.55) * lv.fire, pan, 2);
           panGains(pan, this.cracklePan[i]);
         }
         if (this.rng.next() < popRate * lv.fire) {
+          this.hit('fire');
           const i = this.freeIn(this.crackles);
           const pan = this.rng.range(-0.5, 0.5);
-          this.crackles[i].trigger(this.rng.range(700, 1400), 2.5, 0.035, 0.7 * lv.fire, pan, 1);
+          this.crackles[i].trigger(this.rng.range(700, 1400) * this.rate.fire, 2.5, 0.035, 0.7 * lv.fire, pan, 1);
           panGains(pan, this.cracklePan[i]);
         }
       }
@@ -1084,9 +1139,10 @@ export class LullEngine {
         L += h;
         R += h;
         if (this.rng.next() < vinylRate) {
+          this.hit('vinyl');
           const i = this.freeIn(this.crackles);
           const pan = this.rng.range(-0.2, 0.2);
-          this.crackles[i].trigger(this.rng.range(2500, 7000), 0.7, 0.002, this.rng.range(0.2, 0.6) * lv.vinyl, pan, 2);
+          this.crackles[i].trigger(this.rng.range(2500, 7000) * this.rate.vinyl, 0.7, 0.002, this.rng.range(0.2, 0.6) * lv.vinyl, pan, 2);
           panGains(pan, this.cracklePan[i]);
         }
       }
@@ -1174,6 +1230,10 @@ export class LullEngine {
       outR[n] = or;
       if (updateFilter) this.telemetry.level = this.smLevel.tick(Math.abs(ol) + Math.abs(or));
     }
+    if (birds !== this.extras.hits.birds) this.hit('birds');
+    if (thunder !== this.extras.hits.thunder) this.hit('thunder');
+    if (crickets !== this.extras.hits.crickets) this.hit('crickets');
+    if (sea !== this.ocean.hits && this.seaGain > 0.01) this.hit('sea');
   }
 }
 

@@ -1,6 +1,6 @@
-import { LAYER_NAMES, type LayerName, type ModeSpec, type SoundParams } from '../core/types';
+import { LAYER_NAMES, type LayerName, type ModeSpec, type Part, type SoundParams } from '../core/types';
 
-export type Part = LayerName | 'tone' | 'sea';
+export type { Part } from '../core/types';
 
 // Continuous sounds take the first seat. Give rhythmic modes their pulse early,
 // and let environmental modes establish the place before adding harmony.

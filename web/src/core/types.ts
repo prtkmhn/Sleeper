@@ -121,4 +121,5 @@ export interface SoundParams {
 }
 
 /** User-side mixer. Multiplies layer levels; 1 = as designed. */
-export type LayerTrims = Partial<Record<LayerName, number>>;
+export type Part = LayerName | 'tone' | 'sea';
+export type LayerTrims = Partial<Record<Part, number>>;

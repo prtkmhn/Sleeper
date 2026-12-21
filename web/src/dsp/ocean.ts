@@ -49,7 +49,7 @@ class Glide {
     this.f0 = f0; this.fMid = fMid; this.f1 = f1; this.dur = dur; this.gain = gain; this.harm = harm;
     this.vib = vib; this.vibRate = vibRate; this.pan = pan; this.t = -delay; this.ph = 0; this.vph = 0; this.active = true;
   }
-  tick(): number {
+  tick(rate: number): number {
     if (!this.active) return 0;
     this.t += 1 / this.sr;
     if (this.t < 0) return 0;
@@ -59,7 +59,7 @@ class Glide {
     const f = p < 0.5 ? this.f0 + (this.fMid - this.f0) * smoothstep(p * 2) : this.fMid + (this.f1 - this.fMid) * smoothstep((p - 0.5) * 2);
     this.vph += (TWO_PI * this.vibRate) / this.sr;
     if (this.vph > TWO_PI) this.vph -= TWO_PI;
-    this.ph += (TWO_PI * f * (1 + this.vib * Math.sin(this.vph))) / this.sr;
+    this.ph += (TWO_PI * rate * f * (1 + this.vib * Math.sin(this.vph))) / this.sr;
     if (this.ph > TWO_PI * 64) this.ph -= TWO_PI * 64;
     const env = Math.sin(Math.PI * p) ** 1.5;
     const s = Math.sin(this.ph) + this.harm * Math.sin(this.ph * 2 + 0.6) + this.harm * 0.4 * Math.sin(this.ph * 3 + 1.1);
@@ -81,9 +81,9 @@ class Blip {
     this.f = freq; this.rise = Math.exp(Math.log(1 + risePerSec) / this.sr); this.amp = gain;
     this.decay = Math.exp(-6.9 / (seconds * this.sr)); this.pan = pan; this.ph = 0; this.active = true;
   }
-  tick(): number {
+  tick(rate: number): number {
     if (!this.active) return 0;
-    this.ph += (TWO_PI * this.f) / this.sr;
+    this.ph += (TWO_PI * rate * this.f) / this.sr;
     if (this.ph > TWO_PI) this.ph -= TWO_PI;
     this.f *= this.rise;
     this.amp *= this.decay;
@@ -137,6 +137,15 @@ export class Ocean {
     this.tidePh = this.rng.next() * TWO_PI;
     this.nextCall = Math.round(sr * this.rng.range(4, 9));
     this.nextPing = Math.round(sr * this.rng.range(10, 20));
+  }
+
+  rate = 1;
+  busy = 1;
+  hits = 0;
+
+  bubble(): void {
+    this.blip().start(this.rng.range(540, 980), 3, 0.21, 0.19, this.rng.range(-0.45, 0.45));
+    this.hits++;
   }
 
   get active(): boolean {
@@ -223,7 +232,8 @@ export class Ocean {
     const swell = 0.6 + 0.4 * this.tide;
 
     // animal calls, more often at the top of the tide
-    if (--this.nextCall <= 0) {
+    if ((this.nextCall -= this.busy) <= 0) {
+      this.hits++;
       this.call();
       this.nextCall = Math.round(sr * r.range(14, 34) * (1.3 - 0.5 * this.tide));
     }
@@ -243,7 +253,8 @@ export class Ocean {
       this.nextPing = Math.round(sr * r.range(30, 60));
     }
     // bubbles: many near the surface, few in the deep
-    if (r.next() < ((1.1 - 0.95 * d) * swell) / sr) {
+    if (r.next() < ((1.1 - 0.95 * d) * swell * this.busy) / sr) {
+      this.hits++;
       const n = r.chance(0.3) ? 3 : 1;
       for (let i = 0; i < n; i++) this.blip().start(r.range(500, 1800) * (1 - 0.4 * d), r.range(2, 5), r.range(0.03, 0.07), r.range(0.02, 0.05), r.range(-0.7, 0.7));
     }
@@ -251,12 +262,12 @@ export class Ocean {
     let L = 0, R = 0;
     for (const g of this.glides) {
       if (!g.active) continue;
-      const s = g.tick();
+      const s = g.tick(this.rate);
       L += s * (0.5 - g.pan * 0.5); R += s * (0.5 + g.pan * 0.5);
     }
     for (const b of this.blips) {
       if (!b.active) continue;
-      const s = b.tick();
+      const s = b.tick(this.rate);
       L += s * (0.5 - b.pan * 0.5); R += s * (0.5 + b.pan * 0.5);
     }
     // the body of the water: a low rumble in the deep, a soft swish of current near the top

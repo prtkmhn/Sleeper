@@ -405,7 +405,7 @@ export function setTrim(layer: string, v: number): void {
   player.setTrims(settings.get().trims[id] ?? {});
 }
 /** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
-export function setPart(voice: import('../core/voices').Voice, shape: import('../core/voices').PartShape): void {
+export function setPart(voice: import('../core/types').Part, shape: import('../core/voices').PartShape): void {
   const id = state.modeId;
   settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: { ...(s.parts[id]?.[voice] ?? {}), ...shape } } } }));
   player.setParts(settings.get().parts[id] ?? {});

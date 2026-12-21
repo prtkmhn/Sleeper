@@ -126,14 +126,14 @@ export class SamplerVoice {
     return ((c3 * f + c2) * f + c1) * f + x1;
   }
 
-  private advance(p: number): number {
-    p += this.inc;
+  private advance(p: number, rate: number): number {
+    p += this.inc * rate;
     const z = this.zone;
     if (z.loopEnd !== undefined && z.loopStart !== undefined && p >= z.loopEnd) p -= z.loopEnd - z.loopStart;
     return p;
   }
 
-  tick(): void {
+  tick(rate = 1): void {
     if (!this.active) {
       this.outL = this.outR = 0;
       return;
@@ -157,8 +157,8 @@ export class SamplerVoice {
     }
     const sl = this.read(this.posL);
     const sr = this.read(this.posR);
-    this.posL = this.advance(this.posL);
-    this.posR = this.advance(this.posR);
+    this.posL = this.advance(this.posL, rate);
+    this.posR = this.advance(this.posR, rate);
     if (this.zone.loopEnd === undefined && this.posL >= this.zone.data.length) {
       this.active = false;
       this.outL = this.outR = 0;

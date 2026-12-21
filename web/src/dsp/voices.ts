@@ -53,7 +53,7 @@ export class PadVoice {
    * shape: 0 = soft triangle, 1 = bright saw. cutoff in Hz. shimmer 0..1 adds a
    * quiet octave partial for air. Writes stereo into outL/outR, returns mono sum.
    */
-  tick(shape: number, cutoff: number, updateFilter: boolean, shimmer: number): number {
+  tick(shape: number, cutoff: number, updateFilter: boolean, shimmer: number, rate = 1): number {
     if (!this.active) {
       this.outL = 0;
       this.outR = 0;
@@ -77,7 +77,7 @@ export class PadVoice {
     let o2 = 0;
     for (let i = 0; i < 3; i++) {
       let t = this.phases[i];
-      const dt = this.incs[i];
+      const dt = this.incs[i] * rate;
       t += dt;
       if (t >= 1) t -= 1;
       this.phases[i] = t;
@@ -89,7 +89,7 @@ export class PadVoice {
       else o2 = v;
     }
     this.lfoPhase += this.lfoInc;
-    this.shPhase += this.shInc;
+    this.shPhase += this.shInc * rate;
     if (this.shPhase > TWO_PI) this.shPhase -= TWO_PI;
     if (updateFilter) {
       const wob = 1 + 0.18 * Math.sin(this.lfoPhase);
@@ -138,10 +138,10 @@ export class BellVoice {
     this.gain = gain;
     this.active = true;
   }
-  tick(): number {
+  tick(rate = 1): number {
     if (!this.active) return 0;
-    this.cPhase += this.cInc;
-    this.mPhase += this.mInc;
+    this.cPhase += this.cInc * rate;
+    this.mPhase += this.mInc * rate;
     if (this.cPhase > TWO_PI) this.cPhase -= TWO_PI;
     if (this.mPhase > TWO_PI) this.mPhase -= TWO_PI;
     if (this.attack < 1) this.attack = Math.min(1, this.attack + this.attackInc);
@@ -166,12 +166,12 @@ export class KickVoice {
     this.phase = 0;
     this.gain = gain;
   }
-  tick(): number {
+  tick(rate = 1): number {
     if (!this.active) return 0;
     const sec = this.t / this.sr;
     this.t++;
     const f = 44 + 70 * Math.exp(-sec * 38);
-    this.phase += (TWO_PI * f) / this.sr;
+    this.phase += (TWO_PI * f * rate) / this.sr;
     const a = Math.exp(-sec * 9) * Math.min(1, sec * 600);
     if (sec > 0.6) this.active = false;
     return Math.sin(this.phase) * a * this.gain;
@@ -250,8 +250,8 @@ export class Drift {
   constructor(sr: number, private every: number, hz: number, private rnd: () => number) {
     this.sm = new OnePole(sr, hz);
   }
-  tick(): number {
-    if (--this.count <= 0) {
+  tick(speed = 1): number {
+    if ((this.count -= speed) <= 0) {
       this.count = this.every;
       this.target = this.rnd();
     }

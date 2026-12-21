@@ -102,6 +102,16 @@ export class Extras {
     this.dly = new DelayLine(128);
   }
 
+  rate = { birds: 1, stream: 1, thunder: 1, crickets: 1, tone: 1 };
+  busy = { ...this.rate };
+  hits = { birds: 0, thunder: 0, crickets: 0 };
+
+  accent(part: string): void {
+    if (part === 'birds') this.birdTimer = 0;
+    if (part === 'thunder') this.thunderTimer = 0;
+    if (part === 'crickets') this.crPos[0] = 0;
+  }
+
   setTone(t: ToneSpec | null): void {
     this.tone = t && t.freqs.length ? t : null;
     if (this.tone) this.lastTone = this.tone;
@@ -127,7 +137,7 @@ export class Extras {
 
     // Birds: short phrases of chirps from one place, then quiet.
     if (lv.birds > ON) {
-      if (--this.birdTimer <= 0) {
+      if ((this.birdTimer -= this.busy.birds) <= 0) {
         this.phraseLeft = 3 + this.rng.int(5);
         this.phraseBase = this.rng.range(2600, 5200);
         this.phrasePan = this.rng.range(-0.9, 0.9);
@@ -138,6 +148,7 @@ export class Extras {
       if (this.phraseLeft > 0 && --this.nextChirp <= 0) {
         let c = this.chirps[0];
         for (const x of this.chirps) if (!x.active) { c = x; break; }
+        this.hits.birds++;
         c.active = true;
         c.t = 0;
         c.dur = this.rng.range(0.04, 0.14);
@@ -158,7 +169,7 @@ export class Extras {
         if (u >= 1) { c.active = false; continue; }
         c.vib += (TWO_PI * 28) / sr;
         const f = (c.f0 + (c.f1 - c.f0) * u) * (1 + 0.025 * Math.sin(c.vib));
-        c.phase += (TWO_PI * f) / sr;
+        c.phase += (TWO_PI * f * this.rate.birds) / sr;
         if (c.phase > TWO_PI) c.phase -= TWO_PI;
         const e = Math.sin(Math.PI * u);
         const s = Math.sin(c.phase) * e * e * c.gain * g;
@@ -171,7 +182,7 @@ export class Extras {
     // Stream: water babbling through three moving resonances over a soft bed.
     if (lv.stream > ON) {
       if (--this.streamCount <= 0) {
-        this.streamCount = Math.round(sr * 0.09);
+        this.streamCount = Math.round(sr * 0.09 / this.busy.stream);
         for (let i = 0; i < 3; i++) this.streamT[i] = this.rng.next();
       }
       const w = this.streamNoise.tick();
@@ -180,7 +191,7 @@ export class Extras {
       const gains = [0.5, 0.35, 0.25];
       for (let i = 0; i < 3; i++) {
         this.streamC[i] += (this.streamT[i] - this.streamC[i]) * 0.0009;
-        if ((this.streamCount & 15) === 0) this.streamBp[i].set(bases[i] * (0.7 + 0.6 * this.streamC[i]), 6);
+        if ((this.streamCount & 15) === 0) this.streamBp[i].set(bases[i] * this.rate.stream * (0.7 + 0.6 * this.streamC[i]), 6);
         this.streamBp[i].tick(w);
         s += this.streamBp[i].bp * gains[i];
       }
@@ -192,7 +203,9 @@ export class Extras {
 
     // Thunder: a far rumble every so often, with a soft crack at the start.
     if (lv.thunder > ON) {
-      if (--this.thunderTimer <= 0) {
+      if ((this.thunderTimer -= this.busy.thunder) <= 0) {
+        this.hits.thunder++;
+        this.thunderLp.set(200 * this.rate.thunder, 0.8);
         this.thunderEnv = 1;
         this.thunderAtt = 0;
         this.crackEnv = this.rng.next() < 0.5 ? 1 : 0;
@@ -220,9 +233,10 @@ export class Extras {
     if (lv.crickets > ON) {
       const dt = 1 / sr;
       for (let i = 0; i < 3; i++) {
-        this.crPos[i] += dt;
+        this.crPos[i] += dt * this.busy.crickets;
+        if (this.crPos[i] >= this.crPeriod[i]) this.hits.crickets++;
         if (this.crPos[i] >= this.crPeriod[i]) this.crPos[i] -= this.crPeriod[i];
-        this.crPhase[i] += (TWO_PI * this.crFreq[i]) / sr;
+        this.crPhase[i] += (TWO_PI * this.crFreq[i] * this.rate.crickets) / sr;
         if (this.crPhase[i] > TWO_PI) this.crPhase[i] -= TWO_PI;
         const pos = this.crPos[i];
         const k = Math.floor(pos / 0.05);
@@ -277,7 +291,7 @@ export class Extras {
     if (!t) return;
     const target = this.tone ? t.level : 0;
     this.toneLevel += (target - this.toneLevel) * 0.00004;
-    this.amPhase += (TWO_PI * t.amRate) / this.sr;
+    this.amPhase += (TWO_PI * t.amRate * this.busy.tone) / this.sr;
     if (this.amPhase > TWO_PI) this.amPhase -= TWO_PI;
     const am = 1 - t.amDepth * (0.5 - 0.5 * Math.cos(this.amPhase));
     const n = Math.min(4, t.freqs.length);
@@ -285,9 +299,9 @@ export class Extras {
     let L = 0;
     let R = 0;
     for (let i = 0; i < n; i++) {
-      this.tonePhL[i] += (TWO_PI * t.freqs[i]) / this.sr;
+      this.tonePhL[i] += (TWO_PI * t.freqs[i] * this.rate.tone) / this.sr;
       if (this.tonePhL[i] > TWO_PI) this.tonePhL[i] -= TWO_PI;
-      this.tonePhR[i] += (TWO_PI * (t.freqs[i] + t.beat)) / this.sr;
+      this.tonePhR[i] += (TWO_PI * (t.freqs[i] * this.rate.tone + t.beat * this.busy.tone)) / this.sr;
       if (this.tonePhR[i] > TWO_PI) this.tonePhR[i] -= TWO_PI;
       L += Math.sin(this.tonePhL[i]);
       R += Math.sin(this.tonePhR[i]);

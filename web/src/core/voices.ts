@@ -1,6 +1,7 @@
 // Each group of animals in the water plays one part of the music. Big whales hold the bass, slow gliders the
 // chords, today's animal sings the melody, quick swimmers carry the pulse and a school of fish the ripples.
-// Grab a group to lead it and change how loud its part plays; tap it to silence it or bring it back.
+// Grab a group to lead it and change how loud its part plays; tap to hear its phrase.
+import { LAYER_NAMES, type Part } from './types';
 
 export type Voice = 'bells' | 'bass' | 'pad' | 'pulse' | 'arp';
 
@@ -38,7 +39,10 @@ export const VOICES: Voice[] = ['bells', 'bass', 'pad', 'pulse', 'arp'];
 
 /** How a part plays besides how loud: pitch in octaves (-1 lower .. 1 higher) and busy (0.25 calm .. 2 busy, 1 as composed). */
 export interface PartShape { pitch?: number; busy?: number }
-export type Parts = Partial<Record<Voice, PartShape>>;
+export type Parts = Partial<Record<Part, PartShape>>;
+
+// Keep the original five telemetry indices stable.
+export const PARTS: Part[] = [...VOICES, ...LAYER_NAMES.filter(k => !VOICES.includes(k as Voice)), 'tone', 'sea'];
 
 export const PITCH_MIN = -1, PITCH_MAX = 1, BUSY_MIN = 0.25, BUSY_MAX = 2;
 
