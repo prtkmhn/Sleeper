@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { composeFromWords } from './compose';
 import { smartPick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
-import { eraAt, realmOf, worldMusicFor } from '../core/garden';
-import { modeById } from '../core/modes';
+import { eraAt } from '../core/garden';
+import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
 import { NATURE_LAYERS } from '../core/types';
@@ -20,7 +20,7 @@ import { addRecent, logSession, settings } from './store';
 import { applyTaste, learn, newTaste, nightReward, nightSeed, planNight, type Taste } from '../core/taste';
 
 /** Soundscapes for falling asleep: these learn your taste. */
-export const SLEEPY = new Set(['sleep', 'hibernation', 'lullaby', 'winddown']);
+export const SLEEPY = new Set(['sleep', 'hibernation', 'lullaby']);
 
 function myTaste(): Taste {
   let t = settings.get().taste;
@@ -79,7 +79,7 @@ function initialPick() {
   return smartPick({ hour, daylight: daylightAt(hour, sun?.sunrise, sun?.sunset) });
 }
 
-const initialMode = initialPick().mode;
+const initialMode = modeById(settings.get().lastMode || replacementModeId(initialPick().mode)).id;
 let state: SessionState = {
   modeId: initialMode,
   playing: false, starting: false, audioError: false,
@@ -172,11 +172,6 @@ function recompute(sendMode = false): void {
   if (!player.ready) return;
   // A replaced AudioContext has a new engine, even if the choice hasn't changed.
   if (sendMode || player.modeId !== now) {
-    // Send the world before the mode. The worklet schedules the opening
-    // phrase immediately, before the next React effect can run.
-    const journey = state.sessionId && sessionById(state.sessionId)?.journey;
-    const realm = journey ? eraAt(state.sessionProgress).era.realm : realmOf(state.modeId);
-    player.setWorld(worldMusicFor(realm));
     player.setMode(mode, params);
     const st = settings.get();
     player.setTrims(st.trims[state.modeId] ?? {});
@@ -272,6 +267,7 @@ export async function startPrompt(text: string): Promise<void> {
 let playRequest = 0;
 
 export async function play(modeId = state.modeId, keepSession = false): Promise<void> {
+  modeId = modeById(replacementModeId(modeId)).id;
   if (state.journeyReturning) settleJourneyReturn();
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
     if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
@@ -484,11 +480,12 @@ export function setNoise(c: import('../core/types').NoiseColor): void {
   player.setNoiseColor(c);
 }
 export function selectMode(id: string): void {
+  id = modeById(replacementModeId(id)).id;
   if (state.playing || state.starting) void play(id);
   else {
     playRequest++;
     settings.set({ lastMode: id });
-    set({ modeId: id, audioError: false, sessionId: null, label: null, layerAdds: {} });
+    set({ modeId: id, audioError: false, sessionId: null, sessionPhase: null, sessionProgress: 0, label: null, layerAdds: {} });
     recompute();
   }
 }
