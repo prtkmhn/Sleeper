@@ -21,6 +21,7 @@ uniform float uKind;       // 0 snow, 1 plankton, 2 bubbles, 3 sparks
 uniform float uBox;
 uniform float uSize;
 uniform vec3 uCurrent;
+uniform float uSpeed;
 uniform float uRush;       // how fast you are diving, -1..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
@@ -45,7 +46,7 @@ void main() {
   if (uWater == 4.0) drift.y -= 0.35 * aSeed.z;
   if (uWater == 5.0) drift.y += 0.18;
   if (uWater == 6.0) drift *= 0.42;
-  vec3 p = s * uBox + drift * uTime;
+  vec3 p = s * uBox + drift * uTime * uSpeed;
   p += vec3(sin(uTime * 0.31 + ph), sin(uTime * 0.23 + ph * 1.3), cos(uTime * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
   p = wrapAround(p, uBox);
   for (int i = 0; i < 4; i++) {
@@ -64,6 +65,13 @@ void main() {
     vec3 orbit = uHold.xyz + vec3(cos(a), sin(a * 0.7) * 0.5, sin(a)) * (1.2 + aSeed.w * 2.5);
     p = mix(p, orbit, clamp(pull, 0.0, 0.92));
   }
+  // Expanding circles on a horizontal sheet, and streaks just below it.
+  if (uKind >= 4.0) {
+    float age = fract(uTime * (uKind == 4.0 ? .52 : 1.8) + aSeed.w);
+    p = uCam + vec3((s.x-.5)*25., min(7.,uSurf), -3.-s.z*18.);
+    if (uKind == 5.0) p.y -= age * 3.0;
+    vTw = age;
+  }
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
   float dist = max(clip.w, 0.1);
@@ -73,9 +81,13 @@ void main() {
   gl_PointSize = clamp(size * uViewport.y / dist, 1.5, 27.0);
   float near = smoothstep(1.3, 4.6, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
   vAlpha = near * far;
+  if (uKind >= 4.0) {
+    gl_PointSize = clamp(size * uViewport.y / dist * (.1 + vTw), 2., 110.);
+    vAlpha *= sin(vTw*3.14159);
+  }
   vKind = uKind;
   vAngle = ph + uTime * (0.21 + 0.48 * aSeed.x);
-  vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
+  if (uKind < 4.0) vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
 
 const PART_FS = `#version 300 es
@@ -86,6 +98,12 @@ in float vAlpha; in float vKind; in float vTw; in float vAngle;
 out vec4 outColor;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
+  if (vKind >= 4.0) {
+    float d = length(q * (vKind < 4.5 ? vec2(1.,3.5) : vec2(9.,1.)));
+    float a = vKind < 4.5 ? 1.-smoothstep(.015,.09,abs(d-.85)) : max(0.,1.-d);
+    outColor = vec4(uAccent*a*vAlpha*.36,0.);
+    return;
+  }
   // Snow crystals catch light on four facets as they sink.
   vec2 flake = mat2(cos(vAngle), sin(vAngle), -sin(vAngle), cos(vAngle)) * q;
   bool ice = uWater == 4.0 && vKind < 0.5;
@@ -113,6 +131,7 @@ void main() {
     c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
     a = (core + 0.48 * (1.0-r)*(1.0-r)) * (0.22 + 0.94*vTw);
   }
+  if (vKind == 3.0) c = mix(uAccent, uTop, vTw*.38) * (1.+uBeat)*vTw;
   if (ice) {
     c = vec3(0.41, 0.73, 0.98) * (0.4 + 0.68 * vTw);
     a = (1.0 - smoothstep(0.65, 0.98, r)) * (0.42 + 0.5 * step(0.0, flake.x - flake.y));
@@ -156,6 +175,7 @@ export class Fx {
     gl.depthMask(false);
     const p = this.part; p.use(); applyCommon(gl, p, f);
     gl.uniform3fv(p.u.uCurrent, current);
+    gl.uniform1f(p.u.uSpeed, this.look.slow ? .19 : 1);
     gl.uniform1f(p.u.uRush, this.rush);
     gl.uniform4fv(p.u.uHold, this.hold);
     const st = new Float32Array(16).fill(-99);
@@ -165,8 +185,10 @@ export class Fx {
     gl.uniform1f(p.u.uWater, water);
     const N = this.maxParticles * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.07], [3, water === 3 ? 0.37 : this.look.sparks, 30, 0.113],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.07], [3, this.look.sparks, 30, 0.113],
     ];
+    if (this.look.rings) kinds.push([4, .035, 45, 1.25]);
+    if (this.look.rain) kinds.push([5, .14, 45, .27]);
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
       const n = Math.floor(N * 0.44 * Math.min(1.5, share));

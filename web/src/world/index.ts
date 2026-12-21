@@ -3,6 +3,7 @@
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
 import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
+import { lighting, particles } from './stage/look';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
@@ -228,6 +229,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
 
   function lookFor(s: Required<WorldSceneInput>): Look {
+    const stage = resolveStage(s.mode, s.realm);
+    if (stage) return lighting(stage);
     const R = REALMS[s.realm] ?? REALMS.lagoon;
     const bandIdx = s.depth > -12 ? 0 : s.depth > -30 ? 1 : s.depth > -60 ? 2 : 3;
     const light = [1, 0.62, 0.3, 0.12][bandIdx] * (1 - s.night * 0.65);
@@ -263,7 +266,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       return;
     }
     const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks };
-    fx.build(fxLook);
+    fx.build(activeStage ? particles(activeStage) : fxLook);
     const origin: V3 = [0, shown.depth, 0];
     if (activeStage) {
       syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
@@ -283,7 +286,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let departure: V3 = veilColor(shownLook);
   function startDive(): void {
     if (dive.t >= 0 && !dive.swapped) return; // the dive under way will arrive at the newest place
-    const sideways = scene.depth === shown.depth;
+    const sideways = !!activeStage && scene.realm === shown.realm && scene.depth === shown.depth;
     departure = veilColor(shownLook);
     dive.t = 0; dive.swapped = false; dive.sideways = sideways;
     dive.dir = sideways ? 1 : scene.depth < shown.depth ? 1 : -1;
@@ -331,36 +334,36 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     flash = Math.max(0, flash - dt * 2.5);
 
     // dives and drifts between realms
-    let veil = 0, offY = 0, offX = 0, rush = 0;
+    let slide = 0, veil = 0, offY = 0, rush = 0;
     veilNow = 0;
     if (dive.t >= 0) {
       // Real time, not the capped step: a slow or throttled browser must still arrive in
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
-      veil = Math.sin(p * Math.PI) ** 2;
+      veil = Math.sin(p * Math.PI) ** 2 * (dive.sideways ? .14 : 1);
       veilNow = veil;
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
         samples = maxAnimals = 0;
         activeStage = normalizeScene();
-        shownLook = look;
+        if (!dive.sideways) shownLook = look;
         dragYaw = yaw = dragPitch = elevation = 0;
         rebuild();
         cam = [cam[0], shown.depth, cam[2]];
         host.onArrive?.(scene.realm, realmName(scene.realm));
       }
       const e = p < 0.5 ? smooth(0, 0.5, p) : smooth(1, 0.5, p);
-      if (dive.sideways) offX = (p < 0.5 ? 1 : -1) * e * 22 * dive.dir;
+      if (dive.sideways) slide = (p < .5 ? -1 : 1) * e * 3.2;
       else offY = (p < 0.5 ? -1 : 1) * e * 16 * dive.dir;
-      rush = dive.sideways ? 0.4 : Math.sin(p * Math.PI) * dive.dir;
+      rush = dive.sideways ? 0 : Math.sin(p * Math.PI) * dive.dir;
       if (p >= 1) dive.t = -1;
     }
     if (dive.t < 0 && shown.key !== keyOf()) startDive();
     // colours ease toward the current look, outside dives too (night, rain, mood colour)
-    if (dive.t < 0 || dive.swapped) {
-      const k = 1 - Math.exp(-dt * 1.2);
+    if (dive.t < 0 || dive.swapped || dive.sideways) {
+      const k = 1 - Math.exp(-Math.min(.25, realDt) * 1.8);
       shownLook = {
         deep: mix3(shownLook.deep, look.deep, k), mid: mix3(shownLook.mid, look.mid, k), top: mix3(shownLook.top, look.top, k),
         accent: mix3(shownLook.accent, look.accent, k), light: mix(shownLook.light, look.light, k), rays: mix(shownLook.rays, look.rays, k),
@@ -402,7 +405,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
-    cam = add(add(add(base, [offX * Math.cos(yaw), offY, -offX * Math.sin(yaw)]), bob), par);
+    cam = add(add(add(base, [0, offY, 0]), bob), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
@@ -437,7 +440,14 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
     scenery.render(f, glow, current);
-    if (!reefOnly) creatures.render(f, glow);
+    if (!reefOnly) {
+      // Translate the live swimmers in clip space. No second crowd during a handoff.
+      if (slide) {
+        const shifted = proj.slice();
+        shifted[8] -= slide;
+        creatures.render({ ...f, proj: shifted, viewProj: mul(shifted, view) }, glow);
+      } else creatures.render(f, glow);
+    }
     scenery.renderPlumes(f);
     if (!reefOnly) fx.render(f, current, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
