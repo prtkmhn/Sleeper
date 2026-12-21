@@ -218,8 +218,10 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
     const vein=(start: V3, angle: number, level: number) => {
       const len=size*(.25-level*.027);
       const end=add(start,add(scale(d,Math.sin(angle)*len),[0,Math.cos(angle)*len,0]));
-      end[2]+=Math.sin(angle*3)*.06*size;
-      tube(g,[start,end],len*.095,len*.056,scale(c,.59+level*.13),MAT.coral,4);
+      const bend=Math.sin(5*angle+level*1.4+yaw);
+      end[2]+=Math.sin(angle*3)*.045*size;
+      end[0]+=bend*len*.13;
+      tube(g,[start,end],len*.073,len*.037,scale(c,.59+level*.13),MAT.coral,4);
       if(level<4) for(const side of [-1,1]) vein(end,angle+side*(.46-.075*level),level+1);
     };
     for(const a of [-.78,0,.78]) vein(p,a,0);
@@ -420,6 +422,16 @@ float fanMask(vec3 vWp,vec3 vN,float detail) {
     // Project onto the fan's own tangent instead of a fixed diagonal.
     vec2 q = vec2(dot(vWp.xz, vec2(vN.z,-vN.x)), vWp.y)*8.;
     q += vec2(.65*sin(q.y*.73),.48*cos(q.x*.59)) + 1.8*detail;
+    if(uEngine>.5){
+      // Offset secondary forks along the midrib to avoid straight crossbars.
+      q*=1.73;
+      float warp=sin(.83*q.y+sin(q.x*.45))+.46*sin(1.37*q.x+q.y);
+      float stem=abs(sin(q.x+.5*warp));
+      float fork=abs(sin(.83*q.x+.68*q.y+warp));
+      float tissue=1.-smoothstep(.05,.44,min(stem,fork+.08));
+      if(tissue<.14) discard;
+      return tissue;
+    }
     float lattice = max(smoothstep(0.78, 0.92, abs(sin(q.x + sin(q.y * 0.7)))), smoothstep(0.8, 0.95, abs(sin(q.y * 1.3))));
     if (lattice < 0.2 && fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 43758.5) > 0.15) discard;
     return lattice;
@@ -488,7 +500,7 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     g.z=.16*amp*fork+.06*sin(p.z*2.+sand.b);
     vec4 grit=texture(uRelief,p.xz*1.4);
     g.xz+=.35*(grit.xy-.5);
-    alb=vec3(.92,.77,.52)*clamp(.48+vCol.r,.54,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
+    alb=vec3(1.08,.83,.47)*clamp(.56+vCol.r,.64,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
   } else {
     // A single pore layer on narrow branches, where the larger scales
     // would be nearly constant across a polyp.
@@ -691,6 +703,14 @@ void main() {
       ao=.79+.21*max(n.y,0.);
     }
     relief(vWp,n,alb,ao);
+    if(vMat==0 && vWp.z< -14.) {
+      float offshore=smoothstep(15.,29.,-vWp.z);
+      alb=mix(alb,vec3(.012,.068,.126),offshore*.83);
+    }
+    if(vMat==1) {
+      float nearSand=1.-smoothstep(20.,39.,distance(vWp,uCam));
+      alb*=1.+nearSand*vec3(.62,.37,.16);
+    }
     if(vMat==2) {
       float relay=uReefNoteAge-clamp((12.-vWp.z)*.012,0.,.35);
       alb*=1.+.45*smoothstep(0.,.055,relay)*exp(-max(0.,relay)*4.5);
@@ -1509,11 +1529,11 @@ export class Scenery {
           const along = 22 - row*10;
           const bearing = layout.reefWall ? .45 : pastel ? .15 : layout.prop === 'white sand' ? -.12 : -.26;
           const front = layout.prop === 'white sand' ? 8.6 : 10;
-          const across = (g.enhanced ? (side>0 ? 8 : .6) : 0) + side*(front+row*4.05 + (pastel && side<0 ? 3.5 : 0));
+          const across = (g.enhanced ? (side>0 ? 2.1 : .6) : 0) + side*(front+row*4.05 + (pastel && side<0 ? 3.5 : 0));
           const z = along*Math.cos(bearing) - across*Math.sin(bearing);
           const radius = 5.1 + row*1.25;
           const x = across*Math.cos(bearing) + along*Math.sin(bearing);
-          const y = (g.enhanced ? (side<0 ? 1 : -1.9) : 0) + bandY - (layout.reefWall ? 7.4 : pastel ? 8.2 : 9.1) - row*.42 + (side>0 && !pastel ? -1.5 : 0);
+          const y = (g.enhanced ? (side<0 ? 1 : -.35) : 0) + bandY - (layout.reefWall ? 7.4 : pastel ? 8.2 : 9.1) - row*.42 + (side>0 && !pastel ? -1.5 : 0);
           const crown = island(g,[x,y,z],radius,'coral',seed+side*row+741,false,false,
             [1,pastel && side<0 ? .52 : 1.48,1.35],true);
           const n = Math.round((row<3 ? 79 : 36)*(.42+.58*detail));
@@ -1688,6 +1708,21 @@ export class Scenery {
       const top = crown.reduce((highest, spot) => spot.p[1] > highest[1] ? spot.p : highest, p);
       crowns.set(z, top);
       this.solids.push({ p, r: radius });
+    }
+    if(g.enhanced && layout.prop==='white sand') {
+      const garden = new Rand(seed+521);
+      for(let j=0;j<19;j++){
+        const z=garden.range(10,21);
+        const x=13.7-.47*z+garden.range(-.56,.68);
+        const at: V3=[x,height(x,z)-.08,z];
+        const dye=hex(garden.pick(['#ff663a','#ff9367','#ff559a','#ffca6e']));
+        branchCoral(g,garden,at,garden.range(1.3,2.84),dye);
+      }
+      // Overlapping spurs break the far horizon without closing the swim lane.
+      for(const [x,z,radius,rise] of [[-17,-22,11,1.12],[-6,-32,10,.85],
+        [7,-29,8,.62],[20,-26,12,.99],[27,-14,10,1.1]]) {
+        island(g,[x,bandY-10,z],radius,'reef',seed+z,false,false,[1.2,rise,1],true);
+      }
     }
     if (layout.reefWall) {
       // Overlapping buttresses hang down into the drop-off on one side.
