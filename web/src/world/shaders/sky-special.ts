@@ -57,8 +57,9 @@ vec3 abyssVeil(vec3 d) {
   }
   if (uStageDetail.y > 0.0) {
     float moon = max(dot(d, normalize(vec3(-0.14, 0.51, -0.84))), 0.0);
-    glow += uStagePalette[3] * (0.13 * pow(moon, 9.0) + 0.20 * pow(moon, 160.0))
-          * uStageDetail.y;
+    vec3 moonlight = uStagePalette[3] * (0.067 * pow(moon, 10.0) + 0.29 * pow(moon, 165.0));
+    moonlight += vec3(0.33, 0.040, 0.29) * pow(moon, 5.0) * 0.23;
+    glow += moonlight * uStageDetail.y;
   }
   if (uStageDetail.w > 0.0) {
     vec3 cells = d * 52.0 + vec3(uCam.xz * 0.05, t * 0.28).xzy;

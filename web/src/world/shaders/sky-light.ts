@@ -1,6 +1,6 @@
 export const STAGE_LIGHTING = /* glsl */ `
 float shaftOpening(float x, float t) {
-  float envelope = 0.56 + 0.44 * cos(x * 0.42 + 0.4 * sin(t * 0.12));
+  float envelope = 0.59 + 0.41 * cos(x * 0.42 + 0.4 * sin(t * 0.12));
   float stripe = 0.5 + 0.5 * cos(x + 0.81 * sin(x * 1.71 - t * 0.23));
   return stripe * stripe * stripe * envelope;
 }
@@ -14,18 +14,18 @@ vec3 stageShafts(vec3 d) {
   // Integrate a projected surface mask at three depths. The footprint
   // broadens farther from the surface and the far slices contribute less.
   float lateral = d.x - (up + 0.04) * (uSunDir.x * 1.42 + 0.19);
-  float x = lateral * 19.0 / (1.25 - up * 0.75);
+  float x = lateral * (15.0 + 3.0 * uStageDetail.x) / (1.25 - up * 0.75);
   x += 0.9 * sin(d.z * 7.0 + d.x * 1.5 - t * 0.32);
-  float spread = (1.0 - up * 0.75) * 0.83;
+  float spread = (1.0 - up * 0.75) * 0.59;
   float shafts = shaftOpening(x, t) * 0.52
                + shaftOpening(x + spread, t) * 0.30
                + shaftOpening(x - spread * 1.3, t) * 0.18;
-  float scatter = reach * (0.19 + 0.81 * sun * sun);
+  float scatter = reach * (0.28 + 0.72 * sun * sun);
   vec3 tint = mix(uStagePalette[2], uStagePalette[3], 0.22);
-  float canopy = exp(-abs(x + 3.7) * 0.19) + 0.55 * exp(-abs(x - 3.1) * 0.26);
+  float canopy = exp(-abs(x + 3.4) * 0.32) + 0.63 * exp(-abs(x - 3.5) * 0.43);
   tint = mix(tint, mix(vec3(0.14, 0.37, 0.14), vec3(1.0, 0.84, 0.36), reach), uStageDetail.x);
-  vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.43;
-  light += tint * canopy * reach * (0.14 + 0.37 * shafts) * uStageDetail.x;
+  vec3 light = tint * shafts * scatter * uStageLight.z * uStageLight.x * 0.55;
+  light += tint * canopy * scatter * (0.07 + 0.62 * shafts) * uStageDetail.x;
   return light;
 }
 `;

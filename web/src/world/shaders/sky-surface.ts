@@ -55,11 +55,12 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   float facing = max(-dot(n, d), 0.0);
   float discriminant = 1.0 - WATER_IOR * WATER_IOR * (1.0 - facing * facing);
   vec3 bounce = reflect(d, n);
-  vec3 reflection = stageFog(bounce);
+  float sunward = max(dot(d, uSunDir), 0.0);
+  vec3 reflection = mix(stageFog(bounce), waterColor, 0.18 + 0.38 * sunward);
   float crest = abs(wave.x + 0.65 * wave.y);
   float glints = smoothstep(0.023, 0.15, crest);
   float lace = stageCaustics(vec3(p.x, 0.0, p.y) / 0.64, uTime, length(fwidth(p)));
-  reflection += uStagePalette[2] * (0.035 + glints * 0.10 + lace * (0.44 + 0.35 * uStageMood.w)
+  reflection += uStagePalette[2] * (0.045 + glints * 0.12 + lace * (0.52 + 0.35 * uStageMood.w)
                 + rain.z * 0.92) * uStageLight.x * detail;
   reflection += uStagePalette[3] * drops * detail * 0.49;
   vec3 ceiling = reflection;
@@ -70,6 +71,12 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
     ceiling = mix(stageAir(air), reflection, fresnel);
   }
   if (uStageSurface.z > 0.0) ceiling *= 1.0 + (wave.z * 0.38 - 0.06) * uStageSurface.z;
+  if (uStageDetail.x > 0.0) {
+    float bracts = sin(p.x * 0.75 + sin(p.y * 0.7)) + 0.37 * sin(p.y * 2.1 + p.x * 0.8);
+    float shade = smoothstep(-0.16, 0.76, bracts) * uStageDetail.x;
+    ceiling *= 1.0 - shade * 0.52 * detail;
+    ceiling += vec3(1.0, 0.72, 0.28) * (1.0 - shade) * sunward * sunward * detail * 0.16;
+  }
   if (uStageSurface.w > 0.0) {
     float light = sunriseProgress();
     float horizon = smoothstep(0.07, 0.40, up) * (1.0 - smoothstep(0.55, 0.90, up));

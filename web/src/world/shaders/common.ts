@@ -56,11 +56,13 @@ float caustics(vec3 wp, float t) {
 float stageCaustics(vec3 wp, float t, float footprint) {
   vec2 p = (wp.xz - wp.y * uSunDir.xz / max(uSunDir.y, 0.2)) * 0.76;
   float warp = vnoise(vec3(p * 0.34, t * 0.31));
-  p += vec2(1.9, -1.4) * warp;
+  p += vec2(2.2, -1.8) * warp + 0.49 * sin(p.yx * 0.63 + vec2(0.31, -0.24) * t);
   vec2 fold = sin(p + 1.1 * sin(p.yx * 1.43 + t * vec2(-0.33, 0.26)));
   float ridge = abs(fold.x + 0.81 * fold.y + 0.24 * sin(p.x - p.y + t * 0.48));
   // Fade subpixel filaments at grazing angles to avoid shimmer.
-  return (1.0 - smoothstep(0.025, 0.18 + footprint, ridge))
+  float filament = 1.0 - smoothstep(0.020, 0.145 + footprint, ridge);
+  float focus = mix(0.56, 1.15, smoothstep(0.27, 0.70, warp));
+  return filament * focus
        * (1.0 - smoothstep(0.13, 0.6, footprint));
 }
 
