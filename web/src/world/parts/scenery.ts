@@ -23,6 +23,7 @@ const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6
 
 /** A growing pile of triangles with a colour and a material on every vertex. */
 class Geo {
+  enhanced = false;
   pos: number[] = []; nrm: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
   get n(): number { return this.pos.length / 3; }
   v(p: V3, n: V3, c: V3, m: number): number {
@@ -75,7 +76,8 @@ const ROCK: Record<RealmLook['islandStyle'], [string, string]> = {
 
 /** Sloping outcrops with a wide submerged foot. Only the ceiling grows downwards. */
 function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed: number, ceiling = false, shelf = false, shelfScale: V3 = [1, 1, 1], weathered = false): Spot[] {
-  const ico = icosphere(R > 7 ? 3 : R > 2 ? 2 : 1);
+  const near = g.enhanced && at[2] > -13 && R>1.2;
+  const ico = icosphere(near ? (R>3 ? 4 : 3) : R > 7 ? 3 : R > 2 ? 2 : 1);
   const base = g.n, baseIdx = g.idx.length;
   const [cA, cB] = ROCK[style].map(hex);
   const tilt = 0.28 * Math.sin(seed * 2.3);
@@ -92,6 +94,13 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
       // Worn basalt terraces under the jagged ridge, broad enough to catch light.
       y += 0.085 * Math.sin(8 * u[1] + seed) * lump;
       xz *= 0.84 + 0.22 * Math.abs(Math.cos(5 * Math.atan2(u[0], u[2]) + seed));
+    }
+    if (near) {
+      const ridge = Math.abs(fbm3(u[0]*7,u[1]*8+seed,u[2]*7,3)-.5);
+      const ledge = Math.sin(y*R*3+lump*4);
+      const cut = Math.max(Math.abs(u[0]*.81+u[2]*.58),Math.abs(u[2]*.81-u[0]*.58));
+      xz *= Math.min(1,.86/Math.max(.1,cut))*(1.06-.33*ridge+.036*ledge+.24*Math.min(0,y));
+      y += .025*ledge;
     }
     if (shelf) {
       // A shallow crown broad enough for corals, tapering into a broken keel.
@@ -121,6 +130,20 @@ function island(g: Geo, at: V3, R: number, style: RealmLook['islandStyle'], seed
   }
   for (const [a, b, c] of ico.f) g.tri(base + a, base + c, base + b);
   g.smooth(base, baseIdx);
+  if (near) {
+    // Adjacent edges that rise above the tangent plane occlude the sky.
+    const occ = new Float32Array(g.n-base);
+    for(let i=baseIdx;i<g.idx.length;i++) {
+      const a=g.idx[i], b=g.idx[i%3===2?i-2:i+1];
+      let h=0, d=.0001;
+      for(let j=0;j<3;j++) {
+        const edge=g.pos[b*3+j]-g.pos[a*3+j];
+        h+=edge*g.nrm[a*3+j]; d+=edge*edge;
+      }
+      occ[a-base]=Math.max(occ[a-base],h/Math.sqrt(d));
+    }
+    for(let i=base;i<g.n;i++) for(let j=0;j<3;j++) g.col[i*3+j]*=1-.8*occ[i-base];
+  }
   return tops.filter((_, i) => i % 2 === 0);
 }
 
@@ -399,6 +422,71 @@ uniform float uStageSediment; // 0 legacy, 1 stage daylight, 2 low abyssal light
 uniform float uSandBreath;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
 in float vHeat;
+uniform highp sampler2D uRelief;
+
+vec4 surfaceLayer(vec3 p, vec3 w, inout vec3 gradient, float gain) {
+  vec4 t = vec4(0.);
+  vec3 dx=dFdx(p),dy=dFdy(p);
+  if(w.x>0.) {
+    vec4 a=textureGrad(uRelief,p.zy,dx.zy,dy.zy);
+    gradient.yz += gain*w.x*(a.yx-.5);
+    t+=a*w.x;
+  }
+  if(w.y>0.) {
+    vec4 a=textureGrad(uRelief,p.xz,dx.xz,dy.xz);
+    gradient.xz += gain*w.y*(a.xy-.5);
+    t+=a*w.y;
+  }
+  if(w.z>0.) {
+    vec4 a=textureGrad(uRelief,p.xy,dx.xy,dy.xy);
+    gradient.xy += gain*w.z*(a.xy-.5);
+    t+=a*w.z;
+  }
+  return t;
+}
+void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
+  vec3 w = pow(abs(n),vec3(5.));
+  if(uQuality>.5) {
+    if(w.x<=min(w.y,w.z)) w.x=0.;
+    else if(w.y<w.z) w.y=0.;
+    else w.z=0.;
+  }
+  w/=dot(w,vec3(1.));
+  float dist=distance(p,uCam);
+  vec3 g=vec3(0.);
+  if(vMat==1) {
+    vec4 sand=texture(uRelief,p.xz*.14);
+    float phase=dot(p.xz,vec2(6.2,23.))+8.*sand.b+sin(p.x*.9+p.z);
+    float fork=sin(phase)+.58*sin(phase*1.045+3.*sand.a);
+    float amp=(1.-smoothstep(.6,3.,fwidth(phase)))*smoothstep(.2,.58,sand.a);
+    g.z=.16*amp*fork+.06*sin(p.z*2.+sand.b);
+    vec4 grit=texture(uRelief,p.xz*1.4);
+    g.xz+=.35*(grit.xy-.5);
+    alb=vec3(.92,.79,.59)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
+  } else {
+    bool rock=vMat==0;
+    vec3 q=rock?p:p*4.;
+    vec4 a=surfaceLayer(q/11.,w,g,.94);
+    vec4 b=surfaceLayer(q/2.6+.321,w,g,1.24);
+    vec4 c=vec4(.5);
+    if(uQuality<1.5) c=surfaceLayer(q/.6+.713,w,g,.85);
+    if(uQuality<.5 && dist<9.) c+=.5*(surfaceLayer(q/.16+.193,w,g,.48*(1.-smoothstep(5.,9.,dist)))-.5);
+    float cavity=smoothstep(.32,.7,.45*a.b+.35*b.b+.2*c.b);
+    ao*=.29+.71*cavity;
+    if(rock) {
+      float band=p.y*3.4+a.a+2.*a.b;
+      float seam=smoothstep(.012,.14,abs(fract(band)-.5));
+      vec3 limestone=mix(vec3(.11,.087,.066),vec3(.51,.42,.32),a.b);
+      limestone*=.6+.28*seam+.22*hash1(vec3(floor(band)));
+      limestone=mix(limestone,vec3(.64,.17,.096),smoothstep(.54,.83,b.a)*(1.-max(0.,n.y)));
+      limestone=mix(limestone,vec3(.71,.65,.49),smoothstep(.69,.87,a.a));
+      alb=mix(limestone,vec3(.14,.19,.058),smoothstep(.23,.85,n.y)*b.a);
+    }
+    alb*= (.44+.75*cavity)*(.73+.5*c.a);
+  }
+  n=normalize(n-(g-n*dot(n,g)));
+}
+
 out vec4 outColor;
 void main() {
   vec3 n = normalize(vN);
@@ -552,7 +640,13 @@ void main() {
   vec3 col = alb * underwaterLight(vWp, n, ao) + emit;
   if (uEngine > .5) {
     float press = exp(-.22*dot(vWp-uContact.xyz,vWp-uContact.xyz))*uContact.w;
-    col = alb*underwaterLight(vWp,n,ao) + (vec3(.65,.34,.14)+uAccent)*press;
+    if(vMat==0) ao*=clamp(.53+vCol.r,.45,1.);
+    relief(vWp,n,alb,ao);
+    if(uDebug==3.) {outColor=vec4(.5+.5*n,1.);return;}
+    if(uDebug==4.) {outColor=vec4(vec3(ao),1.);return;}
+    float gloss=pow(max(0.,dot(n,normalize(v+uSunDir))),mix(48.,15.,smoothstep(8.,42.,length(vWp-uCam))));
+    float shine=.075*gloss*max(dot(n,uSunDir),0.)*visibility(vWp,n);
+    col = alb*underwaterLight(vWp,n,ao) + shine + (vec3(.65,.34,.14)+uAccent)*press;
     outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),1.);
     return;
   }
@@ -835,6 +929,7 @@ function strip(gl: GL, segs: number, across = 1): Mesh {
 }
 
 export class Scenery {
+  enhanced = false;
   private stage: Stage | null = null;
   private source?: { look: RealmLook; bandY: number; seed: number; detail: number };
   private builtStage?: { id: string; bandY: number };
@@ -936,6 +1031,7 @@ export class Scenery {
   private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
     this.free();
     const r = new Rand(seed), g = new Geo();
+    g.enhanced = this.enhanced;
     const acc = hex(look.accent);
     this.abyss = look.realm === 'abyss';
     this.stageSediment = layout ? this.abyss ? 2 : 1 : 0;
