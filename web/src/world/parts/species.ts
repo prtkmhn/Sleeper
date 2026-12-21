@@ -1,4 +1,4 @@
-// The animals of Lull's sea, each described as a body shape, fins, a way of swimming and a skin pattern.
+﻿// The animals of Lull's sea, each described as a body shape, fins, a way of swimming and a skin pattern.
 // Every body is lofted from these numbers in creatures.ts; nothing is loaded from a model file.
 // Body coordinates: x runs from head (+L/2) to tail (-L/2), y is up, z is the animal's right side.
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
@@ -528,4 +528,27 @@ SCHOOLS.shrimp = {
     {kind:'fluke',at:.94,shape:mirror([[0,0],[.075,.07],[.13,.09],[.16,.076],[.19,.036],[.2,0]])}],
 };
 
+const drifting = (id:string, pattern:number, top:string, accent:string): Species => ({
+  ...SPECIES.mola, id, pattern, top, accent, belly:'#ffcedd', fins:[], length:1, swim:'drift', freq:.42, speed:.32,
+});
+SPECIES.jelly = drifting('jelly',70,'#955eed','#ff98cf');
+SPECIES.siphonophore = drifting('siphonophore',71,'#29227c','#76bdff');
+SPECIES.anemone = drifting('anemone',72,'#902457','#ffae85');
+SPECIES.fireflySquid = {
+  ...drifting('fireflySquid',73,'#472575','#23cdff'),
+  body:[[0,.008,.01,0],[.07,.076,.074,0],[.28,.1,.093,0],[.49,.08,.08,0],[.52,.052,.05,0],[.59,.08,.074,0],[.66,.046,.048,0],[1,.002,.001,.01]],
+  fins:[{kind:'pectoral',at:.02,shape:[[0,0],[.09,.13],[.18,.14],[.32,0]],droop:0,sweep:.1}],
+};
+SPECIES.seal.top='#536170';
+SPECIES.seal.belly='#c6d3d2';
+SPECIES.seaLion={...SPECIES.seal,id:'seaLion',pattern:74,top:'#483428',belly:'#c59766',
+  fins:[{kind:'flipper',at:.28,sweep:.62,droop:.61,shape:[[0,0],[.064,.24],[.11,.345],[.16,.32],[.127,0]]},SPECIES.seal.fins[1]]};
+SPECIES.seaOtter={...SPECIES.seal,id:'seaOtter',pattern:75,top:'#a7754c',belly:'#37201b',
+  body:[[0,.04,.044,.14],[.1,.118,.123,.135],[.21,.083,.086,.066],[.39,.114,.122,0],[.61,.14,.128,-.008],[.78,.115,.095,-.016],[1,.01,.016,-.07]],
+  fins:[SPECIES.seal.fins[1]]};
+SPECIES.batRay={...SPECIES.eagleRay,id:'batRay',pattern:76,top:'#372f48',
+  body:[[0,.055,.032,.02],[.08,.17,.06,.014],[.21,.66,.05,0],[.31,.82,.026,.04],[.37,.56,.033,0],[.51,.13,.041,0],[.58,.012,.013,0],[1,.003,.003,-.03]]};
+SPECIES.garibaldi={...SCHOOLS.garibaldi,top:'#ff6708',belly:'#ffb327'};
+SPECIES.rockfish={...SCHOOLS.rockfish,top:'#983a20'};
 export const SPECIES_IDS = Object.keys(SPECIES);
+
