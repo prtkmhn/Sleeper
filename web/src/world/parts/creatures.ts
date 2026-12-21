@@ -1137,12 +1137,11 @@ void main() {
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.09 + 0.24 * dark);
   // At phone scale the rim may be subpixel. Carry part of each note into
   // the body, with a pearl highlight so warm fish separate from vent water.
-  vec3 pearl = mix(uAccent, vec3(0.82, 0.94, 1.0), 0.34);
+  vec3 pearl = mix(albedo,uAccentC,.26);
   col += albedo * vec3(0.29, 0.18, 0.12) * (0.35 + dark);
   // Keep a dark dorsal silhouette against the bright surface, even during
   // a note. A narrow band picks up the sky along the leading edge of a ray.
   float back = smoothstep(-0.38, 0.16, vLn.y + vLp.y * 3.0);
-  float shade = ray ? 0.6 + 0.4 * back : back;
   if (ray) {
     float edge = smoothstep(0.68, 1.0, abs(vLn.x));
     float spots = smoothstep(0.1, 0.32, albedo.r) * back;
@@ -1187,9 +1186,21 @@ void main() {
   // Alternate the players. The light travels down the flanks as it decays.
   float played = uAction.z<.5?1.:1.-step(.5,abs(floor(vMember.y/uAction.z)-uMusic.z));
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
-  if (uEngine>.5) col = albedo * underwaterLight(vWp,n,.93);
+  if (uEngine>.5) {
+    vec3 key=underwaterLight(vWp,n,.93);
+    float direct=visibility(vWp,n);
+    float through=finPart ? max(0.,-dot(n,uSunDir))*.47 : 0.;
+    col=albedo*(key+through*direct)+spec*.34*direct*mix(albedo,uTopC,.4);
+  }
   vec3 lit = fogged(col, uCam + (vWp - uCam) * (uEngine>.5 ? .70 : .51));
-  lit += pearl * uMusic.y * finGlow * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
+  float strike=clamp(played*uMusic.y,0.,1.);
+  float emphasis=clamp(uGlow-.52,0.,1.);
+  vec3 signal=mix(albedo,uAccentC,.06);
+  float pulse=strike*(.13+.37*trail)+.19*emphasis;
+  // Leave headroom for the tone curve, which compresses saturated highlights.
+  float baseLuma=dot(lit,vec3(.2126,.7152,.0722));
+  lit=max(vec3(0.),mix(vec3(baseLuma),lit,1.+.24*strike));
+  lit=lit*(1.+pulse)+signal*finGlow*(.018+.27*rim+.11*trail)*(strike+emphasis);
   // Finish the pupil and catchlight after the fog and note highlights.
   float glint = 1.0 - smoothstep(0.08, 0.24, length(eyeP - vec2(-0.27, 0.29)));
   lit = mix(lit, albedo * 0.79 + vec3(.42,.48,.48) * glint, eyeMask);
@@ -1209,6 +1220,7 @@ void main() {
   float ndl=dot(n,uSunDir);
   float transmitted=finPart?(.22+.78*vFinEdge)*max(-ndl,0.):0.;
   float softKey=clamp((ndl+.46)/1.46,0.,1.);
+  if(uEngine<.5) {
   lit+=albedo*(.22*softKey+.48*transmitted)*uLight;
   if(uPattern==3 || uPattern==53 || uPattern==11){
     float mantle=smoothstep(-.03,.07,vLp.y);
@@ -1222,8 +1234,7 @@ void main() {
   }
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
-  float strike=played*uMusic.y;
-  lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
+  }
   if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
   if(uPattern==77){
     float phase=5.*vLp.y-uTime*2.7+atan(vLp.z,vLp.x);
@@ -1274,7 +1285,19 @@ void main() {
   if(material==28.) lit=vec3(.39,.24,.12)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
-  outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : lit*uBrightness, vMember.x * edgeAlpha);
+  vec3 radiance = max(vec3(0.),lit*uBrightness);
+  float luminance=dot(radiance,vec3(.2126,.7152,.0722));
+  float knee=mix(.72,1.4,1.-uLight);
+  float hot=max(0.,luminance-knee);
+  if(hot>0.) radiance*=(knee+hot/(1.+hot*2.6))/luminance;
+${import.meta.env.DEV ? `
+  if(uDebug==8.) {
+    if(uBrightness<0.) discard;
+    vec3 label=uPattern==7 ? vec3(1.,0.,0.) : uPattern==43 ? vec3(0.,1.,0.) : uPattern==49 ? vec3(0.,0.,1.) : vec3(1.,1.,0.);
+    outColor=vec4(label,1.);
+    return;
+  }` : ''}
+  outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : radiance, vMember.x * edgeAlpha);
 }`;
 
 // ---------------------------------------------------------------- swimmers
@@ -1652,7 +1675,7 @@ export class Creatures {
     if(g.role==='section'&&!resting) base[1]+=.56*hit;
     if(id==='parrotfish') base[1]-=hit*1.3;
     const muted=this.muted.has(i)||this.levelOf(i)===0;
-    const entering=this.waiting.includes(g.voice)||(!!this.floor && t<.45*i);
+    const entering=(!f.proof && this.waiting.includes(g.voice))||(!!this.floor && t<.45*i);
     const wanted=entering?add(C,[(i%2?1:-1)*42,0,0]):muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*65/f.proj[0]))):L.target;
     if(entering) form.shift=sub(wanted!,base);
     else if(wanted&&(muted||g.role!=='garden')){
@@ -2444,7 +2467,7 @@ export class Creatures {
     const music = (i: number) => {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
-      gl.uniform1f(p.u.uBrightness,i>=this.controlCount?.76:this.brightness(i));
+      gl.uniform1f(p.u.uBrightness,i>=this.controlCount ? (import.meta.env.DEV && f.debug===8 ? -1 : .76) : this.brightness(i));
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       const id=this.cast[i].id;
@@ -2453,15 +2476,17 @@ export class Creatures {
       const progress=clamp(form.age/(['spermWhale','manta','batRay','whaleShark','humpback'].includes(id)?1.8:.54));
       const stroke=id==='anemone' ? Math.max(Math.sin(Math.PI*progress),clamp(f.breath)) : Math.sin(Math.PI*progress);
       gl.uniform3f(p.u.uAction,stroke,form.age*.65,batch);
-      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? .48 : 0,this.flashOf(i)),slot);
+      const pulse = import.meta.env.DEV && f.proof ? Number(f.debug===9) : Math.max(joining ? .48 : 0,this.flashOf(i));
+      gl.uniform3f(p.u.uMusic, form.pitch,pulse,slot);
       return form;
     };
     p.use(); applyCommon(gl, p, f);
     const glowOf = (i: number) => {
+      if (import.meta.env.DEV && f.proof) return glow + (f.debug===9 ? .28 : 0);
       const lv = this.levelOf(i);
       // a hushed part goes dark; a note lights its group; the one under the mouse or the finger shines
       if (lv < 0.05) return glow * 0.04 + (this.selected === i ? 0.5 : this.hover === i ? 0.3 : 0);
-      return glow * (0.6 + 0.4 * Math.min(2, lv)) + 1.4 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hover === i ? 0.6 : 0);
+      return glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hover === i ? 0.6 : 0);
     };
     for (const [pi, pod] of this.pods.entries()) {
       this.setSpecies(p, pod.sp, glowOf(pi));
@@ -2488,7 +2513,7 @@ export class Creatures {
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
       if(s.hidden)continue;
-      this.setSpecies(p, s.sp, glowOf(this.pods.length + si) + f.beat * this.levelOf(this.pods.length + si) * 1.8);
+      this.setSpecies(p, s.sp, glowOf(this.pods.length + si) + f.beat * this.levelOf(this.pods.length + si) * .27);
       const form = music(this.pods.length + si);
       if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);
     }

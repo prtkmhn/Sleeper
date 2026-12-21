@@ -472,11 +472,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
     const f: Frame = {
       engine, level, debug,
+      ...(import.meta.env.DEV && frozen!==null ? { proof:true } : {}),
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       sunDir: engine ? norm([.38, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
       width: cw, height: ch, pixelRatio: dpr * sc,
     };
+    if (import.meta.env.DEV && f.proof) {
+      const view=canvas.dataset.proof;
+      if(view==='mask') f.debug=8;
+      if(view==='peak') f.debug=9;
+    }
     current = [Math.sin(time * 0.05) * 0.6, 0, Math.cos(time * 0.04) * 0.5];
     // update
     while (disturb.length && time - disturb[0].t > 3) disturb.shift();
@@ -563,7 +569,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
-    if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
+    if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8;
     post.msaa?.resolve();
     const integrate = engine && level < 3;
     if (integrate) {

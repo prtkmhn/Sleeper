@@ -38,7 +38,7 @@ void main() {
     tint=flank*(1.+flash*.8);
     return;
   }
-  tint = fogged((flank*(.62+.2*uBeat)+flash*.65)*(.09+.88*uLight)
+  tint = fogged((flank*(.62+.13*uBeat+.38*flash))*(.09+.88*uLight)
       + uNight*vec3(.09,.41,.65)*(.45+flash),p);
 }`;
 const fragment = `#version 300 es

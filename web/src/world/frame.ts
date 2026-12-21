@@ -8,6 +8,7 @@ export interface Frame {
   engine: number;
   level: number;
   debug: number;
+  proof?: boolean;
   time: number;
   dt: number;
   cam: V3;
