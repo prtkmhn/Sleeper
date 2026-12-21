@@ -1188,7 +1188,7 @@ void main() {
   float played = uAction.z<.5?1.:1.-step(.5,abs(floor(vMember.y/uAction.z)-uMusic.z));
   float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
   if (uEngine>.5) col = albedo * underwaterLight(vWp,n,.93);
-  vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
+  vec3 lit = fogged(col, uCam + (vWp - uCam) * (uEngine>.5 ? .70 : .51));
   lit += pearl * uMusic.y * finGlow * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
   // Finish the pupil and catchlight after the fog and note highlights.
   float glint = 1.0 - smoothstep(0.08, 0.24, length(eyeP - vec2(-0.27, 0.29)));

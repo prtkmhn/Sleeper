@@ -11,6 +11,7 @@ uniform mat4 uViewProj;
 uniform float uBand;
 uniform float uNight;
 out vec3 tint;
+out vec3 wp, normal;
 void main() {
   float id = float(gl_InstanceID), school = mod(id,4.);
   vec3 seed = fract(sin((id+2.)*vec3(31.17,64.21,57.37))*3451.53);
@@ -31,13 +32,22 @@ void main() {
   float flash = pow(max(0.,cos(phase+seed.z*6.+t)),14.);
   vec3 back = mix(vec3(.018,.14,.24),vec3(.95,.49,.085),step(1.5,school));
   vec3 flank = mix(back,vec3(.82,.97,1.),1.-smoothstep(-.09,.05,body.y));
+  wp=p;
+  normal=vec3(.03,body.y*5.,body.z*12.+.01);
+  if (uEngine>.5) {
+    tint=flank*(1.+flash*.8);
+    return;
+  }
   tint = fogged((flank*(.62+.2*uBeat)+flash*.65)*(.09+.88*uLight)
       + uNight*vec3(.09,.41,.65)*(.45+flash),p);
 }`;
 const fragment = `#version 300 es
-precision highp float;
+${COMMON}
+in vec3 wp, normal;
 in vec3 tint; out vec4 color;
-void main(){ color=vec4(tint,1.); }`;
+void main(){
+  color=vec4(uEngine>.5 ? fogged(tint*underwaterLight(wp,normalize(normal),1.),wp) : tint,1.);
+}`;
 
 export function shoal(gl: GL) {
   const programFish = program(gl,vertex,fragment,'distant shoals');

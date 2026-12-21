@@ -225,6 +225,21 @@ void main() {
   // Subtract the camera in homogeneous coordinates. Normalization cancels
   // the perspective divide and the distance to the near plane.
   vec3 d = normalize(nearPoint.xyz - uCam * nearPoint.w);
+  if(uEngine>.5) {
+    vec3 sea = water(d);
+    if (d.y>.08) {
+      vec2 hit = uCam.xz + d.xz*max(3.,-uCam.y)/d.y;
+      vec2 slope = .13*sin(hit.yx*1.5+uTime*.4);
+      vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
+      float cosI = dot(n,d);
+      float window = smoothstep(.647,.679,cosI);
+      vec3 sky = vec3(.41,.82,.93)+vec3(2.,1.8,1.4)*pow(max(dot(d,uSunDir),0.),18.);
+      vec3 mirror = water(reflect(d,n))*.78+sea*.33;
+      sea = mix(sea,mix(mirror,sky,window),smoothstep(.19,.53,d.y));
+    }
+    o = vec4(uDebug==1. ? vec3(1.) : sea,1.);
+    return;
+  }
   if (uSplit > 0.) { o = shoreline(vUv,d); return; }
   float stageWeight = uStageLight.w;
   vec3 c = vec3(0.0);

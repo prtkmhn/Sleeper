@@ -80,7 +80,17 @@ float stageCaustics(vec3 wp, float t, float footprint) {
 
 // This low frequency part is shared with fog. Keep the detailed surface,
 // shafts and suspended light in the backdrop, out of every material pass.
+const vec3 extinction = vec3(.052,.024,.017);
+vec3 downLight(vec3 p) {
+  return exp(-extinction*max(0.,-p.y)*.39/uSunDir.y);
+}
 vec3 water(vec3 d) {
+  if (uEngine>.5) {
+    float facing = max(dot(d,uSunDir),0.);
+    vec3 sea = mix(vec3(.002,.039,.071),vec3(.003,.26,.37),smoothstep(-.68,.29,d.y));
+    sea += vec3(.008,.21,.17)*smoothstep(.04,.64,d.y);
+    return sea + vec3(.43,.78,.73)*pow(facing,7.);
+  }
   float up = d.y;
   vec3 c = mix(uDeep, uMid, smoothstep(-0.64, 0.23, up));
   float source = max(dot(d, uSunDir), 0.0);
@@ -112,6 +122,15 @@ vec3 water(vec3 d) {
 vec3 fogged(vec3 col, vec3 wp) {
   vec3 v = wp - uCam;
   float dist = length(v);
+  if(uEngine>.5) {
+    vec3 sea = water(v/max(dist,.001));
+    vec3 T = exp(-extinction*dist);
+    vec3 S = exp(-vec3(.032,.020,.014)*dist);
+    if(uDebug==7.) return T;
+    float occlusion = .76+.24*smoothstep(.005,.17,col.g);
+    vec3 filtered = col*T + sea*(1.-S)*mix(occlusion,1.,smoothstep(35.,82.,dist));
+    return mix(filtered,sea,smoothstep(54.,106.,dist));
+  }
   // Hide the far edge of the terrain and soften the ridges behind the pods.
   float k = exp(-max(0.0, dist - 22.0) * uFog) * (1.0 - smoothstep(93.0, 183.0, dist));
   col *= mix(vec3(0.56, 0.86, 1.0), vec3(1.0), k * 0.6 + 0.4 * uLight);
@@ -153,8 +172,8 @@ vec3 underwaterLight(vec3 wp, vec3 n, float ao) {
     vec3 sky = vec3(.28,.46,.53)*(.52+.48*n.y);
     vec3 side = vec3(.045,.14,.16)*(1.-abs(n.y));
     vec3 bounce = vec3(.27,.23,.17)*max(0.,-n.y);
-    return vec3(.018)+(sky+side+bounce)*ao
-      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*(.83+.65*caustics(wp,uTime));
+    return vec3(.012)+downLight(wp)*((sky+side+bounce)*ao
+      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*(.83+ .65*caustics(wp,uTime)));
   }
   float c = caustics(wp, uTime) * smoothstep(-0.2, 0.7, n.y);
   vec3 hemi = mix(uDeep * 1.6, uTop * 0.9, n.y * 0.5 + 0.5);
