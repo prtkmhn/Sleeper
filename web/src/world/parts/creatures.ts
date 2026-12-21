@@ -183,6 +183,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
     }
     case 'tentacles': {
       // arms trailing forward from the head, spread in a loose cone
+      const arms = sp.id === 'octopus';
       const n = f.count ?? 8, length = f.shape[1][0] * L, r0 = f.shape[1][1] * L;
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2;
@@ -191,7 +192,12 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         const d: V3 = norm([1, Math.sin(a) * spread - 0.12, Math.cos(a) * spread]);
         const len2 = length * (0.75 + 0.25 * Math.abs(Math.sin(k * 1.7)));
         const pts: V3[] = [];
-        for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(add(o, add(scale(d, t * len2), [0, -t * t * 0.05 * L, 0]))); }
+        const steps = arms ? 20 : 6;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const curl = arms ? .13 * L * t * Math.sin(6 * t + a) : 0;
+          pts.push(add(o, add(scale(d, t * len2), [curl, -t*t*.05*L + curl, curl * Math.cos(a)])));
+        }
         addTube(g, pts, (t) => r0 * (1 - 0.85 * t), 0, PART.tusk, 4);
       }
       break;
@@ -330,8 +336,8 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     if (part > 2.5 && part < 3.5) p.z += sin(ph) * abs(p.y) * 0.45;
     if (part > 3.5 && part < 4.5) {
       float reach = max(0.0, p.x / uLen - 0.45);
-      p.y += sin(ph * 1.7 - p.x / uLen * 14.0) * uLen * 0.5 * reach * reach;
-      p.z += cos(ph * 1.3 - p.x / uLen * 11.0 + p.z * 9.0) * uLen * 0.35 * reach * reach;
+      p.y += sin(ph * 1.7 - p.x / uLen * 14.0) * uLen * 0.22 * reach * reach;
+      p.z += cos(ph * 1.3 - p.x / uLen * 11.0 + p.z * 9.0) * uLen * 0.14 * reach * reach;
     }
     // drifters pulse: a slow swell, like a cell breathing or a shell jetting
     float pulse = 1.0 + sin(ph * 0.5) * 0.03 * step(part, 0.5);
@@ -1002,8 +1008,8 @@ export class Creatures {
         const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
         const off: V3 = sp.id === 'cell'
           ? [Math.cos(i * 2.4) * Math.sqrt(i) * 2.2, Math.sin(i * 2.4) * Math.sqrt(i) * 1.35, r.range(-2, 2)]
-          : [-Math.sqrt(row) * spacing * 0.51, side * spacing * (0.12 + Math.sqrt(row) * 0.51), -side * spacing * r.range(0.4, 0.85)];
-        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.63, 0.84) * Math.min(1, 9 / (size * sp.length)));
+          : [-Math.sqrt(row) * spacing * r.range(.58, 1.15), side * spacing * (0.12 + Math.sqrt(row) * 0.51), -side * spacing * r.range(0.4, 0.85)];
+        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.47, 0.76) * Math.min(1, 9 / (size * sp.length)));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
       this.cast.push({ id, voice: voices[si], school: false, visible: 0 });
@@ -1031,7 +1037,7 @@ export class Creatures {
         const radius = Math.sqrt(r.next() * (1 - x * x));
         const offset: V3 = ssp.pattern === 31
           ? [radius * Math.cos(a) * 2.1, x * 4.1, radius * Math.sin(a) * 2.1]
-          : [x * 7.1, radius * Math.sin(a) * 4.9 + 0.9 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
+          : [x * 8.2, radius * Math.sin(a) * 4.2 + 2.1 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
         // Keep the first, pickable fish near the centre even when muted.
         if (!i) offset.fill(0);
         off.set(offset, i * 3);
@@ -1266,7 +1272,7 @@ export class Creatures {
         goal = this.sincePass < 4.8 ? this.centre : add(pass.leader.pos, scale(this.axis, -7));
       } else if (school === 1) {
         const tide = (f.time - this.born) % 17;
-        if (tide < 6) goal = add(this.schools[0].leader.pos, [-4, -2, 1]);
+        if (tide > 2.5 && tide < 7.5) goal = add(this.schools[0].leader.pos, [-6, -5, -1]);
       } else if (i === 1 && pass && this.sincePass > 3) {
         goal = add(pass.leader.pos, add(scale(this.axis, -9), [0, -5, -4]));
       }
@@ -1280,11 +1286,11 @@ export class Creatures {
       form.place(0, L.pos, 0, f, L.dir);
       let j = 0;
       for (const m of pod.members) {
-        const want = formation(L, scale(m.offset, form.spread), Math.sin(form.time * 0.3 + m.phase) * 0.3);
+        const want = formation(L, scale(m.offset, form.spread), Math.sin(form.time * 0.62 + m.phase) * 0.78);
         const to = sub(want, m.sw.pos);
         const k = 1 - Math.exp(-dt * 1.2);
         m.sw.pos = add(m.sw.pos, scale(to, k));
-        const dir = norm(add(L.dir, scale(to, 0.45)));
+        const dir = norm(add(add(L.dir, [0, 0, .31 * Math.sin(form.time * .7 + m.phase)]), scale(to, 0.45)));
         m.sw.dir = norm(add(m.sw.dir, scale(sub(dir, m.sw.dir), k)));
         form.place(++j, m.sw.pos, 0, f, m.sw.dir);
         m.sw.bend = L.bend; m.sw.roll = L.roll;
@@ -1311,7 +1317,7 @@ export class Creatures {
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-      const tight = (1 - 0.26 * beat + burst * .85) * spread * width;
+      const tight = (1 - 0.26 * beat + burst * .47) * spread * width;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
@@ -1321,6 +1327,8 @@ export class Creatures {
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
       let vy = s.vel[i3 + 1] * damp + (wy - s.pos[i3 + 1]) * k * 3;
       let vz = s.vel[i3 + 2] * damp + (wz - s.pos[i3 + 2]) * k * 3;
+      // Fan out around the passing body, opening a channel through the middle.
+      vy += (i % 2 ? 1 : -1) * burst * dt * 34;
       for (const b of big) {
         const dx = s.pos[i3] - b.p[0], dy = s.pos[i3 + 1] - b.p[1], dz = s.pos[i3 + 2] - b.p[2];
         const dd = Math.hypot(dx, dy, dz);
@@ -1332,11 +1340,13 @@ export class Creatures {
       for (const d of disturb) {
         const age = t - d.t;
         if (age > 3) continue;
-        const dx = s.pos[i3] - d.p[0], dy = s.pos[i3 + 1] - d.p[1], dz = s.pos[i3 + 2] - d.p[2];
+        // Measure in the touch plane so depth does not shield fish beneath the fingertip.
+        const delta = sub([s.pos[i3], s.pos[i3 + 1], s.pos[i3 + 2]], d.p);
+        const [dx, dy, dz] = sub(delta, scale(f.fwd, dot(delta, f.fwd)));
         const dd = Math.hypot(dx, dy, dz);
         const R = 12 * d.s;
         if (dd < R && dd > 1e-3) {
-          const push = (1 - dd / R) * 110 * d.s * Math.exp(-age * 1.5) * dt;
+          const push = (1 - dd / R) * 135 * d.s * Math.exp(-age * 1.5) * dt;
           vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
         }
       }
