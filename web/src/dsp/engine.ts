@@ -410,6 +410,8 @@ export class LullEngine {
 
   /** An animal calls out now (a double tap on the water). */
   callAnimal(): void { this.ocean.callSoon(); }
+  /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). Stub: the sound lane implements it. */
+  conduct(_cmd: import('../core/stage').ConductCmd): void { /* round 5 sound lane */ }
 
   private accent: LayerTrims = {};
   private solo: Part | null = null;

@@ -23,7 +23,8 @@ export type ToEngine =
   | { type: 'world'; world: WorldMusic | null }
   | { type: 'texture'; t: number }
   | { type: 'ambience'; a: number }
-  | { type: 'call' };
+  | { type: 'call' }
+  | { type: 'conduct'; cmd: import('../core/stage').ConductCmd };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
 
@@ -48,5 +49,6 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'texture': e.setTexture(m.t); break;
     case 'ambience': e.setAmbience(m.a); break;
     case 'call': e.callAnimal(); break;
+    case 'conduct': e.conduct(m.cmd); break;
   }
 }

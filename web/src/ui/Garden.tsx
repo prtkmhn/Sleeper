@@ -243,9 +243,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
   useEffect(() => {
-    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices });
+    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: base.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [band, speciesKey, st.ocean]);
+  }, [band, speciesKey, st.ocean, base.id]);
 
   useEffect(() => {
     if (!st.tilt || !tiltSupported() || !api) return;

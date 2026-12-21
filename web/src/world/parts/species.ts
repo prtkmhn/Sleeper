@@ -3,6 +3,8 @@
 // Body coordinates: x runs from head (+L/2) to tail (-L/2), y is up, z is the animal's right side.
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
 
+import { REEF_SURFACE_SPECIES } from './species-reef-surface';
+
 export type SwimStyle = 'vertical' | 'lateral' | 'wing' | 'paddle' | 'drift';
 export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure' | 'cephalic' | 'swimmerets' | 'fangs';
 
@@ -325,6 +327,8 @@ export const SPECIES: Record<string, Species> = {
     top: '#3c4a44', belly: '#d2ccb6', accent: '#7c916b', group: [1, 2],
   },
 };
+// Round 5: the Reef and Surface species live in their own file (the reef-surface species lane).
+Object.assign(SPECIES, REEF_SURFACE_SPECIES);
 
 /** Little fish that fill the water in schools. */
 export const SCHOOLS: Record<string, Species> = {

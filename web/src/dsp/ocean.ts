@@ -13,6 +13,8 @@ export interface OceanParams {
   depth: number;
   /** Today's animals (garden.json ids); they decide which calls you hear. */
   animals: string[];
+  /** Round 5: the stage (mode id), which picks the ambience bed (core/stage.ts Stage.ambience). */
+  stage?: string;
 }
 
 /** Which call each animal makes. */

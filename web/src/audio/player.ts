@@ -206,6 +206,8 @@ export class LullPlayer {
   setAmbience(a: number): void { this.lastAmbience = a * 2; this.send({ type: 'ambience', a: a * 2 }); }
   private lastAmbience = 1;
   callAnimal(): void { this.send({ type: 'call' }); }
+  /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */
+  conduct(cmd: import('../core/stage').ConductCmd): void { this.send({ type: 'conduct', cmd }); }
   private lastWorld: WorldMusic | null = null;
 
   get ready(): boolean { return !!this.node; }

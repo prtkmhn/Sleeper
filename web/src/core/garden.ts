@@ -168,6 +168,8 @@ export function hexToRgb(h: string): [number, number, number] {
 export interface GardenScene {
   place: number; depth: number; night: number; glow: number; tint: [number, number, number]; tintAmt: number;
   rain: number; tempo: number; species: Animal[]; seed: number; realm: Realm;
+  /** Round 5: the stage id (the mode id). */
+  mode: string;
 }
 
 export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCondition | null; tempoBpm?: number; playing?: boolean }
@@ -185,7 +187,7 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
     tint: waterTint(hexToRgb(m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
-    realm: g.realm,
+    realm: g.realm, mode: id,
   };
 }
 
