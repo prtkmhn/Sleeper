@@ -79,6 +79,20 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
   }
 }
 
+/** Skins that draw their own eyes. Rays get none: on a flat wing it would sit at the tip. */
+const OWN_EYES = new Set([1, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
+/** Bony fish: scales, rayed fins, a rainbow sheen. */
+const SCALED = new Set([10, 11, 20, 21, 22, 23]);
+/** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
+function eyeOf(sp: Species): [number, number, number, number] {
+  if (OWN_EYES.has(sp.pattern) || sp.swim === 'wing') return [0, 0, 0, 0];
+  const maxH = Math.max(...sp.body.map((b) => b[2]));
+  const reach = sp.body.find((b) => b[2] >= 0.6 * maxH)?.[0] ?? 0.1;
+  const u = clamp(reach * 0.7, 0.035, 0.14);
+  const [hw, hh, yo] = station(sp, u);
+  return [u, yo + hh * 0.22, Math.max(0.006, hh * 0.3), hw * 0.45];
+}
+
 /** Adds a flat fin as a fan of triangles from its first outline point. */
 function addFlat(g: Geo, pts: V3[], n: V3, u: number, part: number): void {
   const base = g.pos.length / 3;
@@ -340,6 +354,8 @@ uniform vec3 uAccentC;
 uniform int uPattern;
 uniform float uGlow;
 uniform float uShine;
+uniform vec4 uEye;   // u, height, radius, how far round the side (body lengths); radius 0 = draws its own or none
+uniform float uFish; // 1 for scaled bony fish: scales, rayed see-through fins, a rainbow sheen
 in vec3 vLp;
 in vec3 vLn;
 in vec3 vWp;
@@ -548,6 +564,37 @@ void main() {
   n = normalize(n + bump * 0.22);
   albedo *= 0.9 + 0.2 * vnoise(vLp * 23.0 + 4.0);
   vec3 v = normalize(uCam - vWp);
+  bool finPart = vUv.y > 0.5 && vUv.y < 3.5;
+  float finFar = 0.0;
+  if (uFish > 0.5) {
+    if (!finPart) {
+      // overlapping scales in staggered rows, each catching the light a little differently
+      vec2 q = vec2(vUv.x * 46.0, vLp.y * 46.0 + sign(vLp.z) * 0.25);
+      float row = floor(q.y);
+      q.x += 0.5 * mod(row, 2.0);
+      vec2 cell = fract(q);
+      float rim = smoothstep(0.38, 0.5, length((cell - vec2(0.0, 0.5)) * vec2(1.0, 0.85)));
+      albedo *= (1.0 - 0.16 * rim) * (0.92 + 0.16 * hash2(floor(q) + row).x);
+    } else {
+      // fins: fine rays fanning from the root, thinning to a pale, see-through edge
+      vec2 rp = vec2(vLp.x - (0.5 - min(vUv.x, 0.9)), vLp.y);
+      finFar = smoothstep(0.03, 0.2, length(rp));
+      float ray = smoothstep(0.55, 1.0, sin(atan(rp.y, rp.x) * 70.0));
+      albedo = mix(albedo, albedo * 0.7, ray * 0.6) * (1.0 + 0.35 * finFar);
+    }
+  }
+  float eyeMask = 0.0; vec2 eyeP = vec2(9.0);
+  if (uEye.z > 0.0 && !finPart) {
+    // an eye: a dark pupil in a gold or silver iris with a dark rim, set into the side of the head
+    eyeP = vec2(vUv.x - uEye.x, vLp.y - uEye.y) / uEye.z;
+    float r = length(eyeP);
+    eyeMask = (1.0 - smoothstep(0.85, 1.0, r)) * smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z));
+    vec3 iris = mix(vec3(0.78, 0.6, 0.22), vec3(0.82, 0.86, 0.9), step(0.5, uFish)) * (0.75 + 0.25 * sin(atan(eyeP.y, eyeP.x) * 14.0));
+    vec3 ec = mix(vec3(0.015, 0.02, 0.03), iris, smoothstep(0.42, 0.52, r));
+    ec = mix(ec, vec3(0.03), smoothstep(0.8, 0.92, r));
+    albedo = mix(albedo, ec, eyeMask);
+    n = normalize(mix(n, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eyeMask));
+  }
   float ao = 0.55 + 0.45 * smoothstep(-1.0, 0.6, n.y);
   vec3 col = albedo * underwaterLight(vWp, n, ao);
   // in the dark deep the glow you hold lights the animals from your side, so they keep their shape
@@ -558,6 +605,18 @@ void main() {
   float spec = pow(max(dot(n, h), 0.0), 40.0) * shine * uLight;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uTop * spec * 1.2 + water(-v) * fres * 0.12;
+  if (uFish > 0.5) {
+    // a thin-film sheen: blue, green and violet slide over the flank as the fish turns
+    vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + fres * 1.6 + dot(n, v) * 0.7 + vUv.x * 0.8));
+    col += film * (fres * 0.18 + spec * 0.5) * (finPart ? 0.3 : 1.0) * (0.4 + 0.6 * uLight);
+    if (finPart) {
+      // light through the fin
+      float back = pow(max(dot(-v, uSunDir), 0.0), 2.0);
+      col = mix(col, water(-v) * 0.9 + albedo * 0.25, finFar * 0.35) + albedo * back * 0.5 * uLight;
+    }
+  }
+  // the catchlight that makes an eye look alive
+  col += vec3(0.9, 0.95, 1.0) * eyeMask * (1.0 - smoothstep(0.08, 0.2, length(eyeP - vec2(-0.28, 0.3)))) * (0.6 + 0.6 * uLight);
   // the water's light wraps round the silhouette
   col += mix(uTop, uAccent, 0.5 * dark) * fres * (0.22 + 0.4 * dark);
   // At phone scale the rim may be subpixel. Carry part of each note into
@@ -999,6 +1058,9 @@ export class Creatures {
     gl.uniform1i(p.u.uPattern, sp.pattern);
     gl.uniform1f(p.u.uGlow, glow);
     gl.uniform1f(p.u.uShine, sp.pattern >= 20 ? 1.0 : 0.6);
+    const e = eyeOf(sp);
+    gl.uniform4f(p.u.uEye, e[0], e[1], e[2], e[3]);
+    gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
 
   render(f: Frame, glow: number): void {
