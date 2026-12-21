@@ -23,6 +23,7 @@ const looks = new Map(Object.values(STAGES).map(({ id, world, look, ambience, su
 interface Transition {
   id: string;
   start: number;
+  sunriseStart: number | null;
   previous: Float32Array;
   target: Float32Array;
   shown: Float32Array;
@@ -36,7 +37,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
   const target = (stage && looks.get(stage.id)) || neutral;
   let state = transitions.get(p);
   if (!state) {
-    state = { id, start: now, previous: target.slice(), target, shown: target.slice() };
+    state = { id, start: now, sunriseStart: stage?.sunrise ? now : null, previous: target.slice(), target, shown: target.slice() };
     transitions.set(p, state);
   }
   if (state.id !== id) {
@@ -49,6 +50,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
     }
     state.target = target === neutral ? state.previous.slice() : target;
     if (target === neutral) state.target[15] = 0;
+    if (stage?.sunrise && (state.shown[19] === 0 || state.shown[15] === 0)) state.sunriseStart = now;
     state.id = id;
     state.start = now;
   }
@@ -62,7 +64,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
   gl.uniform4fv(p.u.uStageSurface, state.shown, 16, 4);
   gl.uniform4fv(p.u.uStageDetail, state.shown, 20, 4);
   gl.uniform4fv(p.u.uStageMood, state.shown, 24, 4);
-  gl.uniform1f(p.u.uStageAge, now - state.start);
+  gl.uniform1f(p.u.uSunriseAge, state.sunriseStart === null ? 0 : now - state.sunriseStart);
 }
 
 export const STAGE_LOOK = /* glsl */ `
@@ -71,10 +73,10 @@ uniform vec4 uStageLight;   // light, extinction (per metre), shaft strength, st
 uniform vec4 uStageSurface; // ceiling, rain, rolling swells, sunrise
 uniform vec4 uStageDetail;  // canopy, moon, aurora, snow
 uniform vec4 uStageMood;    // wind, dusk, pastel morning, sparkle
-uniform float uStageAge;
+uniform float uSunriseAge;
 
 float sunriseProgress() {
-  return smoothstep(0.0, 60.0, uStageAge);
+  return smoothstep(0.0, 60.0, uSunriseAge);
 }
 
 vec3 stageFog(vec3 d) {

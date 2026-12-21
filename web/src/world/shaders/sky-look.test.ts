@@ -14,7 +14,7 @@ function capture() {
     uniform4fv: vector,
     uniform1f: (key: string, value: number) => { uniforms[key] = value; },
   } as unknown as GL;
-  const p = { u: Object.fromEntries(['uStagePalette', 'uStageLight', 'uStageSurface', 'uStageDetail', 'uStageMood', 'uStageAge']
+  const p = { u: Object.fromEntries(['uStagePalette', 'uStageLight', 'uStageSurface', 'uStageDetail', 'uStageMood', 'uSunriseAge']
     .map(key => [key, key])) } as unknown as Program;
   return { uniforms, draw: (id: string) => setStageSky(gl, p, id) };
 }
@@ -53,7 +53,28 @@ describe('stage backdrop inputs', () => {
     clock.mockReturnValue(3000);
     draw('study');
     expect(uniforms.uStagePalette).toEqual(Array.from(new Float32Array(STAGES.study.look.palette.flatMap(hex))));
-    expect(uniforms.uStageAge).toBe(2);
+  });
+
+  it('keeps an existing sunrise lit during a crossfade and restarts after it has cleared', () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { uniforms, draw } = capture();
+    draw('wake');
+    clock.mockReturnValue(60000);
+    draw('ocean');
+    expect(uniforms.uSunriseAge).toBe(60);
+    clock.mockReturnValue(62000);
+    draw('ocean');
+    expect((uniforms.uStageSurface as number[])[3]).toBe(0);
+    draw('wake');
+    expect(uniforms.uSunriseAge).toBe(0);
+    draw('wake');
+    clock.mockReturnValue(65000);
+    draw('wake');
+    draw('journey-era');
+    clock.mockReturnValue(67500);
+    draw('journey-era');
+    draw('wake');
+    expect(uniforms.uSunriseAge).toBe(0);
   });
 
   it('fades into the realm path and fades up the stage palette when returning', () => {
