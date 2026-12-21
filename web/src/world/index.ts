@@ -66,6 +66,7 @@ export interface World {
   focus(i: number): void;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
+  stats(): { animals: number; maxAnimals: number; groups: number; medianMs: number; medianCpuMs: number };
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
@@ -216,6 +217,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let frameMs = 16, slowFor = 0, fastFor = 0;
   // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
   let maxFps = 60, lastTouch = -99, nextDrawMs = 0, lastCap = 0;
+  const intervals = new Float32Array(180), costs = new Float32Array(180);
+  let samples = 0, animals = 0, maxAnimals = 0;
+  const median = (values: Float32Array) => {
+    const sorted = values.slice(0, Math.min(samples, values.length)).sort();
+    return sorted[sorted.length >> 1] ?? 0;
+  };
   let inspectT = -99;
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -308,6 +315,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (nowMs + 1 < nextDrawMs) return;
     nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
+    const started = performance.now();
     const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
     const dt = Math.min(0.05, realDt);
     last = nowMs;
@@ -335,6 +343,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
+        samples = maxAnimals = 0;
         activeStage = normalizeScene();
         shownLook = look;
         dragYaw = yaw = dragPitch = elevation = 0;
@@ -436,6 +445,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
+    if (!reefOnly) {
+      // Submitted animals are a conservative upper bound including any outside the frustum.
+      animals = creatures.groups.reduce((sum,g) => sum + g.visible, 0);
+      maxAnimals = Math.max(animals, maxAnimals);
+      intervals[samples % intervals.length] = realDt * 1000;
+      costs[samples++ % costs.length] = performance.now() - started;
+    }
   }
   let current: V3 = [0.5, 0, 0.3];
   let lastViewProj: Float32Array | null = null;
@@ -560,6 +576,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
     setMix(layers, trims, parts) { mixState = { layers, trims, parts: parts ?? {} }; syncMix(mixState); },
     focus(i) { if (i >= 0) { inspectT = time; creatures.selected = i; } else { inspectT = -99; } },
+    stats: () => ({ animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; if (kind !== 'none') inspectT = time; },
     destroy() {
