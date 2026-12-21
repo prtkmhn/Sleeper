@@ -291,6 +291,17 @@
       ],
       "realm": "abyss",
       "why": "As deep as it goes: very low and slow, for long sleep"
+    },
+    "skipping": {
+      "band": "shallow",
+      "place": 3,
+      "animals": [
+        "dolphin",
+        "turtle",
+        "eagleRay"
+      ],
+      "realm": "coral",
+      "why": "Plucked strings skip over a swinging harp and small waves."
     }
   },
   "realms": {

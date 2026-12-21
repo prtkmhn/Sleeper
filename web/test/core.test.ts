@@ -9,10 +9,10 @@ import { dayOfYear, sunTimes } from '../src/core/solar';
 import { LAYER_NAMES } from '../src/core/types';
 
 describe('modes spec', () => {
-  it('has 23 well-formed modes in known groups', () => {
-    expect(MODES).toHaveLength(23);
+  it('has 24 well-formed modes in known groups', () => {
+    expect(MODES).toHaveLength(24);
     const ids = new Set(MODES.map((m) => m.id));
-    expect(ids.size).toBe(23);
+    expect(ids.size).toBe(MODES.length);
     for (const m of MODES) {
       expect(['music', 'nature', 'tones', 'artist']).toContain(m.group);
       expect(m.palette).toHaveLength(3);

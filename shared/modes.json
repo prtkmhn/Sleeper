@@ -2033,6 +2033,93 @@
         "melodyOctave": 0
       },
       "group": "nature"
+    },
+    {
+      "id": "skipping",
+      "name": "Skipping Stones",
+      "tagline": "Plucked strings dance across the shallows",
+      "palette": [
+        "#062751",
+        "#128EAE",
+        "#FFCA78"
+      ],
+      "rootMidi": 51,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        2,
+        1,
+        4,
+        3,
+        1
+      ],
+      "chordSeconds": 7,
+      "tempo": {
+        "base": 102,
+        "min": 94,
+        "max": 112,
+        "heartRateGain": 0.12
+      },
+      "brightness": {
+        "base": 0.63,
+        "min": 0.42,
+        "max": 0.87,
+        "daylight": 0.18
+      },
+      "density": {
+        "base": 0.59,
+        "min": 0.34,
+        "max": 0.79,
+        "daylight": 0.11
+      },
+      "intensity": {
+        "base": 0.8,
+        "night": 0.86,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.26,
+        "bass": 0.2,
+        "bells": 0.52,
+        "pulse": 0,
+        "arp": 0.51,
+        "noise": 0,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0.23,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.21,
+      "padShape": 0.32,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0.26,
+      "weatherTexture": false,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "synth",
+        "padBlend": 0.45,
+        "melody": "pizz",
+        "sparkle": "flute",
+        "arp": "harp",
+        "loops": 3,
+        "loopSeconds": 6,
+        "melodyOctave": 0
+      },
+      "group": "music"
     }
   ]
 }

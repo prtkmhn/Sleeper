@@ -56,7 +56,7 @@ describe('realms', () => {
   it('puts every soundscape in one of the six worlds, four each, all of them used', () => {
     const used = new Set(MODES.map((m) => realmOf(m.id)));
     expect([...used].sort()).toEqual([...WORLDS].sort());
-    for (const w of WORLDS) expect(MODES.filter((m) => realmOf(m.id) === w).length).toBe(w === 'coral' ? 3 : 4);
+    for (const w of WORLDS) expect(MODES.filter((m) => realmOf(m.id) === w), w).toHaveLength(4);
     for (const r of used) expect(REALM_NAMES[r].length).toBeGreaterThan(3);
     expect(zoneName('focus')).toMatch(/· Awake$/);
     expect(zoneName('sleep')).toMatch(/· Asleep$/);
