@@ -515,6 +515,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const drawGroups = (now2: number, w: number, h: number, ss: typeof sRef.current, tel: typeof player.telemetry, c2: string) => {
       const A = apiRef.current;
       if (!A) return;
+      A.cues(ss.playing ? tel.joining : undefined, ss.playing ? tel.waiting : undefined);
       const gs = A.groups;
       // the animals' moods and places steer the music a few times a second
       if (ss.playing && now2 - livesAt > 300) { livesAt = now2; player.setLives(A.lives()); }

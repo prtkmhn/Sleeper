@@ -80,6 +80,7 @@ export interface World {
   /** The group under the mouse lights up; -1 for none. */
   hover(i: number): void;
   /** A note of this part sounded: its animals light up. */
+  cues(joining?: Part, waiting?: Part[]): void;
   note(voice: Part): void;
   /** Where group i is on screen (-1..1, y up), or null. */
   groupScreen(i: number): { x: number; y: number; r: number } | null;
@@ -655,6 +656,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     hold(i) { lastTouch = time; creatures.selected = i; },
     hover(i) { creatures.hover = i; },
+    cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { creatures.note(v); },
     groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
     groupFlash(i) { return creatures.flashOf(i); },

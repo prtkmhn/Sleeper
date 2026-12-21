@@ -42,6 +42,7 @@ interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind:
 const SUB = 32; // samples per control update
 
 export interface EngineTelemetry {
+  waiting?: Part[];
   joining?: Part;    // audio-clock cue for the part currently entering
   level: number;      // smoothed output level 0..1
   breath: number;     // 0..1 breathing swell, 0 if mode has none
@@ -407,6 +408,7 @@ export class LullEngine {
     this.noteQueue = this.noteQueue.filter(q => q.audition !== k);
     if (!tap) {
       this.waiting.delete(k);
+      this.telemetry.waiting = [...this.waiting];
       this.accent[k] = 0;
       if (this.solo === k) this.solo = null;
       if (!(this.trims[k] ?? 1)) return;
@@ -504,6 +506,7 @@ export class LullEngine {
   private beginEntrance(): void {
     this.solo = null; this.accent = {};
     this.waiting = new Set(entrance(this.mode, this.goal, this.ocean.active));
+    this.telemetry.waiting = [...this.waiting];
     this.entryGap = this.sr * Math.max(1.65, Math.min(2.6, 120 / this.goal.tempo));
     this.nextEntry = this.sampleClock;
     this.firstPulse = this.firstArp = true;
@@ -518,12 +521,14 @@ export class LullEngine {
       if ((this.trims[k] ?? 1) === 0) continue;
       if (k === 'sea' ? !this.ocean.active : k !== 'tone' &&
           (!this.trimsEnabled(k) || !this.goal.layers[k])) continue;
+      this.telemetry.waiting = [...this.waiting];
       this.telemetry.joining = k;
       if (k === 'pad' || k === 'bass') this.hit(k);
       if (k === 'bells') this.lastMelody = this.sampleClock - this.sr * 20;
       this.nextEntry = this.sampleClock + this.entryGap;
       return;
     }
+    this.telemetry.waiting = [];
     this.nextEntry = Infinity;
   }
 

@@ -273,6 +273,7 @@ layout(location = 6) in vec4 iCol;
 #else
 uniform mat4 uModel;
 uniform float uPhase;
+uniform vec2 uMember;
 uniform float uBend;
 #endif
 uniform mat4 uViewProj;
@@ -284,6 +285,8 @@ out vec3 vWp;
 out vec3 vN;
 out vec2 vUv;
 out float vVar;
+out vec2 vMember;
+uniform float uClock;
 
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float style = uSwim.x;
@@ -333,15 +336,17 @@ void main() {
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
   vec3 side = cross(f, up);
   float s = iPos.w;
-  vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uTime * iCol.z + iDir.w, iCol.y);
+  vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
   vN = normalize(f * aNrm.x + up * aNrm.y + side * aNrm.z);
   vVar = iCol.x;
+  vMember = vec2(iCol.w, float(gl_InstanceID));
 #else
-  vec3 lp = swim(aPos, u, part, uTime + uPhase, uBend);
+  vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vN = normalize(mat3(uModel) * aNrm);
   vVar = 0.0;
+  vMember = uMember;
 #endif
   vLp = aPos / uLen;
   vLn = aNrm;
@@ -366,6 +371,8 @@ in vec3 vWp;
 in vec3 vN;
 in vec2 vUv;
 in float vVar;
+in vec2 vMember;
+uniform vec3 uMusic;
 out vec4 outColor;
 
 vec2 cells(vec2 p) {
@@ -676,7 +683,14 @@ void main() {
     col += uAccentC * (pow(facing, 7.0) * 1.4 + grains * 0.35 * facing) * (0.62 + 0.4 * uGlow);
   }
   // animals stay a little clearer than the water around them, so they read from further away
-  outColor = vec4(fogged(col, uCam + (vWp - uCam) * 0.62), 1.0);
+  vec3 tint = uMusic.x < 0.0 ? vec3(0.10, 0.55, 1.0) : vec3(1.0, 0.47, 0.12);
+  col = mix(col, col * tint * 1.8 + tint * (0.1 + fres * 0.43), abs(uMusic.x) * 0.74);
+  // Alternate the players. The light travels down the flanks as it decays.
+  float played = 1.0 - step(0.5, mod(vMember.y - uMusic.z, 3.0));
+  float trail = exp(-abs(vUv.x - (1.0 - uMusic.y)) * 7.0);
+  vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.62);
+  lit += pearl * uMusic.y * (0.08 + played * (0.5 + fres + trail * 1.5)) * (1.0 - eyeMask);
+  outColor = vec4(lit, vMember.x);
 }`;
 
 // ---------------------------------------------------------------- swimmers
@@ -716,7 +730,7 @@ class Swimmer {
     this.pos = next;
   }
 
-  model(): Float32Array {
+  model(pos = this.pos): Float32Array {
     const f = this.dir;
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
@@ -724,7 +738,7 @@ class Swimmer {
     const up2 = add(scale(up, cr), scale(side, sr));
     side = cross(f, up2); up = up2;
     const s = this.size;
-    return new Float32Array([f[0] * s, f[1] * s, f[2] * s, 0, up[0] * s, up[1] * s, up[2] * s, 0, side[0] * s, side[1] * s, side[2] * s, 0, this.pos[0], this.pos[1], this.pos[2], 1]);
+    return new Float32Array([f[0] * s, f[1] * s, f[2] * s, 0, up[0] * s, up[1] * s, up[2] * s, 0, side[0] * s, side[1] * s, side[2] * s, 0, pos[0], pos[1], pos[2], 1]);
   }
 }
 
@@ -788,7 +802,65 @@ function formation(leader: Swimmer, offset: V3, wave: number): V3 {
 interface Pod { sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
 
 /** One group in the water and the part of the music it plays. */
-export interface Group { id: string; voice: Part; school: boolean }
+export interface Group { id: string; voice: Part; school: boolean; visible: number }
+
+/** Render slots are a prefix. Fades reverse in place if the trim changes
+ * direction, and an off part keeps a single pickable silhouette. */
+export class Formation {
+  time = 0;
+  pitch = 0;
+  spread = 1;
+  note = 0;
+  visible = 0;
+  private life: Float32Array;
+  private side: Float32Array;
+  positions: V3[];
+  alpha: Float32Array;
+
+  constructor(readonly capacity: number) {
+    this.life = new Float32Array(capacity);
+    this.alpha = new Float32Array(capacity);
+    this.side = new Float32Array(capacity);
+    this.positions = Array.from({ length: capacity }, () => [0, 0, 0]);
+  }
+
+  advance(dt: number, level: number, busy: number, pitch: number, waiting: boolean): void {
+    this.time += dt * busy ** 1.4;
+    this.spread = 1.4 - 0.4 * busy;
+    this.pitch += (pitch - this.pitch) * (1 - Math.exp(-dt * 3.6));
+    const target = waiting && level > 0 ? 0 : Math.max(1, Math.round(this.capacity * level * 0.5));
+    this.visible = 0;
+    for (let i = 0; i < this.capacity; i++) {
+      const entering = i < target;
+      const speed = 1 / (1.12 + 0.56 * ((i * 0.618) % 1));
+      const life = this.life[i] = clamp(this.life[i] + dt * (entering ? speed : -1.35));
+      if (life > 0) this.visible = i + 1;
+      const opacity = !level && !i ? 0.26 : 1;
+      this.alpha[i] += (opacity * clamp(life * 2) - this.alpha[i]) * (1 - Math.exp(-dt * 9));
+    }
+  }
+
+  // Approach from just beyond the frame, in the plane of the swimmer.
+  // Keep the rendered position for the touch tests between GL frames.
+  place(i: number, p: ArrayLike<number>, offset: number, f: Frame, direction: V3): V3 {
+    const x = p[offset], y = p[offset + 1], z = p[offset + 2];
+    const v = f.view, pos = this.positions[i], life = this.life[i];
+    if (life === 1) {
+      pos[0] = x; pos[1] = y; pos[2] = z;
+      return pos;
+    }
+    if (life < 0.06 || !this.side[i]) {
+      this.side[i] = direction[0] * v[0] + direction[2] * v[8] > 0 ? -1 : 1;
+    }
+    const depth = -(v[2] * x + v[6] * y + v[10] * z + v[14]);
+    const skip = this.side[i] * (depth / f.proj[0] + 5) - (v[0] * x + v[4] * y + v[8] * z + v[12]);
+    const slide = skip * (1 - life) ** 2;
+    pos[0] = x + slide * v[0];
+    pos[1] = y + slide * v[1] + Math.sin(life * Math.PI) * Math.cos(1.9 * i) * 3;
+    pos[2] = z + slide * v[8];
+    return pos;
+  }
+}
 
 interface School {
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; mind: Mind; route: Route;
@@ -806,6 +878,15 @@ export class Creatures {
   private rnd: Rand;
   /** The soundscape's layer levels and your trims: which part each group plays, and how loud. */
   private cast: Group[] = [];
+  private formations: Formation[] = [];
+  private waiting: Part[] = [];
+  private joining?: Part;
+
+  cues(joining?: Part, waiting: Part[] = []): void {
+    if (joining && this.joining !== joining) this.note(joining);
+    this.joining = joining;
+    this.waiting = waiting;
+  }
   private active: Part[] = VOICES;
   private trims: LayerTrims = {};
   private shapes: Parts = {};
@@ -848,7 +929,7 @@ export class Creatures {
       // Keep small animals legible and leave room for a whale to turn inside a phone frame.
       const size = clamp((sp.pattern <= 14 ? 5.3 : 4.1) / sp.length, 1, sp.pattern <= 14 ? 3.7 : sp.id === 'cell' ? 1.45 : 3.1) * Math.min(1, 13 / sp.length);
       const leader = new Swimmer(start, dir, size);
-      const n = Math.round(r.range(sp.group[0], sp.group[1]));
+      const n = Math.max(5, Math.min(24, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
         // Alternate above and below the leader so a broadside pod reads as
@@ -858,10 +939,11 @@ export class Creatures {
         const off: V3 = sp.id === 'cell'
           ? [Math.cos(i * 2.4) * Math.sqrt(i) * 2.2, Math.sin(i * 2.4) * Math.sqrt(i) * 1.35, r.range(-2, 2)]
           : [-row * spacing * 0.73, side * spacing * (0.31 + row * 0.13), side * spacing * r.range(0.55, 0.95)];
-        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.74, 0.91));
+        const sw = new Swimmer(formation(leader, off, 0), dir, size * r.range(0.62, 0.87) * Math.min(1, 7 / (size * sp.length)));
         members.push({ sw, offset: off, phase: r.range(0, 10) });
       }
-      this.cast.push({ id, voice: voices[si], school: false });
+      this.cast.push({ id, voice: voices[si], school: false, visible: 0 });
+      this.formations.push(new Formation(n));
       this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), route });
     });
     // Additional beds get their own swarms of bioluminescent plankton.
@@ -876,7 +958,8 @@ export class Creatures {
       const slot = 3 + j - animals.length;
       const route = slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
         : swarmRoute(origin, slot - 4, ssp.speed);
-      this.cast.push({ id: ssp.id, voice, school: true });
+      this.cast.push({ id: ssp.id, voice, school: true, visible: 0 });
+      this.formations.push(new Formation(n));
       const start = routeAt(route, 0), dir = norm(sub(routeAt(route, 0.1), start));
       const leader = new Swimmer(start, dir);
       const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), off = new Float32Array(n * 3), phase = new Float32Array(n);
@@ -987,7 +1070,9 @@ export class Creatures {
   screenOf(viewProj: Float32Array, i: number): { x: number; y: number; r: number } | null {
     const L = this.leaderOf(i);
     if (!L) return null;
-    const p = L.pos, m = viewProj;
+    const form = this.formations[i];
+    if (!form?.visible) return null;
+    const p = form.positions[0], m = viewProj;
     const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
     if (w < 0.5) return null;
     const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
@@ -1011,23 +1096,25 @@ export class Creatures {
       if (d <= 24 * 24 && d < distance) { distance = d; best = i; }
     };
     this.pods.forEach((pod, i) => {
-      const body = (sw: Swimmer) => {
-        hit(i, sw.pos);
+      const formation = this.formations[i];
+      for (let j = 0; j < formation.visible; j++) {
+        if (formation.alpha[j] < 0.1) continue;
+        const sw = j ? pod.members[j - 1].sw : pod.leader;
+        const pos = formation.positions[j];
+        hit(i, pos);
         const step = scale(sw.dir, sw.size * pod.sp.length * 0.2);
-        for (const k of [-2, -1, 1, 2]) hit(i, add(sw.pos, scale(step, k)));
-      };
-      body(pod.leader);
-      for (const m of pod.members) body(m.sw);
+        for (const k of [-2, -1, 1, 2]) hit(i, add(pos, scale(step, k)));
+      }
     });
-    this.schools.forEach((s, i) => {
-      hit(this.pods.length + i, s.leader.pos);
-      for (let j = 0; j < s.n; j++) hit(this.pods.length + i, s.pos, j * 3);
+    this.schools.forEach((_, i) => {
+      const index = this.pods.length + i, formation = this.formations[index];
+      for (let j = 0; j < formation.visible; j++) if (formation.alpha[j] >= 0.1) hit(index, formation.positions[j]);
     });
     return best;
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Part): void { this.groups.forEach((g, i) => { if (g.voice === voice) this.flash[i] = 1; }); }
+  note(voice: Part): void { this.groups.forEach((g, i) => { if (g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; } }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -1054,34 +1141,43 @@ export class Creatures {
     const live = (g: Pod | School, i: number) => {
       this.flash[i] = (this.flash[i] ?? 0) * fade;
       think(g.mind, dt, () => this.rnd.next(), this.selected === i ? 1.5 : 1);
-      g.leader.follow(g.route, this.routeTime, dt, this.selected === i);
+      const group = this.cast[i], form = this.formations[i], shape = this.shapes[group.voice];
+      const previousPitch = form.pitch;
+      form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0, this.waiting.includes(group.voice));
+      group.visible = form.visible;
+      g.route.c[1] += (form.pitch - previousPitch) * 7;
+      g.leader.follow(g.route, form.time, dt, this.selected === i);
+      return form;
     };
     this.pods.forEach((pod, i) => {
-      live(pod, i);
+      const form = live(pod, i);
       const L = pod.leader;
+      form.place(0, L.pos, 0, f, L.dir);
+      let j = 0;
       for (const m of pod.members) {
-        const want = formation(L, m.offset, Math.sin(f.time * 0.3 + m.phase) * 0.3);
+        const want = formation(L, scale(m.offset, form.spread), Math.sin(form.time * 0.3 + m.phase) * 0.3);
         const to = sub(want, m.sw.pos);
         const k = 1 - Math.exp(-dt * 1.2);
         m.sw.pos = add(m.sw.pos, scale(to, k));
         const dir = norm(add(L.dir, scale(to, 0.45)));
         m.sw.dir = norm(add(m.sw.dir, scale(sub(dir, m.sw.dir), k)));
+        form.place(++j, m.sw.pos, 0, f, m.sw.dir);
         m.sw.bend = L.bend; m.sw.roll = L.roll;
       }
     });
     this.schools.forEach((s, i) => {
-      live(s, this.pods.length + i);
-      this.stepSchool(s, dt, f, disturb);
+      const form = live(s, this.pods.length + i);
+      this.stepSchool(s, dt, f, disturb, form);
     });
   }
 
-  private stepSchool(s: School, dt: number, f: Frame, disturb: Disturbance[]): void {
+  private stepSchool(s: School, dt: number, f: Frame, disturb: Disturbance[], form: Formation): void {
     const L = s.leader;
     // Individual fish yield to large animals without pulling the whole route away.
     const big = this.pods.filter((p) => p.sp.length >= 3).map((p) => ({ p: p.leader.pos, R: p.sp.length * p.leader.size * 0.65 + 3 }));
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
-    const spread = 1.45 - 0.45 * (this.shapes[this.cast[this.pods.length + this.schools.indexOf(s)].voice]?.busy ?? 1);
+    const spread = form.spread;
     const speed = s.route.len / s.route.lap;
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
@@ -1089,7 +1185,7 @@ export class Creatures {
       const tight = (1 - 0.04 * f.beat) * spread;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
-      oy += Math.sin(t * 0.7 + s.phase[i]) * 0.25;
+      oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
       const wx = L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
       const wy = L.pos[1] + fw[1] * ox + up[1] * oy + side[1] * oz;
       const wz = L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
@@ -1122,13 +1218,15 @@ export class Creatures {
       const blend = clamp(sp / (speed + 0.1));
       const dx = fw[0] * (1 - blend) + (vx / (sp || 1)) * blend, dy = (fw[1] * (1 - blend) + (vy / (sp || 1)) * blend) * 0.6;
       const dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
-      s.bufPos[i * 4] = s.pos[i3]; s.bufPos[i * 4 + 1] = s.pos[i3 + 1]; s.bufPos[i * 4 + 2] = s.pos[i3 + 2];
+      if (i >= form.visible) continue;
+      s.bufPos.set(form.place(i, s.pos, i3, f, L.dir), i * 4);
+      s.bufCol[i * 4 + 3] = form.alpha[i];
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
       s.bufCol[i * 4 + 1] = L.bend * 0.5;
     }
-    update(this.gl, s.inst, 4, s.bufPos);
-    update(this.gl, s.inst, 5, s.bufDir);
-    update(this.gl, s.inst, 6, s.bufCol);
+    if (form.visible) update(this.gl, s.inst, 4, s.bufPos, form.visible * 4);
+    if (form.visible) update(this.gl, s.inst, 5, s.bufDir, form.visible * 4);
+    if (form.visible) update(this.gl, s.inst, 6, s.bufCol, form.visible * 4);
   }
 
   private setSpecies(p: Program, sp: Species, glow: number): void {
@@ -1149,7 +1247,16 @@ export class Creatures {
   render(f: Frame, glow: number): void {
     const gl = this.gl;
     gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     let p = this.hero;
+    const music = (i: number) => {
+      const form = this.formations[i];
+      const joining = this.cast[i].voice === this.joining;
+      gl.uniform1f(p.u.uClock, form.time);
+      gl.uniform3f(p.u.uMusic, form.pitch, Math.max(joining ? 0.48 : 0, this.flashOf(i)), form.note % Math.min(form.visible || 1, 3));
+      return form;
+    };
     p.use(); applyCommon(gl, p, f);
     const glowOf = (i: number) => {
       const lv = this.levelOf(i);
@@ -1159,8 +1266,11 @@ export class Creatures {
     };
     for (const [pi, pod] of this.pods.entries()) {
       this.setSpecies(p, pod.sp, glowOf(pi));
-      for (const sw of [pod.leader, ...pod.members.map((m) => m.sw)]) {
-        gl.uniformMatrix4fv(p.u.uModel, false, sw.model());
+      const form = music(pi);
+      for (let j = 0; j < form.visible; j++) {
+        const sw = j ? pod.members[j - 1].sw : pod.leader;
+        gl.uniform2f(p.u.uMember, form.alpha[j], j);
+        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j]));
         gl.uniform1f(p.u.uPhase, sw.size * 7);
         gl.uniform1f(p.u.uBend, sw.bend);
         draw(gl, pod.mesh, gl.TRIANGLES);
@@ -1170,8 +1280,10 @@ export class Creatures {
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
       this.setSpecies(p, s.sp, glowOf(this.pods.length + si));
-      draw(gl, s.inst, gl.TRIANGLES, s.n);
+      const form = music(this.pods.length + si);
+      if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);
     }
+    gl.disable(gl.BLEND);
   }
 
   /** Where the main animal is, for the camera to glance at. */
@@ -1185,6 +1297,6 @@ export class Creatures {
       gl.deleteVertexArray(s.inst.vao);
       freeMesh(gl, s.mesh);
     }
-    this.pods = []; this.schools = []; this.cast = [];
+    this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }
 }
