@@ -756,24 +756,27 @@ const STYLE = { vertical: 0, lateral: 1, wing: 2, paddle: 3, drift: 4 } as const
 /** A point on the route plus a damped displacement while the group is being led. */
 class Swimmer {
   bend = 0; roll = 0;
-  private offset: V3 = [0, 0, 0];
+  private goal?: V3;
+  private until = 0;
+  private velocity: V3 = [0, 0, 0];
   target: V3 | null = null;
   constructor(public pos: V3, public dir: V3, public size = 1) {}
 
-  follow(r: Route, t: number, dt: number, held: boolean): void {
-    const p = routeAt(r, t);
+  follow(r: Route, t: number, dt: number, held: boolean, rng: Rand, mood: string, social?: V3, passing = false): void {
     if (!held) this.target = null;
-    const delta = this.target ? sub(this.target, p) : [0, 0, 0] as V3;
-    const gap = sub(delta, this.offset);
-    // Cap the return speed as well as easing the last few metres. The loop clock
-    // never stops, so releasing a long drag cannot jump to a different phase.
-    const rate = this.target ? 3 : 0.55;
-    const k = Math.min(1 - Math.exp(-rate * dt), (this.target ? 9 : 2) * dt / Math.max(0.001, len(gap)));
-    this.offset = add(this.offset, scale(gap, k));
-    const next = add(p, this.offset);
-    const movement = sub(next, this.pos);
-    const tangent = norm(sub(routeAt(r, t + 0.12), p));
-    const want = len(movement) > 0.001 ? norm(movement) : tangent;
+    if (!this.goal || t > this.until || len(sub(this.goal, this.pos)) < 0.6) {
+      this.until = t + rng.range(4, 9);
+      const side = this.pos[0] > r.c[0] ? -1 : 1;
+      this.goal = add(r.c, [side * rng.range(2, 5), rng.range(-3, 3), rng.range(-3, 3)]);
+    }
+    const goal = this.target ?? social ?? this.goal;
+    const delta = sub(goal, this.pos);
+    const pace = mood === 'rest' ? 0.35 : mood === 'curious' ? 1.5 : 1;
+    const speed = this.target ? 10 : passing ? 14 : social ? 5 : pace * (0.76 + r.len / r.lap);
+    const desired = scale(delta, Math.min(passing ? 3 : social || held ? 1.7 : 0.65, speed / Math.max(.001, len(delta))));
+    this.velocity = add(this.velocity, scale(sub(desired, this.velocity), 1 - Math.exp(-dt * (passing ? 9 : 3))));
+    const next = add(this.pos, scale(this.velocity, dt));
+    const want = len(this.velocity) > .04 ? norm(this.velocity) : this.dir;
     // Turn through a reversal rather than flipping when a finger changes direction.
     const angle = Math.atan2(this.dir[2], this.dir[0]);
     const turn = Math.atan2(-cross(this.dir, want)[1], this.dir[0] * want[0] + this.dir[2] * want[2]);
@@ -833,7 +836,7 @@ export function makeRoute(c: V3, rx: number, rz: number, bob: number, speed: num
 export function groupRoute(origin: V3, slot: number, paired: boolean, speed: number): Route {
   // One school passes up the channel and back into the reef. It stays on
   // a world-space route while the camera moves independently around it.
-  if (slot === 3) return makeRoute(add(origin, [7, 12.4, 5]), 6.6, 3.2, 1.3, 1.55 + 0.25 * speed, 1, 0.18, false, 22);
+  if (slot === 3) return makeRoute(add(origin, [5, 10, 6]), 6.6, 3.2, 1.3, 1.55 + 0.25 * speed, 1, 0.18, false, 2);
   const left = slot === 0 || slot === 2;
   const height = paired ? [13.6, -10, -14.2][slot] : slot === 1 ? -11.5 : 14;
   const x = paired ? (left ? -7.2 : 7.8) : 0;
@@ -848,7 +851,7 @@ export function groupRoute(origin: V3, slot: number, paired: boolean, speed: num
 function swarmRoute(origin: V3, i: number, speed: number): Route {
   const side = i % 2 ? 1 : -1;
   const row = Math.floor(i / 2);
-  const p: V3 = [side * (row === 0 ? 10 : 11), [1, -23, 24, -6, 8][row] ?? 0, 4];
+  const p: V3 = [side * (row === 0 ? 8 : 7), [1, -23, 24, -6, 8][row] ?? 0, 4];
   return makeRoute(add(origin, p), 3, 2.7, 1.6, 0.48 + speed * 0.2, side, side * 1.6, true);
 }
 
@@ -864,6 +867,8 @@ export interface Group { id: string; voice: Part; school: boolean; visible: numb
 
 /** Render slots are a prefix. Fades reverse in place if the trim changes
  * direction, and an off part keeps a single pickable silhouette. */
+export function entrySide(index: number): number { return (index * 3 + 4) % 5; }
+
 export class Formation {
   time = 0;
   pitch = 0;
@@ -871,14 +876,14 @@ export class Formation {
   note = 0;
   visible = 0;
   private life: Float32Array;
-  private side: Float32Array;
+
   positions: V3[];
   alpha: Float32Array;
 
   constructor(readonly capacity: number) {
     this.life = new Float32Array(capacity);
     this.alpha = new Float32Array(capacity);
-    this.side = new Float32Array(capacity);
+
     this.positions = Array.from({ length: capacity }, () => [0, 0, 0]);
   }
 
@@ -900,22 +905,21 @@ export class Formation {
 
   // Approach from just beyond the frame, in the plane of the swimmer.
   // Keep the rendered position for the touch tests between GL frames.
-  place(i: number, p: ArrayLike<number>, offset: number, f: Frame, direction: V3): V3 {
+  place(i: number, p: ArrayLike<number>, offset: number, f: Frame, _direction: V3): V3 {
     const x = p[offset], y = p[offset + 1], z = p[offset + 2];
     const v = f.view, pos = this.positions[i], life = this.life[i];
     if (life === 1) {
       pos[0] = x; pos[1] = y; pos[2] = z;
       return pos;
     }
-    if (life < 0.06 || !this.side[i]) {
-      this.side[i] = direction[0] * v[0] + direction[2] * v[8] > 0 ? -1 : 1;
-    }
+    const side = entrySide(i);
     const depth = -(v[2] * x + v[6] * y + v[10] * z + v[14]);
-    const skip = this.side[i] * (depth / f.proj[0] + 5) - (v[0] * x + v[4] * y + v[8] * z + v[12]);
-    const slide = skip * (1 - life) ** 2;
-    pos[0] = x + slide * v[0];
-    pos[1] = y + slide * v[1] + Math.sin(life * Math.PI) * Math.cos(1.9 * i) * 3;
-    pos[2] = z + slide * v[8];
+    const ease = (1 - life) ** 2;
+    const arc = Math.sin(life * Math.PI) * Math.cos(1.9 * i) * 4;
+    const dx = side < 2 ? ((side ? 1 : -1) * (depth / f.proj[0] + 4) - (v[0]*x + v[4]*y + v[8]*z + v[12])) * ease : arc;
+    const dy = side === 2 || side === 3 ? ((side === 2 ? 1 : -1) * (depth / f.proj[5] + 4) - (v[1]*x + v[5]*y + v[9]*z + v[13])) * ease : arc;
+    const dz = side === 4 ? -95 * ease : 0;
+    for (let k = 0; k < 3; k++) pos[k] = p[offset + k] + dx*v[k*4] + dy*v[k*4+1] + dz*v[k*4+2];
     return pos;
   }
 }
@@ -969,11 +973,11 @@ export class Creatures {
     this.clear();
     this.rnd = new Rand(seed);
     const r = this.rnd;
-    this.born = -1;
+    this.born = -1; this.passing = -1; this.nextPass = 8; this.cursor = 0;
     this.flash = [];
     const ssp = SCHOOLS[schoolKind];
     const hasSchool = !!ssp && schoolCount > 0;
-    const animals = species.filter(id => SPECIES[id]).slice(0, this.active.length);
+    const animals = species.filter(id => SPECIES[id]).slice(0, hasSchool ? Math.max(1, Math.min(3, this.active.length - 2)) : this.active.length);
     const roles = animals.map((id, i) => roleOf(SPECIES[id], i === 0, false));
     if (hasSchool) roles.push('arp');
     const voices = assignParts(roles, this.active);
@@ -1012,7 +1016,7 @@ export class Creatures {
       const main = j === animals.length && hasSchool;
       const pool = SHOALS[schoolKind] ?? SHOALS.lantern;
       const ssp = main ? SCHOOLS[schoolKind] : SCHOOLS[pool[j - animals.length]];
-      const n = main ? Math.ceil(schoolCount * 3.15) : 104;
+      const n = main ? Math.ceil(schoolCount * 3.45) : 116;
       const slot = 3 + j - animals.length;
       const route = slot === 3 ? groupRoute(origin, slot, true, ssp.speed)
         : swarmRoute(origin, slot - 4, ssp.speed);
@@ -1027,7 +1031,7 @@ export class Creatures {
         const radius = Math.sqrt(r.next() * (1 - x * x));
         const offset: V3 = ssp.pattern === 31
           ? [radius * Math.cos(a) * 2.1, x * 4.1, radius * Math.sin(a) * 2.1]
-          : [x * 5.9, radius * Math.sin(a) * 2.95 + 0.9 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
+          : [x * 7.1, radius * Math.sin(a) * 4.9 + 0.9 * Math.sin(x * 3), radius * Math.cos(a) * 2.5];
         // Keep the first, pickable fish near the centre even when muted.
         if (!i) offset.fill(0);
         off.set(offset, i * 3);
@@ -1038,7 +1042,7 @@ export class Creatures {
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.47, 1.25) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(3.9, 5.4);
+        bufPos[i * 4 + 3] = ssp.pattern === 31 ? r.range(0.47, 1.25) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9);
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -1191,6 +1195,31 @@ export class Creatures {
   }
 
   /** The time routes are counted from, so every route starts where it was made. */
+  passing = -1;
+  private cursor = 0;
+  private nextPass = 8;
+  private sincePass = 0;
+  private axis: V3 = [1, 0, 0];
+  private centre: V3 = [0, 0, 0];
+  private atPass = false;
+
+  call(index = 0): string {
+    const pod = this.pods[index];
+    if (!pod) return '';
+    this.passing = index;
+    this.cursor = (index + 1) % this.pods.length;
+    this.sincePass = 0;
+    this.nextPass = 20;
+    this.atPass = false;
+    this.note(this.groups[index].voice);
+    return pod.sp.id;
+  }
+
+  glance(): V3 | null {
+    const p = this.pods[this.passing];
+    return p ? scale(sub(p.leader.pos, this.centre), .14 * Math.sin(Math.PI * this.sincePass / 8)) : null;
+  }
+
   private born = -1;
   private clock = 0;
   private lastCam: V3 = [0, 0, 0];
@@ -1204,6 +1233,19 @@ export class Creatures {
     if (this.born < 0) this.born = f.time;
     this.clock = f.time; this.lastCam = f.cam;
     const fade = Math.exp(-dt * 2.6);
+    this.nextPass -= dt;
+    if (this.nextPass <= 0 && this.selected < 0) this.call(this.cursor);
+    this.sincePass += dt;
+    if (this.sincePass >= 8 || this.selected === this.passing) this.passing = -1;
+    const pass = this.pods[this.passing];
+    if (pass && !this.atPass) {
+      this.atPass = true;
+      const right = norm(cross(f.fwd, [0, 1, 0]));
+      this.axis = scale(right, dot(sub(pass.leader.pos, f.cam), right) > 0 ? -1 : 1);
+      const distance = pass.sp.length * pass.leader.size * f.proj[0] / .56;
+      this.centre = add(f.cam, scale(f.fwd, Math.min(43, distance)));
+    }
+    const touch = disturb[disturb.length - 1];
     const live = (g: Pod | School, i: number) => {
       this.flash[i] = (this.flash[i] ?? 0) * fade;
       think(g.mind, dt, () => this.rnd.next(), this.selected === i ? 1.5 : 1);
@@ -1212,7 +1254,23 @@ export class Creatures {
       form.advance(dt, this.levelOf(i), shape?.busy ?? 1, shape?.pitch ?? 0, this.waiting.includes(group.voice));
       group.visible = form.visible;
       g.route.c[1] += (form.pitch - previousPitch) * 4;
-      g.leader.follow(g.route, form.time, dt, this.selected === i);
+      const school = i - this.pods.length;
+      let goal: V3 | undefined;
+      if (pass && i === this.passing) {
+        goal = add(this.centre, scale(this.axis, clamp((this.sincePass - 4) * 3.6, -8, 11)));
+      } else if (school < 0 && touch && f.time - touch.t < 2.1 && i === 0) {
+        goal = add(touch.p, [0, 3, 0]);
+        g.mind.mood = 'curious';
+      } else if (school === 0 && pass) {
+        // The bait ball gathers in the path, then the stragglers draft in its wake.
+        goal = this.sincePass < 4.8 ? this.centre : add(pass.leader.pos, scale(this.axis, -7));
+      } else if (school === 1) {
+        const tide = (f.time - this.born) % 17;
+        if (tide < 6) goal = add(this.schools[0].leader.pos, [-4, -2, 1]);
+      } else if (i === 1 && pass && this.sincePass > 3) {
+        goal = add(pass.leader.pos, add(scale(this.axis, -9), [0, -5, -4]));
+      }
+      g.leader.follow(g.route, form.time, dt, this.selected === i, this.rnd, g.mind.mood, goal, this.passing === i);
       return form;
     };
     this.pods.forEach((pod, i) => {
@@ -1245,12 +1303,15 @@ export class Creatures {
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
     const spread = form.spread;
+    const beat = f.beat * Math.min(1.5, this.levelOf(this.pods.length + this.schools.indexOf(s)));
+    const burst = this.passing >= 0 && s === this.schools[0]
+      ? Math.exp(-(((this.sincePass - 4.2) / .88) ** 2)) : 0;
     const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
     const speed = s.route.len / s.route.lap;
     const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
-    const tight = (1 - 0.04 * f.beat) * spread * width;
+      const tight = (1 - 0.26 * beat + burst * .85) * spread * width;
       const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 31 ? 1.3 : 0.25);
@@ -1264,7 +1325,7 @@ export class Creatures {
         const dx = s.pos[i3] - b.p[0], dy = s.pos[i3 + 1] - b.p[1], dz = s.pos[i3 + 2] - b.p[2];
         const dd = Math.hypot(dx, dy, dz);
         if (dd < b.R && dd > 1e-3) {
-          const push = (1 - dd / b.R) * 9 * dt;
+          const push = (1 - dd / b.R) * 32 * dt;
           vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
         }
       }
@@ -1273,9 +1334,9 @@ export class Creatures {
         if (age > 3) continue;
         const dx = s.pos[i3] - d.p[0], dy = s.pos[i3 + 1] - d.p[1], dz = s.pos[i3 + 2] - d.p[2];
         const dd = Math.hypot(dx, dy, dz);
-        const R = 6 * d.s;
+        const R = 12 * d.s;
         if (dd < R && dd > 1e-3) {
-          const push = (1 - dd / R) * 14 * d.s * Math.exp(-age * 1.5) * dt;
+          const push = (1 - dd / R) * 110 * d.s * Math.exp(-age * 1.5) * dt;
           vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
         }
       }
@@ -1290,7 +1351,7 @@ export class Creatures {
       s.bufPos.set(form.place(i, s.pos, i3, f, L.dir), i * 4);
       s.bufCol[i * 4 + 3] = form.alpha[i];
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
-      s.bufCol[i * 4 + 1] = L.bend * 0.5;
+      s.bufCol[i * 4 + 1] = L.bend * 0.5 + beat * .43 * Math.sin(s.phase[i]);
     }
     if (form.visible) update(this.gl, s.inst, 4, s.bufPos, form.visible * 4);
     if (form.visible) update(this.gl, s.inst, 5, s.bufDir, form.visible * 4);
@@ -1348,7 +1409,7 @@ export class Creatures {
     p = this.fish;
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
-      this.setSpecies(p, s.sp, glowOf(this.pods.length + si));
+      this.setSpecies(p, s.sp, glowOf(this.pods.length + si) + f.beat * this.levelOf(this.pods.length + si) * 1.8);
       const form = music(this.pods.length + si);
       if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);
     }
