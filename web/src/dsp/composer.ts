@@ -47,6 +47,18 @@ export interface WorldNote {
 
 interface Motif { deg: number[]; dur: number[] }
 
+/** Keep the first cell recognizable across different keys and tempos.
+ * Later phrases answer this same motif in the world's usual register. */
+export function openingMotif(w: WorldMusic): Motif {
+  const contours: Record<Contour, number[]> = {
+    wave: [0, 2, 4, 1, 0], leap: [0, 4, 2, 6, 4], stars: [4, 9, 6, 2, 7],
+    low: [2, 1, -1, 0], step: [2, 1, 0, -1],
+  };
+  const shape = contours[w.contour];
+  const dur = w.cells[0];
+  return { deg: dur.map((_, i) => shape[i % shape.length]), dur };
+}
+
 export class Composer {
   private rng: Rng;
   private w: WorldMusic | null = null;
@@ -74,7 +86,7 @@ export class Composer {
     const was = this.w;
     this.w = w;
     if (!w) return;
-    this.motifA = this.newMotif();
+    this.motifA = openingMotif(w);
     this.motifB = this.newMotif();
     this.section = 0;
     this.phrase = 0;

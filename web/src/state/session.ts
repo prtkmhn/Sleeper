@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { composeFromWords } from './compose';
 import { computeSoundParams } from '../core/context';
-import { eraAt } from '../core/garden';
+import { eraAt, realmOf, worldMusicFor } from '../core/garden';
 import { modeById } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
@@ -159,6 +159,11 @@ function recompute(sendMode = false): void {
   if (!player.ready) return;
   // A replaced AudioContext has a new engine, even if the choice hasn't changed.
   if (sendMode || player.modeId !== now) {
+    // Send the world before the mode. The worklet schedules the opening
+    // phrase immediately, before the next React effect can run.
+    const journey = state.sessionId && sessionById(state.sessionId)?.journey;
+    const realm = journey ? eraAt(state.sessionProgress).era.realm : realmOf(state.modeId);
+    player.setWorld(worldMusicFor(realm));
     player.setMode(mode, params);
     const st = settings.get();
     player.setTrims(st.trims[state.modeId] ?? {});

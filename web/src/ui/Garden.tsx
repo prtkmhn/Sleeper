@@ -1,7 +1,7 @@
 // Listening, drawing and exploring the map have separate input paths.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { modesInRealm, songsInRealm, worldMusicFor, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
+import { modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
@@ -190,7 +190,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
 
   // Each world gives the music its own voice.
-  useEffect(() => { player.setWorld(worldMusicFor(realm)); }, [realm]);
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
   useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
   useEffect(() => {

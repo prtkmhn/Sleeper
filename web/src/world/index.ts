@@ -351,7 +351,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let gyro = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
   let dragYaw = 0, dragPitch = 0, elevation = 0;
   let cam: V3 = [0, scene.depth, 0];
-  const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 3.4, sideways: false };
+  const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 1.85, sideways: false };
   let flash = 0, veilNow = 0;
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
@@ -468,6 +468,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
         shownLook = look;
+        dragYaw = yaw = dragPitch = elevation = 0;
         rebuild();
         cam = [cam[0], shown.depth, cam[2]];
         host.onArrive?.(scene.realm, realmName(scene.realm));
