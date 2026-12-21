@@ -582,6 +582,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     timer?.begin('post');
     post.finish(time, {
+      shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
       sea, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,

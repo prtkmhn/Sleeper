@@ -90,6 +90,7 @@ vec3 shafts(vec2 uv,float depth) {
 uniform vec3 uTint;
 uniform vec3 uScatter;
 uniform float uRaw;
+uniform float uShadowLift;
 ${SWELL}
 uniform vec3 uRipple;
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
@@ -128,6 +129,16 @@ void main() {
   // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
   float z = texture(uDepth,uv).r;
   float meters = 42. / (420. - z * 419.9);
+  if(uShadowLift>.5) {
+    // Meter warm fur or cool skin in the foreground depth range. Lift
+    // mid-shadows proportionally, leaving black water and hot rims alone.
+    float peak=max(max(col.r,col.g),col.b);
+    float nearField=1.-smoothstep(35.,60.,meters);
+    float gain=uShadowLift<1.5
+      ? smoothstep(.006,.04,col.r-col.b)*1.3/(1.+5.*peak)
+      : smoothstep(.003,.019,peak)*smoothstep(.06,.33,col.r/max(.001,peak))*3.1/(1.+20.*peak);
+    col*=1.+gain*nearField;
+  }
   if(uShaftMode>.5) {
     vec3 beam=shafts(uv,meters);
     if(uShaftMode>1.5) { o=vec4(sqrt(beam*3.),1.); return; }
@@ -179,6 +190,7 @@ void main() {
 }`;
 
 export interface PostSettings {
+  shadowLift?: number;
   engine?: number;
   shafts?: number;
   ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
@@ -267,6 +279,7 @@ export class Post {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sc.depthTex ?? null);
     gl.uniform1i(p.u.uDepth, 2);
     gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
+    gl.uniform1f(p.u.uShadowLift,s.shadowLift ?? 0);
     gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
     gl.uniform1f(p.u.uEngine,s.engine ?? 0);
     gl.uniform1f(p.u.uSmooth,this.msaa ? 0 : 1);
