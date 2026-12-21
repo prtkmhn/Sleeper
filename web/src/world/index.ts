@@ -59,6 +59,8 @@ export interface World {
   /** How far out you've pinched, 0 (in the water) .. 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
+  /** How dark the dive veil is right now, 0 (clear) .. ~0.9 (mid-dive). */
+  readonly veiled: number;
   /** The world on the map under a screen point (-1..1, y up), or ''. */
   mapHit(nx: number, ny: number): string;
   /** Glow a world on the map while a finger is over it. */
@@ -346,7 +348,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let dragYaw = 0;
   let cam: V3 = [0, scene.depth, 0];
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 3.4, sideways: false };
-  let flash = 0;
+  let flash = 0, veilNow = 0;
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
@@ -449,12 +451,14 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
 
     // dives and drifts between realms
     let veil = 0, offY = 0, offX = 0, rush = 0;
+    veilNow = 0;
     if (dive.t >= 0) {
       // Real time, not the capped step: a slow or throttled browser must still arrive in
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
       const p = clamp(dive.t / dive.dur);
       veil = Math.sin(p * Math.PI) ** 2 * 0.92;
+      veilNow = veil;
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
@@ -621,6 +625,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get realm() { return shown.realm; },
     zoom(z, now) { zoomTo = clamp(z); if (now) map.zoom = zoomTo; if (zoomTo === 0 && map.zoom < 0.01) map.focus = ''; },
     get zoomed() { return map.zoom; },
+    get veiled() { return veilNow; },
     mapHit(nx, ny) { return map.zoom > 0.6 ? map.hit(nx, ny) : ''; },
     mapHover(id) { map.highlight(id); },
     diveInto(id) { map.focus = id; map.highlight(''); zoomTo = 0; },

@@ -409,7 +409,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.strokeStyle = hexA(c2, (1 - k) * 0.45); ctx.lineWidth = 1.5 * (1 - k) + 0.5;
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.35 + 0.9 * k), 0, Math.PI * 2); ctx.stroke();
       }
-      if ((A.zoomed ?? 0) > 0.1) return;
+      if ((A.zoomed ?? 0) > 0.1 || (A.veiled ?? 0) > 0.3) return;
       // One quiet pearl tag per part, on its biggest group: which animals play what.
       // The part that is coming in during the intro gets a soft halo and its animal's name.
       const tg = tagRef.current;
@@ -444,9 +444,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         ctx.font = `${intro ? 600 : 500} ${intro ? 13 : 11}px system-ui, sans-serif`;
         const tw = ctx.measureText(text).width + 16;
         ctx.fillStyle = intro ? 'rgba(40,30,10,.55)' : `rgba(8,22,30,${0.28 + lit * 0.5})`;
-        ctx.beginPath(); ctx.roundRect(p.x - tw / 2, y - 10, tw, 20, 10); ctx.fill();
+        const tx = clampN(p.x, tw / 2 + 8, w - tw / 2 - 8);
+        ctx.beginPath(); ctx.roundRect(tx - tw / 2, y - 10, tw, 20, 10); ctx.fill();
         ctx.fillStyle = intro ? 'rgba(255,236,190,.98)' : `rgba(236,246,244,${off ? 0.4 : 0.62 + lit})`;
-        ctx.fillText(text, p.x, y + 0.5);
+        ctx.fillText(text, tx, y + 0.5);
       }
       const i = selectedRef.current?.group ?? hoverI.current;
       const target = i >= 0 && spot(i);
