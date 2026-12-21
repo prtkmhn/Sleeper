@@ -1,3 +1,4 @@
+import { musician } from './conductor/players';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
 import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
@@ -24,7 +25,6 @@ import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 export type GardenSheet = 'library' | 'timer' | 'mix' | 'sensors' | 'settings' | 'describe';
 
 const getTelemetry = () => player.telemetry;
-const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 const background = (k: Part): k is LayerName => k !== 'tone' && k !== 'sea' && !VOICES.includes(k as Voice);
 
@@ -231,6 +231,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onContextMenu={(e) => e.preventDefault()} />
 
       <div ref={tagRoot} aria-hidden="true" />
+      <aside className="recalls">
+        {!mapOn && api && Array.from(controller.current?.muted ?? []).map(i=>api.groups[i] &&
+          <button className="recall" key={i} aria-label={'Recall '+musician(api,i).label}
+            onClick={()=>controller.current?.partAction(i,'mute')}>
+            <svg viewBox="0 0 24 24"><path d="M2 7v10l5-4q8 8 15-1-7-9-15-1Z"/><circle cx="17" cy="12" r="1"/></svg>
+          </button>)}
+      </aside>
       <header className="g-head">
         <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
@@ -323,4 +330,3 @@ function EraTrail({ at }: { at: number }) {
     </ol>
   );
 }
-

@@ -1,3 +1,5 @@
+import { feedback } from './light';
+import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import { PARTS } from '../../core/voices';
 import { getSession, play, setVolume } from '../../state/session';
@@ -13,6 +15,7 @@ interface Actions {
 }
 
 export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, map:boolean, actions:Actions) {
+  const light=feedback(el,world);
   const labels=world && tags(root,world,performance.now());
   const muted=new Set<number>(), levels=new Map<number,number>();
   let solo=-1, scale=1, timer=0, focusTimer=0;
@@ -20,13 +23,16 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const command=(cmd:Parameters<typeof player.conduct>[0])=>player.conduct?.(cmd);
   function volume(v:number) {
     setVolume(clamp(v));
+    light.flash('volume',clamp(v));
   }
   function tempo(value:number) {
     scale=clamp(value,.8,1.25);
     command({kind:'tempo',scale});
+    light.flash('tempo',Math.round((stageFor(mode)?.tempo.start ?? getSession().params.tempo)*scale));
   }
   const accent=(x=0,y=0)=>{
     command({kind:'accent',x,y});
+    light.flash('accent',0,x,y);
     world?.touch(x,y,'tap'); world?.touch(x,y,'release');
   };
   function select(i:number) {
@@ -38,6 +44,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(!world?.groups[i]) return;
     const {part}=musician(world,i);
     labels?.show(i);
+    if(kind!=='solo'||solo!==i) light.flash(kind,clamp(amount,-1,1),i);
     if(kind==='cue') {
       command({kind,part});
       if(solo<0) {
@@ -164,6 +171,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const hits=[...player.telemetry.hits];
   function frame(t:number) {
     raf=requestAnimationFrame(frame);
+    light.draw(t,pair||dragging?[]:path,solo);
     if(!world) return;
     const tel=player.telemetry, playing=getSession().playing;
     pulse=beats!==tel.beats?1:pulse*.92;
