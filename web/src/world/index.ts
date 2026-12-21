@@ -334,7 +334,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   say('Waking the animals…', 0.6);
   await frameNow();
   const creatures = new Creatures(gl);
-  const fx = new Fx(gl, QUALITY[0].particles);
+  const fx = new Fx(gl, 9000);
   say('Letting the light in…', 0.85);
   await frameNow();
 
@@ -392,7 +392,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const style = R.islandStyle as RealmLook['islandStyle'];
     scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
     const hasJelly = scene.species.includes('jelly');
-    const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
+    const fxLook: FxLook = { realm: shown.realm, snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
     const acc = hex(R.accent);
     fx.build(fxLook, mix3(acc, [0.7, 0.85, 1], 0.5), mix3(acc, [1, 0.55, 0.85], 0.5), seed, q.detail);
     creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), [0, shown.depth, 0], seed, q.detail);

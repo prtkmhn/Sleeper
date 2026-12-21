@@ -18,6 +18,7 @@ ${WRAP}
 layout(location = 0) in vec4 aSeed;
 uniform mat4 uViewProj;
 uniform vec2 uViewport;
+uniform float uWater;
 uniform float uKind;       // 0 snow, 1 plankton, 2 bubbles, 3 sparks
 uniform float uBox;
 uniform float uSize;
@@ -34,6 +35,15 @@ void main() {
   else if (uKind < 1.5) drift = uCurrent * 0.3;
   else if (uKind < 2.5) drift = vec3(0.0, 1.1 + aSeed.w * 0.9, 0.0) + uCurrent * 0.2;
   else drift = vec3(0.0, 0.7 + aSeed.w * 0.6, 0.0) + uCurrent * 0.4;
+  // The water column carries ice down, air up, and spores in slow eddies.
+  float side = sin(ph * 17.0);
+  drift.x += side * (0.08 + 0.16 * aSeed.y);
+  if (uWater == 1.0) drift.y += 0.24 * sin(ph);
+  if (uWater == 2.0) drift.y += 0.34;
+  if (uWater == 3.0) drift.x += 0.34 * sin(ph);
+  if (uWater == 4.0) drift.y -= 0.35 * aSeed.z;
+  if (uWater == 5.0) drift.y += 0.18;
+  if (uWater == 6.0) drift *= 0.42;
   vec3 p = s * uBox + drift * uTime;
   p += vec3(sin(uTime * 0.31 + ph), sin(uTime * 0.23 + ph * 1.3), cos(uTime * 0.27 + ph)) * (uKind > 1.5 && uKind < 2.5 ? 0.15 : 0.45);
   p = wrapAround(p, uBox);
@@ -59,9 +69,9 @@ void main() {
   float size = uSize * (0.5 + aSeed.w);
   if (uKind > 1.5 && uKind < 2.5) size *= 1.0 + abs(uRush) * 2.0;
   if (uKind > 2.5) size *= 1.45;
-  gl_PointSize = clamp(size * uViewport.y / dist, 1.0, 8.0);
-  float near = smoothstep(4.0, 9.0, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
-  vAlpha = near * far * 0.5;
+  gl_PointSize = clamp(size * uViewport.y / dist, 1.5, 27.0);
+  float near = smoothstep(1.3, 4.6, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
+  vAlpha = near * far;
   vKind = uKind;
   vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
@@ -69,6 +79,7 @@ void main() {
 const PART_FS = `#version 300 es
 ${COMMON}
 uniform float uAmount;
+uniform float uWater;
 in float vAlpha; in float vKind; in float vTw;
 out vec4 outColor;
 void main() {
@@ -84,6 +95,14 @@ void main() {
     c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
     a = ring * 0.4 + spec * 0.5;
   } else { c = mix(vec3(1.0, 0.18, 0.025), vec3(1.0, 0.78, 0.26), 1.0 - smoothstep(0.0, 0.42, r)) * (1.9 + uBeat) * vTw; a = pow(1.0 - r, 1.4); }
+  if (vKind < 1.5) {
+    vec3 pollen = uWater == 4.0 ? vec3(0.48,0.85,1.0) :
+      uWater == 6.0 ? mix(vec3(0.04,1.0,0.94),vec3(0.75,0.24,1.0),vTw) :
+      uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
+    float core = 1.0 - smoothstep(0.05,0.38,r);
+    c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
+    a = (core + 0.48 * (1.0-r)*(1.0-r)) * (0.22 + 0.94*vTw);
+  }
   outColor = vec4(c * a * vAlpha * uAmount, 0.0);
 }`;
 
@@ -207,7 +226,7 @@ void main() {
 }`;
 
 export interface FxLook {
-  snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number;
+  realm?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies: number; siphon: number;
 }
 
 export interface Stir { p: V3; t: number }
@@ -286,11 +305,11 @@ export class Fx {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
     const r = new Rand(seed + 5), gl = this.gl;
-    this.jellyN = Math.ceil(Math.sqrt(look.jellies) * (5 + 8 * detail));
+    this.jellyN = Math.ceil(Math.pow(look.jellies, 0.68) * (6 + 9 * detail));
     if (this.jellyN) {
       const bs: number[][] = [[], []], ts: number[][] = [[], []];
       for (let i = 0; i < this.jellyN; i++) {
-        const seedV = [r.next(), r.next(), r.next(), r.range(0.72, 1.32)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
+        const seedV = [r.next(), r.next(), r.next(), r.range(1.04, 1.86)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
         if (i === 0 && look.jellies >= 2) seedV[0] = -1;
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
@@ -335,13 +354,15 @@ export class Fx {
     const st = new Float32Array(16).fill(-99);
     this.stirs.slice(-4).forEach((s, i) => st.set([s.p[0], s.p[1], s.p[2], s.t], i * 4));
     gl.uniform4fv(p.u.uStir, st);
-    const N = this.maxParticles * amount;
+    const water = ['', 'lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss'].indexOf(this.look.realm ?? '');
+    gl.uniform1f(p.u.uWater, water);
+    const N = 9000 * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.06], [1, this.look.plankton, 26, 0.09], [2, this.look.bubbles * 0.35 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.08],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.9, 24, 0.07], [3, this.look.sparks, 30, 0.155],
     ];
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
-      const n = Math.floor(N * 0.14 * Math.min(1.5, share));
+      const n = Math.floor(N * 0.44 * Math.min(1.5, share));
       if (n <= 0) continue;
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;

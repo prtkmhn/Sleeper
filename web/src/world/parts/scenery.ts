@@ -355,7 +355,7 @@ void main() {
     alb += vec3(0.095, 0.075, 0.04) * uLight * drift * (0.75 + 0.45 * crest);
     // Magma shows through narrow seams, leaving dark rock between the vents.
     float seam = abs(drift - 0.53);
-    emit = vec3(0.65, 0.095, 0.012) * uVent * (0.15 + 0.85 * detail)
+    emit = vec3(1.15, 0.16, 0.012) * uVent * (0.15 + 0.85 * detail)
          * (0.32 * (1.0 - smoothstep(0.0, 0.085, seam)) + 1.0 - smoothstep(0.0, 0.014, seam));
   }
   else if (vMat == 2) {
@@ -366,7 +366,7 @@ void main() {
     alb *= 0.85 + 0.3 * smoothstep(0.22, 0.3, pr) * (1.0 - smoothstep(0.3, 0.42, pr)) - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
-    emit += alb * vec3(0.48, 0.21, 0.18) * uLight;
+    emit += alb * vec3(0.98, 0.45, 0.45) * uLight;
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
     emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
@@ -402,7 +402,7 @@ void main() {
     float f = 1.0 - abs(dot(n, normalize(uCam - vWp)));
     alb *= 0.82 + 0.3 * detail;
     vec3 inner = mix(vec3(0.35, 0.78, 1.0), uAccent, 0.3);
-    emit = inner * (0.1 + 0.55 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
+    emit = inner * (0.19 + 0.85 * f * f) * (0.75 + 0.35 * uGlow) * (0.8 + 0.2 * sin(uTime * 0.4 + vWp.y * 0.7));
     float glint = pow(max(dot(n, normalize(v + uSunDir)), 0.0), 32.0);
     float layer = vWp.y * 1.55 + 0.34 * vWp.x + 2.6 * detail;
     float frost = smoothstep(0.84, 1.0, sin(layer));
@@ -599,7 +599,7 @@ void main() {
       float back = pow(max(dot(-v, uSunDir), 0.0), 2.0) * (0.35 + uLight);
       // light through the thin middle of the blade, a warm glow behind it
       float thin = 1.0 - 0.5 * smoothstep(0.2, 0.9, abs(vAcross));
-      emit = kb * (back * 0.75 * thin * (0.85 + 0.3 * ridge) * (1.0 - bulb * 0.5) + 0.06 * uLight);
+      emit = kb * (back * 1.22 * thin * (0.85 + 0.3 * ridge) * (1.0 - bulb * 0.5) + 0.12 * uLight);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a frond: quilted into chevron segments down a central seam, pale and lit through from above
@@ -669,11 +669,11 @@ export class Scenery {
     const giantKelp = (p: V3, L: number) => {
       const dir: V3 = norm([r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)]), hue = r.next(), ph = r.range(0, 20);
       addPlant(p, dir, L, r.range(0.16, 0.26), hue, 5, 0, ph);
-      const n = Math.round((10 + 8 * detail) * L / 45);
+      const n = Math.round((16 + 12 * detail) * L / 45);
       for (let k = 0; k < n; k++) {
         const t0 = Math.min(0.995, 0.12 + 0.88 * (k + r.range(0, 0.8)) / n);
         const turn = (k * 7 + Math.floor(r.range(0, 3))) % 16;
-        addPlant(p, dir, L, r.range(0.5, 0.85) * (1.15 - 0.3 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
+        addPlant(p, dir, L, r.range(0.62, 1.06) * (1.15 - 0.3 * t0), (hue + r.range(-0.15, 0.15) + 1) % 1, 6, turn + t0, ph);
       }
     };
     /** A sea lily: a jointed stalk with a crown of feathery arms. */
@@ -767,6 +767,25 @@ export class Scenery {
         island(g, p, sr, look.islandStyle, seed + i * 7.3 + k * 1.9 + 40);
       }
     }
+    // Small suspended gardens in front of the far ridge leave a clear swim lane.
+    if (['lagoon', 'abyss', 'ember'].includes(look.realm)) {
+      for (const [x, y, z, radius] of [[-16,-6,11,5.3], [22,1,-13,6.7], [-29,9,-39,4.2]]) {
+        const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x);
+        for (let j = 0; j < shelves.length; j += Math.max(1, Math.ceil(shelves.length / 16))) {
+          const p = shelves[j].p;
+          if (look.realm === 'lagoon') {
+            if (j % 3) branchCoral(g, r, p, r.range(1.4, 3.8), r.pick(coralCols));
+            else fanCoral(g, r, p, 2.6, r.pick(coralCols));
+          } else crystal(g, r, p, r.range(0.7, 2.6), acc);
+        }
+      }
+    }
+    if (look.islandStyle === 'ice') {
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        island(g, [side * (30 + i * 2), bandY - 23 + i * 12, 4 - 7 * i],
+          15 + 3 * r.next(), 'ice', seed + side * (78 + i), i > 2);
+      }
+    }
     // Layered slopes beyond the channel. In the ice cave a broken roof
     // mirrors these silhouettes, with cold hanging spires above the channel.
     for (let i = -5; i <= 5; i++) {
@@ -779,6 +798,9 @@ export class Scenery {
       }
     }
     if (look.kelp >= 0.8) {
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        giantKelp(root(side * (13 + i * 2.6), 21 - i * 8), r.range(52, 69));
+      }
       // Kelp grows in stands with a clearing for the moving schools.
       // Stands all round the clearing; on the camera's side they keep to the edges, so a
       // few near stipes cross the view without hiding the schools.
@@ -814,7 +836,7 @@ export class Scenery {
       if (st === 'vent') {
         // Place the main black smokers at staggered depths. The camera can
         // circle the field and see a different side of the same vents.
-        const vents = [[-12, -19, 17], [12, -26, 13], [3, -50, 22], [-30, -46, 18],
+        const vents = [[-12, -19, 24], [12, -26, 20], [3, -50, 22], [-30, -46, 18],
           [32, -13, 19], [-26, 25, 16], [20, 27, 13], [-5, 20, 9], [8, -83, 23], [55, -71, 29], [-44, -86, 27]];
         const basalt = hex('#44312b');
         for (const [x, z, h] of vents) {

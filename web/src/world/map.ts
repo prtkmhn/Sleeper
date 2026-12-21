@@ -190,12 +190,41 @@ export class OceanMap {
       ctx.fill();
     }
     ctx.restore();
+    // Silhouettes on the shelf echo the destination below.
+    ctx.save();
+    ctx.translate(cx, cy - r * 0.31);
+    ctx.scale(r, r);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.048;
+    for (let j = -3; j <= 3; j++) {
+      const x = j * 0.19, h = 0.24 + 0.32 * Math.sin(j * 2.1 + 1) ** 2;
+      ctx.strokeStyle = css(lift(acc, 0.56), 0.94);
+      ctx.fillStyle = css(lift(acc, 0.28), 0.9);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      if (isl.id === 'kelp') {
+        const sway = Math.sin(t + j) * 0.1;
+        ctx.bezierCurveTo(x - 0.18, -h * 0.4, x + 0.18, -h, x + sway, -h * 1.6);
+      } else if (isl.id === 'lagoon') {
+        ctx.lineTo(x, -h); ctx.moveTo(x, -h * 0.42); ctx.lineTo(x - 0.1, -h * 0.78);
+        ctx.moveTo(x, -h * 0.6); ctx.lineTo(x + 0.11, -h * 0.9);
+      } else if (isl.id === 'coral') {
+        ctx.moveTo(x - 0.095, -0.12); ctx.quadraticCurveTo(x, -0.28, x + 0.095, -0.12);
+      } else if (isl.id === 'ember') {
+        ctx.fillRect(x - 0.064, -h, 0.128, h);
+        ctx.moveTo(x - 0.06, -h); ctx.lineTo(x + 0.06, -h);
+      } else {
+        ctx.lineTo(x + 0.07, -h); ctx.lineTo(x + 0.14, 0); ctx.fill();
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
     // a bright rim of life on top in the world's accent colour
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) {
       const a = -0.85 + i * 0.21, x = cx + Math.cos(a - 1.5708) * r * 0.75 * Math.sin(a + 1.5708) * 1.15, y = cy - r * 0.33 - Math.abs(Math.sin(i * 1.7)) * r * 0.08;
-      const s = r * (0.05 + 0.04 * Math.sin(t * 1.3 + i));
+      const s = r * (0.028 + 0.018 * Math.sin(t * 1.3 + i));
       const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3);
       g.addColorStop(0, css(lift(acc, 0.4), 0.9)); g.addColorStop(1, css(acc, 0));
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 3, 0, 6.283); ctx.fill();
