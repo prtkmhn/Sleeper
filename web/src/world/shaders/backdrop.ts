@@ -214,9 +214,10 @@ vec3 openWater(vec3 d) {
 }
 in vec2 vUv; out vec4 o;
 void main() {
-  vec4 a = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
-  vec4 b = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-  vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
+  vec4 nearPoint = uInvViewProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  // Subtract the camera in homogeneous coordinates. Normalization cancels
+  // the perspective divide and the distance to the near plane.
+  vec3 d = normalize(nearPoint.xyz - uCam * nearPoint.w);
   float stageWeight = uStageLight.w;
   vec3 c = vec3(0.0);
   if (stageWeight < 1.0) {
