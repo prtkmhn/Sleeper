@@ -605,7 +605,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     vec2 yz=vec2(0.);
     for(int j=0;j<5;j++) {
       float s=radius*(float(j)+.5)/4.5/uLen;
-      float theta=smoothstep(.06,.44,s)*(.51*sin(phase-1.8*s-.6*u)+.23*stroke);
+      float theta=smoothstep(.06,.44,s)*(.48*sin(phase-1.8*s-.6*u)+.20*stroke);
       yz+=vec2(sin(theta),cos(theta));
     }
     p.y+=radius*yz.x*.2;
@@ -1240,6 +1240,12 @@ void main() {
     if(uDebug==6.) { outColor=vec4(key*.5,1.); return; }
     vec3 film=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+fres*1.6+dot(n,v)*.7+vUv.x*.8));
     col=albedo*(key+through*direct)+spec*.34*direct*mix(albedo,uTopC,.4);
+    if(ray) {
+      // A grazing highlight follows the curvature of the lit leading edge.
+      float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
+      float glint=pow(max(dot(n,h),0.),28.);
+      col+=vec3(.28,.57,.64)*direct*max(0.,dot(n,uSunDir))*(.55*edge+.31*glint);
+    }
     col+=film*uFish*direct*max(dot(n,uSunDir),0.)*(.026*fres+.22*spec);
     col=mix(col,col*tint*1.75,abs(uMusic.x)*.58);
     if(uDebug==3.) { outColor=vec4(.5+.5*n,1.); return; }
@@ -1766,12 +1772,14 @@ export class Creatures {
       if(id==='siphonophore') tilt=1.05;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
       if(f.engine && id==='manta') {
-        roll=.13+.07*sin(.51*t)+.08*turn;
-        dir[2]=.86+.24*sin(t*.22);
+        roll=.23+.08*sin(.51*t)+.08*turn;
+        dir[2]=.86+.17*sin(t*.22);
         p[0]=p[0]*.47-1.6;
         p[1]+=1.4;
       }
       if(f.engine && id==='parrotfish') {
+        dir[0]=1;
+        dir[2]=.18*sin(t*.4);
         p[1]+=1.4;
         p[2]+=5;
         p[0]=p[0]*.7+1.6;

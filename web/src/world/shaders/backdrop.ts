@@ -238,8 +238,8 @@ void main() {
       vec3 mirror = water(reflect(d,n))*.62+sea*(.65+.35*max(dot(n,d),0.));
       float glimmer=pow(max(0.,dot(n,normalize(uSunDir+d))),18.);
       float light=pow(max(dot(d,uSunDir),0.),6.);
-      vec3 crest=vec3(1.,.9,.65)*(glimmer*light*3.+sparkle*2.2);
-      mirror+=vec3(.015,.14,.13)*smoothstep(.31,.57,d.y);
+      vec3 crest=vec3(1.,.9,.65)*(glimmer*light*3.+sparkle*3.5*pow(max(dot(d,uSunDir),0.),3.));
+      mirror+=vec3(.008,.16,.14)*smoothstep(.31,.57,d.y);
       sea = mix(sea,mix(mirror,sky,window)+crest,smoothstep(.19,.53,d.y));
     }
     if(uDebug>1. && uDebug<8. && uDebug!=5.) sea=vec3(0.);

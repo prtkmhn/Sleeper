@@ -31,11 +31,13 @@ void main(){
     vec3 p=uCam+d*r;
     float lit=direct(uStaticDepth,uStaticVP,p)*direct(uMovingDepth,uMovingVP,p);
     vec2 q=p.xz-p.y*uSunDir.xz/uSunDir.y;
-    float focus=smoothstep(.99,1.86,focusedLight(q/19.,uQuality<.5?4.:3.));
+    float focus=smoothstep(1.07,1.86,focusedLight(q/19.,uQuality<.5?4.:3.));
+    float gate=smoothstep(.92,1.45,focusedLight(q/31.,uQuality<.5?3.:2.));
+    focus=focus*.68+gate*.32;
     integral+=lit*focus*downLight(p)*exp(-extinction*r)*(2.*t);
   }
   float phase=.24+.69/pow(max(.14,1.36-1.2*dot(d,uSunDir)),1.5);
-  o=vec4(integral*vec3(.63,.91,1.)*(phase*reach*.015/float(count)),min(1.,42./(420.-z*419.9)/60.));
+  o=vec4(integral*vec3(.45,.93,1.)*(phase*reach*.020/float(count)),min(1.,42./(420.-z*419.9)/60.));
 }`;
 
 const FILTER = `#version 300 es

@@ -485,7 +485,7 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     g.z=.16*amp*fork+.06*sin(p.z*2.+sand.b);
     vec4 grit=texture(uRelief,p.xz*1.4);
     g.xz+=.35*(grit.xy-.5);
-    alb=vec3(.86,.76,.56)*clamp(.48+vCol.r,.54,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
+    alb=vec3(.92,.77,.52)*clamp(.48+vCol.r,.54,1.)*(.8+.24*sand.b+.14*grit.a+.05*amp*fork);
   } else {
     bool rock=vMat==0;
     vec3 q=rock?p:p*4.;
@@ -670,7 +670,7 @@ void main() {
     float press = exp(-.22*dot(vWp-uContact.xyz,vWp-uContact.xyz))*uContact.w;
     if(vMat==0) ao*=clamp(.53+vCol.r,.45,1.);
     if(vMat==2 || vMat==5 || vMat==6) {
-      alb=vCol*vec3(2.55,1.28,1.24);
+      alb=vCol*vec3(2.65,1.36,1.24);
       ao=.79+.21*max(n.y,0.);
     }
     relief(vWp,n,alb,ao);

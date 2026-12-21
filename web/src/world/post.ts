@@ -169,7 +169,7 @@ void main() {
     col=pow(col,vec3(1.12,1.065,1.04));
   }
   float vig = 1. - smoothstep(.26,.79,length(c * vec2(1.,.85)));
-  col *= mix(0.55, 1.0, vig);
+  col *= mix(uEngine>.5 ? .78 : .55, 1.0, vig);
   col = pow(col, vec3(1.0 / 2.2));
   // Moving bands of scattered light conceal the geometry handoff.
   float wash = sin(vUv.y * 12.0 + uTime * 1.5 + sin(vUv.x * 4.0 + uTime));

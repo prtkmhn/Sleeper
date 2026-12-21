@@ -132,7 +132,7 @@ vec3 fogged(vec3 col, vec3 wp) {
     vec3 T = exp(-extinction*dist*(.64+.68*smoothstep(23.,68.,dist)));
     vec3 S = exp(-vec3(.032,.020,.014)*dist);
     if(uDebug==7.) return T;
-    float occlusion = .76+.24*smoothstep(.005,.17,col.g);
+    float occlusion = .47+.53*smoothstep(.005,.18,col.g);
     vec3 filtered = col*T + sea*(1.-S)*mix(occlusion,1.,smoothstep(35.,82.,dist));
     return mix(filtered,sea,smoothstep(54.,106.,dist));
   }
