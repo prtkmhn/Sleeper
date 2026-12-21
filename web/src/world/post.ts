@@ -1,3 +1,4 @@
+import { multisample } from './msaa';
 import { SWELL } from './shaders/coast';
 // The lens: the scene is drawn into a bright (HDR) image, its brightest light spills into a soft bloom, and a final
 // pass tones it down to the screen with a gentle underwater wobble, vignette, grain, and the veil used when you
@@ -56,6 +57,7 @@ uniform sampler2D uScene; uniform sampler2D uBloom;
 uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
 uniform sampler2D uDepth;
 uniform vec3 uMist;
+uniform float uSmooth;
 uniform float uDensity;
 uniform float uShaftMode;
 uniform highp sampler2D uShafts;
@@ -140,6 +142,15 @@ void main() {
   col *= uExposure * (1.0 + uFlash);
   // Preserve warm colony tips against the blue shadows after tone mapping.
   col = aces(col);
+  if(uSmooth>.5) {
+    vec2 stepUV=.65/vec2(textureSize(uScene,0));
+    vec3 a=aces(texture(uScene,uv+stepUV.xy).rgb*uExposure);
+    vec3 b=aces(texture(uScene,uv-stepUV.xy).rgb*uExposure);
+    vec3 c1=aces(texture(uScene,uv+vec2(stepUV.x,-stepUV.y)).rgb*uExposure);
+    vec3 d=aces(texture(uScene,uv-vec2(stepUV.x,-stepUV.y)).rgb*uExposure);
+    float edge=max(length(a-b),length(c1-d));
+    col=mix(col,(a+b+c1+d)*.25,.36*smoothstep(.21,.68,edge));
+  }
   float luma = dot(col,vec3(.2126,.7152,.0722));
   col = max(vec3(0.),mix(vec3(luma),col,1.+uScatter.z*.62));
   float vig = 1. - smoothstep(.26,.79,length(c * vec2(1.,.85)));
@@ -160,6 +171,8 @@ export interface PostSettings {
 
 export class Post {
   raw = false;
+  msaa?: ReturnType<typeof multisample>;
+  private level = -1;
   hdr: boolean;
   scene: Target | null = null;
   private mips: Target[] = [];
@@ -176,12 +189,14 @@ export class Post {
     this.vao = gl.createVertexArray()!;
   }
 
-  resize(w: number, h: number, levels: number): void {
-    if (w === this.w && h === this.h && levels === this.levels && this.scene) return;
+  resize(w: number, h: number, levels: number, level: number): void {
+    if (w === this.w && h === this.h && levels === this.levels && level===this.level && this.scene) return;
     this.free();
     this.w = w; this.h = h; this.levels = levels;
     try { this.scene = target(this.gl, w, h, this.hdr, true); }
     catch { this.hdr = false; this.scene = target(this.gl, w, h, false, true); }
+    this.level=level;
+    this.msaa=multisample(this.gl,this.scene,this.hdr,level);
     let mw = w, mh = h;
     for (let i = 0; i < levels; i++) {
       mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1);
@@ -192,7 +207,7 @@ export class Post {
   /** Binds the scene image so the world can draw into it. */
   begin(): void {
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene!.fb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msaa?.fb ?? this.scene!.fb);
     gl.viewport(0, 0, this.w, this.h);
   }
 
@@ -235,6 +250,7 @@ export class Post {
     gl.uniform1i(p.u.uDepth, 2);
     gl.uniform3fv(p.u.uMist, s.mist ?? s.veilColor);
     gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
+    gl.uniform1f(p.u.uSmooth,this.msaa ? 0 : 1);
     gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);
     gl.uniform3fv(p.u.uTint, s.tint ?? s.veilColor);
@@ -259,6 +275,7 @@ export class Post {
   }
 
   free(): void {
+    this.msaa?.destroy(); this.msaa=undefined;
     if (this.scene) freeTarget(this.gl, this.scene);
     for (const m of this.mips) freeTarget(this.gl, m);
     this.scene = null; this.mips = []; this.w = this.h = 0;

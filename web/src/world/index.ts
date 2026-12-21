@@ -452,7 +452,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const sc = QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-    post.resize(cw, ch, QUALITY[level].bloom);
+    post.resize(cw, ch, QUALITY[level].bloom,level);
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
@@ -530,7 +530,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const glow = scene.glow;
     const voidWater = !scenery.setStage && activeStage &&
       ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
-    if (!voidWater) scenery.render(f, glow, current);
+    if (!voidWater) {
+      if(post.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      scenery.render(f, glow, current);
+      if(post.msaa) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    }
     if (!reefOnly && activeStage)
       bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail));
     if (!reefOnly) {
@@ -560,6 +564,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
+    post.msaa?.resolve();
     const integrate = engine && level < 3;
     if (integrate) {
       timer?.begin('shafts');
@@ -735,7 +740,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },
-    stats: () => ({ gpuMs: timer?.ms, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
+    stats: () => ({ gpuMs: timer?.ms, samples: post.msaa?.count ?? 0, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {

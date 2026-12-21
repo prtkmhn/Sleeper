@@ -491,6 +491,7 @@ out vec4 outColor;
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
+  float coverage = 1.;
   vec3 alb = vCol;
   vec3 emit = vec3(0.0);
   float detail = vnoise(vWp * 1.7);
@@ -606,6 +607,7 @@ void main() {
     emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
     float lattice = fanMask(vWp,vN,detail);
+    coverage = smoothstep(.04,.42,lattice);
     alb *= .51+.34*detail+.32*lattice;
     emit = alb * (uAccent * uGlow * 0.4 * (1.0 - uLight) + vec3(0.46, 0.16, 0.24) * uLight);
   } else if (vMat == 6) {
@@ -650,7 +652,7 @@ void main() {
     else shine=0.;
     if(uDebug==2.) {outColor=vec4(net(vWp,0.)*.35,1.);return;}
     col = alb*underwaterLight(vWp,n,ao,vMat==1?0.:.75) + shine + (vec3(.65,.34,.14)+uAccent)*press;
-    outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),1.);
+    outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),coverage);
     return;
   }
   // a soft light from your side and a rim of water light, so dark rock keeps its shape instead of going flat
@@ -681,7 +683,7 @@ void main() {
   if (vMat == 1 || vMat == 3) reach -= 0.14 * uAbyss;
   float press = exp(-0.22 * dot(vWp-uContact.xyz,vWp-uContact.xyz)) * uContact.w;
   col += (vec3(.65,.34,.14)+uAccent) * press * (vMat == 1 ? .35 : 1.8);
-  outColor = vec4(fogged(col, mix(uCam, vWp, reach)), 1.0);
+  outColor = vec4(fogged(col, mix(uCam, vWp, reach)), coverage);
 }`;
 
 const PLUME_VS = `#version 300 es
