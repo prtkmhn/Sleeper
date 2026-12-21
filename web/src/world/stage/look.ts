@@ -2,6 +2,10 @@ import type { Stage } from '../../core/stage';
 import { hex } from '../frame';
 import type { FxLook } from '../parts/fx';
 
+export function engineFor(id?: string, force?: string | null): 0 | 1 {
+  return force === 'off' ? 0 : force === 'on' || id === 'focus' ? 1 : 0;
+}
+
 const extinction: Record<string,number> = {
   clear: .009, light: .016, 'light (feels vast)': .011, medium: .026, thick: .041, 'very thick': .063,
 };

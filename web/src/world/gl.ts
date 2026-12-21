@@ -1,6 +1,8 @@
 // Tide: Lull's own 3D engine for the water world. This file wraps the WebGL2 calls the rest of the engine needs:
 // shader programs with cached uniform locations, vertex arrays, and render targets for the bloom chain.
 
+export const units = { uStaticDepth: 8, uMovingDepth: 9, uRelief: 10, uWaves: 11, uShafts: 12 };
+
 export type GL = WebGL2RenderingContext;
 
 export interface Program {
@@ -34,6 +36,11 @@ export function program(gl: GL, vs: string, fs: string, name: string): Program {
     const info = gl.getActiveUniform(prog, i)!;
     const key = info.name.replace(/\[0\]$/, '');
     u[key] = gl.getUniformLocation(prog, info.name);
+  }
+  for (const [name, unit] of Object.entries(units)) {
+    if (!u[name]) continue;
+    gl.useProgram(prog);
+    gl.uniform1i(u[name], unit);
   }
   return { prog, u, use: () => gl.useProgram(prog) };
 }

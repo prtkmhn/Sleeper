@@ -3,6 +3,9 @@ import type { GL, Program } from './gl';
 import type { M4, V3 } from './math';
 
 export interface Frame {
+  engine: number;
+  level: number;
+  debug: number;
   time: number;
   dt: number;
   cam: V3;
@@ -23,6 +26,9 @@ export interface Frame {
 
 export function applyCommon(gl: GL, p: Program, f: Frame): void {
   const u = p.u;
+  if (u.uEngine) gl.uniform1f(u.uEngine, f.engine);
+  if (u.uQuality) gl.uniform1f(u.uQuality, f.level);
+  if (import.meta.env.DEV && u.uDebug) gl.uniform1f(u.uDebug, f.debug);
   if (u.uTime) gl.uniform1f(u.uTime, f.time);
   if (u.uCam) gl.uniform3fv(u.uCam, f.cam);
   if (u.uSunDir) gl.uniform3fv(u.uSunDir, f.sunDir);

@@ -4,6 +4,9 @@
 
 export const COMMON = /* glsl */ `
 precision highp float;
+uniform float uEngine;
+uniform float uQuality;
+${import.meta.env.DEV ? 'uniform float uDebug;' : 'const float uDebug = 0.0;'}
 uniform float uTime;
 uniform vec3 uCam;
 uniform vec3 uSunDir;

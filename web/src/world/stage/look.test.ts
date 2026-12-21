@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, STAGE_IDS } from '../../core/stage';
 import { environmentFor } from '../parts/env-layout';
-import { lighting, particles } from './look';
+import { engineFor, lighting, particles } from './look';
 
 describe('world stage dressing', () => {
+  it('opts in Focus alone', () => {
+    expect(STAGE_IDS.filter(id => engineFor(id))).toEqual(['focus']);
+    expect(engineFor('sleep', 'on')).toBe(1);
+    expect(engineFor('focus', 'off')).toBe(0);
+  });
   it('resolves every accent layout against its matching realm and props', () => {
     for (const id of STAGE_IDS) {
       const stage = STAGES[id];

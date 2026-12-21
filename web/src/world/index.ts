@@ -6,7 +6,8 @@ export type { SceneryHit } from './parts/env-ray';
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
 import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
-import { lighting, particles } from './stage/look';
+import { gpuTimer } from './timer';
+import { engineFor, lighting, particles } from './stage/look';
 import { Dolly, Spring } from './stage/camera';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
@@ -71,7 +72,7 @@ export interface World {
   focus(i: number): void;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
-  stats(): { animals: number; maxAnimals: number; groups: number; medianMs: number; medianCpuMs: number };
+  stats(): { animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
@@ -180,6 +181,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   if (!maybe) throw new Error('no-webgl2');
   const gl: GL = maybe;
   const say = (t: string, f: number) => host.progress?.(t, f);
+  const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : undefined;
+  const timer = import.meta.env.DEV ? gpuTimer(gl) : undefined;
+  const frozen = dev?.has('freeze') ? clamp(Number(dev.get('freeze')) || 0, 0, 600) : null;
+  const debug = import.meta.env.DEV ? ['','shadow','caustic','normal','ao','shafts','light','absorb'].indexOf(dev?.get('view') ?? '') : 0;
+  let replay = true;
   const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('detail') : null;
   let level = override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
@@ -267,6 +273,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
 
   function rebuild(reefOnly = false): void {
     const R = REALMS[shown.realm] ?? REALMS.lagoon;
+    if (import.meta.env.DEV) replay = true;
     const q = QUALITY[level];
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
@@ -342,6 +349,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const dt = Math.min(0.05, realDt);
     last = nowMs;
     time += dt;
+    if (import.meta.env.DEV && frozen !== null) { time = frozen; beat = beatS = 0; breath = .3; }
     scenery.touch[3] *= Math.exp(-dt * 2.4);
     adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
@@ -392,13 +400,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         sunX: mix(shownLook.sunX, look.sunX, k), sky: mix(shownLook.sky, look.sky, k), dawn: mix(shownLook.dawn, look.dawn, k * 0.5), lookUp: mix(shownLook.lookUp, look.lookUp, k * 0.6),
       };
     }
-    const L = shownLook;
+    const L = frozen === null ? shownLook : look;
 
     // Fit the full width of both currents plus turning room, even on tall phones.
     // A gentle arc preserves the left/right order of the animals as you watch.
     const W = canvas.clientWidth || canvas.width || 1, H = canvas.clientHeight || canvas.height || 1;
     const aspect = W / H;
-    dolly.step(activeStage?.look.camera ?? '', time, dt);
+    dolly.step(activeStage?.look.camera ?? '', time, frozen === null ? dt : 20);
     lastFov = dolly.lens - 20 * smooth(.46, 1, aspect);
     const fov = lastFov * Math.PI / 180;
     const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
@@ -414,7 +422,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
-    const glance = reefOnly || focused >= 0 ? null : creatures.glance();
+    const glance = frozen !== null || reefOnly || focused >= 0 ? null : creatures.glance();
     const aim: V3 = glance ? add(stage, glance) : stage;
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
@@ -449,9 +457,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);
     lastViewProj = viewProj;
+    const engine = engineFor(activeStage?.id, dev?.get('engine'));
     const f: Frame = {
+      engine, level, debug,
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
-      sunDir: norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
+      sunDir: engine ? norm([.38, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
       width: cw, height: ch, pixelRatio: dpr * sc,
     };
@@ -466,9 +476,20 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         const wideView = lookAt(wideCam, add(wideCam, fwd), [0,1,0]);
         const wideVP = mul(proj, wideView);
         creatures.update(dt, { ...f, cam: wideCam, view: wideView, viewProj: wideVP, invViewProj: invert(wideVP) }, disturb);
+      } else if (import.meta.env.DEV && frozen !== null) {
+        if (replay) {
+          const count = Math.max(1, Math.ceil(frozen * 30));
+          const pose = { ...f, dt: frozen / count };
+          for (let i = 1; i <= count; i++) {
+            pose.time = i * pose.dt;
+            creatures.update(pose.dt, pose, []);
+          }
+          replay = false;
+        }
       } else creatures.update(dt, f, disturb);
     }
     // draw
+    timer?.begin('scene');
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
@@ -510,6 +531,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (sea === 4) scenery.renderStones(f, split);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
+    timer?.begin('post');
     post.finish(time, {
       sea, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
@@ -518,6 +540,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
+    timer?.end();
     if (!reefOnly) {
       // Submitted animals are a conservative upper bound including any outside the frustum.
       animals = creatures.groups.reduce((sum,g) => sum + g.visible, 0);
@@ -676,11 +699,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },
-    stats: () => ({ scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
+    stats: () => ({ gpuMs: timer?.ms, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
+      timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);
