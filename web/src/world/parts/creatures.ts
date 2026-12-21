@@ -463,7 +463,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float w = sin(ph - u * uSwim.w) * env * A;
   if (uPattern == 41 && part == 4.0) {
     float reach = max(0.0, p.x / uLen - .47);
-    float travel = ph - reach * 14.0 + u * 9.8 + atan(p.z, p.y) * .6;
+    float travel = ph - reach * 14.0 + u * 12.2 + sin(u * 26.0) * .82 + atan(p.z,p.y) * .46;
     p.y += uLen * .30 * reach * sin(travel);
     p.z += uLen * .2 * reach * cos(travel + .6);
     return p;
@@ -948,7 +948,8 @@ void main() {
   // the broad silhouette dark and put the highlight on its leading edge.
   if (ray) rim *= 0.23 + 0.77 * smoothstep(0.64, 0.96, abs(vLn.x) + abs(vLn.z));
   if (uPattern == 20) rim *= 1.0 - 0.55 * back;
-  float finGlow = uPattern == 10 && finPart ? .25 : 1.0;
+  float finGlow = uPattern == 10 && finPart ? .25
+    : uPattern == 41 && vUv.y == 4.0 ? .49 : 1.0;
   col += uAccent * emit * (0.7 + 0.6 * uBeat) + pearl * (0.19 + 0.52 * uGlow) * rim * finGlow;
   col += vec3(0.48, 0.78, 1.0) * dark * rim * 0.46 * finGlow;
   if (uPattern == 23) {
@@ -982,7 +983,16 @@ void main() {
   lit = mix(lit, albedo * 0.79 + vec3(.42,.48,.48) * glint, eyeMask);
   lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
   lit = mix(lit, mix(uBellyC, uAccent, .64), .15 * nearWater * (1.0 - eyeMask) * finGlow);
-  if (uPattern == 10 && finPart) lit = lit * .54 + albedo * .20;
+  if (uPattern == 10) {
+    if (vUv.y == 3.0) {
+      float rays = .5 + .5 * sin((vLp.x - vLp.y * vLp.y * .18) * 114.0);
+      vec3 slate = vec3(.105,.125,.133) * (.82 + .20*rays + .14*vFinEdge);
+      lit = min(lit * .40, vec3(.14)) + slate;
+    } else if (!finPart) {
+      float cap = smoothstep(.084,.37,vLp.y);
+      lit = mix(lit,lit * vec3(.57,.70,.77) + vec3(.012,.02,.025),cap*.68);
+    }
+  }
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
   outColor = vec4(lit, vMember.x * edgeAlpha);
@@ -1344,9 +1354,11 @@ export class Creatures {
       }
       const fm = buildCreature(this.gl, ssp, detail * 0.32);
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
+      const silhouette = Math.max(...ssp.body.map(([,w,h])=>Math.max(w,h)));
+      const residentScale = si >= controls ? 1.22 + .28 * clamp((.11-silhouette)/.075) : 1;
       for (let i = 0; i < n; i++) {
         bufCol[i * 4] = r.next(); bufCol[i * 4 + 2] = r.range(0.85, 1.2);
-        bufPos[i * 4 + 3] = ssp.pattern === 47 ? r.range(3.4, 4.6) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9) * (si >= controls ? 1.29 : 1);
+        bufPos[i * 4 + 3] = ssp.pattern === 47 ? r.range(3.4, 4.6) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9) * residentScale;
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
       this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
@@ -1689,7 +1701,7 @@ export class Creatures {
           const need = hero.radius*depth/heroDepth*.74 + radius*.72;
           const outside = Math.hypot(x,y);
           if (outside < need) {
-            const side = j === 0 && i % 2 === 0 ? 1 : -1;
+            const side = j === 0 && i % 2 === 0 && pod.sp.id !== 'octopus' ? 1 : -1;
             const clearance = side * Math.sqrt(Math.max(0,need*need-x*x));
             for (let k=0;k<3;k++) position[k] += up[k] * (clearance-y);
           }
