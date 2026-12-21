@@ -1,28 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import garden from '../../shared/garden.json';
 import { Creatures, Formation, separateAnimals } from '../src/world/parts/creatures';
-import { SPECIES, SCHOOLS, SHOALS, habitatShoals } from '../src/world/parts/species';
-import { WORLDS } from '../src/core/garden';
+import { SPECIES, SCHOOLS, habitatShoals } from '../src/world/parts/species';
+import { WORLDS, gardenMode } from '../src/core/garden';
+import { LIMITS, STAGES } from '../src/core/stage';
 import { PARTS } from '../src/core/voices';
 import type { Frame } from '../src/world/frame';
 
 describe('living cast', () => {
-  it('reserves distinct animals even with every optional layer enabled', () => {
-    const used = new Set<string>();
-    for (const realm of WORLDS) {
-      const modes = Object.values(garden.modes).filter(m => m.realm === realm);
-      const native = SHOALS[garden.realms[realm].school];
-      for (const m of modes) {
-        expect(m.animals).toEqual(modes[0].animals);
-        expect(m.animals.length + native.length).toBeGreaterThanOrEqual(PARTS.length);
-      }
-      for (const id of [...modes[0].animals, ...native]) {
-        const species = SPECIES[id] ?? SCHOOLS[id];
-        expect(species.id).toBe(id);
-        expect(species.pattern).not.toBe(31);
-        expect(used.has(id), id).toBe(false);
-        used.add(id);
-      }
+  it('keeps each sound’s cast within the animal and school limits', () => {
+    for (const stage of Object.values(STAGES)) {
+      const cast = stage.cast.filter(({ role }) => role !== 'scenery');
+      expect(gardenMode(stage.id).animals).toEqual(cast.map(({ species }) => species));
+      expect(cast.length).toBeLessThanOrEqual(LIMITS.maxGroups);
+      expect(cast.reduce((n, { count }) => n + count, 0)).toBeLessThanOrEqual(LIMITS.maxAnimalsOnScreen);
+      expect(cast.filter(({ role }) => role === 'school').length).toBeLessThanOrEqual(LIMITS.maxSchools);
     }
   });
 

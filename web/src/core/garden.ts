@@ -1,17 +1,20 @@
-// Deep Garden: where each soundscape lives in the underwater world, which sea animal swims there today,
-// and the scene the 3D engine draws for it. Pure functions, mirrored in Swift (LullCore/Garden.swift).
+// Deep Garden: stage casts, underwater habitats and the Journey of Life.
 import type { WorldMusic } from '../dsp/composer';
 import data from '../../../shared/garden.json';
-import { MODES, composedMode, composedModes, modeById, registerMode } from './modes';
+import legacyMusic from '../state/legacy-world-music.json';
+import { MODES, composedMode, composedModes, modeById, registerMode, replacementModeId } from './modes';
 import { RECIPE_KEYS, type Recipe, recipeToMode } from './recipe';
+import { STAGE_IDS, STAGE_WORLDS, WORLD_NAME, stageFor, stagesIn, type StageWorld } from './stage';
 import type { LayerName, WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
 export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly' | 'freediver'
   | 'hammerhead' | 'mola' | 'sailfish' | 'eagleRay' | 'spermWhale'
   | 'seal' | 'angler' | 'parrotfish' | 'octopus'
-  | 'cell' | 'anomalocaris' | 'dunkleosteus' | 'coelacanth' | 'tiktaalik' | 'ammonite' | 'ichthyosaur' | 'plesiosaur';
-export type Realm = 'lagoon' | 'coral' | 'kelp' | 'drift' | 'ember' | 'abyss'
+  | 'cell' | 'anomalocaris' | 'dunkleosteus' | 'coelacanth' | 'tiktaalik' | 'ammonite' | 'ichthyosaur' | 'plesiosaur'
+  | 'lantern' | 'siphonophore' | 'fireflySquid' | 'sardine' | 'garibaldi' | 'seaOtter' | 'batRay' | 'rockfish'
+  | 'seaLion' | 'silverside' | 'clownfish' | 'anemone' | 'tang' | 'butterflyfish' | 'wrasse' | 'flyingFish';
+export type Realm = StageWorld
   | 'dawn' | 'ediacara' | 'cambrian' | 'devonian' | 'mesozoic' | 'whales' | 'surface';
 
 interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Realm; why?: string }
@@ -19,45 +22,70 @@ interface GardenMode { band: Band; place: number; animals: Animal[]; realm: Real
 export const BANDS: Band[] = data.bandOrder as Band[];
 export const BAND_DEPTH: Record<Band, number> = data.bands as Record<Band, number>;
 export const ANIMAL_NAMES: Record<Animal, string> = data.animalNames as Record<Animal, string>;
-const GM = data.modes as Record<string, GardenMode>;
+const STAGE_GARDENS = new Map<string, GardenMode>(STAGE_IDS.map((id) => {
+  const stage = stageFor(id)!;
+  const position = data.modes[id as keyof typeof data.modes];
+  return [id, {
+    band: position.band as Band,
+    place: position.place,
+    realm: stage.world,
+    animals: stage.cast.filter(({ role }) => role !== 'scenery').map(({ species }) => species as Animal),
+    why: stage.line,
+  }];
+}));
+const FOCUS_GARDEN = STAGE_GARDENS.get('focus')!;
 
 /** How each band feels, shown as the depth marks on the side of the screen. */
 export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady', deep: 'Calm', floor: 'Asleep' };
 
 export const gardenMode = (id: string): GardenMode => {
-  if (GM[id]) return GM[id];
+  const stage = STAGE_GARDENS.get(replacementModeId(id));
+  if (stage) return stage;
   const c = composedMode(id);
-  if (!c) return GM.focus;
-  const base = GM[c.base] ?? GM.focus;
-  const cast = Object.values(GM).find(m => m.realm === c.realm)?.animals;
-  return { ...base, realm: c.realm as Realm, animals: cast ?? base.animals };
+  if (!c) return FOCUS_GARDEN;
+  const base = STAGE_GARDENS.get(replacementModeId(c.base)) ?? FOCUS_GARDEN;
+  const cast = STAGE_GARDENS.get(stagesIn(c.realm)[0])?.animals;
+  return { ...base, realm: Object.hasOwn(REALM_NAMES, c.realm) ? c.realm as Realm : base.realm, animals: cast ?? base.animals };
 };
 export const bandOf = (id: string): Band => gardenMode(id).band;
 export const realmOf = (id: string): Realm => gardenMode(id).realm;
 
 /** The realms: each soundscape's own corner of the sea, with its own light, plants and animals. */
-export const REALM_NAMES: Record<Realm, string> = Object.fromEntries(
-  Object.entries(data.realms).map(([k, v]) => [k, (v as { name: string }).name])) as Record<Realm, string>;
+export const REALM_NAMES = {
+  ...Object.fromEntries(Object.entries(data.realms).map(([k, v]) => [k, v.name])),
+  ...WORLD_NAME,
+} as Record<Realm, string>;
 
 /** The resident school in a world, shared by its soundscapes. */
 export function residentSchool(realm: Realm): string | undefined {
   const habitat = data.realms[realm];
-  return habitat.schoolSize > 0 ? habitat.school : undefined;
+  return habitat?.schoolSize > 0 ? habitat.school : undefined;
 }
 
-/** The six worlds you choose from, surface first. Each holds four sounds; The Surface also holds the Journey of Life. */
-export const WORLDS: Realm[] = ['coral', 'lagoon', 'kelp', 'drift', 'ember', 'abyss'];
+/** The four worlds in map order, from the surface down. */
+export const WORLDS = STAGE_WORLDS;
 
 /** The name card shown when you arrive somewhere, e.g. "Kelp Forest · Steady". */
 export const zoneName = (id: string): string => `${REALM_NAMES[realmOf(id)]} · ${BAND_FEEL[bandOf(id)]}`;
 
-/** Soundscapes in a band, in the app's usual order. */
-/** The soundscapes that live in a world, the calmest place first. */
-export const modesInRealm = (r: string): string[] => MODES.filter((m) => GM[m.id]?.realm === r).sort((a, b) => (GM[a.id].place ?? 0) - (GM[b.id].place ?? 0)).map((m) => m.id);
-/** The voice a world gives the music (shared/garden.json worldMusic), by realm. */
+/** The four sounds in a world, in stage order. */
+export const modesInRealm = stagesIn;
+
+export function worldOf(modeId: string): StageWorld {
+  const realm = realmOf(modeId);
+  return WORLDS.find((world) => world === realm) ?? stageFor(replacementModeId(composedMode(modeId)?.base ?? 'focus'))!.world;
+}
+
+export function nextInWorld(modeId: string, dir: 1 | -1): string {
+  const ids = stagesIn(worldOf(modeId));
+  const index = ids.indexOf(replacementModeId(modeId));
+  if (index < 0) return dir === 1 ? ids[0] : ids[ids.length - 1];
+  return ids[(index + dir + ids.length) % ids.length];
+}
+
+/** @deprecated Transitional lookup for legacy DSP suites. Live playback uses the selected mode. */
 export function worldMusicFor(realm: string): WorldMusic | null {
-  const key = (data.realms as Record<string, { music?: string }>)[realm]?.music;
-  return key ? ((data as unknown as { worldMusic: Record<string, WorldMusic> }).worldMusic[key] ?? null) : null;
+  return Object.hasOwn(legacyMusic, realm) ? (legacyMusic[realm as keyof typeof legacyMusic] as WorldMusic) : null;
 }
 // ---------------------------------------------------------------- each world's songs
 /** One of a world's own songs (shared/garden.json realmSongs): the few choices that give it its sound, and why it lives there. */
@@ -95,7 +123,7 @@ export function songsInRealm(r: string): string[] {
 }
 
 /** Why a soundscape lives where it does. */
-export const whyOf = (id: string): string => GM[id]?.why ?? modeById(id).tagline;
+export const whyOf = (id: string): string => STAGE_GARDENS.get(replacementModeId(id))?.why ?? modeById(id).tagline;
 
 /** The n-th song grown from a world's own: one song's tune and pace blended with another's voice and textures,
  *  moved up a fifth each time round the list. Pure, so the same n always grows the same song. */
@@ -128,22 +156,22 @@ export function nextGrowth(realm: string): Recipe | null {
   return null;
 }
 
-export const modesInBand = (b: Band): string[] => MODES.filter((m) => GM[m.id]?.band === b).map((m) => m.id);
+export const modesInBand = (b: Band): string[] => MODES.filter((m) => bandOf(m.id) === b).map((m) => m.id);
 
 export function dayOfYear(d: Date): number {
   const start = Date.UTC(d.getFullYear(), 0, 1);
   return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - start) / 86400000);
 }
 
-/** Today's animal for a soundscape: its list rotates one step each day. */
+/** A stage keeps its lead animal. Composed soundscapes rotate their cast by day. */
 export function animalFor(id: string, d: Date): Animal {
-  const a = gardenMode(id).animals;
-  return a[dayOfYear(d) % a.length];
+  return animalsFor(id, d)[0];
 }
 
 /** Every kind of animal of a soundscape, today's first: each group plays its own part of the music. */
 export function animalsFor(id: string, d: Date): Animal[] {
-  const a = gardenMode(id).animals, i = dayOfYear(d) % a.length;
+  const a = gardenMode(id).animals;
+  const i = STAGE_GARDENS.has(replacementModeId(id)) ? 0 : dayOfYear(d) % a.length;
   return a.map((_, k) => a[(i + k) % a.length]);
 }
 
@@ -176,7 +204,8 @@ export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCo
 
 /** What the 3D garden shows for a soundscape: its depth and place, today's animal, night, rain and the mood colour. */
 export function sceneFor(id: string, inp: SceneInputs): GardenScene {
-  const g = gardenMode(id), m = modeById(id), band = g.band;
+  const mode = replacementModeId(id);
+  const g = gardenMode(mode), m = modeById(mode), band = g.band;
   const deepness = BANDS.indexOf(band) / (BANDS.length - 1);
   const wet = inp.weather === 'storm' ? 1 : inp.weather === 'rain' ? 0.75 : inp.weather === 'snow' ? 0.3 : 0;
   const rainLayer = Math.max(m.layers.rain ?? 0, (m.layers.thunder ?? 0) * 0.8);
@@ -187,7 +216,7 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
     tint: waterTint(hexToRgb(m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
-    realm: g.realm, mode: id,
+    realm: g.realm, mode,
   };
 }
 
@@ -225,7 +254,7 @@ export function journeyScene(p: number, inp: SceneInputs): GardenScene {
   const last = index === JOURNEY.length - 1;
   return {
     ...base,
-    place: index, depth: era.depth, realm: era.realm, species: era.species,
+    place: index, depth: era.depth, realm: era.realm, species: era.species, mode: `journey-${era.realm}`,
     night: last ? 0.92 - 0.75 * Math.min(1, within * 1.4) : Math.min(1, 0.25 + deepness * 0.7),
     rain: 0, seed: 7_000 + index * 97,
     tintAmt: 0.05,

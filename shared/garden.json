@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "Lull's water world: each soundscape lives in a realm (its own corner of the sea) at a depth that sets the mood. The animal you meet rotates by day of the year.",
+  "note": "Scene depths, habitats, song recipes and the Journey. Stage worlds and casts are defined in stages.json.",
   "bands": {
     "shallow": -8,
     "mid": -22,
@@ -41,272 +41,88 @@
     "angler": "anglerfish",
     "parrotfish": "parrotfish",
     "octopus": "vent octopus",
-    "freediver": "freediver"
+    "freediver": "freediver",
+    "lantern": "lanternfish",
+    "siphonophore": "siphonophore",
+    "fireflySquid": "firefly squid",
+    "sardine": "sardines",
+    "garibaldi": "garibaldi",
+    "seaOtter": "sea otter",
+    "batRay": "bat rays",
+    "rockfish": "rockfish",
+    "seaLion": "sea lions",
+    "silverside": "silversides",
+    "clownfish": "clownfish",
+    "anemone": "sea anemones",
+    "tang": "blue tangs",
+    "butterflyfish": "butterflyfish",
+    "wrasse": "wrasse",
+    "flyingFish": "flying fish"
   },
   "modes": {
     "focus": {
       "band": "shallow",
-      "place": 0,
-      "animals": [
-        "manta",
-        "parrotfish",
-        "whaleShark"
-      ],
-      "realm": "lagoon",
-      "why": "Bright, clear reef light keeps your mind awake and on task"
+      "place": 0
     },
     "deeperfocus": {
       "band": "shallow",
-      "place": 4,
-      "animals": [
-        "manta",
-        "parrotfish",
-        "whaleShark"
-      ],
-      "realm": "lagoon",
-      "why": "Shallow water and a firm pulse for long, deep work"
+      "place": 4
     },
     "study": {
       "band": "mid",
-      "place": 2,
-      "animals": [
-        "seal",
-        "eagleRay",
-        "humpback"
-      ],
-      "realm": "kelp",
-      "why": "Steady green light and warm lo-fi piano for reading"
+      "place": 2
     },
     "move": {
       "band": "shallow",
-      "place": 1,
-      "animals": [
-        "dolphin",
-        "turtle",
-        "sailfish"
-      ],
-      "realm": "coral",
-      "why": "Up at the surface, waves and a quick beat to move with"
+      "place": 1
     },
     "uplift": {
       "band": "shallow",
-      "place": 1,
-      "animals": [
-        "manta",
-        "parrotfish",
-        "whaleShark"
-      ],
-      "realm": "lagoon",
-      "why": "Open sky and bright piano to lift your mood"
+      "place": 1
     },
     "wake": {
       "band": "shallow",
-      "place": 1,
-      "animals": [
-        "dolphin",
-        "turtle",
-        "sailfish"
-      ],
-      "realm": "coral",
-      "why": "Sunlight and birds at the top of the reef to start the day"
-    },
-    "binaural": {
-      "band": "mid",
-      "place": 3,
-      "animals": [
-        "beluga",
-        "orca",
-        "narwhal"
-      ],
-      "realm": "drift",
-      "why": "Still, cold cave air: a clean beat with nothing else"
+      "place": 1
     },
     "odyssey": {
       "band": "deep",
-      "place": 4,
-      "animals": [
-        "angler",
-        "blueWhale",
-        "spermWhale"
-      ],
-      "realm": "abyss",
-      "why": "Music circling your head through the dark, wide and weightless"
+      "place": 4
     },
     "relax": {
       "band": "mid",
-      "place": 0,
-      "animals": [
-        "seal",
-        "eagleRay",
-        "humpback"
-      ],
-      "realm": "kelp",
-      "why": "Swaying kelp and soft lydian chords feel safe"
+      "place": 0
     },
     "rain": {
       "band": "mid",
-      "place": 2,
-      "animals": [
-        "seal",
-        "eagleRay",
-        "humpback"
-      ],
-      "realm": "kelp",
-      "why": "Rain on the water far above, muffled and close"
+      "place": 2
     },
     "nature": {
       "band": "mid",
-      "place": 4,
-      "animals": [
-        "seal",
-        "eagleRay",
-        "humpback"
-      ],
-      "realm": "kelp",
-      "why": "A busy early reef in warm shallows, with birds and streams from the shore"
+      "place": 4
     },
     "ocean": {
       "band": "deep",
-      "place": 2,
-      "animals": [
-        "dolphin",
-        "turtle",
-        "sailfish"
-      ],
-      "realm": "coral",
-      "why": "Open-water waves and the whales' long songs, slow as breathing"
-    },
-    "orbit": {
-      "band": "deep",
-      "place": 3,
-      "animals": [
-        "mola",
-        "octopus",
-        "hammerhead"
-      ],
-      "realm": "ember",
-      "why": "Weightless in the dark, the sound drifting round you"
-    },
-    "asmr": {
-      "band": "mid",
-      "place": 4,
-      "animals": [
-        "beluga",
-        "orca",
-        "narwhal"
-      ],
-      "realm": "drift",
-      "why": "Close, crackly little sounds in a soft, still garden"
-    },
-    "solfeggio": {
-      "band": "deep",
-      "place": 2,
-      "animals": [
-        "beluga",
-        "orca",
-        "narwhal"
-      ],
-      "realm": "drift",
-      "why": "A pure tone rings clean in the stillness of the ice"
-    },
-    "noise": {
-      "band": "deep",
-      "place": 3,
-      "animals": [
-        "mola",
-        "octopus",
-        "hammerhead"
-      ],
-      "realm": "ember",
-      "why": "The steady rumble of the vents hides the outside world"
-    },
-    "tinnitus": {
-      "band": "mid",
-      "place": 5,
-      "animals": [
-        "beluga",
-        "orca",
-        "narwhal"
-      ],
-      "realm": "drift",
-      "why": "A soft hiss of meltwater to cover the ringing"
+      "place": 2
     },
     "recovery": {
       "band": "mid",
-      "place": 0,
-      "animals": [
-        "manta",
-        "parrotfish",
-        "whaleShark"
-      ],
-      "realm": "lagoon",
-      "why": "Floating on the swell: slow waves set slow breathing"
-    },
-    "winddown": {
-      "band": "deep",
-      "place": 4,
-      "animals": [
-        "mola",
-        "octopus",
-        "hammerhead"
-      ],
-      "realm": "ember",
-      "why": "Warm light from the vents as the day lets go"
-    },
-    "fireside": {
-      "band": "deep",
-      "place": 2,
-      "animals": [
-        "mola",
-        "octopus",
-        "hammerhead"
-      ],
-      "realm": "ember",
-      "why": "Fire at the bottom of the sea: crackle on a cold night"
+      "place": 0
     },
     "lullaby": {
       "band": "floor",
-      "place": 0,
-      "animals": [
-        "angler",
-        "blueWhale",
-        "spermWhale"
-      ],
-      "realm": "abyss",
-      "why": "Glowing creatures like a night light, and a music box"
+      "place": 0
     },
     "sleep": {
       "band": "floor",
-      "place": 5,
-      "animals": [
-        "angler",
-        "blueWhale",
-        "spermWhale"
-      ],
-      "realm": "abyss",
-      "why": "The deepest, darkest water: everything slows and fades"
+      "place": 5
     },
     "hibernation": {
       "band": "floor",
-      "place": 3,
-      "animals": [
-        "angler",
-        "blueWhale",
-        "spermWhale"
-      ],
-      "realm": "abyss",
-      "why": "As deep as it goes: very low and slow, for long sleep"
+      "place": 3
     },
     "skipping": {
       "band": "shallow",
-      "place": 3,
-      "animals": [
-        "dolphin",
-        "turtle",
-        "sailfish"
-      ],
-      "realm": "coral",
-      "why": "Plucked strings skip over a swinging harp and small waves."
+      "place": 3
     }
   },
   "realms": {
@@ -323,7 +139,7 @@
       "islands": 9,
       "islandStyle": "coral",
       "kelp": 0.15,
-      "coral": 1.0,
+      "coral": 1,
       "anemone": 0.8,
       "snow": 0.25,
       "plankton": 0.35,
@@ -332,8 +148,7 @@
       "siphon": 0,
       "jellies": 0,
       "school": "tang",
-      "schoolSize": 1.0,
-      "music": "reef"
+      "schoolSize": 1
     },
     "coral": {
       "name": "The Surface",
@@ -359,8 +174,7 @@
       "school": "silverside",
       "schoolSize": 0.9,
       "sky": 1,
-      "lookUp": 0.28,
-      "music": "coral"
+      "lookUp": 0.28
     },
     "kelp": {
       "name": "Kelp Forest",
@@ -374,7 +188,7 @@
       "fog": 0.022,
       "islands": 5,
       "islandStyle": "rock",
-      "kelp": 1.0,
+      "kelp": 1,
       "coral": 0.25,
       "anemone": 0.3,
       "snow": 0.45,
@@ -384,58 +198,7 @@
       "siphon": 0,
       "jellies": 0,
       "school": "sardine",
-      "schoolSize": 0.8,
-      "music": "kelp"
-    },
-    "drift": {
-      "name": "Ice Cave",
-      "deep": "#021a33",
-      "mid": "#0a5c8c",
-      "top": "#bdf3ff",
-      "accent": "#b7a8ff",
-      "rays": 0.75,
-      "stars": 0.1,
-      "vent": 0,
-      "fog": 0.016,
-      "islands": 5,
-      "islandStyle": "ice",
-      "kelp": 0.0,
-      "coral": 0.7,
-      "anemone": 0.0,
-      "snow": 1.0,
-      "plankton": 0.45,
-      "bubbles": 0.15,
-      "sparks": 0,
-      "siphon": 0.4,
-      "jellies": 4,
-      "school": "cod",
-      "schoolSize": 0.6,
-      "music": "ice"
-    },
-    "ember": {
-      "name": "Fire Vents",
-      "deep": "#120302",
-      "mid": "#3a0d08",
-      "top": "#a8401a",
-      "accent": "#ff6a1a",
-      "rays": 0.12,
-      "stars": 0.1,
-      "vent": 1.0,
-      "fog": 0.024,
-      "islands": 7,
-      "islandStyle": "vent",
-      "kelp": 0.0,
-      "coral": 0.1,
-      "anemone": 0.35,
-      "snow": 0.5,
-      "plankton": 0.3,
-      "bubbles": 0.6,
-      "sparks": 1.2,
-      "siphon": 0,
-      "jellies": 2,
-      "school": "shrimp",
-      "schoolSize": 0.45,
-      "music": "vents"
+      "schoolSize": 0.8
     },
     "abyss": {
       "name": "Glowing Abyss",
@@ -443,13 +206,13 @@
       "mid": "#2c0a66",
       "top": "#7a34d0",
       "accent": "#3ef2ff",
-      "rays": 0.0,
+      "rays": 0,
       "stars": 1.2,
       "vent": 0,
       "fog": 0.012,
       "islands": 6,
       "islandStyle": "crystal",
-      "kelp": 0.0,
+      "kelp": 0,
       "coral": 0.6,
       "anemone": 0.8,
       "snow": 0.3,
@@ -459,8 +222,7 @@
       "siphon": 0.6,
       "jellies": 26,
       "school": "lantern",
-      "schoolSize": 0.6,
-      "music": "abyss"
+      "schoolSize": 0.6
     },
     "dawn": {
       "rays": 0,
@@ -472,7 +234,7 @@
       "coral": 0,
       "anemone": 0,
       "snow": 0.5,
-      "plankton": 1.0,
+      "plankton": 1,
       "bubbles": 0.55,
       "sparks": 0.9,
       "siphon": 0.15,
@@ -484,8 +246,7 @@
       "mid": "#06252a",
       "top": "#1d5a55",
       "accent": "#ffb066",
-      "islandStyle": "dawn",
-      "music": "dawn"
+      "islandStyle": "dawn"
     },
     "ediacara": {
       "rays": 0.35,
@@ -510,8 +271,7 @@
       "top": "#7fb7a8",
       "accent": "#f2c6a0",
       "islandStyle": "frond",
-      "fronds": 1.0,
-      "music": "ediacara"
+      "fronds": 1
     },
     "cambrian": {
       "rays": 0.6,
@@ -536,8 +296,7 @@
       "top": "#8fd9d0",
       "accent": "#ffb35c",
       "islandStyle": "reef",
-      "crinoids": 0.6,
-      "music": "cambrian"
+      "crinoids": 0.6
     },
     "devonian": {
       "rays": 0.75,
@@ -562,8 +321,7 @@
       "top": "#a3dcc9",
       "accent": "#e7c36a",
       "islandStyle": "coral",
-      "crinoids": 0.8,
-      "music": "devonian"
+      "crinoids": 0.8
     },
     "mesozoic": {
       "rays": 0.85,
@@ -588,8 +346,7 @@
       "top": "#a6e1ee",
       "accent": "#ffd27a",
       "islandStyle": "rock",
-      "crinoids": 0.5,
-      "music": "mesozoic"
+      "crinoids": 0.5
     },
     "whales": {
       "rays": 0.95,
@@ -613,8 +370,7 @@
       "mid": "#1a73a8",
       "top": "#b6ecf6",
       "accent": "#9fd8ff",
-      "islandStyle": "coral",
-      "music": "whales"
+      "islandStyle": "coral"
     },
     "surface": {
       "rays": 0.8,
@@ -640,8 +396,7 @@
       "accent": "#ffd08a",
       "islandStyle": "rock",
       "sky": 1,
-      "lookUp": 0.34,
-      "music": "surface"
+      "lookUp": 0.34
     }
   },
   "journey": [
@@ -660,7 +415,7 @@
     },
     {
       "realm": "ediacara",
-      "mode": "solfeggio",
+      "mode": "recovery",
       "depth": -68,
       "species": [
         "jelly"
@@ -671,7 +426,7 @@
     },
     {
       "realm": "cambrian",
-      "mode": "orbit",
+      "mode": "odyssey",
       "depth": -55,
       "species": [
         "anomalocaris"
@@ -743,418 +498,6 @@
       "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again."
     }
   ],
-  "worldMusic": {
-    "reef": {
-      "lead": "marimba",
-      "answer": "glock",
-      "bed": "marimba",
-      "register": 1,
-      "pace": 1.0,
-      "space": 3,
-      "cells": [
-        [
-          0.5,
-          0.5,
-          1,
-          0.5,
-          1.5
-        ],
-        [
-          0.75,
-          0.25,
-          0.5,
-          0.5,
-          2
-        ],
-        [
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          1,
-          1
-        ]
-      ],
-      "contour": "leap",
-      "bedKind": "ostinato",
-      "bedEvery": 8,
-      "sustain": 1.6
-    },
-    "surface": {
-      "lead": "piano",
-      "answer": "flute",
-      "bed": "strings",
-      "register": 1,
-      "pace": 0.9,
-      "space": 4,
-      "cells": [
-        [
-          1,
-          0.5,
-          0.5,
-          2
-        ],
-        [
-          1.5,
-          0.5,
-          1,
-          1,
-          2
-        ],
-        [
-          0.5,
-          0.5,
-          1,
-          2
-        ]
-      ],
-      "contour": "step",
-      "bedKind": "swell",
-      "bedEvery": 16,
-      "sustain": 3.5
-    },
-    "kelp": {
-      "lead": "flute",
-      "answer": "harp",
-      "bed": "harp",
-      "register": 1,
-      "pace": 0.8,
-      "space": 5,
-      "cells": [
-        [
-          1,
-          1,
-          2
-        ],
-        [
-          0.5,
-          0.5,
-          1,
-          2
-        ],
-        [
-          2,
-          1,
-          1,
-          2
-        ]
-      ],
-      "contour": "wave",
-      "bedKind": "roll",
-      "bedEvery": 12,
-      "sustain": 2.6
-    },
-    "ice": {
-      "lead": "glock",
-      "answer": "harp",
-      "bed": "glock",
-      "register": 2,
-      "pace": 0.7,
-      "space": 7,
-      "cells": [
-        [
-          0.25,
-          0.25,
-          0.25,
-          2
-        ],
-        [
-          0.5,
-          0.25,
-          0.25,
-          3
-        ],
-        [
-          0.5,
-          0.5,
-          3
-        ]
-      ],
-      "contour": "stars",
-      "bedKind": "shimmer",
-      "bedEvery": 6,
-      "sustain": 2.2
-    },
-    "vents": {
-      "lead": "strings",
-      "answer": "marimba",
-      "bed": "pizz",
-      "register": 0,
-      "pace": 0.75,
-      "space": 5,
-      "cells": [
-        [
-          1.5,
-          0.5,
-          2
-        ],
-        [
-          1,
-          1,
-          2
-        ],
-        [
-          0.5,
-          0.5,
-          1,
-          2
-        ]
-      ],
-      "contour": "low",
-      "bedKind": "pulse",
-      "bedEvery": 2,
-      "sustain": 3
-    },
-    "abyss": {
-      "lead": "harp",
-      "answer": "bells",
-      "bed": "strings",
-      "register": 0,
-      "pace": 0.5,
-      "space": 6,
-      "cells": [
-        [
-          3,
-          1,
-          4
-        ],
-        [
-          2,
-          2,
-          4
-        ],
-        [
-          1,
-          1,
-          2,
-          4
-        ]
-      ],
-      "contour": "step",
-      "bedKind": "drone",
-      "bedEvery": 16,
-      "sustain": 5
-    },
-    "coral": {
-      "lead": "glock",
-      "answer": "marimba",
-      "bed": "harp",
-      "register": 1,
-      "pace": 1.1,
-      "space": 3,
-      "cells": [
-        [
-          0.5,
-          0.5,
-          0.5,
-          1.5
-        ],
-        [
-          0.25,
-          0.25,
-          0.5,
-          1,
-          2
-        ],
-        [
-          0.5,
-          1,
-          0.5,
-          2
-        ]
-      ],
-      "contour": "wave",
-      "bedKind": "roll",
-      "bedEvery": 6,
-      "sustain": 1.4
-    },
-    "dawn": {
-      "lead": "harp",
-      "answer": "bells",
-      "bed": "strings",
-      "register": 1,
-      "pace": 0.6,
-      "space": 6,
-      "cells": [
-        [
-          2,
-          1,
-          3
-        ],
-        [
-          1,
-          1,
-          1,
-          3
-        ],
-        [
-          1.5,
-          0.5,
-          2,
-          4
-        ]
-      ],
-      "contour": "step",
-      "bedKind": "swell",
-      "bedEvery": 12,
-      "sustain": 4
-    },
-    "ediacara": {
-      "lead": "bells",
-      "answer": "glock",
-      "bed": "strings",
-      "register": 1,
-      "pace": 0.45,
-      "space": 8,
-      "cells": [
-        [
-          3,
-          5
-        ],
-        [
-          1,
-          2,
-          5
-        ],
-        [
-          2,
-          2,
-          6
-        ]
-      ],
-      "contour": "stars",
-      "bedKind": "drone",
-      "bedEvery": 16,
-      "sustain": 6
-    },
-    "cambrian": {
-      "lead": "pizz",
-      "answer": "marimba",
-      "bed": "pizz",
-      "register": 1,
-      "pace": 1.05,
-      "space": 3,
-      "cells": [
-        [
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          1
-        ],
-        [
-          0.25,
-          0.25,
-          0.5,
-          1.5
-        ],
-        [
-          0.5,
-          0.25,
-          0.25,
-          1,
-          2
-        ]
-      ],
-      "contour": "leap",
-      "bedKind": "pulse",
-      "bedEvery": 2,
-      "sustain": 0.9
-    },
-    "devonian": {
-      "lead": "strings",
-      "answer": "harp",
-      "bed": "piano",
-      "register": 0,
-      "pace": 0.7,
-      "space": 5,
-      "cells": [
-        [
-          2,
-          1,
-          3
-        ],
-        [
-          1,
-          1,
-          2,
-          2
-        ],
-        [
-          1.5,
-          0.5,
-          1,
-          3
-        ]
-      ],
-      "contour": "low",
-      "bedKind": "roll",
-      "bedEvery": 8,
-      "sustain": 3.5
-    },
-    "mesozoic": {
-      "lead": "flute",
-      "answer": "pizz",
-      "bed": "marimba",
-      "register": 1,
-      "pace": 0.85,
-      "space": 4,
-      "cells": [
-        [
-          1,
-          0.5,
-          0.5,
-          2
-        ],
-        [
-          0.5,
-          0.5,
-          1,
-          1,
-          2
-        ],
-        [
-          1.5,
-          0.5,
-          2
-        ]
-      ],
-      "contour": "wave",
-      "bedKind": "ostinato",
-      "bedEvery": 6,
-      "sustain": 2
-    },
-    "whales": {
-      "lead": "strings",
-      "answer": "flute",
-      "bed": "harp",
-      "register": 0,
-      "pace": 0.4,
-      "space": 8,
-      "cells": [
-        [
-          4,
-          2,
-          6
-        ],
-        [
-          3,
-          1,
-          4
-        ],
-        [
-          2,
-          2,
-          2,
-          6
-        ]
-      ],
-      "contour": "wave",
-      "bedKind": "drone",
-      "bedEvery": 16,
-      "sustain": 6
-    }
-  },
   "realmSongs": {
     "lagoon": [
       {
@@ -1468,227 +811,6 @@
         "why": "Roots holding firm, mind holding steady"
       }
     ],
-    "drift": [
-      {
-        "name": "Frost Light",
-        "why": "Glockenspiel like light through ice: clear and calm",
-        "base": "relax",
-        "key": "E",
-        "scale": "lydian",
-        "tempo": 58,
-        "melody": "glock",
-        "sparkle": "bells",
-        "layers": {
-          "wind": 0.1
-        }
-      },
-      {
-        "name": "Snow Globe",
-        "why": "Tiny bells falling slowly, for winding down",
-        "base": "sleep",
-        "key": "A",
-        "scale": "major pentatonic",
-        "tempo": 54,
-        "melody": "glock",
-        "sparkle": "harp"
-      },
-      {
-        "name": "Glacier Breath",
-        "why": "Long cold chords and wind, very slow",
-        "base": "recovery",
-        "key": "D",
-        "scale": "major pentatonic",
-        "tempo": 50,
-        "melody": "harp",
-        "chordSeconds": 22,
-        "layers": {
-          "wind": 0.25
-        }
-      },
-      {
-        "name": "Crystal Study",
-        "why": "Clean, cool and quiet: focus without warmth",
-        "base": "focus",
-        "key": "B",
-        "scale": "lydian",
-        "tempo": 70,
-        "melody": "glock",
-        "layers": {
-          "pulse": 0.12
-        }
-      },
-      {
-        "name": "Aurora",
-        "why": "A whole-tone shimmer, strange and beautiful",
-        "base": "relax",
-        "key": "C",
-        "scale": "whole tone",
-        "tempo": 56,
-        "melody": "bells",
-        "sparkle": "glock"
-      },
-      {
-        "name": "Ice Melt",
-        "why": "Drips and a stream as the cave thaws",
-        "base": "nature",
-        "key": "F",
-        "scale": "major pentatonic",
-        "tempo": 60,
-        "melody": "harp",
-        "layers": {
-          "stream": 0.35,
-          "wind": 0.1
-        }
-      },
-      {
-        "name": "Polar Night",
-        "why": "Dark blue minor and still air for deep calm",
-        "base": "sleep",
-        "key": "D",
-        "scale": "minor pentatonic",
-        "tempo": 50,
-        "melody": "harp",
-        "brightness": 0.25,
-        "layers": {
-          "wind": 0.15
-        }
-      },
-      {
-        "name": "Frozen Lake",
-        "why": "One low steady tone under thin ice: clear and still for deep work",
-        "base": "binaural",
-        "key": "G",
-        "scale": "major pentatonic",
-        "tempo": 56,
-        "melody": "strings",
-        "layers": {
-          "wind": 0.12
-        }
-      },
-      {
-        "name": "Icicle Chimes",
-        "why": "Single bells ringing in cold, still air, one at a time",
-        "base": "solfeggio",
-        "key": "A",
-        "scale": "lydian",
-        "tempo": 52,
-        "melody": "bells",
-        "density": 0.2
-      }
-    ],
-    "ember": [
-      {
-        "name": "Hearth Glow",
-        "why": "Warm strings and crackle at the end of a long day",
-        "base": "fireside",
-        "key": "F",
-        "scale": "major pentatonic",
-        "tempo": 56,
-        "melody": "strings",
-        "layers": {
-          "fire": 0.4
-        }
-      },
-      {
-        "name": "Basalt Pulse",
-        "why": "A low heartbeat under the rock, grounding",
-        "base": "relax",
-        "key": "D",
-        "scale": "dorian",
-        "tempo": 60,
-        "melody": "pizz",
-        "layers": {
-          "pulse": 0.12
-        }
-      },
-      {
-        "name": "Ember Study",
-        "why": "Warm lo-fi for late-night work",
-        "base": "study",
-        "key": "A",
-        "scale": "dorian",
-        "tempo": 74,
-        "melody": "piano",
-        "layers": {
-          "fire": 0.15,
-          "vinyl": 0.15
-        }
-      },
-      {
-        "name": "Desert Vent",
-        "why": "Phrygian flute, ancient and warm",
-        "base": "relax",
-        "key": "E",
-        "scale": "phrygian",
-        "tempo": 62,
-        "melody": "flute",
-        "layers": {
-          "fire": 0.15,
-          "wind": 0.12
-        }
-      },
-      {
-        "name": "Smoulder",
-        "why": "Embers fading slowly, ready for bed",
-        "base": "sleep",
-        "key": "C",
-        "scale": "minor pentatonic",
-        "tempo": 52,
-        "melody": "strings",
-        "layers": {
-          "fire": 0.3
-        }
-      },
-      {
-        "name": "Cabin Storm",
-        "why": "Thunder outside, fire inside, and you are safe",
-        "base": "fireside",
-        "key": "G",
-        "scale": "minor pentatonic",
-        "tempo": 54,
-        "melody": "piano",
-        "layers": {
-          "fire": 0.35,
-          "rain": 0.3,
-          "thunder": 0.2
-        }
-      },
-      {
-        "name": "Lava Lamp",
-        "why": "Slow warm shapes of sound, gently hypnotic",
-        "base": "relax",
-        "key": "A",
-        "scale": "mixolydian",
-        "tempo": 64,
-        "melody": "marimba",
-        "pad": "synth"
-      },
-      {
-        "name": "Black Smoker",
-        "why": "Deep rumble and slow strings from the vents",
-        "base": "hibernation",
-        "key": "D",
-        "scale": "minor",
-        "tempo": 48,
-        "melody": "strings",
-        "layers": {
-          "noise": 0.2
-        }
-      },
-      {
-        "name": "Crickets at Dusk",
-        "why": "A summer evening's warmth as the day cools",
-        "base": "fireside",
-        "key": "E",
-        "scale": "major pentatonic",
-        "tempo": 58,
-        "melody": "harp",
-        "layers": {
-          "crickets": 0.3,
-          "fire": 0.15
-        }
-      }
-    ],
     "abyss": [
       {
         "name": "Lantern Fish",
@@ -1971,7 +1093,7 @@
     ],
     "ediacara": [
       {
-        "base": "asmr",
+        "base": "relax",
         "name": "Frond Whisper",
         "key": "C",
         "scale": "major pentatonic",
@@ -2007,7 +1129,7 @@
         "why": "No fish, no rush, only stillness"
       },
       {
-        "base": "asmr",
+        "base": "relax",
         "name": "Sand Drawings",
         "key": "E",
         "scale": "hirajoshi",
@@ -2044,7 +1166,7 @@
         "chordSeconds": 24
       },
       {
-        "base": "asmr",
+        "base": "relax",
         "name": "Spindle Hum",
         "key": "F#",
         "scale": "major pentatonic",

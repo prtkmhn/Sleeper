@@ -10,7 +10,7 @@ import { LAYER_NAMES } from '../src/core/types';
 
 describe('modes spec', () => {
   it('has 24 well-formed modes in known groups', () => {
-    expect(MODES).toHaveLength(24);
+    expect(MODES).toHaveLength(16);
     const ids = new Set(MODES.map((m) => m.id));
     expect(ids.size).toBe(MODES.length);
     for (const m of MODES) {
@@ -29,7 +29,7 @@ describe('modes spec', () => {
     }
   });
   it('falls back to the first mode for unknown ids', () => {
-    expect(modeById('nope').id).toBe(MODES[0].id);
+    expect(modeById('nope').id).toBe('focus');
   });
 });
 
