@@ -16,6 +16,7 @@
   "animalNames": {
     "blueWhale": "blue whale",
     "humpback": "humpback whale",
+    "babyHumpback": "humpback calf",
     "orca": "orcas",
     "beluga": "belugas",
     "narwhal": "narwhals",
@@ -24,6 +25,7 @@
     "manta": "manta rays",
     "turtle": "sea turtle",
     "jelly": "moon jellies",
+    "combJelly": "comb jelly",
     "hammerhead": "hammerhead sharks",
     "mola": "ocean sunfish",
     "sailfish": "sailfish",
@@ -148,7 +150,8 @@
       "siphon": 0,
       "jellies": 0,
       "school": "tang",
-      "schoolSize": 1
+      "schoolSize": 1,
+      "music": "reef"
     },
     "coral": {
       "name": "The Surface",
@@ -174,7 +177,8 @@
       "school": "silverside",
       "schoolSize": 0.9,
       "sky": 1,
-      "lookUp": 0.28
+      "lookUp": 0.28,
+      "music": "coral"
     },
     "kelp": {
       "name": "Kelp Forest",
@@ -198,7 +202,8 @@
       "siphon": 0,
       "jellies": 0,
       "school": "sardine",
-      "schoolSize": 0.8
+      "schoolSize": 0.8,
+      "music": "kelp"
     },
     "abyss": {
       "name": "Glowing Abyss",
@@ -222,7 +227,8 @@
       "siphon": 0.6,
       "jellies": 26,
       "school": "lantern",
-      "schoolSize": 0.6
+      "schoolSize": 0.6,
+      "music": "abyss"
     },
     "dawn": {
       "rays": 0,
@@ -246,7 +252,8 @@
       "mid": "#06252a",
       "top": "#1d5a55",
       "accent": "#ffb066",
-      "islandStyle": "dawn"
+      "islandStyle": "dawn",
+      "music": "dawn"
     },
     "ediacara": {
       "rays": 0.35,
@@ -271,7 +278,8 @@
       "top": "#7fb7a8",
       "accent": "#f2c6a0",
       "islandStyle": "frond",
-      "fronds": 1
+      "fronds": 1,
+      "music": "ediacara"
     },
     "cambrian": {
       "rays": 0.6,
@@ -296,7 +304,8 @@
       "top": "#8fd9d0",
       "accent": "#ffb35c",
       "islandStyle": "reef",
-      "crinoids": 0.6
+      "crinoids": 0.6,
+      "music": "cambrian"
     },
     "devonian": {
       "rays": 0.75,
@@ -321,7 +330,8 @@
       "top": "#a3dcc9",
       "accent": "#e7c36a",
       "islandStyle": "coral",
-      "crinoids": 0.8
+      "crinoids": 0.8,
+      "music": "devonian"
     },
     "mesozoic": {
       "rays": 0.85,
@@ -346,7 +356,8 @@
       "top": "#a6e1ee",
       "accent": "#ffd27a",
       "islandStyle": "rock",
-      "crinoids": 0.5
+      "crinoids": 0.5,
+      "music": "mesozoic"
     },
     "whales": {
       "rays": 0.95,
@@ -370,7 +381,8 @@
       "mid": "#1a73a8",
       "top": "#b6ecf6",
       "accent": "#9fd8ff",
-      "islandStyle": "coral"
+      "islandStyle": "coral",
+      "music": "whales"
     },
     "surface": {
       "rays": 0.8,
@@ -396,7 +408,8 @@
       "accent": "#ffd08a",
       "islandStyle": "rock",
       "sky": 1,
-      "lookUp": 0.34
+      "lookUp": 0.34,
+      "music": "surface"
     }
   },
   "journey": [
@@ -1193,5 +1206,417 @@
         "why": "Pale shapes waving in still water"
       }
     ]
+  },
+  "worldMusic": {
+    "reef": {
+      "lead": "marimba",
+      "answer": "glock",
+      "bed": "marimba",
+      "register": 1,
+      "pace": 1,
+      "space": 3,
+      "cells": [
+        [
+          0.5,
+          0.5,
+          1,
+          0.5,
+          1.5
+        ],
+        [
+          0.75,
+          0.25,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1,
+          1
+        ]
+      ],
+      "contour": "leap",
+      "bedKind": "ostinato",
+      "bedEvery": 8,
+      "sustain": 1.6
+    },
+    "surface": {
+      "lead": "piano",
+      "answer": "flute",
+      "bed": "strings",
+      "register": 1,
+      "pace": 0.9,
+      "space": 4,
+      "cells": [
+        [
+          1,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          1.5,
+          0.5,
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "swell",
+      "bedEvery": 16,
+      "sustain": 3.5
+    },
+    "kelp": {
+      "lead": "flute",
+      "answer": "harp",
+      "bed": "harp",
+      "register": 1,
+      "pace": 0.8,
+      "space": 5,
+      "cells": [
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          1,
+          2
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "roll",
+      "bedEvery": 12,
+      "sustain": 2.6
+    },
+    "ice": {
+      "lead": "glock",
+      "answer": "harp",
+      "bed": "glock",
+      "register": 2,
+      "pace": 0.7,
+      "space": 7,
+      "cells": [
+        [
+          0.25,
+          0.25,
+          0.25,
+          2
+        ],
+        [
+          0.5,
+          0.25,
+          0.25,
+          3
+        ],
+        [
+          0.5,
+          0.5,
+          3
+        ]
+      ],
+      "contour": "stars",
+      "bedKind": "shimmer",
+      "bedEvery": 6,
+      "sustain": 2.2
+    },
+    "vents": {
+      "lead": "strings",
+      "answer": "marimba",
+      "bed": "pizz",
+      "register": 0,
+      "pace": 0.75,
+      "space": 5,
+      "cells": [
+        [
+          1.5,
+          0.5,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          2
+        ]
+      ],
+      "contour": "low",
+      "bedKind": "pulse",
+      "bedEvery": 2,
+      "sustain": 3
+    },
+    "abyss": {
+      "lead": "harp",
+      "answer": "bells",
+      "bed": "strings",
+      "register": 0,
+      "pace": 0.5,
+      "space": 6,
+      "cells": [
+        [
+          3,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          4
+        ],
+        [
+          1,
+          1,
+          2,
+          4
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "drone",
+      "bedEvery": 16,
+      "sustain": 5
+    },
+    "coral": {
+      "lead": "glock",
+      "answer": "marimba",
+      "bed": "harp",
+      "register": 1,
+      "pace": 1.1,
+      "space": 3,
+      "cells": [
+        [
+          0.5,
+          0.5,
+          0.5,
+          1.5
+        ],
+        [
+          0.25,
+          0.25,
+          0.5,
+          1,
+          2
+        ],
+        [
+          0.5,
+          1,
+          0.5,
+          2
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "roll",
+      "bedEvery": 6,
+      "sustain": 1.4
+    },
+    "dawn": {
+      "lead": "harp",
+      "answer": "bells",
+      "bed": "strings",
+      "register": 1,
+      "pace": 0.6,
+      "space": 6,
+      "cells": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          1,
+          1,
+          1,
+          3
+        ],
+        [
+          1.5,
+          0.5,
+          2,
+          4
+        ]
+      ],
+      "contour": "step",
+      "bedKind": "swell",
+      "bedEvery": 12,
+      "sustain": 4
+    },
+    "ediacara": {
+      "lead": "bells",
+      "answer": "glock",
+      "bed": "strings",
+      "register": 1,
+      "pace": 0.45,
+      "space": 8,
+      "cells": [
+        [
+          3,
+          5
+        ],
+        [
+          1,
+          2,
+          5
+        ],
+        [
+          2,
+          2,
+          6
+        ]
+      ],
+      "contour": "stars",
+      "bedKind": "drone",
+      "bedEvery": 16,
+      "sustain": 6
+    },
+    "cambrian": {
+      "lead": "pizz",
+      "answer": "marimba",
+      "bed": "pizz",
+      "register": 1,
+      "pace": 1.05,
+      "space": 3,
+      "cells": [
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          0.25,
+          0.25,
+          0.5,
+          1.5
+        ],
+        [
+          0.5,
+          0.25,
+          0.25,
+          1,
+          2
+        ]
+      ],
+      "contour": "leap",
+      "bedKind": "pulse",
+      "bedEvery": 2,
+      "sustain": 0.9
+    },
+    "devonian": {
+      "lead": "strings",
+      "answer": "harp",
+      "bed": "piano",
+      "register": 0,
+      "pace": 0.7,
+      "space": 5,
+      "cells": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1.5,
+          0.5,
+          1,
+          3
+        ]
+      ],
+      "contour": "low",
+      "bedKind": "roll",
+      "bedEvery": 8,
+      "sustain": 3.5
+    },
+    "mesozoic": {
+      "lead": "flute",
+      "answer": "pizz",
+      "bed": "marimba",
+      "register": 1,
+      "pace": 0.85,
+      "space": 4,
+      "cells": [
+        [
+          1,
+          0.5,
+          0.5,
+          2
+        ],
+        [
+          0.5,
+          0.5,
+          1,
+          1,
+          2
+        ],
+        [
+          1.5,
+          0.5,
+          2
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "ostinato",
+      "bedEvery": 6,
+      "sustain": 2
+    },
+    "whales": {
+      "lead": "strings",
+      "answer": "flute",
+      "bed": "harp",
+      "register": 0,
+      "pace": 0.4,
+      "space": 8,
+      "cells": [
+        [
+          4,
+          2,
+          6
+        ],
+        [
+          3,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          2,
+          6
+        ]
+      ],
+      "contour": "wave",
+      "bedKind": "drone",
+      "bedEvery": 16,
+      "sustain": 6
+    }
   }
 }

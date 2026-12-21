@@ -52,3 +52,31 @@ it('holds the note onset through the recorded flick and admits the slow draw', (
   expect(drawCanStart(draw.slice(0, 1))).toBe(false);
   expect(drawCanStart(draw.slice(0, 4))).toBe(true);
 });
+import { conductGesture } from './gestures';
+
+const stroke = (target:'player'|'water', points:number[][]) =>
+  conductGesture({target,path:points.map(([x,y,t])=>({x,y,t}))});
+it.each([
+  ['cue',0,0,90], ['solo',0,0,490], ['mute',140,3,140], ['swell',2,-70,380],
+] as const)('player %s', (expected,x,y,t)=>{
+  expect(stroke('player',[[0,0,0],[x,y,t]])).toBe(expected);
+});
+it.each([
+  ['accent',0,0,80], ['sweep',-140,5,200], ['look',95,3,670],
+] as const)('water %s',(expected,x,y,t)=>{
+  expect(stroke('water',[[0,0,0],[x,y,t]])).toBe(expected);
+});
+it('draws after a stationary hold',()=>{
+  expect(stroke('water',[[0,0,0],[1,0,301],[45,39,520]])).toBe('draw');
+});
+it('reads a baton circle',()=>{
+  expect(stroke('water',Array.from({length:41},(_,i)=>[60*Math.cos(i*Math.PI/20),60*Math.sin(i*Math.PI/20),24*i]))).toBe('tempo');
+});
+it.each([['map',65,0],['map',-75,5],['volume',1,42]] as const)('two fingers %s %d',(expected,spread,travel)=>{
+  expect(conductGesture({target:'pair',spread,travel,zoomable:true})).toBe(expected);
+});
+
+it('does not turn the camera during a circular lead-in',()=>{
+  const circle=Array.from({length:42},(_,i)=>[49*Math.cos(i*.15),49*Math.sin(i*.15),32*i]);
+  for(let i=2;i<circle.length;i++)expect(stroke('water',circle.slice(0,i))).not.toBe('look');
+});

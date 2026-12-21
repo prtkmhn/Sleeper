@@ -55,7 +55,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
-      })).then((w) => { sh.world = w; w.setMaxFps(30); w.start(); return w; }); // still water at 30, touches at 60
+      })).then((w) => { sh.world = w; w.setMaxFps?.(30); w.start?.(); return w; }); // still water at 30, touches at 60
       shared = sh;
     }
     const sh = shared;
@@ -65,7 +65,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
-    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop(); else w.start(); };
+    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
       dead = true; document.removeEventListener('visibilitychange', vis);
@@ -73,7 +73,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       sh.timer = window.setTimeout(() => {
         if (sh.refs > 0) return;
         if (shared === sh) shared = null;
-        void sh.promise.then((w) => w.destroy()).catch(() => {});
+        void sh.promise.then((w) => w.destroy?.()).catch(() => {});
       }, 200);
     };
   }, [canvas, ok]);
@@ -96,7 +96,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const canvas = useRef<HTMLCanvasElement>(null);
   const tagRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof attach>>();
-  const [, refresh] = useState(0);
+  const [revision, refresh] = useState(0);
   const overlay = useRef<HTMLCanvasElement>(null);
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
   const showZone = useCallback((realm: string) => {
@@ -129,7 +129,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const base = modeById(s.modeId);
   const date = new Date(now);
   const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
-  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo, playing: s.playing };
+  const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo*(controller.current?.scale??1), playing: s.playing };
   // in the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place
   const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(base.id, sceneIn);
   const band = era ? bandAtDepth(era.depth) : bandOf(base.id);
@@ -143,7 +143,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
-  useEffect(() => { api?.setScene(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
+  useEffect(() => { api?.setScene?.(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
 
   // Without the 3D water, still show where you are when you move.
   useEffect(() => { if (status.state === 'flat') showZone(realm); }, [realm, band, status.state, showZone]);
@@ -163,8 +163,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     for (const k of PARTS) {
       if (background(k)) trims[k] = Math.min(2, st.ambience * 4 * partLevel(k));
     }
-    api?.setMix({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature]);
+    // Older World builds expose setMix but no per-group dim/mute forwards.
+    const control=controller.current;
+    if(api && control?.mode===base.id){
+      api.groups.forEach(({voice},i)=>{
+        const level=control.levels.get(i)??0;
+        if(control.muted.has(i) && !control.directMute) trims[voice]=0;
+        else if(!control.directDim && level!==0) trims[voice]=Math.min(2,(trims[voice]??1)*(1+level));
+      });
+    }
+    api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
+  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature, revision]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -175,8 +184,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   useEffect(() => {
     if (!st.tilt || !tiltSupported() || !api) return;
-    tiltStop.current = startTilt((y, p) => api.look(y, p));
-    return () => { tiltStop.current?.(); api.look(0, 0); };
+    tiltStop.current = startTilt((y, p) => api.look?.(y, p));
+    return () => { tiltStop.current?.(); api.look?.(0, 0); };
   }, [st.tilt, api]);
 
   const say = useCallback((t: string) => {
@@ -195,13 +204,22 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     navigate(list[i < 0 ? 0 : (i + dir + list.length) % list.length]);
   };
   const openMap = (on: boolean) => {
-    api?.zoom(on ? 1 : 0);
+    api?.zoom?.(on ? 1 : 0);
     setTool(on ? 'map' : 'listen');
   };
-  const dive = (id:string) => {
+  useEffect(()=>{
+    const show=()=>openMap(true);
+    window.addEventListener('lull-map',show);
+    return ()=>window.removeEventListener('lull-map',show);
+  },[api]);
+  const peekRealm = (id:string) => {
+    api?.mapHover?.(id);
+    if(id) say(WORLD_NAME[id as keyof typeof WORLD_NAME]??id);
+  };
+  const pickRealm = (id:string) => {
     const target = stagesIn(id)[0];
     if (!target) return;
-    api?.diveInto(id);
+    api?.diveInto?.(id);
     setTool('listen');
     if (era) endSession();
     if (stage?.world !== id || era) selectMode(target);
@@ -212,7 +230,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   useEffect(() => {
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
-      tools:()=>setMenu(true), step, map:()=>openMap(true), dive, update:()=>refresh(n=>n+1)
+      tools:()=>setMenu(true), step, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
@@ -289,7 +307,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
       {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
-        {STAGE_WORLDS.map(w=><button key={w} onClick={()=>dive(w)}
+        {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}
           style={{['--light' as string]:STAGES[stagesIn(w)[0]].look.palette[3]}}>{WORLD_NAME[w]}</button>)}
       </nav>}
 
@@ -305,7 +323,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </footer>
 
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
-        mood={mood} map={()=>openMap(!mapOn)} dive={dive} />
+        mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
       {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (

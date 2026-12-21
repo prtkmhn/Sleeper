@@ -1,3 +1,6 @@
+import { environmentFor } from './env-layout';
+import type { Stage } from '../../core/stage';
+import gardenData from '../../../../shared/garden.json';
 // Sea animals: bodies lofted from the numbers in species.ts, fins cut from their outlines, and a swimmer that
 // steers each animal through the water around you. Big animals are drawn one by one; school fish are instanced.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update } from '../gl';
@@ -46,7 +49,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
       const cy = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** section;
       const cz = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** section;
       // Uneven tubercles on the humpback's rostrum interrupt the silhouette.
-      const bumps = sp.id === 'humpback' && u < .26
+      const bumps = (sp.id === 'humpback'||sp.id==='babyHumpback') && u < .26
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
       const y = (yo + bumps + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
       const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
@@ -98,8 +101,8 @@ function eyeOf(sp: Species): [number, number, number, number] {
     return sp.pattern === 7 ? [0.063, 0.22, 0.017, 0] : [0.05, 0.091, 0.017, 0];
   }
   const positions: Record<string, [number, number, number]> = {
-    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009],
-    spermWhale: [.249, -.064, .009], beluga: [.209, -.024, .012],
+    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
+    blueWhale:[.188,-.012,.009], spermWhale: [.249, -.064, .011], beluga: [.209, -.024, .012],
     narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
     octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
   };
@@ -389,7 +392,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   const strand=(points:V3[],r:number,k:number,end=.06)=>
     addTube(g,points.map(p=>scale(p,L)),t=>L*r*(1-t+t*end),.5,k,detail>.5?6:4);
   function oval(x:number,y:number,z:number,w:number,h:number,d:number,k:number,bell=false) {
-    const n=bell?(detail>.45?48:24):detail>.45?12:8, rows=bell?14:n/2;
+    const n=bell?(detail>.45?48:24):k===29?32:detail>.45?12:8, rows=bell?14:n/2;
     for(let i=0;i<=rows;i++) for(let j=0;j<n;j++){
       const a=j*tau/n,b=.001+i*(bell?1.73:3.139)/rows;
       const X=sin(b)*cos(a),Y=cos(b),Z=sin(b)*sin(a);
@@ -420,6 +423,19 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       });
       strand(points,jelly?(oral?.036:.003):.026,oral?21:22,jelly?.12:.61);
       if(!jelly) oval(...points[22],.022,.03,.022,23);
+    }
+    return true;
+  }
+  if(id==='combJelly'){
+    oval(0,0,0,.295,.49,.295,29);
+    // Eight meridional combs. The moving light is evaluated on their actual curved ridges.
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      const row=Array.from({length:25},(_,j):V3=>{
+        const b=.24+j*(Math.PI-.48)/24;
+        return [.297*sin(b)*cos(a),.49*cos(b),.297*sin(b)*sin(a)];
+      });
+      strand(row,.008,30,1);
     }
     return true;
   }
@@ -476,7 +492,9 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   if(['seal','seaLion','seaOtter'].includes(id)){
     const ot=id==='seaOtter', y=ot?.14:0;
     for(const side of [-1,1]){
-      oval(.434,y+.055,side*(ot?.102:.069),.021,.022,.018,24);
+      // Set sockets into the widest head ring so the eyes follow the cheek.
+      oval(ot?.407:.383,y+(ot?.034:.049),side*(ot?.106:.075),.016,.017,.014,24);
+      if(!ot) oval(.45,.004,.035*side,.056,.046,.037,26);
       if(!ot){
         const span=id==='seal'?.19:.275;
         strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.071,-span*.78,.19*side],[.027,-span*.94,.207*side],[-.012,-span,.218*side]],.052,21,.13);
@@ -484,7 +502,8 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       oval(.482,y-.007,.029*side,.046,.032,.038,26);
       if(id!=='seal') oval(.312,y+.053,side*.084,.02,.035,.017,21);
       if(ot){
-        strand([[.21,.01,.09*side],[.18,.129,.116*side],[.09,.159,.05*side]],.042,27,.76);
+        strand([[.21,.01,.09*side],[.2,.058,.111*side],[.176,.1,.119*side],
+          [.142,.135,.104*side],[.09,.159,.05*side]],.038,27,.75);
         oval(.088,.161,.05*side,.055,.041,.044,27);
       }
       for(let j=0;j<8;j++) strand([[.49,y-.01,.046*side],[.52-j*.005,y+.004,.097*side],[.48-j*.01,y+.028-j*.009,.17*side]],.0019,26);
@@ -567,8 +586,14 @@ uniform float uGhost;
 uniform vec3 uAction;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float stroke=uAction.x;
+  if(uPattern==53 && part==2.){
+    float span=smoothstep(.08,.52,abs(p.z/uLen));
+    p.y+=uLen*span*(.043+.12*stroke);
+    p.z*=1.-.24*span*(1.-stroke);
+  }
   if(uPattern==13) p.y+=stroke*uLen*.15*pow(u,3.);
   if(uPattern==2) p.z+=stroke*uLen*.13*u*u;
+  if(uPattern==40 || uPattern==74 || uPattern==75) u=clamp(.5-p.x/uLen,0.,1.);
   if(uPattern==75 && part==27.) p.y-=stroke*.06*uLen*smoothstep(.02,.15,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
@@ -583,6 +608,10 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     if(part==21.) q.z+=.016*sin(q.y*94.+t*3.);
     return q*uLen;
   }
+  if(uPattern==77){
+    p.xz*=1.+.026*sin(t*2.-q.y*4.)+.04*stroke;
+    return p;
+  }
   if(uPattern==71){
     q.y+=.078*sin(t*1.3+q.x*8.);
     q.z+=.09*cos(t+q.x*6.);
@@ -593,6 +622,17 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float style = uSwim.x;
   float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
+  // Otariids sweep the paired foreflippers. Phocids scull from the hips.
+  if(uPattern==74 && part==21. && q.x<.26){
+    float reach=smoothstep(.08,.32,length(q.yz));
+    float sweep=sin(ph+.6)*.46+.42*stroke;
+    p.z*=1.-reach*.47*(1.+sweep);
+    p.x-=uLen*reach*.125*sweep;
+    p.y+=uLen*reach*.09*cos(ph);
+  }
+  if(uPattern==40 || uPattern==74 || uPattern==75){
+    p.z+=uLen*smoothstep(.32,1.,u)*sin(ph-u*4.)*(uPattern==40?.11:.036);
+  }
   float env = 0.1 + 0.9 * u * u;
 #ifndef SCHOOL
   if (part > 0.5 && part < 1.5) env = 1.0;
@@ -619,9 +659,10 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     if (part > 1.5 && part < 2.5) {
       float front = step(0.0, p.x);
       float reach = abs(p.z) / uLen;
-      float s = sin(ph + (1.0 - front) * 1.4);
+      float strokePhase=ph + (uPattern==8 && p.z<0. ? 3.14159 : 0.);
+      float s = sin(strokePhase + (1.0 - front) * 1.4);
       p.y += s * reach * uLen * (front * 0.55 + (1.0 - front) * 0.25);
-      p.x += cos(ph) * reach * uLen * 0.25 * front;
+      p.x += cos(strokePhase) * reach * uLen * 0.25 * front;
     }
     p.y += sin(ph + 1.0) * uLen * 0.008;
   } else {
@@ -824,6 +865,13 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c = mix(c, uAccentC * 1.8, patchT * 0.9);
       float sp = spot(lp.xz * 9.0, 0.3) * (1.0 - edge) * step(u, 0.58);
       c = mix(c, uTopC * 1.4, sp * 0.8);
+      // Five short paired gill slits on the ventral disc, curving toward the wing roots.
+      float lateral=abs(lp.z);
+      float rib=(u-.095+1.35*pow(abs(lateral-.12),2.))*24.;
+      float slit=(1.-smoothstep(.05,.18,abs(fract(rib)-.5)))*step(0.,rib)*step(rib,5.);
+      slit*=smoothstep(.035,.08,lateral)*(1.-smoothstep(.152,.208,lateral));
+      c*=1.-.64*slit*(1.-edge)*(1.-smoothstep(.3,.95,fwidth(rib)));
+      c=mix(c,uTopC,.38*smoothstep(.58,.86,lateral));
     } else {
       float sp = spot(lp.xz * 15.0, 0.28) * edge;
       c = mix(c, uAccentC, sp);
@@ -973,7 +1021,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c *= 1.0 - 0.72 * gills * step(0.16, u) * step(u, 0.246) * (1.0 - smoothstep(0.02, 0.052, abs(lp.y)));
     }
     if (p == 6 || p == 12) {
-      float pleats = sin((abs(lp.z) + 0.04 * u) * 410.0);
+      // Rorqual grooves converge on the jaw. Band-limit the ridges when the
+      // body is small enough that several would land in the same pixel.
+      float angle=atan(abs(lp.z),-lp.y+.001);
+      float groove=angle*(p==6?60.:48.)+u*5.;
+      float pleats=sin(groove)*(1.-smoothstep(1.,3.14,fwidth(groove)));
       c *= 1.0 + 0.21 * pleats * (1.0 - smoothstep(0.29, 0.53, u)) * max(-up, 0.0);
     }
     if (p == 3 || p == 4 || p == 5 || p == 6 || p == 12 || p == 13) {
@@ -1157,11 +1209,28 @@ void main() {
   float transmitted=finPart?(.22+.78*vFinEdge)*max(-ndl,0.):0.;
   float softKey=clamp((ndl+.46)/1.46,0.,1.);
   lit+=albedo*(.22*softKey+.48*transmitted)*uLight;
+  if(uPattern==3 || uPattern==53 || uPattern==11){
+    float mantle=smoothstep(-.03,.07,vLp.y);
+    lit=mix(lit,albedo*(.55+.47*softKey),.17+.31*mantle);
+    lit+=vec3(.04,.12,.19)*rim;
+  }
+  if(ray || uPattern==8 || uPattern==2){
+    // Preserve shell scutes and dark dorsal colours under the shallow-water key.
+    lit=mix(lit,albedo*(.56+.44*softKey),.29);
+    lit+=vec3(.18,.38,.46)*rim*softKey;
+  }
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
   float strike=played*uMusic.y;
   lit+=strike*(pearl*.3+albedo*.45)*(1.-eyeMask);
   if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
+  if(uPattern==77){
+    float phase=5.*vLp.y-uTime*2.7+atan(vLp.z,vLp.x);
+    vec3 spectrum=.56+.44*cos(phase*2.+vec3(0.,2.1,4.2));
+    float comb=.6+.4*cos(148.*vLp.y-uTime*13.);
+    vec3 sheen=material==30.?spectrum*(1.15+strike)*comb:uTopC*(.08+rim*.64);
+    outColor=vec4(sheen*uBrightness,vMember.x*(material==30.?.75:.28));return;
+  }
   if(uPattern==70 || uPattern==71){
     float radial=pow(.5+.5*cos(16.*atan(vLp.x,vLp.z)),22.);
     float wave=pow(.5+.5*sin(uTime*2.+vLp.x*12.),6.);
@@ -1169,11 +1238,34 @@ void main() {
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
     lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
-    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?.19:material==20.?.13+.44*rim+.09*radial:.35)); return;
+    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?(core>.5?.19:.075):material==20.?.13+.44*rim+.09*radial:.35)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
     lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
+  }
+  if((uPattern==40 || uPattern==74 || uPattern==75) && material!=24.){
+    float guardHair=vnoise(vLp*vec3(72.,235.,210.));
+    float saddle=smoothstep(-.08,.04,vLp.y);
+    vec3 coat=mix(uBellyC,uTopC,.32+.68*saddle)*(.59+.41*guardHair);
+    lit=mix(lit,coat*(.58+.42*softKey),material==27.?.82:.46);
+    lit+=vec3(.12,.19,.17)*rim*softKey;
+  }
+  if((uPattern==13 || uPattern==6 || uPattern==12) && eyeMask<.1){
+    // Compress bright body highlights without flattening the cyan contour.
+    vec3 mottled=albedo*(.31+.45*softKey);
+    float scatter=smoothstep(.38,.72,vnoise(vLp*vec3(38.,56.,44.)));
+    mottled+=vec3(.023,.046,.063)*scatter;
+    lit=mix(lit/(1.+.72*lit),mottled,uPattern==13?.24:.54);
+    lit+=vec3(.035,.18,.29)*rim*(.55+strike);
+    float backlight=smoothstep(-.14,.95,vLn.y);
+    float corrugation=vnoise(vec3(vLp.x*115.,vLp.yz*18.));
+    lit+=vec3(.035,.114,.21)*backlight*(.28+.72*corrugation);
+    if(material==2.) lit=lit*.74+vec3(.043,.11,.17)*(.32+rim);
+    if(uPattern==13){
+      float jawLine=abs(vLp.y+.089-.075*vUv.x);
+      lit*=1.-.55*(1.-smoothstep(.003,.011,jawLine))*(1.-smoothstep(.23,.33,vUv.x));
+    }
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
@@ -1383,6 +1475,7 @@ export class Formation {
 }
 
 interface School {
+  hidden?: boolean;
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; mind: Mind; route: Route;
   pos: Float32Array; vel: Float32Array; off: Float32Array; phase: Float32Array; inst: Mesh;
   bufPos: Float32Array; bufDir: Float32Array; bufCol: Float32Array;
@@ -1458,63 +1551,148 @@ export class Creatures {
   mute(i:number,on:boolean):void {
     if(on) this.muted.add(i); else this.muted.delete(i);
   }
-  dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount)); }
+  dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount,0,2)); }
   brightness(i:number):number {
     const focus=this.selected>=0 && this.selected!==i ? .2 : 1;
-    return focus*(1-(this.attenuation.get(i)??0));
+    return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i));
   }
 
+  private floor?:readonly [number,number,string,string];
+  private trail?:{i:number;p:V3;until:number};
+  private surfaceStage=false;
+  private orbiting=false;
+  private elapsed=0;
+  private arrivals=0;
   private staged=false;
   private origin:V3=[0,0,0];
   private castSeed=0;
   private tempoScale=1;
   tempo(scale:number):void { this.tempoScale=clamp(scale,.4,2.5); }
 
+  /** Outside the six crossing lanes, residents circle both flanks of the
+   * channel. A camera turn reveals their routes without moving the schools. */
+  private flank(s:School,lane:number,t:number,dt:number,f:Frame){
+    const side=lane%2===0?1:-1, row=Math.floor(lane/2);
+    const phase=t*(.075+.009*(row%4))+lane*2.4;
+    const h=this.surfaceStage?-6-row%6*2.5:this.origin[1]-5+row%5*5;
+    const p:V3=[side*((this.orbiting?57:41)+row%3*10+6*Math.sin(phase)),h+2*Math.sin(phase*.72),
+      (this.orbiting?9:-8)+Math.floor(row/3)*14+10*Math.cos(phase)];
+    s.leader.pos=p;
+    s.leader.dir=norm([side*6*Math.cos(phase),1.44*Math.cos(phase*.72),-10*Math.sin(phase)]);
+    // Cull only when the whole ribbon is well outside the lens. Re-seed
+    // the formation on its moving route before it re-enters the view.
+    const delta=sub(p,f.cam), depth=dot(delta,f.fwd);
+    const lateral=Math.abs(dot(delta,[f.view[0],f.view[4],f.view[8]]));
+    const hidden=depth < -22 || lateral > Math.max(0,depth)/f.proj[0]+22;
+    if(!hidden && (s.hidden || this.elapsed<=dt)){
+      for(let j=0;j<s.n;j++){
+        const k=3*j;
+        s.pos.set(add(p,[s.off[k],s.off[k+1],s.off[k+2]]),k);
+      }
+      s.vel.fill(0);
+    }
+    s.hidden=hidden;
+  }
+
   private stageMotion(i:number,form:Formation,dt:number,f:Frame):void {
     const g=this.cast[i],id=g.id,school=this.schools[i-this.pods.length];
     const pod=this.pods[i], group=pod??school, L=group.leader;
     const t=form.time,a=form.age, {sin,cos}=Math;
     const hit=sin(Math.PI*clamp(a/.58)), turn=sin(Math.PI*clamp(a/1.54));
+    if(i>=this.controlCount) {
+      // Six staggered routes. Once across the channel, restart beyond the opposite edge.
+      const lane=i-this.controlCount, period=156;
+      if(lane>=6) return this.flank(school,lane-6,t,dt,f);
+      const phase=(this.elapsed+lane*26+18)%period;
+      const sign=lane%2?1:-1;
+      const reset=phase<dt || this.elapsed<=dt;
+      if(phase<dt) this.arrivals++;
+      L.pos=add(this.origin,[sign*(phase/period-.5)*66, 11-(lane*7%17)+3*sin(t*.15+lane), -5-lane*1.6]);
+      if(this.surfaceStage) L.pos[1]=-5-lane*2.7+1.8*sin(t*.19+lane);
+      const target=this.trail;
+      const pulled=target && i===target.i && this.elapsed<target.until;
+      const ease=1-Math.exp(-dt*(pulled?6:1.45));
+      form.shift=add(scale(form.shift,1-ease),pulled?scale(sub(target.p,L.pos),ease):[0,0,0]);
+      L.pos=add(L.pos,form.shift);
+      L.dir=norm([sign,.23*cos(t*.15+lane),.12*sin(t*.1)]);
+      if(reset) for(let j=0;j<school.n;j++){
+        const k=j*3;
+        school.pos.set(add(L.pos,[school.off[k],school.off[k+1],school.off[k+2]]),k);
+        school.vel.fill(0,k,k+3);
+      }
+      return;
+    }
     const surface=-this.origin[1], wake=id==='turtle' && this.cast.some(c=>c.id==='silverside');
     const resting=g.role==='garden'||id==='rockfish'||id==='angler';
     const C=group.route.c;
     const speed=g.role==='hero'?.26:.43;
     const base=add(C,[resting?0:4*sin(t*speed),resting?0:.79*sin(t*.52),resting?0:1.4*cos(t*speed)]);
-    if(id==='blueWhale'){base[0]+=7*sin(t*.24);base[2]+=7*cos(t*.24);}
-    if(id==='seaOtter') base[1]=-.55+.21*sin(1.4*t);
+    if(id==='blueWhale'){base[0]=4*sin(t*.24);base[2]=2+2*cos(t*.24);}
+    if(id==='seaOtter') base[1]=this.origin[1]+9+.72*sin(.69*t);
     if(wake) base[1]=-4+3.9*cos(t*.57);
-    if(id==='sailfish'||(school && surface<5)) base[1]=-7+sin(t);
-    if(id==='humpback') base[1]=-8+2*sin(t*.31);
+    if(id==='sailfish') base[1]=-13+1.45*sin(t*.71);
+    if(school && surface<5) base[1]=-11+1.5*sin(t*.6);
+    if(id==='humpback'){
+      base[1]=-8+1.46*sin(t*.31);
+      base[0]=3.6*sin(t*.25);
+    }
     if(id==='garibaldi'||id==='wrasse') base[0]+=hit*(id==='wrasse'?1.9:1);
     if(id==='jelly') base[1]+=1.5*turn;
     if(id==='lantern' && !school) base[1]-=4;
     if(g.role==='section'&&!resting) base[1]+=.56*hit;
     if(id==='parrotfish') base[1]-=hit*1.3;
     const muted=this.muted.has(i)||this.levelOf(i)===0;
-    const wanted=muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*32/f.proj[0]))):L.target;
-    if(wanted&&g.role!=='garden'){
+    const entering=this.waiting.includes(g.voice)||(!!this.floor && t<.45*i);
+    const wanted=entering?add(C,[(i%2?1:-1)*42,0,0]):muted?add(f.cam,add(scale(f.fwd,36),scale([f.view[0],f.view[4],f.view[8]],(i%2?-1:1)*65/f.proj[0]))):L.target;
+    if(entering) form.shift=sub(wanted!,base);
+    else if(wanted&&(muted||g.role!=='garden')){
       const weight=1-Math.exp(-dt*3.8);
       form.shift=add(scale(form.shift,1-weight),scale(sub(wanted,base),weight));
     } else form.shift=scale(form.shift,Math.exp(-dt*2.6));
-    if(this.selected!==i)L.target=null;
-    const dir=norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
+    if(this.selected!==i && (!school || !this.trail || this.elapsed>this.trail.until))L.target=null;
+    const broadside=['sailfish','blueWhale','spermWhale','humpback','babyHumpback','seal','seaLion','batRay','manta','eagleRay','whaleShark','turtle','parrotfish'].includes(id);
+    const dir=broadside?norm([i%2?-1:1,.09*sin(t*.66),.19*sin(speed*t)]):norm([cos(speed*t),.08*sin(t),.46*sin(speed*t)+.16]);
     for(let j=0;j<form.capacity;j++){
       if(school&&j) break;
       const m=j?pod.members[j-1]:null,sw=m?m.sw:L;
       const p=m?add(base,m.offset):[...base] as V3;
       let tilt=0,roll=.13*sin(t+j);
       if(resting||id==='seaOtter'||id==='jelly'||id==='siphonophore') {dir[0]=1;dir[2]=.23;}
+      if(id==='seaOtter') roll+=.28*sin(t*.63);
       if(id==='seal'){roll+=.54*sin(t*.85)+.58*turn;tilt=.22*hit;}
-      if(id==='seaLion') roll+=Math.PI*2*form.spin;
-      if(id==='spermWhale') tilt=.82*clamp((a-2)/4);
-      if(id==='siphonophore') tilt=.86;
-      if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.52+.3*turn;
+      if(id==='seaLion'){
+        roll+=Math.PI*2*form.spin;
+        if(j){p[0]=base[0]-5;p[1]=base[1]-5;}
+      }
+      if(id==='spermWhale'||id==='babyHumpback'||id==='humpback'){
+        tilt=.09+.055*sin(t*.34);
+        // Keep the flank visible even during an orbit or device tilt.
+        dir[0]=f.view[0];dir[2]=f.view[8];
+      }
+      if(id==='combJelly'){roll+=.54;p[0]+=5;p[1]-=9;}
+      if(id==='blueWhale'){dir[0]=f.view[0];dir[2]=f.view[8];tilt=.25;roll+=.48;}
+      if(id==='humpback'){
+        roll=.35+.15*sin(t*.63);
+        if(j){p[0]=base[0]-3;p[1]=base[1]-7.6+.68*sin(t*.39);}
+      }
+      if(id==='spermWhale') roll=.43+.17*sin(t*.38);
+      if(id==='siphonophore') tilt=1.05;
+      if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.39+.25*turn;
       if(id==='eagleRay'&&j){p[0]=base[0]-5*dir[0];p[2]=base[2]+(j===1?-5:5);p[1]=base[1]+(j===1?-3:3);}
       if(id==='dolphin'||id==='flyingFish'){
         const jump=clamp((a-.09*j)/(id==='dolphin'?1.85:.96));
         const arc=4*jump*(1-jump);
-        p[1]=-1.45+arc*(id==='dolphin'?6:3.4)+.35*sin(3*t+j);
-        tilt=arc*(1-2*jump)*2;
+        const glide=id==='flyingFish';
+        dir[0]=1;dir[2]=.13;
+        p[0]=base[0]*.5+(j%2?1:-1)*Math.ceil(j/2)*(glide?2.85:6)+arc*3*(jump-.5);
+        if(glide){
+          roll+=.53*sin(t*.8+j)+.31*arc;
+          // Cruise in a lower ribbon between glides. Lead the arc with the nose.
+          p[0]+=.92*sin(.8*t+j);
+          p[2]-=glide && g.role!=='hero'?4:0;
+        }
+        p[1]=-1.45+arc*(glide?3.4:6)+.35*sin(3*t+j)-(glide?(1-arc)*((g.role==='hero'?1.4:5.8)+j%3):1.25*j);
+        tilt=arc*(1-2*jump)*(glide?1.1:2);
         if(id==='dolphin') roll+=jump*Math.PI*2;
       }
       if(wake) tilt=.32-.36*sin(t*.57);
@@ -1523,9 +1701,13 @@ export class Creatures {
         const rock=id==='rockfish',fish=id==='clownfish';
         const x=(j%2?1:-1)*Math.ceil(j/2)*(fish?1.55:4.2);
         const z=7-j;
-        const bed=this.origin[1]-(rock?20:25)+sin(x*.13+sin(z*.08)*2)*.75+
+        const floor=this.floor;
+        const bed=floor ? this.origin[1]+floor[0]+floor[1]*(.67*sin(x*.14+1.8*sin(z*.11))+
+          (fbm3(x*.042+this.castSeed,1,z*.046,3)-.5)*3) : this.origin[1]-(rock?20:25)+sin(x*.13+sin(z*.08)*2)*.75+
           (fbm3(x*.038+this.castSeed,0,z*.038,3)-.5)*6;
-        p[0]=x+(fish?2*hit:0);p[1]=bed+(fish?3.8+hit+sin(t+j)*.42:rock?1:.33*sw.size);p[2]=z;
+        p[0]=x+(fish?1.6*hit+1.3*sin(t+j):0);
+        p[1]=bed+(fish?3.1+hit+sin(t+j)*.65:rock?1.25:.12);
+        p[2]=z;
         if(!fish)roll=0;
       }
       sw.dir=norm([dir[0],tilt+dir[1],dir[2]]);
@@ -1539,7 +1721,12 @@ export class Creatures {
     }
   }
 
+  private pendingStage?:Stage;
+  configureStage(stage:Stage):void { this.pendingStage=stage; }
+
   populateCast(cast: readonly CastMember[], origin: V3, seed:number, detail:number):void {
+    const stage=this.pendingStage;
+    this.pendingStage=undefined;
     this.clear();
     this.staged=true;
     this.origin=[...origin]; this.castSeed=seed;
@@ -1549,25 +1736,48 @@ export class Creatures {
     const r=this.rnd;
     // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
     const players=cast.filter(c=>c.role!=='scenery' && c.count>0)
-      .filter((c,i,a)=>c.role!=='school'||a.findIndex(p=>p.role==='school')===i).slice(0,4)
+      .slice(0,5)
       .sort((a,b)=>Number(a.role==='school')-Number(b.role==='school'));
-    let remaining=40;
-    for(const c of players){
+    const realm=stage?.world;
+    this.surfaceStage=realm==='coral';
+    this.orbiting=stage?.id==='odyssey';
+    this.floor=stage && environmentFor(stage)?.floor;
+    const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
+    const controls=players.length;
+    const visitors=habitat ? habitatShoals(habitat.school,6) : [];
+    const density=realm==='abyss'?.54:realm==='kelp'?.82:realm==='coral'?.74:1;
+    for(const species of visitors) players.push({
+      species,role:'school',part:'arp',instrument:'harp',plays:'',count:Math.round(24*density*habitat.schoolSize)
+    });
+    if(visitors.length){
+      // Match the maximum round-4 six-school allocation at this quality
+      // level. Divide residents into packs to bound neighbor search cost.
+      const fish=detail>=.99?128:detail>=.79?104:detail>=.54?84:64;
+      const capacity=Math.ceil(Math.round(fish*habitat.schoolSize)*3.45)+5*116;
+      const native=habitatShoals(habitat.school,15).filter(id=>!!SCHOOLS[id]);
+      const front=players.slice(controls).reduce((n,c)=>n+c.count,0);
+      const packs=Math.ceil((capacity-front)/32);
+      for(let j=0;j<packs;j++){
+        const count=Math.floor((j+1)*(capacity-front)/packs)-Math.floor(j*(capacity-front)/packs);
+        players.push({...players[controls],species:native[(6+j)%native.length],count});
+      }
+    }
+    this.elapsed=this.arrivals=0;
+    for(const [index,c] of players.entries()){
       const id=c.species, school=c.role==='school', hero=c.role==='hero';
-      if(this.cast.length>=4 || !remaining || (school && this.schools.length)) continue;
-      const sp=SPECIES[id]??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
+      const background=index>=controls;
+      const sp=(background?SCHOOLS[id]:SPECIES[id])??SCHOOLS[id]??(id==='flyingFish'?SCHOOLS.silverside:undefined);
       if(!sp) continue;
-      const n=Math.min(remaining,c.count,school?24:40);
-      remaining-=n;
+      const n=c.count;
       const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
-      const label=name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
+      const label=id==='babyHumpback'?'Humpback calf · warm strings':id==='combJelly'?'Comb jelly · chimes':id==='jelly'?'Moon jellies · music box':name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);
-      const y=hero?13:school?4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const y=id==='angler'?-9:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
-      const length=id==='jelly'?6.1:id==='mola'?10:id==='manta'?12:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
+      const length=background?r.range(.91,1.55):id==='humpback'?16:id==='blueWhale'?20:id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const leader=new Swimmer(centre,[1,0,0],length/sp.length);
       const mind=newMind(()=>r.next());
       const mesh=buildCreature(this.gl,sp,school?.22:detail);
@@ -1588,19 +1798,19 @@ export class Creatures {
         const members:Pod['members']=[];
         for(let j=1;j<n;j++){
           const offset:V3=id==='jelly'?[Math.cos(j*2.4)*Math.sqrt(j)*4,Math.sin(j*2.4)*Math.sqrt(j)*3,-j*.68]:[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
-          members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*r.range(.58,.81)),offset,phase:r.next()*6});
+          members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*(id==='humpback'?.57:r.range(.58,.81))),offset,phase:r.next()*6});
         }
         const coarse=detail>.45?buildCreature(this.gl,sp,.12):undefined;
         this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
       }
     }
-    this.controlCount=this.cast.length;
+    this.controlCount=this.cast.length-(players.length-controls);
     this.flash=this.cast.map(()=>0);
   }
 
   /** Fills the water with today's animals and the realm's school fish. */
   populate(species: string[], schoolKind: string, schoolCount: number, origin: V3, seed: number, detail: number): void {
-    schoolCount=Math.min(24,schoolCount);
+
     this.population = [species, schoolKind, schoolCount, origin, seed, detail];
     this.clear();
     this.rnd = new Rand(seed);
@@ -1629,8 +1839,8 @@ export class Creatures {
         : sp.swim === 'paddle' || sp.swim === 'drift' ? 6.2 : 8.5;
       const size = clamp(sp.length, length, 11.8) / sp.length;
       const leader = new Swimmer(start, dir, size);
-      const available=40-this.formations.reduce((a,b)=>a+b.capacity,0)-(animals.length-si-1)-(hasSchool?1:0);
-      const n = sp.id === 'freediver' ? 1 : Math.min(available, Math.max(sp.id === 'octopus' || sp.id === 'narwhal' || sp.id === 'mola' ? 3 : 5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1])))));
+
+      const n = sp.id === 'freediver' ? 1 : Math.max(sp.id === 'octopus' || sp.id === 'narwhal' || sp.id === 'mola' ? 3 : 5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
         // Alternate above and below the leader so a broadside pod reads as
@@ -1666,13 +1876,13 @@ export class Creatures {
     const controls = Math.max(0,voices.length-animals.length);
     const pool = habitatShoals(schoolKind, controls);
     // Journey eras before fish have no native shoal: keep their own school or none, never borrowed modern fish.
-    const stock = !hasSchool?[]:pool.length ? pool.slice(0,1) : hasSchool && controls > 0 ? [schoolKind] : [];
+    const stock = pool.length ? pool : hasSchool && controls > 0 ? [schoolKind] : [];
     for (const [si,id] of stock.entries()) {
       const j = animals.length + si;
       const voice = voices[j] ?? 'sea';
       const main = si === 0 && hasSchool;
       const ssp = SCHOOLS[id];
-      const n = Math.min(main?schoolCount:16,40-this.formations.reduce((a,b)=>a+b.capacity,0));
+      const n = si >= controls ? 24 : main ? Math.ceil(schoolCount * 3.45) : 116;
       if(n<=0) break;
       const slot = 3 + j - animals.length;
       const route = si >= controls
@@ -1784,11 +1994,38 @@ export class Creatures {
     });
     const out: Lives = {};
     for (const [v, a] of Object.entries(sum)) out[v as Voice] = { lift: a!.lift / a!.n, pan: a!.pan / a!.n };
+    if(this.staged && viewProj){
+      let background=0,total=0;
+      const m=viewProj;
+      for(const s of this.schools.slice(this.controlCount-this.pods.length)){
+        total+=s.n;
+        if(s.hidden) continue;
+        for(let j=0;j<s.pos.length;j+=3){
+          const x=s.pos[j],y=s.pos[j+1],z=s.pos[j+2];
+          const w=m[3]*x+m[7]*y+m[11]*z+m[15];
+          if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])<w && Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])<w) background++;
+        }
+      }
+      Object.assign(out,{background,total,arrivals:this.arrivals});
+    }
     return out;
   }
 
   /** Where group i is, for leading it. */
-  groupPos(i: number): V3 | null { return this.leaderOf(i)?.pos ?? null; }
+  // A negative index on a drawn stroke borrows the nearest passing school
+  // without adding it to the pickable cast.
+  private follower():number {
+    if(this.trail && this.elapsed<this.trail.until) return this.trail.i;
+    let best=-1,distance=Infinity;
+    for(let j=this.controlCount;j<this.cast.length;j++){
+      const leader=this.leaderOf(j);
+      if(!leader)continue;
+      const d=len(sub(leader.pos,this.origin));
+      if(d<distance){distance=d;best=j;}
+    }
+    return best;
+  }
+  groupPos(i: number): V3 | null { return this.leaderOf(i<0?this.follower():i)?.pos ?? null; }
 
   /** Where group i is on screen (-1..1, y up) and how far its reach goes, or null when it is behind you. */
   screenOf(viewProj: Float32Array, i: number): { x: number; y: number; r: number } | null {
@@ -1801,7 +2038,7 @@ export class Creatures {
     if (w < 0.5) return null;
     const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
     const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
-    if (Math.abs(x) > 1.2 || Math.abs(y) > 1.2) return null;
+    if (!this.muted.has(i) && (Math.abs(x) > 1.2 || Math.abs(y) > 1.2)) return null;
     const size = i < this.pods.length ? this.pods[i].sp.length * L.size : 9;
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
@@ -1851,8 +2088,13 @@ export class Creatures {
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
   lead(i: number, p: V3): void {
+    if(i<0 && this.staged){
+      this.trail={i:this.follower(),p,until:this.elapsed+.35};
+      return;
+    }
     const g = i < this.pods.length ? this.pods[i] : this.schools[i - this.pods.length];
     if (!g) return;
+    if(this.staged && i>=this.pods.length)this.trail={i,p,until:this.elapsed+.35};
     g.leader.target = p;
   }
 
@@ -1918,6 +2160,7 @@ export class Creatures {
     if (this.born < 0) this.born = f.time;
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
+      this.elapsed+=dt;
       this.formations.forEach((form,i)=>{
         form.time+=dt*this.tempoScale;
         this.stageMotion(i,form,dt,f);
@@ -1925,7 +2168,7 @@ export class Creatures {
         form.spin=Math.min(1,form.spin+dt/1.55);
         this.flash[i]*=Math.exp(-dt*3);
         const school=this.schools[i-this.pods.length];
-        if(school) this.stepSchool(school,dt,f,disturb,form);
+        if(school) { if(!school.hidden)this.stepSchool(school,dt,f,disturb,form); }
         else {
           const pod=this.pods[i];
           form.positions[0]=pod.leader.pos;
@@ -2086,7 +2329,8 @@ export class Creatures {
     const fw = L.dir, up: V3 = [0, 1, 0], side = norm(cross(fw, up));
     const t = f.time;
     const spread = form.spread;
-    const beat = f.beat * Math.min(1.5, this.levelOf(this.pods.length + this.schools.indexOf(s)));
+    const groupIndex=this.pods.length+this.schools.indexOf(s);
+    const beat = f.beat * (groupIndex>=this.controlCount?.38:Math.min(1.5,this.levelOf(groupIndex)));
     const burst = this.passing >= 0 && s === this.schools[0]
       ? Math.exp(-(((this.sincePass - 5.8) / .88) ** 2)) : 0;
     const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
@@ -2101,7 +2345,10 @@ export class Creatures {
       oy += 1.85 * ribbon + ((i % 7 === 3) ? 5.5 : 0);
 
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
-      const wx = L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
+      // Two independent stragglers outside each background ribbon.
+      const stray=this.staged && groupIndex>=this.controlCount && i<2;
+      if(stray) oy+=6*Math.sin(t*.29+s.phase[i]);
+      const wx = (stray?9*Math.cos(t*.2+s.phase[i]):0)+L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
       const wy = L.pos[1] + (fw[1] + beat * .42) * ox + up[1] * oy + side[1] * oz;
       const wz = L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
@@ -2110,11 +2357,12 @@ export class Creatures {
       // Fan out around the passing body, opening a channel through the middle.
       vy += (i % 2 ? 1 : -1) * burst * dt * 34;
       // Neighbour separation and velocity matching around the moving ribbon.
-      if(this.staged) for(let j=0;j<s.n;j++){
+      if(this.staged && !stray) for(let j=0;j<s.n;j++){
         if(i===j) continue;
         const k3=3*j,dx=s.pos[i3]-s.pos[k3],dy=s.pos[i3+1]-s.pos[k3+1],dz=s.pos[i3+2]-s.pos[k3+2];
-        const d=Math.hypot(dx,dy,dz);
-        if(d>3)continue;
+        const d2=dx*dx+dy*dy+dz*dz;
+        if(d2>9)continue;
+        const d=Math.sqrt(d2);
         const repulse=Math.max(0,1.55-d)*12*dt/(d+.02);
         vx+=dx*repulse+(s.vel[k3]-vx)*dt*.24;
         vy+=dy*repulse+(s.vel[k3+1]-vy)*dt*.24;
@@ -2136,13 +2384,15 @@ export class Creatures {
         const delta = sub([s.pos[i3], s.pos[i3 + 1], s.pos[i3 + 2]], d.p);
         const [dx, dy, dz] = sub(delta, scale(f.fwd, dot(delta, f.fwd)));
         const dd = Math.hypot(dx, dy, dz);
-        const R = 12 * d.s;
+        const curious=this.staged && d.s<=.35;
+        const R = curious?10:12*d.s;
         if (dd < R && dd > 1e-3) {
-          const push = (1 - dd / R) * 135 * d.s * Math.exp(-age * 1.5) * dt;
+          const push = (1 - dd / R) * (curious?-16:135*d.s) * Math.exp(-age * 1.5) * dt;
           vx += (dx / dd) * push; vy += (dy / dd) * push; vz += (dz / dd) * push;
         }
       }
       s.vel[i3] = vx; s.vel[i3 + 1] = vy; s.vel[i3 + 2] = vz;
+      if(this.surfaceStage && this.staged) vy-=Math.max(0,s.pos[i3+1]+1)*dt*23;
       s.pos[i3] += vx * dt; s.pos[i3 + 1] += vy * dt; s.pos[i3 + 2] += vz * dt;
       const sp = Math.hypot(vx, vy, vz);
       // fish face where they swim; when nearly still they face the school's way
@@ -2170,7 +2420,7 @@ export class Creatures {
     gl.uniform1i(p.u.uPattern, sp.pattern);
     gl.uniform1f(p.u.uGlow, glow);
     gl.uniform1f(p.u.uShine, sp.pattern >= 20 ? 1.0 : 0.6);
-    const e = [40,70,71,72,73,74,75].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
+    const e = [40,70,71,72,73,74,75,77].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
     gl.uniform4f(p.u.uEye, e[0], e[1], e[2], e[3]);
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
@@ -2184,7 +2434,7 @@ export class Creatures {
     const music = (i: number) => {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
-      gl.uniform1f(p.u.uBrightness,this.brightness(i));
+      gl.uniform1f(p.u.uBrightness,i>=this.controlCount?.76:this.brightness(i));
       gl.uniform1f(p.u.uClock, form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       const id=this.cast[i].id;
@@ -2206,7 +2456,7 @@ export class Creatures {
     for (const [pi, pod] of this.pods.entries()) {
       this.setSpecies(p, pod.sp, glowOf(pi));
       const form = music(pi);
-      const glass=pod.sp.pattern===70||pod.sp.pattern===71;
+      const glass=[70,71,77].includes(pod.sp.pattern);
       const order=Array.from({length:form.visible},(_,j)=>j);
       if(glass){
         order.sort((a,b)=>dot(sub(form.positions[b],form.positions[a]),f.fwd));
@@ -2227,6 +2477,7 @@ export class Creatures {
     p = this.fish;
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {
+      if(s.hidden)continue;
       this.setSpecies(p, s.sp, glowOf(this.pods.length + si) + f.beat * this.levelOf(this.pods.length + si) * 1.8);
       const form = music(this.pods.length + si);
       if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);
@@ -2246,6 +2497,7 @@ export class Creatures {
       freeMesh(gl, s.mesh);
     }
     this.muted.clear(); this.attenuation.clear();
+    this.trail=undefined;
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }

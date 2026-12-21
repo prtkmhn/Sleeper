@@ -90,6 +90,10 @@ export interface World {
   /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
   lead(i: number, nx: number, ny: number): void;
   hold(i: number): void;
+  /** Silence group i's glow and send it off, or bring it back. */
+  mute?(i: number, on: boolean): void;
+  /** Brightness of group i, 0..2, following its volume. */
+  dim?(i: number, amount: number): void;
   /** The group under the mouse lights up; -1 for none. */
   hover(i: number): void;
   /** A note of this part sounded: its animals light up. */
@@ -634,6 +638,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (next !== scene.realm) world.setScene({ realm: next, mode: stagesIn(next)[0] });
     },
     get groups() { return creatures.groups; },
+    mute(i, on) { creatures.mute(i, on); },
+    dim(i, amount) { creatures.dim(i, amount); },
     groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
     lead(i, nx, ny) {
       lastTouch = time;

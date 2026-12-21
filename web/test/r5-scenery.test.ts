@@ -21,10 +21,11 @@ describe('Round 5 scenery layouts', () => {
     }
   });
 
-  it('keeps the open-water stages floorless and delegates Surface dressing', () => {
+  it('keeps the deep open-water stages floorless, gives Surface a seabed, and delegates Surface dressing', () => {
     for (const id of ['lullaby', 'odyssey', 'move', 'wake', 'ocean', 'skipping']) {
       const layout = environmentFor(STAGES[id])!;
-      expect(layout.floor, id).toBeUndefined();
+      if (['lullaby', 'odyssey'].includes(id)) expect(layout.floor, id).toBeUndefined();
+      else expect(layout.floor, id).toBeDefined();
       expect(layout.rocks, id).toBeUndefined();
       expect(layout.coral, id).toBeUndefined();
     }

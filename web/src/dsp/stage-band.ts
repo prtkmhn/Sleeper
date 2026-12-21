@@ -1,3 +1,5 @@
+import garden from '../../../shared/garden.json';
+import { openingMotif, type WorldMusic } from './composer';
 ﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
@@ -57,10 +59,11 @@ export class StageBand {
   private tick = 0;
   private remaining = 0;
   private previous: number[] = [];
+  private resonance?: Seat;
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
-  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number }[] = [];
+  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, theme?: boolean }[] = [];
   private scale = 1;
   private tempoLift = 1;
   private solo: Part | null = null;
@@ -85,6 +88,10 @@ export class StageBand {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
     this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1));
+    // A pitched desk carries the room's quiet sympathetic resonance on
+    // arrangements without a dedicated held bass or strings part.
+    if(!score.order.includes('pad') && !score.order.includes('bass'))
+      this.resonance=this.seats.find(s=>s.inst!=='beat');
     this.room = new FdnReverb(sr / 2);
     const [feedback, hz] = rooms[stage.world];
     this.room.feedback = feedback;
@@ -92,16 +99,28 @@ export class StageBand {
     meter.key = meter.breath = 0;
     meter.joining = undefined;
     meter.waiting = score.order.slice();
+    // Round 4's opening cell, voiced on the stage lead in the stage key.
+    const key=garden.realms[stage.world].music as keyof typeof garden.worldMusic;
+    const music=garden.worldMusic[key] as WorldMusic;
+    const motif=openingMotif(music);
+    const beats=motif.dur.reduce((a,b)=>a+b,0);
+    const beat=Math.min(3.25/beats,Math.max(2.25/beats,60/(this.bpm*music.pace)));
+    const seat=this.seats.find(s=>s.inst!=='beat')??this.seats[0];
+    let at=.9; // leave the first attack clear for an immediate user cue
+    motif.deg.forEach((step,i)=>{
+      this.pending.push({at:at*sr,seat,step:step+music.register*score.scale.length,pan:0,theme:true});
+      at+=motif.dur[i]*beat;
+    });
   }
 
-  private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false) {
+  private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false, color?: StageInstrument) {
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const life = this.lives[s.part as Voice];
     if (life && !direct) {
       pan = Math.max(-1, Math.min(1, pan * 0.85 + Math.max(-0.3, Math.min(0.3, life.pan))));
       vel *= Math.max(0.94, Math.min(1.06, life.lift));
     }
-    const inst = s.inst;
+    const inst = color??s.inst;
     const sampled = inst !== 'beat' && inst !== 'synth';
     const base = sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel *= trims[this.stage.id]?.[s.part] ?? 1;
@@ -120,6 +139,16 @@ export class StageBand {
     const degree = progression[bar % 4];
     const beat = 60 / this.bpm;
     const pitch = (d: number) => scaleNote(root, scale, d);
+    if(s===this.resonance && (first || slot===0)){
+      for(let k=0;k<s.active;k++) s.pool[k].releaseChord();
+      this.previous=voiceLead(this.previous,[pitch(degree),pitch(degree+2)],42,63);
+      for(const key of this.previous){
+        if(s.active===s.pool.length) break;
+        const n=s.pool[s.active++];
+        n.direct=false;
+        n.start(this.bank,'synth',key,.009,0,true,Infinity,0,rooms[this.stage.world][3]);
+      }
+    }
     if (s.part === 'pad' || s.part === 'bass') {
       const span = this.stage.breath ? 4 : 16;
       if (!first && slot % span) {
@@ -207,7 +236,7 @@ export class StageBand {
     for (const s of this.seats) s.rotation?.aim(t, block);
     while (this.pending.length && this.pending[0].at <= this.clock) {
       const q = this.pending.shift()!;
-      this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), 1, q.pan, 0.38, q.step % 3, false, true);
+      this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
       if (q.echo !== undefined) { this.meter.echoes++; this.meter.echoAt = q.echo; }
     }
   }
@@ -233,6 +262,13 @@ export class StageBand {
       } else {
         const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
         const pan = Math.max(-1, Math.min(1, cmd.x));
+        if(cmd.material && cmd.material!=='water'){
+          const instruments={kelp:'synth',coral:'glock',anemone:'harp',sponge:'pizz',rock:'marimba',sand:'beat',crystal:'bells',surface:'piano'} as const;
+          const pitch=scaleNote(this.score.root,this.score.scale,step);
+          const pad=cmd.material==='kelp';
+          this.note(s,pitch+(cmd.material==='rock'?-12:pad?0:12),.36*Math.max(.2,Math.min(1,cmd.strength??1)),pan,pad?1.3:.23,2,pad,true,instruments[cmd.material]);
+          return;
+        }
         this.pending.push({ at: this.clock, seat: s, step, pan });
         if (replay) {
           if (this.clock > this.echoTime) this.echo = 0;

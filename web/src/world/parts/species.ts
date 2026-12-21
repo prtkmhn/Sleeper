@@ -79,11 +79,11 @@ export const SPECIES: Record<string, Species> = {
       [0.62, 0.062, 0.062, 0], [0.8, 0.036, 0.042, 0], [0.92, 0.018, 0.024, 0], [1, 0.006, 0.008, 0]],
     fins: [
       { kind: 'dorsal', at: 0.76, shape: [[0, 0], [0.01, 0.012], [0.025, 0.022], [0.03, 0.018], [0.04, 0]] },
-      { kind: 'pectoral', at: 0.26, shape: [[0, 0], [0.02, 0.04], [0.05, 0.09], [0.07, 0.1], [0.06, 0.06], [0.03, 0]], droop: 0.65, sweep: 0.6 },
+      { kind: 'pectoral', at: 0.26, shape: [[0, 0], [.013,.049],[.036,.102],[.076,.147],[.096,.152],[.088,.092],[.066,.032],[.055,0]], droop: .85, sweep: .54 },
       { kind: 'fluke', at: 0.96, shape: mirror([[0, 0], [0.03, 0.05], [0.07, 0.12], [0.09, 0.15], [0.08, 0.1], [0.06, 0.03], [0.07, 0]]) },
     ],
     swim: 'vertical', freq: 0.22, amp: 0.035, wave: 2.6, speed: 2.6, pattern: 6,
-    top: '#56708c', belly: '#8aa2b6', accent: '#b9cad6', group: [1, 1],
+    top: '#203d59', belly: '#738999', accent: '#92acc7', group: [1, 1],
   },
   humpback: {
     id: 'humpback', length: 14, flat: 0.2,
@@ -98,11 +98,11 @@ export const SPECIES: Record<string, Species> = {
   },
   spermWhale: {
     id: 'spermWhale', length: 15, flat: 0.1, section: .64,
-    body: [[0,.067,.102,.019],[.019,.121,.15,.028],[.09,.126,.158,.031],[.22,.118,.149,.025],[.34,.099,.115,.012],[.48,.093,.099,.006],[.63,.073,.072,0],[.81,.035,.042,-.002],[.93,.018,.023,0],[1,.011,.01,0]],
+    body: [[0,.067,.102,.019],[.019,.121,.15,.028],[.09,.126,.158,.031],[.22,.118,.149,.025],[.34,.113,.135,.012],[.48,.101,.114,.006],[.63,.076,.087,0],[.81,.035,.042,-.002],[.93,.018,.023,0],[1,.011,.01,0]],
     fins: [
       { kind: 'dorsal', at: 0.62, shape: [[0, 0], [0.03, 0.02], [0.06, 0.028], [0.09, 0.012], [0.11, 0]] },
-      { kind: 'pectoral', at: 0.3, shape: PADDLE.map(([a, b]) => [a * 0.6, b * 0.6] as [number, number]), droop: 0.7, sweep: 0.5 },
-      { kind: 'fluke', at: 0.95, shape: mirror(FLUKE.map(([a, b]) => [a, b * 0.68] as [number, number])) },
+      { kind: 'pectoral', at: .31, shape: [[0,0],[.012,.076],[.048,.145],[.085,.182],[.111,.17],[.103,.097],[.071,0]], droop: .92, sweep: .41 },
+      { kind: 'fluke', at: 0.95, shape: mirror(FLUKE.map(([a, b]) => [a, b * .91] as [number, number])) },
     ],
     swim: 'vertical', freq: 0.3, amp: 0.04, wave: 2.8, speed: 2.0, pattern: 13,
     top: '#3a3c41', belly: '#55585e', accent: '#8b8e93', group: [1, 2],
@@ -529,6 +529,12 @@ SCHOOLS.shrimp = {
 const drifting = (id:string, pattern:number, top:string, accent:string): Species => ({
   ...SPECIES.mola, id, pattern, top, accent, belly:'#ffcedd', fins:[], length:1, swim:'drift', freq:.42, speed:.32,
 });
+SPECIES.combJelly=drifting('combJelly',77,'#3757bb','#ffabfc');
+SPECIES.babyHumpback={
+  ...SPECIES.humpback,id:'babyHumpback',length:4.7,top:'#394772',belly:'#c3c4e6',freq:.46,
+  body:[[0,.032,.022,-.016],[.06,.096,.063,0],[.16,.136,.113,.003],[.31,.144,.133,0],
+    [.48,.119,.114,-.005],[.65,.074,.074,0],[.81,.039,.041,0],[1,.017,.018,.002]],
+};
 SPECIES.jelly = drifting('jelly',70,'#955eed','#ff98cf');
 SPECIES.siphonophore = drifting('siphonophore',71,'#29227c','#76bdff');
 SPECIES.anemone = drifting('anemone',72,'#902457','#ffae85');

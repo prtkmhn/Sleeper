@@ -19,7 +19,7 @@ describe('stage directions', () => {
     const many = {...fish, count:100};
     const other = {...STAGES.sleep.cast[0],count:6};
     const result = players([many,many,other,other,other,other]);
-    expect(result.map(a=>a.count)).toEqual([24,6,6,4]);
+    expect(result.map(a=>a.count)).toEqual([100,100,6,6,6]);
     expect(many.count).toBe(100);
   });
   it('hands off the cast once and forwards subsequent mix changes', () => {

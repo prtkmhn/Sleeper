@@ -48,13 +48,11 @@ it('picks cast members, solos at 20%, leads, mutes and returns',()=>{
   expect(c.flashOf(0)).toBeLessThan(.001);
 });
 
-it('caps oversized requests and accepts only one school',()=>{
+it('caps player groups but allows two untrimmed schools',()=>{
   const c=animals(),school={...STAGES.study.cast[1],count:128};
   c.populateCast([school,school,...STAGES.lullaby.cast,...STAGES.sleep.cast],[0,0,0],2,.5);
-  expect(c.groups.filter(g=>g.school)).toHaveLength(1);
-  expect(c.groups.find(g=>g.school)?.visible).toBeLessThanOrEqual(24);
-  expect(c.groups.length).toBeLessThanOrEqual(4);
-  expect(c.groups.reduce((a,g)=>a+g.visible,0)).toBeLessThanOrEqual(40);
+  expect(c.groups.filter(g=>g.school).map(g=>g.visible)).toEqual([128,128]);
+  expect(c.groups.length).toBe(5);
 });
 
 it('keeps anemones fixed, breaches the waterline and changes pace',()=>{

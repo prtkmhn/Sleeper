@@ -14,7 +14,7 @@
     "garden": "sessile animals fixed to the floor (anemones); they move in place",
     "scenery": "not an animal: the plants, rocks or water play this part (kelpStalks, reefPulse, stones). Scenery and fx animate it on its notes"
   },
-  "limits": { "maxAnimalsOnScreen": 40, "maxSchools": 1, "maxGroups": 4 },
+  "limits": { "maxAnimalsOnScreen": 240, "maxSchools": 5, "maxGroups": 5 },
   "worlds": {
     "abyss":  { "name": "Glowing Abyss", "stages": ["sleep", "lullaby", "hibernation", "odyssey"] },
     "kelp":   { "name": "Kelp Forest",   "stages": ["study", "relax", "rain", "nature"] },
@@ -32,7 +32,7 @@
       "tempo": { "start": 52, "end": 44, "overMinutes": 45 }, "key": "A", "scale": "minor pentatonic",
       "intro": { "seconds": 14, "order": ["bass", "arp", "bells"], "line": "Low strings first as the whale turns, then the lanternfish, then one bell from the anglerfish." },
       "cast": [
-        { "species": "spermWhale", "role": "hero",    "part": "bass",  "instrument": "strings", "count": 1,  "plays": "a slow fluke sweep on every low string note; hangs upright between phrases" },
+        { "species": "spermWhale", "role": "hero",    "part": "bass",  "instrument": "strings", "count": 1,  "plays": "a slow fluke sweep on every low string note; glides broadside between phrases" },
         { "species": "lantern",    "role": "school",  "part": "arp",   "instrument": "harp",    "count": 20, "plays": "a wave of light runs through the school, one fish per harp note" },
         { "species": "angler",     "role": "section", "part": "bells", "instrument": "bells",   "count": 1,  "plays": "its lure flares on each bell, then fades" }
       ],
@@ -42,10 +42,11 @@
     "lullaby": {
       "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight and ring like a music box.",
       "tempo": { "start": 66 }, "key": "D", "scale": "major pentatonic",
-      "intro": { "seconds": 12, "order": ["bells", "pad"], "line": "One jelly rings, then the others, then the sunfish's soft strings." },
+      "intro": { "seconds": 12, "order": ["bells", "pad", "arp"], "line": "Moon jellies ring, the calf hums, then the comb jelly chimes." },
       "cast": [
-        { "species": "jelly", "role": "section", "part": "bells", "instrument": "bells",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
-        { "species": "mola",  "role": "hero",    "part": "pad",   "instrument": "strings", "count": 1, "plays": "slow fin beats on each chord change" }
+        { "species": "jelly", "role": "hero", "part": "bells", "instrument": "bells",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
+        { "species": "babyHumpback", "role": "section", "part": "pad", "instrument": "strings", "count": 1, "plays": "the calf glides on warm strings" },
+        { "species": "combJelly", "role": "section", "part": "arp", "instrument": "glock", "count": 1, "plays": "eight shimmering comb rows pass a chime along the body" }
       ],
       "ambience": { "softHush": 0.4 },
       "look": { "palette": ["#100824", "#44285d", "#d082bc", "#ffa6dc"], "light": 0.18, "fog": "medium", "rays": 0.15, "particles": "few motes", "props": ["no floor, open water column", "a moon glow far above"], "camera": "mid-water, looking slightly up" }
@@ -101,8 +102,9 @@
     "rain": {
       "world": "kelp", "name": "Rainy Outside", "line": "Rain dimples the surface; rockfish sit on rocks and glow like piano drops.",
       "tempo": { "start": 58 }, "key": "G", "scale": "minor",
-      "intro": { "seconds": 12, "order": ["pad", "bells"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
+      "intro": { "seconds": 12, "order": ["pad", "arp", "bells"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
       "cast": [
+        { "species": "seal",       "role": "hero",    "part": "arp",   "instrument": "harp",    "count": 1, "plays": "rises to the rain rings on a soft harp reply" },
         { "species": "rockfish",   "role": "section", "part": "bells", "instrument": "piano",   "count": 4, "plays": "each sits on its own rock and glows when its piano drop plays" },
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],

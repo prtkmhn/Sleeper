@@ -29,6 +29,7 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
           <span>{current.name}</span>
         </button>
       )}>
+      <button className="water-action" onClick={()=>{onClose();window.dispatchEvent(new Event('lull-map'));}}>World map</button>
       <div className="sound-picker-tools">
         <form className="sound-mood" onSubmit={(event) => {
           event.preventDefault();

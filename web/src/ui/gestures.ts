@@ -72,13 +72,13 @@ export function drawCanStart(path: Sample[]): boolean {
 export const HOLD_MS = 480;
 export type Stroke =
   | { target: 'player' | 'water'; path: Sample[] }
-  | { target: 'pair'; spread: number; travel: number }
+  | { target: 'pair'; spread: number; travel: number; zoomable?:boolean }
   | { target: 'mood' };
 
 export function conductGesture(input: Stroke) {
   if (input.target === 'mood') return 'describe';
   if (input.target === 'pair') {
-    if (input.spread > 30 && input.spread > Math.abs(input.travel)*1.45) return 'map';
+    if ((input.spread>0 || input.zoomable) && Math.abs(input.spread) > 30 && Math.abs(input.spread) > Math.abs(input.travel)*1.45) return 'map';
     if (Math.abs(input.travel)>14 && Math.abs(input.spread)<Math.abs(input.travel)) return 'volume';
     return 'none';
   }
@@ -105,5 +105,11 @@ export function conductGesture(input: Stroke) {
   }
   if(Math.min(w,h)>42 && Math.max(w,h)<2.4*Math.min(w,h) &&
     Math.abs(turnsAround(path,(left+right)/2,(top+bottom)/2))>.82) return 'tempo';
-  return straight && dt<850 ? 'sweep':'none';
+  if(path.some((p,i)=>i>0 && p.t-a.t>=300 && Math.hypot(p.x-a.x,p.y-a.y)<12)) return 'draw';
+  if(straight && dt<500 && x>dt*.16) return 'sweep';
+  // Delay camera capture until there is a straight baseline. The first arc
+  // of a baton circle otherwise pans the view before its turn is clear.
+  const chord=Math.hypot(x,y);
+  if(chord<34 || path.some(p=>Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))>chord*2.8)) return 'none';
+  return dt>=120 && length<1.38*Math.hypot(x,y) && length/dt<.38 && length>12 && Math.max(x,y)>1.15*Math.min(x,y)?'look':'none';
 }

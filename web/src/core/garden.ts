@@ -8,7 +8,7 @@ import { STAGE_IDS, STAGE_WORLDS, WORLD_NAME, stageFor, stagesIn, type StageWorl
 import type { LayerName, WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
-export type Animal = 'blueWhale' | 'humpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly' | 'freediver'
+export type Animal = 'blueWhale' | 'humpback' | 'babyHumpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly' | 'combJelly' | 'freediver'
   | 'hammerhead' | 'mola' | 'sailfish' | 'eagleRay' | 'spermWhale'
   | 'seal' | 'angler' | 'parrotfish' | 'octopus'
   | 'cell' | 'anomalocaris' | 'dunkleosteus' | 'coelacanth' | 'tiktaalik' | 'ammonite' | 'ichthyosaur' | 'plesiosaur'
