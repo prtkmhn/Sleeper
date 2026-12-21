@@ -1,9 +1,10 @@
 import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
 import { useSession } from '../../state/session';
 import { Sheet } from '../Sheet';
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { pickMood } from '../../core/smartpick';
 import { Spark } from '../icons';
+import { publicStage } from '../sounds';
 
 function paletteStyle(stage: Stage): CSSProperties {
   const [deep, mid, top, accent] = stage.look.palette;
@@ -16,9 +17,18 @@ function tempoLabel({ start, end }: Stage['tempo']): string {
 
 export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }: { onChoose: (id: string) => void; onClose: () => void; focusMood?: boolean; onNavigate: (page: 'favorites' | 'energy' | 'settings') => void }) {
   const { modeId } = useSession();
+  const current = publicStage(modeId);
+  const currentTile = useRef<HTMLButtonElement>(null);
   const [mood, setMood] = useState('');
   return (
-    <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}>
+    <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}
+      headerAction={current && (
+        <button type="button" className="sound-current" aria-label={`Go to current sound, ${current.name}`}
+          onClick={() => currentTile.current?.focus()} style={paletteStyle(current)}>
+          <span className="sound-swatch" aria-hidden="true" />
+          <span>{current.name}</span>
+        </button>
+      )}>
       <form className="sound-mood" onSubmit={(event) => {
         event.preventDefault();
         if (mood.trim()) onChoose(pickMood(mood));
@@ -46,6 +56,7 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
                     type="button"
                     key={stage.id}
                     className="sound-tile"
+                    ref={modeId === stage.id ? currentTile : undefined}
                     style={paletteStyle(stage)}
                     aria-pressed={modeId === stage.id}
                     aria-labelledby={`sound-${stage.id}`}

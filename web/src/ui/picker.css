@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --picker-ink: #f1f8fb;
   --picker-muted: #b1c7d5;
   --picker-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
@@ -7,7 +7,7 @@
 
 dialog.sheet-backdrop.picker-library .sheet {
   width: min(100%, 1120px);
-  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+  max-height: calc(100dvh - max(14px, env(safe-area-inset-top)));
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -24,6 +24,7 @@ dialog.sheet-backdrop.picker-library .sheet {
 .picker-library .sheet-grab { display: none; }
 dialog.picker-library .sheet-head {
   flex: none;
+  gap: 9px;
   position: static;
   margin: 0;
   padding: 12px max(16px, env(safe-area-inset-right)) 9px max(16px, env(safe-area-inset-left));
@@ -46,8 +47,8 @@ dialog.picker-library .sheet-head {
   border: 1px solid color-mix(in srgb, var(--stage-top) 26%, transparent);
   border-radius: 19px;
   background:
-    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--stage-top) 19%, transparent), transparent 75%),
-    linear-gradient(145deg, color-mix(in srgb, var(--stage-mid) 42%, #0c1f29), var(--stage-deep));
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--stage-top) 14%, transparent), transparent 75%),
+    linear-gradient(145deg, color-mix(in srgb, var(--stage-mid) 30%, #0c1f29), var(--stage-deep));
   box-shadow: inset 0 1px #effaff12;
 }
 .picker-library .sound-world h3 {
@@ -216,8 +217,7 @@ dialog.picker-library .sheet-head {
   padding-right: .08em;
   text-shadow: 0 3px 27px #04141f8c;
 }
-.welcome-line { font: 400 23px/1.25 var(--picker-serif); margin-top: 15px; }
-.welcome-gesture { margin: 26px auto; color: #bfd4e0; max-width: 29ch; font-size: .925rem; line-height: 1.52; }
+.welcome-line { font: 400 23px/1.25 var(--picker-serif); margin: 18px 0 30px; }
 .welcome-start {
   width: 100%;
   min-height: 54px;
@@ -355,4 +355,52 @@ dialog.picker-glass:not(.picker-library) .sheet-body {
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.picker-glass, dialog.picker-glass .sheet { animation: none; }
+}
+
+.picker-stage-hint {
+  position: fixed;
+  z-index: 7;
+  bottom: max(122px, calc(106px + env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 42px);
+  padding: 9px 14px;
+  border: 1px solid #baeaff49;
+  border-radius: 15px;
+  color: var(--picker-ink);
+  background: #051c2de6;
+  box-shadow: inset 0 1px #bbedff24, 0 4px 16px #02090d6b;
+  font-size: .81rem;
+  line-height: 1.38;
+  text-align: center;
+  pointer-events: none;
+}
+.picker-glass.picker-library .sheet-head { gap: 9px; }
+.picker-glass .sheet .sound-current {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  color: #e3f6ff;
+  font-size: .83rem;
+  line-height: 1.15;
+  text-align: left;
+  border: 1px solid #b6dff94b;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #c9eaff19, #122f41a6);
+}
+.sound-current .sound-swatch { width: 14px; }
+.picker-glass .sheet .sound-nav button {
+  color: #c1d8e5;
+  background: #a3e0fa08;
+  border-color: #a4d9ee1c;
+  box-shadow: none;
+}
+@media (min-width: 1080px) {
+  .sound-worlds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sound-tile { padding: 9px; }
+  .sound-line { font-size: .75rem; }
 }

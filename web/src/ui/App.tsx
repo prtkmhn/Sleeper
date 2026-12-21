@@ -46,6 +46,7 @@ export function App() {
 
   const { onboarded } = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);
+  const [showFirstHint, setShowFirstHint] = useState(false);
 
   useEffect(() => {
     boot();
@@ -59,6 +60,19 @@ export function App() {
     return () => window.removeEventListener(OPEN_SOUND_MOOD, openMood);
   }, [onboarded]);
 
+  useEffect(() => {
+    if (!showFirstHint) return;
+    const dismiss = () => setShowFirstHint(false);
+    const timeout = window.setTimeout(dismiss, 8000);
+    window.addEventListener('pointerdown', dismiss, { once: true });
+    window.addEventListener('keydown', dismiss, { once: true });
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener('pointerdown', dismiss);
+      window.removeEventListener('keydown', dismiss);
+    };
+  }, [showFirstHint]);
+
   function close() { setSheet(null); }
   function openLibrary() { setSheet('library'); }
 
@@ -69,10 +83,13 @@ export function App() {
     close();
   }
 
-  if (!onboarded) return <Onboarding />;
+  if (!onboarded) return <Onboarding onStarted={() => setShowFirstHint(true)} />;
   return (
     <>
       <GardenScreen onSheet={setSheet} />
+      {showFirstHint && !sheet && (
+        <p className="picker-stage-hint" role="status">Tap a player to hear its part. Sweep to change sounds.</p>
+      )}
       {(sheet === 'library' || sheet === 'describe') && (
         <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'} />
       )}
@@ -99,12 +116,13 @@ function EnergySheet({ onClose, onBack, onChoose }: { onClose: () => void; onBac
   );
 }
 
-function Onboarding() {
+function Onboarding({ onStarted }: { onStarted: () => void }) {
   const stage = stageFromSearch(window.location.search) ?? publicStage(getSession().modeId);
   function start() {
     player.prepareWater();
     void play(stage?.id ?? 'sleep');
-    settings.set({ onboarded: true });
+    settings.set({ onboarded: true, gardenHints: true });
+    onStarted();
   }
   return (
     <main className="picker-welcome">
@@ -112,7 +130,6 @@ function Onboarding() {
       <div className="welcome-copy">
         <h1>Lull</h1>
         <p className="welcome-line">An ocean to listen to.</p>
-        <p className="welcome-gesture">Tap a player to hear its part. Sweep across the water to change sounds.</p>
         <button type="button" className="welcome-start" onClick={start}>Start listening</button>
         <p className="welcome-tip">Best with headphones</p>
       </div>

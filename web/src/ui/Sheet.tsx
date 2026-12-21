@@ -8,6 +8,7 @@ interface Props {
   children: ReactNode;
   variant?: 'library';
   initialFocus?: string;
+  headerAction?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
 }
@@ -26,7 +27,7 @@ function keepTabInSheet(event: KeyboardEvent<HTMLDialogElement>) {
   (event.shiftKey ? last : first).focus();
 }
 
-export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back' }: Props) {
+export function Sheet({ title, onClose, children, variant, initialFocus, headerAction, onBack, backLabel = 'Back' }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useLayoutEffect(() => {
@@ -40,7 +41,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
 
   return (
     <dialog ref={ref} className={`sheet-backdrop picker-glass${variant ? ` picker-${variant}` : ''}`}
-      aria-labelledby={titleId} aria-label={title} onKeyDown={keepTabInSheet}
+      role="dialog" aria-labelledby={titleId} aria-label={title} onKeyDown={keepTabInSheet}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="sheet">
@@ -49,6 +50,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
             {onBack && <button type="button" className="icon-btn" aria-label={backLabel} onClick={onBack}><Back /></button>}
             <h2 id={titleId}>{title}</h2>
           </div>
+          {headerAction}
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
         </div>
         <div className="sheet-body">{children}</div>
