@@ -1,0 +1,67 @@
+import type { World } from '../../world';
+import type { Part } from '../../core/types';
+import { stageFor } from '../../core/stage';
+import { animalName } from '../fish';
+
+export type Ensemble = World & {
+  mute?(i: number, on: boolean): void;
+  dim?(i: number, amount: number): void;
+};
+
+export function musician(world: World, i: number) {
+  const g = world.groups[i] as World['groups'][number] & {
+    species?: string; part?: Part; instrument?: string; label?: string; role?: string;
+  };
+  const part = g.part ?? g.voice;
+  const species = g.species ?? g.id;
+  const cast = stageFor(world.stage)?.cast.find(c => c.species === species && c.part === part);
+  const name = animalName(species);
+  const instrument = g.instrument ?? cast?.instrument ?? part;
+  const sound = instrument === 'strings' && part === 'bass' ? 'low strings' : instrument;
+  return { i, part, scenery:g.role === 'scenery', label:g.label?.includes('·') ? g.label :
+    (g.label || name.charAt(0).toUpperCase()+name.slice(1))+' · '+sound };
+}
+
+export function tags(root: HTMLElement, world: World, start: number) {
+  const until = new Map<number,number>();
+  const nodes: HTMLSpanElement[] = [];
+  return {
+    show(i:number) { until.set(i,performance.now()+3200); },
+    joining(part:Part) {
+      world.groups.forEach((_,i)=>{
+        if(musician(world,i).part===part) until.set(i,performance.now()+3200);
+      });
+    },
+    draw(t:number,w:number,h:number,muted:Set<number>) {
+      const rows:{x:number;y:number;width:number}[] = [];
+      const groups=world.groups;
+      for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
+        const visible = groups[i] && !muted.has(i) && (t-start<8000 || (until.get(i) ?? 0)>t);
+        const p = visible && world.groupScreen(i);
+        let el = nodes[i];
+        if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {
+          if (el) el.style.opacity='0';
+          continue;
+        }
+        if (!el) {
+          el = nodes[i] = document.createElement('span');
+          el.className='player-tag';
+          root.append(el);
+        }
+        const {label}=musician(world,i);
+        if (el.textContent!==label) el.textContent=label;
+        const width=el.offsetWidth;
+        const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
+        const top=h<540?96:170, bottom=h-(h<540?108:158);
+        const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4))));
+        const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
+        const y=candidates.sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired))
+          .find(v=>v>=top && v<=bottom && !rows.some(r=>Math.abs(v-r.y)<33 && x<r.x+r.width+6 && x+width+6>r.x));
+        if(y===undefined) { el.style.opacity='0'; continue; }
+        rows.push({x,y,width});
+        el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)';
+        el.style.opacity='1';
+      }
+    },
+  };
+}

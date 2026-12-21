@@ -1,4 +1,4 @@
-// Reading a finger's path on the water: tap, hold, swipe, loops round the glow, or a slow stir.
+// Reading a finger's path on the water: tap, hold, swipe, loops around a point, or a slow stir.
 
 /** Signed angle swept by a path around a centre, in turns. */
 export function turnsAround(pts: { x: number; y: number }[], cx: number, cy: number): number {
@@ -19,7 +19,7 @@ export type Gesture =
   | { kind: 'tap' } | { kind: 'hold' } | { kind: 'swipe'; dir: 'up' | 'down' | 'left' | 'right' }
   | { kind: 'circle'; loops: number } | { kind: 'stir' };
 
-/** Reads one finger's path: a tap, a quick swipe, loops round the glow, or a slow stir. */
+/** Reads one finger's path: a tap, a quick swipe, loops around a point, or a slow stir. */
 export function readGesture(pts: { x: number; y: number; t: number }[], cx: number, cy: number, r: number): Gesture {
   const a = pts[0], b = pts[pts.length - 1], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), dt = b.t - a.t;
   let len = 0;
@@ -67,4 +67,43 @@ export function drawCanStart(path: Sample[]): boolean {
     length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
   }
   return length >= distance * 1.6;
+}
+
+export const HOLD_MS = 480;
+export type Stroke =
+  | { target: 'player' | 'water'; path: Sample[] }
+  | { target: 'pair'; spread: number; travel: number }
+  | { target: 'mood' };
+
+export function conductGesture(input: Stroke) {
+  if (input.target === 'mood') return 'describe';
+  if (input.target === 'pair') {
+    if (input.spread > 30 && input.spread > Math.abs(input.travel)*1.45) return 'map';
+    if (Math.abs(input.travel)>14 && Math.abs(input.spread)<Math.abs(input.travel)) return 'volume';
+    return 'none';
+  }
+  const {path,target}=input;
+  if (path.length<2) return 'none';
+  const a=path[0], b=path[path.length-1], dt=b.t-a.t;
+  const x=Math.abs(b.x-a.x), y=Math.abs(b.y-a.y);
+  let length=0, left=a.x, right=a.x, top=a.y, bottom=a.y;
+  for(let i=1;i<path.length;i++) {
+    const p=path[i];
+    left=Math.min(left,p.x); right=Math.max(right,p.x);
+    top=Math.min(top,p.y); bottom=Math.max(bottom,p.y);
+    length+=Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y);
+  }
+  const w=right-left,h=bottom-top;
+  if (Math.hypot(w,h)<12) {
+    if(dt>=HOLD_MS) return target==='player'?'solo':'tools';
+    return target==='player'?'cue':'accent';
+  }
+  const straight=x>55 && x>1.6*y && length<1.32*x;
+  if(target==='player') {
+    if(straight && dt<420 && x>dt*.38) return 'mute';
+    return y>=12 && y>1.3*x ? 'swell':'none';
+  }
+  if(Math.min(w,h)>42 && Math.max(w,h)<2.4*Math.min(w,h) &&
+    Math.abs(turnsAround(path,(left+right)/2,(top+bottom)/2))>.82) return 'tempo';
+  return straight && dt<850 ? 'sweep':'none';
 }
