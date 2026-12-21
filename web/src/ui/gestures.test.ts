@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { classify, pairGesture } from './gestures';
+import { classify, drawCanStart, pairGesture } from './gestures';
 
 // Chromium pointer traces at 390 × 844. Single samples are x, y, milliseconds.
 // Pair samples are simultaneous contact positions x1, y1, x2, y2.
@@ -43,4 +43,12 @@ it('locks two contacts to rotation, zoom or translation', () => {
   expect(replay(traces.twist)).toBe('twist');
   expect(replay(traces.orbit)).toBe('orbit');
   expect(pairGesture(0,.6,25)).toBe('zoom');
+});
+
+it('holds the note onset through the recorded flick and admits the slow draw', () => {
+  const flick = path(traces.flick);
+  expect(flick.slice(1).some((_, i) => drawCanStart(flick.slice(0, i + 2)))).toBe(false);
+  const draw = path(traces.draw);
+  expect(drawCanStart(draw.slice(0, 1))).toBe(false);
+  expect(drawCanStart(draw.slice(0, 4))).toBe(true);
 });

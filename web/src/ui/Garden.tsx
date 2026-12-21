@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { bandStep, modesInBand, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
+import { bandStep, modesInBand, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, residentSchool, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
@@ -12,7 +12,7 @@ import { extendTimer, setVolume, endSession, getSession, play, recoverAudio, sel
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
-import { classify, pairGesture } from './gestures';
+import { classify, drawCanStart, pairGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
 import { Dock, GhostGuide, SonarGauge, WorldCard, ZoneCard } from './GardenControls';
@@ -44,11 +44,12 @@ const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(lo
 
 type Status = { state: 'loading' | 'ready' | 'flat'; text: string; f: number };
 /** One world per canvas, kept across React's double mount in development. */
-let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
+let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; reef: () => void; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
 
 /** Keeps the 3D water alive for the life of the screen. */
 function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void) {
   const [api, setApi] = useState<World | null>(null);
+  const [reefVisible, setReefVisible] = useState(false);
   const [ok] = useState(worldOk);
   const [status, setStatus] = useState<Status>(ok ? { state: 'loading', text: 'Filling the water…', f: 0 } : { state: 'flat', text: '', f: 1 });
   const arrive = useRef(onArrive); arrive.current = onArrive;
@@ -57,11 +58,12 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     if (!ok || !el) return;
     let dead = false;
     if (!shared || shared.canvas !== el) {
-      const sh = { canvas: el, refs: 0, timer: 0, listen: (_s: Status) => {}, arrive: (_r: string) => {} } as NonNullable<typeof shared>;
+      const sh = { canvas: el, reef: () => {}, refs: 0, timer: 0, listen: (_s: Status) => {}, arrive: (_r: string) => {} } as NonNullable<typeof shared>;
       sh.promise = import('../world').then(({ createWorld }) => createWorld(el, {
         scene: getSessionScene(),
         level: urlLevel(),
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),
+        onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
       })).then((w) => { sh.world = w; w.setMaxFps(30); w.start(); return w; }); // still water at 30, touches at 60
@@ -70,6 +72,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     const sh = shared;
     sh.refs++; window.clearTimeout(sh.timer);
     sh.listen = (st) => { if (!dead) setStatus(st); };
+    sh.reef = () => { if (!dead) setReefVisible(true); };
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
@@ -85,7 +88,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       }, 200);
     };
   }, [canvas, ok]);
-  return { api, status, ok };
+  return { api, status, ok, reefVisible };
 }
 
 const urlLevel = (): number | null => { const v = new URLSearchParams(location.search).get('lv'); return v === null ? null : +v; };
@@ -103,7 +106,7 @@ interface Pinch {
   id: number; point: Pt; span: number; from: number; target: string }
 interface Feedback { x: number; y: number; radius: number; fraction: number; word: string; at: number }
 interface Press {
-  path: Pt[]; orbit: boolean; volume?: number;
+  path: Pt[]; drawing?: boolean; orbit: boolean; volume?: number;
   resume?: Promise<void>;
   axis?: 'level' | 'pitch'; level: number; pitch: number; busy: number; sounded: number;
   pinch?: Pinch; id: number; tool: Tool; start: Pt; last: Pt; moved: boolean; fish: Fish | null }
@@ -122,7 +125,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
     setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
   }, []);
-  const { api, status, ok } = useWorld(canvas, showZone);
+  const { api, status, ok, reefVisible } = useWorld(canvas, showZone);
   useEffect(() => {
     if (status.state === 'loading') return;
     const frame = requestAnimationFrame(() => player.waterReady());
@@ -211,14 +214,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [mapOn, peek, api]);
-
-  // Smart pick: open on the soundscape that fits right now, unless something is already playing.
-  useEffect(() => {
-    if (sRef.current.playing || sRef.current.starting || sRef.current.audioError) return;
-    const p = smartPick({ hour: hourNow(), daylight, weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate, restingHeartRate: settings.get().restingHeartRate });
-    selectMode(p.mode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
@@ -540,6 +535,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const [nx, ny] = norm(p);
     api?.touch(nx, ny, 'move');
     plucked.current += distance;
+    a.drawing ||= drawCanStart(a.path);
+    if (!a.drawing) return;
     if (s.playing && plucked.current >= 21 && p.t - a.sounded >= 48) {
       plucked.current = 0;
       a.sounded = p.t;
@@ -560,7 +557,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (!mapOn && !a.fish && a.volume === undefined) {
       const g = classify([...a.path, p], e.currentTarget.clientWidth / 2, e.currentTarget.clientHeight / 2, previous.current);
       previous.current = g.kind === 'tap' ? p : undefined;
-      if (g.kind === 'swipe') {
+      if (g.kind === 'swipe' && !a.drawing) {
         if (g.dir === 'left' || g.dir === 'right') step(g.dir === 'left' ? 1 : -1);
         else sink(g.dir === 'down' ? 1 : -1);
       } else if (g.kind === 'circle') {
@@ -739,13 +736,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen' : '';
   const pick = smartPick({ hour: hourNow(), daylight, weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate });
+  const school = residentSchool(realm);
   const worlds = Object.keys(REALM_NAMES).filter(id => modesInRealm(id).length) as (keyof typeof REALM_NAMES)[];
   const minutes = s.timerEndsAt ? clampN(Math.ceil((s.timerEndsAt - now) / 60000), 1, s.timerMinutes) : s.timerKind === 'fixed' ? s.timerMinutes : 0;
   const fraction = s.timerEndsAt ? clampN((s.timerEndsAt - now) / (s.timerMinutes * 60000), 0, 1) : 0;
   return (
     <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
-      {status.state !== 'ready' && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
-      {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' ? 'on' : ''}`} />}
+      {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
+      {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
         onLostPointerCapture={cancel} onPointerCancel={cancel}
@@ -773,16 +771,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
               <svg viewBox="0 0 24 24"><path d={marks[i]} /></svg>
             </button>)}
           </nav>
-          {pick.mode === base.id && !sp && status.state !== 'loading' && <div className="picked">
+          {pick.mode === base.id && !sp && (reefVisible || status.state !== 'loading') && <div className="picked">
             <b>Picked for you · {pick.why}</b>
-            <p>with the {voices.slice(0, 2).map(id => id === 'beluga' ? 'belugas' : animalName(id)).join(' and the ')} today</p>
+            {school && <p>with a school of {animalName(school)} today</p>}
           </div>}
         </>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
       <div className="g-centre" aria-live="polite">
-        {status.state === 'loading' && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
+        {status.state === 'loading' && !reefVisible && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p key={toast} className="g-toast">{toast}</p>}
       </div>
       {closingJourney && !mapOn && (

@@ -39,6 +39,12 @@ export const realmOf = (id: string): Realm => gardenMode(id).realm;
 export const REALM_NAMES: Record<Realm, string> = Object.fromEntries(
   Object.entries(data.realms).map(([k, v]) => [k, (v as { name: string }).name])) as Record<Realm, string>;
 
+/** The resident school in a world, shared by its soundscapes. */
+export function residentSchool(realm: Realm): string | undefined {
+  const habitat = data.realms[realm];
+  return habitat.schoolSize > 0 ? habitat.school : undefined;
+}
+
 /** The six worlds you choose from, surface first. Each holds four sounds; The Surface also holds the Journey of Life. */
 export const WORLDS: Realm[] = ['coral', 'lagoon', 'kelp', 'drift', 'ember', 'abyss'];
 
