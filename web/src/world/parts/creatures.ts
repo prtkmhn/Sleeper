@@ -4,7 +4,7 @@ import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
 import { type V3, Rand, add, clamp, cross, dot, len, norm, scale, sub } from '../math';
-import { type FinSpec, type ShellSpec, type Species, habitatShoals, SHOALS, SCHOOLS, SPECIES } from './species';
+import { type FinSpec, type ShellSpec, type Species, habitatShoals, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
 import { type Mind, newMind, think } from './mind';
@@ -1324,7 +1324,8 @@ export class Creatures {
     this.kelpSchools = schoolKind === 'sardine' && origin[1] > -34;
     const controls = Math.max(0,voices.length-animals.length);
     const pool = habitatShoals(schoolKind, controls);
-    const stock = pool.length ? pool : Array.from({length:controls},(_,i)=>i===0&&hasSchool ? schoolKind : SHOALS.lantern[i]);
+    // Journey eras before fish have no native shoal: keep their own school or none, never borrowed modern fish.
+    const stock = pool.length ? pool : hasSchool && controls > 0 ? [schoolKind] : [];
     for (const [si,id] of stock.entries()) {
       const j = animals.length + si;
       const voice = voices[j] ?? 'sea';
@@ -1621,7 +1622,7 @@ export class Creatures {
         (!pass && i === this.foreground) ||
         (pass && this.sincePass > 8.8 && i === (this.passing + 1) % this.pods.length)
       )) {
-        const depth = g.leader.size * this.pods[i].sp.length * f.proj[0] * 1.48;
+        const depth = g.leader.size * g.sp.length * f.proj[0] * 1.48; // a school can lead too, e.g. in eras with no large animals
         goal = add(f.cam, add(scale(f.fwd, depth), add(scale(right, Math.sin(f.time * .31) * depth * .24), [0, -depth * .12, 0])));
       } else if (school === 0 && pass) {
         // The bait ball gathers in the path, then the stragglers draft in its wake.

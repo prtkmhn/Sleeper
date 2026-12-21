@@ -543,9 +543,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     elevation = damp(elevation, dragPitch, 9, dt);
     const orbit = yaw;
     const stage: V3 = [0, shown.depth, 0];
-    const glance = creatures.glance();
+    // The first reef-only frame paints before the animals exist.
+    const glance = reefOnly ? null : creatures.glance();
     let aim: V3 = glance ? add(stage, glance) : stage;
-    if (time - inspectT < 12) {
+    if (!reefOnly && time - inspectT < 12) {
       // "find the animal": the view turns to the lead animal for a while, then settles back
       const h = creatures.heroPos(), w = Math.sin(clamp((time - inspectT) / 12) * Math.PI);
       if (h) aim = add(stage, scale(sub(h, stage), w));
