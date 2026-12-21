@@ -752,7 +752,8 @@ export class Scenery {
   private stage: Stage | null = null;
   private source?: { look: RealmLook; bandY: number; seed: number; detail: number };
   private builtStage?: { id: string; bandY: number };
-  private readonly preview = import.meta.env.DEV ? new URLSearchParams(location.search).get('sceneryStage') : null;
+  private readonly preview = import.meta.env.DEV && typeof location !== 'undefined'
+    ? new URLSearchParams(location.search).get('sceneryStage') : null;
   private stones?: SkippingStones;
   private readonly kelpNotes = new Float32Array(NOTE_SLOTS).fill(-100);
   private readonly kelpAges = new Float32Array(NOTE_SLOTS);

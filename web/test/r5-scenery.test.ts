@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { STAGES, STAGE_IDS } from '../src/core/stage';
 import { environmentFor } from '../src/world/parts/env-layout';
 import { sceneryPlayer } from '../src/world/parts/env-notes';
+import { Scenery, type RealmLook } from '../src/world/parts/scenery';
+import type { GL } from '../src/world/gl';
+
+vi.mock('../src/world/gl', () => ({
+  draw: vi.fn(), freeMesh: vi.fn(),
+  mesh: () => ({ vao: {}, count: 3, index: {}, buffers: { 0: {} } }),
+  program: () => ({ prog: {}, u: {} }),
+}));
 
 describe('Round 5 scenery layouts', () => {
   it('has a world- and prop-matched layout for every stage', () => {
@@ -37,6 +45,30 @@ describe('Round 5 scenery layouts', () => {
       }
       for (const [x] of layout.coral ?? []) expect(Math.abs(x), stage.id).toBeGreaterThanOrEqual(13);
     }
+  });
+
+  it('reuses a stage batch and rebuilds when the stage or its band changes', () => {
+    const gl = {
+      createVertexArray: () => ({}), createBuffer: () => ({}),
+      bindVertexArray: vi.fn(), bindBuffer: vi.fn(), bufferData: vi.fn(),
+      enableVertexAttribArray: vi.fn(), vertexAttribPointer: vi.fn(), vertexAttribDivisor: vi.fn(),
+      deleteVertexArray: vi.fn(), deleteBuffer: vi.fn(), deleteProgram: vi.fn(),
+    };
+    const scenery = new Scenery(gl as unknown as GL);
+    const kelp: RealmLook = {
+      islands: 0, islandStyle: 'rock', kelp: 0, coral: 0, anemone: 0, accent: '#ffffff', realm: 'kelp',
+    };
+    scenery.setStage(STAGES.study);
+    scenery.build(kelp, -22, 1, 0.75);
+    expect(gl.bufferData).toHaveBeenCalledTimes(3);
+    scenery.setStage(STAGES.study);
+    scenery.build(kelp, -22, 2, 0.5);
+    expect(gl.bufferData).toHaveBeenCalledTimes(3);
+    scenery.setStage(STAGES.rain);
+    expect(gl.bufferData).toHaveBeenCalledTimes(6);
+    scenery.build(kelp, -18, 2, 0.5);
+    expect(gl.bufferData).toHaveBeenCalledTimes(9);
+    scenery.destroy();
   });
 });
 
