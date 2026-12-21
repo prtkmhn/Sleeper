@@ -108,6 +108,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
   }, []);
   const { api, status, ok } = useWorld(canvas, showZone);
+  useEffect(() => {
+    if (status.state === 'loading') return;
+    const frame = requestAnimationFrame(() => player.waterReady());
+    return () => cancelAnimationFrame(frame);
+  }, [status.state]);
   const [menu, setMenu] = useState(false);
   const [output, setOutput] = useState(false);
   const [tool, setTool] = useState<Tool>('listen');
@@ -330,6 +335,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     let word: string, fraction: number;
     let x = p.x, y = p.y, radius = 36;
     if (a.pinch && ratio !== undefined) {
+      if (Math.abs(ratio - 1) < 0.035 && !Number.isFinite(a.sounded)) return;
       const busy = clampN(Math.round((a.busy + Math.log(ratio) * 1.45) * 20) / 20, BUSY_MIN, BUSY_MAX);
       if (busy !== (shape?.busy ?? 1)) setPart(k, { busy });
       word = busy < a.busy ? 'calmer' : 'busier';
@@ -351,7 +357,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       fraction = level / 2;
     }
     feedback.current = { x, y, radius, at: p.t, fraction, word: partLabel(k) + ' · ' + word };
-    if (s.playing && (p.t - a.sounded > 360 / (shape?.busy ?? 1) || !fraction)) {
+    if (s.playing && (p.t - a.sounded > 360 / (shape?.busy ?? 1) || (a.axis === 'level' && !fraction))) {
       player.phrase(k, false);
       a.sounded = p.t;
     }
@@ -569,7 +575,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : tool === 'draw' ? (s.playing ? 'Draw on the water to play notes' : 'Press Play to draw notes')
     : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen'
-    : showGuide ? 'Drag water to look · Fish ↕ volume ↔ pitch · Pinch to vary' : '';
+    : showGuide ? 'Drag to look · Fish ↕ volume ↔ pitch · Pinch for pace' : '';
 
   return (
     <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>

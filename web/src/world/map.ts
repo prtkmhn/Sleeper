@@ -66,7 +66,8 @@ export class OceanMap {
     for (const isl of this.islands) {
       const p = this.place(isl, W, H);
       const d = Math.hypot(px - p.x, py - p.y) / p.r;
-      if (d < 1.6 && d < bd) { bd = d; best = isl.id; }
+      const label = Math.abs(px - p.x) < 66 && py > p.y + p.r && py < p.y + p.r * 1.8 + 10;
+      if ((d < 1.55 || label) && d < bd) { bd = d; best = isl.id; }
     }
     return best;
   }
@@ -75,8 +76,9 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    const r = Math.min(W * 0.104, H * 0.065);
-    return { x: W * (0.12 + isl.x * 0.76), y: H * (0.09 + isl.y * 0.75), r };
+    const r = Math.min(W * 0.1, H * 0.059, 62);
+    const x = W / 2 + (isl.x - 0.5) * Math.min(W * 0.82, H * 0.95);
+    return { x, y: 51 + isl.y * Math.max(140, H - 220), r };
   }
 
   draw(dt: number, beat: number): void {
@@ -100,10 +102,15 @@ export class OceanMap {
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 6; i++) {
       const x = W * (0.1 + i * 0.17) + Math.sin(this.t * 0.07 + i * 1.7) * W * 0.05;
-      const g = ctx.createLinearGradient(0, 0, 0, H * 0.7);
-      g.addColorStop(0, 'rgba(170,225,255,0.09)'); g.addColorStop(1, 'rgba(170,225,255,0)');
+      ctx.save();
+      ctx.translate(x, 0);
+      ctx.transform(1, 0, (i - 2.5) * 0.08, 1, 0, 0);
+      ctx.scale(W * (0.06 + 0.02 * Math.sin(i * 32)), H * 0.65);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, 'rgba(170,225,255,0.14)'); g.addColorStop(1, 'rgba(170,225,255,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(x - 18, 0); ctx.lineTo(x + 18, 0); ctx.lineTo(x + 90 + i * 8, H * 0.7); ctx.lineTo(x + 20, H * 0.7); ctx.fill();
+      ctx.fillRect(-1, 0, 2, 1);
+      ctx.restore();
     }
     ctx.restore();
 
@@ -171,6 +178,18 @@ export class OceanMap {
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath(); ctx.fill();
+    ctx.save();
+    ctx.clip();
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = cx + pts[i] * r, y = cy + pts[i + 1] * r;
+      ctx.beginPath();
+      ctx.moveTo(cx + r * 0.28, cy - r * 0.4);
+      ctx.lineTo(x, y);
+      ctx.lineTo(cx + pts[(i + 2) % pts.length] * r, cy + pts[(i + 3) % pts.length] * r);
+      ctx.fillStyle = css(i % 4 ? deep : top, 0.08 + 0.12 * Math.sin(i) ** 2);
+      ctx.fill();
+    }
+    ctx.restore();
     // a bright rim of life on top in the world's accent colour
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -192,18 +211,18 @@ export class OceanMap {
     // you are here
     if (on || hover) {
       ctx.strokeStyle = on ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(cx, cy, r * (1.55 + 0.05 * Math.sin(t * 2)), 0, 6.283); ctx.stroke();
+      ctx.lineWidth = 1.05;
+      ctx.beginPath(); ctx.arc(cx, cy, r * (1.42 + 0.05 * Math.sin(t * 2)), 2.42, 7.0); ctx.stroke();
     }
     // its name
     ctx.globalAlpha = Math.max(0, (k - 0.5) / 0.5);
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.font = `300 ${Math.round(r * 0.3 + 6)}px Inter, system-ui, sans-serif`;
+    ctx.font = `300 ${Math.max(13, Math.round(r * 0.3 + 6))}px Inter, system-ui, sans-serif`;
     ctx.fillText(isl.name, cx, cy + r * 1.45);
     ctx.fillStyle = css(lift(acc, 0.35), 0.85);
-    ctx.font = `500 ${Math.round(r * 0.14 + 5)}px Inter, system-ui, sans-serif`;
-    ctx.fillText((on ? 'You are here · ' : '') + isl.feel.toUpperCase(), cx, cy + r * 1.45 + r * 0.3 + 4);
+    ctx.font = `500 ${Math.max(10, Math.round(r * 0.14 + 5))}px Inter, system-ui, sans-serif`;
+    ctx.fillText((on ? 'You are here · ' : '') + isl.feel.toUpperCase(), cx, cy + r * 1.45 + Math.max(13, r * 0.3 + 4));
     ctx.globalAlpha = 1;
   }
 

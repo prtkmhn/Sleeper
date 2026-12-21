@@ -175,8 +175,24 @@ export class LullPlayer {
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
-  play(): void { this.send({ type: 'play' }); }
-  pause(): void { this.send({ type: 'pause' }); }
+  // On cold launch, shader compilation can outlast the entire solo. Open
+  // the audio context in the gesture but hold its first downbeat for the reef.
+  private waitingForWater = 0;
+  private pendingPlay = false;
+  prepareWater(): void {
+    window.clearTimeout(this.waitingForWater);
+    this.waitingForWater = window.setTimeout(() => this.waterReady(), 6000);
+  }
+  waterReady(): void {
+    window.clearTimeout(this.waitingForWater);
+    this.waitingForWater = 0;
+    if (this.pendingPlay) this.play();
+  }
+  play(): void {
+    this.pendingPlay = !!this.waitingForWater;
+    if (!this.pendingPlay) this.send({ type: 'play' });
+  }
+  pause(): void { this.pendingPlay = false; this.send({ type: 'pause' }); }
   chime(): void { this.send({ type: 'chime' }); }
   private lastOcean?: OceanParams;
   setOcean(ocean: OceanParams): void { this.lastOcean = ocean; this.send({ type: 'ocean', ocean }); }

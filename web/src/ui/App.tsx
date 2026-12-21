@@ -91,10 +91,11 @@ function Onboarding() {
         <p className="lede">A little room to listen.</p>
         <ul className="points">
           <li>Start with music made for this time of day. Choose another sound anytime.</li>
-          <li>Tap an animal to hear what it plays and change its volume.</li>
+          <li>Tap an animal to hear its part. Drag to shape the sound.</li>
         </ul>
         <button className="primary" onClick={() => {
           const date = new Date(), hour = date.getHours() + date.getMinutes() / 60;
+          player.prepareWater();
           void play(smartPick({ hour, daylight: daylightAt(hour) }).mode);
           settings.set({ onboarded: true });
         }}>Start listening</button>

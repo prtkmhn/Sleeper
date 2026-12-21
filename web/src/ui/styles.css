@@ -193,7 +193,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 
 /* ---------- Deep Garden: the water is the app */
 .garden { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #1b5a73 0%, #082334 45%, #020a12 100%); user-select: none; -webkit-user-select: none; }
-.garden-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 2.4s ease; }
+.garden-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .75s ease; }
 .garden-gl.on { opacity: 1; }
 .garden-touch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .garden .g-head, .garden .g-foot, .garden .g-centre { position: absolute; pointer-events: none; text-shadow: 0 1px 14px rgba(0, 10, 20, .55); }
@@ -256,6 +256,7 @@ button:active { opacity: .78; }
 }
 @media (max-height: 540px) {
   .g-head { top: 10px; }
+  .mapview .g-hint { display: none; }
   .g-title { font-size: 26px; }
   .g-sub { margin: 4px auto; }
   .g-eyebrow { display: none; }
