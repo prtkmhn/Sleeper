@@ -61,6 +61,7 @@ export class StageBand {
   private send=0;
   private pending:{at:number,seat:Seat,step:number,pan:number,echo?:number}[]=[];
   private scale=1;
+  private tempoLift=1;
   private solo:Part|null=null;
   private hush=false;
   private master=1;
@@ -178,6 +179,9 @@ export class StageBand {
   private advance() {
     const t=this.clock/this.sr;
     this.bpm=tempoAt(this.stage,t,this.scale,this.cadence);
+    // Match the energy of held notes to the gesture even when the next
+    // subdivision is seconds away. Never retune a running pitched sample.
+    this.tempoLift=Math.sqrt(this.bpm/tempoAt(this.stage,t,1,this.cadence));
     this.meter.breath=breathAt(this.stage,t);
     if (this.entering && t>=this.nextJoin) {
       const s=this.seats.find(a=>!a.joined);
@@ -207,7 +211,7 @@ export class StageBand {
   }
 
   conduct(cmd:ConductCmd, replay=false) {
-    if (cmd.kind==='tempo') this.scale=cmd.scale;
+    if (cmd.kind==='tempo' && Number.isFinite(cmd.scale)) this.scale=cmd.scale;
     if (cmd.kind==='hush') this.hush=true;
     if (cmd.kind==='solo' || cmd.kind==='swell') {
       this.hush=false;
@@ -247,9 +251,11 @@ export class StageBand {
       const s=this.seats[j];
       const trim=this.clock<s.auditionUntil ? 1 : this.trims[s.part] ?? 1;
       const breath=this.stage.breath && s.part==='pad' ? 0.12+0.88*this.meter.breath : 1;
-      const target=trim*breath*s.swell*(this.solo && s.part!==this.solo ? 0.2 : 1);
+      const shape=this.clock<s.auditionUntil ? Math.max(s.swell,1) : s.swell;
+      const target=trim*breath*shape*this.tempoLift*(this.solo && s.part!==this.solo ? 0.2 : 1);
       s.gain+=(target-s.gain)*40/this.sr;
-      s.rate+=((this.rates[s.part] ?? 1)-s.rate)*35/this.sr;
+      const rate=(this.rates[s.part] ?? 1)*(s.inst==='beat' ? this.tempoLift : 1);
+      s.rate+=(rate-s.rate)*35/this.sr;
       let a=0,b=0,directL=0,directR=0;
       for (let i=s.active-1;i>=0;i--) {
         const n=s.pool[i], x=n.tick(s.rate);
