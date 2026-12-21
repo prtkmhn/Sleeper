@@ -41,8 +41,13 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
     const x = L * (0.5 - u);
     for (let j = 0; j < radial; j++) {
       const a = (j / radial) * Math.PI * 2;
-      const cy = Math.sin(a), cz = Math.cos(a);
-      const y = (yo + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
+      const section = sp.section ?? 1;
+      const cy = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** section;
+      const cz = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** section;
+      // Uneven tubercles on the humpback's rostrum interrupt the silhouette.
+      const bumps = sp.id === 'humpback' && u < .26
+        ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
+      const y = (yo + bumps + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
       const z = hw * cz * L;
       g.pos.push(x, y, z); g.nrm.push(0, 0, 0); g.uv.push(u, PART.body);
     }
@@ -83,20 +88,24 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
 /** Skins that draw their own eyes. */
 const OWN_EYES = new Set([1, 9, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
 /** Bony fish: scales, rayed fins, a rainbow sheen. */
-const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46, 47]);
+const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46]);
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
 function eyeOf(sp: Species): [number, number, number, number] {
   if (OWN_EYES.has(sp.pattern)) return [0, 0, 0, 0];
   if (sp.pattern === 7 || sp.pattern === 14) {
-    return sp.pattern === 7 ? [0.056, 0.22, 0.031, 0] : [0.05, 0.091, 0.028, 0];
+    return sp.pattern === 7 ? [0.063, 0.22, 0.017, 0] : [0.05, 0.091, 0.017, 0];
   }
-  const maxH = Math.max(...sp.body.map((b) => b[2]));
-  const reach = sp.body.find((b) => b[2] >= 0.6 * maxH)?.[0] ?? 0.1;
-  const u = sp.pattern >= 20 ? 0.145 : sp.pattern === 8 ? 0.068
-    : sp.pattern === 3 ? 0.128 : sp.pattern === 13 ? 0.23 : clamp(reach * 0.85, 0.045, 0.15);
+  const positions: Record<string, [number, number, number]> = {
+    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009],
+    spermWhale: [.249, -.064, .009], beluga: [.209, -.024, .012],
+    narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
+    octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
+  };
+  const explicit = positions[sp.id];
+  const u = explicit?.[0] ?? (sp.pattern >= 20 ? .145 : sp.pattern === 8 ? .081 : .13);
   const [hw, hh, yo] = station(sp, u);
-  const radius = SCALED.has(sp.pattern) ? Math.min(0.064, hh * 0.7) : clamp(hh * 0.42, 0.023, sp.length > 8 ? 0.025 : 0.036);
-  return [u, yo + hh * 0.18, radius, hw * 0.34];
+  const radius = explicit?.[2] ?? Math.min(.025, hh * .31);
+  return [u, explicit?.[1] ?? yo + hh * .2, radius, hw * .49];
 }
 
 /** Adds a flat fin as a fan of triangles from its first outline point. */
@@ -104,6 +113,28 @@ function addFlat(g: Geo, pts: V3[], n: V3, u: number, part: number): void {
   const base = g.pos.length / 3;
   for (const p of pts) { g.pos.push(p[0], p[1], p[2]); g.nrm.push(n[0], n[1], n[2]); g.uv.push(u, part); }
   for (let i = 1; i < pts.length - 1; i++) g.idx.push(base, base + i, base + i + 1);
+}
+
+/** A thin cambered surface with a marked leading edge and feathered trailing edge. */
+function addFinSurface(g: Geo, points: V3[], n: V3, u: number, part: number): void {
+  const centre = scale(points.reduce((sum, p) => add(sum, p), [0, 0, 0] as V3), 1 / points.length);
+  const span = Math.max(...points.map(p => len(sub(p, centre))));
+  for (const side of [-1, 1]) {
+    const base = g.pos.length / 3;
+    const face = scale(n, side);
+    g.pos.push(...add(centre, scale(face, span * .085)));
+    g.nrm.push(...face);
+    g.uv.push(u, part);
+    for (const [index, point] of points.entries()) {
+      g.pos.push(...point);
+      g.nrm.push(...norm(add(face, scale(norm(sub(point, centre)), .46))));
+      g.uv.push(u, part + (index === 0 ? .28 : .86));
+    }
+    for (let i = 0; i < points.length; i++) {
+      const a = base + i + 1, b = base + (i + 1) % points.length + 1;
+      g.idx.push(base, side === 1 ? a : b, side === 1 ? b : a);
+    }
+  }
 }
 
 function addFin(g: Geo, sp: Species, f: FinSpec): void {
@@ -114,19 +145,22 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
   switch (f.kind) {
     case 'dorsal': {
       const y0 = (yo + hh * 0.9) * L;
-      addFlat(g, f.shape.map(([a, b]) => [x0 - a * L, y0 + b * L, 0] as V3), [0, 0, 1], u, PART.top);
+      addFinSurface(g, f.shape.map(([a, b]) => [x0 - a * L, y0 + b * L, 0] as V3), [0, 0, 1], u, PART.top);
       break;
     }
     case 'anal': {
       const y0 = (yo - hh * 0.9) * L;
-      addFlat(g, f.shape.map(([a, b]) => [x0 - a * L, y0 - b * L, 0] as V3), [0, 0, 1], u, PART.top);
+      addFinSurface(g, f.shape.map(([a, b]) => [x0 - a * L, y0 - b * L, 0] as V3), [0, 0, 1], u, PART.top);
       break;
     }
     case 'caudal':
-      addFlat(g, f.shape.map(([a, b]) => [x0 - a * L, yo * L + b * L, 0] as V3), [0, 0, 1], 1, PART.tail);
+      addFinSurface(g, f.shape.map(([a, b]) => [x0 - a * L, yo * L + b * L, 0] as V3), [0, 0, 1], 1, PART.tail);
       break;
     case 'fluke':
-      addFlat(g, f.shape.map(([a, b]) => [x0 - a * L, yo * L, b * L] as V3), [0, 1, 0], 1, PART.tail);
+      for (const side of [-1, 1]) {
+        const lobe = f.shape.filter(([, span]) => span >= 0);
+        addFinSurface(g, lobe.map(([a, b]) => [x0 - a * L, (yo + b * .075) * L, b * L * side]), [0, 1, 0], 1, PART.tail);
+      }
       break;
     case 'foil':
       addFlat(g, f.shape.map(([a, b]) => [x0 + 0.02 * L - a * L, yo * L + 0.01 * L, b * L] as V3), [0, 1, 0], u, PART.head);
@@ -140,7 +174,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
         const n = norm(cross(back, out));
-        addFlat(g, f.shape.map(([a, b]) => add(o, add(scale(back, a * L), scale(out, b * L)))), n, u, PART.side);
+        addFinSurface(g, f.shape.map(([a, b]) => add(o, add(scale(back, a * L), scale(out, b * L)))), n, u, PART.side);
       }
       break;
     case 'horns':
@@ -181,9 +215,45 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       addTube(g, stalk, t => L * (.009 + .049 * Math.exp(-((t - .94) ** 2) * 460)), 0, PART.tusk, 8);
       break;
     }
+    case 'cephalic':
+      for (const sign of [-1, 1]) {
+        const tip: V3[] = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          tip.push([(x0 / L + t * .17) * L, (-.02 - .061 * Math.sin(Math.PI * t)) * L, sign * (.114 + t * .082) * L]);
+        }
+        addTube(g, tip, t => (.027 - .019 * t) * L, u, PART.head, 7);
+      }
+      break;
+    case 'swimmerets':
+      for (const sign of [-1, 1]) for (let i = 0; i < 7; i++) {
+        const u = .2 + .086 * i;
+        const [width, height, centre] = station(sp, u);
+        const x = .5 - u, y = centre - height * .62, z = sign * width * .71;
+        const points: V3[] = [[x,y,z], [x-.02,y-.054,z*1.4], [x+.027,y-.111,z*1.7], [x+.059,y-.143,z*1.5]];
+        addTube(g, points.map(pt => scale(pt,L)), t => (.009 - .006 * t) * L, u, PART.side, 4);
+      }
+      break;
     case 'tentacles': {
       // arms trailing forward from the head, spread in a loose cone
-      const arms = sp.id === 'octopus';
+      const arms = sp.id === 'octopus', antennae = sp.id === 'shrimp';
+      if (arms || antennae) {
+        const count = arms ? 8 : 2;
+        for (let k = 0; k < count; k++) {
+          const angle = arms ? k * Math.PI / 4 : k * Math.PI;
+          const points: V3[] = [];
+          for (let i = 0; i <= (arms ? 22 : 11); i++) {
+            const t = i / (arms ? 22 : 11);
+            const sweep = angle + t * t * (.52 + .23 * Math.sin(k * 2.4));
+            const r = arms ? .069 + .23 * Math.sin(t * 2.05) : .038 + t * .29;
+            const x = x0 / L + t * (arms ? .64 + .075 * Math.sin(k * 2) : .68) - (arms ? .19 * t ** 5 : 0);
+            const y = arms ? -.068 + r * Math.sin(sweep) * .62 - .127 * t + .07 * t ** 4 : .088 + t * .096;
+            points.push(scale([x, y, r * Math.cos(sweep)], L));
+          }
+          addTube(g, points, t => L * (arms ? .046 * (1 - t) ** .83 + .0025 : .0075 * (1 - .9 * t)), k / count, PART.tusk, arms ? 6 : 4);
+        }
+        break;
+      }
       const n = f.count ?? 8, length = f.shape[1][0] * L, r0 = f.shape[1][1] * L;
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2;
@@ -269,6 +339,11 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   const g: Geo = { pos: [], nrm: [], uv: [], idx: [] };
   addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
   for (const f of sp.fins) addFin(g, sp, f);
+  if (SCALED.has(sp.pattern) && sp.pattern !== 10) {
+    const paired: [number, number][] = [[0,0],[.022,.036],[.069,.107],[.095,.085],[.072,.017],[.047,0]];
+    if (!sp.fins.some(f => f.kind === 'pectoral')) addFin(g, sp, {kind:'pectoral', at:.27, shape:paired});
+    addFin(g, sp, {kind:'pectoral', at:.52, droop:1.03, sweep:.59, shape:paired.map(([x,y])=>[x*.72,y*.64])});
+  }
   if (sp.shell) addShell(g, sp, sp.shell, detail);
   return mesh(gl, [
     { loc: 0, size: 3, data: new Float32Array(g.pos) },
@@ -292,6 +367,7 @@ layout(location = 6) in vec4 iCol;
 #else
 uniform mat4 uModel;
 uniform float uPhase;
+uniform int uPattern;
 uniform vec2 uMember;
 uniform float uBend;
 #endif
@@ -303,6 +379,7 @@ out vec3 vLn;
 out vec3 vWp;
 out vec3 vN;
 out vec2 vUv;
+out float vFinEdge;
 out float vVar;
 out vec2 vMember;
 uniform float uClock;
@@ -317,7 +394,18 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if (part > 0.5 && part < 1.5) env = 1.0;
 #endif
   float w = sin(ph - u * uSwim.w) * env * A;
-  if (style < 0.5) p.y += w;
+  if (uPattern == 41 && part == 4.0) {
+    float reach = max(0.0, p.x / uLen - .47);
+    float travel = ph - reach * 14.0 + atan(p.z, p.y) * 1.3;
+    p.y += uLen * .25 * reach * sin(travel);
+    p.z += uLen * .2 * reach * cos(travel + .6);
+    return p;
+  }
+  if (uPattern == 47 && part == 2.0) p.x += sin(ph * 1.6 - u * 23.0) * max(0.0,-p.y) * .28;
+  if (style < 0.5) {
+    p.y += w;
+    if (part == 1.0) p.y += sin(ph - uSwim.w + .8) * (p.x + .45 * uLen) * .46;
+  }
   else if (style < 1.5) p.z += w;
   else if (style < 2.5) {
     float span = clamp(abs(p.z) / (uLen * 0.9), 0.0, 1.6);
@@ -350,7 +438,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
 }
 
 void main() {
-  float u = aUv.x, part = aUv.y;
+  float u = aUv.x, part = floor(aUv.y);
 #ifdef SCHOOL
   vec3 f = normalize(iDir.xyz);
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
@@ -372,7 +460,8 @@ void main() {
   vLp = aPos / uLen;
   vLn = aNrm;
   vWp = wp;
-  vUv = aUv;
+  vUv = vec2(aUv.x, part);
+  vFinEdge = fract(aUv.y);
   gl_Position = uViewProj * vec4(wp, 1.0);
 }`;
 
@@ -391,6 +480,7 @@ in vec3 vLn;
 in vec3 vWp;
 in vec3 vN;
 in vec2 vUv;
+in float vFinEdge;
 in float vVar;
 in vec2 vMember;
 uniform vec3 uMusic;
@@ -421,15 +511,19 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float flecks = smoothstep(0.55, 0.74, vnoise(lp * 28.0));
     c = mix(c, uAccentC, flecks * 0.6);
     if (p == 40 && u < 0.035) c *= 0.16;
-    if (p == 41 && part == 4.0) c = mix(c, uBellyC, smoothstep(0.6, 0.9, cos(lp.x * 90.0)));
+    if (p == 41 && part == 4.0) {
+      float cup = smoothstep(.56,.95,cos(lp.x * 154.0 + u * 2.0)) * smoothstep(.05,.82,-ln.y);
+      float well = smoothstep(.86,.99,cos(lp.x * 154.0 + u * 2.0));
+      c = mix(c,uBellyC,cup * .76) * (1.0 - cup * well * .38);
+    }
   } else if (p == 42) {
     if (part == 4.0) emit = 4.0 * smoothstep(0.56, 0.63, lp.x);
     else c += uAccentC * spot(lp.xy * 14.0, 0.12) * 0.35;
   } else if (p == 47) {
-    float seam = smoothstep(.68, .95, cos(44.0 * u));
-    c = mix(uTopC, uAccentC, seam * .92);
-    if (part > .5) c = uBellyC;
-    emit = .22 * seam;
+    float seam = smoothstep(.78,.98,cos(56.0 * u + lp.y * 10.0)) * smoothstep(.32,.49,u);
+    c *= (1.0 - seam * .58) * (.91 + .14 * vnoise(lp * 38.0));
+    if (part > .5) c = mix(uTopC,uBellyC,.55);
+    shine = .48;
   } else if (p >= 43 && p <= 46) {
     float band = abs(sin(u * 10.0 + lp.y * 1.8));
     if (p == 43) c = mix(c, uAccentC, 0.7 * smoothstep(0.5, 0.95, sin(lp.y * 60.0 + u * 9.0)));
@@ -457,17 +551,23 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c = uTopC;
     }
   } else if (p == 3) {
-    float blaze = (1.0 - smoothstep(0.0, 0.03, abs(lp.y + 0.012 - sin(u * 6.0) * 0.012))) * step(0.15, u) * step(u, 0.72) * step(0.035, abs(lp.z));
-    c = mix(c, uAccentC, blaze * 0.72);
-    float cape = smoothstep(-0.018, 0.018, lp.y - 0.027 * sin(8.0 * u));
-    c *= mix(vec3(1.0), vec3(0.25, 0.47, 0.68), cape);
+    float cape = smoothstep(-.043,.028,lp.y - .023 * sin(7.5 * u));
+    c = mix(uBellyC,uTopC,cape);
+    float gape = 1.0 - smoothstep(.001,.006,abs(lp.y + .034 + .03 * u));
+    c *= 1.0 - .76 * gape * (1.0 - smoothstep(.19,.25,u)) * step(.01,abs(lp.z));
+    shine = .43;
   } else if (p == 4) {
     c *= 0.95 + 0.08 * vnoise(lp * 30.0);
     shine *= 1.3;
   } else if (p == 5 || p == 6 || p == 13) {
     float m = fbm(lp * (p == 5 ? 24.0 : 15.0));
     c = mix(c, uAccentC, smoothstep(0.52, 0.68, m) * (p == 5 ? 0.85 : 0.45));
-    if (p == 13) c *= 0.8 + 0.3 * vnoise(vec3(lp.x * 90.0, lp.y * 7.0, lp.z * 7.0));
+    if (p == 13) {
+      float wrinkle = vnoise(vec3(lp.x * 97.0, lp.y * 17.0, lp.z * 17.0));
+      c *= .68 + .45 * wrinkle;
+      float jaw = 1.0 - smoothstep(.003,.012,abs(lp.y + .089 - .075*u));
+      c *= 1.0 - .62 * jaw * (1.0 - smoothstep(.31,.42,u));
+    }
   } else if (p == 7 || p == 14) {
     float edge = smoothstep(-0.12, 0.12, up);
     c = mix(uBellyC, uTopC, edge);
@@ -495,7 +595,8 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c = mix(uBellyC, uAccentC * 2.0, sc * 0.5) * (up > 0.0 ? 0.75 : 1.0);
     }
   } else if (p == 10) {
-    c *= 0.85 + 0.3 * fbm(lp * 18.0);
+    c *= .73 + .48 * fbm(lp * 24.0);
+    c *= 1.0 - .35 * exp(-abs(u - .245 + lp.y * .15) * 85.0) * smoothstep(-.16,.01,-lp.y);
     shine *= 0.6;
   } else if (p == 11) {
     float bars = smoothstep(0.35, 0.5, abs(fract(lp.x * 22.0) - 0.5)) * smoothstep(0.3, -0.1, abs(lp.y) - 0.02) * step(0.2, u);
@@ -503,8 +604,8 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     if (part > 2.5 && part < 3.5) { c = mix(uTopC * 1.5, uAccentC, spot(lp.xy * 30.0, 0.3)); emit = 0.15; }
     shine *= 1.6;
   } else if (p == 12) {
-    if (part > 1.5 && part < 2.5) c = mix(uAccentC, uTopC, smoothstep(0.3, 0.9, fbm(lp * 20.0)) * 0.6);
-    float grooves = (1.0 - smoothstep(0.1, 0.35, abs(fract(lp.z * 60.0) - 0.5))) * smoothstep(0.0, -0.6, up) * step(u, 0.45);
+    if (part > 1.5 && part < 2.5) c = mix(uAccentC, uTopC, smoothstep(.62,.78,vnoise(lp * 21.0)) * .62);
+    float grooves = (1.0 - smoothstep(0.1, 0.35, abs(fract((lp.z + .18 * lp.y) * 53.0 + .25 * u) - 0.5))) * smoothstep(0.0, -0.6, up) * step(u, 0.45);
     c = mix(c, uTopC, grooves * 0.4);
   } else if (p == 20 || p == 22) {
     c = mix(vec3(0.76, 0.92, 1.0), mix(vec3(0.01, 0.36, 0.44), vec3(0.05, 0.15, 0.55), vVar), smoothstep(-0.056, 0.02, lp.y));
@@ -572,14 +673,14 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c *= 0.8 + 0.35 * fbm(lp * 16.0);
     }
     float eye = 1.0 - smoothstep(0.012, 0.022, length(vec2(u - 0.1, lp.y - 0.04)));
-    c = mix(c, vec3(0.9, 0.8, 0.4), eye * step(0.04, abs(lp.z)));
+    c = mix(c, vec3(.037,.039,.029), eye * step(0.04, abs(lp.z)));
   } else if (p == 34) {
     // coelacanth: deep blue with white blotches, and fleshy fin lobes
     float bl = smoothstep(0.62, 0.78, fbm(vec3(lp.x * 9.0, lp.y * 9.0, abs(lp.z) * 9.0) + 3.0));
     c = mix(uTopC, uAccentC, bl * 0.85) * (0.85 + 0.25 * vnoise(lp * 70.0));
     if (part > 1.5 && part < 2.5) c = mix(uBellyC, uTopC, 0.5);
     float eye = 1.0 - smoothstep(0.012, 0.022, length(vec2(u - 0.07, lp.y - 0.025)));
-    c = mix(c, vec3(0.75, 0.85, 0.5), eye * step(0.03, abs(lp.z)));
+    c = mix(c, vec3(.027,.031,.021), eye * step(0.03, abs(lp.z)));
     shine *= 1.4;
   } else if (p == 35) {
     // ichthyosaur: counter-shaded, faint stripes, and a huge eye ringed with bone
@@ -599,7 +700,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c *= 0.75 + 0.35 * smoothstep(0.0, 0.25, d.y - d.x);
     c = mix(c, uAccentC, smoothstep(0.6, 0.75, fbm(lp * 14.0)) * 0.5);
     float eye = 1.0 - smoothstep(0.01, 0.018, length(vec2(u - 0.09, abs(lp.z) - 0.04)));
-    c = mix(c, vec3(0.85, 0.75, 0.3), eye * step(0.2, ln.y));
+    c = mix(c, vec3(.031,.028,.02), eye * step(0.2, ln.y));
   } else if (p == 38) {
     // a freediver: dark wetsuit with a pale side stripe, bare face and hands, dark hair, a mask strap, a glossy monofin
     c = mix(uTopC, uBellyC, smoothstep(0.3, -0.3, ln.y));
@@ -644,12 +745,12 @@ void main() {
   // Two-sided fins can have either winding. Keep their lit face toward the viewer.
   if (finPart && dot(n, v) < 0.0) n = -n;
   float finFar = 0.0;
-  if (uFish > 0.5) {
+  if (uFish > 0.5 && uPattern != 10) {
     if (!finPart) {
       float back = smoothstep(0.01, 0.82, vLn.y + vLp.y * 4.5);
-      albedo *= mix(vec3(1.0), vec3(0.17, 0.28, 0.45), back);
+      albedo *= mix(vec3(1.0), vec3(.64,.69,.74), back * .69);
       float belly = 1.0 - smoothstep(-0.93, -0.18, vLn.y + vLp.y * 4.5);
-      if (uPattern != 23) albedo = mix(albedo, vec3(0.78, 0.91, 1.0), belly * 0.83);
+      albedo = mix(albedo, uBellyC, belly * .57);
       float gill = abs(vUv.x - 0.245 + 2.7 * vLp.y * vLp.y);
       albedo *= 1.0 - 0.44 * (1.0 - smoothstep(0.002, 0.012, gill)) * (1.0 - smoothstep(0.045, 0.095, abs(vLp.y)));
       // overlapping scales in staggered rows, each catching the light a little differently
@@ -672,16 +773,14 @@ void main() {
   bool foil = uPattern == 9 && vUv.y == 5.0;
   if ((uEye.z > 0.0 && !finPart) || foil) {
     // an eye: a dark pupil in a gold or silver iris with a dark rim, set into the side of the head
-    eyeP = foil ? vec2(vLp.x - 0.46, abs(vLp.z) - 0.114) / 0.025
+    eyeP = foil ? vec2(vLp.x - 0.46, abs(vLp.z) - 0.114) / 0.015
                 : vec2(vUv.x - uEye.x, vLp.y - uEye.y) / uEye.z;
     if (ray) eyeP.y = (abs(vLp.z) - uEye.y) / uEye.z;
     float r = length(eyeP);
     float onHead = ray ? smoothstep(-0.24, 0.16, vLn.y) * (1.0 - step(0.5, vUv.y))
                  : foil ? 1.0 : smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z));
     eyeMask = (1.0 - smoothstep(0.87, 1.08, r)) * onHead;
-    vec3 iris = mix(vec3(0.78, 0.6, 0.22), vec3(0.82, 0.86, 0.9), step(0.5, uFish)) * (0.75 + 0.25 * sin(atan(eyeP.y, eyeP.x) * 14.0));
-    vec3 ec = mix(vec3(0.003, 0.007, 0.016), iris, smoothstep(0.52, 0.63, r));
-    ec = mix(ec, vec3(0.01), smoothstep(0.79, 0.91, r));
+    vec3 ec = mix(vec3(.008,.014,.017), vec3(.076,.065,.049), smoothstep(.54,.91,r) * .52);
     albedo = mix(albedo, ec, eyeMask);
     n = normalize(mix(n, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eyeMask));
   }
@@ -696,7 +795,7 @@ void main() {
   float spec = pow(max(dot(n, h), 0.0), mix(40.0, 14.0, nearWater)) * shine * uLight * (1.0 - 0.77 * nearWater);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uTop * spec * 1.48 + water(-v) * fres * 0.12;
-  if (uFish > 0.5) {
+  if (uFish > 0.5 && uPattern != 10) {
     col = col * 0.78 + albedo * vec3(0.52, 0.32, 0.26) * (0.4 + 0.6 * uLight);
     // a thin-film sheen: blue, green and violet slide over the flank as the fish turns
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + fres * 1.6 + dot(n, v) * 0.7 + vUv.x * 0.8));
@@ -722,7 +821,8 @@ void main() {
     float spots = smoothstep(0.1, 0.32, albedo.r) * back;
     float mantle = 1.0 - smoothstep(0.02, 0.46, abs(vLp.z));
     vec3 ink = mix(vec3(0.011, 0.055, 0.12), vec3(0.005, 0.012, 0.035), mantle);
-    col = mix(col, ink, (0.93 + 0.05 * back) * (1.0 - 0.32 * spots));
+    float dorsal = smoothstep(-.2,.22,vLn.y);
+    col = mix(col, ink, (.25 + .67 * dorsal) * (1.0 - .32 * spots));
     col += pearl * edge * 0.18;
   } else if (uPattern == 20 || uPattern == 22) {
     col = col / (1.0 + 1.7 * col) * (1.0 - 0.51 * back);
@@ -755,11 +855,13 @@ void main() {
   vec3 lit = fogged(col, uCam + (vWp - uCam) * 0.51);
   lit += pearl * uMusic.y * (0.018 + played * (0.1 + rim + trail * 0.78)) * (1.0 - 0.8 * shade);
   // Finish the pupil and catchlight after the fog and note highlights.
-  float glint = 1.0 - smoothstep(0.12, 0.36, length(eyeP - vec2(-0.24, 0.24)));
-  lit = mix(lit, albedo * 0.79 + vec3(1.15 - .44 * nearWater) * glint, eyeMask);
+  float glint = 1.0 - smoothstep(0.08, 0.24, length(eyeP - vec2(-0.27, 0.29)));
+  lit = mix(lit, albedo * 0.79 + vec3(.42,.48,.48) * glint, eyeMask);
   lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
   lit = mix(lit, mix(uBellyC, uAccent, .64), .15 * nearWater * (1.0 - eyeMask));
-  outColor = vec4(lit, vMember.x);
+  float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
+  float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
+  outColor = vec4(lit, vMember.x * edgeAlpha);
 }`;
 
 // ---------------------------------------------------------------- swimmers

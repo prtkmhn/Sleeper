@@ -4,7 +4,7 @@
 // `body` lists stations along the body: [u (0 head .. 1 tail), half width, half height, centre lift], in body lengths.
 
 export type SwimStyle = 'vertical' | 'lateral' | 'wing' | 'paddle' | 'drift';
-export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure';
+export type FinKind = 'dorsal' | 'anal' | 'caudal' | 'fluke' | 'pectoral' | 'flipper' | 'foil' | 'tusk' | 'horns' | 'claw' | 'tentacles' | 'lure' | 'cephalic' | 'swimmerets';
 
 export interface FinSpec {
   kind: FinKind;
@@ -22,6 +22,7 @@ export interface Species {
   id: string;
   length: number;             // metres
   body: [number, number, number, number][];
+  section?: number;           // cross-section exponent, 1 for an oval
   flat?: number;              // flattening of the belly 0..1
   fins: FinSpec[];
   swim: SwimStyle;
@@ -49,15 +50,14 @@ const mirror = (s: [number, number][]): [number, number][] => [...s, ...s.slice(
 export const SPECIES: Record<string, Species> = {
   dolphin: {
     id: 'dolphin', length: 2.6, flat: 0.2,
-    body: [[0, 0.004, 0.004, -0.01], [0.04, 0.017, 0.017, -0.012], [0.07, 0.03, 0.035, -0.006], [0.11, 0.06, 0.07, 0.006], [0.25, 0.095, 0.105, 0.008], [0.42, 0.1, 0.11, 0.004],
-      [0.6, 0.08, 0.09, 0], [0.76, 0.045, 0.06, 0], [0.88, 0.022, 0.035, 0], [0.97, 0.012, 0.018, 0], [1, 0.006, 0.008, 0]],
+    body: [[0,.006,.005,-.033],[.04,.018,.012,-.035],[.105,.033,.018,-.033],[.126,.041,.028,-.022],[.151,.062,.066,.009],[.207,.08,.091,.01],[.365,.102,.116,.003],[.55,.085,.09,0],[.72,.051,.06,0],[.88,.021,.024,-.002],[1,.012,.009,-.002]],
     fins: [
       { kind: 'dorsal', at: 0.38, shape: DOLPHIN_DORSAL },
-      { kind: 'pectoral', at: 0.23, shape: PADDLE, droop: 0.6, sweep: 0.6 },
+      { kind: 'pectoral', at: 0.23, shape: PADDLE, droop: 0.43, sweep: 0.72 },
       { kind: 'fluke', at: 0.95, shape: mirror(FLUKE) },
     ],
-    swim: 'vertical', freq: 1.5, amp: 0.05, wave: 3.4, speed: 3.2, pattern: 3,
-    top: '#5f6e7c', belly: '#e9edf0', accent: '#9aa8b4', group: [3, 6],
+    swim: 'vertical', freq: 1.5, amp: 0.063, wave: 3.4, speed: 3.2, pattern: 3,
+    top: '#42515a', belly: '#c2c7c7', accent: '#717f83', group: [3, 6],
   },
   orca: {
     id: 'orca', length: 6.8, flat: 0.25,
@@ -85,38 +85,35 @@ export const SPECIES: Record<string, Species> = {
   },
   humpback: {
     id: 'humpback', length: 14, flat: 0.2,
-    body: [[0, 0.01, 0.007, -0.006], [0.03, 0.05, 0.035, -0.006], [0.1, 0.09, 0.075, 0], [0.28, 0.12, 0.11, 0.004], [0.48, 0.11, 0.105, 0.003],
-      [0.68, 0.075, 0.08, 0], [0.84, 0.04, 0.05, 0], [0.94, 0.018, 0.024, 0], [1, 0.007, 0.009, 0]],
+    body: [[0,.024,.018,-.016],[.025,.069,.038,-.01],[.11,.107,.065,-.007],[.24,.132,.11,-.013],[.4,.129,.125,-.01],[.59,.088,.091,0],[.76,.051,.049,.004],[.91,.024,.027,.003],[1,.013,.012,0]],
     fins: [
       { kind: 'dorsal', at: 0.66, shape: [[0, 0], [0.02, 0.025], [0.04, 0.035], [0.05, 0.02], [0.07, 0]] },
-      { kind: 'pectoral', at: 0.22, shape: [[0, 0], [0.04, 0.08], [0.09, 0.18], [0.13, 0.3], [0.14, 0.31], [0.12, 0.22], [0.07, 0.08], [0.05, 0]], droop: 0.55, sweep: 0.75 },
-      { kind: 'fluke', at: 0.95, shape: mirror([[0, 0], [0.04, 0.07], [0.09, 0.16], [0.11, 0.2], [0.1, 0.14], [0.08, 0.05], [0.1, 0]]) },
+      { kind: 'pectoral', at: 0.22, shape: [[0, 0], [0.04, 0.08], [0.09, 0.18], [0.125, 0.33], [0.15, 0.36], [0.12, 0.22], [0.07, 0.08], [0.05, 0]], droop: 0.57, sweep: 0.37 },
+      { kind: 'fluke', at: 0.95, shape: mirror([[0, 0], [0.04, 0.07], [0.09, 0.16], [0.12, 0.26], [0.1, 0.19], [0.08, 0.05], [0.1, 0]]) },
     ],
     swim: 'vertical', freq: 0.35, amp: 0.04, wave: 2.8, speed: 2.2, pattern: 12,
-    top: '#22272d', belly: '#d8dcdf', accent: '#f0f2f2', group: [1, 2],
+    top: '#1d252c', belly: '#697981', accent: '#e1e7e5', group: [1, 2],
   },
   spermWhale: {
-    id: 'spermWhale', length: 15, flat: 0.1,
-    body: [[0, 0.06, 0.07, 0.01], [0.01, 0.085, 0.1, 0.005], [0.08, 0.1, 0.115, 0.004], [0.3, 0.11, 0.115, 0], [0.45, 0.1, 0.1, 0],
-      [0.62, 0.075, 0.08, 0], [0.8, 0.04, 0.05, 0], [0.93, 0.018, 0.025, 0], [1, 0.007, 0.009, 0]],
+    id: 'spermWhale', length: 15, flat: 0.1, section: .64,
+    body: [[0,.067,.102,.019],[.019,.121,.15,.028],[.09,.126,.158,.031],[.22,.118,.149,.025],[.34,.099,.115,.012],[.48,.093,.099,.006],[.63,.073,.072,0],[.81,.035,.042,-.002],[.93,.018,.023,0],[1,.011,.01,0]],
     fins: [
       { kind: 'dorsal', at: 0.62, shape: [[0, 0], [0.03, 0.02], [0.06, 0.028], [0.09, 0.012], [0.11, 0]] },
       { kind: 'pectoral', at: 0.3, shape: PADDLE.map(([a, b]) => [a * 0.6, b * 0.6] as [number, number]), droop: 0.7, sweep: 0.5 },
-      { kind: 'fluke', at: 0.95, shape: mirror(FLUKE.map(([a, b]) => [a, b * 0.8] as [number, number])) },
+      { kind: 'fluke', at: 0.95, shape: mirror(FLUKE.map(([a, b]) => [a, b * 0.68] as [number, number])) },
     ],
     swim: 'vertical', freq: 0.3, amp: 0.04, wave: 2.8, speed: 2.0, pattern: 13,
     top: '#3a3c41', belly: '#55585e', accent: '#8b8e93', group: [1, 2],
   },
   beluga: {
     id: 'beluga', length: 4.4, flat: 0.15,
-    body: [[0, 0.01, 0.01, -0.012], [0.03, 0.05, 0.05, -0.01], [0.09, 0.1, 0.11, 0.004], [0.14, 0.095, 0.1, 0.004], [0.3, 0.125, 0.13, 0.004],
-      [0.5, 0.12, 0.125, 0.002], [0.7, 0.08, 0.09, 0], [0.86, 0.04, 0.05, 0], [0.96, 0.016, 0.02, 0], [1, 0.007, 0.008, 0]],
+    body: [[0,.011,.012,-.041],[.035,.051,.036,-.031],[.07,.084,.08,.005],[.117,.091,.102,.024],[.19,.091,.084,.009],[.35,.121,.12,-.009],[.52,.11,.108,-.013],[.72,.071,.077,-.005],[.86,.036,.042,0],[1,.012,.01,0]],
     fins: [
       { kind: 'pectoral', at: 0.2, shape: [[0, 0], [0.03, 0.05], [0.07, 0.1], [0.1, 0.11], [0.1, 0.07], [0.07, 0]], droop: 0.7, sweep: 0.4 },
       { kind: 'fluke', at: 0.95, shape: mirror(FLUKE) },
     ],
     swim: 'vertical', freq: 0.8, amp: 0.045, wave: 3.0, speed: 1.8, pattern: 4,
-    top: '#e8eef0', belly: '#dfe7ea', accent: '#c9d6dc', group: [2, 4],
+    top: '#dce4df', belly: '#a4b5b4', accent: '#e6e7dc', group: [2, 4],
   },
   narwhal: {
     id: 'narwhal', length: 4.6, flat: 0.15,
@@ -161,7 +158,7 @@ export const SPECIES: Record<string, Species> = {
     body: [[0, 0.16, 0.02, 0], [0.05, 0.3, 0.04, 0], [0.18, 0.95, 0.055, 0.004], [0.32, 1.0, 0.07, 0.006], [0.48, 0.75, 0.06, 0.004],
       [0.62, 0.35, 0.04, 0], [0.72, 0.08, 0.03, 0], [0.8, 0.03, 0.02, 0], [1, 0.006, 0.006, 0]],
     fins: [
-      { kind: 'horns', at: 0, shape: [[0, 0], [-0.1, 0.03], [-0.13, 0.06], [-0.08, 0.08], [0.02, 0.07]] },
+      { kind: 'cephalic', at: .025, shape: [] },
     ],
     swim: 'wing', freq: 0.24, amp: 0.26, wave: 1.5, speed: 1.3, pattern: 7,
     top: '#111316', belly: '#efefe8', accent: '#5b6066', group: [1, 2],
@@ -188,15 +185,15 @@ export const SPECIES: Record<string, Species> = {
   },
   mola: {
     id: 'mola', length: 2.2,
-    body: [[0, 0.02, 0.05, 0], [0.05, 0.08, 0.2, 0], [0.2, 0.11, 0.33, 0], [0.45, 0.12, 0.36, 0], [0.7, 0.1, 0.33, 0], [0.88, 0.07, 0.25, 0], [0.97, 0.04, 0.18, 0], [1, 0.02, 0.08, 0]],
+    body: [[0,.009,.017,-.058],[.033,.055,.082,-.036],[.12,.105,.215,-.009],[.29,.109,.285,-.003],[.52,.089,.294,.002],[.73,.057,.243,.01],[.89,.032,.183,.008],[1,.021,.125,.005]],
     fins: [
-      { kind: 'dorsal', at: 0.68, shape: [[0, 0], [0.04, 0.2], [0.1, 0.42], [0.16, 0.44], [0.2, 0.3], [0.24, 0]] },
-      { kind: 'anal', at: 0.68, shape: [[0, 0], [0.04, 0.2], [0.1, 0.42], [0.16, 0.44], [0.2, 0.3], [0.24, 0]] },
-      { kind: 'caudal', at: 0.98, shape: [[0, 0.17], [0.05, 0.12], [0.07, 0], [0.05, -0.12], [0, -0.17]] },
+      { kind: 'dorsal', at: 0.64, shape: [[0, 0], [0.04, 0.2], [0.17, 0.44], [0.22, 0.52], [0.23, 0.34], [0.24, 0]] },
+      { kind: 'anal', at: 0.64, shape: [[0, 0], [0.04, 0.2], [0.17, 0.44], [0.22, 0.52], [0.23, 0.34], [0.24, 0]] },
+      { kind: 'caudal', at: 0.98, shape: [[0,.145],[.039,.128],[.051,.092],[.042,.061],[.061,.028],[.053,0],[.06,-.03],[.04,-.066],[.047,-.093],[.025,-.124],[0,-.133]] },
       { kind: 'pectoral', at: 0.32, shape: [[0, 0], [0.03, 0.04], [0.06, 0.05], [0.05, 0]], droop: 0.2, sweep: 0.2 },
     ],
     swim: 'drift', freq: 0.5, amp: 0.02, wave: 1.0, speed: 0.6, pattern: 10,
-    top: '#7e8a92', belly: '#c9d0d3', accent: '#a7b2b8', group: [1, 1],
+    top: '#515b64', belly: '#a1a9a5', accent: '#899998', group: [1, 1],
   },
   sailfish: {
     id: 'sailfish', length: 2.9,
@@ -387,8 +384,8 @@ SPECIES.seal = {
 };
 SPECIES.octopus = {
   ...SPECIES.ammonite, shell: undefined, id: 'octopus', length: 1, pattern: 41,
-  top: '#e85024', belly: '#ffb572', accent: '#ffddaa',
-  body: [[0,.14,.15,0],[.17,.23,.23,0],[.33,.2,.18,.05],[.61,.32,.31,.12],[.81,.28,.26,.14],[1,.03,.03,.15]],
+  top: '#773b31', belly: '#a78365', accent: '#bd825c', freq: .58,
+  body: [[0,.055,.08,-.049],[.1,.124,.113,-.016],[.22,.158,.147,.014],[.33,.132,.129,.043],[.48,.194,.168,.095],[.65,.233,.221,.12],[.83,.191,.193,.145],[.95,.098,.094,.159],[1,.013,.016,.164]],
   fins: [{kind:'tentacles', at:.04, count:8, shape:[[0,0],[.72,.065]]}],
 };
 SPECIES.angler = {
@@ -428,12 +425,13 @@ for (const [habitat, ids] of Object.entries(SHOALS)) {
   });
 }
 SCHOOLS.flyingFish.fins = [...SCHOOLS.silverside.fins, {kind:'pectoral',at:.22,shape:[[0,0],[.33,.53],[.53,.6],[.55,.28],[.26,0]]}];
-SCHOOLS.shrimp.pattern = 47;
-SCHOOLS.shrimp.belly = '#ffe2ac';
-SCHOOLS.shrimp.fins = [
-  {kind:'tentacles',at:.02,count:2,shape:[[0,0],[.45,.012]]},
-  ...[.21,.32,.43,.54,.65].map((at): FinSpec => ({kind:'anal',at,shape:[[0,0],[.15,.16],[.06,0]]})),
-  {kind:'caudal',at:.84,shape:FISH_TAIL},
-];
+SCHOOLS.shrimp = {
+  ...SCHOOLS.shrimp, pattern: 47, swim: 'paddle', freq: 1.8, top: '#a45038', belly: '#bf9680', accent: '#71392d',
+  body: [[0,.017,.031,.065],[.08,.058,.072,.056],[.24,.072,.093,.047],
+    [.42,.065,.092,.012],[.55,.058,.082,-.016],[.7,.047,.066,-.061],[.84,.036,.046,-.116],[1,.021,.031,-.157]],
+  fins: [{kind:'tentacles',at:.02,count:2,shape:[[0,0],[.64,.005]]},
+    {kind:'swimmerets',at:.14,shape:[]},
+    {kind:'fluke',at:.94,shape:mirror([[0,0],[.075,.07],[.13,.09],[.16,.076],[.19,.036],[.2,0]])}],
+};
 
 export const SPECIES_IDS = Object.keys(SPECIES);
