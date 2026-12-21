@@ -1011,8 +1011,8 @@ void main() {
     vec2 uv=vec2(vLp.x,vLp.y+.2*vLp.z);
     float wrinkle=vnoise(vec3(uv*vec2(48.,270.),1.));
     float rake=abs(fract(134.*(uv.x-.56*uv.y+.64*uv.y*uv.y))-.5);
-    float patch=1.-smoothstep(.018,.049,length(uv-vec2(.16,.033)));
-    float scars=patch*(1.-smoothstep(.04,.16,rake));
+    float scarMask=1.-smoothstep(.018,.049,length(uv-vec2(.16,.033)));
+    float scars=scarMask*(1.-smoothstep(.04,.16,rake));
     float colony=spot(uv*140.,.24)*smoothstep(.71,.85,vnoise(vLp*18.));
     albedo=albedo*(.84+.28*wrinkle)+vec3(.23,.29,.31)*(scars*.49+colony);
     n=normalize(n+vec3(.0,wrinkle-.5,.0)*.13);
@@ -1294,6 +1294,7 @@ export class Formation {
   spread = 1;
   note = 0;
   age=99;
+  spin=1;
   shift:V3=[0,0,0];
   visible = 0;
   private life: Float32Array;
@@ -1468,7 +1469,7 @@ export class Creatures {
       let tilt=0,roll=.13*sin(t+j);
       if(resting||id==='seaOtter'||id==='jelly'||id==='siphonophore') {dir[0]=1;dir[2]=.23;}
       if(id==='seal'){roll+=.54*sin(t*.85)+.58*turn;tilt=.22*hit;}
-      if(id==='seaLion') roll+=Math.PI*2*clamp(a/1.55);
+      if(id==='seaLion') roll+=Math.PI*2*form.spin;
       if(id==='spermWhale') tilt=.82*clamp((a-2)/4);
       if(id==='siphonophore') tilt=.86;
       if(id==='manta'||id==='batRay'||id==='eagleRay') roll+=.52+.3*turn;
@@ -1571,7 +1572,7 @@ export class Creatures {
     this.flash = [];
     const ssp = SCHOOLS[schoolKind];
     const hasSchool = !!ssp && schoolCount > 0;
-    const animals = species.filter(id => SPECIES[id]).slice(0, hasSchool ? Math.max(1, Math.min(3, this.active.length - 2)) : this.active.length);
+    const animals = species.filter(id => SPECIES[id]).slice(0, hasSchool ? Math.max(1, Math.min(3, this.active.length - 2)) : Math.min(4,this.active.length));
     const roles = animals.map((id, i) => roleOf(SPECIES[id], i === 0, false));
     if (hasSchool) roles.push('arp');
     const voices = assignParts(roles, this.active);
@@ -1591,7 +1592,8 @@ export class Creatures {
         : sp.swim === 'paddle' || sp.swim === 'drift' ? 6.2 : 8.5;
       const size = clamp(sp.length, length, 11.8) / sp.length;
       const leader = new Swimmer(start, dir, size);
-      const n = sp.id === 'freediver' ? 1 : Math.max(sp.id === 'octopus' || sp.id === 'narwhal' || sp.id === 'mola' ? 3 : 5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1]))));
+      const available=40-this.formations.reduce((a,b)=>a+b.capacity,0)-(animals.length-si-1)-(hasSchool?1:0);
+      const n = sp.id === 'freediver' ? 1 : Math.min(available, Math.max(sp.id === 'octopus' || sp.id === 'narwhal' || sp.id === 'mola' ? 3 : 5, Math.min(sp.id === 'cell' ? 24 : 10, 2 * Math.round(r.range(sp.group[0], sp.group[1])))));
       const members: Pod['members'] = [];
       for (let i = 1; i < n; i++) {
         // Alternate above and below the leader so a broadside pod reads as
@@ -1622,12 +1624,12 @@ export class Creatures {
       }
     }
     // Each additional layer gets a different native shoal.
-    this.controlCount = voices.length;
+    this.controlCount = Math.min(voices.length,animals.length+Number(hasSchool));
     this.kelpSchools = schoolKind === 'sardine' && origin[1] > -34;
     const controls = Math.max(0,voices.length-animals.length);
     const pool = habitatShoals(schoolKind, controls);
     // Journey eras before fish have no native shoal: keep their own school or none, never borrowed modern fish.
-    const stock = pool.length ? pool.slice(0,1) : hasSchool && controls > 0 ? [schoolKind] : [];
+    const stock = !hasSchool?[]:pool.length ? pool.slice(0,1) : hasSchool && controls > 0 ? [schoolKind] : [];
     for (const [si,id] of stock.entries()) {
       const j = animals.length + si;
       const voice = voices[j] ?? 'sea';
@@ -1806,7 +1808,8 @@ export class Creatures {
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0; } }); }
+  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0;
+      if(this.formations[i].spin>=1) this.formations[i].spin=0; } }); }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -1882,6 +1885,7 @@ export class Creatures {
         form.time+=dt*this.tempoScale;
         this.stageMotion(i,form,dt,f);
         form.age+=dt;
+        form.spin=Math.min(1,form.spin+dt/1.55);
         this.flash[i]*=Math.exp(-dt*3);
         const school=this.schools[i-this.pods.length];
         if(school) this.stepSchool(school,dt,f,disturb,form);
