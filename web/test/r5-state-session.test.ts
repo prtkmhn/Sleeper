@@ -25,13 +25,51 @@ function browserState(saved?: object) {
   });
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('navigator', {});
+  vi.stubGlobal('addEventListener', vi.fn());
   return values;
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.clearAllMocks();
+});
+
+describe('guided playback', () => {
+  it('advances the Journey to its second era and keeps its place across a pause', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    browserState();
+    const session = await import('../src/state/session');
+    const { journeyScene } = await import('../src/core/garden');
+    session.boot();
+    await session.startSession('journey', 7);
+    const scene = () => journeyScene(session.getSession().sessionProgress, { date: new Date(), daylight: 1 });
+    expect(session.soundingModeId()).toBe('hibernation');
+    expect(scene()).toMatchObject({ realm: 'dawn', species: ['cell'] });
+    vi.advanceTimersByTime(65_000);
+    expect(session.soundingModeId()).toBe('recovery');
+    expect(scene()).toMatchObject({ realm: 'ediacara', species: ['jelly'] });
+    const progress = session.getSession().sessionProgress;
+    session.pause();
+    vi.advanceTimersByTime(25_000);
+    expect(session.getSession().sessionProgress).toBe(progress);
+    await session.play(session.getSession().modeId, true);
+    expect(session.soundingModeId()).toBe('recovery');
+    expect(session.getSession().sessionProgress).toBeCloseTo(progress, 5);
+  });
+
+  it('gives a newly selected timed session its own deadline', async () => {
+    browserState();
+    const session = await import('../src/state/session');
+    await session.startSession('gamma40', 25);
+    expect(session.getSession().modeId).toBe('deeperfocus');
+    await session.startSession('brainmassage', 10);
+    expect(session.getSession()).toMatchObject({ modeId: 'odyssey', sessionMinutes: 10, timerMinutes: 10 });
+    expect(session.getSession().timerEndsAt - Date.now()).toBeGreaterThan(599_000);
+    expect(session.getSession().timerEndsAt - Date.now()).toBeLessThanOrEqual(600_000);
+  });
 });
 
 describe('stage selection', () => {

@@ -241,7 +241,7 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
   set({
     journeyReturning: false, sessionId: id, sessionMinutes: mins, sessionStartedAt: Date.now(), sessionPhase: 'intro', sessionProgress: 0,
     layerAdds: extra?.layers ?? {}, label: extra?.label ?? null, playing: false,
-    timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins,
+    timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false,
   });
   addRecent(`s:${id}`);
   await play(sp.mode, true);
