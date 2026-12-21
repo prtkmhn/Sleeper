@@ -46,7 +46,7 @@ describe('playing the reef', () => {
     expect(f.visible).toBe(20);
   });
 
-  it('opens with six different themes and cues the lead before the ensemble', () => {
+  it('opens with a distinct legacy theme for each listed world and cues the lead first', () => {
     const themes = new Set<string>();
     for (const w of WORLDS) {
       const music = worldMusicFor(w)!;
@@ -65,7 +65,7 @@ describe('playing the reef', () => {
       expect(engine.telemetry.hits[0]).toBeGreaterThanOrEqual(theme.deg.length);
       expect(engine.telemetry.joining).not.toBe('bells');
     }
-    expect(themes.size).toBe(6);
+    expect(themes.size).toBe(WORLDS.length);
   });
 
   it.each(['noise', 'sea'] as const)('auditions %s through a closed master, then falls silent', k => {
