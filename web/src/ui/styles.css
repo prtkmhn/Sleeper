@@ -258,23 +258,6 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .tring text { fill: #eefaff; stroke: none; font-size: 10px; text-anchor: middle; font-variant-numeric: tabular-nums; }
 @keyframes b-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 
-/* ---- the sonar depth gauge ---- */
-.sonar { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 64px; display: grid; justify-items: end; gap: 10px; text-shadow: 0 1px 10px rgba(0,10,20,.6); }
-.sonar-track { position: relative; width: 100%; height: 210px; }
-.sonar-track::before { content: ""; position: absolute; right: 10px; top: 0; bottom: 0; width: 1px; background: linear-gradient(rgba(220,245,255,.5), rgba(220,245,255,.06)); }
-.sonar-mark { position: absolute; right: 0; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 8px 0 8px 10px; color: rgba(225,245,255,.42); cursor: pointer; font: inherit; }
-.sonar-mark i { width: 21px; height: 21px; display: grid; place-items: center; }
-.sonar-mark i::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transition: all .6s ease; }
-.sonar-mark span { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; opacity: 0; transform: translateX(6px); transition: all .5s ease; white-space: nowrap; }
-.sonar-mark.on { color: #f3fbff; }
-.sonar-mark.on span, .sonar:hover .sonar-mark span { opacity: 1; transform: none; }
-.sonar-sub { position: absolute; right: 10px; width: 0; height: 0; transition: top 1.6s cubic-bezier(.45,0,.2,1); pointer-events: none; }
-.sonar-sub b { position: absolute; left: 0; top: 0; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 4px var(--c, #9fe3ff); }
-.sonar-sub b:nth-child(2), .sonar-sub b:nth-child(3) { background: none; box-shadow: none; border: 1px solid var(--c, #9fe3ff); animation: s-ping 2.8s ease-out infinite; }
-.sonar-sub b:nth-child(3) { animation-delay: 1.4s; }
-@keyframes s-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(6); opacity: 0; } }
-.sonar-realm { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(225,245,255,.78); text-align: right; max-width: 120px; }
-.sonar-m { font-size: 18px; font-weight: 250; color: #f3fbff; font-variant-numeric: tabular-nums; margin-top: -6px; }
 /* ---- the ghost finger ---- */
 .ghost { position: fixed; inset: 0; z-index: 19; display: grid; place-items: center; align-content: center; gap: 18px; background: rgba(2,10,18,.45); animation: w-in .5s ease both; color: #eefaff; }
 .ghost-stage { position: relative; width: 200px; height: 200px; }
@@ -305,7 +288,7 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .ghost-dots b { width: 6px; height: 6px; border-radius: 50%; background: rgba(225,245,255,.28); transition: all .3s ease; }
 .ghost-dots b.on { background: #fff; box-shadow: 0 0 10px #9fe3ff; }
 @media (max-width: 380px) { .bubble { width: 44px; height: 44px; } .bubble.big { width: 62px; height: 62px; } .dock { gap: 10px; } .zone h2 { font-size: 32px; } }
-@media (prefers-reduced-motion: reduce) { .bubble, .sonar-sub b, .zone, .zone i, .ghost-stage * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { .bubble, .zone, .zone i, .ghost-stage * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 button:active { opacity: .78; }
 @media (hover:hover) {
   .dock button:hover, .water-options button:hover { color: #a2fff3; transform: translateY(-2px); }
@@ -363,12 +346,6 @@ button:active { opacity: .78; }
 .part-row > span { font-weight: 500; }
 .part-row .slider span { text-transform: capitalize; opacity: 0.7; }
 
-.pearl { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:46px; height:46px; border-radius:50%; pointer-events:none; z-index:1;
-  background:radial-gradient(circle at 32% 24%,#fff9 0%,#fff2 14%,transparent 40%),radial-gradient(circle at 53% 60%,#fff9,#fff2 58%,#fffc);
-  box-shadow: inset 0 -5px 14px #ffeec888,inset 0 0 0 1px #fffc,0 0 18px #fff9,0 0 46px 8px var(--c); animation: breathe-light 6s ease-in-out infinite alternate; }
-@keyframes breathe-light { to { opacity:.72; scale:1.06; } }
-.pearl::before { content:''; position:absolute; top:14%; left:22%; width:26%; height:12%; background:#fffe; border-radius:50%; transform:rotate(-30deg); filter:blur(1px); }
-.pearl svg { width:64px; margin:-9px; transform:rotate(-90deg); fill:none; stroke:#fff; stroke-width:2; }
 .g-head.listening { animation: settle-title 1s 5s both; }
 @keyframes settle-title { to { opacity:.58; } }
 .g-head:is(:hover,:focus-within) { animation:none; }
@@ -382,19 +359,11 @@ button:active { opacity: .78; }
 .g-head button:is(:hover,[aria-current=true]) { color:white; }
 .worlds [aria-current=true] { box-shadow:inset 0 0 15px #fff4,0 0 14px #ffffff24; border:1px solid #fff9; }
 .more-water { position:absolute; right:12px; top:calc(17px + env(safe-area-inset-top)); z-index:3; }
-.sonar { z-index:1; pointer-events:none; }
-/* Labels float over passing fish. Only the rail captures taps. */
-.sonar-mark { pointer-events:auto; width:38px; height:44px; right:-10px; padding:0; justify-content:center; }
-.sonar-mark span { position:absolute; right:40px; pointer-events:none; }
-.sonar-mark:not(.on) { color:rgba(225,245,255,.72); }
-.sonar-mark span { opacity:.8; }
-.sonar-track { height:min(26vh,210px); }
-.sonar-realm { margin-top:14px; }
 .picked { margin-top:16px; font-size:14px; color:#efffff; animation:g-fade 8s both; }
 .picked b { font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
 .picked p { margin-top:5px; }
 .ghost button { border:1px solid #fff5; padding:12px 22px; background:#ffffff19; border-radius:30px; }
-@media (max-height:640px) { .picked,.sonar-realm { display:none } .sonar-m { margin-top:12px } }
+@media (max-height:640px) { .picked { display:none } }
 /* Keep arrival text sharp for its entire reading interval. */
 .garden .zone { animation-name: ocean-arrival; top: 42%; text-shadow: 0 1px 5px #031626, 0 0 16px #031626; }
 .garden .zone h2 { font-size: clamp(22px, 6vw, 34px); }

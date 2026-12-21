@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { BAND_FEEL, BANDS, type Band } from '../core/garden';
 // ---------------------------------------------------------------- the bubble dock
 
 const ICON = {
@@ -37,31 +36,6 @@ export function Dock({ playing, timerFrac, timerText, onPrev, onToggle, onNext, 
     </nav>
   );
 }
-
-// ---------------------------------------------------------------- the sonar depth gauge
-
-export function SonarGauge({ band, realmName, onPick }: { band: Band; realmName: string; onPick: (b: Band) => void }) {
-  const i = BANDS.indexOf(band);
-  return (
-    <nav className="sonar" aria-label="Depth">
-      <div className="sonar-track">
-        {BANDS.map((b, k) => (
-          <button key={b} className={`sonar-mark ${k === i ? 'on' : ''}`} style={{ top: `${(k / (BANDS.length - 1)) * 100}%` }}
-            aria-label={`${BAND_FEEL[b]} depth`} aria-current={k === i}
-            onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onPick(b); }}>
-            <span>{BAND_FEEL[b]}</span><i />
-          </button>
-        ))}
-        <div className="sonar-sub" style={{ top: `${(i / (BANDS.length - 1)) * 100}%` }}>
-          <b /><b /><b />
-        </div>
-      </div>
-      <p className="sonar-realm">{realmName}</p>
-      <p className="sonar-m">{[8, 22, 45, 80][i]} m</p>
-    </nav>
-  );
-}
-
 
 const STEPS = [
   { cls: 'draw', text: 'Draw on the water to play a melody' },

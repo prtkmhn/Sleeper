@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { bandStep, modesInBand, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, residentSchool, sceneFor } from '../core/garden';
+import { bandStep, modesInRealm, songsInRealm, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, residentSchool, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
@@ -8,14 +8,14 @@ import { smartPick } from '../core/smartpick';
 import { NATURE_LAYERS, type LayerName, type LayerTrims } from '../core/types';
 import { PARTS, VOICES, type Voice, BUSY_MAX, BUSY_MIN } from '../core/voices';
 import { growInRealm } from '../state/compose';
-import { extendTimer, setVolume, endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { extendTimer, endSession, getSession, play, recoverAudio, selectMode, setNatureLevel, setOceanLevel, setPart, setTrim, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
 import { classify, drawCanStart, pairGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { Dock, GhostGuide, SonarGauge, WorldCard, ZoneCard } from './GardenControls';
+import { Dock, GhostGuide, WorldCard, ZoneCard } from './GardenControls';
 import { animalName, fishAt, noteFishParts, type Fish } from './fish';
 import { Sheet } from './Sheet';
 import { Output } from './Output';
@@ -106,7 +106,7 @@ interface Pinch {
   id: number; point: Pt; span: number; from: number; target: string }
 interface Feedback { x: number; y: number; radius: number; fraction: number; word: string; at: number }
 interface Press {
-  path: Pt[]; drawing?: boolean; orbit: boolean; volume?: number;
+  path: Pt[]; drawing?: boolean; orbit: boolean;
   resume?: Promise<void>;
   axis?: 'level' | 'pitch'; level: number; pitch: number; busy: number; sounded: number;
   pinch?: Pinch; id: number; tool: Tool; start: Pt; last: Pt; moved: boolean; fish: Fish | null }
@@ -389,12 +389,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (mapOn) api?.mapHover(target);
       return;
     }
-    const glow = !mapOn && !orbit && Math.hypot(p.x - e.currentTarget.clientWidth / 2, p.y - e.currentTarget.clientHeight / 2) <= 32;
-    const hit = !orbit && !glow && !mapOn ? fish(p) : null;
+    const hit = !orbit && !mapOn ? fish(p) : null;
     const shape = hit && st.parts[base.id]?.[hit.layer];
     const muted = hit && (hit.layer === 'sea' ? !st.ocean : background(hit.layer) && !st.ambience);
     const level = muted ? 0 : hit ? partLevel(hit.layer) : 1;
-    press.current = { orbit, volume: glow ? st.volume : undefined, path: [p], id: e.pointerId, tool, start: p, last: p, moved: false, fish: hit,
+    press.current = { orbit, path: [p], id: e.pointerId, tool, start: p, last: p, moved: false, fish: hit,
       level, pitch: shape?.pitch ?? 0, busy: shape?.busy ?? 1, sounded: -Infinity };
     feedback.current = undefined;
     if (hit) {
@@ -510,12 +509,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (a.id !== e.pointerId || a.tool !== tool) return;
     if (Math.hypot(p.x - a.start.x, p.y - a.start.y) > 10) a.moved = true;
     a.path.push(p);
-    if (a.volume !== undefined && a.moved) {
-      const v = clampN(a.volume + (a.start.y - p.y) / 240, 0, 1);
-      setVolume(v);
-      feedback.current = { ...p, radius: 40, at: p.t, fraction: v, word: 'Volume · ' + Math.round(v * 100) + '%' };
-      return;
-    }
+
     if (a.fish && a.moved) {
       a.last = p;
       shapePart(a, p);
@@ -554,7 +548,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const p = point(e);
     if (a.pinch?.kind === 'twist') settings.set({ texture: clampN(a.pinch.texture + a.pinch.turn / 1.35, 0, 1) });
     if (a.pinch || a.orbit) return;
-    if (!mapOn && !a.fish && a.volume === undefined) {
+    if (!mapOn && !a.fish) {
       const g = classify([...a.path, p], e.currentTarget.clientWidth / 2, e.currentTarget.clientHeight / 2, previous.current);
       previous.current = g.kind === 'tap' ? p : undefined;
       if (g.kind === 'swipe' && !a.drawing) {
@@ -751,10 +745,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         onContextMenu={(e) => e.preventDefault()} />
 
       {!mapOn && !era && !closingJourney && <>
-        <div className="pearl" aria-hidden="true">
-          {minutes > 0 && <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" pathLength="1" strokeDasharray={fraction + ' 1'} /></svg>}
-        </div>
-        <SonarGauge band={band} realmName={REALM_NAMES[realm]} onPick={b => navigate(modesInBand(b)[0])} />
         <button className="more-water" aria-label="Tools" onClick={() => setMenu(true)}>•••</button>
       </>}
       <header key={base.id} className={s.playing && status.state !== 'loading' && !mapOn && !era && !closingJourney ? 'g-head listening' : 'g-head'}>
@@ -822,7 +812,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => toggleFavorite(favKey)}>{st.favorites.includes(favKey) ? 'Unfavorite' : 'Favorite'}</button>
             {!era && <button onClick={() => { setMenu(false); openMap(false); void startSession('journey'); }}>Journey of life</button>}
             <button onClick={() => { setMenu(false); openMap(false); onSheet('describe'); }}>Describe a mood</button>
-            {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(false); api?.inspect('hero'); }}>Find an animal</button>}
             {tiltSupported() && <button onClick={async () => {
               if (!st.tilt && tiltNeedsAsk() && await askTilt() !== 'granted') {
                 setMenu(false); say('Motion access is off for this site'); return;
@@ -833,7 +822,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Draw notes on the water. Flick sideways for sounds or vertically for depth. Drag the glow for volume and circle it for a timer. Twist two fingers for texture. Look around with two fingers or the right mouse button. Pinch or scroll to zoom out to the ocean map.</p>
+          <p className="hint">Draw notes on the water. Flick sideways for sounds or vertically for depth. Twist two fingers for texture. Look around with two fingers or the right mouse button. Pinch or scroll to zoom out to the ocean map.</p>
           <p className="hint">Tap a fish or a shimmer to hear its part. Drag up for louder, down to fade it out, or sideways to change pitch. Spread two fingers on it for more activity and pinch for less.</p>
         </Sheet>
       )}
