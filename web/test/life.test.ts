@@ -41,6 +41,15 @@ describe('living cast', () => {
     expect(counts).toEqual([8,8,8,8,8]);
   });
 
+  it('keeps a resident school in view while its voice waits to enter', () => {
+    const school = new Formation(40);
+    for (let i = 0; i < 120; i++) school.advance(1 / 60, 1, 1, 0, true, .34);
+    expect(school.visible).toBe(14);
+    for (let i = 0; i < 120; i++) school.advance(1 / 60, 1, 1, 0, false, .34);
+    expect(school.visible).toBe(20);
+    expect(school.alpha[0]).toBeCloseTo(1);
+  });
+
   it('calling selects the hero, flashes its voice and records the visitor for the next selection', () => {
     const animals = Object.assign(Object.create(Creatures.prototype), {
       pods: [{ sp: SPECIES.mola }, { sp: SPECIES.octopus }],
