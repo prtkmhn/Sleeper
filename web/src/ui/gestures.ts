@@ -12,6 +12,9 @@ export function turnsAround(pts: { x: number; y: number }[], cx: number, cy: num
   return sum / (2 * Math.PI);
 }
 
+const FLICK_WINDOW_MS = 520;
+const DRAW_GRACE_MS = 120;
+
 export type Gesture =
   | { kind: 'tap' } | { kind: 'hold' } | { kind: 'swipe'; dir: 'up' | 'down' | 'left' | 'right' }
   | { kind: 'circle'; loops: number } | { kind: 'stir' };
@@ -27,7 +30,7 @@ export function readGesture(pts: { x: number; y: number; t: number }[], cx: numb
   const near = pts.every((p) => Math.hypot(p.x - cx, p.y - cy) < r * 3.2);
   if (near && Math.abs(turns) >= 0.8) return { kind: 'circle', loops: Math.max(1, Math.round(Math.abs(turns))) };
   // A slow straight line is a melody too.
-  if (dist > 60 && len < dist * 1.6 && dt < 520) {
+  if (dist > 60 && len < dist * 1.6 && dt < FLICK_WINDOW_MS) {
     if (Math.abs(dy) > Math.abs(dx) * 1.2) return { kind: 'swipe', dir: dy > 0 ? 'down' : 'up' };
     if (Math.abs(dx) > Math.abs(dy) * 1.2) return { kind: 'swipe', dir: dx > 0 ? 'right' : 'left' };
   }
@@ -48,4 +51,20 @@ export function pairGesture(angle: number, ratio: number, travel: number) {
   if (Math.abs(Math.log(ratio)) > 0.13) return 'zoom';
   if (travel > 14) return 'orbit';
   return undefined;
+}
+
+/** A short pause lets flicks finish silently. Keep waiting on a fast, straight path. */
+export function drawCanStart(path: Sample[]): boolean {
+  const first = path[0], last = path[path.length - 1];
+  const time = last.t - first.t;
+  if (time < DRAW_GRACE_MS) return false;
+  if (time >= FLICK_WINDOW_MS) return true;
+  const dx = Math.abs(last.x - first.x), dy = Math.abs(last.y - first.y);
+  const distance = Math.hypot(dx, dy);
+  if (distance < time * 0.3 || Math.max(dx, dy) <= Math.min(dx, dy) * 1.2) return true;
+  let length = 0;
+  for (let i = 1; i < path.length; i++) {
+    length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  }
+  return length >= distance * 1.6;
 }

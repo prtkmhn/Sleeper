@@ -4,7 +4,7 @@ import { modeById } from '../core/modes';
 import { REALM_NAMES, WORLDS, modesInRealm } from '../core/garden';
 import { SESSIONS, sessionById } from '../core/sessions';
 import { player } from '../audio/player';
-import { boot, play, rateNight, startPrompt, toggle, useSession } from '../state/session';
+import { boot, getSession, play, rateNight, startPrompt, toggle, useSession } from '../state/session';
 import { describeTaste } from '../core/taste';
 import { settings, streak, useSettings, useStats } from '../state/store';
 import { clock, condLabel, greeting, suggestedMode, tempLabel } from './format';
@@ -13,8 +13,6 @@ import { EnergyCard } from './Energy';
 import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
 import { Visual } from './Visual';
 import { GardenScreen, type GardenSheet } from './Garden';
-import { smartPick } from '../core/smartpick';
-import { daylightAt } from '../core/context';
 import { reasonFor } from './sounds';
 import { useDeliberateTaps } from './taps';
 import { Sheet } from './Sheet';
@@ -106,9 +104,8 @@ function Onboarding() {
           <li>Tap an animal to hear its part. Drag to shape the sound.</li>
         </ul>
         <button className="primary" onClick={() => {
-          const date = new Date(), hour = date.getHours() + date.getMinutes() / 60;
           player.prepareWater();
-          void play(smartPick({ hour, daylight: daylightAt(hour) }).mode);
+          void play(getSession().modeId);
           settings.set({ onboarded: true });
         }}>Start listening</button>
         <p className="hint center">Best with headphones.</p>

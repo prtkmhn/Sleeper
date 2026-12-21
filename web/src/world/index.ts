@@ -27,6 +27,7 @@ export interface WorldHost {
   /** Quality level 0 (best) .. 3; null picks from the device. */
   level?: number | null;
   progress?: (message: string, fraction: number) => void;
+  onReefFrame?: () => void;
   onLost?: (message: string) => void;
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
@@ -331,12 +332,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   say('Growing the reefs…', 0.35);
   await frameNow();
   const scenery = new Scenery(gl);
-  say('Waking the animals…', 0.6);
-  await frameNow();
-  const creatures = new Creatures(gl);
-  const fx = new Fx(gl, QUALITY[0].particles);
-  say('Letting the light in…', 0.85);
-  await frameNow();
+  let creatures: Creatures;
+  let fx: Fx;
 
   // ---------------------------------------------------------------- state
   let scene: Required<WorldSceneInput> = {
@@ -385,12 +382,16 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     };
   }
 
-  function rebuild(): void {
+  function rebuild(reefOnly = false): void {
     const R = REALMS[shown.realm] ?? REALMS.lagoon;
     const q = QUALITY[level];
     const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
     const style = R.islandStyle as RealmLook['islandStyle'];
-    scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+    if (reefOnly || shown.key !== keyOf()) scenery.build({ islands: R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth, seed, q.detail);
+    if (reefOnly) {
+      shown.key = keyOf();
+      return;
+    }
     const hasJelly = scene.species.includes('jelly');
     const fxLook: FxLook = { snow: R.snow, plankton: R.plankton, bubbles: R.bubbles + scene.rain * 0.4, sparks: R.sparks, jellies: Math.max(R.jellies, hasJelly ? 1 : 0), siphon: R.siphon };
     const acc = hex(R.accent);
@@ -411,9 +412,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     dive.dir = sideways ? 1 : scene.depth < shown.depth ? 1 : -1;
   }
 
-  rebuild();
-  say('Ready', 1);
-
   // the ocean map over the water
   const map = new OceanMap(canvas.parentElement);
   canvas.after(map.canvas);
@@ -424,9 +422,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let zoomTo = 0, distance = 0;
 
   // ---------------------------------------------------------------- the frame
-  function frame(nowMs: number): void {
-    if (!running || lost) return;
-    raf = requestAnimationFrame(frame);
+  function frame(nowMs: number, reefOnly = false): void {
+    if (lost || (!running && !reefOnly)) return;
+    if (!reefOnly) raf = requestAnimationFrame(frame);
     const busy = dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
@@ -542,9 +540,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     current = [Math.sin(time * 0.05) * 0.6, 0, Math.cos(time * 0.04) * 0.5];
     // update
     while (disturb.length && time - disturb[0].t > 3) disturb.shift();
-    while (fx.stirs.length && time - fx.stirs[0].t > 4) fx.stirs.shift();
-    fx.rush = rush;
-    creatures.update(dt, f, disturb);
+    if (!reefOnly) {
+      while (fx.stirs.length && time - fx.stirs[0].t > 4) fx.stirs.shift();
+      fx.rush = rush;
+      creatures.update(dt, f, disturb);
+    }
     // draw
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -556,9 +556,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
     scenery.render(f, glow, current);
-    creatures.render(f, glow);
+    if (!reefOnly) creatures.render(f, glow);
     scenery.renderPlumes(f);
-    fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     post.finish(time, {
       bloom: 0.28 + 0.18 * glow, exposure: 0.84 + 0.23 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: veilColor(L), wobble: 0.38, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
@@ -687,6 +687,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
+  rebuild(true);
+  frame(performance.now(), true);
+  host.onReefFrame?.();
+  // Give the compositor a paint before the animal programs can block the GPU.
+  await frameNow();
+  await frameNow();
+  say('Waking the animals…', 0.6);
+  creatures = new Creatures(gl);
+  fx = new Fx(gl, QUALITY[0].particles);
+  rebuild();
+  say('Ready', 1);
   return world;
 }
 

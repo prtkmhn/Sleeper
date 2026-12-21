@@ -1,7 +1,8 @@
 // The live session: which mode plays, the timer, and the context the sound adapts to.
 import { useSyncExternalStore } from 'react';
 import { composeFromWords } from './compose';
-import { computeSoundParams } from '../core/context';
+import { smartPick } from '../core/smartpick';
+import { computeSoundParams, daylightAt } from '../core/context';
 import { eraAt, realmOf, worldMusicFor } from '../core/garden';
 import { modeById } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
@@ -69,7 +70,15 @@ export interface SessionState {
   alarmFiredDay: string;
 }
 
-const initialMode = settings.get().lastMode;
+function initialPick() {
+  const date = new Date();
+  const hour = date.getHours() + date.getMinutes() / 60;
+  const place = cachedPlace();
+  const sun = place ? sunTimes(place.lat, place.lon, dayOfYear(date), -date.getTimezoneOffset() / 60) : undefined;
+  return smartPick({ hour, daylight: daylightAt(hour, sun?.sunrise, sun?.sunset) });
+}
+
+const initialMode = initialPick().mode;
 let state: SessionState = {
   modeId: initialMode,
   playing: false, starting: false, audioError: false,
