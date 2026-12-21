@@ -367,7 +367,7 @@ layout(location = 6) in vec4 iCol;
 #else
 uniform mat4 uModel;
 uniform float uPhase;
-uniform int uPattern;
+uniform highp int uPattern;
 uniform vec2 uMember;
 uniform float uBend;
 #endif
@@ -470,7 +470,7 @@ ${COMMON}
 uniform vec3 uTopC;
 uniform vec3 uBellyC;
 uniform vec3 uAccentC;
-uniform int uPattern;
+uniform highp int uPattern;
 uniform float uGlow;
 uniform float uShine;
 uniform vec4 uEye;   // u, height, radius, how far round the side (body lengths); radius 0 = draws its own or none
