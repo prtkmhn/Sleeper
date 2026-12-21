@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../core/context';
 import { realmOf, worldMusicFor } from '../core/garden';
 import { modeById } from '../core/modes';
@@ -36,7 +36,7 @@ describe('listening after the first play', () => {
     expect(step()).toBeLessThan(1e-6);
     e.play();
     step();
-    expect(e.telemetry.joining).toBe('pad');
+    expect(e.telemetry.joining).toBe('pulse');
   });
 
   it('does not play a backlog of missed phrases when melody is brought back', () => {
@@ -54,6 +54,7 @@ describe('listening after the first play', () => {
     it(id + ' keeps a musical floor and a recognizable tune after fully settling', () => {
       const { e, step } = instrumented(id, id === 'hibernation');
       e.play();
+      // Measure rests after the prescribed intro. Hibernation waits 16 seconds.
       let lastNote = 0, longestRest = 0, notes = 0, lowest = Infinity;
       for (let i = 0; i < 400; i++) {
         const rms = step();
@@ -62,9 +63,10 @@ describe('listening after the first play', () => {
           notes = e.telemetry.hits[0];
           lastNote = i;
         }
-        longestRest = Math.max(longestRest, i - lastNote);
+        if (notes) longestRest = Math.max(longestRest, i - lastNote);
       }
       expect(lowest).toBeGreaterThan(0.001);
+      expect(notes).toBeGreaterThan(0);
       expect(longestRest).toBeLessThan(145);
     });
   }

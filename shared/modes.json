@@ -527,7 +527,7 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.35,
-        "melody": "flute",
+        "melody": "harp",
         "sparkle": "bells",
         "arp": "harp",
         "loops": 3,
@@ -2113,7 +2113,7 @@
         "pad": "synth",
         "padBlend": 0.45,
         "melody": "pizz",
-        "sparkle": "flute",
+        "sparkle": "glock",
         "arp": "harp",
         "loops": 3,
         "loopSeconds": 6,

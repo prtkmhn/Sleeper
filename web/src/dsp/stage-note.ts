@@ -1,0 +1,110 @@
+﻿import { midiToHz } from '../core/music';
+import type { StageInstrument } from '../core/stage';
+import { pickZone, SamplerVoice, type SampleBank } from './sampler';
+
+const wave = new Float32Array(4096);
+for (let i = 0; i < wave.length; i++) {
+  for (let h = 1; h <= 9; h++) wave[i] += Math.sin(i * h * Math.PI / 2048) * (10 - h) / (10 * h);
+}
+
+// One pooled mono source. Spatialisation follows the envelope.
+export class StageNote {
+  active = false;
+  direct = false;
+  private held = false;
+  left = 0;
+  right = 0;
+  private sample: SamplerVoice;
+  private kind = 0;
+  private phase = 0;
+  private second = 0;
+  private increment = 0;
+  private age = 0;
+  private hold = 0;
+  private attack = 0;
+  private env = 0;
+  private decay = 0;
+  private lp = 0;
+  private pole = 0;
+  private drop = 0;
+  private glide = 0;
+  private seed = 1;
+
+  constructor(private sr: number) { this.sample = new SamplerVoice(sr); }
+
+  start(bank: SampleBank, inst: StageInstrument, midi: number, gain: number, pan: number,
+    sustain: boolean, seconds: number, drum: number, bright: number) {
+    this.active = true;
+    this.age = this.phase = this.second = this.lp = 0;
+    this.left = gain * Math.sqrt(1 - pan);
+    this.right = gain * Math.sqrt(1 + pan);
+    this.hold = seconds * this.sr;
+    this.held = seconds === Infinity;
+    if (inst !== 'beat' && inst !== 'synth' && bank[inst]?.length) {
+      const zones = bank[inst]!;
+      // The bank labels the handbells as unpitched. Tune the dominant partial
+      // of take 1 (4875 Hz) rather than transposing up from MIDI zero.
+      const bell = inst === 'bells' && zones[0].midi === 0;
+      const z = bell ? zones[1] ?? zones[0] : pickZone(zones, midi);
+      this.kind = 0;
+      this.sample.start(inst, z, bell ? midi - (zones.length === 1 ? 76.02 : 110.64) : midi,
+        0.86, sustain ? 0.38 : inst === 'glock' ? 0.016 : 0.004,
+        seconds, sustain ? 2.4 : 0.65, 0, bright, 0, 0, inst === 'glock' ? 2100 : Infinity);
+      return;
+    }
+    this.kind = inst === 'beat' ? 2 + drum : 1;
+    this.increment = midiToHz(midi) * 4096 / this.sr;
+    this.env = 1;
+    let attack = sustain ? 0.55 : inst === 'synth' ? 0.045 : 0.005;
+    let tau = sustain ? 0.38 : 0.16;
+    let cutoff = sustain ? 470 : 1400;
+    if (this.kind > 1) {
+      attack = drum === 1 ? 0.01 : 0.003;
+      tau = [0.105, 0.075, 0.034][drum];
+      cutoff = [300, 1500, 4300][drum];
+      this.increment = 2 * Math.PI * 58 / this.sr;
+      this.drop = 2 * Math.PI * 98 / this.sr;
+      this.glide = Math.exp(-46 / this.sr);
+      this.hold = 0;
+    } else if (!sustain && inst !== 'synth') this.hold = 0.04 * this.sr;
+    this.attack = 1 / (attack * this.sr);
+    this.decay = Math.exp(-1 / (tau * this.sr));
+    this.pole = 1 - Math.exp(-2 * Math.PI * cutoff / this.sr);
+  }
+
+  // Held harmony follows the transport, including tempo changes mid-chord.
+  releaseChord() {
+    if (!this.held) return;
+    this.held = false;
+    if (this.kind === 0) this.sample.stop();
+    else this.hold = 0;
+  }
+
+  tick(rate: number): number {
+    if (this.kind === 0) {
+      this.sample.tick(rate);
+      this.active = this.sample.active;
+      return this.sample.outL;
+    }
+    this.age++;
+    if (this.age > this.hold) this.env *= this.decay;
+    if (this.env < 0.0002) this.active = false;
+    let x: number;
+    if (this.kind === 1) {
+      this.phase += this.increment * rate;
+      this.second += this.increment * rate * 1.0034;
+      x = 0.5 * (wave[this.phase & 4095] + wave[this.second & 4095]);
+    } else if (this.kind === 2) {
+      this.phase += (this.increment + this.drop) * rate;
+      this.drop *= this.glide;
+      x = Math.sin(this.phase);
+    } else {
+      this.seed = (Math.imul(1664525, this.seed) + 1013904223) | 0;
+      const noise = this.seed / 2147483648;
+      x = this.kind === 4 ? noise - this.second : noise;
+      this.second += 0.28 * (noise - this.second);
+    }
+    this.lp += this.pole * (x - this.lp);
+    return this.lp * this.env * Math.min(1, this.age * this.attack);
+  }
+}
