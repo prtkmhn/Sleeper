@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../src/core/context';
-import { MODES, NOISE_COLORS } from '../src/core/modes';
+import { MODES, NOISE_COLORS, modeById } from '../src/core/modes';
 import { LullEngine, blendParams } from '../src/dsp/engine';
 
 const SR = 48000;
 function render(id: string, seconds: number, setup?: (e: LullEngine) => void) {
-  const mode = MODES.find((m) => m.id === id)!;
+  const mode = modeById(id);
   const e = new LullEngine(SR, 11);
   e.setMode(mode, computeSoundParams(mode, { hour: 11, heartRate: 70, restingHeartRate: 62, cadence: 150 }));
   setup?.(e);

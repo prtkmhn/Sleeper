@@ -92,14 +92,14 @@ describe('smart pick', () => {
     expect(smartPick({ hour: 10, daylight: 1 }).mode).toBe('focus');
     expect(smartPick({ hour: 14, daylight: 1 }).mode).toBe('study');
     expect(smartPick({ hour: 18, daylight: 0.3 }).mode).toBe('relax');
-    expect(smartPick({ hour: 21, daylight: 0 }).mode).toBe('winddown');
+    expect(smartPick({ hour: 21, daylight: 0 }).mode).toBe('lullaby');
     expect(smartPick({ hour: 23.5, daylight: 0 }).mode).toBe('sleep');
   });
   it('listens to the body and the weather', () => {
     expect(smartPick({ hour: 10, daylight: 1, cadence: 120 }).mode).toBe('move');
     expect(smartPick({ hour: 11, daylight: 1, heartRate: 100, restingHeartRate: 60 }).mode).toBe('recovery');
     expect(smartPick({ hour: 11, daylight: 1, weather: 'rain' }).mode).toBe('rain');
-    expect(smartPick({ hour: 19, daylight: 0.2, weather: 'storm' }).mode).toBe('fireside');
+    expect(smartPick({ hour: 19, daylight: 0.2, weather: 'storm' }).mode).toBe('rain');
     expect(smartPick({ hour: 18, daylight: 0.4, stepsToday: 14000 }).mode).toBe('recovery');
     expect(smartPick({ hour: 7, daylight: 0.5, sleptMinutes: 300 }).mode).toBe('wake');
     expect(smartPick({ hour: 2, daylight: 0, sleptMinutes: 120 }).mode).toBe('hibernation');
