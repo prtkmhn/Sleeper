@@ -253,19 +253,29 @@ if (mode === 'all' || mode === 'renders') {
       measure('depth-' + world + '-' + name, makeBeds({ [name]: 1 }, world, depth));
     }
   }
+  measure('depth-kelp-shallow-waves', makeBeds({ waves: 1 }, 'kelp', 0));
+  measure('depth-kelp-deep-waves', makeBeds({ waves: 1 }, 'kelp', 1));
   const transition = makeBeds({ waves: 0.9, whaleSong: 0.6 });
   const before = render(transition, 12);
   transition.set({ amount: 1, animals: [], depth: 1, stage: 'rain' });
-  const after = render(transition, 18);
+  const initialLevels = transition.bedLevels;
+  const firstHalf = render(transition, 1.5);
+  const midpointLevels = transition.bedLevels;
+  const secondHalf = render(transition, 1.5);
+  const finalLevels = transition.bedLevels;
+  const after = render(transition, 15);
   before.forEach((channel, i) => {
     const full = new Float32Array(30 * sr);
     full.set(channel);
-    full.set(after[i], channel.length);
+    full.set(firstHalf[i], 12 * sr);
+    full.set(secondHalf[i], 13.5 * sr);
+    full.set(after[i], 15 * sr);
     before[i] = full;
   });
   writeFileSync(join(output, 'transition-ocean-rain.wav'), wav(before));
   results['transition-ocean-rain'] = statistics(before);
-  writeFileSync(join(output, 'metrics.json'), JSON.stringify({ sampleRate: sr, seed, bandEdgesHz: bandEdges, results }, null, 2));
+  const transitionLevels = { 12: initialLevels, 13.5: midpointLevels, 15: finalLevels };
+  writeFileSync(join(output, 'metrics.json'), JSON.stringify({ sampleRate: sr, seed, bandEdgesHz: bandEdges, transitionLevels, results }, null, 2));
 }
 if (mode === 'all' || mode === 'long') {
   const long = Object.fromEntries(BED_NAMES.map((bed) => [bed, inspectLongBed(bed)]));
