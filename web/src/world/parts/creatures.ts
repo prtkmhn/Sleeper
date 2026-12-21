@@ -367,11 +367,11 @@ layout(location = 6) in vec4 iCol;
 #else
 uniform mat4 uModel;
 uniform float uPhase;
-uniform highp int uPattern;
 uniform vec2 uMember;
 uniform float uBend;
 #endif
 uniform mat4 uViewProj;
+uniform highp int uPattern;
 uniform float uLen;
 uniform vec4 uSwim;
 out vec3 vLp;
