@@ -131,7 +131,7 @@
         { "species": "anemone",    "role": "garden",  "part": "arp",   "instrument": "pizz",    "count": 1, "plays": "home of the clownfish; tentacles ripple with them" }
       ],
       "ambience": { "reef": 0.3, "waves": 0.15 },
-      "look": { "palette": ["#04304a", "#0a9bb0", "#a8fff0", "#ffd36b"], "light": 1.0, "fog": "clear", "rays": 1.3, "particles": "light plankton", "props": ["white sand", "a few big coral heads, not a wall of clutter"], "camera": "clear wide view" }
+      "look": { "palette": ["#032d50", "#008ba7", "#86faff", "#ffd36b"], "light": 1.0, "fog": "clear", "rays": 1.3, "particles": "light plankton", "props": ["white sand", "a few big coral heads, not a wall of clutter"], "camera": "clear wide view" }
     },
     "deeperfocus": {
       "world": "lagoon", "name": "Deeper Focus", "line": "A whale shark glides along a deep reef wall while blue tangs turn together to a steady reef pulse.",
@@ -143,7 +143,7 @@
         { "species": "reefPulse",  "role": "scenery", "part": "pulse", "instrument": "beat",    "count": 0,  "plays": "coral polyps on the wall glow in time with the beat" }
       ],
       "ambience": { "reef": 0.4 },
-      "look": { "palette": ["#021c33", "#06587a", "#4cc6d6", "#7affc7"], "light": 0.6, "fog": "medium", "rays": 0.7, "particles": "plankton", "props": ["a deep reef wall dropping away"], "camera": "alongside the wall" }
+      "look": { "palette": ["#010f2e", "#033368", "#398fd5", "#7affc7"], "light": 0.6, "fog": "medium", "rays": 0.7, "particles": "plankton", "props": ["a deep reef wall dropping away"], "camera": "alongside the wall" }
     },
     "uplift": {
       "world": "lagoon", "name": "Uplift", "line": "A sea turtle swims up into bright water; butterflyfish flash in pairs.",
@@ -155,7 +155,7 @@
         { "species": "wrasse",        "role": "section", "part": "pulse", "instrument": "pizz",    "count": 4, "plays": "quick zigzag hops on the beat" }
       ],
       "ambience": { "waves": 0.25, "reef": 0.2 },
-      "look": { "palette": ["#063a55", "#13a8c8", "#d8fff6", "#ffcf4a"], "light": 1.0, "fog": "clear", "rays": 1.4, "particles": "sparkling caustics", "props": ["shallow bright reef top"], "camera": "rising slowly" }
+      "look": { "palette": ["#034762", "#16adc2", "#fff2cc", "#ffcf4a"], "light": 1.0, "fog": "clear", "rays": 1.4, "particles": "sparkling caustics", "props": ["shallow bright reef top"], "camera": "rising slowly" }
     },
     "recovery": {
       "world": "lagoon", "name": "Recovery", "line": "Eagle rays glide in a slow V while anemones open as you breathe in and close as you breathe out.",
@@ -166,7 +166,7 @@
         { "species": "anemone",  "role": "garden", "part": "pad",   "instrument": "bells", "count": 5, "plays": "open on the in-breath, close on the out-breath" }
       ],
       "ambience": { "waves": 0.3 },
-      "look": { "palette": ["#06304a", "#2a8fa8", "#c8f6ff", "#ffb6c8"], "light": 0.8, "fog": "light", "rays": 0.9, "particles": "few", "props": ["sand flat", "anemone garden"], "camera": "calm, slow drift" }
+      "look": { "palette": ["#39335c", "#678fa6", "#ffccb1", "#ffb6c8"], "light": 0.8, "fog": "light", "rays": 0.9, "particles": "few", "props": ["sand flat", "anemone garden"], "camera": "calm, slow drift" }
     },
     "move": {
       "world": "coral", "name": "Move", "line": "Dolphins leap through the surface while flying fish glide on the beat.",

@@ -1,0 +1,66 @@
+import { type GL, draw, freeMesh, mesh, program } from '../gl';
+import { applyCommon, type Frame } from '../frame';
+import { COMMON } from '../shaders/common';
+
+// Distant baitfish are scenery. Stream four shoals on staggered tracks
+// beyond the ensemble, with a travelling bend along each spine.
+const vertex = `#version 300 es
+${COMMON}
+layout(location=0) in vec3 body;
+uniform mat4 uViewProj;
+uniform float uBand;
+uniform float uNight;
+out vec3 tint;
+void main() {
+  float id = float(gl_InstanceID), school = mod(id,4.);
+  vec3 seed = fract(sin((id+2.)*vec3(31.17,64.21,57.37))*3451.53);
+  float dir = mod(school,2.)*2.-1.;
+  float t = uTime * mix(1.,.36,uNight);
+  float path = fract(.39 + school*.317 + t*(.041+.005*school));
+  float x = dir*(path-.5)*94. + (seed.x-.5)*22.;
+  float phase = x*.19 + dir*t*.63 + school*2.;
+  float y = uBand - 3.5 + school*4.1 + sin(phase)*1.65 + (seed.y-.5)*4.7;
+  float z = -6.-school*5. + 6.*sin(.6*phase+school) + seed.z*6.;
+  vec3 local = body*(1.1+seed.y*.86);
+  float swim = t*8.+seed.z*23. + body.x*4.;
+  local.z += .16*sin(swim)*pow(.54-body.x,2.);
+  local.y += local.x*.32*cos(phase)*dir;
+  local.xz *= dir;
+  vec3 p = vec3(x,y,z)+local;
+  gl_Position = uViewProj*vec4(p,1.);
+  float flash = pow(max(0.,cos(phase+seed.z*6.+t)),14.);
+  vec3 back = mix(vec3(.018,.14,.24),vec3(.95,.49,.085),step(1.5,school));
+  vec3 flank = mix(back,vec3(.82,.97,1.),1.-smoothstep(-.09,.05,body.y));
+  tint = fogged((flank*(.62+.2*uBeat)+flash*.65)*(.09+.88*uLight)
+      + uNight*vec3(.09,.41,.65)*(.45+flash),p);
+}`;
+const fragment = `#version 300 es
+precision highp float;
+in vec3 tint; out vec4 color;
+void main(){ color=vec4(tint,1.); }`;
+
+export function shoal(gl: GL) {
+  const programFish = program(gl,vertex,fragment,'distant shoals');
+  const positions: number[] = [], faces: number[] = [];
+  for (const [x,w] of [[-.34,.024],[-.2,.082],[.1,.135],[.27,.096],[.46,.008]]) {
+    for (let k=0;k<6;k++) {
+      const a = k*Math.PI/3, i = positions.length/3, j = k===5 ? i-5 : i+1;
+      positions.push(x,w*Math.cos(a),.51*w*Math.sin(a));
+      if (i>=6) faces.push(i,j,i-6,j,j-6,i-6);
+    }
+  }
+  positions.push(-.54,.16,0, -.46,0,0, -.54,-.16,0);
+  faces.push(0,30,31,3,31,32);
+  const fish = mesh(gl,[{loc:0,size:3,data:new Float32Array(positions)}],new Uint16Array(faces));
+  return {
+    render(f: Frame, band: number, night: boolean, count: number) {
+      programFish.use();
+      applyCommon(gl,programFish,f);
+      gl.uniform1f(programFish.u.uBand,band);
+      gl.uniform1f(programFish.u.uNight,Number(night));
+      gl.disable(gl.CULL_FACE);
+      draw(gl,fish,gl.TRIANGLES,count);
+    },
+    destroy() { freeMesh(gl,fish); gl.deleteProgram(programFish.prog); },
+  };
+}

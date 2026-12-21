@@ -1,3 +1,6 @@
+import { shoal } from './parts/env-shoal';
+import type { SceneryHit } from './parts/env-ray';
+export type { SceneryHit } from './parts/env-ray';
 // Tide: Lull's own 3D water world, written for this app in WebGL2 so it runs on any iPhone from iOS 15 and in every
 // modern browser. You float in open water among drifting islands; each soundscape lives in a realm with its own
 // light, plants and animals, depth sets the mood, the water answers your touch, and tilting the phone looks around.
@@ -48,7 +51,7 @@ export interface World {
   /** Stir the water at a screen point (-1..1) with strength s. */
   stir(nx: number, ny: number, s: number): void;
   /** A finger on the water at a screen point (-1..1). */
-  touch(nx: number, ny: number, phase: TouchPhase): void;
+  touch(nx: number, ny: number, phase: TouchPhase): SceneryHit | null;
   /** Where the phone is pointing, from the gyro: yaw and pitch in radians, 0 when held as at the start. */
   look(yaw: number, pitch: number): void;
   /** Orbit the reef in radians. Tilt remains an independent offset. */
@@ -173,11 +176,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   if (!maybe) throw new Error('no-webgl2');
   const gl: GL = maybe;
   const say = (t: string, f: number) => host.progress?.(t, f);
-  let level = host.level ?? guessLevel(gl);
+  const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('detail') : null;
+  let level = override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
   const initialLevel = level;
   say('Filling the water…', 0.1);
   await frameNow();
+  const bait = shoal(gl);
   const post = new Post(gl, QUALITY[level].bloom);
   const backdrop: Program = program(gl, FULLSCREEN_VS, BACKDROP_FS, 'backdrop');
   const emptyVao = gl.createVertexArray()!;
@@ -332,6 +337,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const dt = Math.min(0.05, realDt);
     last = nowMs;
     time += dt;
+    scenery.touch[3] *= Math.exp(-dt * 2.4);
     adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
@@ -425,7 +431,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
-    const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) : null;
+    const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) ?? (focused === 0 ? creatures.heroPos() : null) : null;
     const group = target ? creatures.groups[focused] : null;
     const span = group?.school ? 13 : group && /whale|humpback/i.test(group.id) ? 12 : group?.id === 'sailfish' ? 11 : 9.4;
     const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
@@ -467,6 +473,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const voidWater = !scenery.setStage && activeStage &&
       ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
     if (!voidWater) scenery.render(f, glow, current);
+    if (!reefOnly && activeStage)
+      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail));
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
       if (slide) {
@@ -502,7 +510,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
 
   /** Drops quality when frames run slow for two seconds, and raises it again after a long smooth stretch. */
   function adapt(dt: number, budget: number): void {
-    if (host.level != null) return;
+    if (host.level != null || override === 'low' || override === 'high') return;
     frameMs = frameMs * 0.95 + dt * 1000 * 0.05;
     // judged against the frame budget, so a frame cap is never mistaken for a slow phone
     if (frameMs > budget * 1.25 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
@@ -540,7 +548,14 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     touch(nx, ny, phase) {
       lastTouch = time;
-      const p = pointAt(nx, ny, stageDist * (phase === 'hold' ? 0.7 : 0.8));
+      if (map.zoom > .1 && phase !== 'release') return null;
+      const ray = norm(sub(pointAt(nx, ny, 1), cam));
+      const ceiling = shown.realm === 'abyss' ? undefined : Math.max(cam[1]+4, shown.depth+15);
+      const hit = scenery.ray?.cast(cam, ray, ceiling);
+      const p = hit?.p ?? pointAt(nx,ny);
+      const kind = hit?.kind ?? 'water';
+      const strength = phase === 'move' ? .7 : 1;
+      if (phase === 'tap' || phase === 'hold') fx.contact = { p, t: time, kind };
       if (phase === 'tap') {
         fx.touch = { p, t: time };
         fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
@@ -555,8 +570,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         fx.hold = [p[0], p[1], p[2], 1];
       } else {
         fx.hold = [0, 0, 0, 0];
-        scenery.touch = [scenery.touch[0], scenery.touch[1], scenery.touch[2], 0];
+        return null;
       }
+      return { kind, x: nx, y: ny, strength };
     },
     drag(dx, dy) {
       focused = -1;
@@ -585,7 +601,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get veiled() { return veilNow; },
     mapHit(nx, ny) { return map.zoom > 0.6 ? map.hit(nx, ny) : ''; },
     mapHover(id) { map.highlight(id); },
-    diveInto(id) { dragYaw = dragPitch = 0; map.focus = id; map.highlight(''); zoomTo = 0; },
+    diveInto(id) {
+      const next = STAGE_WORLDS.find(w => w === id);
+      if (!next) return;
+      dragYaw = dragPitch = 0;
+      map.focus = id;
+      map.highlight('');
+      zoomTo = 0;
+      if (next !== scene.realm) world.setScene({ realm: next, mode: stagesIn(next)[0] });
+    },
     get groups() { return creatures.groups; },
     groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
     lead(i, nx, ny) {
@@ -623,12 +647,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },
-    stats: () => ({ animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
+    stats: () => ({ scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
-      scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
+      bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);
       gl.getExtension('WEBGL_lose_context')?.loseContext();

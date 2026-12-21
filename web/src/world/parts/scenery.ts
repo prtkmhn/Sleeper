@@ -1,3 +1,4 @@
+import { GardenRay } from './env-ray';
 // The places you float past: rock and coral islands drifting in open water, their gardens of coral, anemones and
 // kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
@@ -351,6 +352,7 @@ uniform float uAbyss;
 uniform float uShelfLight;
 uniform float uKelpFloor;
 uniform float uReefNoteAge;
+uniform vec4 uContact;
 uniform float uStageSediment; // 0 legacy, 1 stage daylight, 2 low abyssal light
 uniform float uSandBreath;
 in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
@@ -416,7 +418,7 @@ void main() {
         float dist = abs(length(delta) - uSandBreath);
         float arc = 1.0 - smoothstep(0.044, 0.26, dist);
         float falloff = 0.58 + 0.42 * sin(atan(delta.y, delta.x) * 9.0 + uTime * 0.45);
-        emit += vec3(0.88, 0.56, 0.42) * (arc * (0.12 + falloff * 0.34)
+        emit += vec3(2.65, 1.22, 0.65) * (arc * (0.12 + falloff * 0.34)
              + (1.0 - smoothstep(0.0, 0.72, dist)) * 0.065);
       }
     }
@@ -443,7 +445,7 @@ void main() {
     alb *= 0.85 + 0.3 * polyp - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
     emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
-    emit += alb * vec3(0.98, 0.45, 0.45) * uLight;
+    emit += alb * vec3(0.78, 0.21, 0.19) * uLight * (0.4 + 0.65*max(0.,n.y));
     float relay = uReefNoteAge - clamp((12.0 - vWp.z) * 0.012, 0.0, 0.35);
     float accent = smoothstep(0.0, 0.055, relay) * exp(-max(0.0, relay) * 4.5);
     emit += vec3(0.16, 0.84, 0.71) * accent * (0.21 + 0.98 * polyp);
@@ -505,7 +507,7 @@ void main() {
   if (vMat == 0) {
     col += alb * uKelpFloor * vec3(0.15, 0.42, 0.38) * (0.36 + 0.64 * max(n.y, 0.0));
   }
-  if (vMat == 1) col *= 0.54 + 0.4 * uLight + 0.42 * uVent;
+  if (vMat == 1) col *= 0.46 + 0.26 * uLight + 0.42 * uVent;
   col += vec3(0.17, 0.025, 0.006) * uVent * (0.25 + detail) * (0.6 + 0.4 * n.y);
   float pulse = 0.9 + 0.1 * sin(uTime * 0.8 + vWp.x * 0.16 + vWp.z * 0.1);
   col += vec3(0.64, 0.14, 0.026) * vHeat * pulse * (0.5 + 0.65 * max(n.y, 0.0));
@@ -524,6 +526,8 @@ void main() {
   // fade before the edge of the floor.
   float reach = vMat == 9 || vMat == 4 ? 0.83 : 1.0;
   if (vMat == 1 || vMat == 3) reach -= 0.14 * uAbyss;
+  float press = exp(-0.22 * dot(vWp-uContact.xyz,vWp-uContact.xyz)) * uContact.w;
+  col += (vec3(.65,.34,.14)+uAccent) * press * (vMat == 1 ? .35 : 1.8);
   outColor = vec4(fogged(col, mix(uCam, vWp, reach)), 1.0);
 }`;
 
@@ -581,7 +585,7 @@ float noteFront(float t, float phase) {
 // aside by a touch. Stipe and blades both call it, so every blade stays fixed to its stipe.
 vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   vec3 c = iBase.xyz + up * t * L;
-  float bendT = pow(t, 1.5);
+  float bendT = pow(t, 1.5) * (.94 + .16*uBreath + .12*uBeat);
   float sway = sin(uTime * 0.28 + ph + t * 2.0);
   vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
   bend += side * noteFront(t, ph) * t * (0.45 + 0.68 * sin(t * 7.0 + ph));
@@ -659,6 +663,7 @@ void main() {
   // touch pushes them away
   vec3 away = p - uTouch.xyz;
   float d = length(away);
+  bend += side * t*t * (.12*uBeat+.18*uBreath);
   bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 18.0);
   p += bend;
   vWp = p; vN = normalize(cross(up, s2));
@@ -929,9 +934,9 @@ export class Scenery {
       look.realm === 'kelp' ? 1.45 : look.realm === 'drift' ? 0.46 : 0;
     this.solids = [];
     const count = Math.round(look.islands * (0.6 + 0.4 * detail));
-    const groundY = bandY - (look.realm === 'whales' ? 41 : look.realm === 'kelp' ? 20 : 25);
+    const groundY = bandY + (layout?.floor?.[0] ?? (look.realm === 'whales' ? -41 : look.realm === 'kelp' ? -20 : -25));
     const root = (x: number, z: number): V3 => [x, groundY + bedHeight(x, z, seed) - 0.3, z];
-    seabed(g, groundY, seed, look.islandStyle, look.realm === 'coral');
+    seabed(g, layout?.floor ? groundY - 5 : groundY, seed, look.islandStyle, look.realm === 'coral');
     // Leave the channel between the reefs open. A low home reef sits under the
     // routes. Taller outcrops and their gardens frame the edges of the screen.
     for (let i = 0; i < count; i++) {
@@ -1251,8 +1256,53 @@ export class Scenery {
     // Bake the pools of light once per terrain mesh. No per-pixel light loop.
     if (layout) {
       this.kelpFloor = layout.world === 'kelp';
-      this.shelfLight = layout.world === 'lagoon' ? 1.25 : layout.world === 'kelp' ? 0.82 : 0;
+      this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : 0;
       this.dressStage(g, layout, bandY, seed, giantKelp);
+      if (layout.world === 'lagoon') {
+        // The crowns carry colonies at several scales. Keep a sandy channel
+        // between the two banks for the ray and the breathing light.
+        const pastel = layout.prop === 'sand flat';
+        const colors = (layout.reefWall ? ['#bc73ff','#7e9bd8','#ff9f67','#9fe3e7'] :
+          ['#ff7557','#ffb551','#ff638a','#fc936e','#b57cdf','#ffdb9b']).map(hex);
+        for (const side of [-1,1]) for (let row=0;row<5;row++) {
+          if (layout.reefWall && side===1) continue;
+          const along = 22 - row*10;
+          const bearing = layout.reefWall ? .45 : pastel ? .15 : layout.prop === 'white sand' ? -.12 : -.26;
+          const front = layout.prop === 'white sand' ? 8.6 : 10;
+          const across = side*(front+row*4.05 + (pastel && side<0 ? 3.5 : 0));
+          const z = along*Math.cos(bearing) - across*Math.sin(bearing);
+          const radius = 5.1 + row*1.25;
+          const x = across*Math.cos(bearing) + along*Math.sin(bearing);
+          const y = bandY - (layout.reefWall ? 7.4 : pastel ? 8.2 : 9.1) - row*.42 + (side>0 && !pastel ? -1.5 : 0);
+          const crown = island(g,[x,y,z],radius,'coral',seed+side*row+741,false,false,
+            [1,pastel && side<0 ? .52 : 1.48,1.35],true);
+          const n = Math.round((row<3 ? 79 : 36)*(.42+.58*detail));
+          for (let k=0;k<n && crown.length;k++) {
+            const spot = r.pick(crown).p, c = r.pick(colors);
+            if (k%2 === 0 && (spot[0]-x)*side > 0) continue;
+            const size = r.range(.9,3.2)*(pastel && side<0 ? .52 : 1);
+            switch (k%8) {
+              case 0: case 1: case 2: branchCoral(g,r,spot,size,c); break;
+              case 3: fanCoral(g,r,spot,size*1.55,c); break;
+              case 4: brainCoral(g,r,spot,size*.42,c); break;
+              case 5:
+                for (let l=0;l<4;l++) cup(g,r,add(spot,[r.range(-.4,.4),0,r.range(-.4,.4)]),size*r.range(.29,.61),c);
+                break;
+              case 6:
+                for (let l=0;l<3;l++) {
+                  const at = add(spot,[0,l*.23,0]);
+                  tube(g,[at,add(at,[0,.16,0]),add(at,[0,.22,0])],.14,size*(.75-l*.13),c,MAT.coral,14);
+                }
+                break;
+              default:
+                for (let l=0;l<22;l++) {
+                  const a = l*2.4;
+                  addPlant(spot,[Math.cos(a)*.58,1,Math.sin(a)*.58],size*r.range(.5,1),.085,.76,1);
+                }
+            }
+          }
+        }
+      }
       if (layout.kelpColors) {
         this.colors.kelpA = hex(layout.kelpColors[0]);
         this.colors.kelpB = hex(layout.kelpColors[1]);
@@ -1307,6 +1357,7 @@ export class Scenery {
       return bandY + floor[0] + dunes * floor[1];
     };
     if (floor) {
+      const first = g.n, firstIndex = g.idx.length;
       const steps = 48, stride = steps + 1;
       const dark = hex(floor[2]), sand = hex(floor[3]);
       for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
@@ -1321,11 +1372,11 @@ export class Scenery {
         g.v([x, height(x, z), z], [0, 1, 0], scale(color, shade), MAT.sand);
       }
       for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) {
-        const a = i * stride + j;
+        const a = first + i * stride + j;
         g.tri(a, a + 1, a + stride);
         g.tri(a + 1, a + stride + 1, a + stride);
       }
-      g.smooth(0, 0);
+      g.smooth(first, firstIndex);
     }
     const crowns = new Map<number, V3>();
     for (const [x, z, radius, rise = 1] of layout.rocks ?? []) {
@@ -1368,17 +1419,23 @@ export class Scenery {
     }
   }
 
+  counts() {
+    return { plants: this.plantCount, terrainTriangles: (this.rocks?.count ?? 0) / 3 };
+  }
+  ray?: GardenRay;
   private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
+    const pos = new Float32Array(g.pos), idx = new Uint32Array(g.idx), mat = new Float32Array(g.mat);
+    this.ray = new GardenRay(pos, idx, mat, plants);
     if (g.n) this.rocks = mesh(this.gl, [
-      { loc: 0, size: 3, data: new Float32Array(g.pos) },
+      { loc: 0, size: 3, data: pos },
       { loc: 1, size: 3, data: new Float32Array(g.nrm) },
       { loc: 2, size: 3, data: new Float32Array(g.col) },
-      { loc: 3, size: 1, data: new Float32Array(g.mat) },
+      { loc: 3, size: 1, data: mat },
       { loc: 4, size: 1, data: heat },
-    ], new Uint32Array(g.idx));
+    ], idx);
     this.plantCount = plants[0].length / 4;
     if (this.plantCount) {
-      const stripMesh = this.stageSediment ? (this.stageBlades ??= strip(this.gl, 18, 4)) : this.blades;
+      const stripMesh = this.stageSediment && this.kelpFloor ? (this.stageBlades ??= strip(this.gl, 18, 4)) : this.blades;
       this.plants = this.instanced(plants, stripMesh);
     }
   }
@@ -1412,6 +1469,7 @@ export class Scenery {
       gl.uniform1f(p.u.uShelfLight, this.shelfLight);
       gl.uniform1f(p.u.uKelpFloor, Number(this.kelpFloor));
       gl.uniform1f(p.u.uReefNoteAge, f.time - this.reefNote);
+      gl.uniform4fv(p.u.uContact, this.touch);
       gl.uniform1f(p.u.uStageSediment, this.stageSediment);
       const breath = this.stage?.id === this.builtStage?.id ? this.stage?.breath : undefined;
       let breathRadius = 0;

@@ -12,7 +12,7 @@ export function lighting(stage: Stage) {
   const suns: Record<string, number> = {
     sleep: -.19, lullaby: .08, hibernation: .01, odyssey: .36,
     study: .36, relax: -.13, rain: -.3, nature: .18,
-    focus: .25, deeperfocus: -.48, uplift: -.18, recovery: .12,
+    focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.35, wake: .04, ocean: .19, skipping: .44,
   };
   return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,

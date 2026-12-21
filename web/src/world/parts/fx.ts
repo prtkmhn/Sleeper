@@ -24,6 +24,7 @@ uniform float uBox;
 uniform float uSize;
 uniform vec3 uCurrent;
 uniform float uSpeed;
+uniform vec4 uBurst;
 uniform float uRush;       // how fast you are diving, -1..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
@@ -75,6 +76,13 @@ void main() {
     if (uKind == 5.0) p.y -= age * 3.0;
     vTw = age;
   }
+  if (uKind >= 6.0) {
+    float age = uBurst.w;
+    vec2 radial = vec2(sin(ph),cos(ph));
+    p = uBurst.xyz + vec3(radial.x,0.,radial.y)*(.15+age*1.65)*s.x;
+    p.y += .1+age*(.6+1.8*s.y)*(uKind==7. ? 1.8 : .7);
+    if (uKind==8.) p = uBurst.xyz + vec3(radial.x,0.,radial.y)*(age*4.+s.y*.18);
+  }
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
   float dist = max(clip.w, 0.1);
@@ -89,6 +97,12 @@ void main() {
     vAlpha *= sin(vTw*3.14159);
   }
   vKind = uKind;
+  if (uKind >= 6.) {
+    vKind = uKind == 7. ? 2. : uKind == 6. ? 0. : 1.;
+    vTw = .9;
+    gl_PointSize = clamp(size*uViewport.y/dist,2.,46.);
+    vAlpha = (1.-smoothstep(.1,1.8,uBurst.w))*(uKind==6. ? .53 : 1.);
+  }
   vAngle = ph + uTime * (0.21 + 0.48 * aSeed.x);
   if (uKind < 4.0) vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
@@ -338,6 +352,7 @@ export class Fx {
   stirs: Stir[] = [];
   hold: [number, number, number, number] = [0, 0, 0, 0];
   touch = { p: [0, -999, 0] as V3, t: -99 };
+  contact = { p: [0,0,0] as V3, t: -99, kind: 'water' };
   rush = 0;
 
   constructor(private gl: GL, maxParticles: number) {
@@ -411,10 +426,18 @@ export class Fx {
     gl.uniform1f(p.u.uWater, water);
     const N = this.maxParticles * Math.pow(amount, 0.82);
     const kinds: [number, number, number, number][] = [
-      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.07], [3, this.look.sparks, 30, 0.113],
+      [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.043], [3, this.look.sparks, 30, 0.113],
     ];
     if (this.look.rings) kinds.push([4, .035, 45, 1.25]);
     if (this.look.rain) kinds.push([5, .14, 45, .27]);
+    const age = f.time - this.contact.t;
+    if (age < 1.8) {
+      gl.uniform4f(p.u.uBurst, ...this.contact.p, age);
+      const kind = this.contact.kind;
+      if (kind === 'sand') kinds.push([6,.09,90,.61]);
+      else if (kind === 'rock' || kind === 'sponge') kinds.push([7,.04,90,.22]);
+      else kinds.push([8,.23,90,.11]);
+    }
     let offset = 0;
     for (const [kind, share, box, size] of kinds) {
       const n = Math.floor(N * 0.44 * Math.min(1.5, share));
@@ -429,6 +452,8 @@ export class Fx {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
+
+  counts() { return { bells: this.jellyN, siphonBeads: this.beads?.count ?? 0 }; }
 
   free(): void {
     const gl = this.gl;

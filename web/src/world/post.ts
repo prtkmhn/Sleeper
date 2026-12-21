@@ -95,7 +95,10 @@ void main() {
   }
   col *= 1. + (uTint-.5) * uScatter.z;
   col *= uExposure * (1.0 + uFlash);
+  // Preserve warm colony tips against the blue shadows after tone mapping.
   col = aces(col);
+  float luma = dot(col,vec3(.2126,.7152,.0722));
+  col = max(vec3(0.),mix(vec3(luma),col,1.+uScatter.z*.62));
   float vig = 1. - smoothstep(.26,.79,length(c * vec2(1.,.85)));
   col *= mix(0.55, 1.0, vig);
   col = pow(col, vec3(1.0 / 2.2));
