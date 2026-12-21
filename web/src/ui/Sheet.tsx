@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import './picker.css';
 import { Close } from './icons';
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, variant }: { title: string; onClose: () => void; children: ReactNode; variant?: 'library' }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -10,7 +11,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} className="sheet-backdrop" aria-label={title} onCancel={onClose} onClick={onClose}>
+    <dialog ref={ref} className={`sheet-backdrop${variant ? ` picker-${variant}` : ''}`} aria-label={title} onCancel={onClose} onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grab" />
         <div className="sheet-head">

@@ -1,0 +1,121 @@
+﻿:root {
+  --picker-ink: #f1f8fb;
+  --picker-muted: #b1c7d5;
+  --picker-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --picker-spring: linear(0, .47 25%, .88 47%, 1.025 72%, 1);
+}
+
+dialog.sheet-backdrop.picker-library .sheet {
+  width: min(100%, 1120px);
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--picker-ink);
+  background: linear-gradient(162deg, #132e40eb, #071620f2 58%);
+  border: 1px solid #b9e6ff50;
+  box-shadow: inset 0 1px #e5f7ff30, 0 24px 80px #02090eaa;
+  backdrop-filter: blur(14px) saturate(1.18);
+  animation: picker-arrive .46s ease-out both;
+  animation-timing-function: var(--picker-spring);
+}
+
+.picker-library .sheet-grab { display: none; }
+dialog.picker-library .sheet-head {
+  flex: none;
+  position: static;
+  margin: 0;
+  padding: 12px max(16px, env(safe-area-inset-right)) 9px max(16px, env(safe-area-inset-left));
+  background: transparent;
+}
+.picker-library .sheet-head h2 {
+  font: 400 clamp(34px, 4vw, 48px)/1 var(--picker-serif);
+  letter-spacing: -.035em;
+}
+.picker-library .sheet-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #6299b3 #0c2532;
+  padding: 2px max(15px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left));
+}
+.sound-worlds { display: grid; gap: 12px; }
+.sound-world {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid color-mix(in srgb, var(--stage-top) 26%, transparent);
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--stage-top) 19%, transparent), transparent 75%),
+    linear-gradient(145deg, color-mix(in srgb, var(--stage-mid) 42%, #0c1f29), var(--stage-deep));
+  box-shadow: inset 0 1px #effaff12;
+}
+.picker-library .sound-world h3 {
+  margin: 0 0 9px;
+  color: var(--picker-ink);
+  font: 400 25px/1.12 var(--picker-serif);
+  letter-spacing: -.02em;
+}
+.sound-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.sound-tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #ceeaff2d;
+  border-radius: 12px;
+  background: linear-gradient(155deg, #d0efff0d, #071723ba);
+  box-shadow: inset 0 1px #e4f8ff12;
+  color: var(--picker-ink);
+  text-align: left;
+  transition: border-color .2s, background-color .2s, transform .38s ease-out;
+  transition-timing-function: ease, ease, var(--picker-spring);
+}
+.sound-tile[aria-pressed=true] {
+  border-color: var(--stage-accent);
+  background-color: color-mix(in srgb, var(--stage-mid) 48%, #070e1a);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stage-accent) 28%, transparent);
+}
+.sound-tile:active { transform: scale(.98); }
+@media (hover: hover) {
+  .sound-tile:hover { background-color: #b2e8ff23; }
+}
+.sound-tile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #dfedf4;
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .045em;
+}
+.sound-swatch {
+  width: 26px;
+  height: 7px;
+  flex: none;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--stage-deep), var(--stage-mid), var(--stage-top), var(--stage-accent), var(--stage-top));
+  background-size: 170% 100%;
+  box-shadow: 0 0 7px color-mix(in srgb, var(--stage-accent) 40%, transparent), inset 0 0 0 1px #f3fbff32;
+  animation: picker-shimmer 5s ease-in-out infinite alternate;
+}
+.sound-name { font-size: .947rem; line-height: 1.16; font-weight: 650; }
+.sound-line { color: #c1d3dd; font-size: .75rem; line-height: 1.33; overflow-wrap: anywhere; }
+
+@keyframes picker-arrive { from { transform: translateY(40px); } to { transform: translateY(0); } }
+@keyframes picker-shimmer { to { background-position-x: 100%; } }
+
+@media (min-width: 770px) {
+  .sound-worlds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picker-library .sheet-body { padding-inline: 22px; }
+  dialog.picker-library .sheet-head { padding-inline: 22px; }
+  .sound-world { padding: 13px; }
+  .sound-tile { padding: 10px 12px; }
+  .sound-line { font-size: .8125rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sound-swatch { animation: none; }
+  .sound-tile { transition: none; }
+}
