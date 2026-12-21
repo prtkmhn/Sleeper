@@ -84,7 +84,7 @@
         { "species": "garibaldi", "role": "section", "part": "arp",   "instrument": "harp",  "count": 3,  "plays": "bright orange fish dart a short hop on each pluck" }
       ],
       "ambience": { "vinyl": 0.2, "waves": 0.1 },
-      "look": { "palette": ["#0b2418", "#2f6a3c", "#e6cf7a", "#ffb347"], "light": 0.75, "fog": "light", "rays": 1.0, "particles": "plankton in the light shafts", "props": ["tall kelp stalks", "rocky floor"], "camera": "eye level between stalks" }
+      "look": { "palette": ["#061f20", "#235343", "#ffce60", "#ffb347"], "light": 0.75, "fog": "light", "rays": 1.0, "particles": "plankton in the light shafts", "props": ["tall kelp stalks", "rocky floor"], "camera": "eye level between stalks" }
     },
     "relax": {
       "world": "kelp", "name": "Relax", "line": "A sea otter floats on its back in the canopy above while bat rays glide below.",
@@ -96,7 +96,7 @@
         { "species": "kelpStalks","role": "scenery","part": "arp",   "instrument": "harp",    "count": 0, "plays": "the nearest fronds sway on each harp note" }
       ],
       "ambience": { "waves": 0.3 },
-      "look": { "palette": ["#0a2320", "#2c6449", "#cfe0a0", "#ffd98a"], "light": 0.6, "fog": "light", "rays": 0.8, "particles": "few", "props": ["kelp canopy at the surface", "sandy floor"], "camera": "looking up toward the canopy" }
+      "look": { "palette": ["#121339", "#4d5289", "#ffa796", "#f299e5"], "light": 0.6, "fog": "light", "rays": 0.8, "particles": "few", "props": ["kelp canopy at the surface", "sandy floor"], "camera": "looking up toward the canopy" }
     },
     "rain": {
       "world": "kelp", "name": "Rainy Outside", "line": "Rain dimples the surface; rockfish sit on rocks and glow like piano drops.",
@@ -107,7 +107,7 @@
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],
       "ambience": { "rain": 0.8, "thunder": 0.1 },
-      "look": { "palette": ["#08171a", "#21413c", "#8aa5a0", "#bfe8ff"], "light": 0.35, "fog": "medium", "rays": 0.2, "particles": "raindrops entering the water from the surface, rings on the surface", "props": ["rocks on the floor", "kelp"], "camera": "low, looking up at the rain-dimpled surface" }
+      "look": { "palette": ["#041e27", "#165064", "#96c3cd", "#bfe8ff"], "light": 0.35, "fog": "medium", "rays": 0.2, "particles": "raindrops entering the water from the surface, rings on the surface", "props": ["rocks on the floor", "kelp"], "camera": "low, looking up at the rain-dimpled surface" }
     },
     "nature": {
       "world": "kelp", "name": "Nature Elements", "line": "Sea lions corkscrew near the bright surface; birds, a stream of current and far thunder.",
@@ -118,7 +118,7 @@
         { "species": "silverside", "role": "school", "part": "arp",   "instrument": "harp",  "count": 16, "plays": "the school turns together on each harp run" }
       ],
       "ambience": { "birds": 0.5, "stream": 0.6, "thunder": 0.25, "waves": 0.3 },
-      "look": { "palette": ["#0c2a22", "#3a7a52", "#f2e6a6", "#9fe6ff"], "light": 0.9, "fog": "light", "rays": 1.1, "particles": "bubbles", "props": ["surface visible with wind ripples", "kelp"], "camera": "shallow, near the surface" }
+      "look": { "palette": ["#032d36", "#00877e", "#bbe9bc", "#9fe6ff"], "light": 0.9, "fog": "light", "rays": 1.1, "particles": "bubbles", "props": ["surface visible with wind ripples", "kelp"], "camera": "shallow, near the surface" }
     },
     "focus": {
       "world": "lagoon", "name": "Focus", "line": "A manta loops overhead on strings, parrotfish play piano on the coral, clownfish pluck from their anemone.",

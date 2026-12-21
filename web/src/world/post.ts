@@ -1,3 +1,4 @@
+import { SWELL } from './shaders/coast';
 // The lens: the scene is drawn into a bright (HDR) image, its brightest light spills into a soft bloom, and a final
 // pass tones it down to the screen with a gentle underwater wobble, vignette, grain, and the veil used when you
 // dive from one realm into another.
@@ -57,6 +58,7 @@ uniform float uDensity;
 uniform vec3 uTint;
 uniform vec3 uScatter;
 uniform float uRaw;
+${SWELL}
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -67,6 +69,10 @@ void main() {
     return;
   }
   vec2 uv = vUv;
+  if (uSplit > 0.) {
+    float h = uv.y-waterline(uv.x,uTime);
+    uv += vec2(.007*sin(h*173.+uTime),.004*cos(uv.x*37.-uTime*2.))*exp(-abs(h)*51.);
+  }
   // the water bends the view slightly
   uv += uWobble * vec2(sin(uv.y * 14.0 + uTime * 0.9) + sin(uv.y * 31.0 - uTime * 1.3) * 0.4, cos(uv.x * 12.0 + uTime * 0.7)) * 0.0016;
   vec2 c = uv - 0.5;
@@ -81,6 +87,7 @@ void main() {
   float meters = 42. / (420. - z * 419.9);
   float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
   float haze = (1.-exp(-uDensity * max(meters-19.,0.))) * bank;
+  if (uSplit > 0.) haze *= 1.-smoothstep(-.026,-.002,uv.y-waterline(uv.x,uTime));
   col = mix(col, uMist*(.46+.54*uv.y),haze);
   col += texture(uBloom, uv).rgb * uBloomAmt;
   // Integrate bright openings toward the sun. The bloom pyramid
@@ -110,7 +117,7 @@ void main() {
 }`;
 
 export interface PostSettings {
-  mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
+  split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
@@ -199,6 +206,7 @@ export class Post {
     gl.uniform1f(p.u.uExposure, s.exposure);
     gl.uniform1f(p.u.uVeil, s.veil);
     gl.uniform3fv(p.u.uVeilColor, s.veilColor);
+    gl.uniform1f(p.u.uSplit, s.split ?? 0);
     gl.uniform1f(p.u.uWobble, s.wobble);
     gl.uniform1f(p.u.uAberr, s.aberr);
     gl.uniform1f(p.u.uGrain, s.grain);

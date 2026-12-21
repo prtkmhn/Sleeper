@@ -429,7 +429,7 @@ export class Fx {
       [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.043], [3, this.look.sparks, 30, 0.113],
     ];
     if (this.look.rings) kinds.push([4, .035, 45, 1.25]);
-    if (this.look.rain) kinds.push([5, .14, 45, .27]);
+    if (this.look.rain) kinds.push([5, .055, 45, .22]);
     const age = f.time - this.contact.t;
     if (age < 1.8) {
       gl.uniform4f(p.u.uBurst, ...this.contact.p, age);

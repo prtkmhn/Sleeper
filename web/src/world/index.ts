@@ -465,6 +465,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     backdrop.use(); applyCommon(gl, backdrop, f);
+    gl.uniform1f(backdrop.u.uSplit, 0);
     setBackdrop(gl, backdrop, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
@@ -485,10 +486,21 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (!voidWater) scenery.renderPlumes(f);
     if (!reefOnly) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    const split = activeStage?.id === 'nature' ? .668 : 0;
+    if (split) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      backdrop.use();
+      gl.uniform1f(backdrop.u.uSplit, split);
+      gl.bindVertexArray(emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+    }
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw');
     post.finish(time, {
-      threshold: deepWater ? .46 : .85,
+      split, threshold: deepWater ? .46 : .85,
       mist: L.mid, density: activeStage ? L.fog * 1.48 : 0,
       rays: L.rays, sunX: L.sunX, tint: activeStage ? mix3(L.top, L.accent, .4) : undefined,
       bloom: deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: deepWater ? .78 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
@@ -551,7 +563,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (map.zoom > .1 && phase !== 'release') return null;
       const ray = norm(sub(pointAt(nx, ny, 1), cam));
       const ceiling = shown.realm === 'abyss' ? undefined : Math.max(cam[1]+4, shown.depth+15);
-      const hit = scenery.ray?.cast(cam, ray, ceiling);
+      const hit = scenery.ray?.cast(cam, ray, ceiling, time, current, beatS, breath);
       const p = hit?.p ?? pointAt(nx,ny);
       const kind = hit?.kind ?? 'water';
       const strength = phase === 'move' ? .7 : 1;

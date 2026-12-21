@@ -11,13 +11,13 @@ export function lighting(stage: Stage) {
   const [deep, mid, top, accent] = palette.map(hex);
   const suns: Record<string, number> = {
     sleep: -.19, lullaby: .08, hibernation: .01, odyssey: .36,
-    study: .36, relax: -.13, rain: -.3, nature: .18,
+    study: .42, relax: .05, rain: -.22, nature: .25,
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.35, wake: .04, ocean: .19, skipping: .44,
   };
   return { deep, mid, top, accent, light, rays, fog: extinction[fog] ?? .024,
     sunX: suns[stage.id] ?? 0, stars: stage.id === 'odyssey' ? .6 : 0, vent: 0,
-    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: 0 };
+    sky: stage.world === 'coral' || stage.id === 'nature' ? 1 : 0, dawn: stage.sunrise ? .15 : 1, lookUp: stage.id === 'nature' ? .74 : stage.id === 'relax' ? .62 : 0 };
 }
 
 export function particles({ world, look: { particles: p } }: Stage): FxLook {

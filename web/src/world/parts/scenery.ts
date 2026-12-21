@@ -694,6 +694,11 @@ void main() {
     // light shining through the blade from above
     float back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * uLight;
     emit = uKelpB * back * 1.2;
+    if (uStageKelp > .5) {
+      float shade = .36+.44*vT+.11*sin(vWp.x+vWp.z);
+      alb *= vec3(.41,.85,.59)*shade;
+      emit *= .46;
+    }
   } else if (vKind > 4.5) {
     // giant kelp: amber-olive, lit through from above like stained glass
     float crown = smoothstep(-uSurf - 21.0, -uSurf + 15.0, vWp.y);
@@ -725,6 +730,9 @@ void main() {
       emit = kb * (back * 0.98 * thin + rim * (0.13 + 0.48 * crown) + 0.104 * crown
              + dapples * 0.21 + lightVeins * 0.085)
              + vec3(0.48, 0.29, 0.07) * bulb * glint * (0.32 + 0.39 * crown);
+      float fleck = smoothstep(.27,.76,vnoise(vWp*.48+uTime*.05));
+      alb *= .57+.59*fleck;
+      emit *= .52+.61*fleck;
       emit += mix(kb, uTop, 0.55) * vShimmer * (0.29 + 0.66 * rim);
     }
   } else if (vKind > 1.5 && vKind < 2.5) {

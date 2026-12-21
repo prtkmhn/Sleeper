@@ -26,7 +26,7 @@ export class GardenRay {
     }
   }
 
-  cast(origin: V3, ray: V3, surfaceY?: number) {
+  cast(origin: V3, ray: V3, surfaceY?: number, time = 0, current: V3 = [0,0,0], beat = 0, breath = 0) {
     let nearest = 130, kind: Kind = 'water';
     const surface = surfaceY == null ? Infinity : (surfaceY - origin[1]) / ray[1];
     if (ray[1] > 0 && surface > 0 && surface < nearest) {
@@ -47,7 +47,7 @@ export class GardenRay {
         exit = Math.min(exit, Math.max(a,z));
       }
       if (exit < enter) continue;
-      // Two-sided Möller–Trumbore, like the uncullled terrain pass.
+      // Two-sided Möller–Trumbore, like the unculled terrain pass.
       const start = b * 32;
       for (let i = start; i < Math.min(start + 192, indices.length); i += 3) {
         const a = vertex(i), e = sub(vertex(i+1), a), f = sub(vertex(i+2), a);
@@ -68,11 +68,27 @@ export class GardenRay {
     const [base,dir,look] = this.plants;
     for (let i = 0; i < base.length; i += 4) {
       const form = look[i+2];
-      if (form > 5) continue;
-      const axis = norm([dir[i],dir[i+1],dir[i+2]]);
-      const delta = sub([base[i],base[i+1],base[i+2]],origin);
+
+      let axis = norm([dir[i],dir[i+1],dir[i+2]]);
+      let delta = sub([base[i],base[i+1],base[i+2]],origin);
+      let length = base[i+3];
+      if (form > 5) {
+        // Match the shader's moving attachment and azimuth. The narrow
+        // ruffled edge is approximated by the width of the blade.
+        const turn = Math.floor(look[i+3]), t = look[i+3]-turn, phase = dir[i+3];
+        const side = norm(cross(axis,Math.abs(axis[1])>.9 ? [1,0,0] : [0,1,0]));
+        const factor = t**1.5 * (.94+.16*breath+.12*beat) * length*.2;
+        const drift = scale(current,.6+.4*Math.sin(time*.28+phase+t*2));
+        const bend = scale(add(drift,scale(side,.3*Math.sin(time*.37+phase*1.7+t*2.6))),factor);
+        bend[1] -= Math.hypot(...bend)*.3;
+        delta = add(delta,add(scale(axis,t*length),bend));
+        const angle = turn*Math.PI/8;
+        const out = add(scale(side,Math.cos(angle)),scale(cross(axis,side),Math.sin(angle)));
+        axis = norm(add(out,scale(axis,form===7 ? .1 : .81/.71)));
+        length = look[i]*(form===7 ? 6.8 : 4.65);
+      }
       const c = dot(ray,axis);
-      const h = clamp((c*dot(delta,ray)-dot(delta,axis))/Math.max(1e-6,1-c*c),0,base[i+3]);
+      const h = clamp((c*dot(delta,ray)-dot(delta,axis))/Math.max(1e-6,1-c*c),0,length);
       const center = add(delta,scale(axis,h)), t = dot(center,ray);
       const radius = form === 5 ? 1.8 : look[i]+.18;
       if (t > .1 && t < nearest && dot(center,center)-t*t < radius*radius) {

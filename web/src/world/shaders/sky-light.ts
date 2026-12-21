@@ -29,6 +29,8 @@ vec3 stageShafts(vec3 d) {
   float fine = pow(max(0.,cos(4.7*x + sin(phase*2.4+t*.47))),8.);
   light += tint * fine * scatter * (.085+.42*shafts) * uStageLight.z
          * (1.+uStageMood.w*.52*sin(t*2.2+x));
+  float sunbeam = exp(-abs(lateral+.05)*8.);
+  light += vec3(1.,.65,.19) * uStageDetail.x * (.43+fine) * sunbeam * reach;
   return light * ceilingFade;
 }
 `;

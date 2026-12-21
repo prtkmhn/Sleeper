@@ -45,7 +45,7 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   float detail = smoothstep(0.085, 0.30, up);
   vec4 rain = vec4(0.0);
   if (uStageSurface.y > 0.0) {
-    vec2 rainPlane = p * 0.54;
+    vec2 rainPlane = p * 0.18;
     rain = rainImpact(rainPlane, d, uTime, uStageSurface.y);
     wave.xy += rain.xy;
   }
@@ -70,8 +70,8 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uTime));
   reflection += uStagePalette[2] * (0.026 + glints * 0.19 + lace * (0.23 + 0.20 * uStageMood.w)
                 * smoothstep(0.06, 0.81, swellLight)
-                + rain.z * 0.92) * uStageLight.x * detail;
-  reflection += uStagePalette[3] * rain.w * detail * 0.76;
+                + rain.z * 2.4) * uStageLight.x * detail;
+  reflection += uStagePalette[3] * rain.w * detail * 1.4;
   reflection *= 1.0 - 0.39 * max(-uStageMood.x, 0.0) * detail;
   vec3 ceiling = reflection;
   if (discriminant > 0.0) {
