@@ -605,18 +605,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if (tel.beats !== beats) { beats = tel.beats; pulse = 1; } else pulse *= 0.92;
       const breath = ss.playing ? tel.breath : 0.3 + 0.2 * Math.sin(t / 1800);
       apiRef.current?.setLevel(breath, pulse * (ss.playing ? 1 : 0));
-      // No glow in the middle of the water: the scene itself is the picture. The timer lives in the header.
       const c2 = m.palette[2];
       const now2 = performance.now();
       // the finger's trail: a glowing line that fades from the tail
-      if (!press.current) trail.current = trail.current.filter((q) => now2 - q.t < 900);
+      if (!press.current) trail.current = trail.current.filter((q) => now2 - q.t < 1350);
       const tr = trail.current;
       if (tr.length > 1) {
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (let i = 1; i < tr.length; i++) {
-          const a = Math.max(0, 1 - (now2 - tr[i].t) / 900);
+          const a = Math.max(0, 1 - (now2 - tr[i].t) / 1350);
           if (a <= 0) continue;
-          ctx.strokeStyle = `rgba(225,248,255,${(a * 0.55).toFixed(3)})`; ctx.lineWidth = 1 + a * 3.5;
+          ctx.strokeStyle = `rgba(225,248,255,${(a * 0.86).toFixed(3)})`; ctx.lineWidth = 1 + a * 4.5;
           ctx.shadowColor = hexA(c2, a); ctx.shadowBlur = 12;
           ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
         }
@@ -646,6 +645,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       ripples.current = ripples.current.filter((r) => now2 - r.t < 1600);
       for (const r of ripples.current) {
         const k = (now2 - r.t) / 1600;
+        if (r.s < 1 && k < 0.6) {
+          ctx.shadowColor = c2; ctx.shadowBlur = 14;
+          ctx.fillStyle = hexA('#fffde5', 1 - k / 0.6);
+          ctx.beginPath(); ctx.arc(r.x, r.y, 4.5 - k * 5, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        }
         ctx.strokeStyle = `rgba(220,245,255,${(1 - k) * 0.35 * r.s})`; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(r.x, r.y, 8 + k * 70 * r.s, (8 + k * 70 * r.s) * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
       }
@@ -724,7 +729,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap to dive · Hold for sounds' : !s.playing ? 'Press Play to listen' : '';
   const pick = smartPick({ hour: hourNow(), daylight, weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate });
   const worlds = Object.keys(REALM_NAMES).filter(id => modesInRealm(id).length) as (keyof typeof REALM_NAMES)[];
-  const minutes = s.timerEndsAt ? Math.max(1, Math.ceil((s.timerEndsAt - now) / 60000)) : s.timerKind === 'fixed' ? s.timerMinutes : 0;
+  const minutes = s.timerEndsAt ? clampN(Math.ceil((s.timerEndsAt - now) / 60000), 1, s.timerMinutes) : s.timerKind === 'fixed' ? s.timerMinutes : 0;
   const fraction = s.timerEndsAt ? clampN((s.timerEndsAt - now) / (s.timerMinutes * 60000), 0, 1) : 0;
   return (
     <main className={`garden ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
@@ -743,7 +748,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         <SonarGauge band={band} realmName={REALM_NAMES[realm]} onPick={b => navigate(modesInBand(b)[0])} />
         <button className="more-water" aria-label="Tools" onClick={() => setMenu(true)}>•••</button>
       </>}
-      <header key={base.id} className={s.playing && !mapOn && !era ? 'g-head listening' : 'g-head'}>
+      <header key={base.id} className={s.playing && status.state !== 'loading' && !mapOn && !era ? 'g-head listening' : 'g-head'}>
         <p className="g-eyebrow">{mapOn ? 'Explore' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : REALM_NAMES[realm] + ' · ' + BAND_FEEL[band]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && !era && <>
@@ -757,9 +762,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
               <svg viewBox="0 0 24 24"><path d={marks[i]} /></svg>
             </button>)}
           </nav>
-          {pick.mode === base.id && !sp && <div className="picked">
+          {pick.mode === base.id && !sp && status.state !== 'loading' && <div className="picked">
             <b>Picked for you · {pick.why}</b>
-            <p>with the {voices.slice(0, 2).map(animalName).join(' and the ')} today</p>
+            <p>with the {voices.slice(0, 2).map(id => id === 'beluga' ? 'belugas' : animalName(id)).join(' and the ')} today</p>
           </div>}
         </>}
         {era && <p className="g-sub">{title}</p>}
