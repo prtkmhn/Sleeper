@@ -132,7 +132,7 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
   );
 }
 
-export function MixerSheet({ onClose }: { onClose: () => void }) {
+export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onClose: () => void }) {
   const s = useSession();
   const st = useSettings();
   const mode = modeById(soundingModeId());
@@ -140,8 +140,23 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
   const isNature = mode.id === 'nature';
   const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && s.params.layers[k] > 0);
   const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
+  const noise = (
+    <>
+      <label className="slider">
+        <span>Noise · covers sound around you</span>
+        <input type="range" min={0} max={1} step={0.01} value={st.hush} onChange={(e) => setHush(+e.target.value)} />
+      </label>
+      <div className="chips" role="group" aria-label="Noise color">
+        {NOISE_COLORS.map((c) => (
+          <button key={c} className={`chip ${st.hush > 0 && st.hushColor === c ? 'on' : ''}`} aria-pressed={st.hush > 0 && st.hushColor === c}
+            onClick={() => setHush(st.hush || 0.5, c)}>{c[0].toUpperCase() + c.slice(1)}</button>
+        ))}
+      </div>
+    </>
+  );
   return (
     <Sheet title="Mix" onClose={onClose}>
+      {noiseFirst && noise}
       <label className="slider">
         <span>Volume</span>
         <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
@@ -154,16 +169,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
         <span>Background · waves and weather</span>
         <input type="range" min={0} max={1} step={0.01} value={st.ambience} onChange={(e) => settings.set({ ambience: +e.target.value })} />
       </label>
-      <label className="slider">
-        <span>Noise · covers sound around you</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.hush} onChange={(e) => setHush(+e.target.value)} />
-      </label>
-      <div className="chips" role="group" aria-label="Noise color">
-        {NOISE_COLORS.map((c) => (
-          <button key={c} className={`chip ${st.hush > 0 && st.hushColor === c ? 'on' : ''}`} aria-pressed={st.hush > 0 && st.hushColor === c}
-            onClick={() => setHush(st.hush || 0.5, c)}>{c[0].toUpperCase() + c.slice(1)}</button>
-        ))}
-      </div>
+      {!noiseFirst && noise}
       {mode.tune && (
         <label className="slider tune">
           <span className="tune-ends"><em>{mode.tune.low}</em><em>{mode.tune.high}</em></span>
@@ -229,6 +235,17 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="What shapes the sound" onClose={onClose}>
       <div className="sensor">
+        <div>
+          <b>Heart rate</b>
+          <span>{s.heartDevice ? `${s.heartDevice} · ${s.heartRate ?? '–'} bpm` : onPhone ? 'Read from your Apple Watch through Health.' : hrOk ? 'Connect a Bluetooth chest strap or watch that broadcasts heart rate.' : 'This browser can\u2019t use Bluetooth. The iPhone app reads it from Apple Health.'}</span>
+        </div>
+        <button className={`pill ${s.heartDevice ? 'on' : ''}`} disabled={!hrOk} onClick={() => void toggleHeart()}>{s.heartDevice ? 'On' : 'Connect'}</button>
+      </div>
+      <label className="slider">
+        <span>Resting heart rate · {st.restingHeartRate}</span>
+        <input type="range" min={40} max={90} step={1} value={st.restingHeartRate} onChange={(e) => settings.set({ restingHeartRate: +e.target.value })} />
+      </label>
+      <div className="sensor">
         <div><b>Time of day</b><span>{clock(new Date().getHours() + new Date().getMinutes() / 60)} · always on</span></div>
         <span className="pill on">On</span>
       </div>
@@ -247,17 +264,6 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
         <div><b>Steps</b><span>{s.stepsOn ? (s.cadence > 0 ? `${Math.round(s.cadence)} steps per minute` : 'Listening, start walking') : 'Move mode keeps pace with your walk or run. Uses the phone\u2019s motion sensor.'}</span></div>
         <button className={`pill ${s.stepsOn ? 'on' : ''}`} onClick={() => void toggleSteps()}>{s.stepsOn ? 'On' : 'Turn on'}</button>
       </div>
-      <div className="sensor">
-        <div>
-          <b>Heart rate</b>
-          <span>{s.heartDevice ? `${s.heartDevice} · ${s.heartRate ?? '–'} bpm` : onPhone ? 'Read from your Apple Watch through Health.' : hrOk ? 'Connect a Bluetooth chest strap or watch that broadcasts heart rate.' : 'This browser can\u2019t use Bluetooth. The iPhone app reads it from Apple Health.'}</span>
-        </div>
-        <button className={`pill ${s.heartDevice ? 'on' : ''}`} disabled={!hrOk} onClick={() => void toggleHeart()}>{s.heartDevice ? 'On' : 'Connect'}</button>
-      </div>
-      <label className="slider">
-        <span>Resting heart rate · {st.restingHeartRate}</span>
-        <input type="range" min={40} max={90} step={1} value={st.restingHeartRate} onChange={(e) => settings.set({ restingHeartRate: +e.target.value })} />
-      </label>
     </Sheet>
   );
 }
@@ -310,6 +316,7 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
           {total === 0 && <p className="hint">Your listening this week will show here.</p>}
         </div>
       </> : <p className="hint">Your listening history will appear here.</p>}
+      <p className="picker-settings-credit">Some music is made with AI. Some is by HoliznaCC0 (public domain).</p>
       <p className="picker-settings-credit">Water rendering inspired by Maksymilian Dendura’s <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a>.</p>
     </Sheet>
   );

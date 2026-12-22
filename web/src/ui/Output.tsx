@@ -36,7 +36,7 @@ export function Output({ onClose, onBack }: { onClose: () => void; onBack?: () =
   return (
     <Sheet title="Audio output" onClose={onClose} onBack={onBack} backLabel="Back to Settings">
       <p role="status" className="output-status">{s.starting ? 'Connecting…' : issue ? 'Audio interrupted' : !s.playing ? 'Paused' :
-        !st.volume ? 'Volume is off' : level > 0.0001 ? 'Music is reaching the browser' : 'No signal yet'}</p>
+        !st.volume ? 'Volume is off' : level > 0.0001 ? 'Audio signal detected' : 'No signal yet'}</p>
       <meter aria-label="Signal level" min={0} max={1} value={Math.min(1, level * 6)} />
       <p className="hint">Volume {Math.round(st.volume * 100)}%</p>
       {player.canRoute && (outputs.length > 0 || sink) && (
@@ -52,7 +52,7 @@ export function Output({ onClose, onBack }: { onClose: () => void; onBack?: () =
       <details className="output-diagnostics">
         <summary>Audio diagnostics</summary>
         <p className="hint">{player.state}{player.ready && (player.usingWorklet ? ' · AudioWorklet' : ' · Compatibility audio')}</p>
-        <p className="hint">If the meter moves, check your tab volume and the speaker or headphones selected on your device.</p>
+        <p className="hint">If the meter moves, check your device volume and the selected speaker or headphones.</p>
       </details>
     </Sheet>
   );

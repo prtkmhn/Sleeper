@@ -87,7 +87,7 @@ export function App() {
       {sheet === 'favorites' && <Favorites onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
       {sheet === 'energy' && <EnergySheet onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
       {sheet === 'timer' && <TimerSheet onClose={close} onSession={(session) => setSheet({ session })} />}
-      {sheet === 'mix' && <MixerSheet onClose={close} />}
+      {(sheet === 'mix' || sheet === 'noise') && <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />}
       {sheet === 'sensors' && <SensorsSheet onClose={close} />}
       {sheet === 'settings' && (
         <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />

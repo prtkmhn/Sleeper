@@ -26,7 +26,7 @@ import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
-export type GardenSheet = 'library' | 'timer' | 'mix' | 'sensors' | 'settings' | 'describe';
+export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe';
 
 const getTelemetry = () => player.telemetry;
 
@@ -417,13 +417,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
         <Sheet title="Tools" onClose={() => setMenu(false)}>
+          <h3>This song</h3>
           <div className="water-options">
             <button onClick={() => { setMenu(false); onSheet('mix'); }}>Mix</button>
-            {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(!mapOn); }}>{mapOn ? 'Close map' : 'Ocean map'}</button>}
             <button aria-pressed={st.favorites.includes(favKey)} onClick={() => toggleFavorite(favKey)}>{st.favorites.includes(favKey) ? 'Favorite ♥' : 'Add to favorites'}</button>
-            <button onClick={() => { setMenu(false); setShowGuide(true); }}>How to play</button>
-            {!era && <button onClick={() => { setMenu(false); openMap(false); void startSession('journey'); }}>Journey of life</button>}
             <button onClick={() => { setMenu(false); openMap(false); mood(); }}>Describe a mood</button>
+            <button onClick={() => { setMenu(false); onSheet('noise'); }}>Noise colors</button>
+            {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
+          </div>
+          <h3>Your body and phone</h3>
+          <div className="water-options">
+            <button className="tool-inputs" onClick={() => { setMenu(false); onSheet('sensors'); }}>Heart rate, steps and weather</button>
             {tiltSupported() && <button onClick={async () => {
               if (!st.tilt && tiltNeedsAsk() && await askTilt() !== 'granted') {
                 setMenu(false); say('Motion access is off for this site'); return;
@@ -431,9 +435,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
               settings.set({ tilt: !st.tilt });
             }}>{st.tilt ? 'Turn off tilt' : 'Tilt to look around'}</button>}
             <button onClick={() => { setMenu(false); setOutput(true); }}>Audio output</button>
-            <button onClick={() => { setMenu(false); onSheet('sensors'); }}>Sound inputs</button>
+          </div>
+          <h3>Help and more</h3>
+          <div className="water-options">
+            {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(!mapOn); }}>{mapOn ? 'Close map' : 'Ocean map'}</button>}
+            <button onClick={() => { setMenu(false); setShowGuide(true); }}>How to play</button>
+            {!era && <button onClick={() => { setMenu(false); openMap(false); void startSession('journey'); }}>Journey of life</button>}
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
-            {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
           <p className="hint">{matchMedia('(pointer:coarse)').matches
             ? 'Tap an animal for a solo, hold it to hear it alone. Slide it and its friends follow. Rest on open water and the nearest one comes; draw there for a melody. Spread two fingers for the map.'
