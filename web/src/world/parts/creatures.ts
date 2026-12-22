@@ -214,7 +214,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion') {
           paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
           continue;
         }
@@ -545,19 +545,16 @@ function anatomy(g:Geo, sp:Species, detail:number) {
     for(let i=0;i<27;i++) oval(.18+.13*sin(i*5),.03+.28*cos(i*2.4),.246*sin(i*2.4),.025,.032,.036,21);
   }
   if(['seal','seaLion','seaOtter'].includes(id)){
-    const ot=id==='seaOtter', y=ot?.14:0;
+    const ot=id==='seaOtter', y=ot?.14:id==='seaLion'?.008:0;
     for(const side of [-1,1]){
       // Set sockets into the widest head ring so the eyes follow the cheek.
-      const eye=ot?.079:.073;
+      const eye=ot?.079:id==='seaLion'?.092:.073;
       const [w,h,mid]=station(sp,eye);
       const z=w*.87;
       oval(.5-eye,mid+h*.37,side*z,.014,.015,.012,24);
-      if(id==='seaLion'){
-        const span=.275;
-        strand([[.21,-.012,.083*side],[.143,-.086,.155*side],[.071,-span*.78,.19*side],[.027,-span*.94,.207*side],[-.012,-span,.218*side]],.052,21,.13);
-      }
+      if(id==='seaLion') oval(.336,.061,.069*side,.024,.011,.009,21);
       oval(.479,y+.001,.024*side,.032,.029,.032,26);
-      if(id!=='seal') oval(.312,y+.053,side*.084,.02,.035,.017,21);
+      if(ot) oval(.312,y+.053,side*.084,.02,.035,.017,21);
       if(ot){
         strand([[.21,.01,.09*side],[.2,.058,.111*side],[.176,.1,.119*side],
           [.142,.135,.104*side],[.09,.159,.05*side]],.038,27,.75);
@@ -588,7 +585,6 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
     const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [40,74,75].includes(sp.pattern);
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
-      if(sp.id==='seaLion' && f.kind==='flipper' && f.at<.5) continue;
       addFin(g, sp, f);
     }
   }
@@ -702,17 +698,19 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
   // Otariids sweep the paired foreflippers. Phocids scull from the hips.
-  if(uPattern==74 && part==21. && q.x<.26){
+  if(uPattern==74 && part==2. && u<.66){
     float reach=smoothstep(.08,.32,length(q.yz));
-    float sweep=sin(ph+.6)*.46+.42*stroke;
-    p.z*=1.-reach*.47*(1.+sweep);
-    p.x-=uLen*reach*.125*sweep;
-    p.y+=uLen*reach*.09*cos(ph);
+    float beat=ph+.6-reach*.61;
+    float sweep=sin(beat)*(.74+.21*stroke);
+    p.z*=1.-reach*.23*(1.+sweep);
+    p.x-=uLen*reach*.112*sweep;
+    p.y+=uLen*reach*(.061+.131*cos(beat));
   }
   if(uPattern==40 || uPattern==74 || uPattern==75){
     float drive=.49+.31*cos(.43*ph)+.3*stroke;
     float hip=smoothstep(.38,1.,u);
     p.z+=uLen*hip*sin(ph-u*4.)*(uPattern==40?.138:.036)*drive;
+    if (uPattern==74) return p+vec3(0.,0.,bend*p.x*p.x/uLen);
     if (uPattern==40) {
       if (part==2.) p.y+=uLen*(q.x<0.?.033*hip:.37*max(.0,abs(q.z)-.09))*sin(ph+q.z*9.);
       p.z+=bend*p.x*p.x/uLen;
