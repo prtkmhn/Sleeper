@@ -45,9 +45,10 @@ if ! command -v xcodegen >/dev/null; then
   brew install xcodegen
 fi
 
-say "Building the 3D garden page"
-( cd "$root/web" && { [ -d node_modules ] || npm ci; } && npm run build:garden )
+say "Building the pages the app shows"
+( cd "$root/web" && { [ -d node_modules ] || npm ci; } && npm run build:garden && npm run build:app )
 test -s "$here/Lull/GardenWeb/build/garden.js" || die "The garden page didn't build."
+test -s "$here/Lull/GardenWeb/app/index.html" || die "The app page didn't build."
 
 say "Generating the Xcode project"
 ( cd "$here" && xcodegen generate --quiet )

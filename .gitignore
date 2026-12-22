@@ -7,6 +7,7 @@ ios/*.xcodeproj/
 ios/DerivedData/
 .swiftpm/
 ios/Lull/GardenWeb/build/
+ios/Lull/GardenWeb/app/
 ios/dd/
 ios/dd-device/
 ios/dd-device.log

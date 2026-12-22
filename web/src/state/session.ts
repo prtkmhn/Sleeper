@@ -11,10 +11,11 @@ import {
   applyLayerAdds, applyShape, applyTune, sessionById, sessionShape, type SessionPhase,
 } from '../core/sessions';
 import { player } from '../audio/player';
-import { connectHeartRate } from '../inputs/heart';
+import { connectHeartRate, phoneHeart } from '../inputs/heart';
 import { cachedPlace, requestPlace, type Place } from '../inputs/location';
 import { startSteps } from '../inputs/steps';
 import { fetchWeather, type Weather } from '../inputs/weather';
+import { answerPhone, onPhone, tellPhone } from './phone';
 import { addRecent, logSession, settings } from './store';
 import { applyTaste, learn, newTaste, nightReward, nightSeed, planNight, type Taste } from '../core/taste';
 
@@ -218,6 +219,12 @@ export async function toggleSteps(): Promise<void> {
 
 export async function toggleHeart(): Promise<void> {
   if (stopHeart) { stopHeart(); stopHeart = null; set({ heartRate: undefined, heartDevice: undefined }); recompute(); return; }
+  if (onPhone) {
+    if (!await phoneHeart()) return;
+    stopHeart = () => void tellPhone('heart', { on: false });
+    set({ heartDevice: 'Apple Watch' });
+    return;
+  }
   const c = await connectHeartRate(
     (bpm) => { set({ heartRate: bpm }); recompute(); },
     () => { stopHeart = null; set({ heartRate: undefined, heartDevice: undefined }); recompute(); },
@@ -335,6 +342,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
 }
 
 export function pause(): void {
+  if (state.sessionId === 'wakeup') quietAlarm();
   playRequest++;
   window.clearTimeout(fadeTimer);
   finishRun();
@@ -448,6 +456,13 @@ function checkAlarm(now: number): void {
   }
 }
 
+/** Stopping the morning music means you are up: the phone's own alarm skips today and waits for tomorrow. */
+function quietAlarm(): void {
+  const a = settings.get().alarm;
+  const rung = Date.now() >= new Date().setHours(a.hour, a.minute, 0, 0);
+  void tellPhone('alarm', { ...a, on: a.on && rung, fresh: true });
+}
+
 function tick(): void {
   const now = Date.now();
   checkAlarm(now);
@@ -482,6 +497,7 @@ export function setNatureLevel(layer: LayerName, v: number): void {
 }
 export function setAlarm(a: { on: boolean; hour: number; minute: number }): void {
   settings.set({ alarm: a });
+  void tellPhone('alarm', { ...a, fresh: true });
   set({ alarmFiredDay: '' });
 }
 export function setOceanLevel(v: number): void { settings.set({ ocean: Math.max(0, Math.min(1, v)) }); }
@@ -566,4 +582,33 @@ export function boot(): void {
     } catch { /* ignore */ }
   }
   window.addEventListener('pagehide', finishRun);
+  if (onPhone) meetPhone();
+}
+
+function meetPhone(): void {
+  const withTimer = (id: string, minutes = 0) => void play(id).then(() => { if (minutes > 0) setTimer('fixed', minutes); });
+  answerPhone({
+    play: withTimer,
+    pick: selectMode,
+    session: (id: string, minutes?: number) => void startSession(id, minutes || undefined),
+    say: (words: string) => void startPrompt(words),
+    sleep: () => withTimer('sleep', 90),
+    toggle,
+    stop: () => { pause(); setTimer('none'); },
+    heart: (bpm: number) => { if (stopHeart) { set({ heartRate: bpm }); recompute(); } },
+  });
+  let last = '';
+  const share = () => {
+    const m = modeById(state.modeId);
+    const now = { id: m.id, name: state.label ?? m.name, line: m.tagline, palette: m.palette, playing: state.playing,
+      phase: state.onBreak ? 'Break' : undefined, endsAt: state.timerEndsAt || state.phaseEndsAt };
+    // Siri or a widget can start the music before anyone has pressed Start.
+    if (state.playing && !settings.get().onboarded) settings.set({ onboarded: true, gardenHints: true });
+    const key = JSON.stringify(now);
+    if (key !== last) { last = key; void tellPhone('state', now); }
+  };
+  subs.add(share);
+  share();
+  const { alarm } = settings.get();
+  if (alarm.on) void tellPhone('alarm', alarm);
 }

@@ -51,6 +51,7 @@ jobs:
         run: |
           npm ci
           npm run build:garden
+          npm run build:app
           test -s ../ios/Lull/GardenWeb/build/garden.js
       - name: Generate Xcode project
         working-directory: ios

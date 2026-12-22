@@ -29,11 +29,12 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Build the 3D garden page the app shows
+      - name: Build the pages the app shows
         working-directory: web
         run: |
           npm ci
           npm run build:garden
+          npm run build:app
       - name: Generate Xcode project
         working-directory: ios
         run: |
@@ -52,6 +53,8 @@ jobs:
         run: |
           app=dd/Build/Products/Release-iphoneos/Lull.app
           test -s "$app/GardenWeb/build/garden.js"
+          test -s "$app/GardenWeb/app/index.html"
+          test -s "$app/samples/bank.json"
           # Ad-hoc sign so the app carries its entitlements (HealthKit); xtool re-signs with the real team
           # and asks Apple for the matching capabilities.
           for x in "$app"/PlugIns/*.appex; do [ -e "$x" ] && codesign --force --sign - "$x"; done
@@ -67,3 +70,54 @@ jobs:
           name: Lull-ipa
           path: ios/out/Lull.ipa
           retention-days: 14
+
+  # Opens the app on a simulator with a sound playing and keeps the pictures, so a build can be looked at without a phone.
+  look:
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the pages the app shows
+        working-directory: web
+        run: |
+          npm ci
+          npm run build:garden
+          npm run build:app
+      - name: Build and open the app
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          print([p['udid'] for r in sorted(d) if 'iOS' in r for p in d[r] if p['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$id"
+          xcodebuild -project Lull.xcodeproj -scheme Lull -configuration Debug -destination "id=$id" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -80; tail -n 25 build.log; exit 1; }
+          xcrun simctl bootstatus "$id" -b
+          mkdir -p look
+          xcrun simctl install "$id" dd/Build/Products/Debug-iphonesimulator/Lull.app
+          for song in focus sleep move; do
+            xcrun simctl launch --terminate-running-process "$id" com.prtkmhn.lull -play $song
+            sleep 30
+            xcrun simctl io "$id" screenshot look/$song-1.png
+            sleep 8
+            xcrun simctl io "$id" screenshot look/$song-2.png
+          done
+          xcrun simctl spawn "$id" log show --last 4m --style compact --predicate 'process == "Lull" AND eventMessage BEGINSWITH "Lull:"' | tee look/log.txt | tail -n 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Lull-look
+          path: ios/look
+          retention-days: 7

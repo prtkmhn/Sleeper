@@ -27,10 +27,10 @@ public struct LullStopIntent: LiveActivityIntent {
     }
 }
 
-/// Bedtime in one tap: Sleep, playing until you fall asleep.
+/// Bedtime in one tap: Sleep, fading out after 90 minutes.
 public struct LullSleepIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Sleep with Lull"
-    public static var description = IntentDescription("Plays Sleep and fades out once you've fallen asleep.")
+    public static var description = IntentDescription("Plays Sleep and fades out after 90 minutes.")
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
         LullRemote.handle?("sleep")

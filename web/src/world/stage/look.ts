@@ -35,10 +35,13 @@ export function stormSea(sea: Sea, dark: number, bolt: number): Sea {
     glow: dim(sea.glow, [.34, .42, .52]), sun: dim(sea.sun, [.2, .24, .3]) };
 }
 /** The same water before sunrise: what the moon leaves of its light, turning to its own colours as day comes, 0..1. */
+const mixTo = (from: number, k: number) => from + (1 - from) * k;
 export function dawnSea(sea: Sea, day: number): Sea {
-  const dim = (c: V3, night: V3): V3 => c.map((v, i) => v * (night[i] + (1 - night[i]) * day)) as V3;
+  const dim = (c: V3, night: V3): V3 => c.map((v, i) => v * mixTo(night[i], day)) as V3;
   return { ...sea, deep: dim(sea.deep, [.1, .2, .5]), mid: dim(sea.mid, [.1, .22, .5]), top: dim(sea.top, [.05, .16, .7]),
-    glow: dim(sea.glow, [.1, .22, .6]), sun: dim(sea.sun, [.07, .19, .52]) };
+    glow: dim(sea.glow, [.1, .22, .6]),
+    // Sand stays moonlit until the sky itself has some gold to give.
+    sun: sea.sun.map((v, i) => v * mixTo([.07, .19, .52][i], day * day)) as V3 };
 }
 
 const extinction: Record<string,number> = {

@@ -44,7 +44,7 @@ struct StartSessionIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        SessionModel.shared.startSession(session.rawValue, minutes: minutes)
+        LullWeb.shared.ask("session", session.rawValue, minutes ?? 0)
         return .result()
     }
 }
@@ -64,9 +64,7 @@ struct PlayModeIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let s = SessionModel.shared
-        s.select(Modes.byId(mode.rawValue))
-        if let m = minutes, m > 0 { s.setTimer(.minutes(m)) }
+        LullWeb.shared.ask("play", mode.rawValue, minutes ?? 0)
         return .result()
     }
 }
@@ -75,15 +73,15 @@ struct StopIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Stop Lull"
     @MainActor
     func perform() async throws -> some IntentResult {
-        SessionModel.shared.stopAll()
+        LullWeb.shared.ask("stop")
         return .result()
     }
 }
 
-/// "Compose rain on a tin roof with a slow cello": the on-device model writes a new soundscape and it plays.
+/// "Rain while I read for 45 minutes": Lull picks the sound, the layers and the length that fit the words.
 struct ComposeSoundscapeIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Compose a soundscape"
-    static var description = IntentDescription("Describe a place, a mood or a memory. Lull composes a new soundscape from it, on your iPhone, and plays it.")
+    static var description = IntentDescription("Say what you want to do or how you feel. Lull picks the sound that fits, on your iPhone, and plays it.")
 
     @Parameter(title: "Description", requestValueDialog: "What should it sound like?")
     var words: String
@@ -92,13 +90,12 @@ struct ComposeSoundscapeIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (c, _) = await SoundComposer.compose(words)
-        SessionModel.shared.select(c.mode)
-        return .result(dialog: "Playing \(c.mode.name).")
+        LullWeb.shared.ask("say", words)
+        return .result(dialog: "Playing it now.")
     }
 }
 
-/// A Focus filter: pick what Lull plays when a Focus turns on (Sleep Focus → Sleep until you're asleep).
+/// A Focus filter: pick what Lull plays when a Focus turns on (Sleep Focus → Sleep, fading out after 90 minutes).
 struct LullFocusFilter: SetFocusFilterIntent {
     static var title: LocalizedStringResource = "Set Lull's sound"
     static var description: IntentDescription? = IntentDescription("Lull switches to this sound when the Focus turns on.")
@@ -115,14 +112,9 @@ struct LullFocusFilter: SetFocusFilterIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let s = SessionModel.shared
-        let m = Modes.byId(mode.rawValue)
-        if autoplay || s.playing {
-            s.select(m)
-            if mode == .sleep || mode == .hibernation || mode == .lullaby { s.setTimer(.untilAsleep) }
-        } else {
-            Store.shared.lastMode = m.id
-        }
+        let bedtime = mode == .sleep || mode == .hibernation || mode == .lullaby
+        if autoplay { LullWeb.shared.ask("play", mode.rawValue, bedtime ? 90 : 0) }
+        else { LullWeb.shared.ask("pick", mode.rawValue) }
         return .result()
     }
 }

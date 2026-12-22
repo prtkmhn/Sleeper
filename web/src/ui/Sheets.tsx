@@ -3,6 +3,7 @@ import { modeById, NOISE_COLORS } from '../core/modes';
 import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
 import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
+import { onPhone } from '../state/phone';
 import {
   enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setHush, setTimer, setTrim, setTune, setVolume, startSession,
   toggleHeart, toggleSteps, useSession,
@@ -242,7 +243,7 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
       <div className="sensor">
         <div>
           <b>Heart rate</b>
-          <span>{s.heartDevice ? `${s.heartDevice} · ${s.heartRate ?? '–'} bpm` : hrOk ? 'Connect a Bluetooth chest strap or watch that broadcasts heart rate.' : 'This browser can\u2019t use Bluetooth. The iPhone app reads it from Apple Health.'}</span>
+          <span>{s.heartDevice ? `${s.heartDevice} · ${s.heartRate ?? '–'} bpm` : onPhone ? 'Read from your Apple Watch through Health.' : hrOk ? 'Connect a Bluetooth chest strap or watch that broadcasts heart rate.' : 'This browser can\u2019t use Bluetooth. The iPhone app reads it from Apple Health.'}</span>
         </div>
         <button className={`pill ${s.heartDevice ? 'on' : ''}`} disabled={!hrOk} onClick={() => void toggleHeart()}>{s.heartDevice ? 'On' : 'Connect'}</button>
       </div>
