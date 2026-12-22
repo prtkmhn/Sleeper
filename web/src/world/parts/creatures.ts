@@ -2138,7 +2138,7 @@ export class Creatures {
     form.heading=norm(add(form.heading,scale(sub(flat,form.heading),1-Math.exp(-sdt*1.1))));
     for(let j=0;j<bodies.length;j++){
       const sw=bodies[j], own=j?sw.size*sp.length:length, m=j?pod.members[j-1]:null;
-      let to=goal, hurry=chase, pace=Math.max(style.speed,inHand?4.4+.6*len(this.hand!.v):chase?3:0)*(free?intent.pace:1)*calm, arrive=inHand?2.2:Math.max(1.2,style.speed*1.7);
+      let to=goal, hurry=chase, pace=Math.max(style.speed,inHand?4.4+.6*len(this.hand!.v)/(1+own*.35):chase?3:0)*(free?intent.pace:1)*calm, arrive=inHand?2.2:Math.max(1.2,style.speed*1.7);
       if(inHand){
         if(j) to=this.around(i,j,bodies.length,length,style.speed,f);
         hurry=clamp(.4+len(sub(to,sw.pos))/9);
@@ -2160,13 +2160,14 @@ export class Creatures {
       if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
+      if(inHand) sw.pos=add(sw.pos,this.tow(sub(to,sw.pos),own,sdt));
       if(free && this.surfaceStage){
         const top=this.surfaceAt(sw.pos)-.7-.17*own;
         if(sw.pos[1]>top) sw.pos[1]+=(top-sw.pos[1])*(1-Math.exp(-sdt*5));
       }
       if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
-      form.positions[j]=sw.lift?add(sw.pos,[0,sw.lift,0]):sw.pos;
+      form.positions[j]=add(sw.pos,[0,sw.lift,0]);
     }
     if(school) form.spread=(inHand?.82:1.06)-.22*intent.energy+.13*drift(i+30,form.time*.12);
   }
@@ -2232,9 +2233,15 @@ export class Creatures {
     const h=this.hand;
     if(!h) return;
     const before=h.p;
-    h.p=add(h.p,scale(sub(h.to,h.p),1-Math.exp(-dt*9)));
+    h.p=add(h.p,scale(sub(h.to,h.p),1-Math.exp(-dt*15)));
     h.v=add(h.v,scale(sub(scale(sub(h.p,before),1/Math.max(dt,1e-3)),h.v),1-Math.exp(-dt*5)));
     h.turn+=dt; h.path.push(h.p);
+  }
+  /** The water your hand drags along carries whoever falls behind; close to the hand they swim on their own. */
+  private tow(d:V3,own:number,dt:number):V3 {
+    const gap=len(d), behind=gap-1.5-own*.2;
+    if(behind<=0) return [0,0,0];
+    return scale(d,Math.min(behind*8/(1+own*.07),42)*smooth(0,.7,this.hand!.turn)*dt/gap);
   }
   /** Where body j of a gathered group wants to be. */
   private around(i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
@@ -2931,7 +2938,9 @@ export class Creatures {
       ? Math.exp(-(((this.sincePass - 5.8) / .88) ** 2)) : 0;
     const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
     const speed = s.route.len / s.route.lap;
-    const k = 1 - Math.exp(-dt * 2.2), damp = Math.exp(-dt * 1.5);
+    // In your hand the whole school keeps up with it.
+    const led = this.hand?.groups.includes(groupIndex);
+    const k = 1 - Math.exp(-dt * (led ? 7 : 2.2)), damp = Math.exp(-dt * (led ? 5 : 1.5));
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
       const tight = (1 - 0.26 * beat + burst * .47) * spread * width;
