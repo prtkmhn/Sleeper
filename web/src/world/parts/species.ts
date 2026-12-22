@@ -567,8 +567,9 @@ SPECIES.seaOtter={...SPECIES.seal,id:'seaOtter',pattern:75,top:'#523325',belly:'
     [.95,.031,.025,-.06],[1,.022,.017,-.069]],
   fins:[{kind:'flipper',at:.725,sweep:.91,droop:.17,shape:[[0,0],[.012,.1],[.048,.17],[.07,.176],
     [.088,.149],[.106,.144],[.119,.123],[.089,.049],[.065,0]]}]};
-SPECIES.batRay={...SPECIES.eagleRay,id:'batRay',pattern:76,top:'#372f48',
-  body:[[0,.055,.032,.02],[.08,.17,.06,.014],[.21,.66,.05,0],[.31,.82,.026,.04],[.37,.56,.033,0],[.51,.13,.041,0],[.58,.012,.013,0],[1,.003,.003,-.03]]};
+SPECIES.batRay={...SPECIES.eagleRay,id:'batRay',pattern:76,top:'#312836',freq:.43,section:1.08,
+  body:[[0,.057,.03,.014],[.055,.128,.052,.011],[.113,.242,.068,.008],[.207,.59,.085,.004],
+    [.3,.817,.078,.004],[.354,.611,.066,0],[.435,.279,.051,-.004],[.515,.094,.034,-.006],[.58,.012,.013,-.009],[1,.003,.003,-.03]]};
 SPECIES.garibaldi={...SCHOOLS.garibaldi,top:'#ff6708',belly:'#ffb327'};
 SPECIES.rockfish={...SCHOOLS.rockfish,top:'#983a20'};
 // Round 5: the Reef and Surface species (their own file) go last, so they override earlier stand-ins like parrotfish.

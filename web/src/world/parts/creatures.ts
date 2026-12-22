@@ -53,7 +53,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
       // Preserve the thorax and taper the outer disc into a thin foil.
       const span = Math.abs(hw*cz);
-      const wing = sp.pattern===14 && u<.5;
+      const wing = (sp.pattern===14 || sp.pattern===76) && u<.55;
       const thickness = wing ? .36+1.02*Math.exp(-24*span*span) : 1;
       const y = (yo + bumps + thickness*hh*cy*(cy<0 ? 1-flat*.45 : 1)) * L;
       const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
@@ -101,7 +101,8 @@ const SCALED = new Set([10, 11, 20, 21, 22, 23, 43, 44, 45, 46, 48, 49, 50, 51, 
 /** Where the eye sits, from the shape of the head: [u, height, radius, how far round the side], in body lengths. */
 function eyeOf(sp: Species): [number, number, number, number] {
   if (OWN_EYES.has(sp.pattern)) return [0, 0, 0, 0];
-  if (sp.pattern === 7 || sp.pattern === 14) {
+  if (sp.pattern === 7 || sp.pattern === 14 || sp.pattern===76) {
+    if (sp.pattern===76) return [.073,.111,.014,0];
     return sp.pattern === 7 ? [0.063, 0.22, 0.017, 0] : [0.05, 0.091, 0.017, 0];
   }
   const positions: Record<string, [number, number, number]> = {
@@ -590,7 +591,7 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,14,40,74,75].includes(sp.pattern);
+    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,14,40,74,75,76].includes(sp.pattern);
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
@@ -664,7 +665,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==75 && part==27.) p.x+=.021*uLen*stroke*smoothstep(.055,.13,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
-  if((uPattern==7 && uEngine>.5) || uPattern==14) {
+  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==76) {
     // Integrate the changing tangent across the span, preserving wing length.
     // Avoid the hard centre crease that adding abs(z) to y produces on a stroke.
     float radius=abs(p.z);
@@ -673,7 +674,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     for(int j=0;j<5;j++) {
       float s=radius*(float(j)+.5)/4.5/uLen;
       float theta=smoothstep(.06,.44,s)*(.48*sin(phase-1.8*s-.6*u)+.20*stroke);
-      if (uPattern==14) {
+      if (uPattern==14 || uPattern==76) {
         float travel=phase-2.75*s-4.3*u;
         theta=smoothstep(.09,.34,s)*((.79+.19*stroke)*sin(travel)+.08);
       }
@@ -837,7 +838,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
+  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==76 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -1025,6 +1026,10 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       float jaw = 1.0 - smoothstep(.003,.012,abs(lp.y + .089 - .075*u));
       c *= 1.0 - .62 * jaw * (1.0 - smoothstep(.31,.42,u));
     }
+  } else if (p==76) {
+    c=mix(uBellyC*.66,uTopC,smoothstep(-.21,.17,up));
+    c*=.86+.23*vnoise(lp*21.);
+    shine=.12;
   } else if (p == 7 || p == 14) {
     float edge = smoothstep(-0.12, 0.12, up);
     c = mix(uBellyC, uTopC, edge);
@@ -1448,7 +1453,7 @@ void main() {
   if(ray || uPattern==8 || uPattern==2){
     // Preserve shell scutes and dark dorsal colours under the shallow-water key.
     lit=mix(lit,albedo*(.56+.44*softKey),.29);
-    lit+=vec3(.18,.38,.46)*rim*softKey*(uPattern==14?.27:1.);
+    lit+=vec3(.18,.38,.46)*rim*softKey*(uPattern==14 || uPattern==76 ? .27 : 1.);
   }
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
