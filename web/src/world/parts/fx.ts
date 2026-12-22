@@ -269,7 +269,8 @@ void main() {
     vec3 c = tint * (.16 + rim * 1.45 + canals * 0.68 + gonads * 1.3 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
     outColor = vec4(c * k * near, 0.0);
   } else {
-    float a = (1.0 - abs(vUv.x)) * (1.0 - vUv.y) * 1.2;
+    // Edge samples can lie just outside the strand, where this would turn negative and paint it black.
+    float a = max(0.0, 1.0 - abs(vUv.x)) * max(0.0, 1.0 - vUv.y) * 1.2;
     outColor = vec4(tint * a * (0.35 + 0.6 * uGlow) * k * near, 0.0);
   }
 }`;

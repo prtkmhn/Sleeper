@@ -9,6 +9,7 @@ uniform mat4 uInvViewProj;
 in vec2 vUv;
 out vec4 o;
 
+float checker(vec2 a) { a=floor(a); return fract(a.x*.5+a.y*a.y*.75); }
 float direct(sampler2DShadow tex,mat4 vp,vec3 p) {
   vec3 uv=(vp*vec4(p,1.)).xyz*.5+.5;
   float border=max(abs(uv.x-.5),abs(uv.y-.5));
@@ -22,7 +23,8 @@ void main(){
   float reach=min(length(delta),55.);
   if(d.y>.001) reach=min(reach,max(4.,-uCam.y)/d.y);
   int count=uQuality<.5?26:uQuality<1.5?11:7;
-  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  // An ordered 4x4 start offset: the blur below covers exactly 4x4, so its pattern cancels out.
+  float jitter=checker(gl_FragCoord.xy*.5)*.25+checker(gl_FragCoord.xy)+.03;
   vec3 integral=vec3(0.);
   for(int i=0;i<30;i++) {
     if(i>=count) break;
@@ -58,9 +60,9 @@ void main(){
   vec4 c=texture(uInput,vUv);
   vec3 sum=vec3(0.);
   float total=0.;
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-    vec4 a=texture(uInput,vUv+vec2(x,y)*pixel);
-    // Equal weights: the march's jitter spreads evenly over any 3x3 block, so a flat box cancels it.
+  // Four taps between texels average all sixteen neighbours.
+  for(int y=0;y<2;y++) for(int x=0;x<2;x++){
+    vec4 a=texture(uInput,vUv+(vec2(x,y)*2.-.5)*pixel);
     float w=1./(1.+5000.*pow(abs(a.a-c.a),2.));
     total+=w;
     sum+=a.rgb*w;

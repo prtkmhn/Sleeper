@@ -1093,8 +1093,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     c *= 0.95 + 0.08 * vnoise(lp * 30.0);
     shine *= 1.3;
   } else if (p == 5 || p == 6 || p == 13) {
-    float m = fbm(lp * (p == 5 ? 24.0 : 15.0));
-    c = mix(c, uAccentC, smoothstep(0.52, 0.68, m) * (p == 5 ? 0.85 : 0.45));
+    // Turned and warped, so the dapples never line up with the body.
+    vec3 q = mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6) * lp * (p == 5 ? 24.0 : 17.0);
+    float m = fbm(q + 1.4 * vnoise(q * .7 + 5.));
+    float dapple = p == 5 ? .85 * smoothstep(.52,.68,m) : (p == 6 ? .5 : .2) * smoothstep(.36,.74,m) * (.45 + .75 * vnoise(q * 5.3));
+    c = mix(c, uAccentC, dapple);
     if (p==6) shine=.14;
     if (p == 13) {
       float wrinkle = vnoise(vec3(lp.x * 97.0, lp.y * 17.0, lp.z * 17.0));
@@ -1609,7 +1612,7 @@ void main() {
   if((uPattern==13 || uPattern==6 || uPattern==12) && eyeMask<.1){
     // Compress bright body highlights without flattening the cyan contour.
     vec3 mottled=albedo*(.31+.45*softKey);
-    float scatter=smoothstep(.38,.72,vnoise(vLp*vec3(38.,56.,44.)));
+    float scatter=smoothstep(.3,.8,vnoise(mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vLp*52.));
     mottled+=vec3(.023,.046,.063)*scatter;
     lit=mix(lit/(1.+.72*lit),mottled,uPattern==13?.24:.54);
     lit+=vec3(.035,.18,.29)*rim*(.55+strike);
