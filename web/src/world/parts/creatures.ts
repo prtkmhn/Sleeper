@@ -2068,6 +2068,36 @@ export class Creatures {
     return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i))*(this.shade[i]??1);
   }
 
+  private rocks:{p:V3;r:number}[]=[];
+  private occupied:{p:V3;r:number}[]=[];
+
+  // Reserve space in draw order. Steer early with yielding(), then resolve
+  // residual overlaps on the drawn positions without feeding impulses back
+  // into yaw, pitch or the trail. Schools upload these same positions.
+  private reserve(p:V3,r:number):void {
+    for(let pass=0;pass<6;pass++){
+      let contact=false;
+      for(const list of [this.rocks,this.occupied]){
+        for(const b of list){
+          const x=p[0]-b.p[0], y=p[1]-b.p[1], z=p[2]-b.p[2];
+          const space=b.r+r, d2=x*x+y*y+z*z;
+          if(d2>=space*space) continue;
+          const d=Math.sqrt(d2);
+          if(d<.001) p[1]+=space;
+          else {
+            const k=(space-d)/d;
+            p[0]+=x*k; p[1]+=y*k; p[2]+=z*k;
+          }
+          contact=contact || space-d>.002;
+        }
+      }
+      const min=this.bed(p[0],p[2])+r;
+      if(p[1]<min){ p[1]=min; contact=true; }
+      if(!contact) break;
+    }
+    this.occupied.push({p,r});
+  }
+
   private floor?:readonly [number,number,string,string];
   private trail?:{i:number;p:V3;until:number};
   private surfaceStage=false;
@@ -2501,7 +2531,17 @@ export class Creatures {
     const realm=stage?.world;
     this.surfaceStage=realm==='coral';
     this.orbiting=stage?.id==='odyssey';
-    this.floor=stage && environmentFor(stage)?.floor;
+    const layout=stage && environmentFor(stage);
+    this.floor=layout?.floor;
+    this.rocks=(layout?.rocks??[]).map(([x,z,r])=>({p:[x,this.bed(x,z)-.15*r,z],r}));
+    // The central island and the two near flanks use the same locations
+    // across stages. Allow for the upper end of the random flank radii.
+    if(this.floor){
+      for(const [x,z,r] of [[-9,-12,8],[24,18,11],[-24,13,11]]){
+        const y=this.bed(x,z)+(x===-9?-.12:.15)*r;
+        this.rocks.push({p:[x,y,z],r:1.4*r});
+      }
+    }
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
     const controls=players.length;
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
@@ -2932,6 +2972,7 @@ export class Creatures {
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
       this.elapsed+=dt;
+      this.occupied.length=0;
       this.shore=f.shore; this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
         ? [pod.leader,...pod.members.map(m=>m.sw)].map((sw,j)=>({i,j,p:sw.pos,r:sw.size*pod.sp.length})) : []);
       this.moveHand(this.hand,dt);
@@ -2957,6 +2998,13 @@ export class Creatures {
         form.stroke+=dt*this.tempoScale*(form.intent ? .72+.62*form.intent.energy : 1)
           *(h ? h.swim[0]*h.drive : 1);
         this.stageMotion(i,form,dt,f,disturb);
+        const pod=this.pods[i];
+        if(pod && this.cast[i].role!=='garden'){
+          for(let j=0;j<form.visible;j++){
+            const sw=j?pod.members[j-1].sw:pod.leader;
+            this.reserve(form.positions[j],sw.size*pod.sp.length*.16);
+          }
+        }
         form.age+=dt;
         this.flash[i]*=Math.exp(-dt*2.2);
         const lead=this.soloist, bright=lead<0?1:lead===i?1.18:.62;
@@ -3217,7 +3265,9 @@ export class Creatures {
       let dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
       if (along) { dx += (along[0] - dx) * ring; dy += (along[1] - dy) * ring; dz += (along[2] - dz) * ring; }
       if (i >= form.visible) continue;
-      s.bufPos.set(form.place(i, s.pos, i3, f, L.dir), i * 4);
+      const drawn=form.place(i,s.pos,i3,f,L.dir);
+      if(playing && i<out) this.reserve(drawn,s.sp.length*s.bufPos[i*4+3]*.15);
+      s.bufPos.set(drawn,i*4);
       s.bufCol[i * 4 + 3] = form.alpha[i] * clamp(out - i);
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
       s.bufCol[i * 4 + 1] = L.bend * 0.5 + beat * .43 * Math.sin(s.phase[i]);
