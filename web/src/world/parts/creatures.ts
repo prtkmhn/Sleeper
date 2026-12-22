@@ -142,6 +142,38 @@ function addFinSurface(g: Geo, points: V3[], n: V3, u: number, part: number): vo
   }
 }
 
+// Loft an elliptical section between the leading and trailing edges of
+// a flipper. Intermediate ribs let the outer blade flex independently.
+function paddle(g: Geo, f: FinSpec, root: V3, chord: V3, span: V3, L: number, part: number, knobs=false) {
+  const normal = norm(cross(chord,span));
+  const shape = f.shape;
+  const start = Math.max(shape[0][1],shape[shape.length-1][1]);
+  const tip = Math.max(...shape.map(p=>p[1]));
+  const ribs = knobs ? 32 : 14, sides = 8;
+  for (let i=0; i<=ribs; i++) {
+    const t = i/ribs, reach = start+(tip-start)*t;
+    let fore=Infinity, aft=-Infinity;
+    for (let j=1;j<shape.length;j++) {
+      const [x,y]=shape[j-1], [X,Y]=shape[j];
+      if (y===Y || reach<Math.min(y,Y)-1e-7 || reach>Math.max(y,Y)+1e-7) continue;
+      const at=x+(X-x)*(reach-y)/(Y-y);
+      fore=Math.min(fore,at);
+      aft=Math.max(aft,at);
+    }
+    if (knobs) fore-=.009*Math.max(0,Math.sin(t*52))**2*Math.sin(t*Math.PI);
+    const width=Math.max(.0008,(aft-fore)*.5);
+    for (let j=0;j<sides;j++) {
+      const a=j*2*Math.PI/sides, x=Math.cos(a), y=Math.sin(a);
+      const p=add(root,scale(add(scale(span,reach),scale(chord,(fore+aft)*.5+width*x)),L));
+      const k=g.pos.length/3, next=k+((j+1)%sides-j);
+      g.pos.push(...add(p,scale(normal,L*width*.22*y)));
+      g.nrm.push(...norm(add(scale(normal,y),scale(chord,.22*x))));
+      g.uv.push(f.at,part+.86*t);
+      if(i) g.idx.push(k-sides,k,next-sides,next-sides,k,next);
+    }
+  }
+}
+
 function addFin(g: Geo, sp: Species, f: FinSpec): void {
   const L = sp.length;
   const [hw, hh, yo] = station(sp, f.at);
@@ -163,6 +195,10 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       break;
     case 'fluke':
       for (const side of [-1, 1]) {
+        if (sp.id==='humpback') {
+          paddle(g,f,[x0,yo*L,0],[-1,0,0],[0,.065,side],L,PART.tail);
+          continue;
+        }
         const lobe = f.shape.filter(([, span]) => span >= 0);
         addFinSurface(g, lobe.map(([a, b]) => [x0 - a * L, (yo + b * .075) * L, b * L * side]), [0, 1, 0], 1, PART.tail);
       }
@@ -178,6 +214,10 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
+        if (sp.id==='humpback') {
+          paddle(g,f,o,back,out,L,PART.side,true);
+          continue;
+        }
         const n = norm(cross(back, out));
         addFinSurface(g, f.shape.map(([a, b]) => add(o, add(scale(back, a * L), scale(out, b * L)))), n, u, PART.side);
       }
@@ -402,6 +442,13 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       if(i) g.idx.push(base-n,next-n,base,next-n,next,base);
     }
   }
+  if (id==='humpback') {
+    for (const side of [-1,0,1]) for (let i=0;i<6;i++) {
+      const u=.023+i*.033+.008*Math.abs(side);
+      const [w,h,y]=station(sp,u);
+      oval(.5-u,y+h*(side===0?.97:.61),w*side*.79,.007,.007,.008,0);
+    }
+  }
   if(id==='jelly'||id==='anemone'){
     const jelly=id==='jelly';
     if(jelly) {
@@ -522,7 +569,8 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    addBody(g, sp, Math.round(14 + 18 * detail), Math.round(8 + 10 * detail));
+    const profile = sp.id==='humpback';
+    addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       if((sp.id==='seaLion'||sp.id==='seal') && f.kind==='flipper' && f.at<.5) continue;
       addFin(g, sp, f);
@@ -613,7 +661,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  if(uSwim.x==2. || (part==2. && (uPattern==8 || uPattern==12))) p.y+=stroke*.55*abs(p.z);
+  if(uSwim.x==2. || (part==2. && uPattern==8)) p.y+=stroke*.55*abs(p.z);
   vec3 q=p/uLen;
   if(uPattern==70 || uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
@@ -648,6 +696,22 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   }
   if(uPattern==40 || uPattern==74 || uPattern==75){
     p.z+=uLen*smoothstep(.32,1.,u)*sin(ph-u*4.)*(uPattern==40?.11:.036);
+  }
+  if (uPattern==12) {
+    // Pitch travels from the peduncle into the lobes, with a pause
+    // between bursts. Keep the skull still and flipper roots attached.
+    float station=clamp(.5-q.x,0.,1.2);
+    float drive=.32+.68*smoothstep(-.68,.22,cos(ph*.41))+.2*stroke;
+    float tail=max(0.,(station-.22)/.78);
+    float wave=ph-station*uSwim.w;
+    float lift=sin(wave)+.14*sin(2.*wave);
+    p.y+=A*drive*tail*tail*lift;
+    if (part==2.) {
+      float reach=max(abs(q.z)-.075,0.);
+      p.y+=uLen*reach*(.25*sin(.56*ph-3.*reach)+.19*stroke);
+    }
+    p.z+=bend*p.x*p.x/uLen;
+    return p;
   }
   float env = 0.1 + 0.9 * u * u;
 #ifndef SCHOOL
@@ -715,7 +779,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if(uPattern==7 && uEngine>.5) {
+  if((uPattern==7 && uEngine>.5) || uPattern==12) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -948,8 +1012,13 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     if (part > 2.5 && part < 3.5) { c = mix(uTopC * .76, uAccentC * .72, spot(lp.xy * 24.0, .22)*.31); emit = 0.0; }
     shine *= 1.6;
   } else if (p == 12) {
-    if (part > 1.5 && part < 2.5) c = mix(uAccentC, uTopC, smoothstep(.62,.78,vnoise(lp * 21.0)) * .62);
-    float grooves = (1.0 - smoothstep(0.1, 0.35, abs(fract((lp.z + .18 * lp.y) * 53.0 + .25 * u) - 0.5))) * smoothstep(0.0, -0.6, up) * step(u, 0.45);
+    if (part > 1.5 && part < 2.5) c = mix(uAccentC*.72, uTopC, smoothstep(.54,.73,vnoise(lp * 21.0)) * .76);
+    if (part==0.) {
+      float bib=1.-smoothstep(-.055,-.015,lp.y+.015*vnoise(lp*37.));
+      c=mix(uTopC,uBellyC,bib*(1.-smoothstep(.41,.67,u)));
+    }
+    shine=.13;
+    float grooves = (1.0 - smoothstep(0.1, 0.35, abs(fract((lp.z + .18 * lp.y) * 53.0 + .25 * u) - 0.5))) * (1.-smoothstep(-.6,0.,up)) * step(u, 0.45);
     c = mix(c, uTopC, grooves * 0.4);
   } else if (p == 20 || p == 22) {
     c = mix(vec3(0.76, 0.92, 1.0), mix(vec3(0.01, 0.36, 0.44), vec3(0.05, 0.15, 0.55), vVar), smoothstep(-0.056, 0.02, lp.y));
@@ -1338,6 +1407,11 @@ void main() {
       float jawLine=abs(vLp.y+.089-.075*vUv.x);
       lit*=1.-.55*(1.-smoothstep(.003,.011,jawLine))*(1.-smoothstep(.23,.33,vUv.x));
     }
+  }
+  if(uPattern==12 && eyeMask<.1) {
+    // Broad matte diffuse response, with scattered light on the dorsal ridge.
+    vec3 hide=albedo*(.29+.66*softKey)+vec3(.012,.045,.07)*softKey;
+    lit=mix(lit,hide*(1.+pulse),.62);
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==25.) lit=vec3(.036,.003,.016);
