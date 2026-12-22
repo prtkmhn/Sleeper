@@ -1,4 +1,5 @@
 import { gait, Habit } from './habit-clock';
+import { swim, type Body } from './motion';
 import { expect, it } from 'vitest';
 import { STAGES } from '../../core/stage';
 import { lookAt, mul, perspective } from '../math';
@@ -10,6 +11,20 @@ function ensemble(){
   const gl=new Proxy({}, {get:(_,k)=>k==='getProgramParameter'?()=>true:k==='getActiveUniform'?()=>({name:'test'}):()=>({})});
   return new Creatures(gl as WebGL2RenderingContext);
 }
+
+it('bounds free cleaner acceleration when a host crosses behind it',()=>{
+  for(const hz of [30,60,120]){
+    const fish:Body={pos:[0,0,0],dir:[1,0,0],roll:0,bend:0,yawRate:0,pitchRate:0,speed:2,effort:1};
+    let worst=0;
+    for(let i=0;i<12*hz;i++){
+      const {speed,yawRate,pitchRate}=fish;
+      const side=Math.sin(3*i/hz);
+      swim(fish,[-8,4*side,side],4.2,1.7,3.6,1/hz,.8,1.1,true);
+      worst=Math.max(worst,Math.abs(fish.speed-speed),Math.hypot(fish.yawRate-yawRate,fish.pitchRate-pitchRate));
+    }
+    expect(worst*hz).toBeLessThanOrEqual(6.000001);
+  }
+});
 
 it('keeps five performers even if two schools exceed the old allocation',()=>{
   const a={...STAGES.study.cast[1],count:42};

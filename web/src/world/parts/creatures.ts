@@ -2419,7 +2419,8 @@ export class Creatures {
         else pace*=1-.48*habit.middle;
       }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
-      else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
+      else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive,
+        free && !held && !L.target && (id==='wrasse'||id==='butterflyfish'));
       if(held && !solo) sw.pos=add(sw.pos,this.tow(held,sub(to,sw.pos),own,sdt));
       if(free && this.surfaceStage){
         const top=this.surfaceAt(sw.pos)-.7-.17*own;
