@@ -462,6 +462,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   if (id==='spermWhale') {
     // Mandible converges to a slender chin below the melon.
     strand([[.19,-.069,0],[.27,-.085,0],[.36,-.087,0],[.438,-.082,0],[.463,-.076,0]],.037,0,.39);
+    oval(.46,-.076,0,.018,.015,.015,0);
     for (let k=0;k<6;k++) {
       const u=.73+.031*k, [,h,y]=station(sp,u);
       oval(.5-u,y+h*.93,0,.021-k*.001,.013-k*.0013,.012-k*.001,0);
@@ -1363,10 +1364,12 @@ void main() {
   if((uPattern==6 || uPattern==13 || uPattern==12) && eyeMask<.1){
     vec2 uv=vec2(vLp.x,vLp.y+.2*vLp.z);
     float wrinkle=vnoise(vec3(uv*vec2(48.,270.),1.));
-    float rake=abs(fract(134.*(uv.x-.56*uv.y+.64*uv.y*uv.y))-.5);
+    float rakes=104.*(uv.x-.56*uv.y+.64*uv.y*uv.y);
+    float rake=abs(fract(rakes)-.5);
     float scarMask=1.-smoothstep(.018,.049,length(uv-vec2(.16,.033)));
-    float scars=scarMask*(1.-smoothstep(.04,.16,rake));
-    float colony=spot(uv*140.,.24)*smoothstep(.71,.85,vnoise(vLp*18.));
+    float scars=scarMask*(1.-smoothstep(.04,.16,rake))*(1.-smoothstep(.29,.75,fwidth(rakes)));
+    float colony=spot(uv*69.,.21)*smoothstep(.7,.87,vnoise(vLp*23.));
+    colony*=1.-smoothstep(.24,.71,69.*length(fwidth(uv)));
     albedo=albedo*(.84+.28*wrinkle)+vec3(.23,.29,.31)*(scars*.49+colony);
     n=normalize(n+vec3(.0,wrinkle-.5,.0)*.13);
   }
@@ -1597,7 +1600,7 @@ void main() {
   if((uPattern==12 || uPattern==13) && eyeMask<.1) {
     // Broad matte diffuse response, with scattered light on the dorsal ridge.
     vec3 hide=albedo*(.29+.66*softKey)+vec3(.012,.045,.07)*softKey;
-    lit=mix(lit,hide*(1.+pulse),uPattern==13?.36:.62);
+    lit=mix(lit,hide*(1.+pulse),uPattern==13?.36:.52);
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==31.) lit=vec3(.012,.013,.014)*(.6+softKey)+vec3(.038)*pow(max(dot(n,h),0.),12.);
