@@ -773,7 +773,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
-  rebuild(true);
+  await scenery.prepare(() => rebuild(true));
   if (scenery.enhanced) {
     relief = tile(gl,1024,units.uRelief,RELIEF);
     waveSize = level===0 ? 512 : level===1 ? 256 : 128;

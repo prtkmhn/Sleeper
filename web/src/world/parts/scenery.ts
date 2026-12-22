@@ -49,7 +49,10 @@ class Geo {
 }
 
 /** Unit icosphere, subdivided; shared edges reuse vertices so the surface can be smoothed after shaping. */
+const spheres = new Map<number, { v: V3[]; f: [number, number, number][] }>();
 function icosphere(sub: number): { v: V3[]; f: [number, number, number][] } {
+  const cached = spheres.get(sub);
+  if (cached) return cached;
   const t = (1 + Math.sqrt(5)) / 2;
   let v: V3[] = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => norm(p as V3));
   let f: [number, number, number][] = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
@@ -65,7 +68,9 @@ function icosphere(sub: number): { v: V3[]; f: [number, number, number][] } {
     for (const [a, b, c] of f) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); nf.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
     f = nf; v = [...v];
   }
-  return { v, f };
+  const result = { v, f };
+  spheres.set(sub,result);
+  return result;
 }
 
 interface Spot { p: V3; n: V3 }
@@ -1112,8 +1117,33 @@ export class Scenery {
     return true;
   }
 
+  private startup?: Generator<void>;
+  private slicing = false;
+
+  // Only yield before the first frame. Later dives still swap the complete
+  // geometry atomically with their stage and raycast data.
+  async prepare(build: () => void) {
+    this.slicing = true;
+    try { build(); } finally { this.slicing = false; }
+    const work = this.startup;
+    this.startup = undefined;
+    if (!work) return;
+    let start = performance.now();
+    while (!work.next().done) {
+      if (performance.now()-start < 16) continue;
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      start = performance.now();
+    }
+  }
+
   private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
     this.free();
+    const work = this.geometry(look,bandY,seed,detail,layout);
+    if (this.slicing) this.startup = work;
+    else for (const _ of work) { /* synchronous scene change */ }
+  }
+
+  private *geometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): Generator<void> {
     const r = new Rand(seed), g = new Geo();
     g.enhanced = this.enhanced;
     g.detail = detail;
@@ -1194,10 +1224,12 @@ export class Scenery {
     const height = shelfHeight(layout?.floor, bandY, seed);
     const root = (x: number, z: number): V3 =>
       [x, (layout?.floor ? Math.max(height(x,z),groundY-5+bedHeight(x,z,seed)) : groundY + bedHeight(x,z,seed)) - .24, z];
+    yield;
     seabed(g, layout?.floor ? groundY - 5 : groundY, seed, look.islandStyle, look.realm === 'coral');
     // Leave the channel between the reefs open. A low home reef sits under the
     // routes. Taller outcrops and their gardens frame the edges of the screen.
     for (let i = 0; i < count; i++) {
+      yield;
       const home = i === 0;
       const flank = i === 1 || i === 2;
       const side = i % 2 ? 1 : -1;
@@ -1254,6 +1286,7 @@ export class Scenery {
       const shapes: V3[] = [[1.46, 0.68, 0.72], [0.82, 1.26, 0.87], [1.03, 0.54, 1.55]];
       for (const [index, [x, y, z, radius]] of shelvesByRealm[look.realm].entries()) {
         const shelves = island(g, [x, bandY + y, z], radius, look.islandStyle, seed + x, false, true, shapes[index]);
+        yield;
         for (let j = 0; j < shelves.length; j += Math.max(1, Math.ceil(shelves.length / 35))) {
           const p = shelves[j].p;
           if (look.realm === 'lagoon') {
@@ -1427,6 +1460,7 @@ export class Scenery {
             hex(i % 3 ? '#57eeda' : '#a282ff'));
         }
       }
+      yield;
       for (let i = 0; i < 29; i++) {
         const x = bottomRand.range(-29, 29), z = bottomRand.range(-14, 41);
         const p = root(x, z), size = bottomRand.range(0.7, 2.8);
@@ -1502,6 +1536,7 @@ export class Scenery {
         if (k < 0.4) branchCoral(g, r, p, r.range(1.2, 2.9), c); else if (k < 0.7) brainCoral(g, r, p, r.range(0.5, 1.1), c); else fanCoral(g, r, p, r.range(1.2, 2.4), c);
       }
     }
+    yield;
     // Bake contact shadows into the sand once, without a shadow pass or
     // a texture. The seabed is always the first mesh in this batch.
     for (const { p, r } of this.solids) {
@@ -1517,6 +1552,7 @@ export class Scenery {
     if (layout) {
       this.kelpFloor = layout.world === 'kelp';
       this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : layout.world === 'coral' ? .86 : 0;
+      yield;
       this.dressStage(g, layout, bandY, seed, giantKelp);
       if (layout.world === 'lagoon') {
         // The crowns carry colonies at several scales. Keep a sandy channel
@@ -1525,6 +1561,7 @@ export class Scenery {
         const colors = (layout.reefWall ? ['#bc73ff','#7e9bd8','#ff9f67','#9fe3e7'] :
           ['#ff7557','#ffb551','#ff638a','#fc936e','#b57cdf','#ffdb9b']).map(hex);
         for (const side of [-1,1]) for (let row=0;row<5;row++) {
+          yield;
           if (layout.reefWall && side===1) continue;
           const along = 22 - row*10;
           const bearing = layout.reefWall ? .45 : pastel ? .15 : layout.prop === 'white sand' ? -.12 : -.26;
@@ -1568,6 +1605,7 @@ export class Scenery {
         this.colors.kelpB = hex(layout.kelpColors[1]);
       }
     }
+    yield;
     const heat = new Float32Array(g.n);
     for (const { p, radius } of lamps) {
       const reach = radius * radius;
@@ -1597,7 +1635,9 @@ export class Scenery {
         { loc: 2, size: 1, data: new Float32Array(sizes) },
       ], new Uint16Array(indices));
     }
+    yield;
     if(g.enhanced) this.colonies(g,seed);
+    yield;
     this.uploadGeo(g, heat, plants);
     const kelpTint = layout?.kelpColors ?? (look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
       : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a']);
