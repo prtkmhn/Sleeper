@@ -1,14 +1,14 @@
 import type { GL } from './gl';
 
-type Pass = 'shadow' | 'scene' | 'shafts' | 'post';
+type Pass = 'shadow' | 'sky' | 'scenery' | 'creatures' | 'fx' | 'shore' | 'shafts' | 'post';
 
 // Recycle completed queries without blocking on GPU work.
 export function gpuTimer(gl: GL) {
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   if (!ext) return;
   const ms: Partial<Record<Pass, number>> = {};
-  const slots = Array.from({length: 24}, () => ({
-    q: gl.createQuery()!, pass: 'scene' as Pass, pending: false, valid: true
+  const slots = Array.from({length: 48}, () => ({
+    q: gl.createQuery()!, pass: 'sky' as Pass, pending: false, valid: true
   }));
   let cursor = 0, active = false;
   function end() {

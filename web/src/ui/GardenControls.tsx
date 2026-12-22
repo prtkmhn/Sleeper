@@ -1,3 +1,4 @@
+import { everyFrame } from '../world/pace';
 import { useEffect, useRef, useState } from 'react';
 
 export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools }: {
@@ -47,9 +48,8 @@ export function Tide({ value, onChange }: { value: number; onChange(v: number): 
   goal.current = value;
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let raf = 0, last = 0;
+    let last = 0;
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
       const t = still.matches ? 0 : now;
       shown.current += (goal.current - shown.current) * (1 - Math.exp(-Math.min(100, now - last) / 90)); last = now;
       const at = 14 + shown.current * (TIDE_W - 28);
@@ -62,8 +62,9 @@ export function Tide({ value, onChange }: { value: number; onChange(v: number): 
       lit.current?.setAttribute('d', to(at));
       drop.current?.setAttribute('transform', `translate(${at.toFixed(1)} ${tideY(at, t).toFixed(1)})`);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    draw(0);
+    everyFrame.add(draw);
+    return () => { everyFrame.delete(draw); };
   }, []);
   const slide = (e: React.PointerEvent) => {
     const r = root.current!.getBoundingClientRect(), pad = 14 * r.width / TIDE_W;

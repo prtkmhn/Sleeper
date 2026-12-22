@@ -1,3 +1,4 @@
+import { everyFrame } from './pace';
 import './reef.css';
 import { shoal } from './parts/env-shoal';
 import type { SceneryHit } from './parts/env-ray';
@@ -398,7 +399,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
     const busy = roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 || focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
-    const cap = busy && !reefOnly ? 60 : maxFps;
+    // A phone left alone for three minutes plays on at a lower rate, to save its battery.
+    const cap = busy && !reefOnly ? 60 : level && time - Math.max(0, lastTouch) > 180 ? Math.min(20, maxFps) : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
     const interval = 1000 / cap;
@@ -410,6 +412,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (nowMs + 1 < nextDrawMs) return;
     nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
+    if (!reefOnly) for (const run of everyFrame) run(nowMs);
     const started = performance.now();
     const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
     const dt = Math.min(0.05, realDt);
@@ -647,24 +650,28 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         if (!reefOnly) creatures.render(depth, scene.glow, true);
       });
     }
-    timer?.begin('scene');
     post.begin();
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    const sky = engine && reefSky ? reefSky : backdrop;
-    sky.use(); applyCommon(gl, sky, f);
-    if(sky.u.uSplit) gl.uniform1f(sky.u.uSplit, 0);
-    setBackdrop(gl, sky, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
-    gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const glow = scene.glow;
     const voidWater = !scenery.setStage && activeStage &&
       ((activeStage.world === 'coral' && activeStage.id !== 'skipping') || activeStage.look.props.some(p => p.startsWith('no floor')));
+    timer?.begin('scenery');
     if (!voidWater) {
       if(post.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       scenery.render(f, glow, current, !!post.msaa);
       if(post.msaa) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
+    // Open water fills only what the reef left empty: it is drawn at the far end of the depth range.
+    timer?.begin('sky');
+    gl.depthMask(false); gl.depthRange(1, 1);
+    const sky = engine && reefSky ? reefSky : backdrop;
+    sky.use(); applyCommon(gl, sky, f);
+    if(sky.u.uSplit) gl.uniform1f(sky.u.uSplit, 0);
+    setBackdrop(gl, sky, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
+    gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true); gl.depthRange(0, 1);
+    timer?.begin('creatures');
     if (!reefOnly && activeStage)
       bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.1 + 1.9 * fullness)));
     if (!reefOnly) {
@@ -675,9 +682,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         creatures.render({ ...f, proj: shifted, viewProj: mul(shifted, view) }, glow);
       } else creatures.render(f, glow);
     }
+    timer?.begin('fx');
     if (!voidWater && !(import.meta.env.DEV && debug>0)) scenery.renderPlumes(f);
     if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     const shoreKind = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
+    timer?.begin('shore');
     if (split) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);

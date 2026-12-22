@@ -1,3 +1,4 @@
+import { everyFrame } from '../../world/pace';
 import { feedback } from './light';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
@@ -301,11 +302,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       command({kind:'swell',part:musician(world!,i).part,amount:Math.max(-1,(1+(levels.get(i)??0))*(1-(k-begin)/.2)-1)});
     });
   }
-  let raf=0, beats=0, pulse=0, livesAt=0, groups='';
+  let beats=0, drawnAt=0, pulse=0, livesAt=0, groups='';
   let joining=player.telemetry.joining;
   const hits=[...player.telemetry.hits];
   function frame(t:number) {
-    raf=requestAnimationFrame(frame);
+    const steps=Math.min(6,(t-drawnAt)/16.7); drawnAt=t;
     light.draw(t,pair?[]:path,solo,gathered);
     if(!world) return;
     const tel=player.telemetry, playing=getSession().playing;
@@ -314,7 +315,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const q=drawn[tel.echoAt];
       if(q){light.flash('accent',0,...norm(q));world.stir?.(...norm(q),.5);}
     }
-    pulse=beats!==tel.beats?1:pulse*.92;
+    pulse=beats!==tel.beats?1:pulse*.92**steps;
     beats=tel.beats;
     world.setLevel?.(playing?tel.breath:.3,playing?pulse:0);
     if(playing && joining!==tel.joining) {
@@ -342,7 +343,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     });
     if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted);
   }
-  raf=requestAnimationFrame(frame);
+  everyFrame.add(frame);
   return {
     setMap(on:boolean) {
       if(map===on) return;
@@ -362,7 +363,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       world?.hold?.(-1); feature(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
       light.clear();
-      root.replaceChildren(); cancelAnimationFrame(raf);
+      root.replaceChildren(); everyFrame.delete(frame);
       el.removeEventListener('wheel',wheel);
       el.removeEventListener('pointerdown',down);
       el.removeEventListener('pointermove',move);

@@ -249,6 +249,10 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
   box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #c9f0ff80,inset 0 -3px 10px #7bd6ff33,0 5px 20px #0005;
   text-shadow:0 1px 4px #001528;
 }
+@media (pointer:coarse) {
+  /* Blurring a moving sea behind each button costs a phone more than the button is worth. */
+  .bubble,.player-tag,.recall { background-color:#0b3250a6; backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
 .bubble { position:relative; width:72px; height:72px; display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center;
   font-size:12px; font-weight:500; transition:transform .38s cubic-bezier(.22,1.65,.42,1); }
 .bubble::before { content:''; position:absolute; inset:1px; border-radius:inherit; opacity:.075; pointer-events:none;

@@ -1,4 +1,6 @@
+import { Crowd, type Shape } from './crowd';
 import { GardenRay } from './env-ray';
+import { type Cell, inView, coarser, intoCells, moved } from './cells';
 // The places you float past: rock and coral islands drifting in open water, their gardens of coral, anemones and
 // kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
@@ -1069,7 +1071,7 @@ void main() {
 }`;
 
 /** One strip of quads, x across -1..1 and y along 0..1, shared by every kelp blade and tentacle. */
-function strip(gl: GL, segs: number, across = 1): Mesh {
+function strip(segs: number, across = 1, upTo = Infinity): Shape {
   const p: number[] = [], idx: number[] = [];
   for (let i = 0; i <= segs; i++) for (let j = 0; j <= across; j++) {
     p.push(j / across * 2 - 1, i / segs, 0);
@@ -1077,7 +1079,18 @@ function strip(gl: GL, segs: number, across = 1): Mesh {
     const a = i * (across + 1) + j;
     idx.push(a, a + 1, a + across + 1, a + 1, a + across + 2, a + across + 1);
   }
-  return mesh(gl, [{ loc: 0, size: 3, data: new Float32Array(p) }], new Uint16Array(idx));
+  return { attrs: [{ loc: 0, size: 3, data: new Float32Array(p) }], index: new Uint16Array(idx), upTo };
+}
+
+/** Room each plant can fill as it sways. A blade (kind 6 and up) hangs from a point on its stem. */
+function plantBalls([base, dir, look]: number[][]): Float32Array {
+  const out = new Float32Array(base.length);
+  for (let i = 0; i < base.length; i += 4) {
+    const L = base[i + 3], blade = look[i + 2] > 5.5, at = blade ? look[i + 3] % 1 : .5;
+    for (let a = 0; a < 3; a++) out[i + a] = base[i + a] + dir[i + a] * at * L;
+    out[i + 3] = blade ? look[i] * 9 + .3 * L * at ** 1.5 + 1 : L * .85 + look[i] + 1;
+  }
+  return out;
 }
 
 export class Scenery {
@@ -1098,16 +1111,15 @@ export class Scenery {
   private previewNotes = 0;
   private depth: Program;
   private opaque?: Program;
-  private solidCount = 0;
+  /** The still reef in cells: solid rock and coral, seabed, fans. */
+  private cells: Cell[][] = [];
   private fans?: Program;
   private stat?: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
   private abyss = false;
-  private blades: Mesh;
-  private stageBlades?: Mesh;
   private stageSediment = 0;
-  private plants: Mesh | null = null; private plantCount = 0;
+  private plants: Crowd | null = null;
   private shelfLight = 0;
   private kelpFloor = false;
   private colors = { kelpA: hex('#2e4d1a'), kelpB: hex('#a8b545'), anemA: hex('#f0a0c0'), anemB: hex('#ffe3f0') };
@@ -1128,21 +1140,18 @@ export class Scenery {
   }
 
   constructor(private gl: GL, reef=false, shared?: Scenery) {
-    // A dive builder borrows programs and the strip. Only free its geometry.
+    // A dive builder borrows programs. Only free its geometry.
     if (shared) {
       this.depth = shared.depth;
       this.flora = shared.flora;
-      this.blades = shared.blades;
       this.opaque = shared.opaque;
       this.fans = shared.fans;
-      this.stageBlades = shared.stageBlades;
       this.plumeProgram = shared.plumeProgram;
       return;
     }
     this.depth = program(gl, STATIC_VS, DEPTH_FS, 'terrain shadow');
     this.prepareTerrain(reef);
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
-    this.blades = strip(gl, 18);
     if (this.preview) {
       // Recorder-only seam until the world dispatches stage and worklet notes.
       this.timing = new SceneryTiming(gl);
@@ -1150,7 +1159,7 @@ export class Scenery {
         lullSceneryNote: (part: Part) => this.note(part),
         lullSceneryTiming: () => ({ stage: this.builtStage?.id, ...this.timing?.snapshot(),
           notes: this.previewNotes,
-          triangles: (this.rocks?.count ?? 0) / 3 + (this.plants?.count ?? 0) * this.plantCount / 3 }),
+          triangles: (this.rocks?.count ?? 0) / 3, plants: this.plants?.count ?? 0 }),
       });
     }
   }
@@ -1250,7 +1259,6 @@ export class Scenery {
     if (!this.incoming) {
       const layout = environmentFor(stage);
       if (!layout) return true;
-      this.stageBlades ??= strip(this.gl, 20, 4);
       const builder = new Scenery(this.gl,true,this);
       builder.enhanced = true;
       builder.source = from;
@@ -1263,8 +1271,8 @@ export class Scenery {
   }
 
   private take(from: Scenery) {
-    this.rocks = from.rocks; this.solidCount = from.solidCount; this.patches = from.patches;
-    this.plants = from.plants; this.plantCount = from.plantCount; this.solids = from.solids; this.ray = from.ray;
+    this.rocks = from.rocks; this.cells = from.cells; this.view.fill(0); this.patches = from.patches;
+    this.plants = from.plants; this.solids = from.solids; this.ray = from.ray;
     this.plumes = from.plumes; this.plumeProgram ??= from.plumeProgram;
     this.colors = from.colors; this.abyss = from.abyss; this.stageSediment = from.stageSediment;
     this.shelfLight = from.shelfLight; this.kelpFloor = from.kelpFloor;
@@ -1837,7 +1845,7 @@ export class Scenery {
   }
 
 
-  private patches: {geo: Mesh; count: number}[] = [];
+  private patches: Crowd[] = [];
 
   // Small outcrops share geometry. Sample actual displaced vertices so rubble
   // and new growth sit against the stone even on the undercut shelves.
@@ -1845,21 +1853,30 @@ export class Scenery {
     const rng=new Rand(seed+461);
     const dyes=['#ff6437','#ff9472','#ff748f','#f9b951','#f4ce9f','#d55786'].map(hex);
     for (const kind of ['antler','chip','shell']) {
-      const unit=new Geo(), positions:number[]=[], colors:number[]=[];
-      if(kind==='antler') {
-        for(let i=-1;i<=1;i++) {
-          const z=rng.range(-.16,.16);
-          tube(unit,[[0,0,0],[i*.22,.45,z],[i*.32,.66,z],[i*.33,.89-.14*Math.abs(i),z]],
-            .108,.058,[1,1,1],MAT.coral,5);
+      const positions:number[]=[], colors:number[]=[];
+      const lean=kind==='antler' ? [0,1,2].map(()=>rng.range(-.16,.16)) : [];
+      const shape=(near:boolean,upTo:number):Shape => {
+        const unit=new Geo();
+        if(kind==='antler') lean.forEach((z,k)=>{
+          const i=k-1, tip:V3=[i*.33,.89-.14*Math.abs(i),z];
+          tube(unit,near?[[0,0,0],[i*.22,.45,z],[i*.32,.66,z],tip]:[[0,0,0],[i*.22,.45,z],tip],
+            .108,.058,[1,1,1],MAT.coral,near?5:3);
+        });
+        else {
+          const shell=icosphere(kind==='chip'||!near?0:1);
+          for(const p of shell.v) {
+            const lip = kind==='shell' ? .32+.07*Math.cos(11*Math.atan2(p[0],p[2])) : .57;
+            unit.v([p[0],p[1]*lip,p[2]*.67],norm([p[0],p[1]/lip,p[2]]),[1,1,1],MAT.coral);
+          }
+          for(const [i,j,k] of shell.f) unit.tri(i,j,k);
         }
-      } else {
-        const shell=icosphere(kind==='chip'?0:1);
-        for(const p of shell.v) {
-          const lip = kind==='shell' ? .32+.07*Math.cos(11*Math.atan2(p[0],p[2])) : .57;
-          unit.v([p[0],p[1]*lip,p[2]*.67],norm([p[0],p[1]/lip,p[2]]),[1,1,1],MAT.coral);
-        }
-        for(const [i,j,k] of shell.f) unit.tri(i,j,k);
-      }
+        return { upTo, index:new Uint16Array(unit.idx), attrs:[
+          {loc:0,size:3,data:new Float32Array(unit.pos)},
+          {loc:1,size:3,data:new Float32Array(unit.nrm)},
+          {loc:2,size:3,data:new Float32Array(unit.col)},
+          {loc:3,size:1,data:new Float32Array(unit.mat)}
+        ] };
+      };
       for(let i=0;i<g.n;i++) {
         const x=g.pos[i*3],y=g.pos[i*3+1],z=g.pos[i*3+2];
         const growth=kind==='antler';
@@ -1882,15 +1899,9 @@ export class Scenery {
         colors.push(...bud.tint,bud.p[0]);
       }
       if(!positions.length) continue;
-      const geo=mesh(this.gl,[
-        {loc:0,size:3,data:new Float32Array(unit.pos)},
-        {loc:1,size:3,data:new Float32Array(unit.nrm)},
-        {loc:2,size:3,data:new Float32Array(unit.col)},
-        {loc:3,size:1,data:new Float32Array(unit.mat)},
-        {loc:5,size:4,data:new Float32Array(positions),divisor:1},
-        {loc:6,size:4,data:new Float32Array(colors),divisor:1}
-      ],new Uint16Array(unit.idx));
-      this.patches.push({geo,count:positions.length/4});
+      const at=new Float32Array(positions), ball=at.slice();
+      for(let i=3;i<ball.length;i+=4) ball[i]=ball[i]*1.6+.4;
+      this.patches.push(new Crowd(this.gl,[at,new Float32Array(colors)],5,ball,[shape(true,g.detail<.9?13:30),shape(false,Infinity)]));
     }
   }
 
@@ -1996,25 +2007,15 @@ export class Scenery {
   }
 
   counts() {
-    return { plants: this.plantCount, terrainTriangles: (this.rocks?.count ?? 0) / 3 };
+    return { plants: this.plants?.count ?? 0, terrainTriangles: (this.rocks?.count ?? 0) / 3 };
   }
   ray?: GardenRay;
   private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
-    const pos = new Float32Array(g.pos), idx = new Uint32Array(g.idx), mat = new Float32Array(g.mat);
+    const pos = new Float32Array(g.pos), mat = new Float32Array(g.mat);
+    // Solid shelves first, then the deeper seabed. Only the last group, the fans, needs discard and alpha-to-coverage.
+    const { idx, cells } = intoCells(pos, g.enhanced && g.detail < .9 ? coarser(pos, g.idx, i => mat[i], i => mat[i] === MAT.fan) : g.idx, i => !g.enhanced ? 0 : mat[i] === MAT.fan ? 2 : mat[i] === MAT.sand ? 1 : 0, 3);
+    this.cells = cells; this.view.fill(0);
     if (g.enhanced) {
-      // Put opaque shelf geometry ahead of the deeper seabed. Only the
-      // final fan range needs discard and alpha-to-coverage.
-      const ends = new Uint32Array(3);
-      const group = (i:number) => mat[i]===MAT.fan ? 2 : mat[i]===MAT.sand ? 1 : 0;
-      for(let i=0;i<idx.length;i+=3) ends[group(idx[i])]+=3;
-      ends[1]+=ends[0];
-      this.solidCount=ends[1];
-      ends[2]=idx.length;
-      for(let i=0;i<idx.length;i+=3) {
-        const k=group(g.idx[i]);
-        const start=ends[k]-=3;
-        idx[start]=g.idx[i]; idx[start+1]=g.idx[i+1]; idx[start+2]=g.idx[i+2];
-      }
       this.prepareTerrain(true);
     }
     this.ray = new GardenRay(pos, idx, mat, plants);
@@ -2025,36 +2026,26 @@ export class Scenery {
       { loc: 3, size: 1, data: mat },
       { loc: 4, size: 1, data: heat },
     ], idx);
-    this.plantCount = plants[0].length / 4;
-    if (this.plantCount) {
-      const stripMesh = this.stageSediment && this.kelpFloor ? (this.stageBlades ??= strip(this.gl, 20, 4)) : this.blades;
-      this.plants = this.instanced(plants, stripMesh);
-    }
-  }
-
-  private instanced(data: number[][], blades: Mesh): Mesh {
-    const gl = this.gl, vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, blades.buffers[0]);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, blades.index!);
-    const buffers: Record<number, WebGLBuffer> = {};
-    data.forEach((d, i) => {
-      const b = gl.createBuffer()!, loc = 4 + i;
-      gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(loc, 1);
-      buffers[loc] = b;
-    });
-    gl.bindVertexArray(null);
-    return { vao, count: blades.count, index: blades.index, indexType: blades.indexType, buffers };
+    if (plants[0].length) this.plants = new Crowd(this.gl, plants.map(d => new Float32Array(d)), 4, plantBalls(plants),
+      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(12, 2, 22), strip(8, 2)] : [strip(18)]);
   }
 
   cast(f: Frame) {
     if (!this.rocks) return;
     this.depth.use();
     applyCommon(this.gl,this.depth,f);
-    draw(this.gl,this.rocks,this.gl.TRIANGLES);
-    for(const batch of this.patches) draw(this.gl,batch.geo,this.gl.TRIANGLES,batch.count);
+    this.drawRocks(f, 0, 1, 2);
+    for (const patch of this.patches) { patch.look(f.viewProj, f.cam); patch.draw(); }
+  }
+
+  /** Draws the cells of these groups that the frame can see. */
+  private seen: Cell[][] = [];
+  private readonly view = new Float32Array(16);
+  private drawRocks(f: Frame, ...groups: number[]): void {
+    const gl = this.gl;
+    gl.bindVertexArray(this.rocks!.vao);
+    if (moved(f.viewProj, this.view)) this.seen = this.cells.map(group => inView(group, f.viewProj, f.cam));
+    for (const g of groups) for (const c of this.seen[g] ?? []) gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, c.start * 4);
   }
 
   render(f: Frame, glow: number, current: V3, coverage=false): void {
@@ -2087,16 +2078,14 @@ export class Scenery {
         solid.use(); applyCommon(gl,solid,f);
         gl.uniform1f(solid.u.uReefNoteAge,f.time-this.reefNote);
         gl.uniform4fv(solid.u.uContact,this.touch);
-        gl.bindVertexArray(this.rocks.vao);
-        gl.drawElements(gl.TRIANGLES,this.solidCount,gl.UNSIGNED_INT,0);
-        for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
+        this.drawRocks(f, 0, 1);
+        for (const patch of this.patches) { patch.look(f.viewProj, f.cam); patch.draw(); }
         if(coverage) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         p.use();
-        gl.bindVertexArray(this.rocks.vao);
-        gl.drawElements(gl.TRIANGLES,this.rocks.count-this.solidCount,gl.UNSIGNED_INT,this.solidCount*4);
+        this.drawRocks(f, 2);
       } else {
-        draw(gl, this.rocks, gl.TRIANGLES);
-        for(const batch of this.patches) draw(gl,batch.geo,gl.TRIANGLES,batch.count);
+        this.drawRocks(f, 0, 1, 2);
+        for (const patch of this.patches) { patch.look(f.viewProj, f.cam); patch.draw(); }
       }
     }
     if (this.plants) {
@@ -2113,7 +2102,8 @@ export class Scenery {
       gl.uniform3fv(p.u.uKelpA, this.colors.kelpA); gl.uniform3fv(p.u.uKelpB, this.colors.kelpB);
       gl.uniform3fv(p.u.uAnemA, this.colors.anemA); gl.uniform3fv(p.u.uAnemB, this.colors.anemB);
       gl.uniform1f(p.u.uGlow, glow);
-      draw(gl, this.plants, gl.TRIANGLES, this.plantCount);
+      this.plants.look(f.viewProj, f.cam);
+      this.plants.draw();
     }
     if (this.preview) this.stones?.render(f);
     this.timing?.end(timing);
@@ -2137,11 +2127,11 @@ export class Scenery {
 
   free(): void {
     const gl = this.gl;
-    for(const batch of this.patches) freeMesh(this.gl,batch.geo);
+    for (const patch of this.patches) patch.free();
     this.patches.length=0;
     if (this.rocks) freeMesh(gl, this.rocks);
     if (this.plumes) freeMesh(gl, this.plumes);
-    if (this.plants) { for (const loc of [4, 5, 6]) gl.deleteBuffer(this.plants.buffers[loc]); gl.deleteVertexArray(this.plants.vao); }
+    this.plants?.free();
     this.builtStage = undefined;
     this.kelpNotes.fill(-100);
     this.kelpCursor = 0;
@@ -2150,15 +2140,13 @@ export class Scenery {
     this.stones?.reset();
     this.timing?.clear();
     this.solids = [];
-    this.rocks = null; this.plumes = null; this.plants = null; this.plantCount = 0;
+    this.rocks = null; this.plumes = null; this.plants = null;
   }
 
   destroy(): void {
     this.cancelArrival();
     this.free();
     this.stones?.destroy();
-    freeMesh(this.gl, this.blades);
-    if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
     this.gl.deleteProgram(this.depth.prog);
     if(this.opaque) this.gl.deleteProgram(this.opaque.prog);

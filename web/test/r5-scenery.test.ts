@@ -3,11 +3,11 @@ import { STAGES, STAGE_IDS } from '../src/core/stage';
 import { environmentFor } from '../src/world/parts/env-layout';
 import { sceneryPlayer } from '../src/world/parts/env-notes';
 import { Scenery, type RealmLook } from '../src/world/parts/scenery';
-import type { GL } from '../src/world/gl';
+import { mesh, type GL } from '../src/world/gl';
 
 vi.mock('../src/world/gl', () => ({
   draw: vi.fn(), freeMesh: vi.fn(),
-  mesh: () => ({ vao: {}, count: 3, index: {}, buffers: { 0: {} } }),
+  mesh: vi.fn(() => ({ vao: {}, count: 3, index: {}, buffers: { 0: {} } })),
   program: () => ({ prog: {}, u: {} }),
 }));
 
@@ -55,20 +55,22 @@ describe('Round 5 scenery layouts', () => {
       enableVertexAttribArray: vi.fn(), vertexAttribPointer: vi.fn(), vertexAttribDivisor: vi.fn(),
       deleteVertexArray: vi.fn(), deleteBuffer: vi.fn(), deleteProgram: vi.fn(),
     };
+    // Each build of the study or rain stage makes one crowd of plants, in three shapes.
+    const builds = () => vi.mocked(mesh).mock.calls.filter(([, attrs]) => attrs.some(a => a.loc === 6 && a.dynamic)).length / 3;
     const scenery = new Scenery(gl as unknown as GL);
     const kelp: RealmLook = {
       islands: 0, islandStyle: 'rock', kelp: 0, coral: 0, anemone: 0, accent: '#ffffff', realm: 'kelp',
     };
     scenery.setStage(STAGES.study);
     scenery.build(kelp, -22, 1, 0.75);
-    expect(gl.bufferData).toHaveBeenCalledTimes(3);
+    expect(builds()).toBe(1);
     scenery.setStage(STAGES.study);
     scenery.build(kelp, -22, 2, 0.5);
-    expect(gl.bufferData).toHaveBeenCalledTimes(3);
+    expect(builds()).toBe(1);
     scenery.setStage(STAGES.rain);
-    expect(gl.bufferData).toHaveBeenCalledTimes(6);
+    expect(builds()).toBe(2);
     scenery.build(kelp, -18, 2, 0.5);
-    expect(gl.bufferData).toHaveBeenCalledTimes(9);
+    expect(builds()).toBe(3);
     scenery.destroy();
   });
 });
