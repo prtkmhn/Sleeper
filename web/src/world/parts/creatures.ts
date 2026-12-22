@@ -666,8 +666,9 @@ uniform float uGhost;
 
 uniform vec3 uAction;
 uniform float uFish;
-float tailSlope=0.;
+vec3 localN;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
+  localN=aNrm;
   float stroke=uAction.x;
   if(uPattern==53 && part==2.){
     float span=smoothstep(.08,.52,abs(p.z/uLen));
@@ -679,25 +680,34 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==75 && part==27.) p.x+=.021*uLen*stroke*smoothstep(.055,.13,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
+  vec3 q=p/uLen;
+#ifndef SCHOOL
   if(uPattern==7 || uPattern==14 || uPattern==76) {
     // Integrate the changing tangent across the span, preserving wing length.
     // Avoid the hard centre crease that adding abs(z) to y produces on a stroke.
     float radius=abs(p.z);
     float phase=t*uSwim.y*6.2831853;
-    vec2 yz=vec2(0.);
+    vec2 yz=vec2(0.), chordSlope=vec2(0.), tangent=vec2(0.);
+    float lag=uPattern==7 ? 3.35 : 4.3;
+    float amplitude=(uPattern==7 ? .69 : .79)+.16*stroke;
     for(int j=0;j<5;j++) {
       float s=radius*(float(j)+.5)/5./uLen;
-      float travel=phase-(uPattern==7 ? 2.32*s+3.35*u : 2.75*s+4.3*u);
+      float travel=phase-(uPattern==7 ? 2.32 : 2.75)*s-lag*u;
       float flex=smoothstep(.09,uPattern==7 ? .46 : .34,s);
-      float theta=flex*((uPattern==7 ? .69 : .79)*sin(travel)+.08+.16*stroke*sin(travel));
-      yz+=vec2(sin(theta),cos(theta));
+      float theta=flex*(amplitude*sin(travel)+.08);
+      tangent=vec2(sin(theta),cos(theta));
+      yz+=tangent;
+      chordSlope+=vec2(tangent.y,-tangent.x)*(amplitude*flex*cos(travel));
     }
+    // Transport normals by the inverse transpose of the local shear.
+    // The span derivative is the tangent at the integration limit.
+    localN.z=(aNrm.z-sign(p.z)*tangent.x*aNrm.y)/max(.32,tangent.y);
+    localN.x-=dot(localN.yz,chordSlope*vec2(radius,p.z))*.2*lag/uLen;
     p.y+=radius*yz.x*.2;
     p.z*=yz.y*.2;
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  vec3 q=p/uLen;
   if (uPattern==70) {
     // Fast squeeze travels down the bell. The skirt opens slowly on refill.
     float lag=max(0.,.115-q.y);
@@ -729,11 +739,13 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     q.z+=.09*cos(t+q.x*6.);
     return q*uLen;
   }
+#endif
   if(uPattern==42 && part==4.) p.z+=.1*sin(t*2.)*smoothstep(.22,.68,q.x);
   if(uPattern==73) return p+uLen*vec3(0.,.051*sin(t*4.+q.x*17.)*smoothstep(.1,.56,-q.x),0.);
   float style = uSwim.x;
   float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
+#ifndef SCHOOL
   // Otariids sweep the paired foreflippers. Phocids scull from the hips.
   if(uPattern==74 && part==2. && u<.66){
     float reach=smoothstep(.08,.32,length(q.yz));
@@ -770,7 +782,10 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
         float angle=(.73+.13*stroke)*sin(cycle);
         float sweep=.44*sin(2.*cycle+.17)-.09;
         float pitch=cos(cycle)*.44*(q.x-.2+.47*reach);
-        p.y+=uLen*(reach*sin(angle)+pitch*smoothstep(0.,.12,reach));
+        float feather=smoothstep(0.,.12,reach);
+        localN.x-=.44*cos(cycle)*feather*aNrm.y;
+        localN.z=(aNrm.z-sign(q.z)*feather*(sweep*localN.x+sin(angle)*localN.y))/(cos(angle)*cos(sweep));
+        p.y+=uLen*(reach*sin(angle)+pitch*feather);
         p.x+=uLen*reach*sweep;
         p.z+=sign(q.z)*uLen*reach*(cos(angle)*cos(sweep)-1.);
       } else {
@@ -788,14 +803,19 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float tail=max(0.,(station-.22)/.78);
     float wave=ph-station*uSwim.w;
     float lift=sin(wave)+.14*sin(2.*wave);
+    float derivative=2.*tail*lift/.78-tail*tail*uSwim.w*(cos(wave)+.28*cos(2.*wave));
+    localN.x+=aNrm.y*derivative*uSwim.z*1.22*drive;
     p.y+=A*drive*tail*tail*lift;
     if (part==2.) {
       float reach=max(abs(q.z)-.075,0.);
-      p.y+=uLen*reach*(.25*sin(.56*ph-3.*reach)+.19*stroke);
+      float rake=.25*sin(.56*ph-3.*reach)+.19*stroke;
+      localN.z-=aNrm.y*sign(q.z)*(rake-.75*reach*cos(.56*ph-3.*reach));
+      p.y+=uLen*reach*rake;
     }
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
+#endif
   if (uFish>.5 && (style==1. || style==3.)) {
     // Body and fin vertices sample the same wave by physical position.
     // Its derivative shears normals with the peduncle, including instanced fish.
@@ -805,7 +825,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float angle=ph-x*uSwim.w;
     float amplitude=power*along*along;
     p.z+=uLen*amplitude*sin(angle);
-    tailSlope=2.*power*along*sin(angle)-amplitude*uSwim.w*cos(angle);
+    localN.x+=aNrm.z*(2.*power*along*sin(angle)-amplitude*uSwim.w*cos(angle));
     if (part==2.) {
       float reach=max(0.,abs(q.z)-.05);
       p.y+=uLen*reach*.43*sin(ph-2.*reach);
@@ -872,22 +892,12 @@ void main() {
   float s = iPos.w * (1.0 + 1.35 * uGhost);
   vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
-  vN = normalize(f * (aNrm.x+tailSlope*aNrm.z) + up * aNrm.y + side * aNrm.z);
+  vN = normalize(f * localN.x + up * localN.y + side * localN.z);
   vVar = iCol.x;
   vMember = vec2(iCol.w, float(gl_InstanceID));
 #else
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
-  vec3 localN=aNrm;
-  localN.x+=tailSlope*aNrm.z;
-  if(uPattern==7 || uPattern==14 || uPattern==76 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
-    vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
-    vec3 bitangent=cross(aNrm,tangent);
-    float e=.001*uLen;
-    vec3 a=swim(aPos+e*tangent,u-.001*tangent.x,part,uClock+uPhase,uBend)-lp;
-    vec3 b=swim(aPos+e*bitangent,u-.001*bitangent.x,part,uClock+uPhase,uBend)-lp;
-    localN=normalize(cross(a,b));
-  }
   vN = normalize(mat3(uModel) * localN);
   vVar = 0.0;
   vMember = uMember;
@@ -935,7 +945,18 @@ vec2 cells(vec2 p) {
   }
   return vec2(d1, d2);
 }
-float spot(vec2 p, float r) { return 1.0 - smoothstep(r * 0.75, r, cells(p).x); }
+float spot(vec2 p, float r) {
+  // Centres stay .1 inside their cell and r never exceeds .3.
+  // Only the nearest corner's four cells can possibly reach this pixel.
+  vec2 corner=floor(p+.5), f=p-corner;
+  float best=1.;
+  for (int y=-1;y<=0;y++) for(int x=-1;x<=0;x++) {
+    vec2 offset=vec2(x,y);
+    vec2 d=offset+.8*hash2(corner+offset)+.1-f;
+    best=min(best,dot(d,d));
+  }
+  return 1.-smoothstep(.75*r,r,sqrt(best));
+}
 
 vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine) {
   emit = 0.0;
@@ -1120,7 +1141,8 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c=mix(c,uAccentC*.5,seam*.86);
       shine=.19;
     } else {
-      float sc = 1.0 - smoothstep(0.0, 0.12, cells(vec2(lp.x, lp.y + lp.z) * 40.0).y - cells(vec2(lp.x, lp.y + lp.z) * 40.0).x);
+      vec2 scales=cells(vec2(lp.x,lp.y+lp.z)*40.);
+      float sc=1.-smoothstep(0.,.12,scales.y-scales.x);
       c=mix(mix(vec3(.095,.09,.043),uBellyC,.51*sc),uBellyC,1.-smoothstep(-.83,-.21,up));
       if (u<.075 && part==0.) {
         float beak=1.-smoothstep(.028,.044,u);
