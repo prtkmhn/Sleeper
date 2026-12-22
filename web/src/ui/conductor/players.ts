@@ -34,7 +34,8 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if(musician(world,i).part===part) until.set(i,performance.now()+3200);
       });
     },
-    draw(t:number,w:number,h:number,muted:Set<number>) {
+    /** `touched` is under a thumb: its name goes above it. */
+    draw(t:number,w:number,h:number,muted:Set<number>,touched=-1) {
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups;
@@ -56,7 +57,8 @@ export function tags(root: HTMLElement, world: World, start: number) {
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
         const top=h<540?96:170, bottom=h-(h<540?108:158);
-        const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4))));
+        const gap=Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
+        const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
         const y=candidates.sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired))
           .find(v=>v>=top && v<=bottom && !rows.some(r=>Math.abs(v-r.y)<33 && x<r.x+r.width+6 && x+width+6>r.x));

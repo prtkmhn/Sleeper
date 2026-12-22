@@ -1653,6 +1653,8 @@ const STYLE = { vertical: 0, lateral: 1, wing: 2, paddle: 3, drift: 4 } as const
 /** A point on the route plus a damped displacement while the group is being led. */
 const CLOSE_VISITORS = ['mola', 'whaleShark', 'humpback', 'spermWhale', 'manta', 'hammerhead', 'beluga', 'dolphin'];
 const PASS_LENGTH = 12;
+/** The part of a narrow screen the animals keep to, in half widths and half heights, and how much of it they cross in a second. */
+const FRAME = { side:.6, low:.48, high:.44, fast:.55 };
 const CROSSING_START = 3;
 const CROSSING_END = 9;
 const apparentLength = (sp: Species) => sp.id === 'mola' ? .88 : sp.id === 'manta' ? 1.35 : sp.id === 'narwhal' ? 1.32 : sp.id === 'octopus' ? 1.62 : 1.05;
@@ -2222,6 +2224,11 @@ export class Creatures {
       }
       if(free) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
+      if(free && !held && !L.target){
+        const seen=this.within(to,sw,own,f);
+        to=seen.to;
+        pace=Math.min(pace,seen.fast/clamp(len(sub(to,sw.pos))/arrive,.32,1.7+4.2*hurry));
+      }
       if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
@@ -2256,6 +2263,27 @@ export class Creatures {
     }
     const p=intent.route(C,reach,intent.rate(reach)*1.4-j*.42*tight);
     return add(p,[2.4*tight*drift(n,t*.21),2*tight*drift(n+1,t*.19),2.2*drift(n+2,t*.17)]);
+  }
+
+  /**
+   * On a narrow screen an animal comes about before it leaves the picture, and never crosses it faster than a thumb
+   * can follow. A wide window has room for the whole range, so nothing changes there.
+   */
+  private within(to:V3,sw:Swimmer,own:number,f:Frame):{to:V3;fast:number} {
+    const narrow=smooth(1.9,3.4,f.proj[0]);
+    if(!narrow) return {to,fast:Infinity};
+    const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
+    const d=sub(to,f.cam), deep=dot(d,f.fwd);
+    // Far enough back to see most of a big one, and to turn it round in the space there is.
+    const depth=Math.max(deep,own*f.proj[0]*.42,9), wide=depth/f.proj[0], tall=depth/f.proj[5];
+    const soft=(x:number,lo:number,hi:number)=>{ const c=(lo+hi)/2, h=(hi-lo)/2; return c+h*Math.tanh((x-c)/h); };
+    const x=dot(d,right), y=dot(d,upward), room=wide*FRAME.side;
+    const nx=soft(x,-room,room), ny=soft(y,-tall*FRAME.low,tall*FRAME.high);
+    const at=Math.max(6,dot(sub(sw.pos,f.cam),f.fwd));
+    return {
+      to:add(to,scale(add(add(scale(right,nx-x),scale(upward,ny-y)),scale(f.fwd,depth-deep)),narrow)),
+      fast:mix(40,at/f.proj[0]*FRAME.fast,narrow),
+    };
   }
 
   /** Big animals pass in front of you, never through you. */
@@ -2711,9 +2739,9 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
-  /** Pick in CSS pixels. A small turtle gets at least a 48px target and a pod
+  /** Pick in CSS pixels: the nearest group within `reach`. A pod
    * can be picked by a follower. For a broadside whale, follow the body axis. */
-  groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number): number {
+  groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 44): number {
     let best = -1, distance = Infinity;
     const hit = (i: number, pos: ArrayLike<number>, offset = 0) => {
       const x = pos[offset], y = pos[offset + 1], z = pos[offset + 2];
@@ -2722,7 +2750,7 @@ export class Creatures {
       const dx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w - nx) * width / 2;
       const dy = ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w - ny) * height / 2;
       const d = dx * dx + dy * dy;
-      if (d <= 44 * 44 && d < distance) { distance = d; best = i; }
+      if (d <= reach * reach && d < distance) { distance = d; best = i; }
     };
     this.pods.forEach((pod, i) => {
       const formation = this.formations[i];

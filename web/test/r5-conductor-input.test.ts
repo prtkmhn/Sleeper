@@ -12,7 +12,8 @@ function setup() {
   const world = {
     stage:'sleep', groups:[{id:'spermWhale',voice:'bells',part:'bass'},{id:'angler',voice:'bells'}],
     groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), hero:vi.fn(), attend:vi.fn(), mute:vi.fn(), dim:vi.fn(), lead:vi.fn(), touch:vi.fn(),
-    gather:vi.fn((groups:number[])=>groups), release:vi.fn()
+    gather:vi.fn((groups:number[])=>groups), release:vi.fn(),
+    groupScreen:vi.fn((i:number)=>({x:i?.5:-.5,y:0,r:.1}))
   };
   const canvas=Object.assign(new EventTarget(),{clientWidth:390,clientHeight:844,style:{},setPointerCapture:vi.fn()});
   const actions={map:vi.fn(),dive:vi.fn(),tools:vi.fn(),update:vi.fn(),step:vi.fn()};
@@ -84,7 +85,7 @@ it.each(['touch','mouse'])('steps to the next song on a quick %s swipe, even acr
 });
 it('mutes and recalls without triggering a sweep',()=>{
   const {send,world,actions,control}=setup();
-  send('pointerdown',90,600);send('pointerup',90,300);
+  send('pointerdown',90,600,1,0,1000,'mouse');send('pointerup',90,300,1,0,1080,'mouse');
   expect(actions.step).not.toHaveBeenCalled();
   expect(world.mute).toHaveBeenCalledWith(0,true,[0,1]);
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:-1});
@@ -104,16 +105,45 @@ it('ignores the right button',()=>{
 });
 it('a dragged group gathers at the hand, leaves the music alone and swims free on release',()=>{
   const {send,control,world}=setup();
-  send('pointerdown',90,400,1,0,1000);send('pointermove',90,320,1,0,1300);send('pointermove',220,276,1,0,1700);send('pointerup',220,276,1,0,2100);
-  expect(world.gather).toHaveBeenLastCalledWith([0],2*220/390-1,1-2*276/844);
+  send('pointerdown',90,400,1,0,1000);send('pointermove',90,340,1,0,1300);send('pointermove',220,276,1,0,1700);send('pointerup',220,276,1,0,2100);
+  // The hand floats 78 px above the thumb, so the thumb never covers the animals.
+  expect(world.gather).toHaveBeenLastCalledWith([0],2*220/390-1,1-2*(276-78)/844);
   expect(world.release).toHaveBeenCalledTimes(1);
   expect(conduct).not.toHaveBeenCalled();
   expect(world.mute).not.toHaveBeenCalled();
   control.dispose();
 });
-it('thrown any way, a player leaves that way with its level kept',()=>{
+it('never silences an animal by a thumb that slips',()=>{
+  const {send,control,world,actions}=setup();
+  send('pointerdown',90,400,1,0,1000);send('pointermove',92,330,1,0,1050);send('pointerup',94,220,1,0,1110);
+  send('pointerdown',90,400,1,0,2000);send('pointermove',120,440,1,0,2700);send('pointermove',160,560,1,0,2760);send('pointerup',190,680,1,0,2800);
+  expect(world.mute).not.toHaveBeenCalled();
+  expect(conduct).not.toHaveBeenCalled();
+  expect(actions.step).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('takes a tap that rolls, and holds the animal still from the first touch',()=>{
   const {send,control,world}=setup();
-  send('pointerdown',90,400,1,0,1000);send('pointermove',90,340,1,0,1050);send('pointerup',90,220,1,0,1110);
+  send('pointerdown',90,400,1,0,1000);
+  expect(world.groupAt).toHaveBeenLastCalledWith(2*90/390-1,1-2*400/844,95);
+  expect(world.hover).toHaveBeenLastCalledWith(0);
+  send('pointermove',100,411,1,0,1100);send('pointerup',101,413,1,0,1160);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'feature',part:'bass'});
+  expect(world.hover).toHaveBeenLastCalledWith(-1);
+  control.dispose();
+});
+it('brings the nearest animal to a thumb that rests on open water, and opens nothing',()=>{
+  const {send,control,world,actions}=setup();
+  send('pointerdown',300,500,1,0,1000);vi.advanceTimersByTime(700);
+  expect(world.gather.mock.calls[0][0]).toEqual([1]);
+  send('pointerup',300,500,1,0,2600);
+  expect(world.release).toHaveBeenCalledTimes(1);
+  expect(actions.tools).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('thrown any way by a mouse, a player leaves that way with its level kept',()=>{
+  const {send,control,world}=setup();
+  send('pointerdown',90,400,1,0,1000,'mouse');send('pointermove',90,340,1,0,1050,'mouse');send('pointerup',90,220,1,0,1110,'mouse');
   expect(world.mute).toHaveBeenLastCalledWith(0,true,[0,1]);
   expect(control.levels.get(0)??0).toBe(0);
   control.dispose();

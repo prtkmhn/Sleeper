@@ -5,7 +5,7 @@ import { player } from '../../audio/player';
 import { PARTS } from '../../core/voices';
 import { ENDING_MS, getSession, play, setVolume } from '../../state/session';
 import { noteFishParts } from '../fish';
-import { conductGesture, flick, HOLD_MS, type Sample } from '../gestures';
+import { conductGesture, fingertip, flick, HOLD_MS, REACH, thumbSwipe, type Sample } from '../gestures';
 import { musician, tags, type Ensemble } from './players';
 
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
@@ -102,6 +102,15 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // The animal the mouse last pointed at: a press still takes it if it has just swum out from under a resting mouse.
   let pointed:{i:number;p:Sample}|undefined;
   const heading=():readonly [number,number]|undefined=>flick(path);
+  /** The point that leads: the mouse itself, or the light above a thumb. */
+  const tip=(p:Sample,t=p.t)=>mouse||!path.length?p:fingertip(path[0],p,t);
+  /** A thumb starts to lead once its stroke is clearly not a swipe. */
+  const leads=(p:Sample)=>{
+    const far=Math.hypot(path[0].x-p.x,path[0].y-p.y), dt=p.t-path[0].t;
+    if(mouse || held) return far>=7;
+    const a=path.find(q=>p.t-q.t<=80)??path[0];
+    return far>=12 && (dt>520 || dt>160 && Math.hypot(p.x-a.x,p.y-a.y)<.6*Math.max(16,p.t-a.t));
+  };
   let pair:{span:number;y:number}|undefined;
   // The groups in hand.
   let gathered:number[]=[];
@@ -109,6 +118,15 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const now=world?.gather?.(gathered.includes(i)||gathered.length>3?gathered:[...gathered,i],...norm(p))??[];
     if(now.length>gathered.length) { labels?.show(i); light.flash('cue',0,i); }
     gathered=now;
+  }
+  /** A thumb resting on open water calls the nearest animal that can come. */
+  function call(p:Sample) {
+    const [x,y]=norm(p), w=el.clientWidth, h=el.clientHeight;
+    const near=(world?.groups??[]).flatMap((_,i)=>{
+      const g=muted.has(i)?null:world?.groupScreen?.(i);
+      return g?[{i,d:Math.hypot((g.x-x)*w,(g.y-y)*h)}]:[];
+    }).sort((a,b)=>a.d-b.d);
+    for(const {i} of near) { collect(i,p); if(gathered.length) return; }
   }
   function letGo() {
     if(!gathered.length) return;
@@ -132,6 +150,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     clearTimeout(timer);
     if(held && solo>=0) partAction(solo,'solo');
     letGo();
+    if(!mouse) world?.hover?.(-1);
     path=[]; contacts.clear(); pair=undefined; held=false; dragging=false;
     cursor('');
   }
@@ -149,16 +168,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     }
     path=[p]; mouse=e.pointerType==='mouse';
     if(map) return;
-    hit=world?.groupAt?.(...norm(p))??-1;
+    hit=world?.groupAt?.(...norm(p),mouse?REACH.mouse:REACH.thumb)??-1;
     if(hit<0 && mouse && pointed && p.t-pointed.p.t<1500 && Math.hypot(p.x-pointed.p.x,p.y-pointed.p.y)<30) hit=pointed.i;
     pointed=undefined;
     if(muted.has(hit)) hit=-1;
+    // It waits under the thumb, so there is time to take it.
+    if(hit>=0 && !mouse) { world?.hover?.(hit); labels?.show(hit); }
     const s=getSession();
     if(!s.playing && !s.starting) void play(mode,true);
     timer=window.setTimeout(()=>{
       held=true;
       if(hit>=0) partAction(hit,'solo');
-      else { path.push({...p,t:p.t+300}); light.flash('accent',0,...norm(p)); cursor('crosshair'); }
+      else {
+        path.push({...p,t:p.t+300}); light.flash('accent',0,...norm(p)); cursor('crosshair');
+        if(!mouse) call(p);
+      }
     },hit>=0?HOLD_MS:mouse?420:300);
   }
   function move(e:PointerEvent) {
@@ -194,40 +218,49 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     path.push(p);
     if(hit<0){
       const dx=prev.x-p.x,dy=prev.y-p.y,ds=Math.hypot(dx,dy);
-      const [x,y]=norm(p);
+      const at=tip(p), [x,y]=norm(at);
       if(held){
         distance+=ds;
-        const school=world?.groups.findIndex(g=>g.school)??-1;
-        world?.lead?.(school,x,y);
+        if(!gathered.length) world?.lead?.(world.groups.findIndex(g=>g.school),x,y);
         if(distance>=21 && p.t-sounded>=48){
           if(p.t-sounded>6000) drawn.length=0;
           distance=0;sounded=p.t;
-          player.pluck(x,y);drawn.push(p);
+          player.pluck(x,y);drawn.push(at);
           world?.stir?.(x,y,.46);
         }
       }else if(ds>0){
         const speed=ds/Math.max(1,p.t-prev.t);
         if(path.length%4===0) world?.stir?.(x,y,speed>.7?1:.22);
-        attend(p);
+        attend(at);
       }
     }
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
-    if(hit>=0 && (dragging || Math.hypot(path[0].x-p.x,path[0].y-p.y)>=7)) {
+    if(hit>=0 && (dragging || leads(p))) {
       // The whole group comes to the hand, and so does any other group it passes over.
-      if(!dragging) { dragging=true; world?.hover?.(-1); collect(hit,p); }
-      const over=world?.groupAt?.(...norm(p))??-1;
-      collect(over>=0 && !muted.has(over)?over:hit,p);
+      const at=tip(p);
+      if(!dragging) { dragging=true; world?.hover?.(-1); collect(hit,at); }
+      const over=world?.groupAt?.(...norm(at))??-1;
+      collect(over>=0 && !muted.has(over)?over:hit,at);
     }
   }
   function up(e:PointerEvent) {
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
     if(pair)world?.zoom?.(map?1:0);
-    if(held && hit<0 && path.length===2) actions.tools();
+    if(held && hit<0 && path.length===2 && mouse) actions.tools();
     // A quick swipe sideways is the next song, wherever it starts.
-    const quick=!map && !held && !pair && p.t-a.t<520 && Math.abs(p.x-a.x)>1.6*Math.abs(p.y-a.y) && conductGesture({target:'water',path:[...path,p]})==='sweep';
+    const quick=!map && !held && !pair && (mouse
+      ? p.t-a.t<520 && Math.abs(p.x-a.x)>1.6*Math.abs(p.y-a.y) && conductGesture({target:'water',path:[...path,p]})==='sweep'
+      : thumbSwipe([...path,p]));
     if(quick) { cancel(); actions.step(a.x>p.x?1:-1); return; }
-    if(dragging && !held) {
+    // A thumb rolls a little as it taps.
+    if(!mouse && !map && !held && !pair && hit>=0 && p.t-a.t<HOLD_MS && Math.hypot(p.x-a.x,p.y-a.y)<22) {
+      const i=hit;
+      cancel(); partAction(i,'cue');
+      return;
+    }
+    // Only a mouse throws an animal away. A thumb that slips just lets it go.
+    if(dragging && !held && mouse) {
       path.push(p);
       const way=heading();
       // A quick throw, or one that ends at the edge, sends it away. A longer lead just lets it go.
@@ -245,7 +278,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const id=world?.mapHit?.(...norm(p));
       if(id && Math.hypot(a.x-p.x,a.y-p.y)<12) actions.dive(id);
     } else if(hit>=0) {
-      const way=heading();
+      const way=mouse?heading():undefined;
       if(way) partAction(hit,'mute',0,way);
       else if(kind==='cue') partAction(hit,kind);
     } else if(kind==='accent') {
@@ -307,8 +340,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const hits=[...player.telemetry.hits];
   function frame(t:number) {
     const steps=Math.min(6,(t-drawnAt)/16.7); drawnAt=t;
-    light.draw(t,pair?[]:path,solo,gathered);
+    const last=path[path.length-1];
+    light.draw(t,pair?[]:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),solo,gathered);
     if(!world) return;
+    // The light keeps rising over a resting thumb, and the animals with it.
+    if(!mouse && gathered.length && last) world.gather?.(gathered,...norm(tip(last,t)));
     const tel=player.telemetry, playing=getSession().playing;
     if(echoes!==tel.echoes){
       echoes=tel.echoes;
@@ -341,7 +377,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(playing && tel.hits[k]>hits[k]) world.note?.(part);
       hits[k]=tel.hits[k];
     });
-    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted);
+    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1);
   }
   everyFrame.add(frame);
   return {

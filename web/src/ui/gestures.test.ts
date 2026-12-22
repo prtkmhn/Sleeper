@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { classify, drawCanStart, pairGesture } from './gestures';
+import { classify, drawCanStart, fingertip, pairGesture, thumbSwipe } from './gestures';
 
 // Chromium pointer traces at 390 × 844. Single samples are x, y, milliseconds.
 // Pair samples are simultaneous contact positions x1, y1, x2, y2.
@@ -51,6 +51,23 @@ it('holds the note onset through the recorded flick and admits the slow draw', (
   const draw = path(traces.draw);
   expect(drawCanStart(draw.slice(0, 1))).toBe(false);
   expect(drawCanStart(draw.slice(0, 4))).toBe(true);
+});
+it('takes a thumb arc as a swipe, and a slow, short or steep stroke as something else', () => {
+  expect(thumbSwipe(path(traces.flick))).toBe(true);
+  // A right thumb swings around its joint: the stroke bends as it goes.
+  expect(thumbSwipe(path([[330,600,0],[285,570,45],[230,556,90],[170,560,140],[120,582,190]]))).toBe(true);
+  expect(thumbSwipe(path(traces.draw))).toBe(false);
+  expect(thumbSwipe(path([[300,600,0],[270,600,100],[256,600,180]]))).toBe(false);
+  expect(thumbSwipe(path([[300,700,0],[270,640,80],[220,560,170]]))).toBe(false);
+  expect(thumbSwipe(path([[200,600,0],[290,600,120],[200,600,240],[120,600,330]]))).toBe(false);
+});
+it('lets the light rise from under a thumb once the stroke goes on', () => {
+  const [a,b,c] = path([[200,600,0],[200,600,100],[240,640,900]]);
+  expect(fingertip(a,b)).toEqual(b);
+  expect(fingertip(a,c)).toEqual({ ...c, y: 562 });
+  const mid = fingertip(a,b,260).y;
+  expect(mid).toBeLessThan(600);
+  expect(mid).toBeGreaterThan(522);
 });
 import { conductGesture } from './gestures';
 

@@ -108,7 +108,7 @@ export interface World {
   /** The groups of animals in the water and the part of the music each one plays. */
   readonly groups: Group[];
   /** The group under a screen point (-1..1, y up), or -1. */
-  groupAt(nx: number, ny: number): number;
+  groupAt(nx: number, ny: number, reach?: number): number;
   /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
   lead(i: number, nx: number, ny: number): void;
   hold(i: number): void;
@@ -895,7 +895,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get groups() { return creatures.groups; },
     mute(i, on, way) { creatures.mute(i, on, way); },
     dim(i, amount) { creatures.dim(i, amount); },
-    groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
+    groupAt(nx, ny, reach) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight, reach) : -1; },
     lead(i, nx, ny) {
       lastTouch = time;
       const g = creatures.groupPos(i);

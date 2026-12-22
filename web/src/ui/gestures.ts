@@ -114,6 +114,26 @@ export function conductGesture(input: Stroke) {
   return dt>=120 && length<1.38*Math.hypot(x,y) && length/dt<.38 && length>12 && Math.max(x,y)>1.15*Math.min(x,y)?'look':'none';
 }
 
+/** How far above a thumb its light floats, so the thumb never covers what it leads. */
+const TIP = 78;
+/** How near a tap must be, in pixels, for an animal to take it: a thumb covers about as much, a mouse points. */
+export const REACH = { thumb: 95, mouse: 44 };
+
+/** Where a thumb's light is at time t. It starts at the skin and rises clear as the stroke goes on. */
+export function fingertip(start: Sample, p: Sample, t = p.t): Sample {
+  const k = Math.max(0, Math.min(1, (t - start.t - 120) / 280));
+  return { ...p, y: p.y - TIP * k * k * (3 - 2 * k) };
+}
+
+/** A thumb swings around its joint: its swipe is a quick arc, never a slow line. */
+export function thumbSwipe(path: Sample[]): boolean {
+  const a = path[0], b = path[path.length - 1], dt = b.t - a.t;
+  const x = Math.abs(b.x - a.x), y = Math.abs(b.y - a.y);
+  let length = 0;
+  for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  return dt < 520 && x > 55 && x > 1.3 * y && x > dt * .3 && length < 1.45 * x;
+}
+
 /** The way a stroke was still moving when it was let go (x right, y up), if it was thrown. */
 export function flick(path: Sample[]): readonly [number, number] | undefined {
   const b = path[path.length - 1], a = path.find((p) => b.t - p.t <= 110) ?? path[0];
