@@ -203,7 +203,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       break;
     case 'fluke':
       for (const side of [-1, 1]) {
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='blueWhale') {
           paddle(g,f,[x0,yo*L,0],[-1,0,0],[0,.065,side],L,PART.tail);
           continue;
         }
@@ -222,7 +222,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter' || sp.id==='turtle') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='blueWhale' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter' || sp.id==='turtle') {
           paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
           continue;
         }
@@ -806,7 +806,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     }
     return p;
   }
-  if (uPattern==12 || uPattern==13 || uPattern==3) {
+  if (uPattern==12 || uPattern==13 || uPattern==3 || uPattern==6) {
     // Pitch travels from the peduncle into the lobes, with a pause
     // between bursts. Keep the skull still and flipper roots attached.
     float station=clamp(.5-q.x,0.,1.2);
@@ -1093,6 +1093,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p == 5 || p == 6 || p == 13) {
     float m = fbm(lp * (p == 5 ? 24.0 : 15.0));
     c = mix(c, uAccentC, smoothstep(0.52, 0.68, m) * (p == 5 ? 0.85 : 0.45));
+    if (p==6) shine=.14;
     if (p == 13) {
       float wrinkle = vnoise(vec3(lp.x * 97.0, lp.y * 17.0, lp.z * 17.0));
       float flank=smoothstep(.29,.44,u)*(1.-smoothstep(.73,.91,u));

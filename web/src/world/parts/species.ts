@@ -80,9 +80,9 @@ export const SPECIES: Record<string, Species> = {
     fins: [
       { kind: 'dorsal', at: 0.76, shape: [[0, 0], [0.01, 0.012], [0.025, 0.022], [0.03, 0.018], [0.04, 0]] },
       { kind: 'pectoral', at: 0.26, shape: [[0, 0], [.013,.049],[.036,.102],[.076,.147],[.096,.152],[.088,.092],[.066,.032],[.055,0]], droop: .85, sweep: .54 },
-      { kind: 'fluke', at: 0.96, shape: mirror([[0, 0], [0.03, 0.05], [0.07, 0.12], [0.09, 0.15], [0.08, 0.1], [0.06, 0.03], [0.07, 0]]) },
+      { kind: 'fluke', at: .948, shape: [[0,0],[.021,.068],[.051,.132],[.101,.176],[.111,.18],[.088,.119],[.078,.046],[.059,0]] },
     ],
-    swim: 'vertical', freq: 0.22, amp: 0.035, wave: 2.6, speed: 2.6, pattern: 6,
+    swim: 'vertical', freq: .28, amp: .062, wave: 3.1, speed: 2.6, pattern: 6,
     top: '#203d59', belly: '#738999', accent: '#92acc7', group: [1, 1],
   },
   humpback: {
