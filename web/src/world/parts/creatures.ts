@@ -2397,10 +2397,12 @@ export class Creatures {
   private around(h:Hand,i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
     const slot=h.groups.indexOf(i), way=slot%2?-1:1;
     const wide=len(sub(h.p,f.cam))/f.proj[0];
-    const R=Math.min(clamp(length*(.3+.13*n),1.7,7),h===this.star?wide*.42:7)+slot*1.9;
+    const room=clamp(length*(.3+.13*n),1.7,7), R=Math.min(room,h===this.star?wide*.42:7)+slot*1.9;
+    // A narrow screen has no room for the whole ring, so the group winds up it like a spiral stair.
+    const stair=h===this.star?((j+.5)/n-.5)*Math.min((room-R)*5,wide*1.7):0;
     const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)+.75)+slot*2.1+j*2*Math.PI/n;
     const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=(h===this.star?.16:.42)*Math.sin(h.turn*.23+slot*1.7);
-    const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,R*(tilt*Math.cos(a)+(h===this.star?.14:.3)*Math.sin(a*2+j)),0])));
+    const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,stair+R*(tilt*Math.cos(a)+(h===this.star?.14:.3)*Math.sin(a*2+j)),0])));
     const quick=smooth(2.5,9,len(h.v));
     if(quick<=0) return wheel;
     const back=h.path.at(h.p,norm(add(h.v,[1e-3,0,0])),(j+slot*1.4)*Math.min(length*.5,3.4));

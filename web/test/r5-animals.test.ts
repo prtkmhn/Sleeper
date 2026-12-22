@@ -102,3 +102,24 @@ it.each([['phone',.46],['laptop',1.6]] as const)('keeps every tapped animal in t
     c.clear();
   }
 });
+it('gives every fish of a leading group its own room on a narrow phone',()=>{
+  const view=lookAt([0,-18,45],[0,-18,0],[0,1,0]), proj=perspective(1.1,.46,.1,420);
+  for(const [stage,species] of [[STAGES.rain,'rockfish'],[STAGES.focus,'clownfish'],[STAGES.skipping,'flyingFish'],[STAGES.uplift,'wrasse']] as const){
+    const c=animals();
+    c.populateCast(stage.cast,[0,-22,0],7,1);
+    const f={time:0,cam:[0,-18,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    const tick=(n:number)=>{for(let j=0;j<n;j++){f.time+=1/30;c.update(1/30,f,[]);}};
+    tick(60); c.feature(c.groups.findIndex(g=>g.species===species)); tick(300);
+    const pod=(c as any).pods.find((p:any)=>p.sp.id===species), fish=[pod.leader,...pod.members.map((m:any)=>m.sw)];
+    expect(fish.length,species).toBeGreaterThan(2);
+    let touching=0;
+    for(let k=0;k<100;k++){
+      tick(5);
+      // Three points along each body, nearer than half a body width means they pass through each other.
+      const bodies=fish.map(sw=>({own:sw.size*pod.sp.length,at:[-.3,0,.3].map(u=>sw.pos.map((v:number,q:number)=>v+sw.dir[q]*u*sw.size*pod.sp.length))}));
+      if(bodies.some((a,x)=>bodies.some((b,y)=>y>x&&a.at.some(p=>b.at.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.1*(a.own+b.own)))))) touching++;
+    }
+    expect(touching,stage.id+' '+species).toBeLessThan(10);
+    c.clear();
+  }
+});
