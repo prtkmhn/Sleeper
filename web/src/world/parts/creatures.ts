@@ -1664,6 +1664,14 @@ export class Creatures {
   /** Where a leaping animal broke the surface since the last frame. */
   splashes:{p:V3;s:number}[]=[];
   private crowd:{i:number;j:number;p:V3;r:number}[]=[];
+  private shore?:Frame['shore'];
+  /** Height of the surface over a point, as it is drawn on screen. */
+  private surfaceAt(p:V3):number {
+    const s=this.shore;
+    return s && this.surfaceStage ? s.eye[1]+s.slope*Math.max(6,dot(sub(p,s.eye),s.ahead)) : 0;
+  }
+  /** The sea floor, for a camera that swims. */
+  ground(x:number,z:number):number { return this.bed(x,z); }
   dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount,0,2)); }
   brightness(i:number):number {
     const focus=this.selected>=0 && this.selected!==i ? .42 : 1;
@@ -1756,7 +1764,7 @@ export class Creatures {
     if(this.surfaceStage) {
       const y=g.school?-11:({dolphin:-4.4,sailfish:-13,turtle:-5.6,humpback:-9.5} as Record<string,number>)[id]
         ?? (id==='flyingFish'?(g.role==='hero'?-3.6:-7):C[1]);
-      return [C[0],y,C[2]];
+      return [C[0],y+this.surfaceAt(C),C[2]];
     }
     if(id==='seaOtter') return [C[0],this.origin[1]+9,C[2]];
     if(id==='lantern' && !g.school) return add(C,[0,-4,0]);
@@ -1858,7 +1866,7 @@ export class Creatures {
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
       if(free && this.surfaceStage){
-        const top=-.7-.07*own;
+        const top=this.surfaceAt(sw.pos)-.7-.07*own;
         if(sw.pos[1]>top) sw.pos[1]+=(top-sw.pos[1])*(1-Math.exp(-sdt*5));
       }
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
@@ -1891,7 +1899,7 @@ export class Creatures {
   /** Keeps a goal under the surface and off the sand. */
   private wet(p:V3,own:number):V3 {
     let y=p[1];
-    if(this.surfaceStage) y=Math.min(y,-.9-.09*own);
+    if(this.surfaceStage) y=Math.min(y,this.surfaceAt(p)-.9-.09*own);
     if(this.floor) y=Math.max(y,this.bed(p[0],p[2])+1+own*.2);
     return [p[0],y,p[2]];
   }
@@ -1937,18 +1945,18 @@ export class Creatures {
     if(kind==='soar') twist+=present(sw.dir,sw.pos,f.cam,.62);
     else if(kind==='cruise') twist+=present(sw.dir,sw.pos,f.cam,.2)+.07*drift(j+intent.seed,form.time*.1);
     sw.tilt=0;
-    const before=sw.pos[1]+sw.lift, jump=intent.style.leap;
+    const top=this.surfaceAt(sw.pos), before=sw.pos[1]+sw.lift-top, jump=intent.style.leap;
     sw.lift=0;
     if(jump && intent.leap>=0){
       const age=intent.leap-j*.24, h=arc(age,jump.seconds), next=arc(age+.04,jump.seconds);
       if(h>0||next>0){
-        const rise=jump.rise*.72-sw.pos[1];
+        const rise=jump.rise*.72+top-sw.pos[1];
         sw.lift=rise*h;
         sw.tilt=clamp(Math.atan2(rise*(next-h)/.04,Math.max(2.2,sw.speed)),-1.15,1.15)*clamp(age*3+.2)*clamp((jump.seconds-age)*2.5);
         if(own>9) twist+=1.5*h;
       }
-      const now=sw.pos[1]+sw.lift;
-      if(before*now<0) this.splashes.push({p:[sw.pos[0],0,sw.pos[2]],s:clamp(own/12,.3,1)});
+      const now=sw.pos[1]+sw.lift-top;
+      if(before*now<0) this.splashes.push({p:[sw.pos[0],top,sw.pos[2]],s:clamp(own/12,.1,1)});
     }
     sw.twist=twist;
     void dt;
@@ -2400,7 +2408,7 @@ export class Creatures {
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
       this.elapsed+=dt;
-      this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
+      this.shore=f.shore; this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
         ? [pod.leader,...pod.members.map(m=>m.sw)].map((sw,j)=>({i,j,p:sw.pos,r:sw.size*pod.sp.length})) : []);
       this.formations.forEach((form,i)=>{
         form.time+=dt*this.tempoScale;
@@ -2667,7 +2675,8 @@ export class Creatures {
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
 
-  render(f: Frame, glow: number, shadow = false): void {
+  /** With `aloft`, only the bodies that are above the water now. */
+  render(f: Frame, glow: number, shadow = false, aloft = false): void {
     const gl = this.gl;
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
@@ -2698,7 +2707,9 @@ export class Creatures {
       if (lv < 0.05) return glow * 0.04 + (this.selected === i ? 0.5 : this.hover === i ? 0.3 : 0);
       return glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hover === i ? 0.6 : 0);
     };
+    const up = (sw: Swimmer) => sw.lift > 0 && sw.pos[1]+sw.lift > this.surfaceAt(sw.pos)-sw.size*2;
     for (const [pi, pod] of this.pods.entries()) {
+      if (aloft && ![pod.leader,...pod.members.map(m=>m.sw)].some(up)) continue;
       this.setSpecies(p, pod.sp, glowOf(pi));
       const form = music(pi);
       const glass=[70,71,77].includes(pod.sp.pattern);
@@ -2709,6 +2720,7 @@ export class Creatures {
       }
       for (const j of order) {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
+        if (aloft && !up(sw)) continue;
         gl.uniform2f(p.u.uMember, form.alpha[j], j);
         gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j]));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
@@ -2721,6 +2733,7 @@ export class Creatures {
       }
       if(glass){gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
     }
+    if (aloft) { gl.disable(gl.BLEND); return; }
     p = shadow ? this.depthFish : this.fish;
     p.use(); applyCommon(gl, p, f);
     for (const [si, s] of this.schools.entries()) {

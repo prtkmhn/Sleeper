@@ -43,7 +43,7 @@ it('picks cast members, solos the held group, leads, mutes and returns',()=>{
   expect(c.groupPos(0)![0]).toBeLessThan(-4);
   c.hold(-1);c.mute(0,true);tick(150);
   expect(c.screenOf(vp,0)!.x).toBeGreaterThan(.8);
-  c.mute(0,false);tick(330);
+  c.mute(0,false);tick(420);
   expect(Math.abs(c.screenOf(vp,0)!.x)).toBeLessThan(.4);
   expect(c.flashOf(0)).toBeLessThan(.001);
 });

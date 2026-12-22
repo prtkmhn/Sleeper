@@ -38,6 +38,9 @@ vec3 headland(vec3 sky,vec2 q) {
 }
 // The air and sea share a fixed, distant horizon. The nearby swell moves
 // independently. Screen y is measured in viewport heights, x in widths.
+// Turning the view slides the far shore past, all the way round.
+uniform vec2 uPan;
+float around(float x) { return mod(x+uPan.x-.5+.5*uPan.y,uPan.y)-.5*uPan.y+.5; }
 vec4 oceanView(vec2 uv, vec3 d, float h) {
   bool wake = uSea == 2., sunset = uSea == 3., shallow = uSea == 4.;
   float t = uTime;
@@ -45,7 +48,7 @@ vec4 oceanView(vec2 uv, vec3 d, float h) {
   float warm = wake ? day : sunset ? 1. : 0.;
   float horizon = uSplit + (shallow ? .053 : .073);
   float y = uv.y-horizon;
-  float x = uv.x+.085*d.x;
+  float x = around(uv.x);
   float sunX = wake ? .32 : sunset ? .63 : shallow ? .81 : .14;
   float sunY = wake ? mix(-.025,.097,day) : sunset ? .042 : .136;
   vec2 delta = vec2((x-sunX)*.46,y-sunY);
@@ -62,7 +65,7 @@ vec4 oceanView(vec2 uv, vec3 d, float h) {
   cloud += vec3(1.,.5,.22)*warm*exp(-abs(weather-.48)*13.);
   sky = mix(sky,cloud*(.24+day*1.18),coverage);
   // Rotate the Round 4 sky toward the luminous headland.
-  float az = -1.87 + .83*(x-.5) + .22*d.x;
+  float az = -1.87 + .83*(x-.5);
   vec3 legacy = skyAbove(normalize(vec3(cos(az),max(y,0.)*2.45,sin(az))));
   float promontory = (.045+.016*sin(x*32.)+.008*sin(73.*x))*(1.-smoothstep(-.08,.31,x));
   float coast = (1.-smoothstep(promontory,promontory+.004,y))*(1.-smoothstep(.19,.31,x));
@@ -111,7 +114,7 @@ vec4 shoreline(vec2 uv,vec3 d) {
   if (uSea > 0.) return oceanView(uv,d,h);
   // The trees and clouds live beyond the swell. Only their reflection
   // should travel with the wave against the lens.
-  vec2 q = vec2(uv.x + .24*d.x,uv.y-uSplit);
+  vec2 q = vec2(around(uv.x),uv.y-uSplit);
   vec3 sky = mix(vec3(.65,1.,1.6),vec3(.016,.21,.78),smoothstep(.03,.27,q.y));
   vec3 wind = vec3(q.x*3.+t*.017,q.y*10.,1.9);
   float cloud = fbm(wind+.39*fbm(wind*3.));

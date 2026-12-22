@@ -9,6 +9,8 @@ export interface Frame {
   level: number;
   debug: number;
   proof?: boolean;
+  /** Where the painted waterline meets the water: its height grows with distance from the resting camera. */
+  shore?: { eye: V3; ahead: V3; slope: number };
   time: number;
   dt: number;
   cam: V3;

@@ -26,6 +26,7 @@ import type { Part, LayerTrims } from '../core/types';
 import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
+import { Splashes } from './parts/splash';
 import { Post } from './post';
 import { MAP_LAYOUT, OceanMap } from './map';
 
@@ -61,8 +62,20 @@ export interface World {
   touch(nx: number, ny: number, phase: TouchPhase): SceneryHit | null;
   /** Where the phone is pointing, from the gyro: yaw and pitch in radians, 0 when held as at the start. */
   look(yaw: number, pitch: number): void;
-  /** Orbit the reef in radians. Tilt remains an independent offset. */
+  /** Turn the view, in radians. Letting go lets it coast. Tilt remains an independent offset. */
   drag(dx: number, dy: number): void;
+  /** A hand is on the view: it stops where you hold it. */
+  grip?(on: boolean): void;
+  /** Swim: forward, right and up, each -1..1, until set back to 0. */
+  travel?(ahead: number, side: number, up: number): void;
+  /** One stroke forward (or back), from the wheel. */
+  stroke?(amount: number): void;
+  /** Swim to whatever is under a screen point. */
+  swimTo?(nx: number, ny: number): void;
+  /** Swim back to the seat in front of the orchestra. */
+  goHome?(): void;
+  /** Whether you have swum away from that seat or turned from it. */
+  readonly roaming?: boolean;
   start(): void;
   stop(): void;
   /** The most frames a second while the water is still: 60 (the default), 30 to save battery, 20 when asleep.
@@ -98,7 +111,7 @@ export interface World {
   lead(i: number, nx: number, ny: number): void;
   hold(i: number): void;
   /** Silence group i's glow and send it off, or bring it back. */
-  mute?(i: number, on: boolean): void;
+  mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   /** Brightness of group i, 0..2, following its volume. */
   dim?(i: number, amount: number): void;
   /** The group under the mouse lights up; -1 for none. */
@@ -246,6 +259,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let yaw = 0, pitch = 0;                     // where the camera looks by itself
   let gyro = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
   let dragYaw = 0, dragPitch = 0, elevation = 0;
+  let pulledX = 0, pulledY = 0, spin = 0, gripped = false;
+  // Swimming: the eye leaves its seat, and `walk` carries it back smoothly.
+  let roam = false, roamK = 0, eye: V3 = [0, 0, 0], swimming: V3 = [0, 0, 0], walk: V3 = [0, 0, 0];
+  let thrust: V3 = [0, 0, 0], goal: V3 | null = null, startPitch = 0, startElevation = 0;
+  const splash = new Splashes(gl);
   let cam: V3 = [0, scene.depth, 0];
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 1.85, sideways: false };
   let flash = 0, veilNow = 0;
@@ -362,7 +380,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number, reefOnly = false): void {
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
-    const busy = focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
+    const busy = roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 || focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
     const cap = busy && !reefOnly ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
@@ -418,9 +436,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         samples = maxAnimals = 0;
         activeStage = normalizeScene();
         if (!dive.sideways) shownLook = look;
-        dragYaw = yaw = dragPitch = elevation = 0;
+        if (!dive.sideways) {
+          dragYaw = yaw = dragPitch = elevation = spin = roamK = 0;
+          roam = false; goal = null; walk = [0, 0, 0]; swimming = [0, 0, 0];
+        }
+        splash.clear();
         rebuild();
-        cam = [cam[0], shown.depth, cam[2]];
+        if (!dive.sideways) cam = [cam[0], shown.depth, cam[2]];
         host.onArrive?.(scene.realm, realmName(scene.realm));
       }
       const e = p < 0.5 ? smooth(0, 0.5, p) : smooth(1, 0.5, p);
@@ -452,13 +474,18 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const R = Math.max(36, 17.7 / (Math.tan(fov / 2) * aspect)) * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
-    if (time - lastTouch > 4) {
-      dragYaw = damp(dragYaw, 0, 1.5, dt);
-      dragPitch = damp(dragPitch, 0, 1.5, dt);
-    }
+    if (pulledX || pulledY) {
+      // In your seat the drag spins the reef; while you swim it turns your head.
+      const sign = roam ? -1 : 1;
+      dragYaw += sign * pulledX;
+      dragPitch = clamp(dragPitch - sign * pulledY, roam ? -1.15 : -.6, roam ? 1.1 : .95);
+      spin = mix(spin, clamp(sign * pulledX / Math.max(dt, .008), -3.4, 3.4), .45);
+      pulledX = pulledY = 0;
+    } else if (gripped) spin *= Math.exp(-dt * 16);
+    else { dragYaw += spin * dt; spin *= Math.exp(-dt * 1.7); }
     if (focused >= 0 && time - focusStart > 6) focused = -1;
-    yaw = damp(yaw, dragYaw, 9, dt);
-    elevation = damp(elevation, dragPitch, 9, dt);
+    yaw = damp(yaw, dragYaw, 13, dt);
+    elevation = damp(elevation, dragPitch, 11, dt);
     const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
@@ -467,15 +494,56 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
     const base: V3 = [Math.sin(orbit) * radius, shown.depth + dolly.height + R * Math.sin(angle), Math.cos(orbit) * radius];
+    // The waterline of the shore stages sits at one height in the world, so it stays put as you look up or swim.
+    const shoreline = activeStage?.world === 'coral' ? .612 : activeStage?.id === 'nature' ? .668 : 0;
+    const lens = Math.tan(fov / 2), seat = shown.depth + dolly.height;
+    const slope = Math.tan(Math.atan((2 * shoreline - 1) * lens) - Math.atan(dolly.height / R) + L.lookUp * .42);
+    const waterHeight = seat + R * slope;
+    const lid = shoreline ? waterHeight - 1.6 : shown.realm === 'abyss' ? shown.depth + 40 : Math.max(shown.depth + 24, -1.2);
+    const clearOf = (p: V3): V3 => {
+      const far = Math.hypot(p[0], p[2]), keep = far > 58 ? 58 / far : 1, x = p[0] * keep, z = p[2] * keep;
+      const low = reefOnly ? -Infinity : creatures.ground(x, z) + 1.7;
+      return [x, Math.min(Math.max(p[1], low), Math.max(low, lid)), z];
+    };
+    if (frozen === null) base.splice(0, 3, ...clearOf(base));
+    if (!roam && (goal || thrust.some(Boolean) || swimming.some(v => Math.abs(v) > .4))) {
+      roam = true; eye = add(base, walk); startPitch = pitch; startElevation = elevation;
+    }
+    if (roam) {
+      const side = norm(cross(lastFwd, [0, 1, 0]));
+      let want = scale(add(add(scale(lastFwd, thrust[0]), scale(side, thrust[1])), [0, thrust[2], 0]), 11);
+      if (goal) {
+        const way = sub(goal, eye), left = Math.hypot(...way);
+        if (left < 1.2 || thrust.some(Boolean)) goal = null;
+        else want = scale(way, Math.min(12, left * 1.1) / left);
+      }
+      swimming = swimming.map((v, i) => damp(v, want[i], goal || thrust.some(Boolean) ? 2.4 : 1.5, dt)) as V3;
+      const speed = Math.hypot(...swimming);
+      if (speed > .3) {
+        // Slow down before rock or coral and slip over the top of it.
+        const hit = scenery.ray?.cast(eye, scale(swimming, 1 / speed), undefined, time, current, beatS, breath);
+        const gap = hit ? Math.hypot(...sub(hit.p, eye)) : 99;
+        const ease = clamp((gap - 1.8) / 3.5);
+        eye = add(eye, add(scale(swimming, dt * ease), [0, (1 - ease) * Math.min(speed, 5) * dt, 0]));
+      }
+      eye = clearOf(eye);
+      walk = sub(eye, base);
+    } else {
+      walk = walk.map(v => damp(v, 0, 1.7, dt)) as V3;
+      swimming = swimming.map(v => damp(v, 0, 4, dt)) as V3;
+    }
+    roamK = damp(roamK, roam ? 1 : 0, roam ? 6 : 1.7, dt);
     const toAim = norm(sub(aim, base));
-    pitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 * dolly.sway + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
-    const ly = Math.atan2(toAim[0], -toAim[2]) + gyro.yaw, lp = clamp(pitch + gyro.pitch - elevation * 0.19, -1.35, 1.35);
+    const seatPitch = Math.asin(clamp(toAim[1], -0.9, 0.9)) + Math.sin(time * 0.05) * 0.008 * dolly.sway + L.lookUp * (shown.realm === 'surface' ? 1.68 : 0.42);
+    pitch = mix(seatPitch - elevation * .19, startPitch - (elevation - startElevation), roamK);
+    const straight = -orbit, turned = Math.atan2(toAim[0], -toAim[2]) - straight;
+    const ly = straight + (turned - 2 * Math.PI * Math.round(turned / (2 * Math.PI))) * (1 - roamK) + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
     const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
-    cam = add(add(add(base, [0, offY, 0]), scale(bob, dolly.sway)), par);
+    cam = add(add(add(add(base, walk), [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
@@ -501,10 +569,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const proj = perspective(fov, aspect, 0.1, 420);
     const viewProj = mul(proj, view);
     lastViewProj = viewProj;
+    const lineNdc = Math.tan(clamp(Math.atan((waterHeight - (cam[1] - offY)) / R) - lp, -1.5, 1.5)) / lens;
+    const split = shoreline && lineNdc < 1.06 ? clamp((lineNdc + 1) / 2, .02, 1.03) : 0;
     const f: Frame = {
       engine, level, debug,
       proof: import.meta.env.DEV && frozen!==null,
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
+      shore: shoreline ? { eye: [Math.sin(orbit) * R, seat, Math.cos(orbit) * R], ahead: [-Math.sin(orbit), 0, -Math.cos(orbit)], slope } : undefined,
       sunDir: engine ? norm([.38, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
       width: cw, height: ch, pixelRatio: dpr * sc,
@@ -586,7 +657,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!voidWater && !(import.meta.env.DEV && debug>0)) scenery.renderPlumes(f);
     if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
     const sea = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
-    const split = sea ? .612 : activeStage?.id === 'nature' ? .668 : 0;
     if (split) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
@@ -595,11 +665,25 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.uniform1f(backdrop.u.uSea, sea);
 
       gl.uniform1f(backdrop.u.uSplit, split);
+      const across = 2 * Math.atan(lens * aspect);
+      gl.uniform2f(backdrop.u.uPan, ly / across, 2 * Math.PI / across);
       gl.bindVertexArray(emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
     }
     if (sea === 4) scenery.renderStones(f, split);
+    if (split && !reefOnly && !slide) {
+      // The shore is painted over the water, so bodies in the air go on top of it.
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.SCISSOR_TEST);
+      const row = Math.round(ch * (split - .004));
+      gl.scissor(0, row, cw, Math.max(1, ch - row));
+      creatures.render(f, glow, false, true);
+      gl.disable(gl.SCISSOR_TEST);
+      for (const s of creatures.splashes) { splash.add(s.p, s.s, time); fx.stirs.push({ p: s.p, t: time }); }
+      splash.render(f);
+    }
+    creatures?.splashes.splice(0);
     const deepWater = activeStage?.world === 'abyss';
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
@@ -714,10 +798,30 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     drag(dx, dy) {
       focused = -1;
-      dragYaw = clamp(dragYaw + dx, -1.35, 1.35);
-      dragPitch = clamp(dragPitch + dy, -0.65, 0.62);
+      pulledX += dx; pulledY += dy;
       lastTouch = time;
     },
+    grip(on) { gripped = on; lastTouch = time; },
+    travel(ahead, side, up) { thrust = [clamp(ahead, -1, 1), clamp(side, -1, 1), clamp(up, -1, 1)]; focused = -1; lastTouch = time; },
+    stroke(amount) {
+      focused = -1; goal = null; lastTouch = time;
+      swimming = add(swimming, scale(lastFwd, clamp(amount, -1, 1) * 7));
+      const speed = Math.hypot(...swimming);
+      if (speed > 16) swimming = scale(swimming, 16 / speed);
+    },
+    swimTo(nx, ny) {
+      focused = -1; lastTouch = time;
+      const ray = norm(sub(pointAt(nx, ny, 1), cam));
+      const hit = scenery.ray?.cast(cam, ray, undefined, time, current, beatS, breath);
+      const far = hit ? Math.max(0, Math.hypot(...sub(hit.p, cam)) - 7) : 22;
+      goal = add(cam, scale(ray, Math.min(30, far)));
+    },
+    goHome() {
+      focused = -1; roam = false; goal = null; thrust = [0, 0, 0]; swimming = [0, 0, 0]; spin = 0; lastTouch = time;
+      dragYaw -= 2 * Math.PI * Math.round(dragYaw / (2 * Math.PI)); yaw -= 2 * Math.PI * Math.round((yaw - dragYaw) / (2 * Math.PI));
+      dragYaw = dragPitch = 0;
+    },
+    get roaming() { return roam || Math.abs(Math.sin(dragYaw / 2)) > .35; },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
     start() { if (running || lost) return; running = true; last = 0; lastCap = 0; raf = requestAnimationFrame(frame); },
@@ -742,14 +846,14 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     diveInto(id) {
       const next = STAGE_WORLDS.find(w => w === id);
       if (!next) return;
-      dragYaw = dragPitch = 0;
+      world.goHome!();
       map.focus = id;
       map.highlight('');
       zoomTo = 0;
       if (next !== scene.realm) world.setScene({ realm: next, mode: stagesIn(next)[0] });
     },
     get groups() { return creatures.groups; },
-    mute(i, on) { creatures.mute(i, on); },
+    mute(i, on, way) { creatures.mute(i, on, way); },
     dim(i, amount) { creatures.dim(i, amount); },
     groupAt(nx, ny) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight) : -1; },
     lead(i, nx, ny) {
@@ -794,7 +898,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       world.stop();
       canvas.removeAttribute('data-reef-light');
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
-      bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
+      bait.destroy(); scenery.destroy(); creatures.clear(); splash.destroy(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(reliefProgram.prog);
       gl.deleteProgram(waveProgram.prog);
       gl.deleteTexture(noise);
