@@ -41,7 +41,7 @@ uniform float uDawn;  // 0 deep night .. 1 sunrise
 
 // The world above, seen through Snell's window: every direction in the sky squeezed into a circle overhead.
 // d is the direction out of the water (y up). Night fades into dawn; on the far shore a city glows, a lighthouse
-// turns, a satellite crosses and now and then a rocket climbs: the newest thing life has learned to do.
+// turns, a satellite crosses and now and then a star falls.
 vec3 skyAbove(vec3 d) {
   float el = max(d.y, 0.0);
   float az = atan(d.z, d.x);
@@ -67,20 +67,14 @@ vec3 skyAbove(vec3 d) {
   float st = fract(uTime / 70.0);
   vec3 satD = normalize(vec3(cos(st * 3.0 - 1.5), 0.5 + 0.35 * sin(st * 3.14), sin(st * 3.0 - 1.5)));
   c += vec3(1.0) * smoothstep(0.99996, 1.0, dot(d, satD)) * dark * 3.0;
-  // a rocket climbing on a thin bright trail, about once a minute
-  float rt = fract(uTime / 58.0);
-  if (rt < 0.5) {
-    float k = rt / 0.5;
-    float ra = -2.2;
-    vec2 base = vec2(ra, 0.0);
-    vec2 here = vec2(az, el);
-    vec2 head = base + vec2(k * 0.22 + k * k * 0.18, k * 0.75);
-    vec2 pa = here - base, ba = head - base;
-    float hh = clamp(dot(pa, ba) / max(1e-6,dot(ba, ba)), 0.0, 1.0);
-    float line = length(pa - ba * hh);
-    float trail = smoothstep(0.012, 0.0, line) * hh * (1.0 - k * 0.6);
-    float flame = smoothstep(0.02, 0.0, length(here - head));
-    c += vec3(1.0, 0.78, 0.5) * (trail * 0.9 + flame * 4.0) * (1.0 - smoothstep(0.85, 1.0, k));
+  // a falling star: one thin scratch of light about every 40 seconds, gone in little more than a second
+  float turn = floor(uTime / 41.0), age = (uTime / 41.0 - turn) * 41.0;
+  if (age < 1.3 && dark > 0.0) {
+    float k = age / 1.3, way = hash1(vec3(turn, 1.0, 7.0));
+    vec2 fall = normalize(vec2(way < 0.5 ? 0.2 : -0.2, -0.12));
+    vec2 off = vec2(az, el) - vec2(-2.2 + 0.45 * way, 0.5 - 0.14 * hash1(vec3(turn, 5.0, 2.0))) - fall * k * 0.26;
+    float behind = clamp(-dot(off, fall), 0.0, 0.13);
+    c += vec3(0.88, 0.94, 1.0) * smoothstep(0.004, 0.0, length(off + fall * behind)) * (1.0 - behind / 0.13) * sin(k * 3.1416) * dark * 2.0;
   }
   // the far shore: hills, and a city along the water
   float land = 0.035 + 0.05 * fbm(vec3(az * 2.2, 0.0, 1.0)) + 0.03 * smoothstep(0.4, 0.9, sin(az * 1.3 + 0.7));

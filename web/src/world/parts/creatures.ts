@@ -517,7 +517,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   if(id==='siphonophore'){
     const spine:V3[]=[];
     for(let i=0;i<40;i++){
-      const t=i/39,x=.51-t,y=.122*sin(t*7),z=.08*cos(t*7),r=.039-.025*t;
+      const t=i/39,x=.51-t,y=.12*sin(t*4.4),z=.09*cos(t*4.4),r=.039-.025*t;
       spine.push([x,y,z]);
       oval(x,y,z,r*.74,r,r,23);
       for(const sign of [-1,1]) {
@@ -739,8 +739,8 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     return p;
   }
   if(uPattern==71){
-    q.y+=.078*sin(t*1.3+q.x*8.);
-    q.z+=.09*cos(t+q.x*6.);
+    q.y+=.06*sin(t*.8+q.x*4.6);
+    q.z+=.08*cos(t*.6+q.x*3.8);
     return q*uLen;
   }
 #endif
