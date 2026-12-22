@@ -1,0 +1,139 @@
+// The recorded music under a song, as the engine sees it: what is playing now, which notes fit it, how loud it stands,
+// and which layers the calm-to-full slider lets in on top. The page plays the files (audio/beds.ts); their sound comes in as the worklet's input.
+import type { StageBand } from './stage-band';
+import { Rotation } from './rotation';
+
+/** One recorded piece on the audio clock, in seconds. `notes` are pitch classes (0 = C), one list per two seconds of the file, best fit first. */
+export interface BedCue {
+  /** When second 0 of the file sounds. */
+  zero: number;
+  from: number; to: number;
+  notes: number[][];
+  beat: { bpm: number; first: number } | null;
+}
+/** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
+export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
+
+/** Pieces are levelled to -20 LUFS; this sets them at the loudness the songs have without a bed. */
+const LEVEL = 1.1;
+/** Nothing the animals play goes above C6. */
+export const TOP = 84;
+/** The most notes a minute the animals play by themselves over a bed. */
+export const LIMITS: Record<string, number> = {
+  sleep: 8, lullaby: 8, hibernation: 8, odyssey: 20,
+  study: 40, relax: 20, rain: 20, nature: 20,
+  focus: 40, deeperfocus: 40, uplift: 80, recovery: 20,
+  move: 80, wake: 80, ocean: 20, skipping: 80,
+};
+const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+
+export class Bed {
+  /** The audio clock at the start of the block being rendered. */
+  time = 0;
+  /** The slider, eased over about four seconds, and the layers it lets in. */
+  tide = -1;
+  fish = 0;
+  bass = 0;
+  beat = 0;
+  left = 0;
+  right = 0;
+  tempo = 0;
+  /** What fits while the first piece is still on its way. */
+  home: number[] = [0];
+  private cues: BedCue[] = [];
+  private wait = 0;
+  private played: number[] = [];
+  private stand = -1;
+  private gain = 0;
+  private pole = 1;
+  private lp = [0, 0];
+  private turn = 0;
+  private rotation: Rotation;
+  constructor(private sr: number) { this.rotation = new Rotation(sr, 3); }
+
+  plan(p: BedPlan) { this.cues = p.cues; this.tempo = p.tempo; this.wait = p.wait; }
+
+  /** A piece is playing or about to. When the last one has run out the band plays alone again. */
+  get on(): boolean {
+    if (this.time < this.wait) return true;
+    for (const c of this.cues) if (this.time < c.to) return true;
+    return false;
+  }
+
+  private at(t: number): BedCue[] { return this.cues.filter(c => t >= c.from && t < c.to); }
+  /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
+  private get front(): BedCue | undefined {
+    for (let i = this.cues.length - 1; i >= 0; i--) if (this.time >= this.cues[i].from && this.time < this.cues[i].to) return this.cues[i];
+    return undefined;
+  }
+
+  fit(t = this.time): number[] {
+    const live = this.at(t), lists = live.map(c => c.notes[Math.max(0, Math.min(c.notes.length - 1, Math.floor((t - c.zero) / 2)))]);
+    if (!lists.length) return this.home;
+    if (lists.length === 1) return lists[0];
+    // Two pieces sound together for ten seconds: play what fits both, else what fits the louder one.
+    const both = lists[0].filter(n => lists[1].includes(n));
+    return both.length ? both : lists[t > (live[1].from + live[0].to) / 2 ? 1 : 0];
+  }
+  /** Fits now, and still fits while the note rings, if there is such a note. */
+  best(): number[] {
+    const now = this.fit(), soon = this.fit(this.time + 1.2), stays = now.filter(n => soon.includes(n));
+    return stays.length ? stays : now;
+  }
+  snap(midi: number): number {
+    const set = this.best();
+    while (midi > TOP) midi -= 12;
+    for (let d = 0; d < 12; d++) {
+      if (set.includes((midi - d) % 12)) return midi - d;
+      if (midi + d <= TOP && set.includes((midi + d) % 12)) return midi + d;
+    }
+    return midi;
+  }
+
+  /** Is there room for this many more notes in the running minute? */
+  room(notes: number, limit: number): boolean {
+    while (this.played.length && this.played[0] <= this.time - 60) this.played.shift();
+    return this.played.length + notes <= limit;
+  }
+  count() { this.played.push(this.time); }
+
+  /** The recording's own beat: eighth notes since its first bar line, or undefined when it has none. */
+  eighths(swing = 0): number | undefined {
+    const c = this.front;
+    if (!c?.beat) return undefined;
+    const beats = (this.time - c.zero - c.beat.first) * c.beat.bpm / 60, whole = Math.floor(beats);
+    return whole * 2 + (beats - whole >= 0.5 + swing ? 1 : 0);
+  }
+  get bpm(): number | undefined { return this.front?.beat?.bpm; }
+
+  /** Once every few samples: move everything slowly towards where it should be. */
+  ease(dt: number, slider: number, band: StageBand) {
+    this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 0.8);
+    this.fish = ramp(this.tide, 0.25, 0.35);
+    this.bass = ramp(this.tide, 0.75, 0.85);
+    this.beat = this.bass;
+    const goal = band.standing();
+    this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);
+    this.gain = LEVEL * this.stand * band.pulsing;
+    // A little darker when calm, open when full.
+    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * band.fill))) / this.sr);
+    this.turn += ((band.stage.spatial ? 1 : 0) - this.turn) * Math.min(1, dt);
+    if (this.turn > 0.001) this.rotation.aim(this.time, dt * this.sr);
+  }
+  private now = 0;
+  tick(l: number, r: number) {
+    this.now += (this.gain - this.now) * 250 / this.sr;
+    l = this.lp[0] += this.pole * (l * this.now - this.lp[0]);
+    r = this.lp[1] += this.pole * (r * this.now - this.lp[1]);
+    if (this.turn > 0.001) {
+      // 8D: the middle of the recording circles the head, its width stays.
+      const side = (l - r) * 0.25;
+      this.rotation.tick((l + r) * 0.5);
+      l += (this.rotation.left + side - l) * this.turn;
+      r += (this.rotation.right - side - r) * this.turn;
+    }
+    this.left = l;
+    this.right = r;
+  }
+  rest() { this.left = this.right = 0; }
+}

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { computeSoundParams } from '../core/context';
+import { modeById } from '../core/modes';
+import { Bed, LIMITS, TOP, type BedPlan } from './bed';
+import { LullEngine } from './engine';
+import { StageNote } from './stage-note';
+
+const SR = 16000, N = 128, chords = [[7, 11, 2], [4, 7, 11]];
+const plan = (seconds: number): BedPlan => ({ tempo: 80, wait: 0, cues: [{ zero: 0, from: 0, to: seconds, beat: null, notes: Array.from({ length: seconds / 2 }, (_, i) => chords[(i >> 2) % 2]) }] });
+
+/** A song over a steady tone. `each` runs every block, before it is rendered. */
+function play(id: string, seconds: number, tide: number, bed: BedPlan | null, each: (e: LullEngine, t: number) => void = () => {}) {
+  const e = new LullEngine(SR, 5), mode = modeById(id), l = new Float32Array(N), r = new Float32Array(N), inL = new Float32Array(N), inR = new Float32Array(N), out: number[] = [];
+  e.setMode(mode, computeSoundParams(mode, { hour: 14 }));
+  if (bed) e.setBed(bed);
+  e.conduct({ kind: 'tide', amount: tide });
+  e.play();
+  for (let i = 0; i < seconds * SR / N; i++) {
+    const t = i * N / SR;
+    for (let k = 0; k < N; k++) inL[k] = inR[k] = bed?.cues.length ? 0.1 * Math.sin(2 * Math.PI * 196 * (t + k / SR)) : 0;
+    e.bed.time = t;
+    each(e, t);
+    e.process(l, r, N, inL, inR);
+    out.push(...l);
+  }
+  return { e, out };
+}
+/** Every note the animals start, with its time and softest attack. */
+function listen<T>(run: (now: (t: number) => void) => T) {
+  const notes: { t: number; inst: string; midi: number; soft: number }[] = [], start = StageNote.prototype.start;
+  let at = 0;
+  StageNote.prototype.start = function (this: StageNote, ...a: Parameters<typeof start>) { notes.push({ t: at, inst: a[1], midi: a[2], soft: a[9] ?? 0 }); return start.apply(this, a); };
+  try { return { result: run((t) => { at = t; }), notes }; } finally { StageNote.prototype.start = start; }
+}
+
+describe('animals over recorded music', () => {
+  it('plays only fitting notes, softly, below C6 and never more than the song allows', () => {
+    for (const [id, tide] of [['sleep', 0.6], ['focus', 1], ['move', 1]] as const) {
+      const { notes } = listen(now => play(id, 150, tide, plan(150), (_, t) => now(t))), tune = notes.filter(n => n.inst !== 'beat');
+      expect(tune.length).toBeGreaterThan(4);
+      for (const n of tune) {
+        expect(n.midi).toBeLessThanOrEqual(TOP);
+        expect(n.soft).toBeGreaterThanOrEqual(0.06);
+        expect(chords[(Math.floor(n.t / 2) >> 2) % 2]).toContain(n.midi % 12);
+        expect(tune.filter(o => o.t >= n.t && o.t < n.t + 60).length).toBeLessThanOrEqual(LIMITS[id]);
+      }
+    }
+  });
+
+  it('adds layers from calm to full', () => {
+    const at = (id: string, tide: number) => play(id, 12, tide, plan(12)).e.telemetry.layers;
+    expect(at('focus', 0.1)).toBe('bed');
+    expect(at('focus', 0.5)).toBe('bed fish');
+    expect(at('focus', 1)).toBe('bed fish bass');
+    expect(at('study', 1)).toBe('bed fish bass beat');
+    expect(listen(() => play('focus', 40, 0.1, plan(40))).notes).toEqual([]);
+  });
+
+  it('answers a tap at once, then lets the animal come forward and go back slowly', () => {
+    const gains: number[][] = [];
+    const { notes } = listen(now => play('focus', 60, 0.1, plan(60), (e, t) => {
+      now(t);
+      if (Math.abs(t - 20) < N / SR / 2) e.conduct({ kind: 'feature', part: 'bells' });
+      if (Math.abs(t - 24) < N / SR / 2) e.conduct({ kind: 'feature', part: 'arp' });
+      const band = e.band as unknown as { seats: { part: string; front: number }[] };
+      gains.push([...band.seats.map(s => s.front), 10 ** (Math.min(0, (e.band as unknown as { bedLift: number }).bedLift) / 20)]);
+    }));
+    expect(notes[0].t).toBeGreaterThanOrEqual(19.9);
+    expect(notes[0].t).toBeLessThan(20.02);
+    const db = gains.map(g => g.map(x => 20 * Math.log10(x))), step = N / SR;
+    for (let i = 1; i < db.length; i++) db[i].forEach((x, k) => expect(Math.abs(x - db[i - 1][k])).toBeLessThan(6 * step));
+    const when = (t: number) => db[Math.round(t / step)];
+    expect(Math.max(...when(23))).toBeGreaterThan(2.5);
+    expect(Math.min(...when(23))).toBeGreaterThan(-3.01);
+    expect(when(23).at(-1)).toBeCloseTo(-3, 1);
+    for (const x of when(59)) expect(x).toBeCloseTo(0, 1);
+  });
+
+  it('keeps two animals in front, and a held one until it is let go', () => {
+    const seen: string[] = [];
+    play('focus', 40, 0.5, plan(40), (e, t) => {
+      const on = (s: number) => Math.abs(t - s) < N / SR / 2, band = e.band as unknown as { features: { seat: { part: string } }[] };
+      if (on(5)) e.conduct({ kind: 'feature', part: 'bells' });
+      if (on(6)) e.conduct({ kind: 'feature', part: 'arp' });
+      if (on(7)) e.conduct({ kind: 'feature', part: 'pad' });
+      if (on(8) || on(32) || on(39)) seen.push(band.features.map(f => f.seat.part).join(' '));
+      if (on(24)) e.conduct({ kind: 'solo', part: 'bells' });
+      if (on(36)) e.conduct({ kind: 'solo', part: null });
+    });
+    expect(seen[0]).toBe('arp pad');
+    expect(seen[1]).toContain('bells');
+    expect(seen[2]).not.toContain('bells');
+  });
+
+  it('leaves a song without a recording exactly as it is written', () => {
+    const plain = play('focus', 12, 0.5, null), empty = play('focus', 12, 0.5, { cues: [], tempo: 0, wait: 0 });
+    expect(empty.out).toEqual(plain.out);
+    expect(plain.e.telemetry.layers).toBeUndefined();
+  });
+
+  it('snaps to the nearest note that fits both pieces of a join', () => {
+    const bed = new Bed(SR);
+    bed.plan({ tempo: 80, wait: 0, cues: [{ zero: 0, from: 0, to: 20, beat: null, notes: Array(10).fill([7, 11, 2]) }, { zero: 10, from: 10, to: 60, beat: null, notes: Array(25).fill([4, 7, 11]) }] });
+    bed.time = 12;
+    expect(bed.fit()).toEqual([7, 11]);
+    expect(bed.snap(74) % 12).toBe(11);
+    expect(bed.snap(99)).toBeLessThanOrEqual(TOP);
+  });
+});

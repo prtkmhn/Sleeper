@@ -7,7 +7,7 @@ for (let i = 0; i < wave.length; i++) {
   for (let h = 1; h <= 9; h++) wave[i] += Math.sin(i * h * Math.PI / 2048) * (10 - h) / (10 * h);
 }
 
-// One pooled mono source. Spatialisation follows the envelope.
+// One pooled mono source. Spatialisation follows the envelope. `soft`: the attack is at least this many seconds.
 export class StageNote {
   active = false;
   direct = false;
@@ -33,7 +33,7 @@ export class StageNote {
   constructor(private sr: number) { this.sample = new SamplerVoice(sr); }
 
   start(bank: SampleBank, inst: StageInstrument, midi: number, gain: number, pan: number,
-    sustain: boolean, seconds: number, drum: number, bright: number) {
+    sustain: boolean, seconds: number, drum: number, bright: number, soft = 0) {
     this.active = true;
     this.age = this.phase = this.second = this.lp = 0;
     this.left = gain * Math.sqrt(1 - pan);
@@ -48,7 +48,7 @@ export class StageNote {
       const z = bell ? zones[1] ?? zones[0] : pickZone(zones, midi);
       this.kind = 0;
       this.sample.start(inst, z, bell ? midi - (zones.length === 1 ? 76.02 : 110.64) : midi,
-        0.86, sustain ? 0.38 : inst === 'glock' ? 0.016 : 0.004,
+        0.86, Math.max(soft, sustain ? 0.38 : inst === 'glock' ? 0.016 : 0.004),
         seconds, sustain ? 2.4 : 0.65, 0, bright, 0, 0, inst === 'glock' ? 2100 : Infinity);
       return;
     }
@@ -67,7 +67,7 @@ export class StageNote {
       this.glide = Math.exp(-46 / this.sr);
       this.hold = 0;
     } else if (!sustain && inst !== 'synth') this.hold = 0.04 * this.sr;
-    this.attack = 1 / (attack * this.sr);
+    this.attack = 1 / (Math.max(soft, attack) * this.sr);
     this.decay = Math.exp(-1 / (tau * this.sr));
     this.pole = 1 - Math.exp(-2 * Math.PI * cutoff / this.sr);
   }
