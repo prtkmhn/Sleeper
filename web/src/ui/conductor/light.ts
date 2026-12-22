@@ -16,16 +16,16 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       if(kind==='accent'||kind==='cue'||kind==='solo') navigator.vibrate?.(kind==='solo'?25:10);
       fx={kind,value,x,y,t:performance.now()};
     },
-    draw(t:number, path:Sample[], solo:number, gathered:readonly number[]=[]) {
+    draw(t:number, path:Sample[], gathered:readonly number[]=[]) {
       const trail=!reduced.matches && path.length>1;
-      if(!fx && !trail && !dirty && solo<0) return;
+      if(!fx && !trail && !dirty) return;
       const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
       if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)) {
         canvas.width=Math.round(w*d); canvas.height=Math.round(h*d);
       }
       ctx.setTransform(d,0,0,d,0,0);
       ctx.clearRect(0,0,w,h);
-      dirty=!!fx||trail||solo>=0;
+      dirty=!!fx||trail;
       ctx.save();
       ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#8cffff';
       ctx.fillStyle='white'; ctx.shadowColor='#28dfff'; ctx.shadowBlur=9;
@@ -55,7 +55,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
           ctx.setLineDash([1,8]); ctx.stroke(); ctx.setLineDash([]);
         }
       }
-      const f:Light|undefined=solo>=0?{kind:'solo',value:1,x:solo,y:0,t}:fx;
+      const f=fx;
       if(f) {
         const age=Math.max(0,(t-f.t)/1300);
         const k=reduced.matches ? .25 : age;
@@ -90,7 +90,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
                 ctx.fillStyle=i<(1+f.value)*5?'#9fffff':'#0b2b4488';
                 ctx.fillRect(left,y+35-i*8,15,5);
               }
-            } else if(f.kind==='solo') label('Solo',x,y-48);
+            }
           }
         }
         if(age>=1) fx=undefined;

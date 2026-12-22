@@ -2,6 +2,7 @@ const s = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLineca
 export const Play = () => <svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>;
 export const Pause = () => <svg viewBox="0 0 24 24" width="30" height="30"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg>;
 export const Back = () => <svg viewBox="0 0 24 24" width="24" height="24" {...s}><path d="M15 5l-7 7 7 7" /></svg>;
+export const Down = () => <svg viewBox="0 0 24 24" width="14" height="14" {...s} strokeWidth={2.4}><path d="M5 9l7 7 7-7" /></svg>;
 export const Timer = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 2M9.5 2.5h5" /></svg>;
 export const Sliders = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M5 4v16M12 4v16M19 4v16" /><circle cx="5" cy="14" r="2" fill="currentColor" /><circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="19" cy="15" r="2" fill="currentColor" /></svg>;
 export const Sensors = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.7a4.3 4.3 0 017.5 2.8c0 5.4-7.5 10-7.5 10z" /><path d="M7.5 12.5h2.5l1.3-2.5 2 5 1.3-2.5h2" /></svg>;

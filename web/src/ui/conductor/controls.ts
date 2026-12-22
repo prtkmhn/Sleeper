@@ -4,6 +4,7 @@ import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import { PARTS } from '../../core/voices';
 import { ENDING_MS, getSession, play, setVolume } from '../../state/session';
+import type { Step } from '../GardenControls';
 import { noteFishParts } from '../fish';
 import { conductGesture, fingertip, flick, HOLD_MS, REACH, thumbSwipe, type Sample } from '../gestures';
 import { musician, tags, type Ensemble } from './players';
@@ -11,7 +12,7 @@ import { musician, tags, type Ensemble } from './players';
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
   tools():void; step(dir:1|-1):void; map():void; back?():void; peek?(id:string):void; dive(id:string):void;
-  update():void;
+  update():void; did?(step:Step):void;
 }
 
 export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, initialMap:boolean, actions:Actions) {
@@ -66,6 +67,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     labels?.show(i);
     if(kind!=='solo'||solo!==i) light.flash(kind,clamp(amount,-1,1),i);
     if(kind==='cue') {
+      actions.did?.('tap');
       command({kind:'feature',part});
       feature(i);
     } else if(kind==='solo') {
@@ -130,6 +132,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   function letGo() {
     if(!gathered.length) return;
+    actions.did?.('lead');
     world?.release?.();
     gathered=[];
   }
@@ -341,7 +344,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function frame(t:number) {
     const steps=Math.min(6,(t-drawnAt)/16.7); drawnAt=t;
     const last=path[path.length-1];
-    light.draw(t,pair?[]:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),solo,gathered);
+    light.draw(t,pair?[]:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered);
     if(!world) return;
     // The light keeps rising over a resting thumb, and the animals with it.
     if(!mouse && gathered.length && last) world.gather?.(gathered,...norm(tip(last,t)));
@@ -377,7 +380,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(playing && tel.hits[k]>hits[k]) world.note?.(part);
       hits[k]=tel.hits[k];
     });
-    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1);
+    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1,solo);
   }
   everyFrame.add(frame);
   return {

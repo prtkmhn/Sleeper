@@ -47,7 +47,6 @@ export function App() {
 
   const { onboarded } = useSettings();
   const [sheet, setSheet] = useState<SheetName>(null);
-  const [showFirstHint, setShowFirstHint] = useState(false);
 
   useEffect(() => {
     boot();
@@ -65,19 +64,6 @@ export function App() {
     return () => window.removeEventListener(OPEN_SOUND_MOOD, openMood);
   }, [onboarded]);
 
-  useEffect(() => {
-    if (!showFirstHint) return;
-    const dismiss = () => setShowFirstHint(false);
-    const timeout = window.setTimeout(dismiss, 8000);
-    window.addEventListener('pointerdown', dismiss, { capture: true, once: true });
-    window.addEventListener('keydown', dismiss, { once: true });
-    return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener('pointerdown', dismiss, true);
-      window.removeEventListener('keydown', dismiss);
-    };
-  }, [showFirstHint]);
-
   function close() { setSheet(null); }
   function openLibrary() { setSheet('library'); }
 
@@ -88,13 +74,12 @@ export function App() {
     close();
   }
 
-  if (!onboarded) return <Onboarding onStarted={() => setShowFirstHint(true)} />;
+  // The sea is already there behind the first screen, so pressing Start only lets the words go.
+  const asleep = onboarded ? {} : { inert: '' };
   return (
     <>
-      <GardenScreen onSheet={setSheet} />
-      {showFirstHint && !sheet && (
-        <p className="picker-stage-hint" role="status">Tap an animal for its solo. Slide the glowing line from calm to full.</p>
-      )}
+      <div className={onboarded ? undefined : 'behind'} {...asleep}><GardenScreen onSheet={setSheet} /></div>
+      {!onboarded && <Onboarding />}
       {(sheet === 'library' || sheet === 'describe') && (
         <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'} />
       )}
@@ -121,16 +106,15 @@ function EnergySheet({ onClose, onBack, onChoose }: { onClose: () => void; onBac
   );
 }
 
-function Onboarding({ onStarted }: { onStarted: () => void }) {
+function Onboarding() {
   const stage = stageFromSearch(window.location.search) ?? publicStage(getSession().modeId);
   function start() {
     player.prepareWater();
     void play(stage?.id ?? 'sleep');
     settings.set({ onboarded: true, gardenHints: true });
-    onStarted();
   }
   return (
-    <main className="picker-welcome">
+    <div className="picker-welcome">
       <div className="welcome-water" aria-hidden="true" />
       <div className="welcome-copy">
         <h1>Lull</h1>
@@ -138,6 +122,6 @@ function Onboarding({ onStarted }: { onStarted: () => void }) {
         <button type="button" className="welcome-start" onClick={start}>Start listening</button>
         <p className="welcome-tip">Best with headphones</p>
       </div>
-    </main>
+    </div>
   );
 }

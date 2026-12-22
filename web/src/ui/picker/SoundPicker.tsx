@@ -20,6 +20,7 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
   const current = publicStage(modeId);
   const currentTile = useRef<HTMLButtonElement>(null);
   const [mood, setMood] = useState('');
+  const leave = (to: string) => { onClose(); window.dispatchEvent(new Event(to)); };
   return (
     <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}
       headerAction={current && (
@@ -28,8 +29,10 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
           <span className="sound-swatch" aria-hidden="true" />
           <span>{current.name}</span>
         </button>
-      )}>
-      <button className="water-action" onClick={()=>{onClose();window.dispatchEvent(new Event('lull-map'));}}>World map</button>
+      )}
+      left={<button type="button" className="water-action" onClick={() => leave('lull-map')}>World map</button>}
+      right={<button type="button" className="water-action" onClick={() => leave('lull-tools')}>Tools</button>}>
+      <button className="water-action sheet-map" onClick={() => leave('lull-map')}>World map</button>
       <div className="sound-picker-tools">
         <form className="sound-mood" onSubmit={(event) => {
           event.preventDefault();

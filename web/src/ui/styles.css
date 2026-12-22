@@ -201,7 +201,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .g-eyebrow { font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #c1dfe9; }
 .g-title { font-size: clamp(36px, 5vw, 50px); font-weight: 300; line-height: 1.1; letter-spacing: -.025em; margin-top: 8px; color: #f3fbff; }
 .g-sub { max-width: 32em; font-size: 15px; color: #d6ebf3; margin: 10px auto; line-height: 1.45; text-wrap: balance; }
-.garden::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#03111bd9, transparent 34%, transparent 67%, #03111bd9); }
+.garden::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#03111bd9, transparent 34%); }
 .garden .g-head, .garden .g-foot, .garden .g-centre { z-index: 2; }
 .mapview .g-eyebrow, .mapview .dock { display: none; }
 .mapview .g-title { font-size: 26px; margin: 0; }
@@ -213,6 +213,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .g-load { font-size: 13px; color: rgba(225, 245, 255, .75); letter-spacing: .08em; display: grid; gap: 10px; justify-items: center; }
 .g-load i { display: block; height: 1px; background: rgba(225, 245, 255, .8); max-width: 160px; transition: width .6s ease; }
 .g-foot { left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 10px; justify-items: center; text-align: center; }
+/* The controls carry their own shade, so they stay readable over bright sand when the rest of the words fade. */
+.g-foot::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -80px -12px calc(-90px - env(safe-area-inset-bottom)); background: linear-gradient(transparent, #03111b75 45%, #03111bc4); }
+.mapview .g-foot::before { display: none; }
 .g-hint { font-size: 14px; line-height: 1.45; color: #d7edf5; margin-bottom: 4px; }
 .g-hint:empty { display: none; }
 @keyframes g-fade { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -227,8 +230,10 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .shortcuts .chip { flex: 1; padding-inline: 6px; }
 .tile { min-height: 168px; height: auto; }
 .hero-tag { max-width: 75%; }
-.water-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 14px; }
-.water-options button { min-height: 50px; padding: 9px 0; text-align: left; border-bottom: 1px solid #e3ffff22; font-size: 15px; font-weight: 400; }
+.water-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.water-options button { min-height: 54px; padding: 8px 14px; text-align: left; border-radius: 15px; font-size: 15px; font-weight: 500;
+  background: linear-gradient(155deg, #d5f2ff1f, #97d8fe0f 75%); box-shadow: inset 0 1px #e5f8ff2e, inset 0 0 0 1px #c9f0ff2b; }
+.water-options button[aria-pressed=true] { background: #2e6784b0; }
 dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transparent, #04203130); }
 [aria-label="Tools"] .sheet {
   background: linear-gradient(155deg, #123b4e96, #041928be);
@@ -239,8 +244,8 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 [aria-label="Tools"] .sheet-head h2 { font-size: 23px; font-weight: 300; }
 [aria-label="Tools"] .hint { color: #d0eeef; line-height: 1.55; }
 .water-action { pointer-events: auto; min-height: 44px; color: #effffd; font-size: 15px; padding-inline: 16px; text-shadow: 0 2px 6px #0008; }
-.g-hint.guide { font-size: clamp(11px, 3.15vw, 14px); text-wrap: balance; color: #d9f6f7; animation: reveal-guide 9s both; }
-@keyframes reveal-guide { 0%, 100% {opacity: 0} 12%, 80% {opacity: .85} }
+.g-hint.next { font-size: 16px; font-weight: 500; color: #f4fdff; text-shadow: 0 1px 8px #001528; transition: opacity .5s; animation: reveal-next 1s 3s backwards; }
+@keyframes reveal-next { from { opacity: 0; transform: translateY(6px); } }
 
 .dock { display:flex; align-items:center; gap:clamp(16px,7vw,34px); pointer-events:auto; }
 .bubble,.player-tag,.recall {
@@ -264,7 +269,7 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .dock .bubble:active { transform:scale(.91); }
 
 /* ---- the Tide: one line of water, one drop of light ---- */
-.tide { position:relative; width:min(420px,82vw); margin-bottom:6px; pointer-events:auto; touch-action:none; cursor:pointer; outline:none; }
+.tide { position:relative; width:min(420px,82vw); padding-block:12px; margin-block:-12px -6px; pointer-events:auto; touch-action:none; cursor:pointer; outline:none; }
 .tide svg { display:block; width:100%; overflow:visible; }
 .tide path { fill:none; stroke-linecap:round; stroke-linejoin:round; }
 .tide-line { stroke:#e6f9ffb8; stroke-width:1.6; filter:drop-shadow(0 0 2px #001a30) drop-shadow(0 1px 6px #001a30); }
@@ -272,7 +277,7 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .tide-halo { fill:#9fe9ff38; transition:r .3s; } .tide-drop { fill:#fff; filter:drop-shadow(0 0 7px #a9efff); }
 .tide:hover .tide-halo,.tide:active .tide-halo { r:17px; }
 .tide:focus-visible .tide-halo { stroke:#fff; stroke-width:1.5; }
-.tide span { position:absolute; bottom:-9px; left:0; font-size:12px; letter-spacing:.06em; color:#f2fcff; text-shadow:0 0 3px #001528,0 1px 7px #001528; } .tide span:last-child { left:auto; right:0; }
+.tide span { position:absolute; bottom:3px; left:0; font-size:13px; font-weight:500; letter-spacing:.04em; color:#f7fdff; text-shadow:0 0 3px #001528,0 1px 7px #001528; } .tide span:last-child { left:auto; right:0; }
 
 /* ---- sitting still: only the water and the band ---- */
 .g-head,.desk,.g-foot { transition:opacity .5s; }
@@ -280,7 +285,8 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .garden::after { transition:opacity 2.4s; }
 .garden[data-still]::after { opacity:0; }
 .garden[data-still] .g-head * { pointer-events:none; }
-.garden[data-still] .g-foot { opacity:.45; transition-duration:2.4s; }
+.garden[data-still] .g-foot { opacity:.78; transition-duration:2.4s; }
+.garden[data-still] .g-hint.next { opacity:0; transition-duration:2.4s; }
 
 /* ---- the ghost finger ---- */
 .ghost { position: fixed; inset: 0; z-index: 19; display: grid; place-items: center; align-content: center; gap: 18px; background: rgba(2,10,18,.45); animation: w-in .5s ease both; color: #eefaff; }
@@ -288,23 +294,17 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .g-finger { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 24px 6px rgba(160,225,255,.55); }
 .g-finger b { position: absolute; inset: -2px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8); opacity: 0; }
 .g-path { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(200,240,255,.35); stroke-width: 2; stroke-dasharray: 6 8; }
-.g-phone { position: absolute; left: 50%; top: 50%; width: 56px; height: 104px; margin: -52px 0 0 -28px; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.8), 0 0 24px rgba(160,225,255,.4); animation: g-tilt 3.2s ease-in-out infinite; }
 .g-tap .g-finger { animation: g-tapk 1.6s ease-in-out infinite; } .g-tap .g-finger b { animation: g-ring 1.6s ease-out infinite; }
 .g-down .g-finger { animation: g-downk 1.6s ease-in-out infinite; }
 .g-up .g-finger { animation: g-upk 1.6s ease-in-out infinite; }
-.g-side .g-finger { animation: g-sidek 1.6s ease-in-out infinite; }
-.g-circle .g-finger { animation: g-circk 2.2s linear infinite; }
+.g-side .g-finger { animation: g-sidek 2.2s ease-in-out infinite alternate; }
+.g-flick .g-finger { animation: g-sidek 1s cubic-bezier(.3,0,.2,1) infinite reverse; }
 .g-draw .g-finger { offset-path: path("M30 120 C 60 60, 90 160, 120 90 S 170 70, 180 110"); offset-rotate: 0deg; left: 0; top: 0; margin: -17px 0 0 -17px; animation: g-drawk 2.6s ease-in-out infinite; }
-.g-hold .g-finger b { animation: g-holdk 2.2s ease-out infinite; }
 @keyframes g-tapk { 0%, 100% { transform: scale(1); } 40% { transform: scale(.78); } }
 @keyframes g-ring { 0%, 30% { opacity: 0; transform: scale(1); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(3.2); } }
 @keyframes g-downk { 0% { transform: translateY(-60px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(60px); opacity: 0; } }
-@keyframes g-upk { 0% { transform: translateY(60px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
 @keyframes g-sidek { 0% { transform: translateX(-70px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(70px); opacity: 0; } }
-@keyframes g-circk { from { transform: rotate(0deg) translateX(62px) rotate(0deg); } to { transform: rotate(360deg) translateX(62px) rotate(-360deg); } }
 @keyframes g-drawk { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
-@keyframes g-holdk { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(4); } }
-@keyframes g-tilt { 0%, 100% { transform: perspective(300px) rotateY(-22deg) rotateX(6deg); } 50% { transform: perspective(300px) rotateY(22deg) rotateX(-6deg); } }
 .ghost-text { font-size: 17px; font-weight: 300; letter-spacing: .02em; text-align: center; max-width: 300px; animation: g-fade-in .5s ease both; text-shadow: 0 1px 14px rgba(0,10,20,.6); }
 @keyframes g-fade-in { from { opacity: 0; transform: translateY(6px); } }
 .ghost-dots { display: flex; gap: 8px; }
@@ -443,12 +443,6 @@ button:active { opacity: .78; }
 .stage-map button::before { content:''; position:absolute; z-index:-1; inset:-28px -14px; border-radius:50%; transform:scaleY(.64);
   background:repeating-radial-gradient(ellipse,transparent 0 12px,var(--light) 13px, transparent 14px 19px); opacity:.24; }
 .stage-map button:hover { box-shadow:0 0 36px -6px var(--light); }
-.g-pair .g-finger { margin-left:20px; animation:g-upk 2.4s both; }
-.g-pair .second { margin-left:-40px; }
-.g-spread .g-finger { animation:spread-out 2.4s both; }
-.g-spread .second { animation-name:spread-back; }
-@keyframes spread-out { from { transform:translateX(18px) } to { transform:translateX(78px) } }
-@keyframes spread-back { from { transform:translateX(-18px) } to { transform:translateX(-78px) } }
 
 /* Sounds by name, one clear click each; dots on a narrow screen. */
 .sound-dots { align-items:center; gap:2px; }
@@ -456,7 +450,7 @@ button:active { opacity: .78; }
 .sound-dots .sound-step { width:48px; height:48px; border-radius:50%; opacity:.8; }
 .sound-dots .sound-step:hover { background:#ffffff1f; opacity:1; }
 .sound-step svg { width:24px; fill:none; stroke:white; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.world-name { pointer-events:auto; min-height:32px; padding:4px 14px; border-radius:20px; font:inherit; letter-spacing:inherit; color:inherit; text-transform:inherit; }
+.world-name { display:inline-flex; align-items:center; gap:.3em; pointer-events:auto; min-height:32px; padding:4px 14px; border-radius:20px; font:inherit; letter-spacing:inherit; color:inherit; text-transform:inherit; }
 .world-name:hover { background:#ffffff1f; }
 .garden button { cursor:pointer; }
 .garden button:focus-visible { outline:2px solid #bdf1ff; outline-offset:2px; }
@@ -474,11 +468,7 @@ button:active { opacity: .78; }
   .sound-dots button span { display:inline; font-size:14px; text-shadow:none; color:#eafaff; }
   .sound-dots [aria-current=true] span { color:#04263c; font-weight:600; }
   .g-title { font-size:46px; }
-  .desk { padding:10px 14px 12px; border-radius:20px; background:#04182d8c; backdrop-filter:blur(12px); position:absolute; z-index:2; left:22px; bottom:26px; width:218px; display:grid; grid-template-columns:auto auto; gap:8px 6px; font-size:13px; color:#dff4fb; text-shadow:0 1px 5px #001528; }
-  .desk label { grid-column:1/-1; display:grid; grid-template-columns:62px 1fr; align-items:center; }
-  .desk input[type=range] { width:100%; min-height:32px; }
-  .desk input[type=range]::-webkit-slider-runnable-track { background:#c9f0ff66; }
-  .desk input[type=range]::-webkit-slider-thumb { width:18px; height:18px; margin-top:-7px; }
+  .desk { position:absolute; z-index:2; left:26px; bottom:36px; display:flex; gap:8px; font-size:13px; color:#dff4fb; text-shadow:0 1px 5px #001528; }
   .desk button { min-height:40px; border-radius:20px; background:#06223e88; box-shadow:inset 0 0 0 1px #c9f0ff38; font-size:13px; }
   .desk button:hover { background:#1c5c80; }
 }

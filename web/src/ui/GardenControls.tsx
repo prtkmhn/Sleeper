@@ -27,15 +27,14 @@ export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools 
   </nav>;
 }
 
-const STEPS = [
-  { cls:'side', text:'Move slowly. The animals come to you.' },
-  { cls:'tap', text:'Tap an animal. It swims to the middle and plays a solo.' },
-  { cls:'side', text:'Slide the Tide, the glowing line: calm to full.' },
-  { cls:'side', text:'Swipe quickly for the next song.' },
-  { cls:'hold', text:'Hold an animal to hear it alone. Throw it up to silence it.' },
-  { cls:'spread', text:'Spread two fingers to open the ocean map.' },
-  { cls:'tilt', text:'Tilt your phone to look around.' },
-];
+/** The whole instrument, in the order it is taught. The water suggests the first one you have not used yet. */
+export const STEPS = [
+  { id:'tap', cls:'tap', text:'Tap an animal. It plays for you.' },
+  { id:'lead', cls:'draw', text:'Hold and slide. It follows you.' },
+  { id:'tide', cls:'side', text:'Slide the glowing line: calm to full.' },
+  { id:'swipe', cls:'flick', text:'Swipe for the next song.' },
+] as const;
+export type Step = (typeof STEPS)[number]['id'];
 
 const TIDE_W = 400;
 /** The water line at x: still on the calm side, rolling on the full side. */
@@ -66,19 +65,33 @@ export function Tide({ value, onChange }: { value: number; onChange(v: number): 
     everyFrame.add(draw);
     return () => { everyFrame.delete(draw); };
   }, []);
+  const set = (v: number) => onChange(Math.max(0, Math.min(1, v)));
   const slide = (e: React.PointerEvent) => {
     const r = root.current!.getBoundingClientRect(), pad = 14 * r.width / TIDE_W;
-    onChange(Math.max(0, Math.min(1, (e.clientX - r.left - pad) / (r.width - 2 * pad))));
+    set((e.clientX - r.left - pad) / (r.width - 2 * pad));
   };
+  // A thumb pushes the drop from wherever it lands, a little further than it moves itself, so both ends are in reach.
+  const thumb = useRef<{ x: number; from: number; moved: boolean }>();
   return <div ref={root} className="tide" role="slider" tabIndex={0} aria-label="Tide, calm to full"
     aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}
-    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); slide(e); }}
-    onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) slide(e); }}
+    onPointerDown={(e) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      thumb.current = e.pointerType === 'mouse' ? undefined : { x: e.clientX, from: value, moved: false };
+      if (!thumb.current) slide(e);
+    }}
+    onPointerMove={(e) => {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      const t = thumb.current;
+      if (!t) { slide(e); return; }
+      t.moved ||= Math.abs(e.clientX - t.x) > 6;
+      if (t.moved) set(t.from + 1.25 * (e.clientX - t.x) / root.current!.clientWidth);
+    }}
+    onPointerUp={(e) => { if (thumb.current && !thumb.current.moved) slide(e); }}
     onKeyDown={(e) => {
       const by = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key];
       if (!by) return;
       e.preventDefault(); e.stopPropagation();
-      onChange(Math.max(0, Math.min(1, value + by)));
+      set(value + by);
     }}>
     <svg viewBox={`0 0 ${TIDE_W} 44`} aria-hidden="true">
       <path ref={line} className="tide-line" /><path ref={lit} className="tide-lit" />
@@ -87,8 +100,8 @@ export function Tide({ value, onChange }: { value: number; onChange(v: number): 
     <span>calm</span><span>full</span>
   </div>;
 }
-export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt: boolean }) {
-  const steps = withTilt ? STEPS : STEPS.slice(0, -1);
+export function GhostGuide({ onDone }: { onDone: () => void }) {
+  const steps = STEPS;
   const [i, setI] = useState(0);
   useEffect(() => {
     const t = window.setTimeout(() => (i + 1 < steps.length ? setI(i + 1) : onDone()), 2450);
@@ -98,11 +111,8 @@ export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt:
   return (
     <div className="ghost" onClick={() => (i + 1 < steps.length ? setI(i + 1) : onDone())} role="dialog" aria-label="How to use the water">
       <div className={`ghost-stage g-${s.cls}`} key={i}>
-
-        {s.cls === 'circle' && <svg className="g-path" viewBox="0 0 200 200"><circle cx="100" cy="100" r="62" /></svg>}
         {s.cls === 'draw' && <svg className="g-path" viewBox="0 0 200 200"><path d="M30 120 C 60 60, 90 160, 120 90 S 170 70, 180 110" /></svg>}
-        {(s.cls==='pair'||s.cls==='spread') && <i className="g-finger second"><b /></i>}
-        {s.cls === 'tilt' ? <i className="g-phone" /> : <i className="g-finger"><b /></i>}
+        <i className="g-finger"><b /></i>
       </div>
       <p className="ghost-text" key={`t${i}`}>{s.text}</p>
       <div className="ghost-dots">{steps.map((_, k) => <b key={k} className={k === i ? 'on' : ''} />)}</div>

@@ -17,7 +17,8 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { Dock, GhostGuide, Tide, ZoneCard } from './GardenControls';
+import { Dock, GhostGuide, STEPS, Tide, ZoneCard, type Step } from './GardenControls';
+import { Down } from './icons';
 import { Sheet } from './Sheet';
 import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
@@ -32,6 +33,12 @@ const background = (k: Part): k is LayerName => k !== 'tone' && k !== 'sea' && !
 const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
 
 type Status = { state: 'loading' | 'ready' | 'flat'; text: string; f: number };
+/** You have used this gesture: the water stops suggesting it. */
+function did(step: Step) {
+  const { tried } = settings.get();
+  if (!tried.includes(step)) settings.set({ tried: [...tried, step] });
+}
+
 /** One world per canvas, kept across React's double mount in development. */
 let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; reef: () => void; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
 
@@ -209,9 +216,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     setTool(on ? 'map' : 'listen');
   };
   useEffect(()=>{
-    const show=()=>openMap(true);
-    window.addEventListener('lull-map',show);
-    return ()=>window.removeEventListener('lull-map',show);
+    const map=()=>openMap(true), tools=()=>setMenu(true);
+    window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools);
+    return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); };
   },[api]);
   const peekRealm = (id:string) => {
     api?.mapHover?.(id);
@@ -231,7 +238,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   useEffect(() => {
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
-      tools:()=>setMenu(true), step, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
+      tools:()=>setMenu(true), step:(dir)=>{ did('swipe'); step(dir); }, did, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
@@ -239,6 +246,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
 
   // Sit still and the words fade: only the water and the band. Any move brings them back.
+  // While there is a gesture left to try, there is time to read it.
+  const learning = useRef(true);
+  learning.current = st.tried.length < STEPS.length;
   useEffect(()=>{
     const root=overlay.current!.parentElement!;
     let timer=0;
@@ -250,7 +260,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       }
       delete root.dataset.still;
       clearTimeout(timer);
-      if(s.playing && !mapOn) timer=window.setTimeout(()=>{ root.dataset.still=''; },6000);
+      if(s.playing && !mapOn) timer=window.setTimeout(()=>{ root.dataset.still=''; },learning.current?14000:6000);
     };
     wake();
     const on=['pointermove','pointerdown','keydown','focusin'] as const;
@@ -313,6 +323,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap a world to dive' : !s.playing ? 'Press Play to listen' : '';
+  // One thing to try at a time, until you have done it.
+  const next = !hint && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
@@ -330,7 +342,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           </button>)}
       </aside>
       <header className="g-head">
-        <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]} <span aria-hidden="true">⌄</span></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
+        <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && !era && !closingJourney && <>
           <nav className="sound-dots" aria-label="Sounds in this world">
@@ -363,13 +375,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <footer className="g-foot">
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
-          : !closingJourney && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
+          : !closingJourney && <p key={next?.id} className={next ? 'g-hint next' : 'g-hint'} role="status">{next?.text ?? hint}</p>}
         {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
         {!mapOn && !closingJourney && <Tide value={st.tide} onChange={(tide) => {
-          settings.set({ tide });
+          settings.set({ tide }); did('tide');
           // Where a sound has its own soft-to-techno dial, the Tide turns that too.
           if (mode.tune && !sp) setTune(tide);
         }} />}
@@ -383,18 +395,15 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </aside>}
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
-      {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
+      {showGuide && <GhostGuide onDone={closeGuide} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
         <Sheet title="Tools" onClose={() => setMenu(false)}>
           <div className="water-options">
             <button onClick={() => { setMenu(false); onSheet('mix'); }}>Mix</button>
-            <button onClick={() => { setMenu(false); onSheet('timer'); }}>{timerText ? 'Timer · ' + timerText : 'Timer'}</button>
             {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(!mapOn); }}>{mapOn ? 'Close map' : 'Ocean map'}</button>}
-            <button onClick={() => { setMenu(false); onSheet('library'); }}>Sounds</button>
-            <button onClick={() => { setMenu(false); setShowGuide(true); }}>Gesture guide</button>
-            <button onClick={() => { setMenu(false); setOutput(true); }}>Audio output</button>
-            <button onClick={() => toggleFavorite(favKey)}>{st.favorites.includes(favKey) ? 'Unfavorite' : 'Favorite'}</button>
+            <button aria-pressed={st.favorites.includes(favKey)} onClick={() => toggleFavorite(favKey)}>{st.favorites.includes(favKey) ? 'Favorite ♥' : 'Add to favorites'}</button>
+            <button onClick={() => { setMenu(false); setShowGuide(true); }}>How to play</button>
             {!era && <button onClick={() => { setMenu(false); openMap(false); void startSession('journey'); }}>Journey of life</button>}
             <button onClick={() => { setMenu(false); openMap(false); mood(); }}>Describe a mood</button>
             {tiltSupported() && <button onClick={async () => {
@@ -403,12 +412,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
               }
               settings.set({ tilt: !st.tilt });
             }}>{st.tilt ? 'Turn off tilt' : 'Tilt to look around'}</button>}
+            <button onClick={() => { setMenu(false); setOutput(true); }}>Audio output</button>
             <button onClick={() => { setMenu(false); onSheet('sensors'); }}>Sound inputs</button>
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Move slowly and the animals come to you. Tap one and it plays a solo in the middle. Slide the Tide from calm to full. Swipe for the next song.</p>
-          <p className="hint">Drag an animal to lead its group. Hold it to hear it alone, or throw it up to silence it. Tap the water for a note, or hold and draw a melody. Double-tap to swim there. Spread two fingers for the map.</p>
+          <p className="hint">{matchMedia('(pointer:coarse)').matches
+            ? 'Hold an animal to hear it alone. Slide it and its friends follow. Rest on open water and the nearest one comes; draw there for a melody. Spread two fingers for the map.'
+            : 'Hold an animal to hear it alone. Drag it and its friends follow. Throw it up to silence it. Hold the water and draw a melody. Double-click to swim there.'}</p>
         </Sheet>
       )}
     </main>

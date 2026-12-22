@@ -34,13 +34,13 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if(musician(world,i).part===part) until.set(i,performance.now()+3200);
       });
     },
-    /** `touched` is under a thumb: its name goes above it. */
-    draw(t:number,w:number,h:number,muted:Set<number>,touched=-1) {
+    /** `touched` is under a thumb: its name goes above it. The one playing alone keeps its name lit. */
+    draw(t:number,w:number,h:number,muted:Set<number>,touched=-1,solo=-1) {
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups;
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
-        const visible = groups[i] && !muted.has(i), bright = t-start<8000 || (until.get(i) ?? 0)>t;
+        const visible = groups[i] && !muted.has(i), bright = i===solo || t-start<8000 || (until.get(i) ?? 0)>t;
         const p = visible && world.groupScreen?.(i);
         let el = nodes[i];
         if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {
@@ -52,11 +52,11 @@ export function tags(root: HTMLElement, world: World, start: number) {
           el.className='player-tag';
           root.append(el);
         }
-        const {label}=musician(world,i);
+        const name=musician(world,i).label, label=i===solo?name.replace(/·.*/,'· solo'):name;
         if (el.textContent!==label) el.textContent=label;
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
-        const top=h<540?96:170, bottom=h-(h<540?108:158);
+        const top=h<540?96:170, bottom=h-(h<540?108:240); // clear of the title, the tip and the Tide
         const gap=Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
         const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
