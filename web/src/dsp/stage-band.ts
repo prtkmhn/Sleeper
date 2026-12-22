@@ -9,7 +9,7 @@ import type { EngineTelemetry } from './engine';
 import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
 import { StageNote } from './stage-note';
-import { Rotation } from './rotation';
+import { Place, Rotation } from './rotation';
 import { breathAt, motifs, scoreFor, subdivision, tempoAt } from './score';
 
 const levels: Record<StageInstrument, number> = {
@@ -41,6 +41,7 @@ class Seat {
   joined = false;
   last = -Infinity;
   rotation?: Rotation;
+  place: Place;
   gain = 1;
   swell = 1;
   rate = 1;
@@ -48,6 +49,7 @@ class Seat {
   auditionUntil = 0;
   constructor(sr: number, readonly part: Part, readonly inst: StageInstrument, orbit: number) {
     this.pool = Array.from({ length: 16 }, () => new StageNote(sr));
+    this.place = new Place(sr);
     if (orbit >= 0) this.rotation = new Rotation(sr, orbit);
   }
 }
@@ -117,8 +119,7 @@ export class StageBand {
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const life = this.lives[s.part as Voice];
     if (life && !direct) {
-      pan = Math.max(-1, Math.min(1, pan * 0.85 + Math.max(-0.3, Math.min(0.3, life.pan))));
-      vel *= Math.max(0.94, Math.min(1.06, life.lift));
+      pan *= 0.85;
     }
     const inst = color??s.inst;
     const sampled = inst !== 'beat' && inst !== 'synth';
@@ -310,6 +311,10 @@ export class StageBand {
       if (s.rotation) {
         s.rotation.tick((a + b) * 0.5);
         a = s.rotation.left; b = s.rotation.right;
+      } else {
+        const life = this.lives[s.part as Voice];
+        s.place.tick(a, b, life ? Math.max(-.8, Math.min(.8, life.pan * 2.4)) : 0, life ? Math.max(.78, Math.min(1.2, life.lift)) : 1);
+        a = s.place.left; b = s.place.right;
       }
       a = (a + directL) * s.gain; b = (b + directR) * s.gain;
       l += a; r += b;

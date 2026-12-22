@@ -6,6 +6,9 @@ export class Rotation {
   private step = 0;
   private lp = 0;
   private pole = 1;
+  private back = 0;
+  private backStep = 0;
+  private dull = 0;
   left = 0;
   right = 0;
   constructor(private sr: number, private seat: number) {
@@ -15,10 +18,15 @@ export class Rotation {
     const angle = (t / (20 + this.seat * 3) + this.seat / 3) * Math.PI * 2;
     const p = Math.sin(angle);
     this.step = (p - this.pan) / frames;
+    // Behind the listener the ears themselves take the edge off a sound.
+    this.backStep = (.5 - .5 * Math.cos(angle) - this.back) / frames;
     this.pole = 1 - Math.exp(-2 * Math.PI * (1800 + 11000 * (1 - Math.abs(p)) ** 2) / this.sr);
   }
   tick(x: number) {
     const b = this.ring, p = this.pan = Math.min(1, Math.max(-1, this.pan + this.step));
+    this.back += this.backStep;
+    this.dull += .16 * (x - this.dull);
+    x = (x + (this.dull - x) * .62 * this.back) * (1 - .14 * this.back);
     b[this.index] = x;
     // The one-pole contributes (1-a)/a samples of low-frequency delay.
     // Include it in the 600 microsecond budget.
@@ -32,5 +40,42 @@ export class Rotation {
     const far = delayed + (this.lp - delayed) * Math.abs(p);
     this.left = (p > 0 ? far : x) * (1 - 0.46 * p);
     this.right = (p < 0 ? far : x) * (1 + 0.46 * p);
+  }
+}
+
+/**
+ * Sits a whole section where its animals swim, moving as they move: the far ear hears it a moment later,
+ * softer and duller. Works on the section's own stereo picture, so chords keep their width.
+ */
+export class Place {
+  private rings: [Float32Array, Float32Array];
+  private index = 0;
+  private lp = [0, 0];
+  private pan = 0;
+  private near = 1;
+  constructor(private sr: number) {
+    const n = Math.ceil(sr * 0.00045) + 2;
+    this.rings = [new Float32Array(n), new Float32Array(n)];
+  }
+  left = 0;
+  right = 0;
+  tick(a: number, b: number, pan: number, near: number) {
+    const glide = 1.6 / this.sr;
+    this.pan += (pan - this.pan) * glide;
+    this.near += (near - this.near) * glide;
+    this.left = this.ear(0, a, this.pan);
+    this.right = this.ear(1, b, -this.pan);
+    if (++this.index === this.rings[0].length) this.index = 0;
+  }
+  private ear(side: 0 | 1, x: number, away: number): number {
+    const ring = this.rings[side], size = ring.length;
+    ring[this.index] = x;
+    const far = Math.max(0, away);
+    let pos = this.index - far * 0.00045 * this.sr;
+    if (pos < 0) pos += size;
+    const i = pos | 0, next = i + 1 === size ? 0 : i + 1;
+    const late = far > 0 ? ring[i] + (pos - i) * (ring[next] - ring[i]) : x;
+    this.lp[side] += 0.22 * (late - this.lp[side]);
+    return (late + (this.lp[side] - late) * far * 0.8) * (1 - 0.42 * away) * this.near;
   }
 }

@@ -2,7 +2,7 @@ import { feedback } from './light';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import { PARTS } from '../../core/voices';
-import { getSession, play, setVolume } from '../../state/session';
+import { ENDING_MS, getSession, play, setVolume } from '../../state/session';
 import { settings } from '../../state/store';
 import { noteFishParts } from '../fish';
 import { conductGesture, flick, turnsAround, HOLD_MS, type Sample } from '../gestures';
@@ -278,6 +278,36 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   el.addEventListener('pointerleave',leave);
   window.addEventListener('blur',cancel);
 
+  // When the timer runs out the band goes home one by one: rhythm first, the long notes last.
+  const leaving=new Map<number,number>();
+  function farewell() {
+    const since=getSession().endingAt;
+    if(!world) return;
+    if(!since) {
+      if(leaving.size && getSession().playing) {
+        for(const i of leaving.keys()) {
+          muted.delete(i); world.mute?.(i,false);
+          command({kind:'swell',part:musician(world,i).part,amount:levels.get(i)??0});
+        }
+        leaving.clear(); actions.update();
+      }
+      return;
+    }
+    if(solo>=0) partAction(solo,'solo');
+    const k=(Date.now()-since)/ENDING_MS;
+    const late={pulse:0,arp:1,bells:2,bass:3,pad:4} as Record<string,number>;
+    const order=world.groups.map((_,i)=>i).sort((a,b)=>(late[musician(world!,a).part]??2)-(late[musician(world!,b).part]??2));
+    order.forEach((i,n)=>{
+      const begin=.04+.74*n/Math.max(1,order.length);
+      if(k<begin || (muted.has(i) && !leaving.has(i))) return;
+      if(!leaving.has(i)) {
+        leaving.set(i,k); muted.add(i);
+        world!.mute?.(i,true,[n%2?1:-1,.12]);
+        actions.update();
+      }
+      command({kind:'swell',part:musician(world!,i).part,amount:Math.max(-1,(1+(levels.get(i)??0))*(1-(k-begin)/.2)-1)});
+    });
+  }
   let raf=0, beats=0, pulse=0, livesAt=0, groups='';
   let joining=player.telemetry.joining;
   const hits=[...player.telemetry.hits];
@@ -301,6 +331,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     world.cues?.(playing?tel.joining:undefined,playing?tel.waiting:undefined);
     if(t-livesAt>300) {
       livesAt=t;
+      farewell();
       if(playing) player.setLives(world.lives?.()??{});
       const next=world.groups.map(g=>g.id+g.voice).join(',');
       if(next!==groups) { groups=next; noteFishParts(world.groups); actions.update(); }

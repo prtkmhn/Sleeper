@@ -36,7 +36,7 @@ export function lighting(stage: Stage) {
   const [deep, mid, top, accent] = palette.map(hex);
   const suns: Record<string, number> = {
     sleep: -.29, lullaby: -.14, hibernation: .01, odyssey: .36,
-    study:       { deep: [.004,.040,.040], mid: [.014,.150,.135], top: [.15,.20,.065], glow: [.82,.80,.44], sun: [2.05,1.86,1.40], murk: [.026,.018,.026], way: .44 },
+    study: .42, relax: .05, rain: -.22, nature: .25,
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.31, wake: -.16, ocean: .13, skipping: .33,
   };

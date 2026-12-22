@@ -46,6 +46,7 @@ export interface SessionState {
   timerKind: TimerKind;
   timerMinutes: number;       // for 'fixed'
   timerEndsAt: number;        // 0 when no timer
+  endingAt: number;           // when the closing fade began; the animals leave one by one during it
   onBreak: boolean;           // focus intervals
   phaseEndsAt: number;        // end of current work or break block
   place: Place | null;
@@ -87,6 +88,7 @@ let state: SessionState = {
   timerKind: 'none',
   timerMinutes: 30,
   timerEndsAt: 0,
+  endingAt: 0,
   onBreak: false,
   phaseEndsAt: 0,
   place: cachedPlace(),
@@ -299,7 +301,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   settings.set({ lastMode: modeId });
   const now = Date.now();
   set({
-    modeId, playing: true, starting: false, onBreak: false,
+    modeId, playing: true, starting: false, onBreak: false, endingAt: 0,
     startedAt: modeId !== state.modeId || !state.playing ? now : state.startedAt,
   });
   if (state.sessionId && !state.sessionStartedAt) set({ sessionStartedAt: now });
@@ -323,7 +325,7 @@ export function pause(): void {
   const journey = state.sessionId && sessionById(state.sessionId)?.journey;
   const finished = journey && state.sessionPhase === 'done';
   if (finished) set({ sessionId: null, timerKind: 'none', label: null });
-  set({ playing: false, starting: false, startedAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: journey && !finished ? state.sessionPhase : null });
+  set({ playing: false, starting: false, startedAt: 0, endingAt: 0, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false, sessionPhase: journey && !finished ? state.sessionPhase : null });
   updateMediaSession();
 }
 
@@ -379,6 +381,8 @@ export function settleJourneyReturn(): void {
   if (state.journeyReturning) set({ journeyReturning: false });
 }
 
+/** Length of the closing fade. */
+export const ENDING_MS = 30000;
 function fadeOutAndStop(): void {
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || sp.endChime) player.chime();
@@ -386,8 +390,10 @@ function fadeOutAndStop(): void {
   const v0 = settings.get().volume;
   const t0 = Date.now();
   const step = () => {
-    const k = Math.min(1, (Date.now() - t0) / 30000);
-    player.setVolume(v0 * (journey ? (1 - k) ** 2 : 1 - k));
+    const k = Math.min(1, (Date.now() - t0) / ENDING_MS);
+    // The players thin out first; the water and the last held notes go down after them.
+    const rest = Math.max(0, (k - .3) / .7);
+    player.setVolume(v0 * (journey ? (1 - k) ** 2 : 1 - rest * rest * (3 - 2 * rest)));
     if (k < 1 && state.playing) fadeTimer = window.setTimeout(step, 250);
     else if (state.playing) {
       if (journey) {
@@ -404,7 +410,7 @@ function fadeOutAndStop(): void {
       } else pause();
     }
   };
-  set({ timerEndsAt: 0 });
+  set({ timerEndsAt: 0, endingAt: t0 });
   step();
 }
 

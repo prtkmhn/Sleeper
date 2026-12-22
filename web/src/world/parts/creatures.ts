@@ -2218,7 +2218,7 @@ export class Creatures {
 
   /**
    * The animals' small say in the music: a part swells a few percent as its animals swim the near side
-   * of their loop and fades a few percent on the far side, and leans a little toward the side they are on.
+   * of their loop and fades on the far side, and sounds from the side they are on.
    * It follows the route, so it comes back every lap like a slow breath, never at random.
    */
   lives(viewProj: Float32Array | null): Lives {
@@ -2232,7 +2232,7 @@ export class Creatures {
       const dc = len(sub(p, this.lastCam)), dm = len(sub(r.c, this.lastCam));
       const near = clamp((dm - dc) / Math.max(4, r.rx), -1, 1);
       const a = (sum[voice] ??= { lift: 0, pan: 0, n: 0 });
-      a.lift += 1 + 0.05 * near;
+      a.lift += 1 + 0.16 * near;
       a.pan += s ? clamp(s.x, -1, 1) * 0.3 : 0;
       a.n++;
     });
