@@ -703,7 +703,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles, fullness, storm);
     const shoreKind = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
     timer?.begin('shore');
-    if (split) {
+    // Its program may still be linking while the first reef frames show.
+    if (split && backdrop.u.uSplit) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
