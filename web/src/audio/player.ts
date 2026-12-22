@@ -42,7 +42,7 @@ export class LullPlayer {
     if (this.ctx && (this.ctx.state === 'closed' || this.stalled)) this.dispose();
     if (this.ctx?.state === 'running' && this.node) return Promise.resolve();
     this.failed = false;
-    this.lastFrame = performance.now();
+    this.lastFrame = this.quietSince = performance.now();
     const ready = this.ctx ? this.ctx.resume() : this.init();
     let timer = 0;
     const timeout = new Promise<never>((_, reject) => {
@@ -155,7 +155,13 @@ export class LullPlayer {
     this.lastFrame = performance.now();
     this.telemetry = t;
     for (const l of this.listeners) l(t, silent);
+    // Paused and silent for a while: let the sound hardware sleep and save the battery. Play wakes it.
+    if (!silent || this.wanted || this.onWatch) this.quietSince = this.lastFrame;
+    else if (this.lastFrame - this.quietSince > 20000 && this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {});
   }
+  private quietSince = 0;
+  /** A wake-up alarm is set, so the page has to stay ready to sound. */
+  onWatch = false;
 
   onTelemetry(l: Listener): () => void {
     this.listeners.add(l);

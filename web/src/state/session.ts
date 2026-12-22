@@ -497,6 +497,9 @@ export function setNatureLevel(layer: LayerName, v: number): void {
 }
 export function setAlarm(a: { on: boolean; hour: number; minute: number }): void {
   settings.set({ alarm: a });
+  player.onWatch = a.on;
+  // Waking the sound needs a touch, and this is one.
+  if (a.on) void player.start().catch(() => {});
   void tellPhone('alarm', { ...a, fresh: true });
   set({ alarmFiredDay: '' });
 }
@@ -582,6 +585,7 @@ export function boot(): void {
     } catch { /* ignore */ }
   }
   window.addEventListener('pagehide', finishRun);
+  player.onWatch = settings.get().alarm.on;
   window.addEventListener('visibilitychange', () => player.carryOn());
   if (onPhone) meetPhone();
 }

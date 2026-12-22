@@ -1,3 +1,12 @@
+/** Reads a ring a fraction of a sample behind. A hair below zero wraps to exactly the length, which must still land on a real sample. */
+function behind(ring: Float32Array, index: number, samples: number): number {
+  const size = ring.length;
+  let pos = index - samples;
+  if (pos < 0) pos += size;
+  const i = Math.min(pos | 0, size - 1);
+  return ring[i] + (pos - i) * (ring[i + 1 === size ? 0 : i + 1] - ring[i]);
+}
+
 // Far ear only: fractional propagation delay, high-frequency shadow and level loss.
 export class Rotation {
   private ring: Float32Array;
@@ -31,10 +40,7 @@ export class Rotation {
     // The one-pole contributes (1-a)/a samples of low-frequency delay.
     // Include it in the 600 microsecond budget.
     const samples = Math.max(0, 0.0006 * this.sr - (1 - this.pole) / this.pole);
-    let pos = this.index - Math.abs(p) * samples;
-    if (pos < 0) pos += b.length;
-    const i = pos | 0;
-    const delayed = b[i] + (pos - i) * (b[i + 1 === b.length ? 0 : i + 1] - b[i]);
+    const delayed = behind(b, this.index, Math.abs(p) * samples);
     if (++this.index === b.length) this.index = 0;
     this.lp += this.pole * (delayed - this.lp);
     const far = delayed + (this.lp - delayed) * Math.abs(p);
@@ -68,13 +74,10 @@ export class Place {
     if (++this.index === this.rings[0].length) this.index = 0;
   }
   private ear(side: 0 | 1, x: number, away: number): number {
-    const ring = this.rings[side], size = ring.length;
+    const ring = this.rings[side];
     ring[this.index] = x;
     const far = Math.max(0, away);
-    let pos = this.index - far * 0.00045 * this.sr;
-    if (pos < 0) pos += size;
-    const i = pos | 0, next = i + 1 === size ? 0 : i + 1;
-    const late = far > 0 ? ring[i] + (pos - i) * (ring[next] - ring[i]) : x;
+    const late = far > 0 ? behind(ring, this.index, far * 0.00045 * this.sr) : x;
     this.lp[side] += 0.22 * (late - this.lp[side]);
     return (late + (this.lp[side] - late) * far * 0.8) * (1 - 0.42 * away) * this.near;
   }
