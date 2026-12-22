@@ -263,12 +263,20 @@ dialog.sheet-backdrop[aria-label="Tools"] { background: linear-gradient(transpar
 .tide { position:relative; width:min(420px,82vw); margin-bottom:6px; pointer-events:auto; touch-action:none; cursor:pointer; outline:none; }
 .tide svg { display:block; width:100%; overflow:visible; }
 .tide path { fill:none; stroke-linecap:round; stroke-linejoin:round; }
-.tide-line { stroke:#dff6ff66; stroke-width:1.6; }
-.tide-lit { stroke:#e9fbff; stroke-width:2.2; filter:drop-shadow(0 0 5px #7fe0ff); }
+.tide-line { stroke:#e6f9ffb8; stroke-width:1.6; filter:drop-shadow(0 0 2px #001a30) drop-shadow(0 1px 6px #001a30); }
+.tide-lit { stroke:#fff; stroke-width:2.6; filter:drop-shadow(0 0 5px #7fe0ff); }
 .tide-halo { fill:#9fe9ff38; transition:r .3s; } .tide-drop { fill:#fff; filter:drop-shadow(0 0 7px #a9efff); }
 .tide:hover .tide-halo,.tide:active .tide-halo { r:17px; }
 .tide:focus-visible .tide-halo { stroke:#fff; stroke-width:1.5; }
-.tide span { position:absolute; bottom:-9px; left:0; font-size:12px; letter-spacing:.06em; color:#e6f8ffb0; text-shadow:0 1px 4px #001528; } .tide span:last-child { left:auto; right:0; }
+.tide span { position:absolute; bottom:-9px; left:0; font-size:12px; letter-spacing:.06em; color:#f2fcff; text-shadow:0 0 3px #001528,0 1px 7px #001528; } .tide span:last-child { left:auto; right:0; }
+
+/* ---- sitting still: only the water and the band ---- */
+.g-head,.desk,.g-foot { transition:opacity .5s; }
+.garden[data-still] .g-head,.garden[data-still] .desk { opacity:0; transition-duration:2.4s; }
+.garden::after { transition:opacity 2.4s; }
+.garden[data-still]::after { opacity:0; }
+.garden[data-still] .g-head * { pointer-events:none; }
+.garden[data-still] .g-foot { opacity:.45; transition-duration:2.4s; }
 
 /* ---- the ghost finger ---- */
 .ghost { position: fixed; inset: 0; z-index: 19; display: grid; place-items: center; align-content: center; gap: 18px; background: rgba(2,10,18,.45); animation: w-in .5s ease both; color: #eefaff; }

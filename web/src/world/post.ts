@@ -147,6 +147,8 @@ void main() {
     float offshore = smoothstep(40.,60.,meters);
     vec3 beam=shafts(uv,meters)*mix(.075,1.,offshore);
     if(uShaftMode>1.5) { o=vec4(sqrt(beam*3.),1.); return; }
+    // Shafts live in the water, not in the sky above it.
+    if (uSplit > 0.) beam *= 1.-smoothstep(-.03,-.002,uv.y-waterline(uv.x,uTime));
     col+=beam;
   }
   float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
@@ -168,7 +170,7 @@ void main() {
   col *= 1. + (uTint-.5) * uScatter.z;
   if (uSpot.w > .001) {
     vec2 away=(uv-uSpot.xy)*vec2(uRes.x/uRes.y,1.)/uSpot.z;
-    col *= mix(1.,.5+.72*exp(-dot(away,away)),uSpot.w);
+    col *= mix(1.,.3+.98*exp(-dot(away,away)),uSpot.w);
   }
   col *= uExposure * (1.0 + uFlash);
   // Preserve warm colony tips against the blue shadows after tone mapping.

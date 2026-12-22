@@ -8,6 +8,8 @@ export type Ensemble = World & {
   dim?(i: number, amount: number): void;
 };
 
+const SAID: Record<string,string> = { pizz:'plucks', glock:'glockenspiel' };
+
 export function musician(world: World, i: number) {
   const g = world.groups[i] as World['groups'][number] & {
     species?: string; part?: Part; instrument?: string; label?: string; role?: string;
@@ -17,8 +19,8 @@ export function musician(world: World, i: number) {
   const cast = stageFor(world.stage)?.cast.find(c => c.species === species && c.part === part);
   const name = animalName(species);
   const instrument = g.instrument ?? cast?.instrument ?? part;
-  const sound = instrument === 'strings' && part === 'bass' ? 'low strings' : instrument;
-  return { i, part, scenery:g.role === 'scenery', label:g.label?.includes('·') ? g.label :
+  const sound = instrument === 'strings' && part === 'bass' ? 'low strings' : SAID[instrument] ?? instrument;
+  return { i, part, scenery:g.role === 'scenery', label:g.label?.includes('·') ? g.label.replace(/\w+$/,w=>SAID[w]??w) :
     (g.label || name.charAt(0).toUpperCase()+name.slice(1))+' · '+sound };
 }
 
@@ -33,6 +35,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
       });
     },
     draw(t:number,w:number,h:number,muted:Set<number>) {
+      const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups;
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
@@ -60,7 +63,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if(y===undefined) { el.style.opacity='0'; continue; }
         rows.push({x,y,width});
         el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)';
-        el.style.opacity=bright?'1':'.5';
+        el.style.opacity=bright?'1':rest;
       }
     },
   };

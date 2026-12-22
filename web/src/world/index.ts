@@ -666,7 +666,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if(post.msaa) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
     if (!reefOnly && activeStage)
-      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.2 + 1.1 * fullness)));
+      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.1 + 1.9 * fullness)));
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
       if (slide) {
@@ -714,7 +714,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     lamp = damp(lamp, at ? 1 : 0, 1.4, dt);
     // Quiet water is dimmer water. The middle of the range is the stage as it was painted.
-    const lift = activeStage ? mix(.74, 1.2, fullness) : 1;
+    const lift = activeStage ? mix(.6, 1.26, fullness) : 1;
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
     post.msaa?.resolve();

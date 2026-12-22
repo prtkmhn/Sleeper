@@ -2117,9 +2117,11 @@ export class Creatures {
   }
 
   /** Animals that belong to a spot on the sea floor. */
-  private rooted(i:number,form:Formation):void {
+  private rooted(i:number,form:Formation,dt:number):void {
     const pod=this.pods[i], rock=this.cast[i].id==='rockfish';
     if(!pod) return;
+    // After a solo it sinks back to its ledge.
+    const k=form.age<.2 || !rock ? 1 : 1-Math.exp(-dt*1.4);
     for(let j=0;j<form.capacity;j++){
       const sw=j?pod.members[j-1].sw:pod.leader;
       let x=(j%2?1:-1)*Math.ceil(j/2)*4.2, z=7-j, y=0;
@@ -2128,12 +2130,12 @@ export class Creatures {
         const u=form.time*.09+j*3.1, move=drift(j+3,u);
         x+=3.4*move; z+=1.8*drift(j+8,u);
         y=.5*Math.abs(drift(j+12,u*1.7));
-        sw.dir=norm([.94,.05*drift(j,u*2),.5*drift(j+5,u*.8)]);
+        sw.dir=norm(add(sw.dir,scale(sub(norm([.94,.05*drift(j,u*2),.5*drift(j+5,u*.8)]),sw.dir),k)));
         sw.twist=.05*drift(j+9,form.time*.3);
       } else { sw.dir=norm([1,0,.23]); }
       const bed=this.bed(x,z,rock?20:25);
       if(this.enhanced && !rock){ x-=1.6; z+=4; }
-      sw.pos=[x,bed+(rock?1.25:.12)+y,z];
+      sw.pos=add(sw.pos,scale(sub([x,bed+(rock?1.25:.12)+y,z],sw.pos),k));
       form.positions[j]=sw.pos;
     }
   }
@@ -2146,7 +2148,7 @@ export class Creatures {
       else this.crossing(lane,form,school,dt,f);
       return;
     }
-    if(g.role==='garden'||id==='rockfish') return this.rooted(i,form);
+    if(g.role==='garden'||id==='rockfish' && this.soloist!==i) return this.rooted(i,form,dt);
     const pod=this.pods[i], L=(pod??school).leader, intent=form.intent!, style=intent.style;
     const sdt=dt*this.tempoScale, sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
@@ -2313,8 +2315,8 @@ export class Creatures {
     const slot=h.groups.indexOf(i), way=slot%2?-1:1;
     const R=clamp(length*(.3+.13*n),1.7,7)+slot*1.9;
     const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)+.75)+slot*2.1+j*2*Math.PI/n;
-    const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=.42*Math.sin(h.turn*.23+slot*1.7);
-    const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,R*(tilt*Math.cos(a)+.3*Math.sin(a*2+j)),0])));
+    const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=(h===this.star?.16:.42)*Math.sin(h.turn*.23+slot*1.7);
+    const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,R*(tilt*Math.cos(a)+(h===this.star?.14:.3)*Math.sin(a*2+j)),0])));
     const quick=smooth(2.5,9,len(h.v));
     if(quick<=0) return wheel;
     const back=h.path.at(h.p,norm(add(h.v,[1e-3,0,0])),(j+slot*1.4)*Math.min(length*.5,3.4));
@@ -2435,8 +2437,8 @@ export class Creatures {
       const form=new Formation(n);
       form.settle();this.formations.push(form);
       if(index<controls) form.intent=new Intent(styleOf(id,school),(seed%97)*.31+index*2.7);
-      const y=id==='angler'?-9:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?10:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
-      const centre=add(origin,[0,y,7]);
+      const y=id==='angler'?-5:id==='seaLion'?1:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?6.5:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
+      const centre=add(origin,[0,y,id==='angler'?-5:7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
       const length=background?r.range(.91,1.55):id==='humpback'?16:id==='blueWhale'?20:id==='spermWhale'?19:id==='babyHumpback'?12:id==='combJelly'?6:id==='jelly'?7.8:id==='mola'?10:id==='manta'?11:id==='anemone'?6.8:hero?(n===1?17:n===2?11: n===3?8:4):school?2:n===1?7:n<=2?6:3.6;
       const scaleFactor=this.enhanced ? (id==='manta'?1.14:id==='clownfish'?1.24:id==='parrotfish'?1.12:1) : 1;
@@ -2834,8 +2836,9 @@ export class Creatures {
       if(this.star){
         // Centre stage: close enough to fill the view, far enough to see all of it.
         const i=this.soloist, pod=this.pods[i], own=pod?pod.leader.size*pod.sp.length:6;
-        const far=clamp(own*f.proj[0]*1.25,Math.max(11,6+own*1.35),34);
-        const at=add(f.cam,add(scale(f.fwd,far),[f.view[1]*far*.06,f.view[5]*far*.06,f.view[9]*far*.06]));
+        // Big ones need room to turn, and stay above the reef.
+        const big=smooth(5,10,own), far=clamp(own*f.proj[0]*(1.25+.35*big),Math.max(6.5,4.6+own*(1.4+.8*big)),42), lift=f.shore && !this.surfaceStage ? -.05 : .06+.1*big;
+        const at=add(f.cam,add(scale(f.fwd,far),[f.view[1]*far*lift,f.view[5]*far*lift,f.view[9]*far*lift]));
         this.star.to=this.wet(at,own);
         if(this.muted.has(i)) this.feature(-1);
       }

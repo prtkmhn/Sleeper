@@ -914,7 +914,7 @@ void main() {
     vec3 across = canopy ? naturalAcross : normalize(mix(naturalAcross, broadside, 0.64));
     vec3 nrm = normalize(cross(across, dirB));
     // long tapering leaves, a few times longer than they are wide
-    float room = uLid.z > .5 ? smoothstep(5.0, 13.0, distance(a, uCam)) : smoothstep(2.0, 6.0, distance(a, uCam));
+    float room = uLid.z > .5 ? smoothstep(9.0, 30.0, distance(a, uCam)) * (canopy ? .7 : 1.) : smoothstep(2.0, 6.0, distance(a, uCam));
     float bw = iLook.x * .52 * room, bl = iLook.x * room * (canopy ? 6.8 : 5.4), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
     float drag = uTime * .46 - dot(iBase.xz, vec2(.052, .031)) - t0 * 1.7 - t * 1.4;

@@ -370,7 +370,7 @@ export const SCHOOLS: Record<string, Species> = {
       { kind: 'anal', at: 0.56, shape: [[0, 0], [0.14, 0.046], [0.17, -0.052]] },
       { kind: 'caudal', at: 0.87, shape: FISH_TAIL },
     ],
-    swim: 'lateral', freq: 2.5, amp: 0.07, wave: 3.5, speed: 0.8, pattern: 23, top: '#0c1016', belly: '#1d2630', accent: '#7fe8ff', group: [0, 0], glow: 1,
+    swim: 'lateral', freq: 2.5, amp: 0.07, wave: 3.5, speed: 0.8, pattern: 23, top: '#3c6480', belly: '#8fc3d6', accent: '#7fe8ff', group: [0, 0], glow: 1,
   },
   trilobite: {
     // three-lobed and armoured, with a curved shield over the head: once the most common animals in the sea

@@ -238,6 +238,26 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   },[api,s.modeId,eraIdx]);
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
 
+  // Sit still and the words fade: only the water and the band. Any move brings them back.
+  useEffect(()=>{
+    const root=overlay.current!.parentElement!;
+    let timer=0;
+    // A mouse among the animals leaves the words asleep; reaching for the title or the buttons wakes them.
+    const wake=(e?:Event)=>{
+      if(e instanceof PointerEvent && e.pointerType==='mouse' && root.dataset.still!==undefined) {
+        const y=e.clientY/innerHeight;
+        if(y>.2 && y<.78) return;
+      }
+      delete root.dataset.still;
+      clearTimeout(timer);
+      if(s.playing && !mapOn) timer=window.setTimeout(()=>{ root.dataset.still=''; },6000);
+    };
+    wake();
+    const on=['pointermove','pointerdown','keydown','focusin'] as const;
+    on.forEach(n=>window.addEventListener(n,wake));
+    return ()=>{ clearTimeout(timer); delete root.dataset.still; on.forEach(n=>window.removeEventListener(n,wake)); };
+  },[s.playing,mapOn]);
+
   // Swim with the keys: W A S D or the arrows, E up, Q down.
   const swim = useRef(new Set<string>());
   useEffect(()=>{
