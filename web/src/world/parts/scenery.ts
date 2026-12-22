@@ -576,7 +576,7 @@ void main() {
   vec3 v = normalize(uCam - vWp);
   // Dedicated relief below replaces the legacy stone, sand and polyp noise.
 #ifndef SOLID
-  if (uEngine<.5 || vMat==5) {
+  if (uEngine<.5 || vMat==5 || (uAbyss>.5 && vMat>1)) {
   if (vMat == 0 || vMat == 9) {
     n = normalize(n + (detail - 0.5) * vec3(0.32, 0.35, -0.27));
     alb *= 0.75 + 0.5 * detail;
@@ -665,14 +665,14 @@ void main() {
     polyp = mix(polyp, 0.16, smoothstep(0.2, 0.65, length(fwidth(vWp * 11.0))));
     alb *= 0.85 + 0.3 * polyp - 0.25 * (1.0 - smoothstep(0.08, 0.16, pr));
     // corals glow softly in the dark, the way they do under blue light, and swell a little with the beat
-    emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.8 + 0.45 * uBeat);
+    emit = alb * uAccent * (0.15 + 0.5 * uGlow) * (0.25 + 0.75 * (1.0 - uLight)) * 1.6 * (0.9 + 0.2 * uGlow);
     emit += alb * vec3(0.78, 0.21, 0.19) * uLight * (0.4 + 0.65*max(0.,n.y));
     float relay = uReefNoteAge - clamp((12.0 - vWp.z) * 0.012, 0.0, 0.35);
     float accent = smoothstep(0.0, 0.055, relay) * exp(-max(0.0, relay) * 4.5);
     emit += vec3(0.16, 0.84, 0.71) * accent * (0.21 + 0.98 * polyp);
   } else if (vMat == 3) {
     float f = pow(1.0 - abs(dot(n, normalize(uCam - vWp))), 2.0);
-    emit = uAccent * (0.065 + 0.26 * f) * (0.7 + 0.5 * uBeat + 0.3 * sin(uTime * 0.8 + vWp.y));
+    emit = uAccent * (0.065 + 0.26 * f) * (0.85 + 0.3 * sin(uTime * 0.8 + vWp.y));
     float band = 0.5 + 0.5 * sin(vWp.y * 2.8 - uTime * 0.64 + vWp.x * 0.72);
     vec3 fluor = mix(vec3(0.26, 0.09, 0.88), vec3(0.015, 0.84, 0.92), band);
     emit += fluor * uStars * (0.08 + 0.46 * f + 0.14 * band * band);
@@ -753,6 +753,8 @@ void main() {
     else shine=0.;
     if(uDebug==2.) {outColor=vec4(net(vWp,0.)*.35,1.);return;}
     col = alb*underwaterLight(vWp,n,ao,vMat==1?0.:.75) + shine + (vec3(.65,.34,.14)+uAccent)*press;
+    // Living light: the garden keeps its own glow where no sun reaches.
+    if(uAbyss>.5 && vMat>1) col += emit*.62;
     outColor = vec4(uDebug==1. ? vec3(visibility(vWp,n)) : fogged(col,vWp),coverage);
     return;
   }
@@ -1388,7 +1390,7 @@ export class Scenery {
       }
     }
     // Small suspended gardens in front of the far ridge leave a clear swim lane.
-    if (['lagoon', 'abyss', 'ember'].includes(look.realm)) {
+    if (['lagoon', 'abyss', 'ember'].includes(look.realm) && !(g.enhanced && look.realm==='abyss')) {
       const shelvesByRealm: Record<string, number[][]> = {
         lagoon: [[-19,-9,15,5.3], [26,0,-8,6.9], [-32,10,-35,4.2]],
         ember: [[19,-10,13,5.3], [-23,-3,-21,7.5], [34,7,-49,4.2]],
@@ -1797,7 +1799,7 @@ export class Scenery {
       ], new Uint16Array(indices));
     }
     yield;
-    if(g.enhanced) this.colonies(g,seed);
+    if(g.enhanced && look.realm!=='abyss') this.colonies(g,seed);
     yield;
     this.uploadGeo(g, heat, plants);
     const kelpTint = layout?.kelpColors ?? (look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
@@ -1870,7 +1872,7 @@ export class Scenery {
     const r = new Rand(seed);
     const floor = layout.floor;
     const height = shelfHeight(floor,bandY,seed);
-    if(g.enhanced) {
+    if(g.enhanced && layout.world!=='abyss') {
       for(let i=0;i<37;i++) {
         const z=r.range(7,29);
         const x=-6.9-1.7*Math.sin(.49*z)+r.range(-2,1);

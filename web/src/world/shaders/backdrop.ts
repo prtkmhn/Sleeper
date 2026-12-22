@@ -256,7 +256,7 @@ void main() {
       float sunDisk=pow(source,860.)*smoothstep(-.055,.095,face+.8*capillary.x);
       canopy+=vec3(.25,.96,1.)*seaTint*(.23*glint+rim*(.14+2.8*glint)+sunDisk*5.);
       canopy+=vec3(.9,1.,1.)*sunDisk*glints*2.;
-      sea = mix(sea,canopy,smoothstep(.23,.51,d.y));
+      sea = mix(sea,canopy,smoothstep(.23,.51,d.y)*(1.-smoothstep(26.,58.,-uCam.y)));
     }
     if(uDebug>1. && uDebug<8. && uDebug!=5.) sea=vec3(0.);
     o = vec4(uDebug==1. ? vec3(1.) : sea,1.);

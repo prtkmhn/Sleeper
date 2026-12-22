@@ -4,9 +4,9 @@ import { environmentFor } from '../parts/env-layout';
 import { engineFor, lighting, particles } from './look';
 
 describe('world stage dressing', () => {
-  it('opts in Focus alone', () => {
-    expect(STAGE_IDS.filter(id => engineFor(id))).toEqual(['focus']);
-    expect(engineFor('sleep', 'on')).toBe(1);
+  it('lights every sound with the full engine', () => {
+    expect(STAGE_IDS.filter(id => !engineFor(id))).toEqual([]);
+    expect(engineFor(undefined)).toBe(0);
     expect(engineFor('focus', 'off')).toBe(0);
   });
   it('resolves every accent layout against its matching realm and props', () => {

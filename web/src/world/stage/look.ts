@@ -8,11 +8,15 @@ export function engineFor(id?: string, force?: string | null): 0 | 1 {
 
 // Linear light. Every sound has its own hour and its own water; Focus is the clear-noon reference.
 const seas: Record<string, Sea> = {
+  sleep:       { deep: [.0008,.0032,.015], mid: [.0025,.013,.056], top: [.010,.046,.11], glow: [.10,.26,.47], sun: [.42,.72,1.15], murk: [.020,.015,.012], way: -.29 },
+  lullaby:     { deep: [.003,.0035,.022], mid: [.013,.017,.082], top: [.052,.050,.16],  glow: [.36,.35,.62], sun: [.92,.86,1.35], murk: [.017,.017,.012], way: -.14 },
+  hibernation: { deep: [.0005,.0022,.007], mid: [.0014,.008,.023], top: [.004,.022,.044], glow: [.035,.115,.18], sun: [.24,.50,.68], murk: [.019,.014,.013], way: .06 },
+  odyssey:     { deep: [.0025,.002,.018], mid: [.009,.010,.066], top: [.030,.026,.13],  glow: [.26,.19,.55], sun: [.66,.60,1.28], murk: [.018,.017,.012], way: .36 },
   focus:       { deep: [.002,.039,.071], mid: [.001,.158,.28], top: [.002,.254,.17], glow: [.43,.78,.73], sun: [1.85,1.76,1.55], murk: [.034,.022,.018], way: .38 },
   deeperfocus: { deep: [.002,.012,.058], mid: [.003,.062,.24], top: [.004,.13,.27],  glow: [.17,.46,.86], sun: [1.02,1.38,1.85], murk: [.041,.024,.014], way: -.34 },
   uplift:      { deep: [.006,.07,.10],   mid: [.012,.25,.32],  top: [.10,.33,.16],   glow: [.86,.98,.66], sun: [2.45,2.12,1.52], murk: [.026,.018,.018], way: .24 },
   recovery:    { deep: [.030,.045,.085], mid: [.13,.17,.27],   top: [.38,.20,.15],   glow: [1.05,.68,.55], sun: [2.25,1.62,1.32], murk: [.021,.021,.019], way: .12 },
-  study:       { deep: [.004,.036,.036], mid: [.018,.150,.125], top: [.24,.22,.045], glow: [1.05,.82,.34], sun: [2.45,1.92,1.22], murk: [.022,.018,.030], way: .44 },
+  study:       { deep: [.004,.040,.040], mid: [.014,.150,.135], top: [.15,.20,.065], glow: [.82,.80,.44], sun: [2.05,1.86,1.40], murk: [.026,.018,.026], way: .44 },
   relax:       { deep: [.016,.014,.070], mid: [.072,.064,.23], top: [.34,.12,.20],   glow: [1.02,.50,.58], sun: [2.05,1.28,1.30], murk: [.022,.027,.018], way: .10 },
   rain:        { deep: [.006,.028,.036], mid: [.028,.105,.118], top: [.055,.13,.13], glow: [.26,.40,.40], sun: [.86,1.02,1.03],  murk: [.035,.025,.024], way: -.20 },
   nature:      { deep: [.003,.046,.040], mid: [.014,.205,.150], top: [.10,.30,.09],  glow: [.62,.92,.46], sun: [2.15,2.05,1.36], murk: [.028,.017,.024], way: .27 },
@@ -32,7 +36,7 @@ export function lighting(stage: Stage) {
   const [deep, mid, top, accent] = palette.map(hex);
   const suns: Record<string, number> = {
     sleep: -.29, lullaby: -.14, hibernation: .01, odyssey: .36,
-    study: .42, relax: .05, rain: -.22, nature: .25,
+    study:       { deep: [.004,.040,.040], mid: [.014,.150,.135], top: [.15,.20,.065], glow: [.82,.80,.44], sun: [2.05,1.86,1.40], murk: [.026,.018,.026], way: .44 },
     focus: .32, deeperfocus: -.37, uplift: .22, recovery: .10,
     move: -.31, wake: -.16, ocean: .13, skipping: .33,
   };
