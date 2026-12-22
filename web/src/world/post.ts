@@ -140,7 +140,10 @@ void main() {
     col*=1.+gain*nearField;
   }
   if(uShaftMode>.5) {
-    vec3 beam=shafts(uv,meters);
+    // Keep the high-contrast part of the shaft offshore. The full-size
+    // depth sample follows the wing edge even on the half-size march.
+    float offshore = smoothstep(40.,60.,meters);
+    vec3 beam=shafts(uv,meters)*mix(.075,1.,offshore);
     if(uShaftMode>1.5) { o=vec4(sqrt(beam*3.),1.); return; }
     col+=beam;
   }
