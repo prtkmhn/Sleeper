@@ -271,7 +271,7 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
     };
     for(const a of [-.78,0,.78]) vein(p,a,0);
   }
-  const base = g.n, rings = 6, seg = g.enhanced && p[2]>4 && size>2 ? 20 : 10;
+  const base = g.n, rings = g.enhanced && g.detail < .9 ? 4 : 6, seg = g.enhanced && p[2]>4 && size>2 ? 20 : 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg - 0.5) * 2.4;
     const rr = (i / rings) * size * (.96+.075*Math.sin(13*a+yaw)+.036*Math.sin(23*a));
@@ -571,7 +571,10 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     vec4 a=surfaceLayer(q/11.,w,g,.94);
     vec4 b=surfaceLayer(q/2.6+.321,w,g,1.24);
     vec4 c=vec4(.5);
-    if(uQuality<1.5) c=surfaceLayer(q/.6+.713,w,g,.85);
+    if(uQuality<.5 || (uQuality<1.5 && dist<38.)) {
+      float fade=uQuality<.5 ? 1. : 1.-smoothstep(28.,38.,dist);
+      c=mix(c,surfaceLayer(q/.6+.713,w,g,.85*fade),fade);
+    }
     if(uQuality<.5 && dist<9.) c+=.5*(surfaceLayer(q/.16+.193,w,g,.48*(1.-smoothstep(5.,9.,dist)))-.5);
     float cavity=smoothstep(.32,.7,.45*a.b+.35*b.b+.2*c.b);
     ao*=.29+.71*cavity;
@@ -2058,7 +2061,8 @@ export class Scenery {
       { loc: 4, size: 1, data: heat },
     ], idx);
     if (plants[0].length) this.plants = new Crowd(this.gl, plants.map(d => new Float32Array(d)), 4, plantBalls(plants),
-      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(12, 2, 22), strip(8, 2)] : [strip(18)]);
+      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(10, 2, 22), strip(6, 2)] :
+        g.enhanced && g.detail < .9 ? [strip(18, 1, 9), strip(9, 1, 20), strip(5)] : [strip(18)]);
   }
 
   cast(f: Frame) {
