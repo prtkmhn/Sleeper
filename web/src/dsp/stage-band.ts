@@ -17,9 +17,11 @@ const levels: Record<StageInstrument, number> = {
   piano: 1, harp: 1, bells: 1, glock: 0.58, pizz: 1, marimba: 1, strings: 0.42,
   beat: 0.23, synth: 0.095, flute: 0.72,
 };
+/** How far apart the two sides of the reverb tail stand. */
+const ROOM_WIDTH = 1.7;
 const rooms = {
-  abyss: [0.89, 2200, 0.32, 0.19], kelp: [0.69, 3400, 0.19, 0.42],
-  lagoon: [0.75, 6200, 0.21, 0.72], coral: [0.62, 5200, 0.16, 0.62],
+  abyss: [0.89, 2200, 0.44, 0.19], kelp: [0.69, 3400, 0.29, 0.42],
+  lagoon: [0.75, 6200, 0.28, 0.72], coral: [0.62, 5200, 0.25, 0.62],
 };
 // Static trims leave the musical dynamics intact. Dry-bus corrections precede the room.
 const mix: Record<string, number> = {
@@ -476,8 +478,10 @@ export class StageBand {
     this.master = this.hush ? Math.max(0.001, this.master - 0.5 / this.sr) : this.master + (1 - this.master) * 35 / this.sr;
     const g = this.master * (1 - this.flutter) * (mix[this.stage.id] ?? 1);
     const wet = rooms[this.stage.world][2];
-    this.left = g * (l + wet * this.wet[0]);
-    this.right = g * (r + wet * this.wet[1]);
+    // Calm comes from the room around you: the tail opens wide while each instrument stays where its animal is.
+    const mid = (this.wet[0] + this.wet[1]) * .5, side = (this.wet[0] - this.wet[1]) * .5 * ROOM_WIDTH;
+    this.left = g * (l + wet * (mid + side));
+    this.right = g * (r + wet * (mid - side));
     if (playing) this.clock++;
   }
 }

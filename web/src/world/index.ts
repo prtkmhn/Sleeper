@@ -169,6 +169,8 @@ export const realmName = (id: string): string => WORLD_NAME[id as keyof typeof W
 export { canRunWorld } from './support';
 
 const REEF_SCALE = [.94,.68,.54,.45];
+/** The songs that end in the dark. */
+const bedtime = new Set(['sleep', 'lullaby', 'hibernation']);
 const QUALITY = [
   { scale: 1.0, particles: 4200, fish: 128, bloom: 5, detail: 1 },
   { scale: 0.75, particles: 3000, fish: 104, bloom: 3, detail: 0.8 },
@@ -287,7 +289,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 1.85, sideways: false };
   let flash = 0, veilNow = 0;
   /** The weather of the song: how far the storm has come, and when lightning last lit it. */
-  let section: SongSection | undefined, storm = 0, boltAt = -99;
+  let section: SongSection | undefined, storm = 0, boltAt = -99, dusk = 0;
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
@@ -575,6 +577,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
     storm = damp(storm, weatherAt(activeStage?.id, section), .3, dt);
+    // Bedtime songs take the light down with them, slowly enough that nobody sees it go.
+    dusk = damp(dusk, section === 'settle' && bedtime.has(activeStage?.id ?? '') ? 1 : 0, .06, dt);
     // One soft double flicker, slow enough to be easy on the eyes.
     const since = time - boltAt, bolt = storm * (Math.exp(-(((since - .12) / .1) ** 2)) * .55 + (since > .3 ? 1 - Math.exp(-(since - .3) * 14) : 0) * Math.exp(-Math.max(0, since - .3) * 2.6));
     if (!activeStage?.sunrise) nightfall = started * .001;
@@ -702,6 +706,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       backdrop.use();
       gl.uniform1f(backdrop.u.uSea, shoreKind);
+      gl.uniform2f(backdrop.u.uStorm, activeStage?.id === 'nature' ? storm : 0, bolt);
 
       gl.uniform1f(backdrop.u.uSplit, split);
       const across = 2 * Math.atan(lens * aspect);
@@ -732,7 +737,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     lamp = damp(lamp, at ? 1 : 0, 1.4, dt);
     // Quiet water is dimmer water. The middle of the range is the stage as it was painted.
-    const lift = activeStage ? mix(.6, 1.26, fullness) * (activeStage.id === 'nature' ? 1 - .12 * storm : 1 + .22 * bolt) : 1;
+    const lift = activeStage ? mix(.6, 1.26, fullness) * (1 - .5 * dusk) * (activeStage.id === 'nature' ? 1 - .12 * storm : 1 + .22 * bolt) : 1;
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
     post.msaa?.resolve();

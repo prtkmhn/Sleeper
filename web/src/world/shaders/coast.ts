@@ -3,6 +3,7 @@
 export const SWELL = /* glsl */ `
 uniform float uSplit;
 uniform float uSea;
+uniform vec2 uStorm; // how far the storm has come, and its lightning
 float waterline(float x, float t) {
   if (uSea == 3.) t *= .52;
   float amp = uSea == 3. ? 1.63 : uSea == 4. ? .42 : 1.;
@@ -211,7 +212,9 @@ vec4 shoreline(vec2 uv,vec3 d) {
   float storm = smoothstep(.42,1.04,q.x)*smoothstep(.03,.15,q.y);
   vec3 face = mix(vec3(1.45,1.52,1.47),vec3(.065,.11,.21),storm);
   face += .33*exp(-abs(.49-cloud)*26.);
-  sky = mix(sky,face*(.3+cloud),smoothstep(.44,.64,cloud+.19*storm));
+  sky = mix(sky,vec3(.2,.27,.36),.8*uStorm.x);
+  face = mix(face,vec3(.24,.3,.38),.75*uStorm.x)*(1.+2.4*uStorm.y);
+  sky = mix(sky,face*(.3+cloud),smoothstep(.44,.64,cloud+.19*storm+.2*uStorm.x));
   sky = headland(sky,vec2(q.x,q.y-.051),aspect);
   for(int i=0;i<5;i++){
     float k = float(i);
@@ -221,6 +224,7 @@ vec4 shoreline(vec2 uv,vec3 d) {
   }
   Air air = Air(vec3(.65,1.,1.6),vec3(.05,.3,.95),vec3(1.1,1.1,.95),vec2(.62,.2),vec3(0.),1.);
   vec3 c = mix(seaView(q.x,.051-q.y,aspect,px,t,.62,air),sky,clamp((q.y-.051)/px+.5,0.,1.));
-  return vec4(lip(c,q.x,h,vec3(.8,1.,.95),t),smoothstep(-.008,.0004,h));
+  c *= mix(vec3(1.),vec3(.62,.68,.76),uStorm.x)*(1.+.8*uStorm.y);
+  return vec4(lip(c,q.x,h,vec3(.8,1.,.95)*(1.-.45*uStorm.x),t),smoothstep(-.008,.0004,h));
 }
 `;

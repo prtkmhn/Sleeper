@@ -235,6 +235,28 @@ function brainCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   g.smooth(base, baseIdx);
 }
 
+/** Table coral: a thin wavy plate on a short foot. Its top and its underside each keep their own light. */
+function tableCoral(g: Geo, p: V3, size: number, c: V3): void {
+  const n = p[2] > 5 ? 20 : 12, turn = p[0] * 3.1 + p[2] * 1.7;
+  const rim = (a: number) => 1 + .07 * Math.sin(3 * a + turn) + .045 * Math.sin(7 * a - 2 * turn);
+  const side = (rings: [radius: number, y: number, shade: V3][], up: boolean) => {
+    const base = g.n, baseIdx = g.idx.length;
+    for (const [radius, y, shade] of rings) for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2, d = radius * (1 + (rim(a) - 1) * radius / size);
+      g.v([p[0] + Math.cos(a) * d, p[1] + y + .05 * size * (rim(a) - 1) * radius / size, p[2] + Math.sin(a) * d], [0, up ? 1 : -1, 0], shade, MAT.coral);
+    }
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) {
+      const a = base + i * n + j, b = base + i * n + (j + 1) % n;
+      g.tri(a, b, a + n); g.tri(b, b + n, a + n);
+    }
+    g.smooth(base, baseIdx);
+  };
+  const h = .16 + .05 * size;
+  // From the middle out: old dark skeleton, living tissue, pale growing edge.
+  side([[.01, h, scale(c, .8)], [size * .82, h + .035 * size, c], [size, h + .03 * size, mix3(c, [1, .9, .74], .6)]], true);
+  side([[size, h + .03 * size, mix3(c, [1, .9, .74], .45)], [.16, 0, scale(c, .45)]], false);
+}
+
 function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   const yaw = r.range(0, Math.PI), d: V3 = [Math.cos(yaw), 0, Math.sin(yaw)], n: V3 = [-d[2], 0, d[0]];
   if(g.enhanced && p[2]>0) {
@@ -1741,8 +1763,7 @@ export class Scenery {
             if (g.enhanced && row<2 && k%4===1) {
               // Separate seed keeps the neighbouring colonies in place.
               brainCoral(g,new Rand(seed+k+301),spot,size*.49,c);
-              const lip=add(spot,[.35*side,.32,0]);
-              tube(g,[lip,add(lip,[0,.14,0]),add(lip,[0,.2,0])],.15,size*.64,mix3(c,[1,.72,.52],.27),MAT.coral,14);
+              tableCoral(g,add(spot,[.35*side,.32,0]),size*.64,mix3(c,[1,.72,.52],.27));
             }
             switch (k%8) {
               case 0: case 1: case 2: branchCoral(g,r,spot,size,c); break;
@@ -1752,10 +1773,7 @@ export class Scenery {
                 for (let l=0;l<4;l++) cup(g,r,add(spot,[r.range(-.4,.4),0,r.range(-.4,.4)]),size*r.range(.29,.61),c);
                 break;
               case 6:
-                for (let l=0;l<3;l++) {
-                  const at = add(spot,[0,l*.23,0]);
-                  tube(g,[at,add(at,[0,.16,0]),add(at,[0,.22,0])],.14,size*(.75-l*.13),c,MAT.coral,14);
-                }
+                for (let l=0;l<3;l++) tableCoral(g,add(spot,[.16*l*size*Math.cos(k),l*.3,.16*l*size*Math.sin(k)]),size*(.75-l*.13),c);
                 break;
               default:
                 for (let l=0;l<22;l++) {

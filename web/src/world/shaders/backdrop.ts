@@ -229,7 +229,10 @@ void main() {
     vec3 sea = water(d);
     if (d.y>.08) {
       vec2 hit = uCam.xz + d.xz*max(8.,-uCam.y)/d.y;
-      vec2 slope = (texture(uWaves,hit/8.).gb-.5)*1.03+(texture(uWaves,hit.yx/2.).gb-.5)*.63;
+      // The small ripples run at an angle to the big ones, so their tiles never line up into a weave.
+      const mat2 askew = mat2(.804,.595,-.595,.804);
+      float far = smoothstep(.02,.16,length(fwidth(hit)));
+      vec2 slope = (texture(uWaves,hit/8.).gb-.5)*1.03+askew*(texture(uWaves,hit*askew/2.9).gb-.5)*.63*(1.-.7*far);
       vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
       float cosI = dot(n,d);
       float sparkle=pow(max(dot(reflect(d,n),normalize(vec3(uSunDir.x,-.6,-1.))),0.),32.);
@@ -244,7 +247,7 @@ void main() {
       float source=max(0.,dot(d,opening));
       float rim=pow(source,165.);
       // Resolve short wavelets across the underside of larger swells.
-      vec2 capillary=texture(uWaves,hit*vec2(.55,1.23)+uTime*.012).gb-.5;
+      vec2 capillary=(texture(uWaves,(hit*askew).yx*vec2(.41,.67)+uTime*.012).gb-.5)*(1.-.8*far);
       float face=slope.x-.65*slope.y+.85*capillary.y;
       float facet=smoothstep(-.095,.215,face);
       float glint=pow(facet,5.);
