@@ -28,6 +28,9 @@ uniform float uFog;
 uniform float uSurf;
 uniform float uBeat;
 uniform float uBreath;
+// The water and sun of the shown sound, for the full lighting path.
+uniform vec3 uSeaDeep, uSeaMid, uSeaTop, uSeaGlow, uSunCol, uMurk;
+#define seaTint (uSeaGlow/vec3(.43,.78,.73))
 
 float hash1(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -89,16 +92,16 @@ float stageCaustics(vec3 wp, float t, float footprint) {
 
 // This low frequency part is shared with fog. Keep the detailed surface,
 // shafts and suspended light in the backdrop, out of every material pass.
-const vec3 extinction = vec3(.034,.022,.018);
+#define extinction uMurk
 vec3 downLight(vec3 p) {
   return exp(-extinction*max(0.,-p.y)*.39/uSunDir.y);
 }
 vec3 water(vec3 d) {
   if (uEngine>.5) {
     float facing = max(dot(d,uSunDir),0.);
-    vec3 sea = mix(vec3(.002,.039,.071),vec3(.001,.158,.28),smoothstep(-.68,.29,d.y));
-    sea += vec3(.002,.254,.17)*smoothstep(.04,.64,d.y);
-    return sea + vec3(.43,.78,.73)*pow(facing,7.);
+    vec3 sea = mix(uSeaDeep,uSeaMid,smoothstep(-.68,.29,d.y));
+    sea += uSeaTop*smoothstep(.04,.64,d.y);
+    return sea + uSeaGlow*pow(facing,7.);
   }
   float up = d.y;
   vec3 c = mix(uDeep, uMid, smoothstep(-0.64, 0.23, up));
@@ -134,7 +137,7 @@ vec3 fogged(vec3 col, vec3 wp) {
   if(uEngine>.5) {
     vec3 sea = water(v/max(dist,.001));
     vec3 T = exp(-extinction*dist*(.64+.68*smoothstep(23.,68.,dist)));
-    vec3 S = exp(-vec3(.032,.020,.014)*dist);
+    vec3 S = exp(-extinction*vec3(.94,.91,.78)*dist);
     if(uDebug==7.) return T;
     float occlusion = .47+.53*smoothstep(.005,.18,col.g);
     vec3 filtered = col*T + sea*(1.-S)*mix(occlusion,1.,smoothstep(35.,82.,dist));
@@ -182,11 +185,11 @@ float visibility(vec3 wp, vec3 n) {
 vec3 underwaterLight(vec3 wp, vec3 n, float ao, float blur) {
   float sun = max(dot(n, uSunDir), 0.0);
   if(uEngine>.5) {
-    vec3 sky = vec3(.36,.46,.51)*(.52+.48*n.y);
+    vec3 sky = vec3(.36,.46,.51)*mix(vec3(1.),seaTint,.6)*(.52+.48*n.y);
     vec3 side = vec3(.045,.14,.16)*(1.-abs(n.y));
     vec3 bounce = vec3(.27,.23,.17)*max(0.,-n.y);
     return vec3(.012)+downLight(wp)*((sky+side+bounce)*ao
-      + vec3(1.85,1.76,1.55)*sun*visibility(wp,n)*mix(vec3(1.),net(wp,blur),.91-.22*blur));
+      + uSunCol*sun*visibility(wp,n)*mix(vec3(1.),net(wp,blur),.91-.22*blur));
   }
   float c = caustics(wp, uTime) * smoothstep(-0.2, 0.7, n.y);
   vec3 hemi = mix(uDeep * 1.6, uTop * 0.9, n.y * 0.5 + 0.5);

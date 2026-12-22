@@ -37,7 +37,7 @@ const layouts: Record<string, Environment> = {
     rocks: [[-13, 19, 4], [13, 15, 4.6], [-22, -17, 6], [23, -36, 8], [-39, -57, 9]],
     kelp: [[-13, 19, 27, 'near'], [13, 15, 29, 'near'], [-16, -2, 30, 'middle'],
       [20, -16, 34, 'middle'], [-28, -35, 38, 'far'], [29, -52, 43, 'far'], [-41, -58, 40, 'far']],
-    kelpColors: ['#123933', '#e8a629'],
+    kelpColors: ['#4a4a12', '#c9a02c'],
   },
   relax: {
     world: 'kelp', prop: 'kelp canopy at the surface',
@@ -45,7 +45,7 @@ const layouts: Record<string, Environment> = {
     rocks: [[-18, 11, 2.6], [23, -6, 3], [-33, -42, 4.9]],
     kelp: [[-14, 14, 38, 'near'], [15, 14, 37, 'near'],
       [-21, -11, 41, 'middle'], [24, -15, 39, 'middle'], [-31, -37, 45, 'far'], [31, -49, 46, 'far']],
-    kelpColors: ['#271d43', '#b08485'],
+    kelpColors: ['#4b3a22', '#a97f45'],
   },
   rain: {
     world: 'kelp', prop: 'rocks on the floor', surface: 'rain',
@@ -53,7 +53,7 @@ const layouts: Record<string, Environment> = {
     rocks: [[-13, 12, 5.6], [14, 15, 4.8], [-9, -8, 3.1], [12, -14, 3.8], [-29, -36, 9], [30, -42, 10]],
     kelp: [[-15, 12, 22, 'near'], [16, 15, 23, 'near'],
       [-20, -14, 27, 'middle'], [24, -31, 32, 'far'], [-29, -36, 28, 'far']],
-    kelpColors: ['#1b3834', '#7b9c58'],
+    kelpColors: ['#2f3d1c', '#7f8c3c'],
   },
   nature: {
     world: 'kelp', prop: 'surface visible with wind ripples', surface: 'wind',
@@ -61,7 +61,7 @@ const layouts: Record<string, Environment> = {
     rocks: [[-19, 14, 5], [20, 11, 4], [28, -28, 7]],
     kelp: [[-15, 15, 30, 'near'], [15, 11, 37, 'near'],
       [23, -5, 40, 'middle'], [-25, -22, 38, 'middle'], [35, -39, 42, 'far'], [-33, -52, 43, 'far']],
-    kelpColors: ['#2c5629', '#bbd259'],
+    kelpColors: ['#3a5414', '#a3b73a'],
   },
   focus: {
     world: 'lagoon', prop: 'white sand',

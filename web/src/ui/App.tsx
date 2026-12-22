@@ -93,7 +93,7 @@ export function App() {
     <>
       <GardenScreen onSheet={setSheet} />
       {showFirstHint && !sheet && (
-        <p className="picker-stage-hint" role="status">Tap a player to hear its part. Sweep to change sounds.</p>
+        <p className="picker-stage-hint" role="status">Tap an animal to meet it. Drag the water to look around.</p>
       )}
       {(sheet === 'library' || sheet === 'describe') && (
         <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'} />

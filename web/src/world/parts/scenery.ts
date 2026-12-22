@@ -682,7 +682,7 @@ void main() {
   } else if (vMat == 4) {
     float lip = smoothstep(0.38, 0.96, alb.r);
     float crack = smoothstep(0.55, 0.75, fbm(vWp * 0.9 + vec3(0.0, -uTime * 0.05, 0.0)));
-    emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.8 + 0.4 * uBeat);
+    emit = vec3(1.0, 0.36, 0.08) * crack * (0.68 + 0.16 * sin(uTime * 0.38 + vWp.x)) * (0.9 + 0.2 * uBreath);
     float fissure = 1.0 - smoothstep(0.0, 0.085, abs(detail - 0.53));
     emit += vec3(0.94, 0.13, 0.018) * uVent * (0.065 + fissure * (0.19 + lip));
     emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
@@ -842,9 +842,11 @@ float noteFront(float t, float phase) {
 // aside by a touch. Stipe and blades both call it, so every blade stays fixed to its stipe.
 vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   vec3 c = iBase.xyz + up * t * L;
-  float bendT = pow(t, 1.5) * (.94 + .16*uBreath + .12*uBeat);
+  float bendT = pow(t, 1.5) * (.94 + .22*uBreath);
   float sway = sin(uTime * 0.28 + ph + t * 2.0);
-  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6)) * bendT * L * 0.2;
+  float swell = uTime * .46 - dot(iBase.xz, vec2(.052, .031)) - t * 1.7;
+  vec3 surge = vec3(.8, 0., .44) * (sin(swell) + .36 * sin(swell * 1.73 + ph));
+  vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.3 * sin(uTime * 0.37 + ph * 1.7 + t * 2.6) + surge * .55) * bendT * L * 0.2;
   bend += side * noteFront(t, ph) * t * (0.45 + 0.68 * sin(t * 7.0 + ph));
   bend.y -= length(bend) * 0.3;
   vec3 away = c - uTouch.xyz;
@@ -882,16 +884,19 @@ void main() {
     if (dot(broadside, naturalAcross) < 0.0) broadside = -broadside;
     vec3 across = canopy ? naturalAcross : normalize(mix(naturalAcross, broadside, 0.64));
     vec3 nrm = normalize(cross(across, dirB));
-    float bw = iLook.x, bl = bw * (canopy ? 6.8 : 4.65), bph = ph + t0 * 37.0 + ang;
+    // long tapering leaves, a few times longer than they are wide
+    float bw = iLook.x * .52, bl = iLook.x * (canopy ? 6.8 : 5.4), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
-    vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0);
+    float drag = uTime * .46 - dot(iBase.xz, vec2(.052, .031)) - t0 * 1.7 - t * 1.4;
+    vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0)
+      + vec3(.8, .12, .44) * .5 * sin(drag) + nrm * .24 * sin(uTime * .81 + bph * 1.9 - t * 4.2);
     flow += nrm * vShimmer * 0.2 * sin(t * 5.0 - uTime * 3.0);
     vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl * (canopy ? 0.17 : 1.0);
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
     float bulbT = 0.19;
     float neck = 1.0 - 0.37 * exp(-pow((t - 0.215) * 30.0, 2.0));
     float prof = t < bulbT ? 0.78 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
-    float ruffle = t < bulbT ? 0.0 : sin(t * 15.0 + uTime * 1.3 + bph) * 0.16 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
+    float ruffle = t < bulbT ? 0.0 : sin(t * 17.0 - uTime * 1.1 + bph) * 0.30 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
     float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
     vec3 p = spine + across * aPos.x * bw * prof * neck * (1.0 + 0.09 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
     float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
@@ -920,7 +925,7 @@ void main() {
   // touch pushes them away
   vec3 away = p - uTouch.xyz;
   float d = length(away);
-  bend += side * t*t * (.12*uBeat+.18*uBreath);
+  bend += side * t*t * .26*uBreath * sin(uTime * .31 + ph);
   bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 18.0);
   p += bend;
   vWp = p; vN = normalize(cross(up, s2));
@@ -953,8 +958,8 @@ void main() {
     float back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * uLight;
     emit = uKelpB * back * 1.2;
     if (uStageKelp > .5) {
-      float shade = .36+.44*vT+.11*sin(vWp.x+vWp.z);
-      alb *= vec3(.41,.85,.59)*shade;
+      float shade = .5+.5*vT+.09*sin(vWp.x+vWp.z);
+      alb *= vec3(.74,.95,.72)*shade;
       emit *= .46;
     }
   } else if (vKind > 4.5) {
@@ -965,7 +970,8 @@ void main() {
     ka = mix(ka, uKelpA * (0.87 + crown * 0.4), uStageKelp);
     kb = mix(kb, uKelpB * (0.5 + crown * 0.52), uStageKelp);
     if (vKind < 5.5) {
-      alb = mix(ka * 0.5, ka * 1.15, vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
+      alb = mix(ka, kb, .30 + .32 * vT) * (0.85 + 0.2 * vnoise(vec3(vAcross * 4.0, vT * 60.0, vHue * 9.0)));
+      n = normalize(n + normalize(cross(n, vec3(0., 1., 0.))) * vAcross * 1.3);
       alb *= 1.0 - 0.35 * smoothstep(0.4, 1.0, abs(vAcross));
     } else {
       float bulb = 1.0 - smoothstep(0.10, 0.2, vT);
@@ -1015,12 +1021,14 @@ void main() {
     }
   } else {
     alb = mix(uAnemA, uAnemB, vT) * (0.82 + 0.18 * step(0.5, fract(vT * 7.0 + vHue)));
-    emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.6 + 0.6 * uBeat);
+    emit = uAnemB * smoothstep(0.7, 1.0, vT) * (0.4 + 1.2 * uGlow) * (0.75 + 0.35 * uBreath + 0.12 * uBeat);
   }
   vec3 col = alb * underwaterLight(vWp, n, 0.7 + 0.3 * vT) + emit;
   if(uEngine>.5) {
     float through=max(0.,-dot(n,uSunDir))*visibility(vWp,n);
-    col=alb*(underwaterLight(vWp,n,.51+.49*vT)+.55*through+.32*vShimmer);
+    // Sun through a leaf comes out yellower and stronger than off its face.
+    col=alb*(underwaterLight(vWp,n,.51+.49*vT)+uSunCol*vec3(1.05,1.,.46)*.92*through+.32*vShimmer);
+    if(vKind<1.5 && vKind>.5) col+=emit*.35;
   }
   float pulse = uContact.w * exp(-.23*dot(vWp-uContact.xyz,vWp-uContact.xyz));
   col += mix(uAccent, vec3(1.,.52,.26),.4) * pulse * (vKind == 1. ? 1.7 : .43) * (.35+.65*vT);
@@ -1705,6 +1713,50 @@ export class Scenery {
                   const a = l*2.4;
                   addPlant(spot,[Math.cos(a)*.58,1,Math.sin(a)*.58],size*r.range(.5,1),.085,.76,1);
                 }
+            }
+          }
+        }
+      }
+      if (layout.world === 'kelp') {
+        // The forest goes on behind and around you, with a clearing for the swimmers.
+        const wood = new Rand(seed + 977);
+        for (let i = 0; i < 46 * detail + 12; i++) {
+          if (i % 12 === 0) yield;
+          const a = wood.range(0, Math.PI * 2), d = wood.range(27, 74);
+          const x = Math.sin(a) * d, z = Math.cos(a) * d;
+          if (Math.abs(x) < 9 + Math.abs(z) * .1) continue;
+          const y = shelfHeight(layout.floor, bandY, seed)(x, z);
+          giantKelp([x, y, z], wood.range(30, 47), 'far');
+        }
+        // Leafy tufts, pink crusts and sponges cover the rocks and spill on to the floor between them.
+        const dyes = (layout.surface === 'rain' ? ['#8f4a5c','#5f6f3a','#a86b4a','#6d5a86'] :
+          layout.prop.startsWith('kelp canopy') ? ['#a04a8c','#7d52a8','#c8687e','#5c7a4a'] :
+          ['#c2456f','#8d3f78','#d9803c','#7f9438','#e0a24a']).map(hex);
+        const floorAt = shelfHeight(layout.floor, bandY, seed);
+        const spots: [V3, number][] = [];
+        for (const [x, z, radius] of layout.rocks ?? []) {
+          const crown = island(g, [x + radius * .7, floorAt(x + radius * .7, z + radius * .5), z + radius * .5], radius * .62, 'rock', seed + z + 31, false, false, [1.3, .8, 1.1], true);
+          for (let k = 0; k < 26 * detail + 6 && crown.length; k++) spots.push([wood.pick(crown).p, radius * .24]);
+        }
+        for (let k = 0; k < 90 * detail + 20; k++) {
+          const x = wood.range(-26, 26), z = wood.range(-34, 24);
+          spots.push([[x, floorAt(x, z) - .05, z], 1]);
+        }
+        let k = 0;
+        for (const [at, scaleBy] of spots) {
+          if (k % 24 === 0) yield;
+          const size = wood.range(.6, 1.5) * Math.max(.8, Math.min(1.5, scaleBy)), dye = wood.pick(dyes);
+          switch (k++ % 6) {
+            case 0: branchCoral(g, wood, at, size, dye); break;
+            case 1: fanCoral(g, wood, at, size * 1.2, dye); break;
+            case 2: for (let l = 0; l < 3; l++) cup(g, wood, add(at, [wood.range(-.5, .5), 0, wood.range(-.5, .5)]), size * wood.range(.25, .5), dye); break;
+            default: {
+              // understorey kelp: a fan of broad soft leaves from one foot
+              const n = 5 + Math.floor(wood.range(0, 5)), foot = wood.range(0, 20);
+              for (let l = 0; l < n; l++) {
+                const a = l * 2.4 + foot;
+                addPlant(at, norm([Math.cos(a) * .55, 1, Math.sin(a) * .55]), size * wood.range(1.5, 3.1), size * wood.range(.16, .3), wood.next(), 0, 0, foot + l * .4);
+              }
             }
           }
         }

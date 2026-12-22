@@ -13,7 +13,7 @@ import { linkBatch, noiseLattice, units } from './gl';
 import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
-import { engineFor, lighting, particles } from './stage/look';
+import { engineFor, lighting, particles, seaOf } from './stage/look';
 import { Dolly, Spring } from './stage/camera';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
@@ -523,7 +523,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       const speed = Math.hypot(...swimming);
       if (speed > .3) {
         // Slow down before rock or coral and slip over the top of it.
-        const hit = scenery.ray?.cast(eye, scale(swimming, 1 / speed), undefined, time, current, beatS, breath);
+        const hit = scenery.ray?.cast(eye, scale(swimming, 1 / speed), undefined, time, current, breath);
         const gap = hit ? Math.hypot(...sub(hit.p, eye)) : 99;
         const ease = clamp((gap - 1.8) / 3.5);
         eye = add(eye, add(scale(swimming, dt * ease), [0, (1 - ease) * Math.min(speed, 5) * dt, 0]));
@@ -548,6 +548,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     cam = add(add(add(add(base, walk), [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
+    const sea = seaOf(activeStage?.id);
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
       canvas.toggleAttribute('data-reef-light', !!engine);
     }
@@ -574,11 +575,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const lineNdc = Math.tan(clamp(Math.atan((waterHeight - (cam[1] - offY)) / R) - lp, -1.5, 1.5)) / lens;
     const split = shoreline && lineNdc < 1.06 ? clamp((lineNdc + 1) / 2, .02, 1.03) : 0;
     const f: Frame = {
-      engine, level, debug,
+      engine, sea, level, debug,
       proof: import.meta.env.DEV && frozen!==null,
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       shore: shoreline ? { eye: [Math.sin(orbit) * R, seat, Math.cos(orbit) * R], ahead: [-Math.sin(orbit), 0, -Math.cos(orbit)], slope } : undefined,
-      sunDir: engine ? norm([.38, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
+      sunDir: engine ? norm([sea.way, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
       width: cw, height: ch, pixelRatio: dpr * sc,
     };
@@ -658,13 +659,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     if (!voidWater && !(import.meta.env.DEV && debug>0)) scenery.renderPlumes(f);
     if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
-    const sea = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
+    const shoreKind = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
     if (split) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       backdrop.use();
-      gl.uniform1f(backdrop.u.uSea, sea);
+      gl.uniform1f(backdrop.u.uSea, shoreKind);
 
       gl.uniform1f(backdrop.u.uSplit, split);
       const across = 2 * Math.atan(lens * aspect);
@@ -673,7 +674,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
     }
-    if (sea === 4) scenery.renderStones(f, split);
+    if (shoreKind === 4) scenery.renderStones(f, split);
     if (split && !reefOnly && !slide) {
       // The shore is painted over the water, so bodies in the air go on top of it.
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
@@ -699,7 +700,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.finish(time, {
       shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
-      sea, split, ripple, threshold: deepWater ? .24 : .85,
+      sea: shoreKind, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
       bloom: engine ? .075 : deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
@@ -772,7 +773,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (map.zoom > .1 && phase !== 'release') return null;
       const ray = norm(sub(pointAt(nx, ny, 1), cam));
       const ceiling = shown.realm === 'abyss' ? undefined : Math.max(cam[1]+4, shown.depth+15);
-      const hit = scenery.ray?.cast(cam, ray, ceiling, time, current, beatS, breath);
+      const hit = scenery.ray?.cast(cam, ray, ceiling, time, current, breath);
       const p = hit?.p ?? pointAt(nx,ny);
       const kind = hit?.kind ?? 'water';
       const strength = phase === 'move' ? .7 : 1;
@@ -814,7 +815,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     swimTo(nx, ny) {
       focused = -1; lastTouch = time;
       const ray = norm(sub(pointAt(nx, ny, 1), cam));
-      const hit = scenery.ray?.cast(cam, ray, undefined, time, current, beatS, breath);
+      const hit = scenery.ray?.cast(cam, ray, undefined, time, current, breath);
       const far = hit ? Math.max(0, Math.hypot(...sub(hit.p, cam)) - 7) : 22;
       goal = add(cam, scale(ray, Math.min(30, far)));
     },

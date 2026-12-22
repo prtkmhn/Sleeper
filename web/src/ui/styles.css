@@ -451,9 +451,11 @@ button:active { opacity: .78; }
   .sound-dots button span { display:inline; font-size:14px; text-shadow:none; color:#eafaff; }
   .sound-dots [aria-current=true] span { color:#04263c; font-weight:600; }
   .g-title { font-size:46px; }
-  .desk { position:absolute; z-index:2; left:22px; bottom:30px; width:190px; display:grid; grid-template-columns:auto auto; gap:8px 6px; font-size:13px; color:#dff4fb; text-shadow:0 1px 5px #001528; }
+  .desk { padding:10px 14px 12px; border-radius:20px; background:#04182d8c; backdrop-filter:blur(12px); position:absolute; z-index:2; left:22px; bottom:26px; width:218px; display:grid; grid-template-columns:auto auto; gap:8px 6px; font-size:13px; color:#dff4fb; text-shadow:0 1px 5px #001528; }
   .desk label { grid-column:1/-1; display:grid; grid-template-columns:62px 1fr; align-items:center; }
   .desk input[type=range] { width:100%; min-height:32px; }
+  .desk input[type=range]::-webkit-slider-runnable-track { background:#c9f0ff66; }
+  .desk input[type=range]::-webkit-slider-thumb { width:18px; height:18px; margin-top:-7px; }
   .desk button { min-height:40px; border-radius:20px; background:#06223e88; box-shadow:inset 0 0 0 1px #c9f0ff38; font-size:13px; }
   .desk button:hover { background:#1c5c80; }
 }

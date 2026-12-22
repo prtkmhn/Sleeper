@@ -2,10 +2,14 @@
 import type { GL, Program } from './gl';
 import type { M4, V3 } from './math';
 
+/** Colours of the water, its glow toward the sun, the sun itself, and how fast each colour is lost with distance. */
+export interface Sea { deep: V3; mid: V3; top: V3; glow: V3; sun: V3; murk: V3; way: number }
+
 export interface Frame {
   staticVP?: M4;
   movingVP?: M4;
   engine: number;
+  sea: Sea;
   level: number;
   debug: number;
   proof?: boolean;
@@ -34,6 +38,12 @@ export function applyCommon(gl: GL, p: Program, f: Frame): void {
   if (u.uStaticVP && f.staticVP) gl.uniformMatrix4fv(u.uStaticVP,false,f.staticVP);
   if (u.uMovingVP && f.movingVP) gl.uniformMatrix4fv(u.uMovingVP,false,f.movingVP);
   if (u.uEngine) gl.uniform1f(u.uEngine, f.engine);
+  if (u.uSeaDeep) gl.uniform3fv(u.uSeaDeep, f.sea.deep);
+  if (u.uSeaMid) gl.uniform3fv(u.uSeaMid, f.sea.mid);
+  if (u.uSeaTop) gl.uniform3fv(u.uSeaTop, f.sea.top);
+  if (u.uSeaGlow) gl.uniform3fv(u.uSeaGlow, f.sea.glow);
+  if (u.uSunCol) gl.uniform3fv(u.uSunCol, f.sea.sun);
+  if (u.uMurk) gl.uniform3fv(u.uMurk, f.sea.murk);
   if (u.uQuality) gl.uniform1f(u.uQuality, f.level);
   if (import.meta.env.DEV && u.uDebug) gl.uniform1f(u.uDebug, f.debug);
   if (u.uTime) gl.uniform1f(u.uTime, f.time);

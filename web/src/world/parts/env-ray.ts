@@ -27,7 +27,7 @@ export class GardenRay {
     }
   }
 
-  cast(origin: V3, ray: V3, surfaceY?: number, time = 0, current: V3 = [0,0,0], beat = 0, breath = 0) {
+  cast(origin: V3, ray: V3, surfaceY?: number, time = 0, current: V3 = [0,0,0], breath = 0) {
     let nearest = 130, kind: Kind = 'water';
     const surface = surfaceY == null ? Infinity : (surfaceY - origin[1]) / ray[1];
     if (ray[1] > 0 && surface > 0 && surface < nearest) {
@@ -78,15 +78,17 @@ export class GardenRay {
         // ruffled edge is approximated by the width of the blade.
         const turn = Math.floor(look[i+3]), t = look[i+3]-turn, phase = dir[i+3];
         const side = norm(cross(axis,Math.abs(axis[1])>.9 ? [1,0,0] : [0,1,0]));
-        const factor = t**1.5 * (.94+.16*breath+.12*beat) * length*.2;
+        const factor = t**1.5 * (.94+.22*breath) * length*.2;
+        const swell = time*.46 - base[i]*.052 - base[i+2]*.031 - t*1.7;
+        const surge = .55 * (Math.sin(swell) + .36*Math.sin(swell*1.73+phase));
         const drift = scale(current,.6+.4*Math.sin(time*.28+phase+t*2));
-        const bend = scale(add(drift,scale(side,.3*Math.sin(time*.37+phase*1.7+t*2.6))),factor);
+        const bend = scale(add(add(drift,scale(side,.3*Math.sin(time*.37+phase*1.7+t*2.6))),[surge*.8,0,surge*.44]),factor);
         bend[1] -= Math.hypot(...bend)*.3;
         delta = add(delta,add(scale(axis,t*length),bend));
         const angle = turn*Math.PI/8;
         const out = add(scale(side,Math.cos(angle)),scale(cross(axis,side),Math.sin(angle)));
         axis = norm(add(out,scale(axis,form===7 ? .1 : .81/.71)));
-        length = look[i]*(form===7 ? 6.8 : 4.65);
+        length = look[i]*(form===7 ? 6.8 : 5.4);
       }
       const c = dot(ray,axis);
       const h = clamp((c*dot(delta,ray)-dot(delta,axis))/Math.max(1e-6,1-c*c),0,length);

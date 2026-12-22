@@ -1,10 +1,27 @@
 import type { Stage } from '../../core/stage';
-import { hex } from '../frame';
+import { hex, type Sea } from '../frame';
 import type { FxLook } from '../parts/fx';
 
 export function engineFor(id?: string, force?: string | null): 0 | 1 {
-  return force === 'off' ? 0 : force === 'on' || id === 'focus' ? 1 : 0;
+  return force === 'off' ? 0 : force === 'on' || (id && id in seas) ? 1 : 0;
 }
+
+// Linear light. Every sound has its own hour and its own water; Focus is the clear-noon reference.
+const seas: Record<string, Sea> = {
+  focus:       { deep: [.002,.039,.071], mid: [.001,.158,.28], top: [.002,.254,.17], glow: [.43,.78,.73], sun: [1.85,1.76,1.55], murk: [.034,.022,.018], way: .38 },
+  deeperfocus: { deep: [.002,.012,.058], mid: [.003,.062,.24], top: [.004,.13,.27],  glow: [.17,.46,.86], sun: [1.02,1.38,1.85], murk: [.041,.024,.014], way: -.34 },
+  uplift:      { deep: [.006,.07,.10],   mid: [.012,.25,.32],  top: [.10,.33,.16],   glow: [.86,.98,.66], sun: [2.45,2.12,1.52], murk: [.026,.018,.018], way: .24 },
+  recovery:    { deep: [.030,.045,.085], mid: [.13,.17,.27],   top: [.38,.20,.15],   glow: [1.05,.68,.55], sun: [2.25,1.62,1.32], murk: [.021,.021,.019], way: .12 },
+  study:       { deep: [.004,.036,.036], mid: [.018,.150,.125], top: [.24,.22,.045], glow: [1.05,.82,.34], sun: [2.45,1.92,1.22], murk: [.022,.018,.030], way: .44 },
+  relax:       { deep: [.016,.014,.070], mid: [.072,.064,.23], top: [.34,.12,.20],   glow: [1.02,.50,.58], sun: [2.05,1.28,1.30], murk: [.022,.027,.018], way: .10 },
+  rain:        { deep: [.006,.028,.036], mid: [.028,.105,.118], top: [.055,.13,.13], glow: [.26,.40,.40], sun: [.86,1.02,1.03],  murk: [.035,.025,.024], way: -.20 },
+  nature:      { deep: [.003,.046,.040], mid: [.014,.205,.150], top: [.10,.30,.09],  glow: [.62,.92,.46], sun: [2.15,2.05,1.36], murk: [.028,.017,.024], way: .27 },
+  move:        { deep: [.002,.036,.10],  mid: [.002,.15,.36],  top: [.004,.24,.26],  glow: [.42,.80,.88], sun: [1.98,1.90,1.66], murk: [.033,.020,.014], way: -.30 },
+  wake:        { deep: [.018,.050,.085], mid: [.09,.17,.23],   top: [.42,.24,.10],   glow: [1.25,.78,.42], sun: [2.60,1.72,1.08], murk: [.020,.020,.022], way: -.16 },
+  ocean:       { deep: [.002,.018,.045], mid: [.004,.066,.135], top: [.012,.11,.15], glow: [.22,.42,.50], sun: [1.05,1.25,1.35], murk: [.036,.024,.018], way: .16 },
+  skipping:    { deep: [.006,.066,.080], mid: [.016,.27,.29],  top: [.06,.32,.21],   glow: [.68,.98,.80], sun: [2.30,2.12,1.66], murk: [.027,.016,.016], way: .33 },
+};
+export const seaOf = (id?: string): Sea => seas[id ?? ''] ?? seas.focus;
 
 const extinction: Record<string,number> = {
   clear: .009, light: .016, 'light (feels vast)': .011, medium: .026, thick: .041, 'very thick': .063,

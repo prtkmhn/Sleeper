@@ -234,12 +234,12 @@ void main() {
       float cosI = dot(n,d);
       float sparkle=pow(max(dot(reflect(d,n),normalize(vec3(uSunDir.x,-.6,-1.))),0.),32.);
       float window = smoothstep(.647,.679,cosI);
-      vec3 sky = vec3(.41,.82,.93)+vec3(2.,1.8,1.4)*pow(max(dot(d,uSunDir),0.),18.);
+      vec3 sky = vec3(.41,.82,.93)*seaTint+vec3(2.,1.8,1.4)*pow(max(dot(d,uSunDir),0.),18.);
       vec3 mirror = water(reflect(d,n))*.62+sea*(.65+.35*max(dot(n,d),0.));
       float glimmer=pow(max(0.,dot(n,normalize(uSunDir+d))),18.);
       float light=pow(max(dot(d,uSunDir),0.),6.);
       vec3 crest=vec3(.5,.93,1.)*(glimmer*light*3.+sparkle*3.5*pow(max(dot(d,uSunDir),0.),3.));
-      mirror+=vec3(.008,.16,.14)*smoothstep(.31,.57,d.y);
+      mirror+=vec3(.008,.16,.14)*seaTint*smoothstep(.31,.57,d.y);
       vec3 opening=normalize(vec3(uSunDir.x+.007,.478,-.88));
       float source=max(0.,dot(d,opening));
       float rim=pow(source,165.);
@@ -248,13 +248,13 @@ void main() {
       float face=slope.x-.65*slope.y+.85*capillary.y;
       float facet=smoothstep(-.095,.215,face);
       float glint=pow(facet,5.);
-      vec3 transmitted=mix(vec3(.002,.096,.205),vec3(.082,.75,.84),facet);
+      vec3 transmitted=mix(vec3(.002,.096,.205),vec3(.082,.75,.84),facet)*seaTint;
       vec3 canopy=mix(mirror,transmitted,.84)+crest*.21;
       float glints=smoothstep(.09,.21,slope.y+.52*slope.x+.7*capillary.x);
-      canopy+=vec3(.37,.94,1.)*glints*(.67+rim*3.7);
+      canopy+=vec3(.37,.94,1.)*seaTint*glints*(.67+rim*3.7);
       canopy=mix(canopy,sky,.13*window);
       float sunDisk=pow(source,860.)*smoothstep(-.055,.095,face+.8*capillary.x);
-      canopy+=vec3(.25,.96,1.)*(.23*glint+rim*(.14+2.8*glint)+sunDisk*5.);
+      canopy+=vec3(.25,.96,1.)*seaTint*(.23*glint+rim*(.14+2.8*glint)+sunDisk*5.);
       canopy+=vec3(.9,1.,1.)*sunDisk*glints*2.;
       sea = mix(sea,canopy,smoothstep(.23,.51,d.y));
     }

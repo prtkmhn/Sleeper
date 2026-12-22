@@ -45,7 +45,7 @@ void main(){
     integral+=lit*focus*downLight(p)*exp(-extinction*r)*(2.*t);
   }
   float phase=.24+.69/pow(max(.14,1.36-1.2*dot(d,uSunDir)),1.5);
-  o=vec4(integral*vec3(.45,.93,1.)*(phase*reach*.032/float(count)),min(1.,42./(420.-z*419.9)/60.));
+  o=vec4(integral*vec3(.45,.93,1.)*seaTint*(phase*reach*.032/float(count)),min(1.,42./(420.-z*419.9)/60.));
 }`;
 
 const FILTER = `#version 300 es
