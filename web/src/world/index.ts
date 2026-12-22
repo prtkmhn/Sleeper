@@ -207,11 +207,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let shafts: Shafts | undefined;
   const shadows = new Shadows(gl);
   const post = new Post(gl, QUALITY[level].bloom);
-  const backdrop: Program = program(gl, FULLSCREEN_VS, BACKDROP_FS, 'backdrop');
+  let backdrop: Program;
+  let reefSky: Program | undefined;
   const emptyVao = gl.createVertexArray()!;
   say('Growing the reefs…', 0.35);
   await frameNow();
-  const scenery: Scenery & { setStage?(s: Stage | null): void; note?(p: Part): void } = new Scenery(gl);
+
   let mixState: Mix = { layers: {}, trims: {}, parts: {} };
   let syncMix = (m: Mix) => creatures.setMix(m.layers, m.trims, m.parts);
   let creatures: Ensemble;
@@ -231,6 +232,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     return stage;
   }
   let activeStage = normalizeScene();
+  const firstReef = !!engineFor(activeStage?.id, dev?.get('engine'));
+  const scenery: Scenery & { setStage?(s: Stage | null): void; note?(p: Part): void } = new Scenery(gl,firstReef);
   let shown = { realm: scene.realm, depth: scene.depth, key: '' };
   let breath = 0.3, beat = 0, beatS = 0;
   let running = false, raf = 0, lost = false;
@@ -531,9 +534,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     timer?.begin('scene');
     post.begin();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    backdrop.use(); applyCommon(gl, backdrop, f);
-    gl.uniform1f(backdrop.u.uSplit, 0);
-    setBackdrop(gl, backdrop, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
+    const sky = engine && reefSky ? reefSky : backdrop;
+    sky.use(); applyCommon(gl, sky, f);
+    if(sky.u.uSplit) gl.uniform1f(sky.u.uSplit, 0);
+    setBackdrop(gl, sky, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -768,31 +772,42 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteTexture(noise);
+      if(reefSky) gl.deleteProgram(reefSky.prog);
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
-  await scenery.prepare(() => rebuild(true));
-  if (scenery.enhanced) {
+  // The first reef frame doesn't need the coast, aurora or legacy skies.
+  // Link those alongside the swimmers before allowing a dive.
+  const fullSky = () => program(gl, FULLSCREEN_VS, BACKDROP_FS, 'backdrop');
+  if (!firstReef) backdrop = fullSky();
+  else {
+    reefSky = program(gl,FULLSCREEN_VS,BACKDROP_FS.replace('#version 300 es','#version 300 es\n#define REEF_PASS'),'reef sky');
     relief = tile(gl,1024,units.uRelief,RELIEF);
     waveSize = level===0 ? 512 : level===1 ? 256 : 128;
     waveTile = tile(gl,waveSize,units.uWaves,WAVES);
     if(level<3) shafts = new Shafts(gl);
   }
+  // The reef geometry creates no further programs. Vents in other
+  // realms may enqueue a plume shader, so finish those builds first.
+  const terrain = scenery.prepare(() => rebuild(true));
+  if (!firstReef) await terrain;
   const reefReady = reefLinks();
   const animalLinks = linkBatch(gl);
   creatures = new Creatures(gl);
+  if (firstReef) backdrop = fullSky();
+  scenery.prepareTerrain(!firstReef);
   fx = new Fx(gl, 9000);
   const animalsReady = animalLinks();
-  await reefReady;
+  await Promise.all([reefReady, terrain]);
   relief?.paint(0);
   // Without an explicit starting scene leave the loading artwork visible
   // until the caller has had a chance to supply the real selection.
   if (host.scene?.realm || host.scene?.mode) frame(performance.now(), true);
   last=0;
   host.onReefFrame?.();
-  // Give the compositor a paint before the animal programs can block the GPU.
+  // Present a complete reef while the remaining links finish.
   await frameNow();
   await frameNow();
   say('Waking the animals…', 0.6);

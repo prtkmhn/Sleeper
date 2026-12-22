@@ -463,7 +463,12 @@ uniform float uReefNoteAge;
 uniform vec4 uContact;
 uniform float uStageSediment; // 0 legacy, 1 stage daylight, 2 low abyssal light
 uniform float uSandBreath;
-in vec3 vWp; in vec3 vN; in vec3 vCol; flat in int vMat;
+in vec3 vWp; in vec3 vN; in vec3 vCol;
+#ifdef FAN_PASS
+const int vMat=5;
+#else
+flat in int vMat;
+#endif
 in float vHeat;
 uniform highp sampler2D uRelief;
 
@@ -1034,7 +1039,8 @@ export class Scenery {
   private depth: Program;
   private opaque?: Program;
   private solidCount = 0;
-  private stat: Program; private flora: Program; private plumeProgram?: Program;
+  private fans?: Program;
+  private stat?: Program; private flora: Program; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
   private abyss = false;
@@ -1049,9 +1055,19 @@ export class Scenery {
   solids: { p: V3; r: number }[] = [];
   touch: [number, number, number, number] = [0, -999, 0, 0];
 
-  constructor(private gl: GL) {
+  prepareTerrain(reef: boolean) {
+    if (reef) {
+      const source = STATIC_FS.replace('#version 300 es','#version 300 es\n#define REEF_PASS');
+      this.opaque ??= program(this.gl, STATIC_VS, source.replace('#define REEF_PASS','#define REEF_PASS\n#define SOLID'), 'opaque reef');
+      this.fans ??= program(this.gl, STATIC_VS, source.replace('#define REEF_PASS','#define REEF_PASS\n#define FAN_PASS'), 'reef fans');
+    } else {
+      this.stat ??= program(this.gl, STATIC_VS, STATIC_FS, 'scenery');
+    }
+  }
+
+  constructor(private gl: GL, reef=false) {
     this.depth = program(gl, STATIC_VS, DEPTH_FS, 'terrain shadow');
-    this.stat = program(gl, STATIC_VS, STATIC_FS, 'scenery');
+    this.prepareTerrain(reef);
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
     this.blades = strip(gl, 18);
     if (this.preview) {
@@ -1816,7 +1832,7 @@ export class Scenery {
         const start=ends[k]-=3;
         idx[start]=g.idx[i]; idx[start+1]=g.idx[i+1]; idx[start+2]=g.idx[i+2];
       }
-      this.opaque ??= program(this.gl, STATIC_VS, STATIC_FS.replace('#version 300 es','#version 300 es\n#define SOLID'), 'opaque reef');
+      this.prepareTerrain(true);
     }
     this.ray = new GardenRay(pos, idx, mat, plants);
     if (g.n) this.rocks = mesh(this.gl, [
@@ -1864,7 +1880,8 @@ export class Scenery {
     this.time = f.time;
     gl.disable(gl.CULL_FACE);
     if (this.rocks) {
-      const p = this.stat; p.use(); applyCommon(gl, p, f);
+      const p = f.engine && this.enhanced ? this.fans! : this.stat!;
+      p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uGlow, glow);
       gl.uniform1f(p.u.uAbyss, Number(this.abyss));
       gl.uniform1f(p.u.uShelfLight, this.shelfLight);
@@ -1958,7 +1975,8 @@ export class Scenery {
     if (this.plumeProgram) this.gl.deleteProgram(this.plumeProgram.prog);
     this.gl.deleteProgram(this.depth.prog);
     if(this.opaque) this.gl.deleteProgram(this.opaque.prog);
-    this.gl.deleteProgram(this.stat.prog);
+    if(this.fans) this.gl.deleteProgram(this.fans.prog);
+    if(this.stat) this.gl.deleteProgram(this.stat.prog);
     this.gl.deleteProgram(this.flora.prog);
   }
 }

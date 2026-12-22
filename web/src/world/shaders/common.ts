@@ -6,7 +6,11 @@ import { PROJECT } from '../waves';
 
 export const COMMON = /* glsl */ `
 precision highp float;
+#ifdef REEF_PASS
+const float uEngine = 1.;
+#else
 uniform float uEngine;
+#endif
 uniform float uQuality;
 ${import.meta.env.DEV ? 'uniform float uDebug;' : 'const float uDebug = 0.0;'}
 uniform float uTime;
