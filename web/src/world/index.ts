@@ -413,9 +413,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number, reefOnly = false): void {
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
-    const busy = roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 || focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
-    // A phone left alone for three minutes plays on at a lower rate, to save its battery.
-    const cap = busy && !reefOnly ? 60 : level && time - Math.max(0, lastTouch) > 180 ? Math.min(20, maxFps) : maxFps;
+    // Hysteresis keeps sensor noise from waking the renderer.
+    if (Math.hypot(gyro.ty - gyro.yaw, gyro.tp - gyro.pitch) > .012) lastTouch = time;
+    const busy = gripped || roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 || focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
+    const cap = busy && !reefOnly ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
     const interval = 1000 / cap;
@@ -426,7 +427,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       slowFor = fastFor = 0;
     }
     if (nowMs + 1 < nextDrawMs) return;
-    nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
+    // Never chase a missed frame with a burst of back-to-back draws.
+    nextDrawMs = Math.max(nextDrawMs + interval, nowMs + interval - 2);
     if (!reefOnly) for (const run of everyFrame) run(nowMs);
     const started = performance.now();
     const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
