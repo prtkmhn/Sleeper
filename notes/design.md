@@ -1,6 +1,6 @@
 # Lull design (draft, 20 Dec 2026, for the owner to confirm)
 
-Built from `decisions.md`. Items marked **(proposed)** are not yet agreed.
+Built from `decisions.md`. Items marked **(proposed)** are not yet agreed. Where this page and a later line in `decisions.md` differ, the later decision holds; the README describes the app as it is.
 
 ## Who and when
 Anybody: someone meditating, chilling, relaxing, or falling asleep. They open Lull and want calm sound in seconds, with no learning.
