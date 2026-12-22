@@ -82,7 +82,10 @@ export class Shafts {
     this.vao=gl.createVertexArray();
   }
   render(f: Frame,scene: Target,hdr: boolean) {
-    const gl=this.gl, scale=f.level===0?2:3;
+    const gl=this.gl;
+    // Extra phone pixels resolve silhouettes. Keep the diffuse shafts at the
+    // safe tier's sampling density so their softness stays stable on promotion.
+    const scale=f.level===0 ? 2 : f.level===1 ? Math.max(3, Math.max(f.width,f.height)/384) : 3;
     const w=Math.max(1,Math.floor(f.width/scale)),h=Math.max(1,Math.floor(f.height/scale));
     if(this.raw?.w!==w || this.raw.h!==h || !this.smooth) {
       this.free();

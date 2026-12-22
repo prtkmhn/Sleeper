@@ -729,8 +729,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.uniform1f(backdrop.u.uSplit, split);
       const across = 2 * Math.atan(lens * aspect);
       gl.uniform2f(backdrop.u.uPan, ly / across, 2 * Math.PI / across);
+      // Maximum swell is 1.63 * .0298 plus the .0085 transition in shoreline().
+      const bottom = Math.max(0, Math.floor(ch * (split - .06)));
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, bottom, cw, ch - bottom);
       gl.bindVertexArray(emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.BLEND);
     }
     if (shoreKind === 4) scenery.renderStones(f, split);
@@ -789,8 +794,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let lastViewProj: Float32Array | null = null;
 
   function veilColor(L: Look): V3 { return [0, 1, 2].map((i) => Math.pow(Math.min(1, L.mid[i] * 1.4 + L.deep[i] * 0.4), 1 / 2.2)) as V3; }
-
-
 
   /** The point in the water under a screen position, `dist` metres out. */
   function pointAt(nx: number, ny: number, dist = 9): V3 {
