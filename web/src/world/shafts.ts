@@ -60,7 +60,8 @@ void main(){
   float total=0.;
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec4 a=texture(uInput,vUv+vec2(x,y)*pixel);
-    float w=1./(1.+float(x*x+y*y)+5000.*pow(abs(a.a-c.a),2.));
+    // Equal weights: the march's jitter spreads evenly over any 3x3 block, so a flat box cancels it.
+    float w=1./(1.+5000.*pow(abs(a.a-c.a),2.));
     total+=w;
     sum+=a.rgb*w;
   }

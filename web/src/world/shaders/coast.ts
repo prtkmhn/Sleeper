@@ -144,7 +144,7 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   float x = around(uv.x);
   float sunX = wake ? .32 : sunset ? .63 : shallow ? .81 : .14;
   float sunY = wake ? mix(-.025,.097,day) : sunset ? .042 : .136;
-  vec2 delta = vec2((x-sunX)*.46,y-sunY);
+  vec2 delta = vec2((x-sunX)*aspect,y-sunY);
   float radius = length(delta);
   vec3 low = mix(vec3(.22,.69,1.26),vec3(1.5,.39,.14),warm);
   vec3 high = mix(vec3(.018,.24,.93),vec3(.082,.035,.22),warm);
@@ -158,7 +158,7 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   cloud += vec3(1.,.5,.22)*warm*exp(-abs(weather-.48)*13.);
   sky = mix(sky,cloud*(.24+day*1.18),coverage);
   // Rotate the Round 4 sky toward the luminous headland.
-  float az = -1.87 + .83*(x-.5);
+  float az = -1.87 + 1.8*aspect*(x-.5);
   vec3 legacy = skyAbove(normalize(vec3(cos(az),max(y,0.)*2.45,sin(az))));
   float promontory = (.045+.016*sin(x*32.)+.008*sin(73.*x))*(1.-smoothstep(-.08,.31,x));
   float coast = (1.-smoothstep(promontory,promontory+.004,y))*(1.-smoothstep(.19,.31,x));

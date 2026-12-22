@@ -113,7 +113,7 @@ export const REEF_SURFACE_SPECIES: Record<string, Species> = {
       {kind:'flipper',at:.783,droop:.24,sweep:.75,shape:[[0,0],[.023,.069],[.063,.126],[.111,.142],[.139,.113],[.117,.05],[.074,0]]},
     ],
     swim:'paddle',freq:.69,amp:.36,wave:.65,speed:.88,pattern:8,
-    top:'#403b1e',belly:'#a59a69',accent:'#241f13',group:[1,2],
+    top:'#463d22',belly:'#cfc18e',accent:'#241f13',group:[1,2],
   },
   dolphin: {
     id:'dolphin',length:2.7,flat:.17,

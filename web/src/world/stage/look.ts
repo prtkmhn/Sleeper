@@ -31,7 +31,7 @@ export const seaOf = (id?: string): Sea => seas[id ?? ''] ?? seas.focus;
 export function dawnSea(sea: Sea, day: number): Sea {
   const dim = (c: V3, night: V3): V3 => c.map((v, i) => v * (night[i] + (1 - night[i]) * day)) as V3;
   return { ...sea, deep: dim(sea.deep, [.1, .2, .5]), mid: dim(sea.mid, [.1, .22, .5]), top: dim(sea.top, [.05, .16, .7]),
-    glow: dim(sea.glow, [.1, .22, .6]), sun: dim(sea.sun, [.1, .22, .5]) };
+    glow: dim(sea.glow, [.1, .22, .6]), sun: dim(sea.sun, [.07, .19, .52]) };
 }
 
 const extinction: Record<string,number> = {

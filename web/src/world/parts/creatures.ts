@@ -1149,15 +1149,24 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       if (r>.84) line=abs(fract(3.5*atan(z,x))-.5)*.29;
       line=min(line,abs(r-.84));
       float seam=1.-smoothstep(.002,.014+fwidth(r),line);
-      float amber=vnoise(vec3(lp.x*24.,lp.z*48.,3.))+vnoise(lp*87.)*.25;
-      c=mix(uTopC*.64,vec3(.215,.127,.038),smoothstep(.31,.94,amber));
-      c*=.87+.13*cos(line*144.+amber*6.);
-      c=mix(c,uAccentC*.5,seam*.86);
-      shine=.19;
+      // Honey-coloured rays fan out from the growth point at the back of every shield.
+      vec2 fan=vec2(fract(band+.5)+.12,(z<centre ? z*sign(lp.z)*.7 : z-.62)*1.5);
+      float shield=floor(band+.5)*7.3+(z<centre ? 0. : 31.*sign(lp.z));
+      float ray=vnoise(vec3(atan(fan.y,fan.x)*7.,length(fan)*1.7,shield))+.3*vnoise(vec3(atan(fan.y,fan.x)*23.,length(fan)*4.,shield));
+      float amber=smoothstep(.42,.86,ray)*(.55+.45*vnoise(lp*31.));
+      c=mix(uTopC*.62,vec3(.36,.205,.066),amber);
+      c*=.9+.1*cos(line*144.+ray*6.);
+      c=mix(c,uAccentC*.42,seam*.9);
+      if (r>.84) c=mix(c,uBellyC*.62,.5*smoothstep(.93,1.03,r));
+      shine=.24;
     } else {
       vec2 scales=cells(vec2(lp.x,lp.y+lp.z)*40.);
       float sc=1.-smoothstep(0.,.12,scales.y-scales.x);
-      c=mix(mix(vec3(.095,.09,.043),uBellyC,.51*sc),uBellyC,1.-smoothstep(-.83,-.21,up));
+      // Dark plates edged in cream on the skin; broad pale shields under the body.
+      vec2 plate=vec2(abs(fract((lp.x+.03)*7.4)-.5)/7.4,abs(lp.z));
+      float join=min(.5/7.4-plate.x,plate.y);
+      vec3 under=uBellyC*(.93+.12*vnoise(lp*19.))*(1.-.34*(1.-smoothstep(.0015,.0055+fwidth(lp.x),join))*step(.5,part<.5 ? 1. : 0.));
+      c=mix(mix(vec3(.082,.079,.043),uBellyC*.8,.6*sc),under,1.-smoothstep(-.83,-.21,up));
       if (u<.075 && part==0.) {
         float beak=1.-smoothstep(.028,.044,u);
         c=mix(c,vec3(.34,.265,.15),beak);
@@ -1549,7 +1558,7 @@ void main() {
     float margin=smoothstep(.61,.84,vFinEdge);
     lit*=1.-.72*margin;
   }
-  if(uPattern==8 && eyeMask<.1) {
+  if(uPattern==8 && uEngine<.5 && eyeMask<.1) {
     vec3 scaleLight=albedo*(.39+.84*softKey+.23*max(0.,n.y)*caustics(vWp*.67,uTime));
     lit=mix(lit,scaleLight*(1.+pulse),.81);
   }
