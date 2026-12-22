@@ -34,16 +34,23 @@ class Geo {
   tri(a: number, b: number, c: number): void { this.idx.push(a, b, c); }
   /** Recomputes smooth normals for vertices from `from` on. */
   smooth(from: number, fromIdx: number): void {
-    for (let i = from * 3; i < this.nrm.length; i++) this.nrm[i] = 0;
-    for (let k = fromIdx; k < this.idx.length; k += 3) {
-      const [a, b, c] = [this.idx[k], this.idx[k + 1], this.idx[k + 2]];
-      const P = (i: number): V3 => [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]];
-      const f = cross(sub(P(b), P(a)), sub(P(c), P(a)));
-      for (const i of [a, b, c]) { this.nrm[i * 3] += f[0]; this.nrm[i * 3 + 1] += f[1]; this.nrm[i * 3 + 2] += f[2]; }
+    // Accumulate area-weighted faces in place. Coral has hundreds of
+    // thousands of small triangles, so avoid temporary arrays per face.
+    const {pos:p,nrm:n,idx} = this;
+    n.fill(0,from*3);
+    for (let k = fromIdx; k < idx.length; k += 3) {
+      const a=3*idx[k], b=3*idx[k+1], c=3*idx[k+2];
+      const ux=p[b]-p[a], uy=p[b+1]-p[a+1], uz=p[b+2]-p[a+2];
+      const vx=p[c]-p[a], vy=p[c+1]-p[a+1], vz=p[c+2]-p[a+2];
+      const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx;
+      for (let j=k;j<k+3;j++) {
+        const i=3*idx[j];
+        n[i]+=x; n[i+1]+=y; n[i+2]+=z;
+      }
     }
-    for (let i = from; i < this.n; i++) {
-      const q = norm([this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]);
-      this.nrm[i * 3] = q[0]; this.nrm[i * 3 + 1] = q[1]; this.nrm[i * 3 + 2] = q[2];
+    for (let i=from*3;i<n.length;i+=3) {
+      const length=Math.hypot(n[i],n[i+1],n[i+2]) || 1;
+      n[i]/=length; n[i+1]/=length; n[i+2]/=length;
     }
   }
 }
@@ -161,13 +168,18 @@ function tube(g: Geo, pts: V3[], r0: number, r1: number, c: V3, m: number, sides
     const a = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const b = cross(d, a);
     const r = r0 + (r1 - r0) * (i / (pts.length - 1));
+    const end = i === pts.length - 1;
+    const tint = end && m === MAT.vent ? hex('#ff6721')
+      : end && m === MAT.coral ? mix3(c, [1, 0.85, 0.55], 0.48) : c;
+    const p = pts[i];
     for (let j = 0; j < sides; j++) {
       const t = (j / sides) * Math.PI * 2;
-      const n = add(scale(a, Math.cos(t)), scale(b, Math.sin(t)));
-      const end = i === pts.length - 1;
-      const tint = end && m === MAT.vent ? hex('#ff6721')
-        : end && m === MAT.coral ? mix3(c, [1, 0.85, 0.55], 0.48) : c;
-      g.v(add(pts[i], scale(n, r)), n, tint, m);
+      const cos = Math.cos(t), sin = Math.sin(t);
+      const x=a[0]*cos+b[0]*sin, y=a[1]*cos+b[1]*sin, z=a[2]*cos+b[2]*sin;
+      g.pos.push(p[0]+x*r,p[1]+y*r,p[2]+z*r);
+      g.nrm.push(x,y,z);
+      g.col.push(tint[0],tint[1],tint[2]);
+      g.mat.push(m);
     }
   }
   for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) {

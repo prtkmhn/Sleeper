@@ -14,15 +14,16 @@ export class GardenRay {
   constructor(private xyz: Float32Array, private indices: Uint32Array,
     private mat: Float32Array, private plants: number[][]) {
     for (let start = 0; start < indices.length; start += 192) {
-      const limits = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-      for (let k = start; k < Math.min(start + 192, indices.length); k++) {
-        for (let j = 0; j < 3; j++) {
-          const x = xyz[3 * indices[k] + j];
-          limits[j] = Math.min(limits[j], x);
-          limits[j + 3] = Math.max(limits[j + 3], x);
-        }
+      let x0=Infinity, y0=Infinity, z0=Infinity;
+      let x1=-Infinity, y1=-Infinity, z1=-Infinity;
+      const end = Math.min(start + 192, indices.length);
+      for (let k = start; k < end; k++) {
+        const i = 3*indices[k];
+        const x=xyz[i], y=xyz[i+1], z=xyz[i+2];
+        x0=Math.min(x0,x); y0=Math.min(y0,y); z0=Math.min(z0,z);
+        x1=Math.max(x1,x); y1=Math.max(y1,y); z1=Math.max(z1,z);
       }
-      this.boxes.push(...limits);
+      this.boxes.push(x0,y0,z0,x1,y1,z1);
     }
   }
 
