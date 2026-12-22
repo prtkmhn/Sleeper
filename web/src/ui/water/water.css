@@ -1,0 +1,58 @@
+/* The controls are one body of water. The picture draws it (world/tide.ts); here are only words, signs and where they float. */
+:root {
+  --ink:#041521; --foam:#eaf6f2; --moon:#f4e9cf; --warm:#ffe6b0;
+  --hand:Optima,"Candara","Gill Sans","Gill Sans MT",ui-sans-serif,sans-serif;
+}
+.garden, .sheet-backdrop, .start { font-family:var(--hand); font-variant-numeric:lining-nums; color:var(--foam); }
+
+.garden .g-foot { left:0; right:0; bottom:0; gap:0; padding-bottom:calc(20px + env(safe-area-inset-bottom)); text-shadow:none; justify-items:center; }
+.garden .g-foot::before { content:none; }
+.g-foot > .g-hint, .g-foot > .water-action, .g-foot > .g-morning { margin-bottom:14px; text-shadow:0 1px 10px #021420,0 0 3px #021420; }
+
+/* the songs of this world, floating on the surface */
+.names { position:relative; width:calc(100% - 48px); max-width:520px; height:46px; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; }
+.name { position:absolute; left:0; bottom:0; padding:0; white-space:nowrap; font-size:36px; line-height:46px; letter-spacing:-.012em; color:var(--foam); transform-origin:0 82%; text-shadow:0 0 24px #021420b0,0 1px 4px #0214208c; will-change:transform; }
+.name::after { content:''; position:absolute; inset:-14px -10px; }
+.heart { position:absolute; left:0; bottom:1px; width:44px; height:44px; display:grid; place-items:center; color:var(--foam); }
+.heart svg { width:19px; height:19px; overflow:visible; transition:transform .35s cubic-bezier(.3,1.9,.5,1); }
+.heart[aria-pressed=true] { color:var(--warm); }
+.heart:active svg { transform:scale(.7); }
+
+/* the surface is the slider */
+.line { position:relative; width:100%; max-width:620px; height:60px; margin-top:-8px; pointer-events:auto; touch-action:none; cursor:grab; outline:none; }
+.line:active { cursor:grabbing; }
+.line span { position:absolute; left:26px; top:47px; font-size:14px; line-height:1; color:#d3e8e6; }
+.line span:last-child { left:auto; right:26px; }
+.line:focus-visible::after { content:''; position:absolute; inset:4px 12px; border-radius:30px; border:1.5px dashed var(--warm); }
+
+/* three drops of clear sea */
+.garden .dock { display:grid; grid-template-columns:1fr auto 1fr; align-items:start; gap:0; width:min(100%,400px); margin-top:14px; pointer-events:none; }
+.berth { display:grid; justify-items:center; align-content:start; gap:5px; }
+.berth:first-child { padding-left:10px; padding-top:10px; } .berth:last-child { padding-right:10px; padding-top:10px; }
+.berth i { font-style:normal; font-size:14px; line-height:1.1; color:#d3e8e6; font-variant-numeric:tabular-nums lining-nums; }
+.drop { pointer-events:auto; width:58px; height:58px; border-radius:50%; display:grid; place-items:center; color:var(--foam); position:relative; }
+.drop.big { width:78px; height:78px; }
+.drop::before { content:''; position:absolute; inset:-9px; border-radius:50%; }
+.drop svg, .drop .swimmer { filter:drop-shadow(0 1px 5px #02142099); transition:transform .5s cubic-bezier(.3,1.7,.5,1); pointer-events:none; }
+.drop svg { width:27px; height:27px; } .drop.big svg { width:38px; height:38px; }
+.drop:active svg, .drop:active .swimmer { transform:scale(.86); transition-duration:.09s; }
+.drop:focus-visible { outline:2px solid var(--warm); outline-offset:3px; }
+.moon { transform:none; }
+
+.garden .g-head { top:calc(14px + env(safe-area-inset-top)); }
+.garden .g-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.garden.mapview .g-title { position:static; width:auto; height:auto; clip-path:none; font-family:var(--hand); font-size:30px; }
+.garden .g-eyebrow { font-size:17px; letter-spacing:0; text-transform:none; padding:0; color:var(--foam); }
+
+/* left alone, the water sinks and only the sea is there */
+.garden .g-foot { transition:none; }
+.names, .line span, .berth i { transition:opacity .6s; }
+.garden[data-still] .g-foot { opacity:1; }
+.garden[data-still] :is(.names, .line span, .berth i) { opacity:0; transition-duration:1.6s; }
+.drop > * { transition:opacity .6s; }
+.garden[data-still] .drop > * { opacity:.62; transition-duration:1.6s; }
+@media (max-height:620px) {
+  .garden .g-foot { padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .name { font-size:30px; } .garden .dock { margin-top:6px; }
+  .drop { width:52px; height:52px; } .drop.big { width:66px; height:66px; } .berth:first-child, .berth:last-child { padding-top:6px; }
+}

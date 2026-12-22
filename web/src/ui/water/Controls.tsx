@@ -1,0 +1,192 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Heart } from '../icons';
+import { Swimmer } from './Swimmer';
+import { followers, push, surface, want } from './tide';
+
+/** Tells the water where a round button is, and dents it under a finger. */
+export function useDrop(i: number) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const r = ref.current!.getBoundingClientRect(), d = want.drops[i];
+    d.x = r.left + r.width / 2; d.y = r.top + r.width / 2; d.r = r.width / 2;
+  });
+  const set = (down: boolean) => {
+    const d = want.drops[i];
+    if (d.down === down) return;
+    d.down = down;
+    push(d.x, down ? 90 : -120, d.r * .9);
+  };
+  return { ref, onPointerDown: () => set(true), onPointerUp: () => set(false), onPointerCancel: () => set(false), onPointerLeave: () => set(false) };
+}
+
+const PAUSE = [7.2, 5.2, 9.8, 5.2, 9.8, 18.8, 7.2, 18.8, 14.2, 5.2, 16.8, 5.2, 16.8, 18.8, 14.2, 18.8];
+const PLAY = [8.2, 5.2, 13.6, 8.5, 13.6, 15.5, 8.2, 18.8, 13.6, 8.5, 19.2, 12, 19.2, 12, 13.6, 15.5];
+/** Two bars that close into an arrow and open again. */
+function PlayGlyph({ playing }: { playing: boolean }) {
+  const path = useRef<SVGPathElement>(null), k = useRef(playing ? 1 : 0);
+  useLayoutEffect(() => {
+    let raf = 0, last = performance.now();
+    const goal = playing ? 1 : 0;
+    const draw = (now: number) => {
+      k.current += (goal - k.current) * (1 - Math.exp(-Math.max(0, now - last) / 60)); last = now;
+      if (Math.abs(goal - k.current) < .004) k.current = goal;
+      const p = PLAY.map((v, i) => (v + (PAUSE[i] - v) * k.current).toFixed(2));
+      path.current!.setAttribute('d', [0, 8].map((o) => 'M' + [0, 2, 4, 6].map((j) => p[o + j] + ' ' + p[o + j + 1]).join('L') + 'Z').join(''));
+      if (k.current !== goal) raf = requestAnimationFrame(draw);
+    };
+    draw(last);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path ref={path} fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>;
+}
+
+/** The moon: as much of it is lit as there is time left. */
+export function Moon({ lit }: { lit: number }) {
+  const f = Math.max(.02, Math.min(1, lit)), rx = 9 * Math.abs(1 - 2 * f);
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="moon">
+    <circle cx="12" cy="12" r="9" fill="#f4e9cf" opacity=".16" />
+    <path d={`M12 3A9 9 0 0 1 12 21A${rx.toFixed(2)} 9 0 0 ${f > .5 ? 1 : 0} 12 3Z`} fill="#f4e9cf" transform="rotate(-24 12 12)" />
+  </svg>;
+}
+
+export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, onSounds, onTools }: {
+  song: string; playing: boolean; timerText: string; timerLeft: number;
+  onToggle(): void; onTimer(): void; onSounds(): void; onTools(): void;
+}) {
+  const hold = useRef(0), held = useRef(false), a = useDrop(0), b = useDrop(1), c = useDrop(2);
+  useEffect(() => () => clearTimeout(hold.current), []);
+  const drop = () => clearTimeout(hold.current);
+  return <nav className="dock" aria-label="Controls">
+    <span className="berth"><button {...a} className="drop" title="Hold for tools" aria-label="Sounds"
+      onClick={() => { if (!held.current) onSounds(); held.current = false; }}
+      onPointerDown={() => { a.onPointerDown(); held.current = false; hold.current = window.setTimeout(() => { held.current = true; a.onPointerUp(); onTools(); }, 600); }}
+      onPointerUp={() => { drop(); a.onPointerUp(); }} onPointerCancel={() => { drop(); a.onPointerCancel(); }} onPointerLeave={() => { drop(); a.onPointerLeave(); }}
+      onContextMenu={(e) => e.preventDefault()}>
+      <Swimmer id={song} size={44} moving={playing} />
+    </button><i aria-hidden="true">Sounds</i></span>
+    <span className="berth"><button {...b} className="drop big" aria-label={playing ? 'Pause' : 'Play'}
+      onClick={() => { push(want.drops[1].x, playing ? 260 : -420, 60); onToggle(); }}><PlayGlyph playing={playing} /></button></span>
+    <span className="berth"><button {...c} className="drop" onClick={onTimer} aria-label={timerText ? 'Timer, ' + timerText : 'Timer'}><Moon lit={timerText ? timerLeft : .3} /></button>
+      <i aria-hidden="true">{timerText || 'Timer'}</i></span>
+  </nav>;
+}
+
+/** The surface itself is the slider: calm on the left, full on the right, and the drop of light says where you are. */
+export function Line({ value, onChange }: { value: number; onChange(v: number): void }) {
+  const root = useRef<HTMLDivElement>(null);
+  want.value = value;
+  useLayoutEffect(() => {
+    const r = root.current!.getBoundingClientRect();
+    want.line = r.top + r.height / 2; want.left = r.left + 26; want.right = r.right - 26;
+  });
+  const set = (v: number) => onChange(Math.max(0, Math.min(1, v)));
+  const jump = (e: React.PointerEvent) => { push(e.clientX, 150); set((e.clientX - want.left) / (want.right - want.left)); };
+  // A thumb pushes the light from wherever it lands, a little further than it moves itself, so both ends are in reach.
+  const thumb = useRef<{ x: number; from: number; moved: boolean }>();
+  const end = () => { want.holding = false; };
+  return <div ref={root} className="line" role="slider" tabIndex={0} aria-label="Tide, calm to full"
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}
+    onPointerDown={(e) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      want.holding = true;
+      thumb.current = e.pointerType === 'mouse' ? undefined : { x: e.clientX, from: value, moved: false };
+      if (!thumb.current) jump(e);
+    }}
+    onPointerMove={(e) => {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      const t = thumb.current;
+      if (!t) { set((e.clientX - want.left) / (want.right - want.left)); return; }
+      t.moved ||= Math.abs(e.clientX - t.x) > 6;
+      if (t.moved) set(t.from + 1.25 * (e.clientX - t.x) / (want.right - want.left));
+    }}
+    onPointerUp={(e) => { if (thumb.current && !thumb.current.moved) jump(e); end(); }} onPointerCancel={end}
+    onKeyDown={(e) => {
+      const by = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key];
+      if (!by) return;
+      e.preventDefault(); e.stopPropagation();
+      set(value + by);
+    }}>
+    <span>calm</span><span>full</span>
+  </div>;
+}
+
+const SMALL = .5, ease = (k: number) => k * k * (3 - 2 * k), clamp = (v: number) => Math.max(0, Math.min(1, v));
+/**
+ * The songs of a world float past on the water. The one that plays is large at the left; the next one waits small at
+ * the right, and grows as you pull it over.
+ */
+export function Names({ songs, current, favorite, onPick, onStep, onFavorite }: {
+  songs: { id: string; name: string }[]; current: string; favorite: boolean;
+  onPick(id: string): void; onStep(dir: 1 | -1): void; onFavorite(): void;
+}) {
+  const root = useRef<HTMLDivElement>(null), heart = useRef<HTMLButtonElement>(null);
+  const n = songs.length, index = Math.max(0, songs.findIndex((s) => s.id === current));
+  // `at` runs on without wrapping, so going round from the last song to the first is one step like any other.
+  const at = useRef(index), goal = useRef(index), drag = useRef<{ x: number; from: number; moved: boolean; t: number } | null>(null), speed = useRef(0);
+  const shown = useRef(index);
+  if (shown.current !== index) {
+    let by = index - shown.current;
+    if (n > 2) by = ((by + n + 1) % n) - 1;
+    goal.current += by; shown.current = index;
+  }
+  useLayoutEffect(() => {
+    const el = root.current!;
+    let last = performance.now();
+    const names = Array.from(el.querySelectorAll<HTMLElement>('.name'));
+    let box = el.getBoundingClientRect(), wide = names.map((b) => b.offsetWidth);
+    const measure = () => { box = el.getBoundingClientRect(); wide = names.map((b) => b.offsetWidth); };
+    const draw = () => {
+      const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (!drag.current) {
+        for (let left = dt; left > 0; left -= 1 / 120) {
+          speed.current += ((goal.current - at.current) * 130 - speed.current * 19) / 120;
+          at.current += speed.current / 120;
+        }
+        if (Math.abs(goal.current - at.current) < .001 && Math.abs(speed.current) < .01) { at.current = goal.current; speed.current = 0; }
+      }
+      names.forEach((b, i) => {
+        let d = i - at.current;
+        d -= Math.round((d - (n > 2 ? .5 : 0)) / n) * n;           // -1 .. n-1, or -.5 .. when there are only two
+        if (n === 1) d = 0;
+        const toRight = ease(clamp(d)), s = 1 - (1 - SMALL) * toRight, w = wide[i] * s;
+        const x = d < 0 ? d * box.width * .8 : (box.width - w) * toRight + Math.max(0, d - 1) * 90;
+        const show = d < 0 ? clamp(1 + d * 1.5) : d <= 1 ? 1 - .16 * toRight : clamp(1.7 - d) * .84;
+        const l = surface(box.left + x + w * .15), r = surface(box.left + x + w * .85);
+        const lean = Math.atan2(r - l, Math.max(40, w * .7)) * .6;
+        b.style.transform = `translate(${x.toFixed(2)}px,${((l + r) / 2 - want.line).toFixed(2)}px) rotate(${lean.toFixed(4)}rad) scale(${s.toFixed(4)})`;
+        b.style.opacity = show.toFixed(3);
+        b.style.visibility = show < .02 ? 'hidden' : '';
+        if (i === index && heart.current) {
+          heart.current.style.transform = `translate(${(x + w + 2).toFixed(2)}px,${(r - want.line).toFixed(2)}px)`;
+          heart.current.style.opacity = clamp(1 - Math.abs(d) * 3).toFixed(3);
+        }
+      });
+    };
+    draw();
+    followers.add(draw);
+    addEventListener('resize', measure);
+    void document.fonts?.ready.then(measure);
+    return () => { followers.delete(draw); removeEventListener('resize', measure); };
+  }, [songs.map((s) => s.name).join('|'), index]);
+  const release = (e: React.PointerEvent) => {
+    const d = drag.current; drag.current = null;
+    if (!d?.moved) return;
+    const gone = d.from - at.current, fast = (e.clientX - d.x) / Math.max(1, e.timeStamp - d.t);
+    if (gone < -.22 || fast < -.45) onStep(1); else if (gone > .22 || fast > .45) onStep(-1);
+  };
+  return <div ref={root} className="names" role="group" aria-label="Sounds in this world"
+    onPointerDown={(e) => { if (n > 1) drag.current = { x: e.clientX, from: at.current, moved: false, t: e.timeStamp }; }}
+    onPointerMove={(e) => {
+      const d = drag.current;
+      if (!d) return;
+      if (!d.moved && Math.abs(e.clientX - d.x) > 8) { d.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
+      if (d.moved) at.current = d.from - (e.clientX - d.x) / (root.current!.clientWidth * .72);
+    }}
+    onPointerUp={release} onPointerCancel={release}
+    onClickCapture={(e) => { if (Math.abs(at.current - goal.current) > .08) e.stopPropagation(); }}>
+    {songs.map((s) => <button key={s.id} type="button" className="name" aria-current={s.id === current} aria-label={s.name}
+      tabIndex={s.id === current ? -1 : 0} onClick={() => { if (s.id !== current) onPick(s.id); }}>{s.name}</button>)}
+    <button ref={heart} type="button" className="heart" aria-pressed={favorite} aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFavorite}><Heart on={favorite} /></button>
+  </div>;
+}
+

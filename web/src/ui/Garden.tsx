@@ -17,7 +17,9 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { Dock, GhostGuide, STEPS, Tide, ZoneCard, type Step } from './GardenControls';
+import { GhostGuide, STEPS, ZoneCard, type Step } from './GardenControls';
+import { Dock, Line, Names } from './water/Controls';
+import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
 import { Sheet } from './Sheet';
 import { Output } from './Output';
@@ -148,6 +150,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const title = s.label ?? sp?.name ?? stage?.name ?? base.name;
   useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
 
+  // The controls are water too: same light, same colours, same wind.
+  useEffect(() => pour(), []);
+  const look = stage?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
+  useEffect(() => { palette(look[0], look[1], look[3]); push(innerWidth / 2, -260, 70); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [look.join()]);
+  want.playing = s.playing; want.away = mapOn;
+
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
   useEffect(() => { api?.setScene?.(scene); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [api, key]);
@@ -209,6 +217,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const id = getSession().modeId, list = stagesIn(stageFor(id)?.world ?? realmOf(id));
     if (!list.length) return;
     const i = list.indexOf(id);
+    sweep(dir);
     navigate(list[i < 0 ? 0 : (i + dir + list.length) % list.length]);
   };
   const openMap = (on: boolean) => {
@@ -258,14 +267,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         const y=e.clientY/innerHeight;
         if(y>.2 && y<.78) return;
       }
-      delete root.dataset.still;
+      delete root.dataset.still; want.ebb=false;
       clearTimeout(timer);
-      if(s.playing && !mapOn) timer=window.setTimeout(()=>{ root.dataset.still=''; },learning.current?14000:6000);
+      if(s.playing && !mapOn) timer=window.setTimeout(()=>{ root.dataset.still=''; want.ebb=true; },learning.current?14000:6000);
     };
     wake();
     const on=['pointermove','pointerdown','keydown','focusin'] as const;
     on.forEach(n=>window.addEventListener(n,wake));
-    return ()=>{ clearTimeout(timer); delete root.dataset.still; on.forEach(n=>window.removeEventListener(n,wake)); };
+    return ()=>{ clearTimeout(timer); delete root.dataset.still; want.ebb=false; on.forEach(n=>window.removeEventListener(n,wake)); };
   },[s.playing,mapOn]);
 
   // Swim with the keys: W A S D or the arrows, E up, Q down.
@@ -320,10 +329,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const timerText = s.playing && s.timerEndsAt ? countdown(s.timerEndsAt - now)
     : s.playing && s.phaseEndsAt ? countdown(s.phaseEndsAt - now)
     : s.timerKind === 'fixed' ? s.timerMinutes + 'm' : '';
+  const timerLeft = s.timerEndsAt && s.timerMinutes ? (s.timerEndsAt - now) / (s.timerMinutes * 60000) : 1;
   // The morning after a sleep sound, one tap teaches tonight's music.
   const woke = st.lastSleep ? (now - st.lastSleep.at) / 3600000 : Infinity;
   const morning = !mapOn && !era && date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
+  const list = stagesIn(stage?.world ?? realm);
+  const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]
+    : list.map((id) => ({ id, name: id === base.id ? title : STAGES[id]?.name ?? modeById(id).name }));
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap a world to dive' : !s.playing ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
@@ -347,14 +360,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <header className="g-head">
         <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
-        {!mapOn && !era && !closingJourney && <>
-          <nav className="sound-dots" aria-label="Sounds in this world">
-            <button className="sound-step" aria-label="Previous sound" onClick={()=>step(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
-            {stagesIn(stage?.world ?? realm).map(id => <button key={id} title={STAGES[id]?.name ?? modeById(id).name} aria-label={STAGES[id]?.name ?? modeById(id).name}
-              aria-current={base.id === id} onClick={() => navigate(id)}><i /><span>{STAGES[id]?.name ?? modeById(id).name}</span></button>)}
-            <button className="sound-step" aria-label="Next sound" onClick={()=>step(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
-          </nav>
-        </>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
@@ -389,12 +394,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
-        {!mapOn && !closingJourney && <Tide value={st.tide} onChange={(tide) => {
-          settings.set({ tide }); did('tide');
-          // Where a sound has its own soft-to-techno dial, the Tide turns that too.
-          if (mode.tune && !sp) setTune(tide);
-        }} />}
-        <Dock playing={s.playing} timerText={timerText} onTimer={() => onSheet('timer')}
+        {!mapOn && !closingJourney && <>
+          <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
+            onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} />
+          <Line value={st.tide} onChange={(tide) => {
+            settings.set({ tide }); did('tide');
+            // Where a sound has its own soft-to-techno dial, the Tide turns that too.
+            if (mode.tune && !sp) setTune(tide);
+          }} />
+        </>}
+        <Dock song={base.id} playing={s.playing} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
           onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
       </footer>
 

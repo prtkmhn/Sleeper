@@ -1,4 +1,4 @@
-import { everyFrame } from './pace';
+import { controls, everyFrame } from './pace';
 import './reef.css';
 import { shoal } from './parts/env-shoal';
 import type { SceneryHit } from './parts/env-ray';
@@ -420,6 +420,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (nowMs + 1 < nextDrawMs) return;
     nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
     if (!reefOnly) for (const run of everyFrame) run(nowMs);
+    if (controls.look?.moving) lastTouch = Math.max(lastTouch, time - 2.4);
     const started = performance.now();
     const realDt = last ? (nowMs - last) / 1000 : 1 / 60;
     const dt = Math.min(0.05, realDt);
@@ -754,6 +755,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     timer?.begin('post');
     post.finish(time, {
+      tide: reefOnly ? null : controls.look, css: [W, H],
       shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
       spot: [...lampAt, lamp * .85],

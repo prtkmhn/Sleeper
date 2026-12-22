@@ -1,3 +1,4 @@
+import { TIDE_GLSL, TideInk, type TideLook } from './tide';
 import { multisample } from './msaa';
 import { SWELL } from './shaders/coast';
 // The lens: the scene is drawn into a bright (HDR) image, its brightest light spills into a soft bloom, and a final
@@ -96,6 +97,7 @@ uniform vec3 uRipple;
 /** The soloist's light: where it is, how wide, how strong. */
 uniform vec4 uSpot;
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
+${TIDE_GLSL}
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -105,6 +107,13 @@ void main() {
     return;
   }
   vec2 uv = vUv;
+  Tide tide;
+  bool controls = uTideOn > .5;
+  if (controls) {
+    tide = tideAt(vUv);
+    controls = tide.wet > -240. || tide.lens < 9.;
+    if (controls) uv = tideBend(tide,vUv,uTime);
+  }
   if (uSplit > 0.) {
     float h = uv.y-waterline(uv.x,uTime);
     // The film of water on the glass bends the picture a little, close to its edge only.
@@ -128,6 +137,11 @@ void main() {
   else {
     vec2 sh = c * uAberr * 0.006;
     col = vec3(texture(uScene, uv + sh).r, texture(uScene, uv).g, texture(uScene, uv - sh).b);
+  }
+  if (controls && tide.wet > 0.) {
+    // The mirror loses its detail with depth.
+    vec2 soft = (1.+min(tide.wet,90.)*.11)/uCss;
+    col = col*.28 + .18*(texture(uScene,uv+soft).rgb+texture(uScene,uv-soft).rgb+texture(uScene,uv+vec2(soft.x,-soft.y)).rgb+texture(uScene,uv+vec2(-soft.x,soft.y)).rgb);
   }
   // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
   float z = texture(uDepth,uv).r;
@@ -197,11 +211,14 @@ void main() {
   // Moving bands of scattered light conceal the geometry handoff.
   float wash = sin(vUv.y * 12.0 + uTime * 1.5 + sin(vUv.x * 4.0 + uTime));
   col = mix(col, uVeilColor * (0.90 + wash * 0.075), uVeil);
-  col += (h(uv * uRes + fract(uTime * 13.1)) - 0.5) * uGrain;
+  if (controls) col = tideInk(tide,col,uTime);
+  col += (h(vUv * uRes + fract(uTime * 13.1)) - 0.5) * uGrain;
   o = vec4(col, 1.0);
 }`;
 
 export interface PostSettings {
+  /** The water of the controls, and the size of the picture it is measured in. */
+  tide?: TideLook | null; css?: readonly [number, number];
   shadowLift?: number;
   engine?: number;
   shafts?: number;
@@ -218,6 +235,7 @@ export class Post {
   private mips: Target[] = [];
   private pre: Program; private down: Program; private up: Program; private comp: Program;
   private vao: WebGLVertexArrayObject;
+  private ink: TideInk;
   w = 0; h = 0;
 
   constructor(private gl: GL, private levels = 5) {
@@ -227,6 +245,7 @@ export class Post {
     this.up = program(gl, FULLSCREEN_VS, UP, 'bloom-up');
     this.comp = program(gl, FULLSCREEN_VS, COMPOSITE, 'composite');
     this.vao = gl.createVertexArray()!;
+    this.ink = new TideInk(gl);
   }
 
   resize(w: number, h: number, levels: number, level: number): void {
@@ -314,6 +333,7 @@ export class Post {
     gl.uniform1f(p.u.uFlash, s.flash);
     gl.uniform1f(p.u.uLow, this.levels < 3 ? 1 : 0);
     gl.uniform2f(p.u.uRes, outW, outH);
+    this.ink.set(p, s.tide, s.css?.[0] ?? outW, s.css?.[1] ?? outH);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
@@ -328,6 +348,7 @@ export class Post {
 
   destroy(): void {
     this.free();
+    this.ink.destroy();
     for (const p of [this.pre,this.down,this.up,this.comp]) this.gl.deleteProgram(p.prog);
     this.gl.deleteVertexArray(this.vao);
   }
