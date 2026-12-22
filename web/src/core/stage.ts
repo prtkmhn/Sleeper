@@ -71,6 +71,10 @@ export type ConductCmd =
   | { kind: 'swell'; part: Part; amount: number }
   /** Circle on the water: tempo relative to the stage's own, 0.8..1.25. */
   | { kind: 'tempo'; scale: number }
+  /** Tap an animal: it steps forward and improvises while the others back it, then the song flows on. */
+  | { kind: 'feature'; part: Part }
+  /** The Tide: how full the music is, 0 calm to 1 full. */
+  | { kind: 'tide'; amount: number }
   /** Point at a silent animal: bring its part in on the next bar. */
   | { kind: 'cue'; part: Part }
   /** Lead an animal: it plays one note where your hand is, x and y -1..1. */

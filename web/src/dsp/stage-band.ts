@@ -10,7 +10,7 @@ import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
 import { StageNote } from './stage-note';
 import { Place, Rotation } from './rotation';
-import { breathAt, motifs, scoreFor, subdivision, tempoAt } from './score';
+import { breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
 
 const levels: Record<StageInstrument, number> = {
   piano: 1, harp: 1, bells: 1, glock: 0.58, pizz: 1, marimba: 1, strings: 0.42,
@@ -33,6 +33,10 @@ const trims: Record<string, LayerTrims> = {
   nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 2.1 }, move: { pulse: 2 }, uplift: { arp: 2.25 },
 };
 const block = 32;
+// Two bars of an improvised line, in eighth notes: say it, say it again, answer, come home.
+const riffs = [[1, 1, 0, 1, 1, 0, 1, 0], [1, 0, 1, 1, 1, 0, 1, 0], [1, 1, 1, 0, 1, 0, 1, 1], [1, 0, 0, 1, 1, 1, 0, 1]];
+const slowRiffs = [[1, 0, 1, 0, 1, 0, 0, 0], [1, 0, 0, 1, 0, 0, 1, 0], [1, 0, 0, 0, 1, 0, 1, 0], [1, 0, 1, 0, 0, 0, 1, 0]];
+const homeRiff = [1, 0, 1, 0, 1, 0, 0, 0];
 
 class Seat {
   pool: StageNote[];
@@ -47,6 +51,8 @@ class Seat {
   rate = 1;
   energy = 0;
   auditionUntil = 0;
+  /** How full the song must be before this part plays. The bed under the others is the last to leave. */
+  need = 0;
   constructor(sr: number, readonly part: Part, readonly inst: StageInstrument, orbit: number) {
     this.pool = Array.from({ length: 16 }, () => new StageNote(sr));
     this.place = new Place(sr);
@@ -76,6 +82,15 @@ export class StageBand {
   private echo = 0;
   private echoTime = 0;
   private entering = true;
+  private full = -1;
+  private lpL = 0;
+  private lpR = 0;
+  private open = 1;
+  private flutter = 0;
+  private feature?: { seat: Seat, from: number, until: number, line: number[], seed: number };
+  /** 0 calm, .5 as written, 1 full. Set by the engine, so it outlives a change of song. */
+  tide = 0.5;
+  seed = 0;
   bpm: number;
   cadence?: number;
   bank: SampleBank = {};
@@ -90,6 +105,8 @@ export class StageBand {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
     this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1));
+    [...this.seats].sort((a, b) => +(b.part === 'pad' || b.part === 'bass') - +(a.part === 'pad' || a.part === 'bass'))
+      .forEach((s, i) => { s.need = i * 0.16; });
     // A pitched desk carries the room's quiet sympathetic resonance on
     // arrangements without a dedicated held bass or strings part.
     if(!score.order.includes('pad') && !score.order.includes('bass'))
@@ -99,7 +116,7 @@ export class StageBand {
     this.room.feedback = feedback;
     this.room.setDamping(hz);
     meter.key = meter.breath = 0;
-    meter.joining = undefined;
+    meter.joining = meter.featured = undefined;
     meter.waiting = score.order.slice();
     // Round 4's opening cell, voiced on the stage lead in the stage key.
     const key=garden.realms[stage.world].music as keyof typeof garden.worldMusic;
@@ -137,7 +154,9 @@ export class StageBand {
     const { root, scale } = this.score;
     const [calls, shape, answers, progression] = motifs[this.stage.id];
     const bar = Math.floor(i / 16), slot = i % 16;
-    const degree = progression[bar % 4];
+    // Every four bars the players look at each other and choose how to say it this time.
+    const phrase = Math.floor(bar / 4), turnOf = (k: number) => phrase ? chance(this.seed + phrase * 17 + k) : 1;
+    const degree = progression[turnOf(0) < 0.35 ? [0, 2, 1, 3][bar % 4] : bar % 4];
     const beat = 60 / this.bpm;
     const pitch = (d: number) => scaleNote(root, scale, d);
     if(s===this.resonance && (first || slot===0)){
@@ -161,14 +180,17 @@ export class StageBand {
       }
       for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
       const low = s.part === 'bass';
-      const chord = low ? [pitch(degree) - 12] : (scale.length === 5 ? [0, 2, 3] : [0, 2, 4]).map(d => pitch(degree + d));
+      const chord = low ? [pitch(degree) - 12] : (scale.length === 5 ? [0, 2, 3] : [0, 2, 4]).map(d => pitch(degree + d)).slice(0, this.full < 0.24 ? 2 : 3);
       const rain = this.stage.id === 'rain';
       this.previous = voiceLead(this.previous, chord, low || rain ? 35 : 43, low || rain ? 55 : 68);
       this.previous.forEach((m, k) => this.note(s, m, low ? 1.4 : 0.85 - 0.08 * k, (k - 1) * 0.18, Infinity, 0, true));
+      // A full song opens the harmony upward: strings divide, low strings gain their octave.
+      if (this.full > 0.7) this.note(s, low ? this.previous[0] + 12 : pitch(degree) + 24, low ? 0.6 : 0.4, 0.3, Infinity, 0, true);
       this.meter.chord = bar % 4;
       return;
     }
-    const busy = this.parts[s.part]?.busy ?? 1;
+    if (this.feature?.seat === s) return;
+    const busy = (this.parts[s.part]?.busy ?? 1) * this.density();
     if (!first && busy < 1) {
       const positions = s.part === 'arp' ? answers : calls;
       if (s.part === 'pulse' ? slot % 2 === 0 || s.inst === 'beat' : positions.includes(slot)) {
@@ -194,8 +216,12 @@ export class StageBand {
     const reply = s.part === 'arp';
     const pickup = this.stage.id === 'nature' && reply && slot < 8 && !this.seats[1].joined;
     const idx = (pickup ? calls : reply ? answers : calls).indexOf(slot);
-    if (!first && idx < 0 && !(busy > 1.5 && slot % 4 === 3)) return;
-    const j = Math.max(0, idx);
+    const passing = idx < 0 && !first;
+    if (passing && !(busy > 1.5 && slot % 4 === 3) && !(this.full > 0.66 && slot % 4 !== 1 && chance(this.seed + i * 3 + +reply) < (this.full - 0.6) * 0.9)) return;
+    const line = reply ? answers : calls, mood = turnOf(reply ? 1 : 2);
+    // Said again, the same few notes come backwards, or stop short.
+    if (idx > 1 && idx === line.length - 1 && mood > 0.3 && mood < 0.5) return;
+    const j = passing ? slot % 5 : idx < 0 ? 0 : mood < 0.3 ? line.length - 1 - idx : idx;
     const contour = shape[(reply ? shape.length - 1 - j % shape.length : j + bar * (shape.length === 4 && calls.length === 1 ? 1 : 0)) % shape.length];
     // On alternate repeats turn back towards the tonic instead of
     // restating the high point. The section answers the changed ending.
@@ -205,29 +231,120 @@ export class StageBand {
     if (this.stage.id === 'wake' && !reply && (slot === 0 || slot === 8))
       this.note(s, pitch(degree + (slot ? 4 : 0)) - 12, 0.76, -0.28, beat * 3.7);
     const taper = this.stage.id === 'skipping' ? 0.13 : 0.055;
-    this.note(s, pitch(d) + octave, (reply ? 0.72 : 1) * (1 - taper * j), reply ? 0.27 : -0.09, beat * (reply ? 1 : this.stage.id === 'wake' ? 3 : 1.65));
+    const vel = (reply ? 0.72 : 1) * (1 - taper * j) * (passing ? 0.55 : 1), length = beat * (reply ? 1 : this.stage.id === 'wake' ? 3 : 1.65);
+    this.note(s, pitch(d) + octave, vel, reply ? 0.27 : -0.09, length);
+    // As the song fills, the line gains a second voice, and its downbeats a low octave.
+    if (this.full > 0.64 && !passing && (slot % 4 === 0 || this.full > 0.85)) this.note(s, pitch(d + (scale.length === 5 ? 2 : 4)) + octave, vel * 0.5, reply ? 0.4 : 0.1, length);
+    if (this.full > 0.74 && slot === 0 && !reply && s.inst !== 'glock' && s.inst !== 'bells') this.note(s, pitch(degree) - 12, 0.7, -0.2, beat * 3);
+  }
+
+  private density() {
+    const x = this.full;
+    // Whoever opens the song alone carries it, so do not thin that part.
+    if (x < 0.4 && this.entering && this.meter.waiting!.length === this.seats.length - 1) return 1;
+    return x < 0.4 ? 0.3 + 1.75 * x : x < 0.6 ? 1 : 1 + (x - 0.6) * 1.75;
+  }
+
+  /** One animal steps forward. Its line is made up on the spot, inside the harmony the others are holding. */
+  private improvise() {
+    const f = this.feature!, s = f.seat, n = this.tick - f.from, total = f.until - f.from;
+    if (n >= total) {
+      this.feature = undefined;
+      this.meter.featured = undefined;
+      return;
+    }
+    const slow = this.bpm < 72, bar = n >> 3, slot = n % 8, set = slow ? slowRiffs : riffs;
+    const a = Math.floor(chance(f.seed) * 4), last = n >= total - 8;
+    const riff = last ? homeRiff : set[bar % 4 === 2 ? (a + 1) % 4 : a];
+    const beat = 60 / this.bpm;
+    if (s.inst === 'beat') {
+      const roll = chance(f.seed + n) < 0.35;
+      if (slot % 4 === 0) this.note(s, 36, 1.2, 0, 0.3, 0);
+      else if (riff[slot] || roll) this.note(s, 36, roll ? 1.1 : 0.7, roll ? -0.3 : 0.3, 0.3, roll ? 1 : 2);
+      return;
+    }
+    if (n && !riff[slot]) return;
+    const { root, scale } = this.score, size = scale.length;
+    const degree = motifs[this.stage.id][3][Math.floor(this.tick / 16) % 4];
+    // Rise to a high point two thirds of the way through, then come down to the home note.
+    const arc = Math.sin(Math.PI * Math.min(1, n / total * 0.75 + 0.12));
+    let step = (f.line.at(-1) ?? 2) + [-2, -1, 1, 1, 2, 3][Math.floor(chance(f.seed + n * 7) * 6)];
+    const goal = 1 + arc * (size + 1);
+    if (Math.abs(step - goal) > 3) step = Math.round(goal);
+    // The same two bars come back with the same tune, so it is heard as a tune.
+    if (bar % 2 === 1 && !last && f.line[n - 8] !== undefined && slot < 5) step = f.line[n - 8];
+    if (slot % 4 === 0) {
+      const chord = size === 5 ? [0, 2, 3, 5, 7, 8] : [0, 2, 4, 7, 9, 11];
+      step = chord.map(c => degree % size + c).reduce((x, y) => Math.abs(y - step) < Math.abs(x - step) ? y : x);
+    }
+    if (last && slot === 4) step = step > size / 2 ? size : 0;
+    f.line[n] = step;
+    let rest = 1;
+    while (rest < 8 && !riff[(slot + rest) % 8]) rest++;
+    const held = s.part === 'pad' || s.part === 'bass';
+    const octave = s.inst === 'glock' ? 24 : s.part === 'bass' ? 0 : 12;
+    const midi = scaleNote(root, scale, step) + octave, vel = (slot % 4 ? 0.8 : 1) * (0.86 + 0.26 * arc);
+    this.note(s, midi, held ? vel * 1.5 : vel, 0, beat * 0.5 * rest * (held ? 1.05 : 1.5), 0, held);
+    if (!held && slot === 0 && bar % 2 === 0) this.note(s, scaleNote(root, scale, step - 2) + octave, vel * 0.4, 0.15, beat);
+  }
+
+  /** Players leave as the song empties and come back as it fills. */
+  private seating(t: number) {
+    for (const s of this.seats) {
+      if (this.feature?.seat === s) continue;
+      if (s.joined && this.full < s.need - 0.07) {
+        s.joined = false;
+        for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
+      } else if (!s.joined && this.full > s.need) {
+        this.join(s);
+        this.nextJoin = t + 1.5;
+      } else continue;
+      this.meter.waiting = this.seats.filter(a => !a.joined).map(a => a.part);
+      return;
+    }
+    if (t >= this.nextJoin) this.meter.joining = undefined;
+  }
+
+  private join(s: Seat) {
+    s.joined = true;
+    this.meter.joining = s.part;
+    this.meter.waiting = this.seats.filter(a => !a.joined).map(a => a.part);
+    this.play(s, this.tick, true);
   }
 
   private advance() {
     const t = this.clock / this.sr;
-    this.bpm = tempoAt(this.stage, t, this.scale, this.cadence);
+    const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy, this.tide);
+    this.full = this.full < 0 ? full : this.full + (full - this.full) * Math.min(1, 3 * block / this.sr);
+    this.meter.full = this.full;
+    this.meter.section = song.section;
+    // A dark room at low water, all the light at high water.
+    this.open = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1100 * Math.exp(4.2 * this.full)) / this.sr);
+    // Fast, shallow pulsing at sixteen a second (on the beat's own grid), once the song has settled in.
+    if (this.stage.id === 'focus' || this.stage.id === 'deeperfocus')
+      this.flutter = 0.16 * Math.min(1, t / 60) * (0.5 - 0.5 * Math.cos(2 * Math.PI * t * 12 * this.bpm / 60));
+    const lift = this.stage.tempo.follows || this.stage.breath ? 1 : 0.94 + 0.12 * this.tide;
+    this.bpm = tempoAt(this.stage, t, this.scale * lift, this.cadence);
     // Match the energy of held notes to the gesture even when the next
     // subdivision is seconds away. Never retune a running pitched sample.
     this.tempoLift = Math.sqrt(this.bpm / tempoAt(this.stage, t, 1, this.cadence));
     this.meter.breath = breathAt(this.stage, t);
     if (this.entering && t >= this.nextJoin) {
       const s = this.seats.find(a => !a.joined);
-      this.meter.joining = s?.part;
-      if (s) {
-        s.joined = true;
-        this.meter.waiting = this.seats.filter(a => !a.joined).map(a => a.part);
-        this.play(s, this.tick, true);
-        this.nextJoin = this.meter.waiting.length ?
-          this.stage.intro.seconds * (this.seats.length - this.meter.waiting.length) / (this.seats.length - 1) : t + 1;
-      } else this.entering = false;
-    }
+      if (s && s.need > this.full) this.entering = false;
+      else if (s) {
+        this.join(s);
+        const left = this.meter.waiting!.length;
+        this.nextJoin = left ?
+          this.stage.intro.seconds * (this.seats.length - left) / (this.seats.length - 1) : t + 1;
+      } else {
+        this.entering = false;
+        this.meter.joining = undefined;
+      }
+    } else if (!this.entering) this.seating(t);
     if (this.remaining <= 0) {
       if (!(this.tick % 2)) this.meter.beats++;
+      if (this.feature) this.improvise();
       for (const s of this.seats) {
         if (s.joined && this.clock - s.last > this.sr * (s.inst === 'bells' && this.stage.world === 'abyss' && !this.stage.spatial ? 0.8 : 0.15)) this.play(s, this.tick);
       }
@@ -252,6 +369,19 @@ export class StageBand {
         const s = this.seats.find(a => a.part === cmd.part);
         if (s) s.swell = Math.min(2, Math.max(0, 1 + cmd.amount));
       }
+    }
+    if (cmd.kind === 'feature') {
+      const s = this.seats.find(a => a.part === cmd.part);
+      if (!s) return;
+      this.hush = false;
+      if (!s.joined) this.join(s);
+      // Long enough to be a solo in a fast song, short enough to come back from in a slow one.
+      const length = this.bpm > 100 ? 48 : this.bpm > 64 ? 32 : 16;
+      this.feature = { seat: s, from: this.tick, until: this.tick + length, line: [], seed: this.seed + this.tick * 13 + this.meter.notes };
+      this.meter.featured = s.part;
+      s.auditionUntil = this.clock + length * 30 / this.bpm * this.sr;
+      // Answer the touch now. The line itself starts on the next eighth note.
+      if (s.active < s.pool.length - 2) this.note(s, scaleNote(this.score.root, this.score.scale, 4) + (s.part === 'bass' ? 0 : 12), s.part === 'pad' ? 1.2 : 0.8, 0, 0.5, 2, s.part === 'pad' || s.part === 'bass');
     }
     if (cmd.kind === 'lead') {
       const s = this.seats.find(a => a.part === cmd.part);
@@ -301,7 +431,8 @@ export class StageBand {
       const trim = this.clock < s.auditionUntil ? 1 : this.trims[s.part] ?? 1;
       const breath = this.stage.breath && s.part === 'pad' ? 0.12 + 0.88 * this.meter.breath : 1;
       const shape = this.clock < s.auditionUntil ? Math.max(s.swell, 1) : s.swell;
-      const target = trim * breath * shape * this.tempoLift * (this.solo && s.part !== this.solo ? 0.2 : 1);
+      const front = this.feature ? s === this.feature.seat ? 1.35 : 0.42 : 1;
+      const target = trim * breath * shape * this.tempoLift * front * (0.72 + 0.56 * Math.max(0, this.full)) * (this.solo && s.part !== this.solo ? 0.2 : 1);
       s.gain += (target - s.gain) * 40 / this.sr;
       const rate = (this.rates[s.part] ?? 1) * (s.inst === 'beat' ? this.tempoLift : 1);
       s.rate += (rate - s.rate) * 35 / this.sr;
@@ -327,6 +458,8 @@ export class StageBand {
       l += a; r += b;
       s.energy += (a * a + b * b) * 0.5 * this.master * this.master;
     }
+    l = this.lpL += this.open * (l - this.lpL);
+    r = this.lpR += this.open * (r - this.lpR);
     // Decimate the diffuse return only. Average pairs before entering the tank.
     this.send += (l + r) * 0.25;
     if (this.sub % 2 === 0) {
@@ -334,7 +467,7 @@ export class StageBand {
       this.send = 0;
     }
     this.master = this.hush ? Math.max(0.001, this.master - 0.5 / this.sr) : this.master + (1 - this.master) * 35 / this.sr;
-    const g = this.master * (mix[this.stage.id] ?? 1);
+    const g = this.master * (1 - this.flutter) * (mix[this.stage.id] ?? 1);
     const wet = rooms[this.stage.world][2];
     this.left = g * (l + wet * this.wet[0]);
     this.right = g * (r + wet * this.wet[1]);

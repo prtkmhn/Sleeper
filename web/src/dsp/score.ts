@@ -54,3 +54,75 @@ export const motifs: Record<string, [number[], number[], number[], number[]]> = 
   ocean: [[], [0, 2, 1, 0], [], [0, 2, 3, 0]],
   skipping: [[0, 3, 5, 6], [0, 3, 4, 2], [8, 11, 13, 14], [0, 2, 3, 1]],
 };
+
+export type SongSection = 'start' | 'grow' | 'big' | 'settle';
+export interface SongMoment { energy: number; section: SongSection; pass: number }
+type Key = [seconds: number, energy: number, section: SongSection];
+/** keys: where the song is going. loop: the key it returns to at the end (none = it stays at the last one).
+ *  fade: minutes over which a loop loses most of its energy, for the songs that end in sleep. */
+interface SongShape { keys: Key[]; loop?: number; fade?: number }
+
+// How each of the 16 songs moves. Energy .5 is the arrangement as written; less thins it, more fills it.
+export const songs: Record<string, SongShape> = {
+  // Only sinks, and never comes back up.
+  sleep: { keys: [[0, 0.42, 'start'], [28, 0.58, 'grow'], [80, 0.6, 'big'], [240, 0.42, 'settle'], [900, 0.24, 'settle'], [2400, 0.08, 'settle']] },
+  // Rocks like a cradle.
+  lullaby: { keys: [[0, 0.35, 'start'], [22, 0.55, 'grow'], [44, 0.78, 'big'], [66, 0.42, 'settle'], [88, 0.55, 'grow']], loop: 1, fade: 25 },
+  // Nearly flat: slow glows on one drone.
+  hibernation: { keys: [[0, 0.36, 'start'], [40, 0.48, 'grow'], [110, 0.62, 'big'], [180, 0.4, 'settle'], [240, 0.48, 'grow']], loop: 1, fade: 60 },
+  odyssey: { keys: [[0, 0.35, 'start'], [28, 0.6, 'grow'], [62, 0.92, 'big'], [96, 0.48, 'settle'], [124, 0.6, 'grow']], loop: 1 },
+  // Rises, then holds steady.
+  study: { keys: [[0, 0.35, 'start'], [24, 0.52, 'grow'], [60, 0.72, 'big'], [120, 0.58, 'settle'], [180, 0.62, 'settle'], [240, 0.52, 'grow']], loop: 1 },
+  focus: { keys: [[0, 0.34, 'start'], [22, 0.52, 'grow'], [52, 0.86, 'big'], [84, 0.62, 'settle'], [150, 0.66, 'settle'], [180, 0.6, 'grow'], [212, 0.86, 'big']], loop: 2 },
+  // Climbs in steps.
+  deeperfocus: { keys: [[0, 0.3, 'start'], [24, 0.45, 'grow'], [54, 0.45, 'grow'], [60, 0.62, 'grow'], [108, 0.62, 'grow'], [114, 0.8, 'grow'], [168, 0.8, 'grow'], [174, 0.96, 'big'], [290, 0.94, 'settle'], [320, 0.62, 'grow']], loop: 4 },
+  relax: { keys: [[0, 0.38, 'start'], [24, 0.6, 'grow'], [48, 0.74, 'big'], [84, 0.36, 'settle'], [120, 0.6, 'grow']], loop: 1, fade: 25 },
+  // The rain comes and goes.
+  rain: { keys: [[0, 0.2, 'start'], [26, 0.48, 'grow'], [70, 0.8, 'big'], [130, 0.34, 'settle'], [170, 0.48, 'grow']], loop: 1 },
+  // Weather passes: clear, storm, sun.
+  nature: { keys: [[0, 0.35, 'start'], [28, 0.58, 'grow'], [70, 0.92, 'big'], [104, 0.4, 'settle'], [140, 0.58, 'grow']], loop: 1 },
+  // Climb, rest, climb.
+  uplift: { keys: [[0, 0.42, 'start'], [22, 0.7, 'grow'], [38, 0.52, 'grow'], [70, 1, 'big'], [104, 0.6, 'settle'], [126, 0.7, 'grow']], loop: 1 },
+  // The breath leads here, so the song under it hardly moves.
+  recovery: { keys: [[0, 0.4, 'start'], [30, 0.54, 'grow'], [80, 0.64, 'big'], [140, 0.42, 'settle'], [180, 0.54, 'grow']], loop: 1 },
+  move: { keys: [[0, 0.5, 'start'], [16, 0.72, 'grow'], [48, 1, 'big'], [80, 0.66, 'settle'], [104, 0.72, 'grow']], loop: 1 },
+  // Only rises.
+  wake: { keys: [[0, 0.14, 'start'], [40, 0.36, 'grow'], [120, 0.62, 'grow'], [300, 0.9, 'big'], [600, 1, 'big']] },
+  // Swells like the waves under it.
+  ocean: { keys: [[0, 0.3, 'start'], [24, 0.5, 'grow'], [46, 0.8, 'big'], [72, 0.36, 'settle'], [96, 0.5, 'grow']], loop: 1 },
+  // A burst, then calm water.
+  skipping: { keys: [[0, 0.45, 'start'], [12, 0.6, 'grow'], [26, 1, 'big'], [44, 0.34, 'settle'], [62, 0.6, 'grow']], loop: 1 },
+};
+
+/** A repeatable random number, 0..1. */
+export function chance(n: number) {
+  let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
+  x = Math.imul(x ^ x >>> 13, 0xc2b2ae35);
+  return ((x ^ x >>> 16) >>> 0) / 4294967296;
+}
+
+/** Where the song is. Each time around the high and low points land a little differently. */
+export function songAt(id: string, seconds: number, seed = 0): SongMoment {
+  const { keys, loop, fade } = songs[id];
+  const end = keys.length - 1;
+  let t = Math.max(0, seconds), pass = 0;
+  if (loop !== undefined && t > keys[end][0]) {
+    const span = keys[end][0] - keys[loop][0];
+    pass = Math.floor((t - keys[loop][0]) / span);
+    t -= pass * span;
+  }
+  let i = 0;
+  while (i < end && t >= keys[i + 1][0]) i++;
+  const next = Math.min(end, i + 1);
+  // The seam must agree from both sides, so the points a loop joins at stay put.
+  const at = (k: number) => keys[k][1] + (k === end || k === loop || !k ? 0 : (chance(seed + pass * 31 + k) - 0.5) * 0.12);
+  const x = next === i ? 0 : (t - keys[i][0]) / (keys[next][0] - keys[i][0]);
+  let energy = at(i) + (at(next) - at(i)) * x * x * (3 - 2 * x);
+  if (fade) energy *= 1 - 0.7 * Math.min(1, seconds / (fade * 60));
+  return { energy: Math.max(0, Math.min(1, energy)), section: keys[i][2], pass };
+}
+
+/** What is heard and seen: the song, held back or filled out by the Tide (0 calm, .5 as written, 1 full). */
+export function fullness(energy: number, tide: number) {
+  return Math.max(0, Math.min(1, energy * (0.5 + tide) + (tide - 0.5) * 0.3));
+}

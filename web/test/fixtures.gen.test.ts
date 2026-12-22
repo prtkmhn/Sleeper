@@ -217,6 +217,7 @@ describe('fixtures', () => {
       };
     });
     if (gen) writeFileSync(join(dir, 'engine-sampled.json'), JSON.stringify(golden, null, 1));
-    expect(golden.every((g) => g.windowRms[11] > 1e-4)).toBe(true);
+    // A song can open on one player, with a short rest between phrases.
+    expect(golden.every((g) => Math.max(...g.windowRms.slice(8)) > 1e-4)).toBe(true);
   });
 });

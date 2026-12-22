@@ -3,8 +3,9 @@ import { STAGES, STAGE_IDS } from '../src/core/stage';
 import { modeById } from '../src/core/modes';
 import { computeSoundParams } from '../src/core/context';
 import { LullEngine } from '../src/dsp/engine';
-import { tempoAt, breathAt, subdivision } from '../src/dsp/score';
+import { tempoAt, breathAt, songAt, subdivision } from '../src/dsp/score';
 import type { Part } from '../src/core/types';
+import { PARTS } from '../src/core/voices';
 import { testBank } from '../src/dsp/testbank';
 
 const sr = 16000;
@@ -95,15 +96,15 @@ it('hush fades over two seconds and swell brings it back', () => {
   expect(ratio()).toBeCloseTo(1, 2);
 });
 it('tempo shifts audible pulse between identical runs', () => {
-  const a = engine('study'), b = engine('study');
+  const a = engine('uplift'), b = engine('uplift');
   expect(rms(a, 'pulse', 0.32)).toBe(rms(b, 'pulse', 0.32));
   a.conduct({ kind: 'tempo', scale: 1.25 });
-  rms(a, 'pulse', 0.13); rms(b, 'pulse', 0.13);
-  expect(rms(a, 'pulse', 0.025)).toBeGreaterThan(rms(b, 'pulse', 0.025) * 2);
-  expect(a.band!.bpm).toBe(97.5);
+  expect(rms(a, 'pulse', 4)).not.toBe(rms(b, 'pulse', 4));
+  expect(a.telemetry.beats).toBeGreaterThan(b.telemetry.beats);
+  expect(a.band!.bpm).toBe(125);
 });
 for (const kind of ['cue', 'accent'] as const) it(kind + ' sounds within 100 ms with the requested note count', () => {
-  const e = engine('study');
+  const e = engine('uplift');
   expect(rms(e, 'bells', 0.2)).toBe(0);
   e.conduct(kind === 'cue' ? { kind, part: 'bells' } : { kind, x: 0.75, y: 0.5 });
   expect(rms(e, 'bells', 0.09)).toBeGreaterThan(0.01);
@@ -118,7 +119,7 @@ it('never cues an absent chair, even through legacy taps', () => {
   rms(e, 'bells', 1);
   expect(e.telemetry.hits[2]).toBe(0);
   expect(e.band!.score.order).toEqual(['bells', 'arp']);
-  expect(engine('relax').band!.score.order).toEqual(['pad', 'bells', 'arp']);
+  expect(engine('relax').band!.score.order).toEqual(['bells', 'pad', 'arp']);
   expect(engine('focus').band!.seats.filter(s => s.part === 'arp')).toHaveLength(1);
 });
 it('accents preserve pitch direction and x even on a rotating stage', () => {
@@ -165,4 +166,56 @@ it('a score handoff only announces the incoming seats', () => {
   expect(e.telemetry.joining).toBeUndefined();
   expect(e.telemetry.hits[2]).toBeGreaterThan(prev[2]);
   expect(e.telemetry.hits[3]).toBe(prev[3]);
+});
+
+it('the Tide empties and fills the band', () => {
+  const at = (amount: number) => {
+    const e = engine('focus');
+    e.conduct({ kind: 'tide', amount });
+    rms(e, 'pad', 50);
+    const before = e.telemetry.notes;
+    rms(e, 'pad', 10);
+    return { notes: e.telemetry.notes - before, playing: e.band!.seats.filter(s => s.joined).length };
+  };
+  const calm = at(0), written = at(0.5), full = at(1);
+  expect(calm.notes).toBeLessThan(written.notes / 2);
+  expect(full.notes).toBeGreaterThan(written.notes * 1.2);
+  expect(calm.playing).toBeLessThan(3);
+  expect(full.playing).toBe(3);
+});
+it('the Tide outlives a change of song', () => {
+  const e = engine('focus');
+  e.conduct({ kind: 'tide', amount: 1 });
+  const m = modeById('study');
+  e.setMode(m, computeSoundParams(m, { hour: 10 }));
+  rms(e, 'bells', 30);
+  expect(e.telemetry.full).toBeGreaterThan(0.8);
+});
+for (const id of STAGE_IDS) it(id + ' lets any part step forward, then flows on', () => {
+  for (const part of engine(id).band!.score.order) {
+    const e = engine(id);
+    rms(e, part, 20);
+    const before = e.telemetry.hits.slice(), others = e.band!.seats.filter(s => s.part !== part);
+    e.conduct({ kind: 'feature', part });
+    rms(e, part, 4);
+    expect(e.telemetry.featured).toBe(part);
+    expect(e.telemetry.hits[PARTS.indexOf(part)] - before[PARTS.indexOf(part)]).toBeGreaterThan(2);
+    for (const s of others) expect(s.gain).toBeLessThan(0.7);
+    rms(e, part, 26);
+    expect(e.telemetry.featured).toBeUndefined();
+  }
+}, 60000);
+it('every song keeps its shape without a jump, for hours', () => {
+  for (const id of STAGE_IDS) {
+    let last = songAt(id, 0, 9).energy;
+    for (let t = 0.5; t < 7200; t += 0.5) {
+      const { energy } = songAt(id, t, 9);
+      expect(energy).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(energy - last)).toBeLessThan(0.05);
+      last = energy;
+    }
+  }
+  const energy = (id: string, t: number) => songAt(id, t).energy;
+  expect(energy('sleep', 2400)).toBeLessThan(energy('sleep', 80) / 3);
+  expect(energy('wake', 600)).toBeGreaterThan(energy('wake', 0) * 4);
 });

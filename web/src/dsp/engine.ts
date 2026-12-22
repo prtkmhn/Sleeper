@@ -57,6 +57,9 @@ export interface EngineTelemetry {
   key: number;        // semitones the music has moved from the mode's home key
   echoes: number;     // count of drawn-melody notes played back so far
   echoAt: number;     // which drawn note sounded last (0 = the first)
+  full?: number;      // 0..1 how full the song is now (its own shape with the Tide)
+  section?: import('./score').SongSection;
+  featured?: Part;    // the part improvising in front, while it does
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
@@ -188,7 +191,7 @@ export class LullEngine {
 
   readonly telemetry: EngineTelemetry = { level: 0, breath: 0, chord: 0, notes: 0, beats: 0, wave: 0, key: 0, echoes: 0, echoAt: 0, hits: PARTS.map(() => 0) };
 
-  constructor(sampleRate: number, seed = 1) {
+  constructor(sampleRate: number, private seed = 1) {
     this.sr = sampleRate;
     this.rng = new Rng(seed);
     this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
@@ -422,7 +425,12 @@ export class LullEngine {
   /** An animal calls out now (a double tap on the water). */
   callAnimal(): void { this.ocean.callSoon(); }
   /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). */
-  conduct(cmd: import('../core/stage').ConductCmd): void { this.band?.conduct(cmd); }
+  conduct(cmd: import('../core/stage').ConductCmd): void {
+    if (cmd.kind === 'tide') this.tide = Math.max(0, Math.min(1, cmd.amount));
+    else this.band?.conduct(cmd);
+  }
+  /** Outlives a change of song. */
+  private tide = 0.5;
 
   private accent: LayerTrims = {};
   private solo: Part | null = null;
@@ -1088,6 +1096,8 @@ export class LullEngine {
     b.parts = this.parts;
     b.lives = this.lives;
     b.trims = this.trims;
+    b.tide = this.tide;
+    b.seed = this.seed;
     b.cadence = this.goal.leading === 'steps' ? this.goal.tempo : undefined;
     const hits = this.ocean.hits;
     this.ocean.rate = this.targetRate.sea;
