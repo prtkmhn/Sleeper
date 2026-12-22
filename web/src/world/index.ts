@@ -355,7 +355,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
     const busy = focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
-    const cap = busy ? 60 : maxFps;
+    const cap = busy && !reefOnly ? 60 : maxFps;
     // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
     // don't halve motion speed. A touch always gets an immediate frame.
     const interval = 1000 / cap;
@@ -374,7 +374,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     time += dt;
     if (import.meta.env.DEV && frozen !== null) { time = frozen; beat = beatS = 0; breath = .3; }
     scenery.touch[3] *= Math.exp(-dt * 2.4);
-    adapt(dt, interval);
+    if (!reefOnly) adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
     if (Math.abs(distance - zoomTo) < 0.002) distance = zoomTo;
@@ -800,18 +800,23 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   if (firstReef) backdrop = fullSky();
   scenery.prepareTerrain(!firstReef);
   fx = new Fx(gl, 9000);
-  const animalsReady = animalLinks();
+  // Start work now, but defer even a synchronous fallback status check
+  // until after the first complete reef has been presented.
+  gl.flush();
   await Promise.all([reefReady, terrain]);
   // Without an explicit starting scene leave the loading artwork visible
   // until the caller has had a chance to supply the real selection.
-  if (host.scene?.realm || host.scene?.mode) frame(performance.now(), true);
-  last=0;
+  const preview = !!(host.scene?.realm || host.scene?.mode);
+  if (preview) frame(performance.now(), true);
   host.onReefFrame?.();
   // Present a complete reef while the remaining links finish.
   await frameNow();
   await frameNow();
   say('Waking the animals…', 0.6);
-  await animalsReady;
+  await animalLinks(() => {
+    if (preview && frozen === null) frame(performance.now(), true);
+  });
+  last=0;
   rebuild();
   say('Ready', 1);
   return world;

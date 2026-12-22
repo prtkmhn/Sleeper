@@ -63,12 +63,13 @@ export function linkBatch(gl: GL) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const jobs: Pending[] = [];
   queues.set(gl, jobs);
-  return async () => {
+  return async (waiting?: () => void) => {
     queues.delete(gl);
     gl.flush();
     if (parallel) {
       while (jobs.some(job => !gl.getProgramParameter(job.prog, parallel.COMPLETION_STATUS_KHR))) {
         if (gl.isContextLost()) throw new Error('context-lost');
+        waiting?.();
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       }
     }
