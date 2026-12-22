@@ -1,3 +1,4 @@
+import './reef.css';
 import { shoal } from './parts/env-shoal';
 import type { SceneryHit } from './parts/env-ray';
 export type { SceneryHit } from './parts/env-ray';
@@ -461,6 +462,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     cam = add(add(add(base, [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
+    if (!!engine !== canvas.hasAttribute('data-reef-light')) {
+      canvas.toggleAttribute('data-reef-light', !!engine);
+    }
     const sc = engine ? REEF_SCALE[level] : QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -772,6 +776,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {
       world.stop();
+      canvas.removeAttribute('data-reef-light');
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(reliefProgram.prog);

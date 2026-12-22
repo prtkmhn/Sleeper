@@ -1,0 +1,7 @@
+﻿/* Focus has a bright opening on the right. Shade the type locally and
+   keep the existing map and non-reef treatments intact. */
+.garden:not(.mapview):has(> canvas[data-reef-light])::after {
+  background:
+    radial-gradient(ellipse 42% 16% at 47% 10%, #001931ad, #00223d66 49%, transparent),
+    linear-gradient(#00294445, transparent 22%, transparent 67%, #03111bd9);
+}
