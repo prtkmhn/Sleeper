@@ -1,7 +1,7 @@
 // Tide: Lull's own 3D engine for the water world. This file wraps the WebGL2 calls the rest of the engine needs:
 // shader programs with cached uniform locations, vertex arrays, and render targets for the bloom chain.
 
-export const units = { uStaticDepth: 8, uMovingDepth: 9, uRelief: 10, uWaves: 11, uShafts: 12 };
+export const units = { uStaticDepth: 8, uMovingDepth: 9, uRelief: 10, uWaves: 11, uShafts: 12, uNoise: 13 };
 
 export type GL = WebGL2RenderingContext;
 
@@ -24,6 +24,32 @@ function check(gl: GL, sh: WebGLShader, src: string, name: string) {
     const lines = src.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n');
     throw new Error(`Shader ${name} did not compile: ${log}\n${lines.slice(0, 4000)}`);
   }
+}
+
+// Bake the signed hash lattice once. The fragment shader keeps the same
+// smoothstep interpolation, but one filtered sample replaces eight hashes.
+export function noiseLattice(gl: GL) {
+  const size = 128;
+  const bytes = new Uint8Array(size ** 3);
+  const axis = new Float32Array(size);
+  const f = Math.fround;
+  for (let i=0; i<size; i++) {
+    const x = f(f((i < size/2 ? i : i-size) * f(.3183099)) + f(.1));
+    axis[i] = (x-Math.floor(x))*17;
+  }
+  let at=0;
+  for (const z of axis) for (const y of axis) for (let i=0; i<size; i++) {
+    const x=axis[i];
+    const h=f(f(f(x*y)*z)*f(f(x+y)+z));
+    bytes[at++]=Math.round((h-Math.floor(h))*255);
+  }
+  const tex=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0+units.uNoise);
+  gl.bindTexture(gl.TEXTURE_3D,tex);
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,size,size,size,0,gl.RED,gl.UNSIGNED_BYTE,bytes);
+  gl.activeTexture(gl.TEXTURE0);
+  return tex;
 }
 
 interface Pending {

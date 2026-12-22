@@ -8,7 +8,7 @@ import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
 import { WAVES } from './waves';
 import { tile, RELIEF } from './tile';
-import { linkBatch, units } from './gl';
+import { linkBatch, noiseLattice, units } from './gl';
 import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
@@ -198,6 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const initialLevel = level;
   say('Filling the water…', 0.1);
   await frameNow();
+  const noise = noiseLattice(gl);
   const reefLinks = linkBatch(gl);
   const bait = shoal(gl);
   let waveTile: ReturnType<typeof tile> | undefined;
@@ -766,6 +767,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       world.stop();
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
+      gl.deleteTexture(noise);
       gl.deleteProgram(backdrop.prog);
       gl.deleteVertexArray(emptyVao);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
