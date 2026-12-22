@@ -94,6 +94,25 @@ export const songs: Record<string, SongShape> = {
   skipping: { keys: [[0, 0.45, 'start'], [12, 0.6, 'grow'], [26, 1, 'big'], [44, 0.34, 'settle'], [62, 0.6, 'grow']], loop: 1 },
 };
 
+/** The weather of a song, part by part: 0 clear, 1 the middle of it. The sound and the picture both read this. */
+const weather: Record<string, Record<SongSection, number>> = {
+  // It comes, it pours, it thins to drops.
+  rain: { start: 0.5, grow: 0.75, big: 1, settle: 0.25 },
+  // Clear, a storm goes over, the sun returns.
+  nature: { start: 0, grow: 0, big: 1, settle: 0 },
+};
+export const weatherAt = (id: string | undefined, section: SongSection = 'start') => weather[id ?? '']?.[section] ?? 0;
+
+/** The bed of a stage in this weather. Only songs that have weather change. */
+export function weatherBed(id: string, bed: Readonly<Record<string, number>>, section: SongSection): Readonly<Record<string, number>> {
+  if (!weather[id]) return bed;
+  const w = weatherAt(id, section), clear = 1 - w;
+  return id === 'rain'
+    ? { ...bed, rain: (bed.rain ?? 0) * (0.3 + 0.7 * w), thunder: (bed.thunder ?? 0) * (0.4 + 2 * w * w) }
+    // Birds stop singing when a storm comes over.
+    : { ...bed, birds: (bed.birds ?? 0) * clear, rain: 0.6 * w, thunder: 0.5 * w, waves: (bed.waves ?? 0) * (1 + 0.5 * w) };
+}
+
 /** A repeatable random number, 0..1. */
 export function chance(n: number) {
   let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);

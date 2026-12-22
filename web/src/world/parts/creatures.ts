@@ -13,7 +13,7 @@ import type { Part, LayerTrims } from '../../core/types';
 import type { CastMember } from '../../core/stage';
 import { type Mind, newMind, think } from './mind';
 import type { SongSection } from '../../dsp/score';
-import { Intent, Trail, arc, drift, present, styleOf, swim } from './motion';
+import { FIGURES, Intent, Trail, arc, drift, present, storyOf, styleOf, swim } from './motion';
 
 // ---------------------------------------------------------------- geometry
 
@@ -1817,6 +1817,11 @@ export class Formation {
   /** The swimming clock. It runs with effort, so a sprint beats faster and a glide rests. */
   stroke = 0;
   intent?: Intent;
+  /** The figure this shoal draws in its song, and how far it has formed, 0..1. */
+  draws?: 'ring'|'rows';
+  figure = 0;
+  /** How many of a playing shoal are out in the light, as a slow number. */
+  out = 0;
   /** How far from home a hand last left the group. It drifts back slowly. */
   left: V3 = [0,0,0];
   settled = false;
@@ -1949,14 +1954,38 @@ export class Creatures {
   }
   private active: Part[] = VOICES;
   private full=.5;
+  private section?:SongSection;
   /** Where the song is and how full it is: that sets what the animals do, how fast, and how many shoals are out. */
   song(full:number,section?:SongSection):void {
-    this.full=clamp(full);
+    this.full=clamp(full); this.section=section??this.section;
     for(const form of this.formations) {
       if(!form.intent) continue;
       form.intent.full=this.full;
       if(section) form.intent.scene(section);
     }
+  }
+
+  /** A ring forms as the song grows and drifts apart when it settles. Rows form with the beat. A hand breaks both. */
+  private draw(i:number,form:Formation,dt:number,f:Frame):void {
+    if(!form.draws) return;
+    if(form.draws==='ring'){
+      // It hangs in the water, not on the glass: when you look round it follows late.
+      const ahead=add(f.cam,scale(f.fwd,23)), m=this.middle??ahead;
+      this.middle=add(m,scale(sub(ahead,m),1-Math.exp(-dt*.7)));
+    }
+    const free=!this.hand?.groups.includes(i) && !this.star?.groups.includes(i) && !this.muted.has(i);
+    const to=!free?0:form.draws==='rows'?smooth(.42,.8,this.full):this.section==='grow'||this.section==='big'?1:0;
+    form.figure+=(to-form.figure)*(1-Math.exp(-dt*(free?.4:3)));
+  }
+  /** Where swimmer `j` of `n` is on a ring round the middle of the water. It leans, so it passes in front of you and behind. */
+  private middle:V3|undefined;
+  private onRing(i:number,j:number,n:number,t:number,f:Frame):V3 {
+    const m=this.middle!, outer=this.cast[i].school;
+    const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
+    const r=Math.min(23/f.proj[0],16/f.proj[5])*(outer?.8:.46)*(1+.06*Math.sin(t*.4)), a=j/n*Math.PI*2+(outer?1:-1)*t*.17+.12*drift(j*3.1+i,t*.2);
+    const lean=1.02+.22*drift(i+61,t*.05), sway=.35*drift(i+67,t*.04), c=r*Math.cos(a), s=r*Math.sin(a);
+    return add(m,add(scale(right,c*Math.cos(sway)-s*Math.cos(lean)*Math.sin(sway)),
+      add(scale(upward,s*Math.cos(lean)+c*Math.sin(sway)+.5*drift(j+i*7,t*.3)),scale(f.fwd,s*Math.sin(lean)))));
   }
 
   /** The group playing a solo. It swims round the middle of the view until it is let go. */
@@ -2170,6 +2199,7 @@ export class Creatures {
     const reach=clamp(25/f.proj[0],5.5,18);
     form.left=scale(form.left,Math.exp(-sdt/11));
     const C=add(this.home(i),form.left);
+    this.draw(i,form,sdt,f);
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
     intent.advance(sdt);
     const muted=this.muted.has(i)||this.levelOf(i)===0;
@@ -2233,6 +2263,12 @@ export class Creatures {
         to=add(to,scale(form.heading,L.speed*1.2));
         pace=Math.max(style.speed*.8,L.speed*1.04); arrive=Math.max(1.2,L.speed*1.2);
         hurry=Math.max(chase*.8,.6*clamp((lag-own*.7)/14));
+      }
+      if(pod && form.figure>.02 && free && !held && !L.target){
+        // Aim a little ahead on the ring, so they swim along it instead of stopping on it.
+        const ring=this.onRing(i,j,bodies.length,form.time+1.4,f);
+        to=add(scale(to,1-form.figure),scale(ring,form.figure));
+        pace=Math.max(pace,2.2*form.figure); hurry=Math.max(hurry,.4*form.figure*clamp((len(sub(ring,sw.pos))-4)/12));
       }
       if(free) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
@@ -2478,7 +2514,10 @@ export class Creatures {
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);
-      if(index<controls) form.intent=new Intent(styleOf(id,school),(seed%97)*.31+index*2.7);
+      if(index<controls) {
+        form.intent=new Intent(styleOf(id,school),(seed%97)*.31+index*2.7,storyOf(stage?.id,id));
+        form.draws=FIGURES[stage?.id??'']?.[id];
+      }
       const y=id==='angler'?-5:id==='seaLion'?1:id==='babyHumpback'?-1:id==='siphonophore'?2:id==='garibaldi'?-6:hero?6.5:school?2:id==='butterflyfish'?3:id==='wrasse'?-4:id==='jelly'?1:id==='clownfish'?-2:c.role==='garden'?-4:0;
       const centre=add(origin,[0,y,id==='angler'?-5:7]);
       const route=makeRoute(centre,5,2,.8,sp.speed,1,0,false);
@@ -3067,24 +3106,42 @@ export class Creatures {
     // In your hand the whole school keeps up with it.
     const led = this.hand?.groups.includes(groupIndex);
     const k = 1 - Math.exp(-dt * (led ? 7 : 2.2)), damp = Math.exp(-dt * (led ? 5 : 1.5));
+    // How many swimmers of a playing shoal are out follows how full the song is. They come and go one by one.
+    const playing = this.staged && groupIndex < this.controlCount;
+    if (playing) form.out += (clamp(.1 + 1.3 * this.full) * s.n - form.out) * (1 - Math.exp(-dt * .9));
+    const out = playing ? Math.max(form.out, led ? s.n * .6 : 1) : s.n;
+    const ring = form.draws === 'ring' ? form.figure : 0, rows = form.draws === 'rows' ? form.figure : 0;
     for (let i = 0; i < s.n; i++) {
       const i3 = i * 3;
       const tight = (1 - 0.26 * beat + burst * .47) * spread * width;
-      const ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
+      let ox = s.off[i3] * tight, oz = s.off[i3 + 2] * tight;
       let oy = s.off[i3 + 1] * tight;
       const ribbon = Math.sin(ox * .32 + form.time * .68);
       oy += 1.85 * ribbon + ((i % 7 === 3) ? 5.5 : 0);
 
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
+      if (rows) {
+        // Three lines, evenly spaced, with one slow wave through all of them.
+        const file = Math.floor(i / 3), row = i % 3 - 1, long = Math.ceil(s.n / 3);
+        ox += ((long * .5 - file - .5) * 2.5 - row * .8 - ox) * rows;
+        oy += (row * 2.1 + .7 * Math.sin(file * .8 - form.time * 1.1) - oy) * rows;
+        oz += (row * 1.1 - oz) * rows;
+      }
       // Two independent stragglers outside each background ribbon.
       const stray=this.staged && groupIndex>=this.controlCount && i<2;
       if(stray) oy+=6*Math.sin(t*.29+s.phase[i]);
       // Each fish swims the water its leader swam, so the shoal bends through a turn like a river.
       const bend = trail?.at(L.pos, fw, 6 - ox);
       const across = bend ? norm(cross(bend.dir, up)) : side;
-      const wx = bend ? (stray?9*Math.cos(t*.2+s.phase[i]):0)+bend.p[0]+across[0]*oz : (stray?9*Math.cos(t*.2+s.phase[i]):0)+L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
-      const wy = bend ? bend.p[1]+oy : L.pos[1] + (fw[1] + beat * .42) * ox + up[1] * oy + side[1] * oz;
-      const wz = bend ? bend.p[2]+across[2]*oz : L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
+      let wx = bend ? (stray?9*Math.cos(t*.2+s.phase[i]):0)+bend.p[0]+across[0]*oz : (stray?9*Math.cos(t*.2+s.phase[i]):0)+L.pos[0] + fw[0] * ox + up[0] * oy + side[0] * oz;
+      let wy = bend ? bend.p[1]+oy : L.pos[1] + (fw[1] + beat * .42) * ox + up[1] * oy + side[1] * oz;
+      let wz = bend ? bend.p[2]+across[2]*oz : L.pos[2] + fw[2] * ox + up[2] * oy + side[2] * oz;
+      let along: V3 | undefined;
+      if (ring > .02) {
+        const seat = this.onRing(groupIndex, i, Math.max(6, out), form.time, f), next = this.onRing(groupIndex, i, Math.max(6, out), form.time + .3, f);
+        along = norm(sub(next, seat));
+        wx += (seat[0] - wx) * ring; wy += (seat[1] - wy) * ring; wz += (seat[2] - wz) * ring;
+      }
       let vx = s.vel[i3] * damp + (wx - s.pos[i3]) * k * 3;
       let vy = s.vel[i3 + 1] * damp + (wy - s.pos[i3 + 1]) * k * 3;
       let vz = s.vel[i3 + 2] * damp + (wz - s.pos[i3 + 2]) * k * 3;
@@ -3131,11 +3188,12 @@ export class Creatures {
       const sp = Math.hypot(vx, vy, vz);
       // fish face where they swim; when nearly still they face the school's way
       const blend = clamp(sp / (speed + 0.1));
-      const dx = fw[0] * (1 - blend) + (vx / (sp || 1)) * blend, dy = (fw[1] * (1 - blend) + (vy / (sp || 1)) * blend) * 0.6;
-      const dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
+      let dx = fw[0] * (1 - blend) + (vx / (sp || 1)) * blend, dy = (fw[1] * (1 - blend) + (vy / (sp || 1)) * blend) * 0.6;
+      let dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
+      if (along) { dx += (along[0] - dx) * ring; dy += (along[1] - dy) * ring; dz += (along[2] - dz) * ring; }
       if (i >= form.visible) continue;
       s.bufPos.set(form.place(i, s.pos, i3, f, L.dir), i * 4);
-      s.bufCol[i * 4 + 3] = form.alpha[i];
+      s.bufCol[i * 4 + 3] = form.alpha[i] * clamp(out - i);
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
       s.bufCol[i * 4 + 1] = L.bend * 0.5 + beat * .43 * Math.sin(s.phase[i]);
     }
@@ -3189,7 +3247,9 @@ export class Creatures {
       const lv = this.levelOf(i);
       // a hushed part goes dark; a note lights its group; the one under the mouse or the finger shines
       if (lv < 0.05) return glow * 0.04 + (this.selected === i || this.hand?.groups.includes(i) ? 0.5 : this.hover === i ? 0.3 : 0);
-      return glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hand?.groups.includes(i) ? .8 : this.hover === i ? 0.6 : 0);
+      // The one string of light in the deep swells and dims with its drone.
+      const swell = this.cast[i].id === 'siphonophore' ? .4 + 1.25 * this.full : 1;
+      return swell * glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hand?.groups.includes(i) ? .8 : this.hover === i ? 0.6 : 0);
     };
     const up = (sw: Swimmer) => sw.lift > 0 && sw.pos[1]+sw.lift > this.surfaceAt(sw.pos)-sw.size*2;
     for (const [pi, pod] of this.pods.entries()) {

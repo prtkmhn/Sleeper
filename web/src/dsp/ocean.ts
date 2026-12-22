@@ -4,9 +4,10 @@
 // The Swift port (ios/LullCore/Sources/LullCore/Ocean.swift) follows the same structure and numbers.
 
 import { Rng } from '../core/rng';
-import { stageFor, type StageWorld } from '../core/stage';
+import { type Stage, stageFor, type StageWorld } from '../core/stage';
 import { AmbienceMix } from './amb-mix';
 import { ColoredNoise, Svf, TWO_PI } from './primitives';
+import { type SongSection, weatherBed } from './score';
 
 export interface OceanParams {
   /** 0 turns the layer off; 1 is full. */
@@ -101,6 +102,8 @@ const smoothstep = (x: number) => x * x * (3 - 2 * x);
 export class Ocean {
   private rng: Rng;
   private readonly stageBed: AmbienceMix;
+  private stage: Stage | null = null;
+  private section: SongSection = 'start';
   private glides: Glide[] = [];
   private blips: Blip[] = [];
   private rumble: ColoredNoise;
@@ -160,9 +163,19 @@ export class Ocean {
     this.amount = Math.max(0, Math.min(1, p.amount));
     this.depth = Math.max(0, Math.min(1, p.depth));
     this.calls = p.animals.map((a) => CALLS[a] ?? 'none').filter((c) => c !== 'none');
-    const stage = p.stage ? stageFor(p.stage) : null;
-    this.setBedMix(stage?.ambience ?? {}, stage?.world ?? null);
+    const stage = p.stage ? stageFor(p.stage) ?? null : null;
+    if (stage?.id !== this.stage?.id) this.section = 'start';
+    this.stage = stage;
+    this.setBedMix(stage ? weatherBed(stage.id, stage.ambience, this.section) : {}, stage?.world ?? null);
   }
+
+  /** The song has moved on, and its weather with it. */
+  moveOn(section: SongSection): void {
+    if (section === this.section || !this.stage) return;
+    this.section = section;
+    this.stageBed.set(weatherBed(this.stage.id, this.stage.ambience, section), this.stage.world, this.depth, 8);
+  }
+  get strikes(): number { return this.stageBed.strikes; }
 
   /** Compose standalone beds as well as authored stage presets. A null world selects the legacy ocean. */
   setBedMix(levels: Readonly<Record<string, number>>, world: StageWorld | null): void {

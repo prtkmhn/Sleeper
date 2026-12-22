@@ -14,7 +14,7 @@ import { linkBatch, noiseLattice, units } from './gl';
 import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
-import { dawnSea, engineFor, lighting, particles, seaOf } from './stage/look';
+import { dawnSea, engineFor, lighting, particles, seaOf, stormSea } from './stage/look';
 import { sunrise } from './shaders/sky-look';
 import { Dolly, Spring } from './stage/camera';
 import data from '../../../shared/garden.json';
@@ -24,7 +24,7 @@ import { BACKDROP_FS, setBackdrop } from './shaders/backdrop';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
-import type { SongSection } from '../dsp/score';
+import { type SongSection, weatherAt } from '../dsp/score';
 import type { Part, LayerTrims } from '../core/types';
 import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
@@ -286,6 +286,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let cam: V3 = [0, scene.depth, 0];
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 1.85, sideways: false };
   let flash = 0, veilNow = 0;
+  /** The weather of the song: how far the storm has come, and when lightning last lit it. */
+  let section: SongSection | undefined, storm = 0, boltAt = -99;
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
@@ -572,8 +574,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     cam = add(add(add(add(base, walk), [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
+    storm = damp(storm, weatherAt(activeStage?.id, section), .3, dt);
+    // One soft double flicker, slow enough to be easy on the eyes.
+    const since = time - boltAt, bolt = storm * (Math.exp(-(((since - .12) / .1) ** 2)) * .55 + (since > .3 ? 1 - Math.exp(-(since - .3) * 14) : 0) * Math.exp(-Math.max(0, since - .3) * 2.6));
     if (!activeStage?.sunrise) nightfall = started * .001;
-    const sea = activeStage?.sunrise ? dawnSea(seaOf(activeStage.id), sunrise(started * .001 - nightfall)) : seaOf(activeStage?.id);
+    const sea = activeStage?.sunrise ? dawnSea(seaOf(activeStage.id), sunrise(started * .001 - nightfall)) : stormSea(seaOf(activeStage?.id), activeStage?.id === 'nature' ? storm : 0, bolt);
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
       canvas.toggleAttribute('data-reef-light', !!engine);
     }
@@ -688,7 +693,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     timer?.begin('fx');
     if (!voidWater && !(import.meta.env.DEV && debug>0)) scenery.renderPlumes(f);
-    if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles);
+    if (!reefOnly && !(import.meta.env.DEV && debug>0)) fx.render(f, current, glow, QUALITY[level].particles / QUALITY[0].particles, fullness, storm);
     const shoreKind = activeStage?.world === 'coral' ? stagesIn('coral').indexOf(activeStage.id) + 1 : 0;
     timer?.begin('shore');
     if (split) {
@@ -727,7 +732,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     lamp = damp(lamp, at ? 1 : 0, 1.4, dt);
     // Quiet water is dimmer water. The middle of the range is the stage as it was painted.
-    const lift = activeStage ? mix(.6, 1.26, fullness) : 1;
+    const lift = activeStage ? mix(.6, 1.26, fullness) * (activeStage.id === 'nature' ? 1 - .12 * storm : 1 + .22 * bolt) : 1;
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
     post.msaa?.resolve();
@@ -920,8 +925,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
-    note(v) { creatures.note(v); scenery.note?.(v); },
-    song(level, section) { full = clamp(level); creatures.song(full, section); },
+    note(v) { if (v === 'thunder') boltAt = time; creatures.note(v); scenery.note?.(v); },
+    song(level, part) { full = clamp(level); section = part; creatures.song(full, part); },
     hero(i) { lastTouch = time; creatures.feature(i); },
     attend(nx, ny) {
       if (map.zoom > .1) return;

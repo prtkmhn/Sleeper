@@ -55,7 +55,8 @@ type Slot = {
 export class AmbienceMix {
   private readonly slots: Slot[];
   private readonly dcPole: number;
-  private readonly duration: number;
+  private readonly glide: number;
+  private duration: number;
   private activeSlots: Slot[] = [];
   private world: StageWorld | null = null;
   private depth = 0;
@@ -66,7 +67,7 @@ export class AmbienceMix {
   legacyGain = 1;
 
   constructor(private readonly sr: number, seed: number) {
-    this.duration = Math.round(sr * 3);
+    this.duration = this.glide = Math.round(sr * 3);
     this.dcPole = pole(9, sr);
     this.slots = BED_NAMES.map((name, index) => ({
       name, source: createSource(name, sr, (seed + 11) * 601 + index * 131),
@@ -79,12 +80,18 @@ export class AmbienceMix {
     return Object.fromEntries(this.slots.filter((slot) => slot.gain > 0).map((slot) => [slot.name, slot.gain]));
   }
 
-  set(levels: Readonly<Record<string, number>>, world: StageWorld | null, depth: number): void {
+  /** Lightning so far. Each comes a moment before its thunder. */
+  get strikes(): number { return this.thunder.strikes; }
+  private get thunder(): Thunder { return this.slots[BED_NAMES.indexOf('thunder')].source as Thunder; }
+
+  /** Weather moves in over `weather` seconds. A change of place takes three. */
+  set(levels: Readonly<Record<string, number>>, world: StageWorld | null, depth: number, weather = 0): void {
     const legacy = world === null ? 1 : 0;
     if (this.world === world && this.depth === depth
       && this.slots.every((slot) => slot.target === (levels[slot.name] ?? 0))) return;
     this.world = world;
     this.depth = depth;
+    this.duration = weather ? Math.round(this.sr * weather) : this.glide;
     this.position = this.started ? 0 : this.duration;
     this.legacyFrom = this.legacyGain;
     this.legacyTarget = legacy;
@@ -100,6 +107,7 @@ export class AmbienceMix {
       if (slot.from === 0) slot.filter = slot.filterFrom = slot.filterTarget;
     }
     this.activeSlots = this.slots.filter((slot) => slot.gain !== 0 || slot.target !== 0);
+    this.thunder.near(weather ? levels.thunder ?? 0 : 0);
   }
 
   /** Add the stage bed to the output while advancing the sample-accurate mix transition. */

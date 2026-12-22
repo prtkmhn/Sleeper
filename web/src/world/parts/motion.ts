@@ -5,7 +5,7 @@ import type { SongSection } from '../../dsp/score';
 import { type V3, add, clamp, cross, dot, len, norm, scale, smooth, sub } from '../math';
 
 export type Kind = 'cruise' | 'soar' | 'play' | 'hunt' | 'flit' | 'drift' | 'school';
-export type Act = 'cruise' | 'near' | 'dive' | 'rise' | 'circle' | 'roll' | 'gather';
+export type Act = 'cruise' | 'near' | 'dive' | 'rise' | 'circle' | 'roll' | 'gather' | 'rest';
 
 export interface Style {
   kind: Kind;
@@ -60,7 +60,57 @@ const SCENES: Record<Kind, Record<SongSection, Act[]>> = {
   school: { start: ['cruise'], grow: ['circle', 'rise'], big: ['circle', 'near', 'circle'], settle: ['dive', 'cruise'] },
 };
 
+/** The part an animal has in one song, where the song asks for more than its kind would do anyway. */
+const STORY: Record<string, Record<string, Partial<Record<SongSection, Act[]>>>> = {
+  // The whale glides close, then sinks for good; the lamp of the angler is the last light left.
+  sleep: {
+    spermWhale: { start: ['cruise', 'near'], grow: ['near', 'cruise'], big: ['near', 'roll', 'cruise'], settle: ['dive', 'rest'] },
+    lantern: { grow: ['circle'], big: ['circle', 'near'], settle: ['rest', 'dive'] },
+    angler: { start: ['cruise'], big: ['cruise', 'near'], settle: ['near', 'rest'] },
+  },
+  // A cradle: the calf rolls and sways, then sleeps.
+  lullaby: {
+    babyHumpback: { grow: ['near', 'roll'], big: ['roll', 'near', 'circle'], settle: ['rest'] },
+    jelly: { grow: ['rise', 'gather'], big: ['gather', 'near'], settle: ['rest', 'cruise'] },
+    combJelly: { grow: ['near', 'rise'], big: ['near'], settle: ['rest', 'dive'] },
+  },
+  hibernation: { siphonophore: { start: ['cruise'], grow: ['near', 'cruise'], big: ['near'], settle: ['rest', 'cruise'] }, lantern: { settle: ['rest'] } },
+  // Everything goes round you.
+  odyssey: {
+    blueWhale: { start: ['cruise', 'circle'], grow: ['circle', 'near'], big: ['circle', 'near', 'circle'], settle: ['circle', 'dive'] },
+    fireflySquid: { start: ['circle'], settle: ['cruise', 'dive'] },
+  },
+  // Rises, then holds steady.
+  study: { seal: { grow: ['near', 'circle'], big: ['roll', 'near', 'circle'], settle: ['cruise', 'near', 'circle'] }, sardine: { settle: ['circle', 'cruise'] } },
+  relax: { seaOtter: { grow: ['roll', 'cruise'], big: ['roll'], settle: ['rest'] }, batRay: { grow: ['circle', 'near'], big: ['near', 'circle', 'rise'], settle: ['rest', 'dive'] } },
+  rain: { seal: { start: ['rest', 'cruise'], grow: ['near', 'cruise'], big: ['circle', 'near', 'roll'], settle: ['rest', 'near'] } },
+  // Play, hide from the storm, come back with the sun.
+  nature: { seaLion: { grow: ['roll', 'near', 'circle'], big: ['dive', 'circle'], settle: ['rise', 'near', 'roll'] }, silverside: { big: ['dive', 'circle'], settle: ['rise', 'circle', 'near'] } },
+  focus: {
+    manta: { grow: ['near', 'circle'], big: ['near', 'roll', 'circle'], settle: ['cruise', 'circle', 'near'] },
+    parrotfish: { settle: ['cruise', 'near'] },
+  },
+  deeperfocus: { whaleShark: { grow: ['cruise', 'near', 'rise'], big: ['near', 'circle', 'cruise'], settle: ['cruise', 'near'] }, tang: { grow: ['cruise', 'rise'], big: ['cruise', 'near'], settle: ['cruise'] } },
+  // Climb, rest, climb: the whole reef goes up with the turtle.
+  uplift: {
+    turtle: { start: ['cruise', 'near'], grow: ['rise', 'near'], big: ['rise', 'near', 'circle'], settle: ['rest', 'cruise'] },
+    butterflyfish: { grow: ['rise', 'gather'], big: ['rise', 'gather'] },
+    wrasse: { grow: ['circle', 'rise'], big: ['circle', 'rise', 'near'] },
+  },
+  recovery: { eagleRay: { grow: ['circle', 'near'], big: ['near', 'circle'], settle: ['rest'] } },
+  move: { dolphin: { grow: ['near', 'circle'], big: ['near', 'circle'], settle: ['cruise', 'dive'] }, sailfish: { big: ['circle', 'near'], settle: ['cruise'] } },
+  wake: { turtle: { start: ['rest'], grow: ['rise', 'cruise'], big: ['rise', 'near', 'circle'] }, silverside: { start: ['rest'], grow: ['cruise', 'circle'] } },
+  ocean: { humpback: { grow: ['rise', 'cruise'], big: ['near', 'roll'], settle: ['dive', 'rest'] } },
+  skipping: { flyingFish: { settle: ['rest', 'cruise'] }, sardine: { settle: ['dive', 'rest'] } },
+};
+/** A round of light that swims about the middle of the view, or rows that keep the beat: how a shoal draws the song. */
+export const FIGURES: Record<string, Record<string, 'ring' | 'rows'>> = {
+  odyssey: { fireflySquid: 'ring', lantern: 'ring' },
+  deeperfocus: { tang: 'rows' },
+};
+
 export const styleOf = (id: string, school: boolean): Style => (!school && STYLES[id]) || STYLES.school;
+export const storyOf = (stage: string | undefined, id: string) => STORY[stage ?? '']?.[id];
 
 /** Smooth value noise in -1..1: a slow, never repeating drift with continuous speed. */
 export function drift(seed: number, t: number): number {
@@ -80,6 +130,7 @@ const SHAPES: Record<Act, Shape> = {
   circle: { lift: .2, reach: 1, tight: .5, pace: 1.06 },
   roll: { lift: .3, reach: 4, tight: .9, pace: 1.12 },
   gather: { lift: .4, reach: 3, tight: .55, pace: 1 },
+  rest: { lift: -.6, reach: 0, tight: .35, pace: .3 },
 };
 
 /** A group's shared state of mind: where on its route it is, and what it is doing there. */
@@ -106,7 +157,7 @@ export class Intent {
   full = .5;
   shape: Shape = { ...SHAPES.cruise };
 
-  constructor(readonly style: Style, readonly seed: number) {
+  constructor(readonly style: Style, readonly seed: number, private readonly story: Partial<Record<SongSection, Act[]>> = {}) {
     this.acts = style.acts;
     this.angle = seed * 2.4;
     this.hold = 7 + 4 * (.5 + .5 * drift(seed, 3.3));
@@ -117,7 +168,7 @@ export class Intent {
   scene(section: SongSection): void {
     if (this.section === section) return;
     this.section = section;
-    const able = SCENES[this.style.kind][section].filter(act => this.style.acts.includes(act));
+    const able = this.story[section] ?? SCENES[this.style.kind][section].filter(act => this.style.acts.includes(act));
     this.acts = able.length ? able : ['cruise'];
     // Neighbours turn one after another, never all on the same moment.
     this.hold = Math.min(this.hold, this.actAge + 1 + 3 * (.5 + .5 * drift(this.seed + 7, this.step + 2.5)));
@@ -128,7 +179,9 @@ export class Intent {
     this.drive = Math.min(1, this.drive + .12);
     if (this.strokeAge > 5) this.strokeAge = 0;
     const jump = this.style.leap;
-    if (jump && this.leap < 0 && this.rested >= jump.rest) this.wantLeap = true;
+    // Leaps belong to the rise and the top of a song. The rest of it is calm water.
+    const calm = this.section === 'start' || this.section === 'settle';
+    if (jump && !calm && this.leap < 0 && this.rested >= jump.rest * (this.section === 'big' ? .7 : 1)) this.wantLeap = true;
   }
 
   /** Asked by hand: a leap where there is air above, otherwise a slow roll or a new line. */

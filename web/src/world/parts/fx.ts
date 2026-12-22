@@ -27,6 +27,7 @@ uniform float uSpeed;
 uniform float uDream;
 uniform vec4 uBurst;
 uniform float uRush;       // how fast you are diving, -1..1
+uniform float uOut;        // how many of the small lights are out, 0..1
 uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
 out vec3 particlePos;
@@ -95,6 +96,8 @@ void main() {
   gl_PointSize = clamp(size * uViewport.y / dist, 1.5, 27.0);
   float near = smoothstep(1.3, 4.6, dist), far = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, dist);
   vAlpha = near * far;
+  // They come and go one by one, each in its own turn.
+  if (uKind < 4.0) vAlpha *= smoothstep(0.0, 0.06, uOut - fract(aSeed.w * 7.31 + aSeed.x * 3.7));
   if (uKind >= 4.0) {
     gl_PointSize = clamp(size * uViewport.y / dist * (.1 + vTw), 2., 110.);
     vAlpha *= sin(vTw*3.14159);
@@ -313,7 +316,7 @@ void main() {
 }`;
 
 export interface FxLook {
-  realm?: string; mode?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies?: number; siphon?: number; slow?: boolean; rings?: boolean; rain?: boolean;
+  realm?: string; mode?: string; snow: number; plankton: number; bubbles: number; sparks: number; jellies?: number; siphon?: number; slow?: boolean; rings?: boolean; rain?: boolean; storm?: boolean;
 }
 
 export interface Stir { p: V3; t: number }
@@ -417,7 +420,8 @@ export class Fx {
     }
   }
 
-  render(f: Frame, current: V3, glow: number, amount: number): void {
+  /** `full` is how full the song is: it decides how many small lights are out. `wet` is how hard it rains. */
+  render(f: Frame, current: V3, glow: number, amount: number, full = 1, wet = 1): void {
     const gl = this.gl;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -446,6 +450,7 @@ export class Fx {
     gl.uniform1f(p.u.uDream, Number(nursery));
     gl.uniform1f(p.u.uSpeed, this.look.slow ? .19 : mode === 'recovery' || mode === 'relax' || mode === 'ocean' ? .48 : mode === 'move' ? 1.4 : 1);
     gl.uniform1f(p.u.uRush, this.rush);
+    gl.uniform1f(p.u.uOut, mode ? .16 + 1.05 * full : 1.1);
     gl.uniform4fv(p.u.uHold, this.hold);
     const st = new Float32Array(16).fill(-99);
     this.stirs.slice(-4).forEach((s, i) => st.set([s.p[0], s.p[1], s.p[2], s.t], i * 4));
@@ -456,8 +461,9 @@ export class Fx {
     const kinds: [number, number, number, number][] = [
       [0, this.look.snow, 34, 0.105], [1, this.look.plankton, 26, 0.145], [2, this.look.bubbles * 0.72 + Math.abs(this.rush) * 0.46, 24, 0.043], [3, Math.max(this.look.sparks,mode === 'study' ? .37 : 0), 30, 0.113],
     ];
-    if (this.look.rings) kinds.push([4, .035, 45, 1.25]);
-    if (this.look.rain) kinds.push([5, .055, 45, .22]);
+    const pour = this.look.storm || this.look.rain ? wet : 1;
+    if (this.look.rings || this.look.storm) kinds.push([4, .035 * pour, 45, 1.25]);
+    if (this.look.rain || this.look.storm) kinds.push([5, .055 * pour, 45, .22]);
     const age = f.time - this.contact.t;
     if (age < 1.8) {
       gl.uniform4f(p.u.uBurst, ...this.contact.p, age);

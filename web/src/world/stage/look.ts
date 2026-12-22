@@ -27,6 +27,13 @@ const seas: Record<string, Sea> = {
   skipping:    { deep: [.006,.066,.080], mid: [.016,.27,.29],  top: [.06,.32,.21],   glow: [.68,.98,.80], sun: [2.30,2.12,1.66], murk: [.027,.016,.016], way: .33 },
 };
 export const seaOf = (id?: string): Sea => seas[id ?? ''] ?? seas.focus;
+/** The same water under a storm: `dark` 0..1 takes the sun away, and lightning gives it back for a moment. */
+export function stormSea(sea: Sea, dark: number, bolt: number): Sea {
+  if (dark < .002) return sea;
+  const dim = (c: V3, left: V3): V3 => c.map((v, i) => v * (1 + (left[i] - 1) * dark) * (1 + 1.5 * bolt)) as V3;
+  return { ...sea, deep: dim(sea.deep, [.34, .42, .5]), mid: dim(sea.mid, [.36, .44, .52]), top: dim(sea.top, [.4, .47, .56]),
+    glow: dim(sea.glow, [.34, .42, .52]), sun: dim(sea.sun, [.2, .24, .3]) };
+}
 /** The same water before sunrise: what the moon leaves of its light, turning to its own colours as day comes, 0..1. */
 export function dawnSea(sea: Sea, day: number): Sea {
   const dim = (c: V3, night: V3): V3 => c.map((v, i) => v * (night[i] + (1 - night[i]) * day)) as V3;
@@ -64,7 +71,7 @@ export function lighting(stage: Stage) {
 
 export function particles({ id, world, look: { particles: p } }: Stage): FxLook {
   const slow = p.includes('very slow'), rain = p.startsWith('rain');
-  return { realm: world, mode: id, slow: slow || id === 'sleep', rain, rings: rain || p.includes('rings'),
+  return { realm: world, mode: id, slow: slow || id === 'sleep', rain, rings: rain || p.includes('rings'), storm: id === 'nature',
     snow: p.includes('snow') ? slow ? .12 : .46 : 0,
     bubbles: p.includes('bubbles') ? p.includes('breaking') ? .5 : .27 : 0,
     plankton: p.includes('few') ? .046 : p.includes('plankton') ? p.startsWith('light') ? .12 : .35 : 0,

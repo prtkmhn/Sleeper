@@ -155,6 +155,15 @@ export class Thunder implements BedSource {
   private delay: number;
   private roll = 0.5;
   private reflection = 0;
+  private gap: readonly [number, number] = [40, 90];
+  strikes = 0;
+
+  /** A storm overhead: the first clap comes soon and the next ones follow closer. */
+  near(level: number): void {
+    const over = level > 0.2;
+    if (over && this.gap[0] === 40) this.delay = Math.min(this.delay, this.sr * this.random.range(5, 7));
+    this.gap = over ? [11, 19] : [40, 90];
+  }
 
   constructor(private readonly sr: number, seed: number) {
     this.random = new Rng(seed);
@@ -167,8 +176,10 @@ export class Thunder implements BedSource {
   }
 
   tick(): number {
+    // Light arrives before sound.
+    if (Math.floor(this.delay) === Math.floor(this.sr * 1.4)) this.strikes++;
     if (--this.delay <= 0) {
-      this.delay = this.sr * this.random.range(40, 90);
+      this.delay = this.sr * this.random.range(this.gap[0], this.gap[1]);
       this.length = this.random.range(12, 18) * this.sr;
       this.age = 0;
       this.position = 0;

@@ -1099,8 +1099,9 @@ export class LullEngine {
     b.tide = this.tide;
     b.seed = this.seed;
     b.cadence = this.goal.leading === 'steps' ? this.goal.tempo : undefined;
-    const hits = this.ocean.hits;
+    const hits = this.ocean.hits, strikes = this.ocean.strikes;
     this.ocean.rate = this.targetRate.sea;
+    if (this.telemetry.section) this.ocean.moveOn(this.telemetry.section);
     for (let i = 0; i < n; i++) {
       if (this.sampleClock++ % SUB === 0) {
         this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
@@ -1134,6 +1135,7 @@ export class LullEngine {
       R[i] = 0.85 * softClip(c * this.gain * 1.5);
     }
     if (hits !== this.ocean.hits) this.hit('sea');
+    if (strikes !== this.ocean.strikes) this.hit('thunder');
   }
 
   process(outL: Float32Array, outR: Float32Array, frames: number): void {
