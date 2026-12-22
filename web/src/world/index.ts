@@ -204,7 +204,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let waveTile: ReturnType<typeof tile> | undefined;
   let waveSize = 0;
   let relief: ReturnType<typeof tile> | undefined;
-  let shafts: Shafts | undefined;
+  // Compile once, including on cold starts outside Focus. Allocate the
+  // tile targets only when entering the reef, keeping links out of dives.
+  const reliefProgram = program(gl,FULLSCREEN_VS,RELIEF,'rock detail');
+  const waveProgram = program(gl,FULLSCREEN_VS,WAVES,'wave tile');
+  const shafts = new Shafts(gl);
   const shadows = new Shadows(gl);
   const post = new Post(gl, QUALITY[level].bloom);
   let backdrop: Program;
@@ -516,7 +520,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // draw
     if (engine) {
       if (!relief) {
-        relief = tile(gl,1024,units.uRelief,RELIEF);
+        relief = tile(gl,1024,units.uRelief,reliefProgram);
         relief.paint(0);
       }
       timer?.begin('shadow');
@@ -524,7 +528,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if(!waveTile || waveSize!==size) {
         waveTile?.destroy();
         waveSize=size;
-        waveTile=tile(gl,size,units.uWaves,WAVES);
+        waveTile=tile(gl,size,units.uWaves,waveProgram);
       }
       waveTile.paint(time);
       shadows.render(f,stage, depth => scenery.cast(depth), depth => {
@@ -583,7 +587,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const integrate = engine && level < 3 && (debug===0 || debug===5);
     if (integrate) {
       timer?.begin('shafts');
-      shafts ??= new Shafts(gl);
       shafts.render(f,post.scene!,post.hdr);
     }
     timer?.begin('post');
@@ -771,6 +774,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       world.stop();
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
       bait.destroy(); scenery.destroy(); creatures.clear(); fx.destroy(); post.destroy(); map.destroy();
+      gl.deleteProgram(reliefProgram.prog);
+      gl.deleteProgram(waveProgram.prog);
       gl.deleteTexture(noise);
       if(reefSky) gl.deleteProgram(reefSky.prog);
       gl.deleteProgram(backdrop.prog);
@@ -784,10 +789,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   if (!firstReef) backdrop = fullSky();
   else {
     reefSky = program(gl,FULLSCREEN_VS,BACKDROP_FS.replace('#version 300 es','#version 300 es\n#define REEF_PASS'),'reef sky');
-    relief = tile(gl,1024,units.uRelief,RELIEF);
-    waveSize = level===0 ? 512 : level===1 ? 256 : 128;
-    waveTile = tile(gl,waveSize,units.uWaves,WAVES);
-    if(level<3) shafts = new Shafts(gl);
   }
   // The reef geometry creates no further programs. Vents in other
   // realms may enqueue a plume shader, so finish those builds first.
@@ -801,7 +802,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   fx = new Fx(gl, 9000);
   const animalsReady = animalLinks();
   await Promise.all([reefReady, terrain]);
-  relief?.paint(0);
   // Without an explicit starting scene leave the loading artwork visible
   // until the caller has had a chance to supply the real selection.
   if (host.scene?.realm || host.scene?.mode) frame(performance.now(), true);

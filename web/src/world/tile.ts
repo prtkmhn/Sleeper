@@ -1,9 +1,8 @@
-import { FULLSCREEN_VS, freeTarget, program, target, type GL } from './gl';
+import { freeTarget, target, type GL, type Program } from './gl';
 
 // A repeating field rendered once for relief or updated for animated refraction.
-export function tile(gl: GL, size: number, unit: number, fragment: string) {
+export function tile(gl: GL, size: number, unit: number, p: Program) {
   const t = target(gl,size,size,false,false);
-  const p = program(gl,FULLSCREEN_VS,fragment,'ocean tile');
   const vao = gl.createVertexArray();
   gl.bindTexture(gl.TEXTURE_2D,t.tex);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
@@ -27,7 +26,7 @@ export function tile(gl: GL, size: number, unit: number, fragment: string) {
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.activeTexture(gl.TEXTURE0);
     },
-    destroy() { freeTarget(gl,t); gl.deleteProgram(p.prog); gl.deleteVertexArray(vao); }
+    destroy() { freeTarget(gl,t); gl.deleteVertexArray(vao); }
   };
 }
 
