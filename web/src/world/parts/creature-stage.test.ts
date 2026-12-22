@@ -1,3 +1,5 @@
+import { gait, Habit } from './habit-clock';
+import { swim, type Body } from './motion';
 import { expect, it } from 'vitest';
 import { STAGES } from '../../core/stage';
 import { lookAt, mul, perspective } from '../math';
@@ -9,6 +11,20 @@ function ensemble(){
   const gl=new Proxy({}, {get:(_,k)=>k==='getProgramParameter'?()=>true:k==='getActiveUniform'?()=>({name:'test'}):()=>({})});
   return new Creatures(gl as WebGL2RenderingContext);
 }
+
+it('bounds free cleaner acceleration when a host crosses behind it',()=>{
+  for(const hz of [30,60,120]){
+    const fish:Body={pos:[0,0,0],dir:[1,0,0],roll:0,bend:0,yawRate:0,pitchRate:0,speed:2,effort:1};
+    let worst=0;
+    for(let i=0;i<12*hz;i++){
+      const {speed,yawRate,pitchRate}=fish;
+      const side=Math.sin(3*i/hz);
+      swim(fish,[-8,4*side,side],4.2,1.7,3.6,1/hz,.8,1.1,true);
+      worst=Math.max(worst,Math.abs(fish.speed-speed),Math.hypot(fish.yawRate-yawRate,fish.pitchRate-pitchRate));
+    }
+    expect(worst*hz).toBeLessThanOrEqual(6.000001);
+  }
+});
 
 it('keeps five performers even if two schools exceed the old allocation',()=>{
   const a={...STAGES.study.cast[1],count:42};
@@ -41,4 +57,58 @@ it.each(['focus','study','sleep','move'])('stocks passing shoals outside the %s 
     expect(c.groupAt(vp,p!.x,p!.y,390,844)).toBe(i);
   }
   c.clear();
+});
+
+it('gives each performing species a distinct stroke and a smooth independent clock',()=>{
+  const ids=new Set(Object.values(STAGES).flatMap(stage=>players(stage.cast).map(a=>a.species)));
+  expect([...ids].sort()).toEqual(Object.keys(gait).sort());
+  expect(new Set(Object.values(gait).map(row=>row.join(','))).size).toBe(ids.size);
+  let largest=0;
+  for(const [i,id] of [...ids].entries()){
+    const h=new Habit(gait[id],Math.imul(1777,i+1));
+    let last=0;
+    for(let n=1;n<=60*300;n++){
+      const w=h.weight, d=h.drive, age=h.age;
+      h.advance(1/60,n/60,true);
+      largest=Math.max(largest,Math.abs(w-h.weight),Math.abs(d-h.drive));
+      if(age<0 && h.age>=0){
+        expect(n-last).toBeGreaterThanOrEqual(20*60);
+        expect(n-last).toBeLessThanOrEqual(60*60);
+        last=n;
+      }
+    }
+    expect(last).toBeGreaterThanOrEqual(240*60);
+  }
+  expect(largest).toBeLessThan(.025);
+});
+
+it('keeps staged motion independent of beat spikes across a complete habit',()=>{
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]);
+  const proj=perspective(1.3,.46,.1,200);
+  function trace(sound:boolean){
+    const c=ensemble();
+    stock(c,STAGES.sleep,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+    const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    const track:number[]=[];
+    const whale=c['pods'][0].leader;
+    let speed=0, turn=0, maxSpeedStep=0, maxTurnStep=0, hanging=false;
+    for(let j=0;j<75*60;j++){
+      frame.time+=1/60;
+      frame.beat=sound && j%30===0 ? 1 : 0;
+      c.update(1/60,frame,[]);
+      track.push(...whale.pos,...whale.dir,whale.tilt);
+      if(whale.tilt>1) hanging=true;
+      if(j){
+        maxSpeedStep=Math.max(maxSpeedStep,Math.abs(speed-whale.speed));
+        maxTurnStep=Math.max(maxTurnStep,Math.abs(turn-whale.yawRate));
+      }
+      speed=whale.speed; turn=whale.yawRate;
+    }
+    c.clear();
+    expect(hanging).toBe(true);
+    expect(maxSpeedStep).toBeLessThan(.5);
+    expect(maxTurnStep).toBeLessThan(.1);
+    return track;
+  }
+  expect(trace(true)).toEqual(trace(false));
 });

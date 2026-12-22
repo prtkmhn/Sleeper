@@ -1,3 +1,4 @@
+import { gait, Habit } from './habit-clock';
 import { environmentFor } from './env-layout';
 import type { Stage } from '../../core/stage';
 import gardenData from '../../../../shared/garden.json';
@@ -571,7 +572,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       const eye=ot?.047:id==='seaLion'?.092:.073;
       const [w,h,mid]=station(sp,eye);
       const z=w*(ot?.83:.87);
-      oval(.5-eye,mid+h*.37,side*z,.014,.015,.012,24);
+      oval(.5-eye,mid+h*.37,side*z,.017,.018,.014,24);
       if (ot) {
         strand([[.506,y-.009,0],[.504,y-.016,.015*side],[.5,y-.017,.028*side],
           [.494,y-.015,.044*side]],.0024,25,.41);
@@ -583,7 +584,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
         const lift=side*.009;
         strand([[.217,.026,.07*side],[.183,.057,.093*side],[.161,.096,.094*side],
           [.154,.115,.078*side],[.164,.126,.06*side],[.186,.127+lift,.043*side]],.037,27,.55);
-        oval(.19,.129+lift,.043*side,.036,.022,.029,27);
+        oval(.19,.129+lift,.043*side,.041,.026,.034,27);
         for(let j=0;j<4;j++) oval(.216,.131+lift,.026*side+j*.011*side,.016-.001*j,.009,.007,27);
       }
       for(let j=0;j<9;j++) {
@@ -604,16 +605,29 @@ function anatomy(g:Geo, sp:Species, detail:number) {
 
 export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   const g: Geo = { pos: [], nrm: [], uv: [], idx: [] };
+  const props=['dolphin','seaLion','seaOtter','batRay','parrotfish','humpback'].includes(sp.id);
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
     const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [7,8,14,40,74,75,76].includes(sp.pattern);
-    addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
+    addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail)-Number(props), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
     }
   }
   
+  // Reuse one body ring's triangle budget. Each indexed quad has a
+  // local corner in xy and its place along the strand or plume in z.
+  if(props){
+    for(let i=0;i<8;i++){
+      const base=g.pos.length/3;
+      for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+        g.pos.push(x*.01*sp.length,y*.01*sp.length,i*.01*sp.length);
+        g.nrm.push(0,0,1); g.uv.push(.5,35);
+      }
+      g.idx.push(base,base+1,base+2,base+2,base+1,base+3);
+    }
+  }
   if (sp.id === 'mola') for (let i=0;i<g.pos.length;i+=3) {
     g.pos[i] *= .83;
     g.nrm[i] /= .83;
@@ -655,8 +669,10 @@ uniform float uBend;
 #endif
 uniform mat4 uViewProj;
 uniform highp int uPattern;
+uniform vec3 uHabit;
 uniform float uLen;
 uniform vec4 uSwim;
+uniform float uReach;
 out vec3 vLp;
 out vec3 vLn;
 out vec3 vWp;
@@ -674,6 +690,23 @@ vec3 localN;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   localN=aNrm;
   float stroke=uAction.x;
+  float hold=uHabit.x, feed=uHabit.y, age=uHabit.z;
+  if(uPattern==2){
+    float jaw=feed*(1.-smoothstep(.0,.16,u));
+    p.y+=uLen*jaw*(.035*tanh((p.y/uLen+.016)*140.)-.018);
+  }
+  if(uPattern==75 && part==27.){
+    float paw=smoothstep(.06,.13,p.y/uLen);
+    p.y+=uLen*paw*feed*(.019+.018*sin(5.*age));
+    p.z*=1.-paw*feed*.33;
+  }
+  if(uPattern==11 && part==3.) p.y*=1.+hold*.45;
+  if(uPattern==53 && part==2.) stroke=max(stroke,hold);
+  if(uPattern==42 && part==4.){
+    float tip=smoothstep(.23,.64,p.x/uLen);
+    p.y+=uLen*hold*tip*.058*sin(3.*age);
+    p.z+=uLen*hold*tip*.082*cos(2.*age);
+  }
   if(uPattern==53 && part==2.){
     float span=smoothstep(.08,.52,abs(p.z/uLen));
     p.y+=uLen*span*(.043+.12*stroke);
@@ -693,7 +726,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float phase=t*uSwim.y*6.2831853;
     vec2 yz=vec2(0.), chordSlope=vec2(0.), tangent=vec2(0.);
     float lag=uPattern==7 ? 3.35 : 4.3;
-    float amplitude=(uPattern==7 ? .69 : .79)+.16*stroke;
+    float amplitude=((uPattern==7 ? .69 : .79)+.16*stroke)*uReach;
     for(int j=0;j<5;j++) {
       float s=radius*(float(j)+.5)/5./uLen;
       float travel=phase-(uPattern==7 ? 2.32 : 2.75)*s-lag*u;
@@ -718,7 +751,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float cycle=fract(.37*t-.48*lag-.27*length(q.xz));
     float squeeze=smoothstep(0.,.19,cycle)*(1.-smoothstep(.19,.82,cycle));
     float edge=smoothstep(.02,.34,length(q.xz));
-    q.xz*=1.-(.115+.176*edge)*squeeze+.026*cos(6.283*cycle);
+    q.xz*=1.-(.115+.176*edge)*squeeze*uReach+.026*cos(6.283*cycle);
     q.y+=squeeze*(.28*(q.y-.12)-.024*edge)*exp(-lag*7.);
     q.x+=lag*(.23*sin(2.32*t-8.*lag+q.z)+.12*sin(11.*lag+q.z*6.));
     q.z+=lag*.135*cos(t*1.95-7.*lag+q.x*6.);
@@ -727,25 +760,29 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   }
   if(uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
-    q.xz*=1.+.105*pulse+.32*stroke;
+    float fold=feed*smoothstep(-.17,.28,q.y);
+    q.xz*=1.-.44*fold;
+    q.y-=.24*fold;
+    q.xz*=1.+.105*pulse*uReach+.32*stroke;
     q.y+=stroke*.046;
-    q.y+=.038*pulse;
+    q.y+=.038*pulse*uReach;
     q.x+=lag*.17*sin(t*2.-lag*7.+q.z);
     if(part==21.) q.z+=.016*sin(q.y*94.+t*3.);
     return q*uLen;
   }
   if(uPattern==77){
-    p.xz*=1.+.026*sin(t*2.-q.y*4.)+.04*stroke;
+    p.xz*=1.+.026*uReach*sin(t*2.-q.y*4.)+.04*stroke;
     return p;
   }
   if(uPattern==71){
-    q.y+=.06*sin(t*.8+q.x*4.6);
+    q.y+=feed*.38*min(q.y,0.);
+    q.y+=.06*uReach*sin(t*.8+q.x*4.6);
     q.z+=.08*cos(t*.6+q.x*3.8);
     return q*uLen;
   }
 #endif
   if(uPattern==42 && part==4.) p.z+=.1*sin(t*2.)*smoothstep(.22,.68,q.x);
-  if(uPattern==73) return p+uLen*vec3(0.,.051*sin(t*4.+q.x*17.)*smoothstep(.1,.56,-q.x),0.);
+  if(uPattern==73) return p+uLen*vec3(0.,.051*uReach*sin(t*4.+q.x*17.)*smoothstep(.1,.56,-q.x),0.);
   float style = uSwim.x;
   float A = uSwim.z * uLen * 1.22;
   float ph = t * uSwim.y * 6.2831853;
@@ -756,7 +793,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float arm=max(.0,abs(q.z)-.075);
     float reach=smoothstep(.0,.18,arm);
     float beat=ph+.6-arm*2.65;
-    float sweep=reach*(.54+.12*stroke)*sin(beat);
+    float sweep=reach*uReach*(.54+.12*stroke)*sin(beat);
     float pitch=sign(q.z)*reach*(.14+.52*cos(beat));
     vec3 joint=vec3(.207,-.019,sign(q.z)*.075);
     vec3 blade=q-joint;
@@ -769,7 +806,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p=uLen*(joint+blade);
   }
   if(uPattern==40 || uPattern==74 || uPattern==75){
-    float drive=.49+.31*cos(.43*ph)+.3*stroke;
+    float drive=uReach*(.49+.31*cos(.43*ph)+.3*stroke);
     float hip=smoothstep(.38,1.,u);
     p.z+=uLen*hip*sin(ph-u*4.)*(uPattern==40?.138:.036)*drive;
     if (uPattern==75) {
@@ -792,7 +829,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
       float reach=max(0.,abs(q.z)-.125);
       float cycle=ph-.93*reach;
       if (u<.5) {
-        float angle=(.73+.13*stroke)*sin(cycle);
+        float angle=uReach*(.73+.13*stroke)*sin(cycle);
         float sweep=.44*sin(2.*cycle+.17)-.09;
         float pitch=cos(cycle)*.44*(q.x-.2+.47*reach);
         float feather=smoothstep(0.,.12,reach);
@@ -910,6 +947,33 @@ void main() {
   vMember = vec2(iCol.w, float(gl_InstanceID));
 #else
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
+  if(part==35.){
+    vec2 corner=aPos.xy*100./uLen;
+    float i=round(aPos.z*100./uLen), age=uHabit.z;
+    float k=uHabit.y, t=fract(i*.382+age*.37);
+    float size=k*(.012+.009*sin(i*4.));
+    vec3 at=vec3(.48-.16*t,.04+.43*t,.05*sin(i*4.));
+    if(uPattern==12) at+=vec3(-.18,.06,0.);
+    if(uPattern==43 || uPattern==76){
+      float ray=float(uPattern==76);
+      at=vec3(mix(-.21,.26,ray)-.28*t,-.1-.08*t,(.1+.21*ray)*sin(i*3.7));
+      size=k*(.014+.044*t);
+    }
+    lp=at+size*vec3(corner,corner.x*.66);
+    if(uPattern==3){
+      float s=(i+.5+.5*corner.x)/8.;
+      lp=vec3(.49-.31*s,.012+.09*sin(4.*s+age*1.6)*s+.022*corner.y*uHabit.x,
+        .03+.14*s+.045*cos(6.*s+age)*s);
+    }
+    if(uPattern==75){
+      float leaf=i<4.?-1.:1., a=(mod(i,4.)+.5+.5*corner.x)*.7854;
+      float r=.035*(corner.y+1.)*uHabit.x;
+      lp=vec3(.2+r*cos(a),.153+r*sin(a)+k*(.019+.018*sin(5.*age)),
+         leaf*r*sin(a)*(.28+.76*smoothstep(5.,7.,age)));
+    }
+    lp*=uLen;
+    if(uHabit.x<=0.) lp=vec3(0.);
+  }
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vN = normalize(mat3(uModel) * localN);
   vVar = 0.0;
@@ -929,6 +993,7 @@ uniform vec3 uTopC;
 uniform vec3 uBellyC;
 uniform vec3 uAccentC;
 uniform highp int uPattern;
+uniform vec3 uHabit;
 uniform float uGlow;
 uniform float uShine;
 uniform vec4 uEye;   // u, height, radius, how far round the side (body lengths); radius 0 = draws its own or none
@@ -1074,6 +1139,9 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float broken = .66 + .34 * vnoise(lp * 61.0);
     c = mix(c, uAccentC, max(s * .56, freckles * .54) * broken * shade);
     shine *= .57;
+    float gape=length(vec2(lp.z/.073,(lp.y+.016)/.018));
+    float mouth=(1.-smoothstep(.72,1.,gape))*(1.-smoothstep(.001,.014,u));
+    c=mix(c,vec3(.011,.006,.015),uHabit.y*mouth);
   } else if (p == 9) {
     if (part == 5.0) {
       c = uTopC;
@@ -1110,7 +1178,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c *= 1.0 - .62 * jaw * (1.0 - smoothstep(.31,.42,u));
     }
   } else if (p==76) {
-    c=mix(uBellyC*.66,uTopC,smoothstep(-.21,.17,up));
+    c=mix(uBellyC*.88,uTopC,smoothstep(-.21,.17,up));
+    float gills=abs(abs(lp.z)-.12+.16*(u-.2));
+    float slits=smoothstep(.58,.97,cos(205.*u+gills*28.))*(1.-smoothstep(.012,.026,gills));
+    float mouth=length(vec2((u-.097-.9*lp.z*lp.z)*130.,lp.z*17.));
+    c*=1.-(1.-smoothstep(-.65,-.15,up))*(.48*slits*step(.137,u)*step(u,.29)+.7*(1.-smoothstep(.62,1.,mouth)));
     c*=.86+.23*vnoise(lp*21.);
     shine=.12;
   } else if (p == 7 || p == 14) {
@@ -1332,6 +1404,17 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
 
 void main() {
   float material=floor(vUv.y+.5);
+  if(material==35.){
+    float r=length(vLp.xy*100.);
+    float edge=1.-smoothstep(.72,1.,r);
+    vec3 tint=vec3(.61,.87,.95);
+    float a=edge*(.12+.68*smoothstep(.45,.79,r))*uHabit.y;
+    if(uPattern==43 || uPattern==76){tint=vec3(.85,.72,.48);a=edge*.48*uHabit.y;}
+    if(uPattern==3){tint=vec3(.22,.48,.12)*(.77+vLp.y*21.);a=uHabit.x;}
+    if(uPattern==75){tint=mix(vec3(.24,.09,.04),vec3(.97,.68,.38),.5+vLp.y*42.);a=uHabit.x;}
+    if(a<.01) discard;
+    outColor=vec4(tint*uBrightness,a*vMember.x);return;
+  }
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float emit, shine;
@@ -1565,7 +1648,7 @@ void main() {
     vec3 scaleLight=albedo*(.39+.84*softKey+.23*max(0.,n.y)*caustics(vWp*.67,uTime));
     lit=mix(lit,scaleLight*(1.+pulse),.81);
   }
-  if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
+  if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.+uHabit.y*1.7),smoothstep(.57,.63,vLp.x));
   if(uPattern==77){
     float phase=5.*vLp.y-uTime*2.7+atan(vLp.z,vLp.x);
     vec3 spectrum=.56+.44*cos(phase*2.+vec3(0.,2.1,4.2));
@@ -1595,7 +1678,7 @@ void main() {
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
-    lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
+    lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+uHabit.y*(3.+2.*sin(6.*uHabit.z))+sin(uTime*5.+vLp.x*27.));
   }
   if((uPattern==40 || uPattern==74 || uPattern==75) && material!=24.){
     float guardHair=vnoise(vLp*vec3(72.,235.,210.));
@@ -1679,7 +1762,7 @@ class Swimmer {
   target: V3 | null = null;
   yawRate = 0; pitchRate = 0; speed = 0; effort = .8;
   /** A leap or a roll drawn on top of the swimming body: height, extra pitch, extra roll. */
-  lift = 0; tilt = 0; twist = 0;
+  lift = 0; tilt = 0; twist = 0; loop = 0;
   constructor(public pos: V3, public dir: V3, public size = 1) {}
 
   follow(r: Route, t: number, dt: number, held: boolean, rng: Rand, mood: string, social?: V3, passing = false): void {
@@ -1727,6 +1810,12 @@ class Swimmer {
     }
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
+    if(this.loop){
+      const c=Math.cos(this.loop), s=Math.sin(this.loop);
+      const nose=add(scale(f,c),scale(up,s));
+      up=add(scale(up,c),scale(f,-s));
+      f=nose;
+    }
     const cr = Math.cos(this.roll + this.twist), sr = Math.sin(this.roll + this.twist);
     const up2 = add(scale(up, cr), scale(side, sr));
     side = cross(f, up2); up = up2;
@@ -1806,6 +1895,7 @@ function entrySide(index: number): number { return (index * 3 + 4) % 5; }
 /** Render slots are a prefix. Fades reverse in place if the trim changes
  * direction, and an off part keeps a single pickable silhouette. */
 export class Formation {
+  habit?: Habit;
   time = 0;
   pitch = 0;
   spread = 1;
@@ -2065,6 +2155,36 @@ export class Creatures {
     return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i))*(this.shade[i]??1);
   }
 
+  private rocks:{p:V3;r:number}[]=[];
+  private occupied:{p:V3;r:number}[]=[];
+
+  // Reserve space in draw order. Steer early with yielding(), then resolve
+  // residual overlaps on the drawn positions without feeding impulses back
+  // into yaw, pitch or the trail. Schools upload these same positions.
+  private reserve(p:V3,r:number):void {
+    for(let pass=0;pass<6;pass++){
+      let contact=false;
+      for(const list of [this.rocks,this.occupied]){
+        for(const b of list){
+          const x=p[0]-b.p[0], y=p[1]-b.p[1], z=p[2]-b.p[2];
+          const space=b.r+r, d2=x*x+y*y+z*z;
+          if(d2>=space*space) continue;
+          const d=Math.sqrt(d2);
+          if(d<.001) p[1]+=space;
+          else {
+            const k=(space-d)/d;
+            p[0]+=x*k; p[1]+=y*k; p[2]+=z*k;
+          }
+          contact=contact || space-d>.002;
+        }
+      }
+      const min=this.bed(p[0],p[2])+r;
+      if(p[1]<min){ p[1]=min; contact=true; }
+      if(!contact) break;
+    }
+    this.occupied.push({p,r});
+  }
+
   private floor?:readonly [number,number,string,string];
   private trail?:{i:number;p:V3;until:number};
   private surfaceStage=false;
@@ -2170,9 +2290,11 @@ export class Creatures {
       let x=(j%2?1:-1)*Math.ceil(j/2)*4.2, z=7-j, y=0;
       if(rock){
         // Perch, then drift a body length along the bed and settle again.
-        const u=form.time*.09+j*3.1, move=drift(j+3,u);
+        const u=form.time*.09*(form.habit?.swim[2]??1)+j*3.1, move=drift(j+3,u);
+        const ambush=form.habit?.middle??0;
+        x+=2.4*ambush; y+=1.5*ambush;
         x+=3.4*move; z+=1.8*drift(j+8,u);
-        y=.5*Math.abs(drift(j+12,u*1.7));
+        y+=.5*Math.abs(drift(j+12,u*1.7));
         sw.dir=norm(add(sw.dir,scale(sub(norm([.94,.05*drift(j,u*2),.5*drift(j+5,u*.8)]),sw.dir),k)));
         sw.twist=.05*drift(j+9,form.time*.3);
       } else { sw.dir=norm([1,0,.23]); }
@@ -2218,7 +2340,7 @@ export class Creatures {
     let goal=carrot, chase=0;
     if(!form.settled){
       form.settled=true;
-      const from=outside?add(C,[(i%2?1:-1)*(reach*2+26),0,0]):this.wet(intent.route(C,reach),length);
+      const from=outside?add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]):this.wet(intent.route(C,reach),length);
       L.pos=[...from]; L.speed=style.speed;
       L.dir=norm(outside?[i%2?-1:1,0,.1]:sub(carrot,from));
       form.heading=[...L.dir];
@@ -2234,7 +2356,7 @@ export class Creatures {
       goal=add(add(f.cam,scale(f.fwd,36)),add(scale(right,way[0]*out),scale(upward,way[1]*out*Math.max(1,f.proj[0]/f.proj[5]))));
       chase=1;
     } else if(held){ goal=this.around(held,i,0,school?1:pod.members.length+1,school?9:length,style.speed,f); chase=held===this.star?.35:1; }
-    else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+26),0,0]);
+    else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]);
     else if(L.target){ goal=L.target; chase=1; }
     else {
       goal=add(goal,this.drawn(goal,length,f));
@@ -2272,6 +2394,8 @@ export class Creatures {
         to=add(scale(to,1-form.figure),scale(ring,form.figure));
         pace=Math.max(pace,2.2*form.figure); hurry=Math.max(hurry,.4*form.figure*clamp((len(sub(ring,sw.pos))-4)/12));
       }
+      const habit=free && !held && !L.target && intent.leap<0 ? form.habit : undefined;
+      if(habit && habit.weight>0) to=this.habitGoal(id,j,sw,to,own,habit);
       // A gathered group already has its own places, a push would only knock them out of it.
       if(free && !held) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
@@ -2283,9 +2407,20 @@ export class Creatures {
         const most=solo?mix(Math.min(seen.fast,style.turn*.55*wide),clamp(seen.fast,4,40),smooth(1,1.9,gap/wide)):seen.fast;
         pace=Math.min(pace,most/clamp(gap/arrive,.32,1.7+4.2*hurry));
       }
+      if(form.habit && free && !held && !L.target) pace*=form.habit.swim[2]*(.65+.35*form.habit.drive);
       if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
+      if(habit && habit.weight>0){
+        const w=habit.weight;
+        if(id==='spermWhale'||id==='angler'||id==='seal'||id==='manta'){
+          pace*=1-w*(id==='manta'?.87:.99);
+          hurry*=1-w;
+        } else if(id==='blueWhale') pace*=1+.48*habit.middle;
+        else if(id==='wrasse') pace+=w*1.8;
+        else pace*=1-.48*habit.middle;
+      }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
-      else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
+      else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive,
+        free && !held && !L.target && (id==='wrasse'||id==='butterflyfish'));
       if(held && !solo) sw.pos=add(sw.pos,this.tow(held,sub(to,sw.pos),own,sdt));
       if(free && this.surfaceStage){
         const top=this.surfaceAt(sw.pos)-.7-.17*own;
@@ -2293,9 +2428,105 @@ export class Creatures {
       }
       if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
-      form.positions[j]=add(sw.pos,[0,sw.lift,0]);
+      sw.loop=0;
+      if(habit && habit.weight>0) this.habitPose(id,sw,own,habit);
+      const drawn=add(sw.pos,[0,sw.lift,0]);
+      form.positions[j]=sw.loop ? add(drawn,scale(form.heading,own*.33*Math.sin(sw.loop))) : drawn;
     }
     if(school) form.spread=(inHand?.82:1.06)-.22*intent.energy+.13*drift(i+30,form.time*.12);
+  }
+
+  // A habit moves the same steering target as a route. The hand, exits and
+  // leaps keep priority. A cleaner follows a moving shell, never a fixed mark.
+  private habitGoal(id:string,j:number,sw:Swimmer,to:V3,own:number,h:Habit):V3 {
+    const w=h.weight, m=h.middle, t=h.age, side=j%2?1:-1;
+    const towards=(p:V3)=>add(to,scale(sub(p,to),w));
+    const [x,y,z]=sw.pos;
+    switch(id){
+      case 'clownfish': {
+        const home=this.formations[this.cast.findIndex(g=>g.id==='anemone')];
+        if(!home) break;
+        const p=home.positions[j%home.capacity];
+        const peek=smooth(5,7,t)*(1-smooth(8,10,t));
+        return towards(add(p,[side*(.6+peek*1.7),1.1+1.5*peek,.4+peek]));
+      }
+      case 'wrasse': {
+        const turtle=this.pods.find(p=>p.sp.id==='turtle');
+        if(!turtle) break;
+        const host=turtle.leader, span=host.size*turtle.sp.length;
+        const along=scale(host.dir,span*(.14-.13*j)+host.speed*.7);
+        const offset=scale(norm(cross(host.dir,[0,1,0])),side*span*.18);
+        return towards(add(add(host.pos,along),add(offset,[0,span*.17+.48*Math.cos(t*3+j),0])));
+      }
+      case 'sailfish': {
+        const prey=this.pods.find(p=>p.sp.id==='flyingFish')?.leader;
+        if(prey) return towards(add(prey.pos,[0,-own*.46,-2]));
+        break;
+      }
+      case 'garibaldi':
+        return towards([side*4+3*Math.cos(t*.78),this.origin[1]-6+Math.sin(t),6+3*Math.sin(t*.78)]);
+      case 'blueWhale': case 'lantern': case 'jelly':
+        to[1]+=w*(id==='lantern'?8:id==='blueWhale'?5:3); break;
+      case 'combJelly': return add(to,scale(sw.dir,-4*w));
+      case 'dolphin': case 'flyingFish': case 'seal':
+        to[1]+=w*5; break;
+      case 'siphonophore': case 'seaOtter': return towards([x,y+.16,z]);
+      case 'parrotfish': case 'butterflyfish': {
+        const rock=this.rocks[j%2];
+        if(!rock) break;
+        const edge=rock.r+own*.36;
+        return towards(add(rock.p,[-Math.sign(rock.p[0])*edge*.64,edge*.91,(j-1)*1.4]));
+      }
+      case 'tang':
+        return towards([-8+side*2,this.origin[1]-6,10]);
+      case 'angler': case 'spermWhale':
+        return towards(add(sw.pos,scale(sw.dir,2)));
+      case 'batRay': case 'eagleRay':
+        return towards(add(sw.pos,scale(sw.dir,own*(.6-.24*m))));
+    }
+    return to;
+  }
+
+  private habitPose(id:string,sw:Swimmer,own:number,h:Habit):void {
+    const w=h.weight, m=h.middle, t=h.age;
+    const pitch=Math.asin(clamp(sw.dir[1],-1,1));
+    const setPitch=(a:number)=>{ sw.tilt+=(a-pitch-sw.tilt)*w; };
+
+    switch(id){
+      case 'spermWhale': setPitch(1.33); break;
+      case 'seal': setPitch(1.1); break;
+      case 'babyHumpback': sw.twist+=2*Math.PI*smooth(1,11,t); break;
+      case 'seaOtter':
+        // The model is already lying belly up, paws above the chest.
+        sw.twist=sw.twist*(1-w)+.22*w*Math.sin(t*1.4);
+        setPitch(.13); break;
+      case 'manta':
+        sw.loop=2*Math.PI*smooth(0,12,t);
+        sw.lift=own*.33*(1-Math.cos(sw.loop));
+        sw.twist*=1-w;
+        break;
+      case 'turtle': case 'humpback': {
+        const turtle=id==='turtle';
+        setPitch(turtle?.55:.24);
+        if(this.surfaceStage){
+          const top=this.surfaceAt(sw.pos)-own*(turtle?.22:.15);
+          sw.lift=(top-sw.pos[1])*smooth(0,5,t)*(1-smooth(7,12,t));
+        }
+        break;
+      }
+      case 'batRay': case 'eagleRay': {
+        const dig=smooth(0,5,t)*(1-smooth(7,12,t));
+        sw.lift=dig*(this.bed(sw.pos[0],sw.pos[2])+own*.17-sw.pos[1]);
+        setPitch(id==='batRay'?-.12:-.23);
+        sw.twist=sw.twist*(1-w)+.14*m*Math.sin(3*t);
+        break;
+      }
+      case 'butterflyfish': case 'parrotfish': case 'wrasse':
+        sw.tilt-=m*(.27+.17*Math.cos(t*(id==='butterflyfish'?4:3))); break;
+      case 'flyingFish': setPitch(.04); sw.twist*=1-w; break;
+      case 'seaLion': sw.tilt+=.35*m; break;
+      case 'dolphin': sw.twist+=.6*w*Math.sin(t*1.3); break;
+    }
   }
 
   /** A companion's slot behind the leader: a loose echelon that keeps stretching and closing. */
@@ -2435,7 +2666,7 @@ export class Creatures {
 
   /** Jellies ride the water: each pulse of the bell lifts them, then they sink and lean with the drift. */
   private floatBody(sw:Swimmer,to:V3,j:number,own:number,form:Formation,chase:number,dt:number,id:string):void {
-    const before=sw.pos, k=1-Math.exp(-dt*(.42+3.6*chase));
+    const before=sw.pos, k=1-Math.exp(-dt*(.42*(form.habit?.swim[2]??1)+3.6*chase));
     sw.pos=add(sw.pos,scale(sub(to,sw.pos),k));
     if(id!=='siphonophore') sw.pos[1]+=.42*Math.cos(form.stroke*2.6+j*1.7)*dt;
     const v=scale(sub(sw.pos,before),1/Math.max(dt,1e-4)), yaw=.25+.9*drift(j+40,form.time*.045);
@@ -2497,7 +2728,17 @@ export class Creatures {
     const realm=stage?.world;
     this.surfaceStage=realm==='coral';
     this.orbiting=stage?.id==='odyssey';
-    this.floor=stage && environmentFor(stage)?.floor;
+    const layout=stage && environmentFor(stage);
+    this.floor=layout?.floor;
+    this.rocks=(layout?.rocks??[]).map(([x,z,r])=>({p:[x,this.bed(x,z)-.15*r,z],r}));
+    // The central island and the two near flanks use the same locations
+    // across stages. Allow for the upper end of the random flank radii.
+    if(this.floor){
+      for(const [x,z,r] of [[-9,-12,8],[24,18,11],[-24,13,11]]){
+        const y=this.bed(x,z)+(x===-9?-.12:.15)*r;
+        this.rocks.push({p:[x,y,z],r:1.4*r});
+      }
+    }
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
     const controls=players.length;
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
@@ -2531,6 +2772,7 @@ export class Creatures {
       const form=new Formation(n);
       form.settle();this.formations.push(form);
       if(index<controls) {
+        if(gait[id]) form.habit=new Habit(gait[id],Math.imul(seed+17,2654435761)^Math.imul(index+1,1013904223));
         form.intent=new Intent(styleOf(id,school),(seed%97)*.31+index*2.7,storyOf(stage?.id,id));
         form.draws=FIGURES[stage?.id??'']?.[id];
       }
@@ -2927,6 +3169,7 @@ export class Creatures {
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
       this.elapsed+=dt;
+      this.occupied.length=0;
       this.shore=f.shore; this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
         ? [pod.leader,...pod.members.map(m=>m.sw)].map((sw,j)=>({i,j,p:sw.pos,r:sw.size*pod.sp.length})) : []);
       this.moveHand(this.hand,dt);
@@ -2946,8 +3189,19 @@ export class Creatures {
       lure.k+=((this.elapsed<lure.until && !this.hand?1:0)-lure.k)*(1-Math.exp(-dt*(this.elapsed<lure.until?1.1:.5)));
       this.formations.forEach((form,i)=>{
         form.time+=dt*this.tempoScale;
-        form.stroke+=dt*this.tempoScale*(form.intent ? .72+.62*form.intent.energy : 1);
+        const h=form.habit;
+        h?.advance(dt,form.time,!this.muted.has(i) && !this.hand?.groups.includes(i) &&
+          i!==this.soloist && i!==this.selected && !this.waiting.includes(this.cast[i].voice));
+        form.stroke+=dt*this.tempoScale*(form.intent ? .72+.62*form.intent.energy : 1)
+          *(h ? h.swim[0]*h.drive : 1);
         this.stageMotion(i,form,dt,f,disturb);
+        const pod=this.pods[i];
+        if(pod && this.cast[i].role!=='garden'){
+          for(let j=0;j<form.visible;j++){
+            const sw=j?pod.members[j-1].sw:pod.leader;
+            this.reserve(form.positions[j],sw.size*pod.sp.length*.16);
+          }
+        }
         form.age+=dt;
         this.flash[i]*=Math.exp(-dt*2.2);
         const lead=this.soloist, bright=lead<0?1:lead===i?1.18:.62;
@@ -3136,6 +3390,17 @@ export class Creatures {
       oy += 1.85 * ribbon + ((i % 7 === 3) ? 5.5 : 0);
 
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
+      const h=form.habit;
+      if(h && !led && h.weight>0){
+        const id=this.cast[groupIndex].id;
+        if(id==='sardine'){
+          oy=oy*(1-.63*h.weight)+(i%2?1:-1)*4*h.middle;
+          oz*=1-.45*h.weight;
+        } else if(id==='silverside'){
+          oy*=1-.61*h.weight; oz*=1-.48*h.weight;
+        } else if(id==='tang') oy+=.55*h.middle*Math.cos(form.time*2.7+i);
+        else if(id==='fireflySquid') ox+=5*h.middle;
+      }
       if (rows) {
         // Three lines, evenly spaced, with one slow wave through all of them.
         const file = Math.floor(i / 3), row = i % 3 - 1, long = Math.ceil(s.n / 3);
@@ -3208,7 +3473,9 @@ export class Creatures {
       let dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
       if (along) { dx += (along[0] - dx) * ring; dy += (along[1] - dy) * ring; dz += (along[2] - dz) * ring; }
       if (i >= form.visible) continue;
-      s.bufPos.set(form.place(i, s.pos, i3, f, L.dir), i * 4);
+      const drawn=form.place(i,s.pos,i3,f,L.dir);
+      if(playing && i<out) this.reserve(drawn,s.sp.length*s.bufPos[i*4+3]*.15);
+      s.bufPos.set(drawn,i*4);
       s.bufCol[i * 4 + 3] = form.alpha[i] * clamp(out - i);
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
       s.bufCol[i * 4 + 1] = L.bend * 0.5 + beat * .43 * Math.sin(s.phase[i]);
@@ -3244,6 +3511,14 @@ export class Creatures {
       const form = this.formations[i];
       const joining = this.cast[i].voice === this.joining;
       gl.uniform1f(p.u.uBrightness,i>=this.controlCount ? (import.meta.env.DEV && f.debug===8 ? -1 : .76) : this.brightness(i));
+      const h=form.habit;
+      const reach=h ? h.swim[1]*h.drive : 1;
+      gl.uniform1f(p.u.uReach,reach);
+      gl.uniform3f(p.u.uHabit,h?.weight??0,h?.middle??0,h?.age??0);
+      if(h && this.cast[i].school){
+        const sp=this.schools[i-this.pods.length].sp;
+        gl.uniform4f(p.u.uSwim,STYLE[sp.swim],sp.freq*.64,sp.amp*reach,sp.wave);
+      }
       gl.uniform1f(p.u.uClock, this.staged ? form.stroke : form.time);
       gl.uniform1f(p.u.uGhost, this.levelOf(i) === 0 && form.visible === 1 ? 1 : 0);
       const id=this.cast[i].id;
@@ -3286,7 +3561,7 @@ export class Creatures {
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
         // Glide on a small stroke, sprint on a full one.
-        if(this.staged) gl.uniform4f(p.u.uSwim, STYLE[pod.sp.swim], pod.sp.freq*.64, pod.sp.amp*clamp(.5+.62*sw.effort,.6,1.5), pod.sp.wave);
+        if(this.staged) gl.uniform4f(p.u.uSwim, STYLE[pod.sp.swim], pod.sp.freq*.64, pod.sp.amp*(form.habit ? form.habit.swim[1]*form.habit.drive : 1)*clamp(.5+.62*sw.effort,.6,1.5), pod.sp.wave);
         const depth=dot(sub(form.positions[j],f.cam),f.fwd);
         const pixels=f.height*f.proj[5]*sw.size*pod.sp.length/(2*Math.max(.1,depth));
         if(depth+sw.size*pod.sp.length>0)draw(gl,pixels<112 && pod.coarse?pod.coarse:pod.mesh,gl.TRIANGLES);

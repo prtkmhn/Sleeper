@@ -254,7 +254,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * Swims `b` toward a goal. It can only move along its nose: to reach something behind it, it has to come about.
  * `chase` (0..1) is how urgently it follows a finger or leaves; it turns and sprints harder then.
  */
-export function swim(b: Body, goal: V3, speed: number, turn: number, length: number, dt: number, chase = 0, arrive = 2): void {
+export function swim(b: Body, goal: V3, speed: number, turn: number, length: number, dt: number, chase = 0, arrive = 2, gentle = false): void {
   const to = sub(goal, b.pos), d = len(to);
   const flat = Math.hypot(to[0], to[2]);
   const yaw = Math.atan2(b.dir[2], b.dir[0]), pitch = Math.asin(clamp(b.dir[1], -1, 1));
@@ -266,15 +266,21 @@ export function swim(b: Body, goal: V3, speed: number, turn: number, length: num
   const nimble = clamp((turn - .15) / .6);
   const limit = turn * (1 + 3 * chase * nimble);
   const inertia = 1 - Math.exp(-dt * (2.2 + 5 * chase));
-  b.yawRate += (clamp(yawError * (1.1 + 2.4 * chase), -limit, limit) - b.yawRate) * inertia;
-  b.pitchRate += (clamp(pitchError * (1 + 2 * chase), -limit * .75, limit * .75) - b.pitchRate) * inertia;
+  // A moving cleaning station or feeding target can pass behind a fish.
+  // Limit angular acceleration even when the shortest turn changes sign.
+  const yawStep = (clamp(yawError * (1.1 + 2.4 * chase), -limit, limit) - b.yawRate) * inertia;
+  const pitchStep = (clamp(pitchError * (1 + 2 * chase), -limit * .75, limit * .75) - b.pitchRate) * inertia;
+  const fraction = gentle ? Math.min(1, 6 * dt / Math.max(.00001, Math.hypot(yawStep, pitchStep))) : 1;
+  b.yawRate += yawStep * fraction;
+  b.pitchRate += pitchStep * fraction;
   const heading = yaw + b.yawRate * dt, slope = clamp(pitch + b.pitchRate * dt, -1.1, 1.1);
   b.dir = [Math.cos(heading) * Math.cos(slope), Math.sin(slope), Math.sin(heading) * Math.cos(slope)];
   // Slow into a sharp turn, sprint when far behind.
   const facing = .5 + .5 * Math.cos(yawError), glide = .45 * (1 - .85 * chase * (1 - nimble));
   const want = speed * clamp(d / arrive, chase ? .04 : .32, 1.7 + 4.2 * chase) * (glide + (1 - glide) * facing ** (1 + 2 * chase * (1 - nimble)));
   const before = b.speed;
-  b.speed += (want - b.speed) * (1 - Math.exp(-dt * (.9 + 4 * chase)));
+  const step = (want - b.speed) * (1 - Math.exp(-dt * (.9 + 4 * chase)));
+  b.speed += gentle ? clamp(step, -6 * dt, 6 * dt) : step;
   b.pos = add(b.pos, scale(b.dir, b.speed * dt));
   const push = clamp((want - before) / Math.max(.3, speed), -.6, 1);
   b.effort += (clamp(.62 + .8 * push + .5 * Math.abs(b.yawRate) / Math.max(.1, turn) * .5, .3, 1.7) - b.effort) * (1 - Math.exp(-dt * 1.4));
