@@ -401,17 +401,21 @@ function armTimer(): void {
   else set({ timerEndsAt: 0, phaseEndsAt: 0, onBreak: false });
 }
 
-/** Gentle stop: 30 s fade, then pause. */
 export function settleJourneyReturn(): void {
   if (state.journeyReturning) set({ journeyReturning: false });
 }
 
-/** Length of the closing fade. */
-export const ENDING_MS = 30000;
+export function timerFadeMs(mode: string, minutes: number): number {
+  return Math.min(SLEEPY.has(mode) ? 300_000 : 60_000, minutes * 20_000);
+}
+
+// Live binding shared with the animal departures. Freeze the duration at expiry.
+export let ENDING_MS = 30_000;
 function fadeOutAndStop(): void {
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || sp.endChime) player.chime();
   const journey = !!sp?.journey;
+  ENDING_MS = journey ? 30_000 : timerFadeMs(state.modeId, state.timerMinutes);
   const v0 = settings.get().volume;
   const t0 = Date.now();
   const step = () => {

@@ -6,7 +6,7 @@ import { heartRateSupported } from '../inputs/heart';
 import { onPhone } from '../state/phone';
 import {
   enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setHush, setTimer, setTrim, setTune, setVolume, startSession,
-  toggleHeart, toggleSteps, useSession,
+  SLEEPY, timerFadeMs, toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
 import { Headphones, Heart } from './icons';
@@ -66,6 +66,8 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
   const opts = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
   const custom = s.timerKind === 'fixed' ? s.timerMinutes : 30;
   const a = st.alarm;
+  const seconds = (s.sessionId === 'journey' ? 30_000 : timerFadeMs(s.modeId, custom)) / 1000;
+  const fade = seconds % 60 ? seconds + ' seconds' : fmtMin(seconds / 60);
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   return (
     <Sheet title="Timer" onClose={onClose}>
@@ -77,11 +79,26 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
           </button>
         ))}
       </div>
+      <div className="divider" />
+      <h3>Wake-up alarm</h3>
+      <div className="row alarm-row">
+        <label className="toggle grow"><span>Alarm</span>
+          <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
+        </label>
+        <input className="time" type="time" aria-label="Alarm time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
+          onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
+      </div>
+      <p className="hint">{onPhone
+        ? 'Lull starts wake-up music 20 minutes early while running. On iOS 26 or later, allow alarms for a backup at your set time, even if Lull closes. Stopping the music early cancels the backup for today.'
+        : 'Wake-up music starts 20 minutes early. Keep the browser tab open.'}</p>
+      <div className="divider" />
       <label className="slider">
         <span>Custom · {fmtMin(custom)}</span>
         <input type="range" min={5} max={240} step={5} value={custom} onChange={(e) => setTimer('fixed', +e.target.value)} />
       </label>
-      <p className="hint">Audio fades out over 30 seconds when the timer ends.</p>
+      <p className="hint">{s.timerKind === 'fixed'
+        ? <>When the timer ends, the sound fades over {fade}.</>
+        : <>Fixed timers fade for up to {SLEEPY.has(s.modeId) ? '5 minutes' : '60 seconds'}, at most a third of the timer.</>}</p>
       {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
       <div className="divider" />
       <h3>Guided</h3>
@@ -93,16 +110,6 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
           </div>
         </div>
       ))}
-      <div className="divider" />
-      <h3>Wake-up alarm</h3>
-      <p className="hint">Sleep eases into Wake Up 20 minutes before your alarm. Keep the browser tab open.</p>
-      <div className="row">
-        <label className="toggle grow"><span>Alarm</span>
-          <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
-        </label>
-        <input className="time" type="time" aria-label="Alarm time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
-          onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
-      </div>
       <div className="divider" />
       <h3>Focus intervals</h3>
       <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>

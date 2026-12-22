@@ -475,3 +475,10 @@ button:active { opacity: .78; }
   .desk button { min-height:40px; padding:0 16px; border-radius:20px; background:#06223e88; box-shadow:inset 0 0 0 1px #c9f0ff38; font-size:13px; }
   .desk button:hover { background:#1c5c80; }
 }
+
+.alarm-row { flex-wrap: wrap; align-items: center; }
+.alarm-row .toggle { gap: 8px; }
+.alarm-row .time { max-width: 100%; }
+@media (max-width: 360px) {
+  .picker-glass .sheet .chips.picker-timer-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
