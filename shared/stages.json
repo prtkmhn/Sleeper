@@ -114,7 +114,7 @@
     "nature": {
       "world": "kelp", "name": "Nature Elements", "line": "Sea lions corkscrew near the bright surface; birds, a stream of current and far thunder.",
       "tempo": { "start": 72 }, "key": "D", "scale": "mixolydian",
-      "intro": { "seconds": 16, "order": ["arp", "bells"], "line": "The current and birds first, the silversides' harp, then the sea lion's flute." },
+      "intro": { "seconds": 10, "order": ["arp", "bells"], "line": "The current and birds first, the silversides' harp, then the sea lion's flute." },
       "cast": [
         { "species": "seaLion",    "role": "hero",   "part": "bells", "instrument": "flute", "count": 2,  "plays": "a corkscrew spin on each flute phrase (the only flute in the app)" },
         { "species": "silverside", "role": "school", "part": "arp",   "instrument": "harp",  "count": 16, "plays": "the school turns together on each harp run" }
@@ -162,7 +162,7 @@
     "recovery": {
       "world": "lagoon", "name": "Recovery", "line": "Eagle rays glide in a slow V while anemones open as you breathe in and close as you breathe out.",
       "tempo": { "start": 60 }, "key": "E", "scale": "major pentatonic", "breath": { "inSeconds": 4, "outSeconds": 6 },
-      "intro": { "seconds": 18, "order": ["pad", "bells"], "line": "The anemones' bells breathe first, then the eagle rays' harp." },
+      "intro": { "seconds": 10, "order": ["pad", "bells"], "line": "The anemones' bells breathe first, then the eagle rays' harp." },
       "cast": [
         { "species": "eagleRay", "role": "hero",   "part": "bells", "instrument": "harp",  "count": 3, "plays": "glide in a V; the lead dips a wing on each note" },
         { "species": "anemone",  "role": "garden", "part": "pad",   "instrument": "bells", "count": 5, "plays": "open on the in-breath, close on the out-breath" }
