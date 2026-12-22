@@ -835,10 +835,25 @@ uniform vec4 uTouch;                    // xyz, strength
 uniform vec4 uKelpNoteAge;
 uniform vec4 uLid;                      // the waterline's plane: eye height, slope, 1 where there is one, -
 uniform vec3 uLidEye; uniform vec3 uLidAhead;
+uniform vec4 uHand;                     // where the led animals gather, and how far the plants make way
 out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
 out float vShimmer;
+// Plants lean out of the line of sight to the animals you are leading, as if your hand pushed the water aside.
+vec3 makeWay(vec3 p) {
+  if (uHand.w < 0.01) return p;
+  vec3 sight = uHand.xyz - uCam;
+  float reach = max(length(sight), 0.1); sight /= reach;
+  float along = dot(p - uCam, sight);
+  vec3 across = normalize(cross(sight, vec3(0.0, 1.0, 0.0)));
+  float offset = dot(p - uCam, across), high = dot(p - uCam - sight * along, cross(across, sight));
+  float wide = mix(2.2, 6.5, clamp(along / reach, 0.0, 1.0));
+  float near = (1.0 - smoothstep(reach + 1.0, reach + 7.0, along)) * smoothstep(0.0, 1.8, p.y - iBase.y);
+  float gap = exp(-(offset * offset + high * high * 0.45) / (wide * wide));
+  return p + across * offset / sqrt(offset * offset + 0.8) * wide * gap * near * uHand.w;
+}
 // Nothing stands up out of the water: what reaches the surface lies down along it with the current.
 vec3 afloat(vec3 p) {
+  p = makeWay(p);
   if (uLid.z < 0.5) return p;
   float top = uLid.x + uLid.y * max(6.0, dot(p - uLidEye, uLidAhead)) - 0.55 - 0.12 * sin(uTime * 0.7 + p.x * 0.3);
   float over = p.y - top;
@@ -1099,6 +1114,8 @@ export class Scenery {
   /** Where the islands are, so animals and the camera can keep clear of them. */
   solids: { p: V3; r: number }[] = [];
   touch: [number, number, number, number] = [0, -999, 0, 0];
+  /** Where the led animals are, and how far plants in front of them lean aside (0..1). */
+  hand: [number, number, number, number] = [0, 0, 0, 0];
 
   prepareTerrain(reef: boolean) {
     if (reef) {
@@ -2087,6 +2104,7 @@ export class Scenery {
       const p = this.flora; p.use(); applyCommon(gl, p, f);
       gl.uniform3fv(p.u.uCurrent, current);
       gl.uniform4fv(p.u.uTouch, this.touch);
+      gl.uniform4fv(p.u.uHand, this.hand);
       gl.uniform4fv(p.u.uContact, this.touch);
       for (let i = 0; i < NOTE_SLOTS; i++) this.kelpAges[i] = f.time - this.kelpNotes[i];
       gl.uniform4fv(p.u.uKelpNoteAge, this.kelpAges);

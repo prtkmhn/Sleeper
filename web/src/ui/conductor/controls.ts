@@ -103,6 +103,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
   let right=false, completed=0, looking=false, mouse=false;
   let tapped:Sample|undefined;
+  // The animal the mouse last pointed at: a press still takes it if it has just swum out from under a resting mouse.
+  let pointed:{i:number;p:Sample}|undefined;
   const heading=():readonly [number,number]|undefined=>flick(path);
   function baton(final:boolean) {
     const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
@@ -171,6 +173,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(right) return;
     if(map) return;
     hit=world?.groupAt?.(...norm(p))??-1;
+    if(hit<0 && mouse && pointed && p.t-pointed.p.t<1500 && Math.hypot(p.x-pointed.p.x,p.y-pointed.p.y)<30) hit=pointed.i;
+    pointed=undefined;
     if(muted.has(hit)) hit=-1;
     const s=getSession();
     if(!s.playing && !s.starting) void play(mode,true);
@@ -188,6 +192,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(!contacts.size && e.pointerType==='mouse' && !map){
         const over=world?.groupAt?.(...norm(p))??-1;
         world?.hover?.(over);
+        pointed=over>=0?{i:over,p}:undefined;
         if(over>=0) labels?.show(over);
         else world?.lead?.(-1,...norm(p));
         cursor(over>=0?'pointer':'grab');

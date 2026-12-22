@@ -2215,6 +2215,8 @@ export class Creatures {
     this.hand.groups=g; this.hand.to=[...p];
   }
   canGather(i:number):boolean { return !!this.cast[i] && this.cast[i].role!=='garden' && this.cast[i].id!=='rockfish'; }
+  /** The spot the gathered groups are swimming to, while there are any. */
+  get handAt():V3|null { return this.hand?.p ?? null; }
   /** Lets the gathered groups go. A quick hand sends them off with a leap or a roll. */
   release():void {
     const hand=this.hand;

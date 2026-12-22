@@ -116,3 +116,12 @@ it('restores each level on solo release and keeps muted edits silent until recal
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:.2});
   control.dispose();
 });
+
+it('still takes the animal the mouse pointed at when it has just swum on', () => {
+  const {send,control,world}=setup();
+  world.groupAt.mockReturnValueOnce(0).mockReturnValue(-1);
+  send('pointermove',100,300,1,0,1000,'mouse'); send('pointerdown',104,302,1,0,1300,'mouse');
+  send('pointermove',140,302,1,0,1340,'mouse'); send('pointermove',180,302,1,0,1380,'mouse');
+  expect(world.gather).toHaveBeenCalled();
+  control.dispose();
+});

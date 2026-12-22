@@ -408,6 +408,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     time += dt;
     if (import.meta.env.DEV && frozen !== null) { time = frozen; beat = beatS = 0; breath = .3; }
     scenery.touch[3] *= Math.exp(-dt * 2.4);
+    const led = creatures.handAt, open = scenery.hand[3];
+    if (led) scenery.hand = [led[0], led[1], led[2], open + (1 - open) * (1 - Math.exp(-dt * 2.2))];
+    else scenery.hand[3] = open * Math.exp(-dt * 1.3);
     if (!reefOnly) adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
