@@ -51,7 +51,11 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
       // Uneven tubercles on the humpback's rostrum interrupt the silhouette.
       const bumps = (sp.id === 'humpback'||sp.id==='babyHumpback') && u < .26
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
-      const y = (yo + bumps + hh * cy * (cy < 0 ? 1 - flat * 0.45 : 1)) * L;
+      // Preserve the thorax and taper the outer disc into a thin foil.
+      const span = Math.abs(hw*cz);
+      const wing = sp.pattern===14 && u<.5;
+      const thickness = wing ? .36+1.02*Math.exp(-24*span*span) : 1;
+      const y = (yo + bumps + thickness*hh*cy*(cy<0 ? 1-flat*.45 : 1)) * L;
       const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
       const z = hw * cz * L * plates;
       g.pos.push(x, y, z); g.nrm.push(0, 0, 0); g.uv.push(u, PART.body);
@@ -586,7 +590,7 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,40,74,75].includes(sp.pattern);
+    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,14,40,74,75].includes(sp.pattern);
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
@@ -660,7 +664,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==75 && part==27.) p.x+=.021*uLen*stroke*smoothstep(.055,.13,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
-  if(uPattern==7 && uEngine>.5) {
+  if((uPattern==7 && uEngine>.5) || uPattern==14) {
     // Integrate the changing tangent across the span, preserving wing length.
     // Avoid the hard centre crease that adding abs(z) to y produces on a stroke.
     float radius=abs(p.z);
@@ -669,6 +673,10 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     for(int j=0;j<5;j++) {
       float s=radius*(float(j)+.5)/4.5/uLen;
       float theta=smoothstep(.06,.44,s)*(.48*sin(phase-1.8*s-.6*u)+.20*stroke);
+      if (uPattern==14) {
+        float travel=phase-2.75*s-4.3*u;
+        theta=smoothstep(.09,.34,s)*((.79+.19*stroke)*sin(travel)+.08);
+      }
       yz+=vec2(sin(theta),cos(theta));
     }
     p.y+=radius*yz.x*.2;
@@ -829,7 +837,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if((uPattern==7 && uEngine>.5) || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
+  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -1038,8 +1046,9 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c*=1.-.64*slit*(1.-edge)*(1.-smoothstep(.3,.95,fwidth(rib)));
       c=mix(c,uTopC,.38*smoothstep(.58,.86,lateral));
     } else {
-      float sp = spot(lp.xz * 15.0, 0.28) * edge;
-      c = mix(c, uAccentC, sp);
+      float sp = spot(lp.xz * 18.0, 0.19) * edge*(1.-smoothstep(.33,.43,u));
+      c = mix(c, uAccentC, sp*.63);
+      shine=.17;
     }
   } else if (p == 8) {
     bool shell = u > 0.17 && u < 0.93 && part < 0.5 && up > -0.2;
@@ -1439,7 +1448,7 @@ void main() {
   if(ray || uPattern==8 || uPattern==2){
     // Preserve shell scutes and dark dorsal colours under the shallow-water key.
     lit=mix(lit,albedo*(.56+.44*softKey),.29);
-    lit+=vec3(.18,.38,.46)*rim*softKey;
+    lit+=vec3(.18,.38,.46)*rim*softKey*(uPattern==14?.27:1.);
   }
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
