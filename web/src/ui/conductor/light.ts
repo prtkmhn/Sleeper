@@ -16,7 +16,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       if(kind==='accent'||kind==='cue'||kind==='solo') navigator.vibrate?.(kind==='solo'?25:10);
       fx={kind,value,x,y,t:performance.now()};
     },
-    draw(t:number, path:Sample[], solo:number) {
+    draw(t:number, path:Sample[], solo:number, gathered:readonly number[]=[]) {
       const trail=!reduced.matches && path.length>1;
       if(!fx && !trail && !dirty && solo<0) return;
       const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
@@ -30,9 +30,30 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#8cffff';
       ctx.fillStyle='white'; ctx.shadowColor='#28dfff'; ctx.shadowBlur=9;
       if(trail) {
-        ctx.beginPath();
-        for(let i=Math.max(0,path.length-80);i<path.length;i++) ctx.lineTo(path[i].x,path[i].y);
-        ctx.setLineDash([1,8]); ctx.stroke(); ctx.setLineDash([]);
+        if(gathered.length) {
+          // A ribbon of light behind the hand, and a soft rein to each group it leads.
+          const recent=path.filter(p=>path[path.length-1].t-p.t<700), end=path[path.length-1];
+          for(let i=1;i<recent.length;i++) {
+            const k=i/recent.length;
+            ctx.globalAlpha=k*k*.75; ctx.lineWidth=1+7*k;
+            ctx.beginPath(); ctx.moveTo(recent[i-1].x,recent[i-1].y); ctx.lineTo(recent[i].x,recent[i].y); ctx.stroke();
+          }
+          ctx.lineWidth=1.4;
+          for(const i of gathered) {
+            const g=world?.groupScreen?.(i);
+            if(!g) continue;
+            const x=(1+g.x)*w/2, y=(1-g.y)*h/2, sag=.22*Math.hypot(x-end.x,y-end.y)*Math.sin(t*.0016+i);
+            ctx.globalAlpha=.42;
+            ctx.beginPath(); ctx.moveTo(end.x,end.y); ctx.quadraticCurveTo((x+end.x)/2+sag,(y+end.y)/2-sag,x,y); ctx.stroke();
+          }
+          ctx.globalAlpha=.9; ctx.lineWidth=2;
+          ctx.beginPath(); ctx.arc(end.x,end.y,13+2.5*Math.sin(t*.004),0,Math.PI*2); ctx.stroke();
+          ctx.globalAlpha=1;
+        } else {
+          ctx.beginPath();
+          for(let i=Math.max(0,path.length-80);i<path.length;i++) ctx.lineTo(path[i].x,path[i].y);
+          ctx.setLineDash([1,8]); ctx.stroke(); ctx.setLineDash([]);
+        }
       }
       const f:Light|undefined=solo>=0?{kind:'solo',value:1,x:solo,y:0,t}:fx;
       if(f) {

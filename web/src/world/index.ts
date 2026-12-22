@@ -110,6 +110,10 @@ export interface World {
   /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
   lead(i: number, nx: number, ny: number): void;
   hold(i: number): void;
+  /** Takes these groups in hand at a screen point: they swim round it, or stream after it as it moves. Returns those that came. */
+  gather?(groups: number[], nx: number, ny: number): number[];
+  /** Opens the hand. */
+  release?(): void;
   /** Silence group i's glow and send it off, or bring it back. */
   mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   /** Brightness of group i, 0..2, following its volume. */
@@ -261,6 +265,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let yaw = 0, pitch = 0;                     // where the camera looks by itself
   let gyro = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
   let dragYaw = 0, dragPitch = 0, elevation = 0;
+  /** How far away the hand holds its animals, 0 when it is empty. */
+  let handDepth = 0;
   let pulledX = 0, pulledY = 0, spin = 0, gripped = false;
   // Swimming: the eye leaves its seat, and `walk` carries it back smoothly.
   let roam = false, roamK = 0, eye: V3 = [0, 0, 0], swimming: V3 = [0, 0, 0], walk: V3 = [0, 0, 0];
@@ -867,6 +873,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.lead(i, pointAt(nx, ny, dist));
     },
     hold(i) { lastTouch = time; creatures.selected = i; },
+    gather(groups, nx, ny) {
+      lastTouch = time;
+      const able = groups.filter(i => creatures.canGather(i)), g = able.length ? creatures.groupPos(able[0]) : null;
+      if (!g) return [];
+      if (!handDepth) handDepth = clamp(Math.hypot(g[0] - cam[0], g[1] - cam[1], g[2] - cam[2]), 15, 30);
+      creatures.gather(able, pointAt(nx, ny, handDepth));
+      return able;
+    },
+    release() { handDepth = 0; creatures.release(); },
     perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },

@@ -857,7 +857,8 @@ vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   return c + bend;
 }
 void main() {
-  float t = aPos.y, L = iBase.w, ph = iDir.w;
+  // a kelp blade spends a third of its rows on the round gas bulb at its root
+  float t = iLook.z > 5.5 ? (aPos.y < .4 ? aPos.y * .475 : .19 + (aPos.y - .4) * 1.35) : aPos.y, L = iBase.w, ph = iDir.w;
   vec3 up = normalize(iDir.xyz);
   vec3 side = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   float kind = iLook.z;
@@ -894,15 +895,16 @@ void main() {
       + vec3(.8, .12, .44) * .5 * sin(drag) + nrm * .24 * sin(uTime * .81 + bph * 1.9 - t * 4.2);
     flow += nrm * vShimmer * 0.2 * sin(t * 5.0 - uTime * 3.0);
     vec3 spine = a + dirB * t * bl + flow * t * t * bl * 0.8 + vec3(0.0, -0.25, 0.0) * t * t * bl * (canopy ? 0.17 : 1.0);
+    float ax = t < .195 ? sin(aPos.x * 1.5708) : aPos.x;
     // a round gas bulb at the root, then a long ruffled blade tapering to a point
     float bulbT = 0.19;
     float neck = 1.0 - 0.37 * exp(-pow((t - 0.215) * 30.0, 2.0));
     float prof = t < bulbT ? 0.78 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
     float ruffle = t < bulbT ? 0.0 : sin(t * 17.0 - uTime * 1.1 + bph) * 0.30 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
-    float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - aPos.x * aPos.x)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
-    vec3 p = spine + across * aPos.x * bw * prof * neck * (1.0 + 0.09 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
+    float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - ax * ax)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
+    vec3 p = spine + across * ax * bw * prof * neck * (1.0 + 0.09 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
     float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
-    float bulbNormal = (1.0 - smoothstep(0.1, 0.2, t)) * aPos.x * 1.3;
+    float bulbNormal = (1.0 - smoothstep(0.14, 0.2, t)) * ax * 1.9;
     vWp = p; vN = normalize(nrm + across * (bladeFold + bulbNormal));
     gl_Position = uViewProj * vec4(p, 1.0);
     return;
@@ -1995,7 +1997,7 @@ export class Scenery {
     ], idx);
     this.plantCount = plants[0].length / 4;
     if (this.plantCount) {
-      const stripMesh = this.stageSediment && this.kelpFloor ? (this.stageBlades ??= strip(this.gl, 18, 4)) : this.blades;
+      const stripMesh = this.stageSediment && this.kelpFloor ? (this.stageBlades ??= strip(this.gl, 20, 4)) : this.blades;
       this.plants = this.instanced(plants, stripMesh);
     }
   }

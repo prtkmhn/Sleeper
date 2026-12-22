@@ -11,7 +11,8 @@ vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash,clear:vi.fn()})})
 function setup() {
   const world = {
     stage:'sleep', groups:[{id:'spermWhale',voice:'bells',part:'bass'},{id:'angler',voice:'bells'}],
-    groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), mute:vi.fn(), dim:vi.fn(), lead:vi.fn(), touch:vi.fn()
+    groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), mute:vi.fn(), dim:vi.fn(), lead:vi.fn(), touch:vi.fn(),
+    gather:vi.fn((groups:number[])=>groups), release:vi.fn()
   };
   const canvas=Object.assign(new EventTarget(),{clientWidth:390,clientHeight:844,style:{},setPointerCapture:vi.fn()});
   const actions={map:vi.fn(),dive:vi.fn(),tools:vi.fn(),update:vi.fn(),step:vi.fn()};
@@ -74,11 +75,12 @@ it('right drag does not cue, focus or hold a player',()=>{
   expect(world.focus).not.toHaveBeenCalled();
   control.dispose();
 });
-it('a dragged player follows the pointer, louder as it is lifted, and never cues on release',()=>{
+it('a dragged group gathers at the hand, keeps its level and swims free on release',()=>{
   const {send,control,world}=setup();
   send('pointerdown',90,400,1,0,1000);send('pointermove',90,320,1,0,1300);send('pointermove',220,276,1,0,1700);send('pointerup',220,276,1,0,2100);
-  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:.5});
-  expect(world.lead).toHaveBeenLastCalledWith(0,2*220/390-1,1-2*276/844);
+  expect(world.gather).toHaveBeenLastCalledWith([0],2*220/390-1,1-2*276/844);
+  expect(world.release).toHaveBeenCalledTimes(1);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:0});
   expect(world.mute).not.toHaveBeenCalled();
   expect(world.hold).toHaveBeenLastCalledWith(-1);
   control.dispose();
@@ -87,7 +89,7 @@ it('thrown any way, a player leaves that way with its level kept',()=>{
   const {send,control,world}=setup();
   send('pointerdown',90,400,1,0,1000);send('pointermove',90,340,1,0,1050);send('pointerup',90,220,1,0,1110);
   expect(world.mute).toHaveBeenLastCalledWith(0,true,[0,1]);
-  expect(control.levels.get(0)).toBe(0);
+  expect(control.levels.get(0)??0).toBe(0);
   control.dispose();
 });
 

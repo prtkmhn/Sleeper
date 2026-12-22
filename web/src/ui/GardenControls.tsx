@@ -28,7 +28,7 @@ export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools 
 
 const STEPS = [
   { cls:'hold', text:'Tap an animal and it shows off. Hold it to hear it alone.' },
-  { cls:'up', text:'Drag an animal and it follows you. Higher is louder, lower is softer.' },
+  { cls:'up', text:'Drag an animal: its group follows your hand and plays as you move. Pass over others to gather them.' },
   { cls:'side', text:'Throw it off the screen to silence it. Its button brings it back.' },
   { cls:'side', text:'Drag the water to look all around you.' },
   { cls:'hold', text:'Double-tap to swim there. With a mouse, scroll or press W A S D.' },

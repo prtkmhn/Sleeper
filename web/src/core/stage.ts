@@ -73,6 +73,8 @@ export type ConductCmd =
   | { kind: 'tempo'; scale: number }
   /** Point at a silent animal: bring its part in on the next bar. */
   | { kind: 'cue'; part: Part }
+  /** Lead an animal: it plays one note where your hand is, x and y -1..1. */
+  | { kind: 'lead'; part: Part; x: number; y: number; strength: number }
   /** Palm down (two fingers pressing down): everyone plays softer for a while. */
   | { kind: 'hush' }
   /** A tap on open water: a soft accent on the next beat. */

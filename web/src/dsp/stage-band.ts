@@ -253,6 +253,13 @@ export class StageBand {
         if (s) s.swell = Math.min(2, Math.max(0, 1 + cmd.amount));
       }
     }
+    if (cmd.kind === 'lead') {
+      const s = this.seats.find(a => a.part === cmd.part);
+      if (!s || s.active > s.pool.length - 3) return;
+      const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
+      const octave = s.part === 'bass' ? -12 : 0;
+      this.note(s, scaleNote(this.score.root + octave, this.score.scale, step), .3 + .4 * Math.max(0, Math.min(1, cmd.strength)), Math.max(-1, Math.min(1, cmd.x)), s.part === 'pad' ? 1.6 : .5, step % 3, s.part === 'pad');
+    }
     if (cmd.kind === 'accent' || cmd.kind === 'cue') {
       const s = cmd.kind === 'cue' ? this.seats.find(a => a.part === cmd.part) :
         this.seats.find(a => a.part === 'bells') ?? this.seats[0];

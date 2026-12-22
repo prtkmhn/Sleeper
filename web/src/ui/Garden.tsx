@@ -301,7 +301,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
       <div ref={tagRoot} hidden={mapOn} aria-hidden="true" />
       <aside className="recalls">
-        {!mapOn && api && Array.from(controller.current?.muted ?? []).map(i=>api.groups[i] &&
+        {!mapOn && api && Array.from(controller.current?.muted ?? []).filter(i=>!controller.current?.leaving.has(i)).map(i=>api.groups[i] &&
           <button className="recall" key={i} aria-label={'Recall '+musician(api,i).label}
             onClick={()=>controller.current?.partAction(i,'mute')}>
             <svg viewBox="0 0 24 24"><path d="M2 7v10l5-4q8 8 15-1-7-9-15-1Z"/><circle cx="17" cy="12" r="1"/></svg>
@@ -383,7 +383,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Tap an animal and it shows off. Drag it and it swims after you: higher is louder, lower is softer. Hold it to hear it alone. Throw it off the screen to silence it.</p>
+          <p className="hint">Tap an animal and it shows off. Drag it and its whole group gathers to your hand. Move and they stream after you and play along; rest and they circle you. Pass over other animals to gather them too. Scroll over one for louder or softer. Hold it to hear it alone. Throw it away quickly to silence it.</p>
           <p className="hint">Drag the water to look all around. Scroll, press W A S D or double-tap to swim there. Hold, then draw, for a melody. With two fingers, move for volume or spread for the map.</p>
         </Sheet>
       )}

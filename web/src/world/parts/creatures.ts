@@ -6,7 +6,7 @@ import gardenData from '../../../../shared/garden.json';
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update } from '../gl';
 import { applyCommon, type Frame, hex } from '../frame';
 import { COMMON } from '../shaders/common';
-import { type V3, Rand, add, fbm3, clamp, cross, dot, len, norm, scale, sub } from '../math';
+import { type V3, Rand, add, fbm3, clamp, cross, dot, len, norm, scale, smooth, sub } from '../math';
 import { type FinSpec, type ShellSpec, type Species, habitatShoals, SCHOOLS, SPECIES } from './species';
 import { type Lives, type Voice, type Parts, roleOf, assignParts, PARTS, VOICES } from '../../core/voices';
 import type { Part, LayerTrims } from '../../core/types';
@@ -1518,6 +1518,8 @@ export class Formation {
   /** The swimming clock. It runs with effort, so a sprint beats faster and a glide rests. */
   stroke = 0;
   intent?: Intent;
+  /** How far from home a hand last left the group. It drifts back slowly. */
+  left: V3 = [0,0,0];
   settled = false;
   heading: V3 = [1, 0, 0];
   private life: Float32Array;
@@ -1674,7 +1676,7 @@ export class Creatures {
   ground(x:number,z:number):number { return this.bed(x,z); }
   dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount,0,2)); }
   brightness(i:number):number {
-    const focus=this.selected>=0 && this.selected!==i ? .42 : 1;
+    const focus=this.selected>=0 && this.selected!==i ? .42 : this.hand && !this.hand.groups.includes(i) ? .72 : 1;
     return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i));
   }
 
@@ -1807,11 +1809,16 @@ export class Creatures {
     const sdt=dt*this.tempoScale, sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
     // The home range follows the shape of the window, never the camera, so looking around moves you, not them.
-    const reach=clamp(25/f.proj[0],5.5,18), C=this.home(i);
+    const reach=clamp(25/f.proj[0],5.5,18);
+    form.left=scale(form.left,Math.exp(-sdt/11));
+    const C=add(this.home(i),form.left);
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
     intent.advance(sdt);
     const muted=this.muted.has(i)||this.levelOf(i)===0;
     const outside=(!f.proof && this.waiting.includes(g.voice));
+    const inHand=!muted && !!this.hand?.groups.includes(i);
+    // Under the mouse an animal slows down, so it is easy to take.
+    const calm=this.hover===i && !inHand ? .4 : 1;
     if(this.selected!==i && (!school || !this.trail || this.elapsed>this.trail.until)) L.target=null;
     const rate=intent.rate(reach);
     const carrot=intent.route(C,reach,rate*1.7);
@@ -1833,21 +1840,25 @@ export class Creatures {
       const way=this.away.get(i)??[i%2?-1:1,.12] as const, out=(68/f.proj[0]+length*.7);
       goal=add(add(f.cam,scale(f.fwd,36)),add(scale(right,way[0]*out),scale(upward,way[1]*out*Math.max(1,f.proj[0]/f.proj[5]))));
       chase=1;
-    } else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+26),0,0]);
+    } else if(inHand){ goal=this.around(i,0,school?1:pod.members.length+1,school?9:length,style.speed,f); chase=1; }
+    else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+26),0,0]);
     else if(L.target){ goal=L.target; chase=1; }
     else {
       intent.angle+=rate*intent.pace*sdt*clamp(1.7-gap/(style.speed*3.4+length*.45));
       chase=.8*clamp((gap-style.speed*3-length*.3)/9);
     }
-    const free=!muted&&!outside;
+    const free=!muted&&(!outside||inHand);
     if(free && !L.target && this.surfaceStage && intent.launch()) form.shift=[...L.pos];
     const bodies=pod?[L,...pod.members.map(m=>m.sw)]:[L];
     const flat=norm([L.dir[0],0,L.dir[2]]);
     form.heading=norm(add(form.heading,scale(sub(flat,form.heading),1-Math.exp(-sdt*1.1))));
     for(let j=0;j<bodies.length;j++){
       const sw=bodies[j], own=j?sw.size*sp.length:length, m=j?pod.members[j-1]:null;
-      let to=goal, hurry=chase, pace=Math.max(style.speed,chase?3:0)*(free?intent.pace:1), arrive=Math.max(1.2,style.speed*1.7);
-      if(style.kind==='flit' && free && !L.target){
+      let to=goal, hurry=chase, pace=Math.max(style.speed,inHand?4.4+.6*len(this.hand!.v):chase?3:0)*(free?intent.pace:1)*calm, arrive=inHand?2.2:Math.max(1.2,style.speed*1.7);
+      if(inHand){
+        if(j) to=this.around(i,j,bodies.length,length,style.speed,f);
+        hurry=clamp(.4+len(sub(to,sw.pos))/9);
+      } else if(style.kind==='flit' && free && !L.target){
         to=this.spot(i,j,intent,C,reach,form.time);
         // Small fish dart, then coast.
         pace*=.5+1.25*Math.max(0,drift(j*7+i,form.time*.7))+.5*intent.energy;
@@ -1872,7 +1883,7 @@ export class Creatures {
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
       form.positions[j]=sw.lift?add(sw.pos,[0,sw.lift,0]):sw.pos;
     }
-    if(school) form.spread=1.06-.22*intent.energy+.13*drift(i+30,form.time*.12);
+    if(school) form.spread=(inHand?.82:1.06)-.22*intent.energy+.13*drift(i+30,form.time*.12);
   }
 
   /** A companion's slot behind the leader: a loose echelon that keeps stretching and closing. */
@@ -1904,6 +1915,49 @@ export class Creatures {
     return [p[0],y,p[2]];
   }
 
+  /** The groups in your hand. They wheel around it while it rests and stream behind it while it moves. */
+  private hand?:{groups:number[];p:V3;to:V3;v:V3;turn:number;path:Trail};
+  gather(groups:number[],p:V3):void {
+    const g=groups.filter(i=>i<this.controlCount && this.canGather(i));
+    if(!g.length) return;
+    if(!this.hand) this.hand={groups:g,p:[...p],to:[...p],v:[0,0,0],turn:0,path:new Trail()};
+    this.hand.groups=g; this.hand.to=[...p];
+  }
+  canGather(i:number):boolean { return !!this.cast[i] && this.cast[i].role!=='garden' && this.cast[i].id!=='rockfish'; }
+  /** Lets the gathered groups go. A quick hand sends them off with a leap or a roll. */
+  release():void {
+    const hand=this.hand;
+    this.hand=undefined;
+    if(!hand) return;
+    for(const i of hand.groups){
+      const form=this.formations[i];
+      form.left=sub(hand.p,this.home(i));
+      if(len(hand.v)>7) form.intent?.perform();
+    }
+  }
+  private moveHand(dt:number):void {
+    const h=this.hand;
+    if(!h) return;
+    const before=h.p;
+    h.p=add(h.p,scale(sub(h.to,h.p),1-Math.exp(-dt*9)));
+    h.v=add(h.v,scale(sub(scale(sub(h.p,before),1/Math.max(dt,1e-3)),h.v),1-Math.exp(-dt*5)));
+    h.turn+=dt; h.path.push(h.p);
+  }
+  /** Where body j of a gathered group wants to be. */
+  private around(i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
+    const h=this.hand!, slot=h.groups.indexOf(i), way=slot%2?-1:1;
+    const R=clamp(length*(.3+.13*n),1.7,7)+slot*1.9;
+    const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)+.75)+slot*2.1+j*2*Math.PI/n;
+    const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=.42*Math.sin(h.turn*.23+slot*1.7);
+    const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,R*(tilt*Math.cos(a)+.3*Math.sin(a*2+j)),0])));
+    const quick=smooth(2.5,9,len(h.v));
+    if(quick<=0) return wheel;
+    const back=h.path.at(h.p,norm(add(h.v,[1e-3,0,0])),(j+slot*1.4)*Math.min(length*.5,3.4));
+    const across=norm(cross(back.dir,[0,1,0])), s=h.turn*1.5+j*2.2+slot;
+    const stream=add(back.p,add(scale(across,Math.sin(s)*length*.2),[0,Math.cos(s)*length*.2,0]));
+    return add(scale(wheel,1-quick),scale(stream,quick));
+  }
+
   /** Room for one another: a gentle lean away from any body in the way. */
   private yielding(i:number,j:number,p:V3,own:number):V3 {
     let push:V3=[0,0,0];
@@ -1925,7 +1979,7 @@ export class Creatures {
 
   /** Jellies ride the water: each pulse of the bell lifts them, then they sink and lean with the drift. */
   private floatBody(sw:Swimmer,to:V3,j:number,own:number,form:Formation,chase:number,dt:number,id:string):void {
-    const before=sw.pos, k=1-Math.exp(-dt*(.42+3*chase));
+    const before=sw.pos, k=1-Math.exp(-dt*(.42+3.6*chase));
     sw.pos=add(sw.pos,scale(sub(to,sw.pos),k));
     if(id!=='siphonophore') sw.pos[1]+=.42*Math.cos(form.stroke*2.6+j*1.7)*dt;
     const v=scale(sub(sw.pos,before),1/Math.max(dt,1e-4)), yaw=.25+.9*drift(j+40,form.time*.045);
@@ -2301,7 +2355,7 @@ export class Creatures {
       const dx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w - nx) * width / 2;
       const dy = ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w - ny) * height / 2;
       const d = dx * dx + dy * dy;
-      if (d <= 34 * 34 && d < distance) { distance = d; best = i; }
+      if (d <= 44 * 44 && d < distance) { distance = d; best = i; }
     };
     this.pods.forEach((pod, i) => {
       const formation = this.formations[i];
@@ -2411,6 +2465,7 @@ export class Creatures {
       this.elapsed+=dt;
       this.shore=f.shore; this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
         ? [pod.leader,...pod.members.map(m=>m.sw)].map((sw,j)=>({i,j,p:sw.pos,r:sw.size*pod.sp.length})) : []);
+      this.moveHand(dt);
       this.formations.forEach((form,i)=>{
         form.time+=dt*this.tempoScale;
         form.stroke+=dt*this.tempoScale*(form.intent ? .72+.62*form.intent.energy : 1);
@@ -2705,8 +2760,8 @@ export class Creatures {
       if (import.meta.env.DEV && f.proof) return glow + (f.debug===9 ? .28 : 0);
       const lv = this.levelOf(i);
       // a hushed part goes dark; a note lights its group; the one under the mouse or the finger shines
-      if (lv < 0.05) return glow * 0.04 + (this.selected === i ? 0.5 : this.hover === i ? 0.3 : 0);
-      return glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hover === i ? 0.6 : 0);
+      if (lv < 0.05) return glow * 0.04 + (this.selected === i || this.hand?.groups.includes(i) ? 0.5 : this.hover === i ? 0.3 : 0);
+      return glow * (0.6 + 0.4 * Math.min(2, lv)) + .28 * this.flashOf(i) + (this.selected === i ? 1.2 : this.hand?.groups.includes(i) ? .8 : this.hover === i ? 0.6 : 0);
     };
     const up = (sw: Swimmer) => sw.lift > 0 && sw.pos[1]+sw.lift > this.surfaceAt(sw.pos)-sw.size*2;
     for (const [pi, pod] of this.pods.entries()) {
@@ -2758,7 +2813,7 @@ export class Creatures {
       freeMesh(gl, s.mesh);
     }
     this.muted.clear(); this.away.clear(); this.attenuation.clear(); this.splashes=[];
-    this.trail=undefined;
+    this.trail=undefined; this.hand=undefined;
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }

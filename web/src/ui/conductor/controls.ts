@@ -98,7 +98,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
 
   // Every stroke owns the group that was under its first contact, even as it swims away.
   const contacts=new Map<number,Sample>();
-  let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
+  let path:Sample[]=[], hit=-1, held=false, master=0, dragging=false;
   const drawn:Sample[]=[];
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
   let right=false, completed=0, looking=false, mouse=false;
@@ -112,6 +112,33 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     tempo(1100*turns/Math.max(1,path[path.length-1].t-path[0].t));
   }
   let pair:{span:number;y:number;volume:boolean}|undefined;
+  // The groups in hand, how lively the hand is, and where it last sounded.
+  let gathered:number[]=[], zest=0, zestAt=0, played=0;
+  function collect(i:number,p:Sample) {
+    const now=world?.gather?.(gathered.includes(i)||gathered.length>3?gathered:[...gathered,i],...norm(p))??[];
+    if(now.length>gathered.length) { labels?.show(i); light.flash('cue',0,i); }
+    gathered=now;
+  }
+  function letGo() {
+    if(!gathered.length) return;
+    world?.release?.();
+    for(const i of gathered) if(!muted.has(i)) command({kind:'swell',part:musician(world!,i).part,amount:levels.get(i)??0});
+    gathered=[]; zest=0;
+  }
+  /** A moving hand makes its animals play up, and they answer each beat with a note at its height. */
+  function lead(t:number,beat:boolean) {
+    if(!gathered.length || !path.length) return;
+    const p=path[path.length-1];
+    if(t-zestAt>90) {
+      zest*=Math.exp(-(t-zestAt)/700); zestAt=t;
+      for(const i of gathered) if(!muted.has(i)) command({kind:'swell',part:musician(world!,i).part,amount:clamp((levels.get(i)??0)+.1+.6*zest,-1,1)});
+    }
+    if(beat && zest>.12) {
+      const i=gathered[played++%gathered.length], [x,y]=norm(p);
+      command({kind:'lead',part:musician(world!,i).part,x,y,strength:zest});
+      world?.stir?.(x,y,.3);
+    }
+  }
   const norm=(p:Sample)=>[2*p.x/el.clientWidth-1,1-2*p.y/el.clientHeight] as const;
   const point=(e:PointerEvent)=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
   function geometry() {
@@ -121,7 +148,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function cancel() {
     clearTimeout(timer);
     if(held && solo>=0) partAction(solo,'solo');
-    else if(dragging && !held) world?.hold?.(solo);
+    letGo();
     if(looking) world?.grip?.(false);
     path=[]; contacts.clear(); pair=undefined; held=false; dragging=false; looking=false;
     cursor('grab');
@@ -145,7 +172,6 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(map) return;
     hit=world?.groupAt?.(...norm(p))??-1;
     if(muted.has(hit)) hit=-1;
-    level=levels.get(hit)??0;
     const s=getSession();
     if(!s.playing && !s.starting) void play(mode,true);
     cursor('grabbing');
@@ -218,13 +244,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     }
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
     if(hit<0 && path.length%6===0 && conductGesture({target:'water',path})==='tempo') baton(false);
-    if(hit>=0 && (dragging || Math.hypot(path[0].x-p.x,path[0].y-p.y)>=9)) {
-      // In hand: it swims after the pointer, louder as it is lifted and softer as it sinks.
-      if(!dragging && !held) { world?.hold?.(hit); labels?.show(hit); }
-      dragging=true;
-      world?.lead?.(hit,...norm(p));
-      const up=path[0].y-p.y, far=Math.abs(up)-24;
-      if(far>0) partAction(hit,'swell',level+Math.sign(up)*far/200);
+    if(hit>=0 && (dragging || Math.hypot(path[0].x-p.x,path[0].y-p.y)>=7)) {
+      // The whole group comes to the hand, and so does any other group it passes over.
+      if(!dragging) { dragging=true; world?.hover?.(-1); collect(hit,p); }
+      const speed=Math.hypot(prev.x-p.x,prev.y-p.y)/Math.max(4,p.t-prev.t);
+      zest+=(clamp(speed/1.3)-zest)*.12;
+      const over=world?.groupAt?.(...norm(p))??-1;
+      collect(over>=0 && !muted.has(over)?over:hit,p);
     }
   }
   function up(e:PointerEvent) {
@@ -235,7 +261,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(dragging && !held) {
       path.push(p);
       const way=heading();
-      if(way) { levels.set(hit,level); partAction(hit,'mute',0,way); }
+      // A quick throw, or one that ends at the edge, sends it away. A longer lead just lets it go.
+      const [x,y]=norm(p);
+      if(way && (p.t-a.t<520 || Math.abs(x)>.93 || Math.abs(y)>.93)) {
+        const thrown=gathered.length?gathered:[hit];
+        letGo();
+        for(const i of thrown) partAction(i,'mute',0,way);
+      }
     }
     if(held || pair || dragging || right) { cancel(); return; }
     path.push(p);
@@ -313,7 +345,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const hits=[...player.telemetry.hits];
   function frame(t:number) {
     raf=requestAnimationFrame(frame);
-    light.draw(t,pair||dragging?[]:path,solo);
+    light.draw(t,pair?[]:path,solo,gathered);
+    lead(t,beats!==player.telemetry.beats && getSession().playing);
     if(!world) return;
     const tel=player.telemetry, playing=getSession().playing;
     if(echoes!==tel.echoes){
@@ -355,7 +388,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       peeked='';map=on;
     },
     mode, directMute:!!world?.mute, directDim:!!world?.dim,
-    partAction, muted, levels, accent, volume, tempo, get scale(){return scale;}, get solo(){return solo;},
+    partAction, muted, leaving, levels, accent, volume, tempo, get scale(){return scale;}, get solo(){return solo;},
     dispose(){
       cancel(); clearTimeout(focusTimer);
       if(solo>=0) command({kind:'solo',part:null});
