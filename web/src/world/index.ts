@@ -8,7 +8,7 @@ import { resolveStage, stock, type Ensemble, type Mix } from './stage/cast';
 import type { Stage } from '../core/stage';
 import { WAVES } from './waves';
 import { tile, RELIEF } from './tile';
-import { units } from './gl';
+import { linkBatch, units } from './gl';
 import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
@@ -198,6 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const initialLevel = level;
   say('Filling the water…', 0.1);
   await frameNow();
+  const reefLinks = linkBatch(gl);
   const bait = shoal(gl);
   let waveTile: ReturnType<typeof tile> | undefined;
   let waveSize = 0;
@@ -771,6 +772,19 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
   };
   rebuild(true);
+  if (scenery.enhanced) {
+    relief = tile(gl,1024,units.uRelief,RELIEF);
+    waveSize = level===0 ? 512 : level===1 ? 256 : 128;
+    waveTile = tile(gl,waveSize,units.uWaves,WAVES);
+    if(level<3) shafts = new Shafts(gl);
+  }
+  const reefReady = reefLinks();
+  const animalLinks = linkBatch(gl);
+  creatures = new Creatures(gl);
+  fx = new Fx(gl, 9000);
+  const animalsReady = animalLinks();
+  await reefReady;
+  relief?.paint(0);
   // Without an explicit starting scene leave the loading artwork visible
   // until the caller has had a chance to supply the real selection.
   if (host.scene?.realm || host.scene?.mode) frame(performance.now(), true);
@@ -780,8 +794,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   await frameNow();
   await frameNow();
   say('Waking the animals…', 0.6);
-  creatures = new Creatures(gl);
-  fx = new Fx(gl, 9000);
+  await animalsReady;
   rebuild();
   say('Ready', 1);
   return world;

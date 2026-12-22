@@ -11,26 +11,71 @@ export interface Program {
   use(): void;
 }
 
-function compile(gl: GL, type: number, src: string, name: string): WebGLShader {
+function compile(gl: GL, type: number, src: string): WebGLShader {
   const sh = gl.createShader(type)!;
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
+  return sh;
+}
+
+function check(gl: GL, sh: WebGLShader, src: string, name: string) {
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
     const log = gl.getShaderInfoLog(sh) ?? '';
     const lines = src.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n');
     throw new Error(`Shader ${name} did not compile: ${log}\n${lines.slice(0, 4000)}`);
   }
-  return sh;
+}
+
+interface Pending {
+  prog: WebGLProgram;
+  finish(): void;
+}
+const queues = new WeakMap<GL, Pending[]>();
+
+// Submit an entire wave of links before any status or uniform query.
+export function linkBatch(gl: GL) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  const jobs: Pending[] = [];
+  queues.set(gl, jobs);
+  return async () => {
+    queues.delete(gl);
+    gl.flush();
+    if (parallel) {
+      while (jobs.some(job => !gl.getProgramParameter(job.prog, parallel.COMPLETION_STATUS_KHR))) {
+        if (gl.isContextLost()) throw new Error('context-lost');
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
+    }
+    for (const job of jobs) job.finish();
+  };
 }
 
 /** Builds a program; every `uniform` declared in either stage gets its location looked up once. */
 export function program(gl: GL, vs: string, fs: string, name: string): Program {
   const prog = gl.createProgram()!;
-  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, vs, name + '.vs'));
-  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, fs, name + '.fs'));
+  const vert = compile(gl, gl.VERTEX_SHADER, vs);
+  const frag = compile(gl, gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(prog, vert);
+  gl.attachShader(prog, frag);
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`Program ${name} did not link: ${gl.getProgramInfoLog(prog)}`);
-  const u: Record<string, WebGLUniformLocation | null> = {};
+  const u: Program['u'] = {};
+  const finish = () => {
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      check(gl, vert, vs, name + '.vs');
+      check(gl, frag, fs, name + '.fs');
+      throw new Error(`Program ${name} did not link: ${gl.getProgramInfoLog(prog)}`);
+    }
+    gl.deleteShader(vert);
+    gl.deleteShader(frag);
+    bindUniforms(gl,prog,u);
+  };
+  const queue = queues.get(gl);
+  if (queue) queue.push({prog, finish});
+  else finish();
+  return { prog, u, use: () => gl.useProgram(prog) };
+}
+
+function bindUniforms(gl: GL, prog: WebGLProgram, u: Program['u']) {
   const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) as number;
   for (let i = 0; i < n; i++) {
     const info = gl.getActiveUniform(prog, i)!;
@@ -42,7 +87,6 @@ export function program(gl: GL, vs: string, fs: string, name: string): Program {
     gl.useProgram(prog);
     gl.uniform1i(u[name], unit);
   }
-  return { prog, u, use: () => gl.useProgram(prog) };
 }
 
 export interface Attr { loc: number; size: number; data: Float32Array; divisor?: number; dynamic?: boolean }
