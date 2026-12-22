@@ -27,8 +27,8 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       ctx.clearRect(0,0,w,h);
       dirty=!!fx||trail;
       ctx.save();
-      ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#8cffff';
-      ctx.fillStyle='white'; ctx.shadowColor='#28dfff'; ctx.shadowBlur=9;
+      ctx.lineWidth=1.8; ctx.lineCap='round'; ctx.strokeStyle='#eaf6f2';
+      ctx.fillStyle='#fff6de'; ctx.shadowColor='#bff3f0'; ctx.shadowBlur=7;
       if(trail) {
         if(gathered.length) {
           // A ribbon of light behind the hand, and a soft rein to each group it leads.
@@ -61,7 +61,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
         const k=reduced.matches ? .25 : age;
         ctx.globalAlpha=Math.max(0,Math.min(1,(1-age)*2));
         const label=(s:string,x:number,y:number)=>{
-          ctx.font='600 15px system-ui'; ctx.textAlign='center';
+          ctx.font='20px Optima, Candara, "Gill Sans", sans-serif'; ctx.textAlign='center';
           ctx.shadowColor='#001832';ctx.lineWidth=4;ctx.strokeStyle='#001832aa';
           ctx.strokeText(s,x,y);ctx.fillText(s,x,y);
         };
@@ -77,19 +77,19 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
           const p=note?f:world?.groupScreen?.(f.x);
           if(p) {
             const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
-            for(let i=0;i<3;i++) {
-              const r=14+7*i+k*58;
-              ctx.beginPath();ctx.ellipse(x,y,r,note?r*.44:r,0,0,Math.PI*2);ctx.stroke();
-            }
-            if(note) {
-              ctx.font='32px Georgia'; ctx.fillText('♪',x-7,y-18-36*k);
-              ctx.font='16px Georgia'; ctx.fillText('✦',x+14,y-34-36*k);
-            } else if(f.kind==='swell') {
-              const left=x>w-72?x-52:x+42;
-              for(let i=0;i<10;i++) {
-                ctx.fillStyle=i<(1+f.value)*5?'#9fffff':'#0b2b4488';
-                ctx.fillRect(left,y+35-i*8,15,5);
-              }
+            const bright=ctx.globalAlpha;
+            if(f.kind==='swell') {
+              // A ring of light round the animal: the more of it is closed, the louder that animal plays.
+              const half=Math.PI*Math.max(.04,Math.min(1,(1+f.value)/2));
+              ctx.globalAlpha=bright*.3; ctx.beginPath(); ctx.arc(x,y,46,0,Math.PI*2); ctx.stroke();
+              ctx.globalAlpha=bright; ctx.lineWidth=3.4; ctx.strokeStyle='#ffe6b0';
+              ctx.beginPath(); ctx.arc(x,y,46,Math.PI/2-half,Math.PI/2+half); ctx.stroke();
+            } else for(let i=0;i<3;i++) {
+              // Rings on water, one after the other, each thinner than the one before.
+              const own=Math.max(0,Math.min(1,(k*1.45-i*.17)/.95)), r=9+(86-i*10)*(1-(1-own)**2);
+              if(!own&&k) continue;
+              ctx.globalAlpha=(1-own)**1.4*(1-i*.24); ctx.lineWidth=2.4*(1-own)+.5;
+              ctx.beginPath(); ctx.ellipse(x,y,r,note?r*.38:r*.8,0,0,Math.PI*2); ctx.stroke();
             }
           }
         }

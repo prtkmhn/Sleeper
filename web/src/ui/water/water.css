@@ -46,9 +46,9 @@
 
 /* left alone, the water sinks and only the sea is there */
 .garden .g-foot { transition:none; }
-.names, .line span, .berth i { transition:opacity .6s; }
+.names, .name, .heart, .line span, .berth i { transition:opacity .6s; }
 .garden[data-still] .g-foot { opacity:1; }
-.garden[data-still] :is(.names, .line span, .berth i) { opacity:0; transition-duration:1.6s; }
+.garden[data-still] :is(.line span, .berth i) { opacity:0; transition-duration:1.6s; }
 .drop > * { transition:opacity .6s; }
 .garden[data-still] .drop > * { opacity:.62; transition-duration:1.6s; }
 @media (max-height:620px) {
@@ -56,3 +56,154 @@
   .name { font-size:30px; } .garden .dock { margin-top:6px; }
   .drop { width:52px; height:52px; } .drop.big { width:66px; height:66px; } .berth:first-child, .berth:last-child { padding-top:6px; }
 }
+
+/* ---- menus: the same water, risen. Nothing has a box; the dialog is only where the words are. */
+dialog.sheet-backdrop { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top) 0 0; background:none; color:var(--foam); overflow:hidden; display:block; animation:none; }
+dialog.sheet-backdrop:not([open]) { display:none; }
+dialog.sheet-backdrop::backdrop { background:none; }
+.sheet-backdrop .sheet { position:absolute; top:var(--top,30%); bottom:calc(126px + env(safe-area-inset-bottom)); left:0; right:0; width:min(100%,620px); max-height:none; margin:0 auto; padding:0; background:none; border:0; border-radius:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; overflow:visible; animation:none; will-change:transform; }
+.sheet-backdrop .sheet-head { position:absolute; display:block; left:24px; right:24px; bottom:100%; margin:0; padding:0; background:none; font:400 34px/46px var(--hand); letter-spacing:-.012em; text-align:left; transform-origin:0 100%; text-shadow:0 0 24px #021420b0,0 1px 4px #0214208c; animation:words .45s .1s both; }
+.sheet-backdrop .sheet-body { height:100%; overflow:auto; overscroll-behavior:contain; padding:0 24px; scrollbar-width:none; -webkit-mask-image:linear-gradient(#0000 6px,#000 30px,#000 calc(100% - 26px),#0000); mask-image:linear-gradient(#0000 6px,#000 30px,#000 calc(100% - 26px),#0000); animation:words .5s .16s both; }
+.sheet-backdrop .sheet-body::-webkit-scrollbar { display:none; }
+.sheet-flow { display:flow-root; padding:24px 0 26px; }
+@keyframes words { from { opacity:0; } }
+.sheet-foot { position:absolute; left:0; right:0; bottom:0; display:grid; justify-items:center; margin:0; padding:0 0 calc(20px + env(safe-area-inset-bottom)); background:none; border:0; pointer-events:none; }
+.sheet-foot .dock { display:grid; grid-template-columns:1fr auto 1fr; align-items:start; width:min(100%,400px); margin:0; padding:0; background:none; border:0; }
+.sheet-foot .drop > *, .sheet-foot .berth i { animation:words .35s .12s both; }
+.sheet-backdrop.gone :is(.sheet-head,.sheet-body,.sheet-foot .drop > *,.sheet-foot .berth i,.sky) { animation:none; opacity:0 !important; transition:opacity .17s; }
+.berth:not(:has(button)) { visibility:hidden; }
+
+/* while a menu is up, the screen under it keeps only its water */
+:root[data-sheet] .garden :is(.g-head,.g-centre,.line span,.dock,.desk,.g-hint,.g-foot > .water-action,.g-morning,.recalls,.name,.heart) { opacity:0 !important; transition:opacity .16s; }
+:root[data-sheet=library] .garden .name[aria-current=true] { opacity:1 !important; }
+.garden .dock { transition:opacity .3s .1s; }
+
+/* words you can tap. The one that is on is lit, and its light hangs under it. */
+.sheet-backdrop h3 { margin:22px 0 2px; font:400 15px/1.3 var(--hand); letter-spacing:0; color:#bfdcdc; }
+.sheet-flow > h3:first-child, .picker-guided:first-child h3 { margin-top:4px; }
+.sheet-backdrop .hint { margin:6px 0; font-size:16px; line-height:1.45; color:#cfe5e3; }
+.sheet-backdrop .chips { display:flex; flex-wrap:wrap; gap:0 22px; margin:0; }
+.sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.text-btn,.water-options button) { position:relative; display:inline-block; width:auto; height:auto; min-height:46px; margin:0; padding:9px 0 11px; border:0; border-radius:6px; background:none; box-shadow:none; color:var(--foam); font:400 19px/1.35 var(--hand); letter-spacing:0; text-align:left; text-decoration:none; transition:color .2s,opacity .2s,transform .35s cubic-bezier(.3,1.8,.5,1); }
+.sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.text-btn,.water-options button):active { transform:translateY(3px); opacity:.75; transition-duration:.06s; }
+.sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.water-options button)::after { content:''; position:absolute; left:50%; bottom:3px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:var(--warm); box-shadow:0 0 10px 3px #ffe6b066; transform:translateY(9px) scale(0); transition:transform .45s cubic-bezier(.3,1.9,.5,1); }
+.sheet-backdrop :is(.chip.on,.word.on,.pill.on,.wide-btn.on,.water-options button[aria-pressed=true]) { color:var(--warm); background:none; }
+.sheet-backdrop :is(.chip.on,.word.on,.pill.on,.wide-btn.on,.water-options button[aria-pressed=true])::after { transform:none; }
+.sheet-backdrop button:disabled { opacity:.45; }
+.sheet-backdrop :is(button,select,summary,a):focus-visible { outline:2px solid var(--warm); outline-offset:3px; }
+.sheet-backdrop .water-options { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; margin:0; }
+.sheet-backdrop .water-options .tool-inputs { grid-column:1/-1; }
+.sheet-backdrop .water-options button::after { left:3px; margin:0; }
+.sheet-backdrop .text-btn { margin-top:14px; color:#bfdcdc; font-size:17px; }
+.picker-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* a line of water with a light on it: the fuller, the higher the waves */
+.slide { display:block; padding:9px 0 1px; }
+.slide-name { display:block; font-size:17px; line-height:1.3; } .slide-name small { font-size:14.5px; color:#b4d2d2; margin-left:5px; }
+.slide-ends { display:flex; justify-content:space-between; font-size:17px; } .slide-ends em { font-style:normal; }
+.slide-line { position:relative; height:46px; touch-action:pan-y; cursor:grab; user-select:none; -webkit-user-select:none; }
+.slide-line input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
+.slide-line svg { position:absolute; left:0; top:3px; width:100%; height:40px; overflow:visible; }
+.slide-line path { fill:none; stroke:var(--foam); stroke-width:2.2; stroke-linecap:round; vector-effect:non-scaling-stroke; filter:drop-shadow(0 0 5px #bff3f055); }
+.slide-line path.flat { stroke:#a9cdd0; stroke-width:1.4; opacity:.5; filter:none; }
+.slide-line b { position:absolute; top:23px; width:18px; height:18px; margin:-9px; border-radius:50%; background:radial-gradient(circle at 38% 34%,#fffef6,var(--warm) 70%); box-shadow:0 0 14px 5px #ffe6b05c; transition:transform .4s cubic-bezier(.3,1.9,.5,1); }
+.slide-line:active b { transform:scale(1.45); }
+.slide-line input:focus-visible ~ b { outline:2px solid var(--warm); outline-offset:4px; }
+
+/* on: the drop floats up through the line and lights. off: it lies under it. */
+.sheet-backdrop .toggle { display:flex; align-items:center; justify-content:space-between; gap:18px; min-height:56px; padding:0; font-size:19px; }
+.sheet-backdrop .toggle input { appearance:none; -webkit-appearance:none; flex:none; position:relative; width:64px; height:52px; margin:0; background:none; border:0; cursor:pointer; }
+.toggle input::before { content:''; position:absolute; left:0; right:0; top:27px; height:2px; border-radius:2px; background:linear-gradient(90deg,#eaf6f200,#eaf6f2 25%,#eaf6f2 75%,#eaf6f200); }
+.toggle input::after { content:''; position:absolute; left:22px; top:16px; width:20px; height:20px; border-radius:50%; border:1.6px solid #a9cdd0; background:#0d3344; transform:translateY(17px) scale(.82); transition:transform .55s cubic-bezier(.3,1.9,.5,1),background .25s,border-color .25s,box-shadow .25s; }
+.toggle input:checked::after { transform:translateY(-10px); border-color:#fff3d5; background:radial-gradient(circle at 38% 34%,#fffef6,var(--warm) 72%); box-shadow:0 0 16px 6px #ffe6b059; }
+.toggle input:focus-visible { outline:2px solid var(--warm); border-radius:10px; }
+
+/* Sounds: the whole ocean from the side */
+.picker-library .sheet { width:min(100%,680px); bottom:calc(120px + env(safe-area-inset-bottom)); }
+.picker-library .sheet-head { visibility:hidden; }
+.picker-library .sheet::before { content:''; position:absolute; z-index:-1; top:0; left:-100vw; right:-100vw; bottom:-200px; background:linear-gradient(#1b93ab00,#1b93ab8f 34px,#127a9a99 24%,#0a4d7299 48%,#06283fa6 68%,#020b17d9 84%,#01060ff2); -webkit-mask-image:none; animation:words .7s both; pointer-events:none; }
+.picker-library.gone .sheet::before { opacity:0; animation:none; transition:opacity .17s; }
+.picker-library .sheet-body { padding:0 14px; -webkit-mask-image:linear-gradient(#0000,#000 22px); mask-image:linear-gradient(#0000,#000 22px); }
+.picker-library .sheet-flow { height:100%; min-height:470px; padding:14px 0 0; display:grid; grid-template-rows:auto auto 1fr; }
+.sound-mood { display:flex; align-items:center; gap:12px; margin:0 10px; background:none; border:0; padding:0; border-radius:0; }
+.sound-mood input { flex:1; min-width:0; height:46px; padding:0; border:0; outline:0; background:none; border-radius:0; color:var(--foam); font:400 18px/1.2 var(--hand); caret-color:var(--warm); box-shadow:inset 0 -1.5px #eaf6f240; transition:box-shadow .3s; }
+.sound-mood input::placeholder { color:#d2ebea; opacity:1; } .sound-mood input:focus { box-shadow:inset 0 -2px var(--warm); }
+.sheet-backdrop .sound-nav { display:flex; justify-content:space-between; gap:14px; margin:2px 10px 0; padding:0; overflow:visible; border:0; background:none; }
+.sheet-backdrop .sound-nav .word { font-size:17px; white-space:nowrap; } .sound-nav small { font-size:14.5px; color:#cfe8e8; margin-left:4px; }
+.column { display:grid; grid-template-rows:repeat(4,1fr); min-height:0; }
+.depth { display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:auto 1fr; align-items:end; min-height:92px; }
+.sheet-backdrop .depth h3 { grid-column:1/-1; margin:4px 10px 0; font-size:14px; color:#d5ecec; opacity:.86; }
+.sheet-backdrop .sound-tile { position:relative; display:grid; justify-items:center; align-content:center; gap:0; min-width:0; width:auto; height:100%; min-height:72px; margin:0; padding:0; border:0; border-radius:14px; background:none; box-shadow:none; color:var(--foam); text-align:center; }
+.sound-tile .sound-name { font:400 14.5px/1.15 var(--hand); letter-spacing:-.005em; white-space:nowrap; text-shadow:0 1px 5px #021420; }
+.sound-tile .swimmer { width:min(17vw,8.4vh,72px) !important; height:min(17vw,8.4vh,72px) !important; margin:-5px 0 -3px; transition:transform .5s cubic-bezier(.3,1.7,.5,1); }
+.sound-tile:active .swimmer { transform:scale(.84) translateY(4px); transition-duration:.08s; }
+.sound-tile[aria-pressed=true] .sound-name { color:var(--warm); }
+.sound-tile[aria-pressed=true]::before { content:''; position:absolute; z-index:-1; inset:-8% -6% 8%; background:radial-gradient(closest-side,#ffdc9147,#ffdc9100); }
+.depth.abyss .sound-tile:not([aria-pressed=true]) .swimmer { filter:drop-shadow(0 0 7px color-mix(in srgb,var(--stage-accent) 65%,transparent)); }
+.saved { position:absolute; right:10px; top:12px; width:6px; height:6px; border-radius:50%; background:var(--warm); box-shadow:0 0 8px 2px #ffe6b077; }
+.gone .sound-tile .swimmer { transform:translateX(26px); transition:transform .18s ease-in; }
+
+/* Timer: the moon over the water */
+.sky { position:absolute; inset:0 0 auto; height:var(--top); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; background:
+  radial-gradient(1.2px 1.2px at 12% 18%,#fff9,#0000),radial-gradient(1px 1px at 31% 9%,#fff8,#0000),radial-gradient(1.4px 1.4px at 46% 22%,#fffa,#0000),radial-gradient(1px 1px at 63% 12%,#fff7,#0000),radial-gradient(1.2px 1.2px at 9% 47%,#fff6,#0000),radial-gradient(1px 1px at 24% 33%,#fff8,#0000),radial-gradient(1.3px 1.3px at 89% 9%,#fff9,#0000),radial-gradient(1px 1px at 77% 27%,#fff5,#0000),
+  linear-gradient(#010812f0,#031322e0 45%,#06223499 82%,#06223400); animation:words .6s both; }
+.sky input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
+.sky:has(input:focus-visible) .full-moon svg { outline:2px solid var(--warm); outline-offset:-26px; border-radius:50%; }
+.full-moon, .moon-path i { position:absolute; left:0; top:0; will-change:transform; }
+.full-moon svg { position:absolute; width:190px; height:190px; left:-95px; top:-95px; overflow:visible; pointer-events:none; transition:scale .4s cubic-bezier(.3,1.8,.5,1); }
+.sky:active .full-moon svg { scale:1.08; }
+.moon-path i::before { content:''; position:absolute; width:3px; height:3px; margin:-1.5px; border-radius:50%; background:#dcebea; opacity:.6; }
+.moon-path i.lit::before { background:var(--warm); opacity:.95; box-shadow:0 0 6px 1px #ffe6b088; }
+.moon-path em { position:absolute; right:14px; bottom:9px; font:400 14px/1 var(--hand); color:#cfe3e3; white-space:nowrap; }
+.sheet-backdrop .alarm-row { display:flex; align-items:center; justify-content:space-between; }
+.sheet-backdrop .time { width:auto; min-width:0; height:66px; padding:0; border:0; background:none; color:var(--foam); font:400 44px/1 var(--hand); font-variant-numeric:lining-nums; color-scheme:dark; }
+
+dialog[aria-label=Timer] .sheet-head { text-align:right; transform-origin:100% 100%; }
+dialog[aria-label=Timer] .sheet-flow > .hint:first-child { margin-left:30%; text-align:right; text-wrap:balance; } dialog[aria-label=Timer] .sheet-flow > .hint + .chips { justify-content:flex-end; }
+
+/* Mix parts, sensors, settings, output, energy, favorites */
+.sheet-backdrop .divider { height:12px; margin:0; background:none; }
+.sheet-backdrop .part-row { display:block; padding:12px 0 0; border:0; } .part-row > span { font-size:17px; }
+.sheet-backdrop .row { display:flex; gap:20px; }
+.sheet-backdrop .sensor { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:9px 0; border:0; }
+.sheet-backdrop .sensor div { display:grid; gap:2px; } .sheet-backdrop .sensor b { font:400 19px/1.3 var(--hand); } .sheet-backdrop .sensor div span { font-size:15px; line-height:1.4; color:#bfdcdc; }
+.sheet-backdrop .pill { flex:none; }
+.sheet-backdrop .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:14px 0 6px; } .sheet-backdrop .stats div { padding:0; background:none; border-radius:0; display:grid; } .sheet-backdrop .stats b { font:400 40px/1.1 var(--hand); color:var(--warm); } .sheet-backdrop .stats span { font-size:14.5px; color:#bfdcdc; }
+.sheet-backdrop .insights { font-size:16px; line-height:1.4; color:#cfe5e3; }
+.sheet-backdrop .week i { width:3px; margin:0 auto; border-radius:3px; background:linear-gradient(var(--warm),#ffe6b033); box-shadow:0 -1px 8px #ffe6b077; }
+.sheet-backdrop .bar { font-size:15px; } .sheet-backdrop .bar i { height:3px; border-radius:3px; }
+.picker-settings-credit { margin:10px 0 0; font-size:14.5px; line-height:1.4; color:#b4d2d2; } .picker-settings-credit a { color:inherit; }
+.sheet-backdrop select { width:100%; height:48px; border:0; border-radius:0; background:none; color:var(--foam); font:400 18px var(--hand); box-shadow:inset 0 -1.5px #eaf6f240; } .sheet-backdrop option { color:#041521; }
+.sheet-backdrop meter { display:block; width:100%; height:10px; margin:12px 0; }
+.sheet-backdrop .output-status { font-size:19px; } .sheet-backdrop summary { min-height:44px; padding:10px 0; color:#bfdcdc; font-size:16px; }
+.sheet-backdrop .energy { padding:0; background:none; border:0; box-shadow:none; } .energy .energy-svg { width:100%; height:110px; overflow:visible; } .energy polyline { stroke:var(--foam); vector-effect:non-scaling-stroke; } .sheet-backdrop .energy-line { font-size:17px; line-height:1.4; }
+.picker-favorite-list { list-style:none; margin:0; padding:0; } .picker-favorite-list li { display:flex; align-items:center; justify-content:space-between; }
+.sheet-backdrop :is(.picker-favorite-play,.picker-favorite-current) { display:flex; align-items:center; gap:12px; flex:1; min-height:60px; padding:0; border:0; background:none; color:var(--foam); font:400 20px/1.2 var(--hand); text-align:left; }
+.sheet-backdrop .picker-favorite-current { width:100%; font-size:18px; color:#cfe5e3; min-height:48px; } .picker-favorite-current[aria-pressed=true] { color:var(--warm); } .picker-saved-state { margin-left:auto; font-size:15px; }
+.sheet-backdrop .icon-btn { width:48px; height:48px; display:grid; place-items:center; border:0; background:none; color:var(--warm); }
+
+/* the first screen: a word of light standing on the water */
+.start { outline:none; }
+.start::before { content:''; position:absolute; inset:0; background:linear-gradient(#02101a00 40%,#02101a99); }
+.start-word { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.start-word path { fill:none; stroke:#fffdf4; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
+.start-word path:first-child { stroke:#ffe6b0; stroke-width:15; stroke-opacity:.16; }
+.start-words { position:absolute; left:0; right:0; top:calc(46% + 44px); bottom:calc(20px + env(safe-area-inset-bottom)); display:grid; justify-items:center; align-content:space-between; grid-template-rows:auto 1fr auto auto; animation:words 1.1s .9s both; }
+.start-words p { font-size:23px; } .start-words .drop { align-self:center; width:104px; height:104px; } .start-words .drop svg { width:46px; height:46px; }
+.start-words .start-go { font-size:21px; margin-top:-8px; } .start-words .start-tip { font-size:16px; color:#bfdcdc; margin:8px 0 14px; }
+.start.gone .start-words, .start.gone::before { animation:none; opacity:0; transition:opacity .3s; }
+
+/* the animals say their name in the open water; a thread of light leads to the one that speaks */
+.player-tag { position:absolute; top:0; left:0; pointer-events:none; white-space:nowrap; padding:4px 6px; font:400 15.5px/1.25 var(--hand); color:var(--foam); text-shadow:0 0 3px #021420,0 1px 9px #021420,0 0 18px #021420cc; opacity:0; transition:opacity .45s; }
+.player-tag::before { content:''; position:absolute; left:var(--at,50%); bottom:100%; width:1.4px; height:var(--thread,0); background:linear-gradient(#fff6de00,#fff6ded9); }
+.player-tag.over::before { bottom:auto; top:100%; transform:scaleY(-1); }
+.recall { pointer-events:auto; display:flex; align-items:center; gap:8px; min-height:46px; padding:0 14px; color:var(--foam); font:400 16px/1.2 var(--hand); text-shadow:0 0 3px #021420,0 1px 9px #021420; }
+.recall svg { width:26px; flex:none; fill:none; stroke:var(--warm); stroke-width:1.5; }
+.garden .water-action { padding:0 14px; font:400 18px/1.3 var(--hand); color:var(--warm); }
+.garden .g-hint, .garden .g-hint.next { font:400 17px/1.4 var(--hand); color:var(--foam); }
+.garden .g-morning { font-size:18px; }
+.garden .g-toast { background:none; backdrop-filter:none; font:400 21px/1.35 var(--hand); letter-spacing:0; text-shadow:0 0 4px #021420,0 1px 14px #021420; }
+.garden .g-load { font-size:16px; letter-spacing:0; }
+.garden .world-name { background:none; } .garden .desk button { background:none; box-shadow:none; font-size:16px; }
+.garden[data-still] .names { opacity:.6; } .garden[data-still] :is(.name:not([aria-current=true]),.heart) { opacity:0 !important; }
+
+@media (prefers-reduced-motion:reduce) { .sheet-backdrop *, .sheet-backdrop *::after { transition-duration:.01s !important; animation-duration:.01s !important; animation-delay:0s !important; } }

@@ -26,7 +26,7 @@ const INK: V3 = [.012, .05, .078];
 const offset = new Float32Array(TIDE_N), speed = new Float32Array(TIDE_N);
 const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-const level = new Spring(0, 62, .92), solid = new Spring(0, 40), light = new Spring(0, 26), glass = new Spring(0, 40), reach = new Spring(170, 40);
+const tide = new Spring(0, 58, .86), solid = new Spring(0, 40), light = new Spring(0, 26), glass = new Spring(0, 40), reach = new Spring(170, 40);
 const bead = new Spring(.5, 260, .8), held = new Spring(0, 220, .7), beadSize = new Spring(0, 120, .8), swell = new Spring(.3, 12);
 const press = Array.from({ length: TIDE_DROPS }, () => new Spring(0, 420, .34));
 const size = Array.from({ length: TIDE_DROPS }, () => new Spring(0, 150, .62));
@@ -48,6 +48,8 @@ export const want = {
   menu: null as number | null,
   /** A menu being pulled down, in pixels. */
   pull: 0,
+  /** The moon of the timer throws its light on the water here; null when there is none. */
+  lamp: null as number | null,
   /** No controls at all: the ocean map, the start. */
   away: false,
   drops: Array.from({ length: TIDE_DROPS }, () => ({ x: 0, y: 0, r: 0, down: false })),
@@ -61,6 +63,9 @@ export function surface(x: number): number {
   const f = at(x), i = Math.floor(f), k = f - i, h = look.heights;
   return h[i] * (1 - k) + h[Math.min(TIDE_N - 1, i + 1)] * k;
 }
+
+/** The height of the water without its waves. */
+export const level = () => tide.x;
 
 /** A push on the water at x: down when positive. It runs off to both sides. */
 export function push(x: number, force: number, width = 26): void {
@@ -100,14 +105,16 @@ function frame(ms: number): void {
   if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; }
   const menu = want.menu !== null && !want.away;
   const goal = want.away ? H + 40 : menu ? want.menu! + want.pull : want.ebb ? H - 20 : want.line;
-  if (!awake) { level.x = H + 40; awake = true; }
-  if (still.matches) { level.x = goal; level.v = 0; }
-  level.to(goal, dt);
+  if (!awake) { tide.x = H + 40; awake = true; }
+  if (still.matches) { tide.x = goal; tide.v = 0; }
+  // Under a finger it follows at once; let go and it is water again.
+  if (menu && want.pull) { tide.v = 0; tide.x += (goal - tide.x) * (1 - Math.exp(-dt * 30)); } else tide.to(goal, dt);
   // A finger holding the light presses the surface in, and drags a wake behind it.
   const span = want.right - want.left, was = bead.x;
+  const lamp = menu && want.lamp !== null;
   bead.to(want.value, dt);
-  const beadX = want.left + bead.x * span;
-  held.to(want.holding ? 1 : 0, dt);
+  const beadX = lamp ? want.lamp! : want.left + bead.x * span;
+  held.to(want.holding || lamp ? 1 : 0, dt);
   if (want.holding) push(beadX, 190 * dt + Math.abs(bead.x - was) * span * 2.4, 20);
   for (let left = dt; left > 1e-4; left -= 1 / 120) settle(Math.min(left, 1 / 120));
   swell.to((want.playing ? 1 : .22) * (menu ? .5 : want.ebb ? .55 : 1), dt);
@@ -119,17 +126,17 @@ function frame(ms: number): void {
     const grow = 1.1 * swell.x + tall * Math.min(1, u) ** 1.35;
     const wave = .66 * Math.sin(x * .041 - t * 1.25) + .42 * Math.sin(x * .0235 + t * .72 + 1.3) + .2 * v * Math.sin(x * .083 - t * 2.1);
     // Rising water comes up in the middle first.
-    const lead = Math.max(-60, Math.min(60, level.v * .05)) * Math.sin(Math.PI * u);
-    look.heights[i] = level.x + offset[i] + wave * grow + lead;
+    const lead = Math.max(-60, Math.min(60, tide.v * .05)) * Math.sin(Math.PI * u);
+    look.heights[i] = tide.x + offset[i] + wave * grow + lead;
     stir = Math.max(stir, Math.abs(speed[i]));
   }
   look.solid = solid.to(menu ? .95 : want.ebb ? .74 : .88, dt);
   look.reach = reach.to(menu ? Math.max(260, (H - want.menu!) * .82) : 150, dt);
   look.light = light.to(want.playing ? 1 : .3, dt);
   look.glass = glass.to(want.away ? 0 : want.ebb && !menu ? .5 : 1, dt);
-  beadSize.to(want.away || menu ? 0 : want.ebb ? 0 : 6.6, dt);
+  beadSize.to(lamp ? 3.4 : want.away || menu ? 0 : want.ebb ? 0 : 6.6, dt);
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
-  let springs = level.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding ? 1 : 0, .02);
+  let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
     press[i].to(d.down ? 1 : 0, dt); size[i].to(want.away ? 0 : d.r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
@@ -147,6 +154,11 @@ export const followers = new Set<() => void>();
 /** Puts the controls' water in the picture; the returned function takes it out. */
 export function pour(): () => void {
   controls.look = look;
-  everyFrame.add(frame);
-  return () => { everyFrame.delete(frame); if (controls.look === look) controls.look = null; };
+  // Where the sea cannot be drawn there are no pictures to move along with, so the water keeps its own time.
+  let raf = 0;
+  const alone = () => { raf = requestAnimationFrame(alone); frame(performance.now()); };
+  const drawn = (ms: number) => { cancelAnimationFrame(raf); raf = 0; frame(ms); };
+  const watch = setInterval(() => { if (!raf && performance.now() - last > 600) alone(); }, 600);
+  everyFrame.add(drawn);
+  return () => { clearInterval(watch); cancelAnimationFrame(raf); everyFrame.delete(drawn); if (controls.look === look) controls.look = null; };
 }

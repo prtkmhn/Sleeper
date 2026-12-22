@@ -7,13 +7,18 @@ import { followers, push, surface, want } from './tide';
 export function useDrop(i: number) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    const r = ref.current!.getBoundingClientRect(), d = want.drops[i];
+    const d = want.drops[i], el = ref.current;
+    if (!el) { d.r = 0; return; }
+    // While a menu is open its own three drops sit in these places.
+    if (want.menu !== null && !el.closest('dialog')) return;
+    const r = el.getBoundingClientRect();
     d.x = r.left + r.width / 2; d.y = r.top + r.width / 2; d.r = r.width / 2;
   });
   const set = (down: boolean) => {
     const d = want.drops[i];
     if (d.down === down) return;
     d.down = down;
+    if (down) navigator.vibrate?.(5);
     push(d.x, down ? 90 : -120, d.r * .9);
   };
   return { ref, onPointerDown: () => set(true), onPointerUp: () => set(false), onPointerCancel: () => set(false), onPointerLeave: () => set(false) };
@@ -79,7 +84,11 @@ export function Line({ value, onChange }: { value: number; onChange(v: number): 
     const r = root.current!.getBoundingClientRect();
     want.line = r.top + r.height / 2; want.left = r.left + 26; want.right = r.right - 26;
   });
-  const set = (v: number) => onChange(Math.max(0, Math.min(1, v)));
+  const set = (v: number) => {
+    const to = Math.max(0, Math.min(1, v));
+    if (to !== value && (to === 0 || to === 1)) navigator.vibrate?.(8);   // the end of the line can be felt
+    onChange(to);
+  };
   const jump = (e: React.PointerEvent) => { push(e.clientX, 150); set((e.clientX - want.left) / (want.right - want.left)); };
   // A thumb pushes the light from wherever it lands, a little further than it moves itself, so both ends are in reach.
   const thumb = useRef<{ x: number; from: number; moved: boolean }>();
@@ -151,7 +160,8 @@ export function Names({ songs, current, favorite, onPick, onStep, onFavorite }: 
         const toRight = ease(clamp(d)), s = 1 - (1 - SMALL) * toRight, w = wide[i] * s;
         const x = d < 0 ? d * box.width * .8 : (box.width - w) * toRight + Math.max(0, d - 1) * 90;
         const show = d < 0 ? clamp(1 + d * 1.5) : d <= 1 ? 1 - .16 * toRight : clamp(1.7 - d) * .84;
-        const l = surface(box.left + x + w * .15), r = surface(box.left + x + w * .85);
+        // Where the water has sunk away the name stays, alone in the sea.
+        const l = Math.min(want.line + 14, surface(box.left + x + w * .15)), r = Math.min(want.line + 14, surface(box.left + x + w * .85));
         const lean = Math.atan2(r - l, Math.max(40, w * .7)) * .6;
         b.style.transform = `translate(${x.toFixed(2)}px,${((l + r) / 2 - want.line).toFixed(2)}px) rotate(${lean.toFixed(4)}rad) scale(${s.toFixed(4)})`;
         b.style.opacity = show.toFixed(3);

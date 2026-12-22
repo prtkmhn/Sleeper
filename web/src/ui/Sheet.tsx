@@ -1,22 +1,40 @@
-import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import './picker.css';
-import { Back, Close } from './icons';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { Back, Down } from './icons';
+import { useDrop } from './water/Controls';
+import { followers, level, surface, want } from './water/tide';
+
+/** One of the three drops at the bottom of a menu. */
+export interface FootDrop { label: string; icon: ReactNode; onClick(): void; name?: string; pressed?: boolean }
 
 interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** The Sounds screen: always as high as it goes, with the song's name still floating on top. */
   variant?: 'library';
   initialFocus?: string;
-  headerAction?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
-  /** Phone only: what sits beside the Close button at the bottom, in a thumb's reach. */
-  left?: ReactNode;
-  right?: ReactNode;
+  left?: FootDrop;
+  /** What the middle drop does; closes the menu when left out. */
+  main?: FootDrop;
+  right?: FootDrop;
+  /** The words that float on the water, when they say more than the title. */
+  heading?: string;
+  /** What hangs above the water, in the open. */
+  sky?: ReactNode;
 }
 
-/** On a phone a sheet follows a thumb down and closes, from anywhere on it that is not scrolled. */
+/** The words go first; the water then sinks by itself, and the screen changes under it. */
+export function sink(then: () => void): void {
+  const open = document.querySelector('dialog.sheet-backdrop');
+  want.menu = null; want.pull = 0;
+  if (!open) { then(); return; }
+  open.classList.add('gone');
+  window.setTimeout(then, 180);
+}
+
+/** The water follows a thumb down and drains, from anywhere on it that is not scrolled. */
 function usePullToClose(ref: RefObject<HTMLElement>, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
@@ -26,7 +44,7 @@ function usePullToClose(ref: RefObject<HTMLElement>, onClose: () => void) {
     const down = (e: TouchEvent) => {
       const on = e.target as Element, body = sheet.querySelector('.sheet-body');
       start = undefined;
-      if (e.touches.length !== 1 || on.closest('input, select, textarea')) return;
+      if (e.touches.length !== 1 || on.closest('input, select, textarea, .slide-line, .sky')) return;
       if (body?.contains(on) && body.scrollTop > 0) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp };
       pull = 0;
@@ -37,18 +55,12 @@ function usePullToClose(ref: RefObject<HTMLElement>, onClose: () => void) {
       if (!pull && Math.hypot(x, y) < 8) return;
       if (!pull && y < Math.abs(x) * 1.2) { start = undefined; return; }
       e.preventDefault();
-      pull = Math.max(1, y);
-      sheet.style.transition = 'none';
-      sheet.style.translate = `0 ${pull}px`;
+      want.pull = pull = Math.max(1, y);
     };
     const up = (e: TouchEvent) => {
       const far = pull > 110 || pull > 36 && pull / (e.timeStamp - (start?.t ?? 0)) > .5;
-      if (start && pull) {
-        sheet.style.transition = 'translate .22s ease-out';
-        sheet.style.translate = far ? '0 100%' : '';
-        if (far) window.setTimeout(() => close.current(), 170);
-      }
-      start = undefined; pull = 0;
+      if (start && far) sink(() => close.current());
+      want.pull = pull = 0; start = undefined;
     };
     sheet.addEventListener('touchstart', down, { passive: true });
     sheet.addEventListener('touchmove', move, { passive: false });
@@ -77,41 +89,69 @@ function keepTabInSheet(event: KeyboardEvent<HTMLDialogElement>) {
   (event.shiftKey ? last : first).focus();
 }
 
-export function Sheet({ title, onClose, children, variant, initialFocus, headerAction, onBack, backLabel = 'Back', left, right }: Props) {
+function Berth({ i, drop }: { i: 0 | 1 | 2; drop?: FootDrop }) {
+  const d = useDrop(i);
+  return <span className="berth">{drop && <>
+    <button {...d} type="button" className={i === 1 ? 'drop big' : 'drop'} aria-label={drop.name ?? drop.label} aria-pressed={drop.pressed} onClick={drop.onClick}>{drop.icon}</button>
+    {i !== 1 && <i aria-hidden="true">{drop.label}</i>}
+  </>}</span>;
+}
+
+/** A menu is the same water, risen as high as its words need. It drains when you leave. */
+export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back', left, main, right, heading, sky }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  usePullToClose(panel, onClose);
-  const titleId = useId();
+  const close = () => sink(onClose);
+  usePullToClose(ref, onClose);
+  const [, laidOut] = useState(0);
   useLayoutEffect(() => {
-    const dialog = ref.current!;
+    const dialog = ref.current!, root = document.documentElement;
+    const [panel, head, flow, foot] = ['.sheet', '.sheet-head', '.sheet-flow', '.sheet-foot'].map((s) => dialog.querySelector<HTMLElement>(s)!);
     dialog.showModal();
-    return () => dialog.close();
-  }, []);
+    root.dataset.sheet = variant ?? 'menu';
+    let top = 0;
+    const lay = () => {
+      const roof = parseFloat(getComputedStyle(dialog).paddingTop) + Math.max(66, innerHeight * .1);
+      top = variant ? roof : Math.round(Math.max(roof, Math.min(innerHeight * .74, innerHeight - foot.offsetHeight - flow.scrollHeight - 26)));
+      dialog.style.setProperty('--top', top + 'px');
+      if (!dialog.classList.contains('gone')) want.menu = top;
+      laidOut((n) => n + 1);
+    };
+    // Everything in the menu is carried by the water: it comes up with it and goes down with it.
+    const ride = () => {
+      panel.style.transform = `translateY(${(level() - top).toFixed(2)}px)`;
+      const x = head.offsetLeft + panel.offsetLeft, a = surface(x + 20), b = surface(x + 110);
+      head.style.transform = `translateY(${((a + b) / 2 - level()).toFixed(2)}px) rotate(${(Math.atan2(b - a, 90) * .5).toFixed(4)}rad)`;
+    };
+    lay(); ride();
+    const watch = new ResizeObserver(lay);
+    watch.observe(flow);
+    addEventListener('resize', lay);
+    followers.add(ride);
+    return () => {
+      followers.delete(ride); watch.disconnect(); removeEventListener('resize', lay);
+      want.menu = null; delete root.dataset.sheet;
+      dialog.close();
+    };
+  }, [variant]);
   useLayoutEffect(() => {
     if (initialFocus) ref.current?.querySelector<HTMLElement>(initialFocus)?.focus();
   }, [initialFocus]);
 
   return (
-    <dialog ref={ref} className={`sheet-backdrop picker-glass${variant ? ` picker-${variant}` : ''}`}
-      role="dialog" aria-labelledby={titleId} aria-label={title} onKeyDown={keepTabInSheet}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={panel} className="sheet">
-        <div className="sheet-head">
-          <div className="picker-heading">
-            {onBack && <button type="button" className="icon-btn" aria-label={backLabel} onClick={onBack}><Back /></button>}
-            <h2 id={titleId}>{title}</h2>
-          </div>
-          {headerAction}
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
-        </div>
-        <div className="sheet-body">{children}</div>
-        <div className="sheet-foot">
-          <span>{onBack ? <button type="button" className="water-action" aria-label={backLabel} onClick={onBack}><Back /> Back</button> : left}</span>
-          <button type="button" className="bubble" onClick={onClose} aria-label="Close"><Close /></button>
-          <span>{right}</span>
-        </div>
+    <dialog ref={ref} className={`sheet-backdrop${variant ? ` picker-${variant}` : ''}`}
+      role="dialog" aria-label={title} onKeyDown={keepTabInSheet}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+      {sky}
+      <div className="sheet">
+        <h2 className="sheet-head">{heading ?? title}</h2>
+        <div className="sheet-body"><div className="sheet-flow">{children}</div></div>
       </div>
+      <div className="sheet-foot"><nav className="dock" aria-label="Menu">
+        <Berth i={0} drop={onBack ? { label: 'Back', name: backLabel, icon: <Back />, onClick: onBack } : left} />
+        <Berth i={1} drop={main ?? { label: 'Close', icon: <Down />, onClick: close }} />
+        <Berth i={2} drop={right} />
+      </nav></div>
     </dialog>
   );
 }

@@ -217,7 +217,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const id = getSession().modeId, list = stagesIn(stageFor(id)?.world ?? realmOf(id));
     if (!list.length) return;
     const i = list.indexOf(id);
-    sweep(dir);
+    sweep(dir); navigator.vibrate?.(6);
     navigate(list[i < 0 ? 0 : (i + dir + list.length) % list.length]);
   };
   const openMap = (on: boolean) => {

@@ -38,7 +38,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
     draw(t:number,w:number,h:number,muted:Set<number>,touched=-1,solo=-1) {
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
-      const groups=world.groups;
+      const groups=world.groups, tip=!!document.querySelector('.g-foot > .g-hint:not(:empty)');
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
         const visible = groups[i] && !muted.has(i), bright = i===solo || t-start<8000 || (until.get(i) ?? 0)>t;
         const p = visible && world.groupScreen?.(i);
@@ -56,7 +56,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if (el.textContent!==label) el.textContent=label;
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
-        const top=h<540?96:170, bottom=h-(h<540?108:262)-(root.parentElement?.dataset.asking?62:0); // clear of the title, the tip and the Tide
+        const top=h<540?96:170, bottom=h-(h<540?170:264)-(root.parentElement?.dataset.asking?62:0)-(tip?28:0); // clear of the song's name, the tip and the water
         const gap=Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
         const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
@@ -66,6 +66,11 @@ export function tags(root: HTMLElement, world: World, start: number) {
         rows.push({x,y,width});
         el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)';
         el.style.opacity=bright?'1':rest;
+        // A thread of light runs from the name to its animal, when there is water between them.
+        const to=(1-p.y)*h/2-y, over=to>13;
+        el.classList.toggle('over',over);
+        el.style.setProperty('--thread',Math.max(0,Math.min(60,(over?to-24:-to)-p.r*Math.min(w,h)*.16)).toFixed(0)+'px');
+        el.style.setProperty('--at',Math.max(6,Math.min(width-6,(1+p.x)*w/2-x)).toFixed(0)+'px');
       }
     },
   };

@@ -11,6 +11,7 @@ import { Favorites } from './picker/Favorites';
 import { SoundPicker } from './picker/SoundPicker';
 import { publicStage, stageFromSearch } from './sounds';
 import { useDeliberateTaps } from './taps';
+import { Start } from './water/Start';
 import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
 export const OPEN_SOUND_MOOD = 'lull:open-sound-mood';
@@ -78,7 +79,7 @@ export function App() {
   const asleep = onboarded ? {} : { inert: '' };
   return (
     <>
-      <div className={onboarded ? undefined : 'behind'} {...asleep}><GardenScreen onSheet={setSheet} /></div>
+      <div {...asleep}><GardenScreen onSheet={setSheet} /></div>
       {!onboarded && <Onboarding />}
       {(sheet === 'library' || sheet === 'describe') && (
         <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'}
@@ -93,7 +94,7 @@ export function App() {
         <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />
       )}
       {sheet === 'output' && <Output onClose={close} onBack={() => setSheet('settings')} />}
-      {sheet && typeof sheet === 'object' && <SessionSheet id={sheet.session} onClose={close} onStarted={close} />}
+      {sheet && typeof sheet === 'object' && <SessionSheet id={sheet.session} onClose={close} onBack={() => setSheet('timer')} onStarted={close} />}
     </>
   );
 }
@@ -109,20 +110,7 @@ function EnergySheet({ onClose, onBack, onChoose }: { onClose: () => void; onBac
 
 function Onboarding() {
   const stage = stageFromSearch(window.location.search) ?? publicStage(getSession().modeId);
-  function start() {
-    player.prepareWater();
-    void play(stage?.id ?? 'sleep');
-    settings.set({ onboarded: true, gardenHints: true });
-  }
-  return (
-    <div className="picker-welcome">
-      <div className="welcome-water" aria-hidden="true" />
-      <div className="welcome-copy">
-        <h1>Lull</h1>
-        <p className="welcome-line">An ocean to listen to.</p>
-        <button type="button" className="welcome-start" onClick={start}>Start listening</button>
-        <p className="welcome-tip">Best with headphones</p>
-      </div>
-    </div>
-  );
+  return <Start
+    onStart={() => { player.prepareWater(); void play(stage?.id ?? 'sleep'); }}
+    onDone={() => settings.set({ onboarded: true, gardenHints: true })} />;
 }

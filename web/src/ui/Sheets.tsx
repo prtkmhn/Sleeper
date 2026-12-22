@@ -6,13 +6,15 @@ import { heartRateSupported } from '../inputs/heart';
 import { onPhone } from '../state/phone';
 import {
   enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setHush, setTimer, setTrim, setTune, setVolume, startSession,
-  SLEEPY, timerFadeMs, toggleHeart, toggleSteps, useSession,
+  timerFadeMs, toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
-import { Headphones, Heart } from './icons';
+import { Breath, Headphones, Heart, Play, Sun } from './icons';
 import { publicStage } from './sounds';
 import { STAGES, STAGE_IDS } from '../core/stage';
-import { Sheet } from './Sheet';
+import { Sheet, sink } from './Sheet';
+import { MoonSky } from './water/Moon';
+import { Slide } from './water/Slide';
 import { BUSY_MAX, BUSY_MIN, VOICES, type Voice, busyWord } from '../core/voices';
 import { fishFor } from './fish';
 import { clock, condLabel, tempLabel } from './format';
@@ -26,7 +28,7 @@ export const LAYER_LABEL: Record<LayerName, string> = {
 const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`);
 
 /** Pick a length, then start. */
-export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: () => void; onStarted: () => void }) {
+export function SessionSheet({ id, onClose, onBack, onStarted }: { id: string; onClose: () => void; onBack: () => void; onStarted: () => void }) {
   const sp = sessionById(id);
   const st = useSettings();
   const [mins, setMins] = useState(sp?.defaultMinutes ?? 30);
@@ -34,21 +36,16 @@ export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: 
   const mode = modeById(sp.mode);
   const key = `s:${sp.id}`;
   return (
-    <Sheet title={sp.name} onClose={onClose}>
+    <Sheet title={sp.name} onClose={onClose} onBack={onBack} backLabel="Back to Timer"
+      main={{ label: 'Start', icon: <Play />, onClick: () => sink(() => { void startSession(sp.id, mins); onStarted(); }) }}
+      right={{ label: st.favorites.includes(key) ? 'Saved' : 'Save', name: 'Favorite', pressed: st.favorites.includes(key), icon: <Heart on={st.favorites.includes(key)} />, onClick: () => toggleFavorite(key) }}>
       <p className="hint">{sp.tagline}. Plays {mode.name}{sp.outroMode ? `, then ${modeById(sp.outroMode).name} to finish` : ''}.</p>
       {sp.headphones && <p className="hint"><Headphones /> Use headphones: each ear hears something different.</p>}
       {sp.intervals ? (
         <p className="hint">Work {st.focusWork} min, break {st.focusBreak} min, repeating. Change the blocks in Timer.</p>
       ) : (
-        <label className="slider">
-          <span>Length · {fmtMin(mins)}</span>
-          <input type="range" min={sp.minMinutes} max={sp.maxMinutes} step={sp.maxMinutes > 60 ? 5 : 1} value={mins} onChange={(e) => setMins(+e.target.value)} />
-        </label>
+        <Slide label={`Length · ${fmtMin(mins)}`} min={sp.minMinutes} max={sp.maxMinutes} step={sp.maxMinutes > 60 ? 5 : 1} value={mins} onChange={setMins} />
       )}
-      <div className="row">
-        <button className="primary" onClick={() => { void startSession(sp.id, mins); onStarted(); }}>Start</button>
-        <button className="icon-btn" aria-label="Favorite" onClick={() => toggleFavorite(key)}><Heart on={st.favorites.includes(key)} /></button>
-      </div>
     </Sheet>
   );
 }
@@ -60,74 +57,69 @@ const GUIDED: [string, string[]][] = [
   ['Calm', ['meditate', 'anxiety', 'selfcare', 'brainmassage']],
 ];
 
+const long = (m: number) => m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} hour${m >= 120 ? 's' : ''}${m % 60 ? ' ' + m % 60 : ''}`;
+
 export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSession: (id: string) => void }) {
   const s = useSession();
   const st = useSettings();
-  const opts = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
-  const custom = s.timerKind === 'fixed' ? s.timerMinutes : 30;
-  const a = st.alarm;
-  const seconds = (s.sessionId === 'journey' ? 30_000 : timerFadeMs(s.modeId, custom)) / 1000;
-  const fade = seconds % 60 ? seconds + ' seconds' : fmtMin(seconds / 60);
+  const [page, setPage] = useState<'alarm' | 'guided' | 'intervals' | null>(null);
+  const a = st.alarm, fixed = s.timerKind === 'fixed', running = fixed && s.playing && s.timerEndsAt > 0;
+  const left = running ? Math.max(1, Math.ceil((s.timerEndsAt - Date.now()) / 60000)) : s.timerMinutes;
+  const seconds = (s.sessionId === 'journey' ? 30_000 : timerFadeMs(s.modeId, s.timerMinutes)) / 1000;
+  const fade = seconds % 60 ? seconds + ' seconds' : long(seconds / 60).replace(/^1 minutes/, '1 minute');
+  const end = new Date(s.timerEndsAt);
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
+  const heading = page === 'alarm' ? 'Wake-up alarm' : page === 'guided' ? 'Guided' : page === 'intervals' ? 'Focus intervals'
+    : fixed ? long(left).replace(/^1 minutes/, '1 minute') : s.timerKind === 'intervals' ? 'Intervals' : 'No timer';
+  const about = fixed ? (running ? `Ends at ${clock(end.getHours() + end.getMinutes() / 60).toLowerCase()}. ` : 'Starts when you press Play. ') + `The last ${fade.replace(/^1 /, '')} fade out.`
+    : s.timerKind === 'intervals' ? `${st.focusWork} minutes of work, ${st.focusBreak} of rest, again and again.`
+    : 'It plays until you stop it. Lift the moon to set a time.';
   return (
-    <Sheet title="Timer" onClose={onClose}>
-      <div className="chips picker-timer-presets">
-        <button className={`chip ${s.timerKind === 'none' ? 'on' : ''}`} onClick={() => setTimer('none')}>No timer</button>
-        {opts.map((m) => (
-          <button key={m} className={`chip ${s.timerKind === 'fixed' && s.timerMinutes === m ? 'on' : ''}`} aria-pressed={s.timerKind === 'fixed' && s.timerMinutes === m} onClick={() => setTimer('fixed', m)}>
-            {fmtMin(m)}
-          </button>
-        ))}
-      </div>
-      <div className="divider" />
-      <h3>Wake-up alarm</h3>
-      <div className="row alarm-row">
-        <label className="toggle grow"><span>Alarm</span>
-          <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
-        </label>
-        <input className="time" type="time" aria-label="Alarm time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
-          onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
-      </div>
-      <p className="hint">{onPhone
-        ? 'Lull starts wake-up music 20 minutes early while running. On iOS 26 or later, allow alarms for a backup at your set time, even if Lull closes. Stopping the music early cancels the backup for today.'
-        : 'Wake-up music starts 20 minutes early. Keep the browser tab open.'}</p>
-      <div className="divider" />
-      <label className="slider">
-        <span>Custom · {fmtMin(custom)}</span>
-        <input type="range" min={5} max={240} step={5} value={custom} onChange={(e) => setTimer('fixed', +e.target.value)} />
-      </label>
-      <p className="hint">{s.timerKind === 'fixed'
-        ? <>When the timer ends, the sound fades over {fade}.</>
-        : <>Fixed timers fade for up to {SLEEPY.has(s.modeId) ? '5 minutes' : '60 seconds'}, at most a third of the timer.</>}</p>
-      {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
-      <div className="divider" />
-      <h3>Guided</h3>
-      {GUIDED.map(([group, ids]) => (
+    <Sheet title="Timer" heading={heading} onClose={onClose}
+      onBack={page ? () => setPage(null) : undefined} backLabel="Back to Timer"
+      left={{ label: a.on ? clock(a.hour + a.minute / 60).toLowerCase() : 'Alarm', name: 'Wake-up alarm', icon: <Sun />, onClick: () => setPage('alarm') }}
+      right={page === 'guided' ? undefined : { label: 'Guided', icon: <Breath />, onClick: () => setPage('guided') }}
+      sky={<MoonSky minutes={fixed ? left : s.timerKind === 'intervals' ? st.focusWork : 0} text={heading} onChange={(m) => { if (m) setTimer('fixed', m); else setTimer('none'); }} />}>
+      {!page && <>
+        <p className="hint">{about}</p>
+        <div className="chips">
+          {s.timerKind !== 'none' && <button className="chip" onClick={() => setTimer('none')}>No timer</button>}
+          <button className={`chip ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setPage('intervals')}>Focus intervals</button>
+          {sp && <button className="chip" onClick={() => { endSession(); onClose(); }}>End {sp.name}, keep playing</button>}
+        </div>
+      </>}
+      {page === 'alarm' && <>
+        <div className="alarm-row">
+          <input className="time" type="time" aria-label="Alarm time" value={`${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`}
+            onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) setAlarm({ ...a, hour: h, minute: m || 0 }); }} />
+          <label className="toggle"><span className="picker-sr-only">Alarm</span>
+            <input type="checkbox" checked={a.on} onChange={(e) => setAlarm({ ...a, on: e.target.checked })} />
+          </label>
+        </div>
+        <p className="hint">{onPhone
+          ? 'Lull starts wake-up music 20 minutes early while running. On iOS 26 or later, allow alarms for a backup at your set time, even if Lull closes. Stopping the music early cancels the backup for today.'
+          : 'Wake-up music starts 20 minutes early. Keep the browser tab open.'}</p>
+      </>}
+      {page === 'guided' && GUIDED.map(([group, ids]) => (
         <div className="picker-guided" key={group}>
-          <span>{group}</span>
+          <h3>{group}</h3>
           <div className="chips">
             {ids.map((id) => <button key={id} className={`chip ${s.sessionId === id ? 'on' : ''}`} onClick={() => onSession(id)}>{sessionById(id)?.name}</button>)}
           </div>
         </div>
       ))}
-      <div className="divider" />
-      <h3>Focus intervals</h3>
-      <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>
-      <div className="row">
-        <label>Work
-          <select value={st.focusWork} onChange={(e) => settings.set({ focusWork: +e.target.value })}>
-            {[15, 20, 25, 30, 45, 50, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
-          </select>
-        </label>
-        <label>Break
-          <select value={st.focusBreak} onChange={(e) => settings.set({ focusBreak: +e.target.value })}>
-            {[3, 5, 10, 15, 20].map((m) => <option key={m} value={m}>{m} min</option>)}
-          </select>
-        </label>
-      </div>
-      <button className={`wide-btn ${s.timerKind === 'intervals' ? 'on' : ''}`} aria-pressed={s.timerKind === 'intervals'} onClick={() => setTimer('intervals')}>
-        {s.timerKind === 'intervals' ? 'Intervals on' : 'Use intervals'}
-      </button>
+      {page === 'intervals' && <>
+        <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>
+        {([['Work', 'focusWork', [15, 20, 25, 30, 45, 50, 60, 90]], ['Break', 'focusBreak', [3, 5, 10, 15, 20]]] as const).map(([word, key, options]) => (
+          <div className="picker-guided" key={key} role="group" aria-label={word + ', minutes'}>
+            <h3>{word}, minutes</h3>
+            <div className="chips">{options.map((m) => <button key={m} className={`chip ${st[key] === m ? 'on' : ''}`} aria-pressed={st[key] === m} onClick={() => settings.set({ [key]: m })}>{m}</button>)}</div>
+          </div>
+        ))}
+        <button className={`wide-btn ${s.timerKind === 'intervals' ? 'on' : ''}`} aria-pressed={s.timerKind === 'intervals'} onClick={() => setTimer(s.timerKind === 'intervals' ? 'none' : 'intervals')}>
+          {s.timerKind === 'intervals' ? 'Intervals are on' : 'Use intervals'}
+        </button>
+      </>}
     </Sheet>
   );
 }
@@ -142,10 +134,7 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
   const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
   const noise = (
     <>
-      <label className="slider">
-        <span>Noise · covers sound around you</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.hush} onChange={(e) => setHush(+e.target.value)} />
-      </label>
+      <Slide label="Noise · covers sound around you" value={st.hush} onChange={(v) => setHush(v)} />
       <div className="chips" role="group" aria-label="Noise color">
         {NOISE_COLORS.map((c) => (
           <button key={c} className={`chip ${st.hush > 0 && st.hushColor === c ? 'on' : ''}`} aria-pressed={st.hush > 0 && st.hushColor === c}
@@ -157,49 +146,28 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
   return (
     <Sheet title="Mix" onClose={onClose}>
       {noiseFirst && noise}
-      <label className="slider">
-        <span>Volume</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.volume} onChange={(e) => setVolume(+e.target.value)} />
-      </label>
-      <label className="slider">
-        <span>Sea · animal calls and bubbles</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.ocean} onChange={(e) => setOceanLevel(+e.target.value)} />
-      </label>
-      <label className="slider">
-        <span>Background · waves and weather</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.ambience} onChange={(e) => settings.set({ ambience: +e.target.value })} />
-      </label>
+      <Slide label="Volume" value={st.volume} onChange={(v) => setVolume(v)} />
+      <Slide label="Sea · animal calls and bubbles" value={st.ocean} onChange={(v) => setOceanLevel(v)} />
+      <Slide label="Background · waves and weather" value={st.ambience} onChange={(v) => settings.set({ ambience: v })} />
       {!noiseFirst && noise}
       {mode.tune && (
-        <label className="slider tune">
-          <span className="tune-ends"><em>{mode.tune.low}</em><em>{mode.tune.high}</em></span>
-          <input type="range" min={0} max={1} step={0.01} value={st.tune[mode.id] ?? 0} onChange={(e) => setTune(+e.target.value)} aria-label={`${mode.tune.low} to ${mode.tune.high}`} />
-        </label>
+        <Slide ends={[mode.tune.low, mode.tune.high]} name={`${mode.tune.low} to ${mode.tune.high}`} value={st.tune[mode.id] ?? 0} onChange={setTune} />
       )}
       <div className="divider" />
       {isNature && (
         <>
           <h3>Nature elements</h3>
           {NATURE_LAYERS.map((k) => (
-            <label className="slider" key={k}>
-              <span>{LAYER_LABEL[k]}</span>
-              <input type="range" min={0} max={1} step={0.01} value={Math.min(1, (st.nature[k] ?? mode.layers[k]) * (trims[k] ?? 1))} onChange={(e) => setNatureLevel(k, +e.target.value)} />
-            </label>
+            <Slide key={k} label={LAYER_LABEL[k]} value={Math.min(1, (st.nature[k] ?? mode.layers[k]) * (trims[k] ?? 1))} onChange={(v) => setNatureLevel(k, v)} />
           ))}
           <h3>Music</h3>
         </>
       )}
       {layers.map((k) => (
-        <label className="slider" key={k}>
-          <span>{LAYER_LABEL[k]}{fishFor(k) ? ' · ' + fishFor(k) : ''}</span>
-          <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
-        </label>
+        <Slide key={k} label={`${LAYER_LABEL[k]}${fishFor(k) ? ' · ' + fishFor(k) : ''}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
       ))}
       {(['sea', 'tone'] as const).map(k => (k === 'sea' ? st.ocean > 0 : mode.tone) && (
-        <label className="slider" key={k}>
-          <span>{k === 'sea' ? 'Sea sounds' : 'Steady tones'} · {fishFor(k)}</span>
-          <input type="range" min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(e) => setTrim(k, +e.target.value)} />
-        </label>
+        <Slide key={k} label={`${k === 'sea' ? 'Sea sounds' : 'Steady tones'} · ${fishFor(k)}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
       ))}
       {parts.length > 0 && (
         <>
@@ -214,10 +182,7 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
                     <button key={p} className={`chip ${Math.sign(pitch) === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
                   ))}
                 </div>
-                <label className="slider">
-                  <span>{busyWord(busy)}</span>
-                  <input type="range" min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} aria-label={`${LAYER_LABEL[v]}: calmer to busier`} onChange={(e) => setPart(v, { busy: +e.target.value })} />
-                </label>
+                <Slide label={busyWord(busy)} name={`${LAYER_LABEL[v]}: calmer to busier`} min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} onChange={(b) => setPart(v, { busy: b })} />
               </div>
             );
           })}
@@ -241,10 +206,7 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
         </div>
         <button className={`pill ${s.heartDevice ? 'on' : ''}`} disabled={!hrOk} onClick={() => void toggleHeart()}>{s.heartDevice ? 'On' : 'Connect'}</button>
       </div>
-      <label className="slider">
-        <span>Resting heart rate · {st.restingHeartRate}</span>
-        <input type="range" min={40} max={90} step={1} value={st.restingHeartRate} onChange={(e) => settings.set({ restingHeartRate: +e.target.value })} />
-      </label>
+      <Slide label={`Resting heart rate · ${st.restingHeartRate}`} min={40} max={90} step={1} value={st.restingHeartRate} onChange={(v) => settings.set({ restingHeartRate: v })} />
       <div className="sensor">
         <div><b>Time of day</b><span>{clock(new Date().getHours() + new Date().getMinutes() / 60)} · always on</span></div>
         <span className="pill on">On</span>

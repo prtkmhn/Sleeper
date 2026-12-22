@@ -1,24 +1,25 @@
 import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
 import { autoPick, useSession } from '../../state/session';
 import { useSettings } from '../../state/store';
-import { Sheet } from '../Sheet';
-import { useRef, useState, type CSSProperties } from 'react';
-import { Spark } from '../icons';
+import { Sheet, sink } from '../Sheet';
+import { useState, type CSSProperties } from 'react';
+import { Globe, Sliders } from '../icons';
 import { publicStage } from '../sounds';
-
-function paletteStyle(stage: Stage): CSSProperties {
-  const [deep, mid, top, accent] = stage.look.palette;
-  return { '--stage-deep': deep, '--stage-mid': mid, '--stage-top': top, '--stage-accent': accent } as CSSProperties;
-}
+import { Swimmer } from '../water/Swimmer';
 
 function tempoLabel({ start, end }: Stage['tempo']): string {
   return end === undefined ? `${start} BPM` : `${start} → ${end} BPM`;
 }
 
+/** The light gets blue and weak on the way down, and at the bottom the animals make their own. */
+const LIT: Record<string, [string, string]> = {
+  coral: ['#7fc4d2', '#fbfffb'], lagoon: ['#63aec6', '#e6fbfa'], kelp: ['#4a94a8', '#c6ebe6'], abyss: ['#2f6f92', '#8fd6ee'],
+};
+
 interface Props {
   onChoose: (id: string) => void;
   onClose: () => void;
-  onNavigate: (page: 'favorites' | 'energy' | 'settings') => void;
+  onNavigate: (page: 'favorites' | 'energy') => void;
   /** Let the day choose. */
   onAuto: () => void;
   /** What someone typed: a mood, a length, a noise colour or a guided session. */
@@ -26,78 +27,58 @@ interface Props {
   focusMood?: boolean;
 }
 
+/** The whole ocean, seen from the side: from the surface down to the abyss, every song an animal at its own depth. */
 export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focusMood = false }: Props) {
   const session = useSession(), { modeId } = session;
-  const { auto } = useSettings();
+  const { auto, favorites } = useSettings();
   const pick = autoPick(session);
-  const current = publicStage(modeId);
-  const currentTile = useRef<HTMLButtonElement>(null);
   const [mood, setMood] = useState('');
-  const leave = (to: string) => { onClose(); window.dispatchEvent(new Event(to)); };
+  const leave = (to: string) => sink(() => { onClose(); window.dispatchEvent(new Event(to)); });
   return (
     <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}
-      headerAction={current && (
-        <button type="button" className="sound-current" aria-label={`Go to current sound, ${current.name}`}
-          onClick={() => currentTile.current?.focus()} style={paletteStyle(current)}>
-          <span className="sound-swatch" aria-hidden="true" />
-          <span>{current.name}</span>
+      left={{ label: 'World map', icon: <Globe />, onClick: () => leave('lull-map') }}
+      right={{ label: 'Tools', icon: <Sliders />, onClick: () => leave('lull-tools') }}>
+      <form className="sound-mood" onSubmit={(event) => {
+        event.preventDefault();
+        if (mood.trim()) sink(() => onAsk(mood));
+      }}>
+        <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
+        <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
+          placeholder="Say a mood: rainy evening, 30 min" enterKeyHint="go" autoComplete="off" maxLength={240} />
+        {mood.trim() && <button type="submit" className="word on">Find</button>}
+      </form>
+      <nav className="sound-nav" aria-label="Other ways to choose">
+        <button type="button" className={auto ? 'word on' : 'word'} aria-pressed={auto} onClick={() => sink(onAuto)}>
+          Auto <small>{pick.why} · {publicStage(pick.mode)?.name}</small>
         </button>
-      )}
-      left={<button type="button" className="water-action" onClick={() => leave('lull-map')}>World map</button>}
-      right={<button type="button" className="water-action" onClick={() => leave('lull-tools')}>Tools</button>}>
-      <button className="water-action sheet-map" onClick={() => leave('lull-map')}>World map</button>
-      <div className="sound-picker-tools">
-        <form className="sound-mood" onSubmit={(event) => {
-          event.preventDefault();
-          if (mood.trim()) onAsk(mood);
-        }}>
-          <span aria-hidden="true"><Spark /></span>
-          <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
-          <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
-            placeholder="Rainy evening, 30 min" enterKeyHint="go" maxLength={240} />
-          <button type="submit" disabled={!mood.trim()}>Find sound</button>
-        </form>
-        <nav className="sound-nav" aria-label="Listening tools">
-          <button type="button" onClick={() => onNavigate('favorites')}>Favorites</button>
-          <button type="button" onClick={() => onNavigate('energy')}>Energy</button>
-          <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
-        </nav>
-      </div>
-      <button type="button" className="sound-auto" aria-pressed={auto} onClick={onAuto}>
-        <b>Auto</b>
-        <span>{pick.why} · {publicStage(pick.mode)?.name}</span>
-      </button>
-      <div className="sound-worlds">
-        {STAGE_WORLDS.map((world) => {
-          const stages = stagesIn(world).map((id) => STAGES[id]);
-          return (
-            <section key={world} className="sound-world" style={paletteStyle(stages[0])} aria-labelledby={`world-${world}`}>
-              <h3 id={`world-${world}`}>{WORLD_NAME[world]}</h3>
-              <div className="sound-grid">
-                {stages.map((stage) => (
-                  <button
-                    type="button"
-                    key={stage.id}
-                    className="sound-tile"
-                    ref={modeId === stage.id ? currentTile : undefined}
-                    style={paletteStyle(stage)}
-                    aria-pressed={modeId === stage.id}
-                    aria-labelledby={`sound-${stage.id}`}
-                    aria-describedby={`sound-${stage.id}-line sound-${stage.id}-tempo`}
-                    onClick={() => onChoose(stage.id)}
-                  >
-                    <span className="sound-tile-meta">
-                      <span className="sound-swatch" aria-hidden="true" />
-                      <span id={`sound-${stage.id}-tempo`}>{tempoLabel(stage.tempo)}</span>
-                    </span>
-                    <span id={`sound-${stage.id}`} className="sound-name">{stage.name}</span>
-                    <span id={`sound-${stage.id}-line`} className="sound-line">{stage.line}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+        <button type="button" className="word" onClick={() => onNavigate('favorites')}>Favorites</button>
+        <button type="button" className="word" onClick={() => onNavigate('energy')}>Energy</button>
+      </nav>
+      <div className="column">
+        {STAGE_WORLDS.map((world) => (
+          <section key={world} className={'zone ' + world} aria-labelledby={`world-${world}`}>
+            <h3 id={`world-${world}`}>{WORLD_NAME[world]}</h3>
+            {stagesIn(world).map((id) => STAGES[id]).map((stage) => {
+              const on = modeId === stage.id, [body, back] = on ? ['#d79a3c', '#ffefc2'] : LIT[world];
+              return <button
+                type="button"
+                className="sound-tile"
+                key={stage.id}
+                style={{ '--stage-accent': stage.look.palette[3] } as CSSProperties}
+                aria-pressed={on}
+                aria-labelledby={`sound-${stage.id}`}
+                aria-describedby={`sound-${stage.id}-line sound-${stage.id}-tempo`}
+                onClick={() => sink(() => onChoose(stage.id))}
+              >
+                <Swimmer id={stage.id} size={66} moving={on} body={body} back={back} />
+                <span id={`sound-${stage.id}`} className="sound-name">{stage.name}</span>
+                {favorites?.includes(`m:${stage.id}`) && <b className="saved" aria-label="Favorite" />}
+                <span id={`sound-${stage.id}-line`} className="picker-sr-only">{stage.line}</span>
+                <span id={`sound-${stage.id}-tempo`} className="picker-sr-only">{tempoLabel(stage.tempo)}</span>
+              </button>;
+            })}
+          </section>
+        ))}
       </div>
     </Sheet>
   );
