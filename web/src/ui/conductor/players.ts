@@ -56,7 +56,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if (el.textContent!==label) el.textContent=label;
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
-        const top=h<540?96:170, bottom=h-(h<540?108:240)-(root.parentElement?.dataset.asking?62:0); // clear of the title, the tip and the Tide
+        const top=h<540?96:170, bottom=h-(h<540?108:262)-(root.parentElement?.dataset.asking?62:0); // clear of the title, the tip and the Tide
         const gap=Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
         const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
