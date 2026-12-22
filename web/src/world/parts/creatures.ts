@@ -214,7 +214,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter') {
           paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
           continue;
         }
@@ -548,17 +548,22 @@ function anatomy(g:Geo, sp:Species, detail:number) {
     const ot=id==='seaOtter', y=ot?.14:id==='seaLion'?.008:0;
     for(const side of [-1,1]){
       // Set sockets into the widest head ring so the eyes follow the cheek.
-      const eye=ot?.079:id==='seaLion'?.092:.073;
+      const eye=ot?.047:id==='seaLion'?.092:.073;
       const [w,h,mid]=station(sp,eye);
-      const z=w*.87;
+      const z=w*(ot?.83:.87);
       oval(.5-eye,mid+h*.37,side*z,.014,.015,.012,24);
+      if (ot) {
+        strand([[.506,y-.009,0],[.504,y-.016,.015*side],[.5,y-.017,.028*side],
+          [.494,y-.015,.044*side]],.0024,25,.41);
+      }
       if(id==='seaLion') oval(.336,.061,.069*side,.024,.011,.009,21);
-      oval(.479,y+.001,.024*side,.032,.029,.032,26);
-      if(ot) oval(.312,y+.053,side*.084,.02,.035,.017,21);
+      oval(.479,y+.001,(ot?.032:.024)*side,.032,ot?.033:.029,ot?.041:.032,26);
+      if(ot) oval(.343,y+.015,side*.096,.022,.024,.016,21);
       if(ot){
-        strand([[.21,.01,.09*side],[.2,.058,.111*side],[.176,.1,.119*side],
-          [.142,.135,.104*side],[.09,.159,.05*side]],.038,27,.75);
-        oval(.088,.161,.05*side,.055,.041,.044,27);
+        strand([[.21,.024,.078*side],[.177,.061,.1*side],[.151,.105,.096*side],
+          [.156,.138,.071*side],[.19,.14,.044*side]],.031,27,.61);
+        oval(.198,.14,.043*side,.037,.021,.028,27);
+        for(let j=0;j<4;j++) oval(.225,.142,.026*side+j*.011*side,.018-.001*j,.011,.007,27);
       }
       for(let j=0;j<9;j++) {
         const root=y+.014-.003*j, tip=.036-.01*j;
@@ -567,12 +572,11 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       }
     }
     // Broad, flattened nasal plane inset between the two whisker pads.
-    oval(.502,y+.021,0,.011,.014,.024,31);
+    oval(.502,y+.021,0,.011,ot?.018:.014,ot?.036:.024,31);
     for(const side of [-1,1]) oval(.511,y+.023,side*.01,.003,.006,.003,25);
-    if(ot && detail>.45) for(let j=0;j<380;j++){
-      const a=j*2.4,b=Math.acos(1-2*j/380),p:V3=[cos(a)*sin(b),cos(b),sin(a)*sin(b)];
-      if(p[0]<.04)strand([add([.393,.132,0],scale(p,.109)),add([.393,.132,0],scale(p,.125))],.004,28);
-    }
+    // Carry the muscular tail beyond the rear paws.
+    if(ot) strand([[-.405,-.05,0],[-.466,-.061,0],[-.522,-.075,0],
+      [-.602,-.094,0],[-.669,-.106,0],[-.71,-.107,0]],.031,28,.11);
   }
   return false;
 }
@@ -653,7 +657,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   }
   if(uPattern==2) p.z+=stroke*uLen*.13*u*u;
   if(uPattern==40 || uPattern==74 || uPattern==75) u=clamp(.5-p.x/uLen,0.,1.);
-  if(uPattern==75 && part==27.) p.y-=stroke*.06*uLen*smoothstep(.02,.15,p.y/uLen);
+  if(uPattern==75 && part==27.) p.x+=.021*uLen*stroke*smoothstep(.055,.13,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
   if(uPattern==7 && uEngine>.5) {
@@ -710,6 +714,12 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     float drive=.49+.31*cos(.43*ph)+.3*stroke;
     float hip=smoothstep(.38,1.,u);
     p.z+=uLen*hip*sin(ph-u*4.)*(uPattern==40?.138:.036)*drive;
+    if (uPattern==75) {
+      float trail=max(0.,.5-q.x-.69);
+      p.y+=uLen*trail*.13*sin(ph-6.*trail+q.z*9.);
+      p.z+=uLen*trail*.084*cos(ph-8.*trail);
+      return p+vec3(0.,0.,bend*p.x*p.x/uLen);
+    }
     if (uPattern==74) return p+vec3(0.,0.,bend*p.x*p.x/uLen);
     if (uPattern==40) {
       if (part==2.) p.y+=uLen*(q.x<0.?.033*hip:.37*max(.0,abs(q.z)-.09))*sin(ph+q.z*9.);
@@ -1250,7 +1260,12 @@ void main() {
   }
   if(uPattern==75){
     float fur=vnoise(vLp*vec3(100.,230.,190.));
-    albedo=mix(vec3(.11,.05,.025),vec3(.63,.41,.22),smoothstep(.23,.38,vLp.x))*(.57+.83*fur);
+    float hood=smoothstep(.244,.404,vLp.x+.037*fur);
+    float bib=smoothstep(.058,.15,vLp.y)*smoothstep(.04,.27,vLp.x);
+    albedo=mix(vec3(.087,.042,.021),vec3(.53,.36,.21),max(hood,.59*bib))*(.51+.94*fur);
+    if (material==21.) albedo=vec3(.185,.095,.051)*(.71+.7*fur);
+    if (material==27.) albedo=vec3(.072,.035,.023)*(.62+.7*fur);
+    shine=.09;
   }
   float ao = 0.55 + 0.45 * smoothstep(-1.0, 0.6, n.y);
   vec3 col = albedo * underwaterLight(vWp, n, ao);
@@ -1457,7 +1472,7 @@ void main() {
     vec3 muzzle=uPattern==40 ? vec3(.31,.33,.31) : vec3(.32,.22,.13);
     lit=muzzle*(.29+.58*softKey)*(.79+.38*vnoise(vLp*172.));
   }
-  if(material==28.) lit=vec3(.39,.24,.12)*(.6+.4*n.y);
+  if(material==28.) lit=vec3(.085,.042,.025)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
   vec3 radiance = max(vec3(0.),lit*uBrightness);
