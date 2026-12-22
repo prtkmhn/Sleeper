@@ -2272,7 +2272,8 @@ export class Creatures {
         to=add(scale(to,1-form.figure),scale(ring,form.figure));
         pace=Math.max(pace,2.2*form.figure); hurry=Math.max(hurry,.4*form.figure*clamp((len(sub(ring,sw.pos))-4)/12));
       }
-      if(free) to=add(to,this.yielding(i,j,sw.pos,own));
+      // A gathered group already has its own places, a push would only knock them out of it.
+      if(free && !held) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
       if(free && (!held || solo) && !L.target){
         const seen=this.within(to,sw,own,f);
@@ -2411,13 +2412,13 @@ export class Creatures {
     return add(scale(wheel,1-quick),scale(stream,quick));
   }
 
-  /** Room for one another: a gentle lean away from any body in the way. */
+  /** Room for one another: a gentle lean away from any body in the way. Fish of one group keep about a body length. */
   private yielding(i:number,j:number,p:V3,own:number):V3 {
     let push:V3=[0,0,0];
     for(const o of this.crowd){
       if(o.i===i && o.j===j) continue;
-      const d=sub(p,o.p), dist=len(d), room=(o.r+own)*(o.i===i?.36:.44);
-      if(dist<room && dist>1e-3) push=add(push,scale(d,(1-dist/room)*room*.9/dist));
+      const d=sub(p,o.p), dist=len(d), mate=o.i===i, room=(o.r+own)*(mate?.6:.44);
+      if(dist<room && dist>1e-3) push=add(push,scale(d,(1-dist/room)*room*(mate?1.5:.9)/dist));
     }
     return push;
   }
