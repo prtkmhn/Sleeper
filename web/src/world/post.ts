@@ -237,7 +237,9 @@ export class Post {
     catch { this.hdr = false; this.scene = target(this.gl, w, h, false, true); }
     this.level=level;
     this.msaa=multisample(this.gl,this.scene,this.hdr,level);
-    let mw = w, mh = h;
+    // Keep the three bloom bands, starting on a smaller grid on mobile.
+    const scale = level === 2 ? .75 : 1;
+    let mw = w * scale, mh = h * scale;
     for (let i = 0; i < levels; i++) {
       mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1);
       this.mips.push(target(this.gl, mw, mh, this.hdr, false));

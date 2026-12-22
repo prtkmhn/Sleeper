@@ -57,7 +57,7 @@ export class Shadows {
     if (size !== this.fixed.size) {
       this.release();
       this.fixed = new Depth(gl,size,units.uStaticDepth);
-      this.moving = new Depth(gl,size/2,units.uMovingDepth);
+      this.moving = new Depth(gl,f.level === 1 ? 512 : size/2,units.uMovingDepth);
       this.dirty = true;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.fb);
