@@ -23,7 +23,7 @@ for(const stage of Object.values(STAGES)){
 import {lookAt,mul,perspective} from '../src/world/math';
 import type {Frame} from '../src/world/frame';
 
-it('picks cast members, solos at 20%, leads, mutes and returns',()=>{
+it('picks cast members, solos the held group, leads, mutes and returns',()=>{
   const c=animals();
   c.populateCast(STAGES.study.cast,[0,-22,0],7,1);
   const view=lookAt([0,-18,45],[0,-18,0],[0,1,0]);
@@ -36,14 +36,14 @@ it('picks cast members, solos at 20%, leads, mutes and returns',()=>{
     expect(c.groupAt(vp,p.x,p.y,390,844)).toBe(i);
     c.note(c.groups[i].voice);expect(c.flashOf(i)).toBe(1);
   }
-  c.hold(0);expect(c.brightness(1)).toBe(.2);expect(c.brightness(0)).toBe(1);
+  c.hold(0);expect(c.brightness(1)).toBe(.42);expect(c.brightness(0)).toBe(1);
   c.dim(0,.5);expect(c.brightness(0)).toBe(.5);
   c.hover=1;
-  c.lead(0,[-5,-15,8]);tick(110);
+  c.lead(0,[-5,-15,8]);tick(130);
   expect(c.groupPos(0)![0]).toBeLessThan(-4);
   c.hold(-1);c.mute(0,true);tick(150);
   expect(c.screenOf(vp,0)!.x).toBeGreaterThan(.8);
-  c.mute(0,false);tick(150);
+  c.mute(0,false);tick(330);
   expect(Math.abs(c.screenOf(vp,0)!.x)).toBeLessThan(.4);
   expect(c.flashOf(0)).toBeLessThan(.001);
 });
@@ -68,10 +68,10 @@ it('keeps anemones fixed, breaches the waterline and changes pace',()=>{
   c.note('arp');step(20);
   expect(c.groupPos(garden)).toEqual(location);
   for(const stage of [STAGES.move,STAGES.skipping]){
-    c.populateCast(stage.cast,[0,-2,0],4,.5);
+    c.configureStage(stage);c.populateCast(stage.cast,[0,-2,0],4,.5);
     step(1);expect(c.groupPos(0)![1]).toBeLessThan(0);
-    c.note('bells');step(30);expect(c.groupPos(0)![1]).toBeGreaterThan(0);
-    step(120);expect(c.groupPos(0)![1]).toBeLessThan(0);
+    c.note('bells');step(64);expect(c.groupPos(0)![1]).toBeGreaterThan(0);
+    step(180);expect(c.groupPos(0)![1]).toBeLessThan(0);
   }
   const swim=(speed:number,n:number)=>{
     c.populateCast(STAGES.study.cast,[0,-22,0],2,.5);

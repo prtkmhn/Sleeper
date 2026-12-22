@@ -1,0 +1,238 @@
+// How a player animal moves. Everything here steers: an animal swims along its own nose, turns with weight,
+// banks and curves its spine into the turn. Music never sets a position. It feeds a slow "energy" that
+// changes pace, effort and which behaviour comes next.
+import { type V3, add, clamp, cross, dot, len, norm, scale, smooth, sub } from '../math';
+
+export type Kind = 'cruise' | 'soar' | 'play' | 'hunt' | 'flit' | 'drift' | 'school';
+export type Act = 'cruise' | 'near' | 'dive' | 'rise' | 'circle' | 'roll' | 'gather';
+
+export interface Style {
+  kind: Kind;
+  /** Cruising speed in units a second. */
+  speed: number;
+  /** Half width, height and depth of the home range. */
+  range: V3;
+  /** Fastest turn, radians a second. */
+  turn: number;
+  acts: Act[];
+  leap?: { rise: number; seconds: number; rest: number };
+}
+
+const style = (kind: Kind, speed: number, range: V3, turn: number, acts: Act[], leap?: Style['leap']): Style => ({ kind, speed, range, turn, acts, leap });
+const LARGE: Act[] = ['cruise', 'rise', 'near', 'cruise', 'dive'];
+
+const STYLES: Record<string, Style> = {
+  spermWhale: style('cruise', 1.9, [1, 3.4, 9], .3, ['cruise', 'near', 'dive', 'rise', 'roll']),
+  blueWhale: style('cruise', 2.1, [1, 3, 10], .27, LARGE),
+  humpback: style('cruise', 2.3, [1, 2.8, 9], .36, ['cruise', 'near', 'roll', 'dive', 'rise'], { rise: 7.5, seconds: 5.6, rest: 34 }),
+  babyHumpback: style('cruise', 2.6, [1, 3.6, 9], .46, ['cruise', 'roll', 'near', 'rise', 'dive']),
+  whaleShark: style('cruise', 2.2, [1, 2.8, 10], .32, LARGE),
+  manta: style('soar', 2.7, [.92, 3.4, 9], .5, ['cruise', 'circle', 'near', 'rise', 'roll', 'dive']),
+  batRay: style('soar', 2.6, [.9, 3.3, 9], .62, ['cruise', 'circle', 'rise', 'near', 'dive']),
+  eagleRay: style('soar', 3.1, [1, 3.6, 10], .6, ['cruise', 'near', 'circle', 'rise', 'dive']),
+  turtle: style('cruise', 1.9, [.82, 3.6, 8], .4, ['cruise', 'rise', 'near', 'dive']),
+  seal: style('play', 3.7, [.86, 3.2, 8], .82, ['cruise', 'roll', 'dive', 'circle', 'rise', 'near']),
+  seaLion: style('play', 4.2, [.9, 3.4, 8], 1, ['roll', 'circle', 'near', 'dive', 'cruise', 'rise']),
+  dolphin: style('play', 5.8, [1, 2.4, 9], .9, ['cruise', 'near', 'circle', 'dive'], { rise: 6.4, seconds: 2.5, rest: 7 }),
+  sailfish: style('hunt', 5.6, [1.1, 2.6, 11], .85, ['cruise', 'circle', 'near', 'dive', 'rise']),
+  flyingFish: style('hunt', 5.2, [1, 1.2, 7], 1.2, ['cruise', 'near', 'circle'], { rise: 4.2, seconds: 2.1, rest: 5 }),
+  parrotfish: style('flit', 1.9, [.75, 2.6, 5], 1.3, ['cruise', 'dive', 'near', 'rise']),
+  clownfish: style('flit', 1.7, [1.9, 1.1, 1.7], 2.6, ['cruise', 'gather']),
+  garibaldi: style('flit', 2, [.8, 3.4, 5], 1.5, ['cruise', 'rise', 'near', 'dive']),
+  wrasse: style('flit', 2.4, [.86, 3.6, 6], 1.7, ['cruise', 'dive', 'near', 'rise', 'gather']),
+  butterflyfish: style('flit', 1.7, [.82, 3.4, 5], 1.6, ['cruise', 'gather', 'near', 'rise']),
+  jelly: style('drift', .6, [.5, 4.6, 4], .1, ['cruise', 'rise', 'gather', 'dive']),
+  combJelly: style('drift', .55, [.5, 4, 4], .1, ['cruise', 'rise', 'dive']),
+  siphonophore: style('drift', .5, [.4, 3, 4], .06, ['cruise', 'near', 'rise']),
+  angler: style('cruise', .85, [.5, 1.5, 4], .4, ['cruise', 'near', 'rise']),
+  seaOtter: style('drift', .5, [.45, .5, 3], .1, ['cruise', 'roll']),
+  school: style('school', 3, [.92, 3.6, 8], .75, ['cruise', 'circle', 'near', 'rise', 'circle', 'dive']),
+};
+export const styleOf = (id: string, school: boolean): Style => (!school && STYLES[id]) || STYLES.school;
+
+/** Smooth value noise in -1..1: a slow, never repeating drift with continuous speed. */
+export function drift(seed: number, t: number): number {
+  const i = Math.floor(t), u = t - i;
+  const at = (n: number) => { const s = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+  const k = u * u * u * (u * (u * 6 - 15) + 10);
+  return at(i) + (at(i + 1) - at(i)) * k;
+}
+
+/** One behaviour's pull on the route. All of them are eased, so one flows into the next. */
+interface Shape { lift: number; reach: number; tight: number; pace: number }
+const SHAPES: Record<Act, Shape> = {
+  cruise: { lift: 0, reach: 0, tight: 1, pace: 1 },
+  near: { lift: -.35, reach: 8, tight: .8, pace: 1.12 },
+  dive: { lift: -1.4, reach: -2, tight: 1, pace: 1.18 },
+  rise: { lift: 1.3, reach: 2, tight: .9, pace: .92 },
+  circle: { lift: .2, reach: 1, tight: .5, pace: 1.06 },
+  roll: { lift: .3, reach: 4, tight: .9, pace: 1.12 },
+  gather: { lift: .4, reach: 3, tight: .55, pace: 1 },
+};
+
+/** A group's shared state of mind: where on its route it is, and what it is doing there. */
+export class Intent {
+  angle: number;
+  energy = 0;
+  act: Act = 'cruise';
+  /** 0..1 through a slow barrel roll, 1 when not rolling. */
+  roll = 1;
+  /** Seconds into the current leap, or -1. */
+  leap = -1;
+  /** A slow swell of the fins that follows the phrase, never faster than a real stroke. */
+  stroke = 0;
+  private drive = 0;
+  private strokeAge = 9;
+  private rested: number;
+  private actAge = 0;
+  private hold: number;
+  private step = 0;
+  private wantLeap = false;
+  shape: Shape = { ...SHAPES.cruise };
+
+  constructor(readonly style: Style, readonly seed: number) {
+    this.angle = seed * 2.4;
+    this.hold = 7 + 4 * (.5 + .5 * drift(seed, 3.3));
+    this.rested = style.leap ? style.leap.rest : 0;
+  }
+
+  /** A musical note: a little more energy, and permission to begin something new. */
+  note(): void {
+    this.drive = Math.min(1, this.drive + .34);
+    if (this.strokeAge > 1.7) this.strokeAge = 0;
+    const jump = this.style.leap;
+    if (jump && this.leap < 0 && this.rested >= jump.rest) this.wantLeap = true;
+    if (this.actAge > this.hold) this.next();
+  }
+
+  private next(): void {
+    const { acts } = this.style;
+    this.step += 1 + (drift(this.seed + 5, this.step + .5) > .35 ? 1 : 0);
+    this.act = acts[this.step % acts.length];
+    this.actAge = 0;
+    this.hold = 9 + 5 * (.5 + .5 * drift(this.seed + 1, this.step * 1.7));
+    if (this.act === 'roll') this.roll = 0;
+  }
+
+  advance(dt: number): void {
+    this.actAge += dt; this.strokeAge += dt; this.rested += dt;
+    if (this.actAge > this.hold + 6) this.next();
+    this.drive *= Math.exp(-dt / 2.4);
+    this.energy += (this.drive - this.energy) * (1 - Math.exp(-dt * 1.5));
+    this.stroke = this.strokeAge < 1.7 ? Math.sin(Math.PI * this.strokeAge / 1.7) ** 2 : 0;
+    const to = SHAPES[this.act], k = 1 - Math.exp(-dt * .55);
+    for (const key of ['lift', 'reach', 'tight', 'pace'] as const) this.shape[key] += (to[key] - this.shape[key]) * k;
+    if (this.roll < 1) this.roll = Math.min(1, this.roll + dt / (this.style.kind === 'play' ? 2.6 : 5.5));
+    if (this.leap >= 0) {
+      this.leap += dt;
+      if (this.leap > this.style.leap!.seconds + 1.6) { this.leap = -1; this.rested = 0; }
+    }
+  }
+
+  get pace(): number { return this.shape.pace * (.82 + .5 * this.energy) * (1 + .1 * drift(this.seed + 9, this.angle * 1.3)); }
+
+  /** Whether a leap asked for by the music begins now. */
+  launch(): boolean {
+    if (!this.wantLeap || this.leap >= 0) return false;
+    this.wantLeap = false; this.leap = 0;
+    return true;
+  }
+
+  /** A point `ahead` radians further along a loop that keeps changing its own outline. */
+  route(centre: V3, reach: number, ahead = 0): V3 {
+    const { range, kind } = this.style, s = this.shape, a = this.angle + ahead, n = this.seed;
+    const rx = (kind === 'flit' && range[0] > 1.5 ? range[0] : range[0] * reach) * s.tight, rz = range[2] * (.45 + .55 * s.tight);
+    // Slide between an open loop and a figure of eight as the route goes on.
+    const eight = smooth(-.25, .55, drift(n + 2, a * .13));
+    const x = Math.sin(a) + .2 * drift(n + 3, a * .43);
+    const z = Math.cos(a) * (1 - eight) + Math.sin(2 * a) * eight * .8 + .24 * drift(n + 4, a * .37);
+    const y = .7 * Math.sin(a * .63 + n) + .75 * drift(n + 6, a * .31) + s.lift;
+    // The view narrows toward the viewer, so a close pass is also a more central one.
+    const depth = rz * z + s.reach, near = clamp(1 - depth / 40, .45, 1.35);
+    return [centre[0] + rx * x * near, centre[1] + range[1] * y * Math.min(1, near), centre[2] + depth];
+  }
+
+  /** Radians of the route covered in one second at cruising speed. */
+  rate(reach: number): number {
+    const { range, speed } = this.style;
+    return speed / Math.max(3, (range[0] * reach + range[2]) * .5 * (.35 + .65 * this.shape.tight));
+  }
+}
+
+export interface Body { pos: V3; dir: V3; roll: number; bend: number; yawRate: number; pitchRate: number; speed: number; effort: number }
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * Swims `b` toward a goal. It can only move along its nose: to reach something behind it, it has to come about.
+ * `chase` (0..1) is how urgently it follows a finger or leaves; it turns and sprints harder then.
+ */
+export function swim(b: Body, goal: V3, speed: number, turn: number, length: number, dt: number, chase = 0, arrive = 2): void {
+  const to = sub(goal, b.pos), d = len(to);
+  const flat = Math.hypot(to[0], to[2]);
+  const yaw = Math.atan2(b.dir[2], b.dir[0]), pitch = Math.asin(clamp(b.dir[1], -1, 1));
+  // Close to the goal the heading matters less than staying calm, so ease off instead of circling a point.
+  const care = clamp(d / (length * .3 + .4));
+  const yawError = wrap(Math.atan2(to[2], to[0]) - yaw) * care;
+  const pitchError = clamp(Math.atan2(to[1], Math.max(flat, d * .35)), -.95, .95) * care - pitch;
+  const limit = turn * (1 + 3 * chase);
+  const inertia = 1 - Math.exp(-dt * (2.2 + 5 * chase));
+  b.yawRate += (clamp(yawError * (1.1 + 2.4 * chase), -limit, limit) - b.yawRate) * inertia;
+  b.pitchRate += (clamp(pitchError * (1 + 2 * chase), -limit * .75, limit * .75) - b.pitchRate) * inertia;
+  const heading = yaw + b.yawRate * dt, slope = clamp(pitch + b.pitchRate * dt, -1.1, 1.1);
+  b.dir = [Math.cos(heading) * Math.cos(slope), Math.sin(slope), Math.sin(heading) * Math.cos(slope)];
+  // Slow into a sharp turn, sprint when far behind.
+  const facing = .5 + .5 * Math.cos(yawError);
+  const want = speed * clamp(d / arrive, chase ? .04 : .32, 1.7 + 4.2 * chase) * (.45 + .55 * facing);
+  const before = b.speed;
+  b.speed += (want - b.speed) * (1 - Math.exp(-dt * (.9 + 4 * chase)));
+  b.pos = add(b.pos, scale(b.dir, b.speed * dt));
+  const push = clamp((want - before) / Math.max(.3, speed), -.6, 1);
+  b.effort += (clamp(.62 + .8 * push + .5 * Math.abs(b.yawRate) / Math.max(.1, turn) * .5, .3, 1.7) - b.effort) * (1 - Math.exp(-dt * 1.4));
+  const curve = clamp(b.yawRate * length / (2 * Math.max(.6, b.speed)), -.3, .3);
+  b.bend += (curve - b.bend) * (1 - Math.exp(-dt * 2.4));
+  const bank = clamp(b.yawRate * (.5 + b.speed * .16), -.75, .75);
+  b.roll += (bank - b.roll) * (1 - Math.exp(-dt * 1.9));
+}
+
+/** Tilts a flat animal so its back or belly, not its edge, turns to the viewer. */
+export function present(dir: V3, pos: V3, cam: V3, amount: number): number {
+  const side = norm(cross(dir, [0, 1, 0]));
+  return amount * dot(side, norm(sub(cam, pos)));
+}
+
+/** Where a leaping animal is above its entry line, 0..1, and how far along (smooth at the water, so no snap). */
+export function arc(age: number, seconds: number): number {
+  return age <= 0 || age >= seconds ? 0 : Math.sin(Math.PI * age / seconds) ** 1.5;
+}
+
+/** The path a school's leader has swum. Fish further back follow the same water round each bend. */
+export class Trail {
+  private points: V3[] = [];
+  static readonly step = .6;
+  clear(): void { this.points = []; }
+  push(p: V3): void {
+    const last = this.points[0];
+    if (last && len(sub(p, last)) > 12) this.points = [];
+    if (!this.points.length || len(sub(p, this.points[0])) >= Trail.step) {
+      this.points.unshift([...p]);
+      if (this.points.length > 48) this.points.pop();
+    }
+  }
+  /** The point `back` units behind the leader at `p`, and the way the water ran there. */
+  at(p: V3, dir: V3, back: number): { p: V3; dir: V3 } {
+    if (back <= 0 || this.points.length < 2) return { p: add(p, scale(dir, -back)), dir };
+    let from = p, left = back;
+    for (const q of this.points) {
+      const gap = len(sub(from, q));
+      if (gap > 1e-4) {
+        const way = scale(sub(from, q), 1 / gap);
+        if (gap >= left) return { p: add(from, scale(way, -left)), dir: way };
+        left -= gap;
+      }
+      from = q;
+    }
+    const n = this.points.length, way = norm(sub(this.points[n - 2], this.points[n - 1]));
+    return { p: add(from, scale(way, -left)), dir: way };
+  }
+}
