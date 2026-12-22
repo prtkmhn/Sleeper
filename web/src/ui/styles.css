@@ -426,3 +426,34 @@ button:active { opacity: .78; }
 .g-spread .second { animation-name:spread-back; }
 @keyframes spread-out { from { transform:translateX(18px) } to { transform:translateX(78px) } }
 @keyframes spread-back { from { transform:translateX(-18px) } to { transform:translateX(-78px) } }
+
+/* Sounds by name, one clear click each; dots on a narrow screen. */
+.sound-dots { align-items:center; gap:2px; }
+.sound-dots button span { display:none; }
+.sound-dots .sound-step { width:48px; height:48px; border-radius:50%; opacity:.8; }
+.sound-dots .sound-step:hover { background:#ffffff1f; opacity:1; }
+.sound-step svg { width:24px; fill:none; stroke:white; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.world-name { pointer-events:auto; min-height:32px; padding:4px 14px; border-radius:20px; font:inherit; letter-spacing:inherit; color:inherit; text-transform:inherit; }
+.world-name:hover { background:#ffffff1f; }
+.garden button { cursor:pointer; }
+.garden button:focus-visible { outline:2px solid #bdf1ff; outline-offset:2px; }
+.recall { width:auto; min-height:46px; display:flex; align-items:center; gap:8px; padding:0 14px 0 11px; font-size:13px; }
+.recall:hover { background:#1c5c80; }
+.recall svg { flex:none; }
+.go-back { background:#06223ea8; border-radius:24px; }
+.desk { display:none; }
+@media(min-width:900px) and (min-height:541px) {
+  .sound-dots { gap:6px; margin-top:8px; }
+  .sound-dots button:not(.sound-step) { width:auto; height:44px; padding:0 17px; background:#06223e66; box-shadow:inset 0 0 0 1px #c9f0ff38; }
+  .sound-dots button:not(.sound-step):hover { background:#1c5c80aa; }
+  .sound-dots [aria-current=true]:not(.sound-step) { background:#dff6ffe6; }
+  .sound-dots i { display:none; }
+  .sound-dots button span { display:inline; font-size:14px; text-shadow:none; color:#eafaff; }
+  .sound-dots [aria-current=true] span { color:#04263c; font-weight:600; }
+  .g-title { font-size:46px; }
+  .desk { position:absolute; z-index:2; left:22px; bottom:30px; width:190px; display:grid; grid-template-columns:auto auto; gap:8px 6px; font-size:13px; color:#dff4fb; text-shadow:0 1px 5px #001528; }
+  .desk label { grid-column:1/-1; display:grid; grid-template-columns:62px 1fr; align-items:center; }
+  .desk input[type=range] { width:100%; min-height:32px; }
+  .desk button { min-height:40px; border-radius:20px; background:#06223e88; box-shadow:inset 0 0 0 1px #c9f0ff38; font-size:13px; }
+  .desk button:hover { background:#1c5c80; }
+}

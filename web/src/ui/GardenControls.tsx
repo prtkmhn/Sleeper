@@ -27,14 +27,15 @@ export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools 
 }
 
 const STEPS = [
-  { cls:'hold', text:'Tap a player to cue it. Hold to hear it alone.' },
-  { cls:'up', text:'Drag up or down on a player to change its volume.' },
-  { cls:'side', text:'Flick a player sideways to mute. Tap its icon to recall.' },
-  { cls:'side', text:'Sweep across open water to switch sounds.' },
+  { cls:'hold', text:'Tap an animal and it shows off. Hold it to hear it alone.' },
+  { cls:'up', text:'Drag an animal and it follows you. Higher is louder, lower is softer.' },
+  { cls:'side', text:'Throw it off the screen to silence it. Its button brings it back.' },
+  { cls:'side', text:'Drag the water to look all around you.' },
+  { cls:'hold', text:'Double-tap to swim there. With a mouse, scroll or press W A S D.' },
   { cls:'circle', text:'Circle faster or slower to set the tempo.' },
   { cls:'pair', text:'Move two fingers up or down for master volume.' },
   { cls:'spread', text:'Spread two fingers to open the ocean map.' },
-  { cls:'hold', text:'Tap the water for a note. Hold for tools and moods.' },
+  { cls:'hold', text:'Tap the water for a note. Hold, then draw, for a melody.' },
   { cls:'tilt', text:'Tilt your phone to look around.' },
 ];
 export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt: boolean }) {

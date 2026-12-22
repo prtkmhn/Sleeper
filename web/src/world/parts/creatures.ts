@@ -2331,6 +2331,7 @@ export class Creatures {
   /** A note of this part sounded: every group playing it lights up without accelerating. */
   note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0;
       this.formations[i].intent?.note(); } }); }
+  perform(i:number):void { this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */

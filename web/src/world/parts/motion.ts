@@ -105,6 +105,14 @@ export class Intent {
     if (this.actAge > this.hold) this.next();
   }
 
+  /** Asked by hand: a leap where there is air above, otherwise a slow roll or a new line. */
+  perform(): void {
+    this.drive = 1;
+    if (this.style.leap && this.leap < 0) { this.wantLeap = true; return; }
+    if (this.style.kind !== 'drift' && this.style.kind !== 'flit' && this.roll >= 1) this.roll = 0;
+    else this.next();
+  }
+
   private next(): void {
     const { acts } = this.style;
     this.step += 1 + (drift(this.seed + 5, this.step + .5) > .35 ? 1 : 0);

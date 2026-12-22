@@ -113,3 +113,12 @@ export function conductGesture(input: Stroke) {
   if(chord<34 || path.some(p=>Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))>chord*2.8)) return 'none';
   return dt>=120 && length<1.38*Math.hypot(x,y) && length/dt<.38 && length>12 && Math.max(x,y)>1.15*Math.min(x,y)?'look':'none';
 }
+
+/** The way a stroke was still moving when it was let go (x right, y up), if it was thrown. */
+export function flick(path: Sample[]): readonly [number, number] | undefined {
+  const b = path[path.length - 1], a = path.find((p) => b.t - p.t <= 110) ?? path[0];
+  const from = a === b ? path[Math.max(0, path.length - 2)] : a;
+  const dx = b.x - from.x, dy = b.y - from.y, far = Math.hypot(dx, dy);
+  if (Math.hypot(b.x - path[0].x, b.y - path[0].y) < 55 || far < 30 || far / Math.max(16, b.t - from.t) < .75) return undefined;
+  return [dx / far, -dy / far];
+}

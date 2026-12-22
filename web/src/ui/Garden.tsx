@@ -10,7 +10,7 @@ import { stageFor, stagesIn, WORLD_NAME, STAGES, STAGE_WORLDS } from '../core/st
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, recoverAudio, selectMode, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, recoverAudio, selectMode, setVolume, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -237,6 +237,30 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   },[api,s.modeId,eraIdx]);
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
 
+  // Swim with the keys: W A S D or the arrows, E up, Q down.
+  const swim = useRef(new Set<string>());
+  useEffect(()=>{
+    const KEYS:Record<string,[number,number,number]>={
+      w:[1,0,0],arrowup:[1,0,0],s:[-1,0,0],arrowdown:[-1,0,0],a:[0,-1,0],arrowleft:[0,-1,0],d:[0,1,0],arrowright:[0,1,0],e:[0,0,1],q:[0,0,-1],
+    };
+    const go=()=>{
+      const sum=[0,0,0];
+      swim.current.forEach(k=>KEYS[k].forEach((v,i)=>{sum[i]+=v;}));
+      api?.travel?.(sum[0],sum[1],sum[2]);
+    };
+    const down=(e:KeyboardEvent)=>{
+      const k=e.key.toLowerCase();
+      if(!KEYS[k]||mapOn||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open],[role="dialog"]')) return;
+      if((e.target as Element)?.closest('input,textarea,select,[contenteditable]')) return;
+      e.preventDefault();
+      if(!swim.current.has(k)) { swim.current.add(k); go(); }
+    };
+    const up=(e:KeyboardEvent)=>{ if(swim.current.delete(e.key.toLowerCase())) go(); };
+    const stop=()=>{ if(swim.current.size) { swim.current.clear(); go(); } };
+    window.addEventListener('keydown',down); window.addEventListener('keyup',up); window.addEventListener('blur',stop);
+    return ()=>{ stop(); window.removeEventListener('keydown',down); window.removeEventListener('keyup',up); window.removeEventListener('blur',stop); };
+  },[api,mapOn]);
+
   useEffect(()=>{
     const handle=(e:KeyboardEvent)=>{
       if(e.key==='Escape' && showGuide) { closeGuide(); return; }
@@ -247,13 +271,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if(!c) return;
       switch(e.key) {
         case ' ': if((e.target as Element)?.closest('button')||e.repeat) return; toggle(); break;
-        case 'ArrowLeft': step(-1); break;
-        case 'ArrowRight': step(1); break;
-        case 'ArrowUp': c.tempo(c.scale+.05); break;
-        case 'ArrowDown': c.tempo(c.scale-.05); break;
+        case '[': case ',': step(-1); break;
+        case ']': case '.': step(1); break;
+        case '=': case '+': c.tempo(c.scale+.05); break;
+        case '-': c.tempo(c.scale-.05); break;
+        case 'h': api?.goHome?.(); break;
         case 'm': mood(); break;
         case 't': setMenu(true); break;
-        case 'Escape': if(c.solo>=0) c.partAction(c.solo,'solo'); break;
+        case 'Escape': if(c.solo>=0) c.partAction(c.solo,'solo'); else api?.goHome?.(); break;
         default:return;
       }
       e.preventDefault();
@@ -280,15 +305,18 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           <button className="recall" key={i} aria-label={'Recall '+musician(api,i).label}
             onClick={()=>controller.current?.partAction(i,'mute')}>
             <svg viewBox="0 0 24 24"><path d="M2 7v10l5-4q8 8 15-1-7-9-15-1Z"/><circle cx="17" cy="12" r="1"/></svg>
+            <span>Bring back {musician(api,i).label.split(' · ')[0].toLowerCase()}</span>
           </button>)}
       </aside>
       <header className="g-head">
-        <p className="g-eyebrow">{mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
+        <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]} <span aria-hidden="true">⌄</span></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && !era && !closingJourney && <>
           <nav className="sound-dots" aria-label="Sounds in this world">
+            <button className="sound-step" aria-label="Previous sound" onClick={()=>step(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
             {stagesIn(stage?.world ?? realm).map(id => <button key={id} title={STAGES[id]?.name ?? modeById(id).name} aria-label={STAGES[id]?.name ?? modeById(id).name}
-              aria-current={base.id === id} onClick={() => navigate(id)}><i /></button>)}
+              aria-current={base.id === id} onClick={() => navigate(id)}><i /><span>{STAGES[id]?.name ?? modeById(id).name}</span></button>)}
+            <button className="sound-step" aria-label="Next sound" onClick={()=>step(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
           </nav>
         </>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
@@ -315,6 +343,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
           : !closingJourney && <p className={showGuide && tool === 'listen' ? 'g-hint guide' : 'g-hint'}>{hint}</p>}
+        {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
@@ -322,6 +351,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
       </footer>
 
+      {!mapOn && !closingJourney && <aside className="desk" aria-label="Volume and tempo">
+        <label>Volume<input type="range" min={0} max={1} step={.01} value={st.volume} onChange={e=>setVolume(+e.target.value)} /></label>
+        <label>Tempo<input type="range" min={.85} max={1.15} step={.01} value={controller.current?.scale??1} onChange={e=>controller.current?.tempo(+e.target.value)} /></label>
+        <button onClick={()=>setShowGuide(true)}>How to play</button>
+        <button onClick={()=>setMenu(true)}>Tools</button>
+      </aside>}
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
       {showGuide && <GhostGuide onDone={closeGuide} withTilt={tiltSupported()} />}
@@ -348,8 +383,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Tap a player to cue it. Hold to solo, drag vertically for level or flick sideways to mute. Tap its icon to bring it back.</p>
-          <p className="hint">Tap water for a note. Sweep across for another sound or circle to set the tempo. Move two fingers together for volume or spread them for the map.</p>
+          <p className="hint">Tap an animal and it shows off. Drag it and it swims after you: higher is louder, lower is softer. Hold it to hear it alone. Throw it off the screen to silence it.</p>
+          <p className="hint">Drag the water to look all around. Scroll, press W A S D or double-tap to swim there. Hold, then draw, for a melody. With two fingers, move for volume or spread for the map.</p>
         </Sheet>
       )}
     </main>

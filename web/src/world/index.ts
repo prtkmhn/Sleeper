@@ -114,6 +114,8 @@ export interface World {
   mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   /** Brightness of group i, 0..2, following its volume. */
   dim?(i: number, amount: number): void;
+  /** Group i shows off once: a leap, a roll or a burst of speed. */
+  perform?(i: number): void;
   /** The group under the mouse lights up; -1 for none. */
   hover(i: number): void;
   /** A note of this part sounded: its animals light up. */
@@ -864,6 +866,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.lead(i, pointAt(nx, ny, dist));
     },
     hold(i) { lastTouch = time; creatures.selected = i; },
+    perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { creatures.note(v); scenery.note?.(v); },

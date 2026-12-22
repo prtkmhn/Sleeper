@@ -4,7 +4,7 @@ import { stageFor } from '../../core/stage';
 import { animalName } from '../fish';
 
 export type Ensemble = World & {
-  mute?(i: number, on: boolean): void;
+  mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   dim?(i: number, amount: number): void;
 };
 
@@ -36,7 +36,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups;
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
-        const visible = groups[i] && !muted.has(i) && (t-start<8000 || (until.get(i) ?? 0)>t);
+        const visible = groups[i] && !muted.has(i), bright = t-start<8000 || (until.get(i) ?? 0)>t;
         const p = visible && world.groupScreen?.(i);
         let el = nodes[i];
         if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {
@@ -60,7 +60,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if(y===undefined) { el.style.opacity='0'; continue; }
         rows.push({x,y,width});
         el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)';
-        el.style.opacity='1';
+        el.style.opacity=bright?'1':'.5';
       }
     },
   };

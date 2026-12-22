@@ -5,7 +5,7 @@ import { PARTS } from '../../core/voices';
 import { getSession, play, setVolume } from '../../state/session';
 import { settings } from '../../state/store';
 import { noteFishParts } from '../fish';
-import { conductGesture, turnsAround, HOLD_MS, type Sample } from '../gestures';
+import { conductGesture, flick, turnsAround, HOLD_MS, type Sample } from '../gestures';
 import { musician, tags, type Ensemble } from './players';
 
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
@@ -24,6 +24,9 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(actions.peek) actions.peek(id);
     else world?.mapHover?.(id);
   }
+  // The sea turns with a mouse at any speed; the cursor says what is under it.
+  const cursor=(name:string)=>{ if(el.style.cursor!==name) el.style.cursor=name; };
+  cursor('grab');
   const labels=world && tags(root,world,performance.now());
   const muted=new Set<number>(), levels=new Map<number,number>();
   let solo=-1, scale=1, timer=0, focusTimer=0;
@@ -55,16 +58,17 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   function brightness(i:number) {
     if(muted.has(i)) return 0;
-    if(solo>=0 && i!==solo) return .2;
+    if(solo>=0 && i!==solo) return .6;
     return 1+(levels.get(i)??0);
   }
-  function partAction(i:number,kind:'solo'|'cue'|'mute'|'swell',amount=0) {
+  function partAction(i:number,kind:'solo'|'cue'|'mute'|'swell',amount=0,way?:readonly [number,number]) {
     if(!world?.groups[i]) return;
     const {part}=musician(world,i);
     labels?.show(i);
     if(kind!=='solo'||solo!==i) light.flash(kind,clamp(amount,-1,1),i);
     if(kind==='cue') {
       command({kind,part});
+      world.perform?.(i);
       if(solo<0) {
         select(i);
         focusTimer=window.setTimeout(()=>select(-1),2200);
@@ -78,7 +82,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     } else {
       if(kind==='mute') {
         if(muted.has(i)) muted.delete(i); else muted.add(i);
-        world.mute?.(i,muted.has(i));
+        if(way && muted.has(i)) world.mute?.(i,true,way); else world.mute?.(i,muted.has(i));
         amount=muted.has(i)?-1:levels.get(i)??0;
         actions.update();
       } else {
@@ -97,11 +101,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   let path:Sample[]=[], hit=-1, held=false, level=0, master=0, dragging=false;
   const drawn:Sample[]=[];
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
-  let right=false, completed=0, looking=false;
+  let right=false, completed=0, looking=false, mouse=false;
+  let tapped:Sample|undefined;
+  const heading=():readonly [number,number]|undefined=>flick(path);
   function baton(final:boolean) {
     const xs=path.map(q=>q.x),ys=path.map(q=>q.y);
     const turns=Math.abs(turnsAround(path,(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2));
-    if(!final && turns<completed+.9) return;
+    if((!final && turns<completed+.9) || (mouse && turns<1.7)) return;
     completed=turns;
     tempo(1100*turns/Math.max(1,path[path.length-1].t-path[0].t));
   }
@@ -115,7 +121,10 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function cancel() {
     clearTimeout(timer);
     if(held && solo>=0) partAction(solo,'solo');
-    path=[]; contacts.clear(); pair=undefined; held=false; dragging=false;
+    else if(dragging && !held) world?.hold?.(solo);
+    if(looking) world?.grip?.(false);
+    path=[]; contacts.clear(); pair=undefined; held=false; dragging=false; looking=false;
+    cursor('grab');
   }
   function down(e:PointerEvent) {
     if(contacts.size>=2 || (e.button!==0 && e.button!==2)) return;
@@ -130,7 +139,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       pair={...geometry(),volume:false};
       return;
     }
-    path=[p]; completed=0; looking=false;
+    path=[p]; completed=0; looking=false; mouse=e.pointerType==='mouse';
     right=e.button===2;
     if(right) return;
     if(map) return;
@@ -139,22 +148,28 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     level=levels.get(hit)??0;
     const s=getSession();
     if(!s.playing && !s.starting) void play(mode,true);
+    cursor('grabbing');
     timer=window.setTimeout(()=>{
       held=true;
       if(hit>=0) partAction(hit,'solo');
-      else path.push({...p,t:p.t+300});
-    },hit>=0?HOLD_MS:300);
+      else { path.push({...p,t:p.t+300}); light.flash('accent',0,...norm(p)); cursor('crosshair'); }
+    },hit>=0?HOLD_MS:mouse?420:300);
   }
   function move(e:PointerEvent) {
     const p=point(e);
     if(!contacts.has(e.pointerId)) {
       if(map && e.pointerType==='mouse')preview(p);
-      if(!contacts.size && e.pointerType==='mouse' && !map) world?.hover?.(world.groupAt?.(...norm(p)));
+      if(!contacts.size && e.pointerType==='mouse' && !map){
+        const over=world?.groupAt?.(...norm(p))??-1;
+        world?.hover?.(over);
+        if(over>=0) labels?.show(over);
+        else world?.lead?.(-1,...norm(p));
+        cursor(over>=0?'pointer':'grab');
+      }
       return;
     }
     contacts.set(e.pointerId,p);
     if(map && !pair){preview(p);return;}
-    if(held && hit>=0) return;
     if(pair) {
       const g=geometry(), travel=pair.y-g.y;
       const kind=conductGesture({target:'pair',spread:g.span-pair.span,travel,zoomable:true});
@@ -174,6 +189,9 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(path.length>=1024) path=path.filter((_,i)=>i%2===0);
     const prev=path[path.length-1];
     path.push(p);
+    if(hit<0 && !looking && !held && mouse && Math.hypot(path[0].x-p.x,path[0].y-p.y)>=5) {
+      looking=true; world?.grip?.(true); clearTimeout(timer);
+    }
     if(hit<0){
       const dx=prev.x-p.x,dy=prev.y-p.y,ds=Math.hypot(dx,dy);
       const [x,y]=norm(p);
@@ -190,8 +208,9 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       }else if(ds>0){
         const speed=ds/Math.max(1,p.t-prev.t);
         if(path.length%4===0) world?.stir?.(x,y,speed>.7?1:.22);
-        if(speed<.38 && (looking || conductGesture({target:'water',path})==='look')){
+        if(looking || (speed<.38 && conductGesture({target:'water',path})==='look')){
           const factor=2.3/Math.min(680,el.clientWidth);
+          if(!looking) world?.grip?.(true);
           world?.drag?.((looking?dx:path[0].x-p.x)*factor,(looking?dy:path[0].y-p.y)*factor*.55);
           looking=true;
         }
@@ -199,9 +218,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     }
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
     if(hit<0 && path.length%6===0 && conductGesture({target:'water',path})==='tempo') baton(false);
-    if(hit>=0 && (dragging || conductGesture({target:'player',path})==='swell')) {
+    if(hit>=0 && (dragging || Math.hypot(path[0].x-p.x,path[0].y-p.y)>=9)) {
+      // In hand: it swims after the pointer, louder as it is lifted and softer as it sinks.
+      if(!dragging && !held) { world?.hold?.(hit); labels?.show(hit); }
       dragging=true;
-      partAction(hit,'swell',level+(path[0].y-p.y)/160);
+      world?.lead?.(hit,...norm(p));
+      const up=path[0].y-p.y, far=Math.abs(up)-24;
+      if(far>0) partAction(hit,'swell',level+Math.sign(up)*far/200);
     }
   }
   function up(e:PointerEvent) {
@@ -209,25 +232,42 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const p=point(e), a=path[0];
     if(pair && !pair.volume)world?.zoom?.(map?1:0);
     if(held && hit<0 && path.length===2) actions.tools();
+    if(dragging && !held) {
+      path.push(p);
+      const way=heading();
+      if(way) { levels.set(hit,level); partAction(hit,'mute',0,way); }
+    }
     if(held || pair || dragging || right) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});
     if(map) {
       const id=world?.mapHit?.(...norm(p));
       if(id && Math.hypot(a.x-p.x,a.y-p.y)<12) actions.dive(id);
-    } else if(kind==='cue'||kind==='mute') partAction(hit,kind);
-    else if(kind==='swell') partAction(hit,kind,level+(a.y-p.y)/160);
-    else if(kind==='accent') accent(...norm(p));
-    else if(kind==='sweep' && !looking) actions.step(a.x>p.x?1:-1);
+    } else if(hit>=0) {
+      const way=heading();
+      if(way) partAction(hit,'mute',0,way);
+      else if(kind==='cue') partAction(hit,kind);
+    } else if(kind==='accent') {
+      const again=tapped && p.t-tapped.t<360 && Math.hypot(tapped.x-p.x,tapped.y-p.y)<26;
+      tapped=again?undefined:p;
+      if(again) world?.swimTo?.(...norm(p));
+      else accent(...norm(p));
+    }
+    else if(kind==='sweep' && !looking && !mouse) actions.step(a.x>p.x?1:-1);
     else if(kind==='tempo') baton(true);
     cancel();
   }
-  const leave=()=>world?.hover?.(-1);
+  const leave=()=>{ world?.hover?.(-1); };
   const lost=(e:PointerEvent)=>{ if(contacts.has(e.pointerId)) cancel(); };
   const wheel=(e:WheelEvent)=>{
     if(map || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
-    volume(settings.get().volume-clamp(e.deltaY*(e.deltaMode?16:1)/1200,-.1,.1));
+    const turn=clamp(e.deltaY*(e.deltaMode?16:1)/1200,-.1,.1);
+    if(e.shiftKey) { volume(settings.get().volume-turn); return; }
+    const over=world?.groupAt?.(...norm(point(e as unknown as PointerEvent)))??-1;
+    if(over>=0 && !muted.has(over)) partAction(over,'swell',(levels.get(over)??0)-turn);
+    else if(world?.stroke) world.stroke(-turn*4);
+    else volume(settings.get().volume-turn);
   };
   el.addEventListener('wheel',wheel,{passive:false});
   el.addEventListener('pointerdown',down);
