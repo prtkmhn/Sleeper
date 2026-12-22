@@ -1443,7 +1443,10 @@ export class Scenery {
             addPlant([s.p[0] + Math.cos(a) * rr, s.p[1], s.p[2] + Math.sin(a) * rr], norm([Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6]), r.range(0.4, 0.8), 0.035, hue, 1);
           }
         } else if (roll < look.coral * 0.55 + look.anemone * 0.35 + look.kelp * 0.5) {
-          addPlant(s.p, norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), r.range(3, home ? 4 : 8) * (R / 5), r.range(0.18, 0.32), r.next(), 0);
+          const dir = norm([r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)]), L = r.range(3, home ? 4 : 8) * (R / 5);
+          // Leaves on the near rocks end below the animals, so nobody swims with a leaf through them.
+          const room = Math.max(3, bandY - 4 - s.p[1]);
+          addPlant(s.p, dir, home || flank ? room * (1 - Math.exp(-L / room)) : L, r.range(0.18, 0.32), r.next(), 0);
         }
       }
       // a few small stones float round each island, or lie tumbled at its foot on the floor
