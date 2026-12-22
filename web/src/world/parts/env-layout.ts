@@ -61,7 +61,7 @@ const layouts: Record<string, Environment> = {
     rocks: [[-19, 14, 5], [20, 11, 4], [28, -28, 7]],
     kelp: [[-15, 15, 30, 'near'], [15, 11, 37, 'near'],
       [23, -5, 40, 'middle'], [-25, -22, 38, 'middle'], [35, -39, 42, 'far'], [-33, -52, 43, 'far']],
-    kelpColors: ['#3a5414', '#a3b73a'],
+    kelpColors: ['#3d4413', '#a2913a'],
   },
   focus: {
     world: 'lagoon', prop: 'white sand',

@@ -833,8 +833,19 @@ uniform mat4 uViewProj;
 uniform vec3 uCurrent;
 uniform vec4 uTouch;                    // xyz, strength
 uniform vec4 uKelpNoteAge;
+uniform vec4 uLid;                      // the waterline's plane: eye height, slope, 1 where there is one, -
+uniform vec3 uLidEye; uniform vec3 uLidAhead;
 out vec3 vWp; out vec3 vN; out float vT; out float vKind; out float vHue; out float vAcross;
 out float vShimmer;
+// Nothing stands up out of the water: what reaches the surface lies down along it with the current.
+vec3 afloat(vec3 p) {
+  if (uLid.z < 0.5) return p;
+  float top = uLid.x + uLid.y * max(6.0, dot(p - uLidEye, uLidAhead)) - 0.55 - 0.12 * sin(uTime * 0.7 + p.x * 0.3);
+  float over = p.y - top;
+  if (over <= 0.0) return p;
+  vec3 along = vec3(0.86, 0.0, 0.5);
+  return vec3(p.x, top - 0.5 * (1.0 - exp(-over)), p.z) + along * 3.2 * (1.0 - exp(-over / 9.0));
+}
 float noteFront(float t, float phase) {
   vec4 travel = uKelpNoteAge - t * 1.12 - mod(phase, 1.0) * 0.16;
   vec4 front = max(vec4(0.0), 1.0 - abs(travel - 0.08) * 6.2);
@@ -854,7 +865,7 @@ vec3 stemAt(float t, float L, float ph, vec3 up, vec3 side) {
   vec3 away = c - uTouch.xyz;
   float d = length(away);
   bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 30.0);
-  return c + bend;
+  return afloat(c + bend);
 }
 void main() {
   // a kelp blade spends a third of its rows on the round gas bulb at its root
@@ -888,7 +899,8 @@ void main() {
     vec3 across = canopy ? naturalAcross : normalize(mix(naturalAcross, broadside, 0.64));
     vec3 nrm = normalize(cross(across, dirB));
     // long tapering leaves, a few times longer than they are wide
-    float bw = iLook.x * .52, bl = iLook.x * (canopy ? 6.8 : 5.4), bph = ph + t0 * 37.0 + ang;
+    float room = uLid.z > .5 ? smoothstep(5.0, 13.0, distance(a, uCam)) : smoothstep(2.0, 6.0, distance(a, uCam));
+    float bw = iLook.x * .52 * room, bl = iLook.x * room * (canopy ? 6.8 : 5.4), bph = ph + t0 * 37.0 + ang;
     // the blade streams after the current, its tip a beat behind its root
     float drag = uTime * .46 - dot(iBase.xz, vec2(.052, .031)) - t0 * 1.7 - t * 1.4;
     vec3 flow = uCurrent * (0.9 + 0.5 * sin(uTime * 0.43 + bph - t * 2.5)) + across * 0.35 * sin(uTime * 0.66 + bph - t * 3.0)
@@ -902,6 +914,7 @@ void main() {
     float prof = t < bulbT ? 0.78 * sqrt(max(0.0, sin(3.14159 * t / bulbT))) : pow(sin(3.14159 * min((t - bulbT * 0.6) / (1.0 - bulbT * 0.6), 1.0)), 0.6);
     float ruffle = t < bulbT ? 0.0 : sin(t * 17.0 - uTime * 1.1 + bph) * 0.30 * bw * smoothstep(0.35, 1.0, abs(aPos.x));
     float bulge = t < bulbT ? sqrt(max(0.0, 1.0 - ax * ax)) * 0.77 * bw * sin(3.14159 * t / bulbT) : 0.0;
+    spine = afloat(spine);
     vec3 p = spine + across * ax * bw * prof * neck * (1.0 + 0.09 * sin(22.0 * t + bph)) + nrm * (ruffle + bulge);
     float bladeFold = sin(t * 17.0 + bph) * aPos.x * 0.31;
     float bulbNormal = (1.0 - smoothstep(0.14, 0.2, t)) * ax * 1.9;
@@ -925,13 +938,14 @@ void main() {
   vec3 bend = (uCurrent * (0.6 + 0.4 * sway) + side * 0.35 * sin(uTime * 0.9 + ph * 1.7 + t * 3.0)) * bendT * L * give;
   // sea-lily arms curl inward as they feed, and open again
   if (arm) bend += (-up * 0.6 + vec3(0.0, -1.0, 0.0) * 0.4) * t * t * L * (0.35 + 0.25 * sin(uTime * 0.5 + ph));
+  if (kelp) bend += side * sin(uTime * 1.05 + ph - t * 4.6) * t * L * 0.075 + up * -0.02 * L * t * t;
   bend.y -= length(bend) * 0.3;
   // touch pushes them away
   vec3 away = p - uTouch.xyz;
   float d = length(away);
   bend += side * t*t * .26*uBreath * sin(uTime * .31 + ph);
   bend += normalize(away + 1e-4) * uTouch.w * bendT * 2.5 * exp(-d * d / 18.0);
-  p += bend;
+  p = afloat(p + bend);
   vWp = p; vN = normalize(cross(up, s2));
   gl_Position = uViewProj * vec4(p, 1.0);
 }`;
@@ -2077,6 +2091,8 @@ export class Scenery {
       for (let i = 0; i < NOTE_SLOTS; i++) this.kelpAges[i] = f.time - this.kelpNotes[i];
       gl.uniform4fv(p.u.uKelpNoteAge, this.kelpAges);
       gl.uniform1f(p.u.uStageKelp, Number(Boolean(this.stageSediment)));
+      gl.uniform4f(p.u.uLid, f.shore?.eye[1] ?? 0, f.shore?.slope ?? 0, Number(Boolean(f.shore)), 0);
+      if (f.shore) { gl.uniform3fv(p.u.uLidEye, f.shore.eye); gl.uniform3fv(p.u.uLidAhead, f.shore.ahead); }
       gl.uniform3fv(p.u.uKelpA, this.colors.kelpA); gl.uniform3fv(p.u.uKelpB, this.colors.kelpB);
       gl.uniform3fv(p.u.uAnemA, this.colors.anemA); gl.uniform3fv(p.u.uAnemB, this.colors.anemB);
       gl.uniform1f(p.u.uGlow, glow);

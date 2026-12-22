@@ -1873,13 +1873,14 @@ export class Creatures {
       }
       if(free) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
-      if(free) to=this.wet(to,own);
+      if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
       if(free && this.surfaceStage){
-        const top=this.surfaceAt(sw.pos)-.7-.07*own;
+        const top=this.surfaceAt(sw.pos)-.7-.17*own;
         if(sw.pos[1]>top) sw.pos[1]+=(top-sw.pos[1])*(1-Math.exp(-sdt*5));
       }
+      if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
       form.positions[j]=sw.lift?add(sw.pos,[0,sw.lift,0]):sw.pos;
     }
@@ -1907,10 +1908,16 @@ export class Creatures {
     return add(p,[2.4*tight*drift(n,t*.21),2*tight*drift(n+1,t*.19),2.2*drift(n+2,t*.17)]);
   }
 
+  /** Big animals pass in front of you, never through you. */
+  private clearOfLens(p:V3,own:number,f:Frame,k:number):V3 {
+    const d=sub(p,f.cam), dist=len(d), near=4+own*1.35;
+    return dist<near && dist>1e-3 ? add(p,scale(d,k*(near-dist)/dist)) : p;
+  }
+
   /** Keeps a goal under the surface and off the sand. */
   private wet(p:V3,own:number):V3 {
     let y=p[1];
-    if(this.surfaceStage) y=Math.min(y,this.surfaceAt(p)-.9-.09*own);
+    if(this.surfaceStage) y=Math.min(y,this.surfaceAt(p)-.9-.19*own);
     if(this.floor) y=Math.max(y,this.bed(p[0],p[2])+1+own*.2);
     return [p[0],y,p[2]];
   }
