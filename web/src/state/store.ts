@@ -36,6 +36,8 @@ export interface Settings {
   tiltV?: number;
   /** How full the world's voice plays, 0 sparse .. 1 full: two fingers turning on the water. */
   texture: number;
+  /** The Tide: 0 calm .. 1 full. Animals, light, speed and richness of the music together. */
+  tide: number;
   /** How loud the sea itself is: whale song, bubbles, the tide. 0 turns it off. */
   ocean: number;
   /** Background sound under the music (hiss, weather, the water's rumble): 0 none, 0.5 as composed, 1 double. */
@@ -70,6 +72,7 @@ const DEFAULTS: Settings = {
   gardenHints: false,
   tilt: true,
   texture: 0.5,
+  tide: 0.5,
   ocean: 0.5,
   ambience: 0.25,
   taste: null,

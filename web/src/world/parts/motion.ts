@@ -1,6 +1,7 @@
 // How a player animal moves. Everything here steers: an animal swims along its own nose, turns with weight,
 // banks and curves its spine into the turn. Music never sets a position. It feeds a slow "energy" that
 // changes pace, effort and which behaviour comes next.
+import type { SongSection } from '../../dsp/score';
 import { type V3, add, clamp, cross, dot, len, norm, scale, smooth, sub } from '../math';
 
 export type Kind = 'cruise' | 'soar' | 'play' | 'hunt' | 'flit' | 'drift' | 'school';
@@ -48,6 +49,17 @@ const STYLES: Record<string, Style> = {
   seaOtter: style('drift', .5, [.45, .5, 3], .1, ['cruise', 'roll']),
   school: style('school', 3, [.92, 3.6, 8], .75, ['cruise', 'circle', 'near', 'rise', 'circle', 'dive']),
 };
+/** What each kind of swimmer likes to do in each part of a song. An animal only ever does what its own species can. */
+const SCENES: Record<Kind, Record<SongSection, Act[]>> = {
+  cruise: { start: ['cruise', 'near'], grow: ['rise', 'near', 'cruise'], big: ['near', 'roll', 'rise', 'circle'], settle: ['dive', 'cruise'] },
+  soar: { start: ['cruise', 'near'], grow: ['circle', 'rise', 'near'], big: ['near', 'roll', 'circle', 'rise'], settle: ['dive', 'cruise'] },
+  play: { start: ['cruise', 'near'], grow: ['circle', 'near', 'rise'], big: ['roll', 'near', 'circle', 'rise'], settle: ['dive', 'cruise'] },
+  hunt: { start: ['cruise'], grow: ['near', 'circle'], big: ['circle', 'near', 'rise'], settle: ['cruise', 'dive'] },
+  flit: { start: ['cruise', 'near'], grow: ['rise', 'near'], big: ['gather', 'near', 'rise'], settle: ['dive', 'cruise'] },
+  drift: { start: ['cruise'], grow: ['rise', 'near'], big: ['gather', 'near', 'roll'], settle: ['dive', 'cruise'] },
+  school: { start: ['cruise'], grow: ['circle', 'rise'], big: ['circle', 'near', 'circle'], settle: ['dive', 'cruise'] },
+};
+
 export const styleOf = (id: string, school: boolean): Style => (!school && STYLES[id]) || STYLES.school;
 
 /** Smooth value noise in -1..1: a slow, never repeating drift with continuous speed. */
@@ -88,21 +100,35 @@ export class Intent {
   private hold: number;
   private step = 0;
   private wantLeap = false;
+  private acts: Act[];
+  private section?: SongSection;
+  /** How full the song is, 0..1. A quiet song is a slow one. */
+  full = .5;
   shape: Shape = { ...SHAPES.cruise };
 
   constructor(readonly style: Style, readonly seed: number) {
+    this.acts = style.acts;
     this.angle = seed * 2.4;
     this.hold = 7 + 4 * (.5 + .5 * drift(seed, 3.3));
     this.rested = style.leap ? style.leap.rest : 0;
   }
 
-  /** A musical note: a little more energy, and permission to begin something new. */
+  /** The song moved on: this animal begins what it does in that part of it. */
+  scene(section: SongSection): void {
+    if (this.section === section) return;
+    this.section = section;
+    const able = SCENES[this.style.kind][section].filter(act => this.style.acts.includes(act));
+    this.acts = able.length ? able : ['cruise'];
+    // Neighbours turn one after another, never all on the same moment.
+    this.hold = Math.min(this.hold, this.actAge + 1 + 3 * (.5 + .5 * drift(this.seed + 7, this.step + 2.5)));
+  }
+
+  /** A musical note: a touch of energy. Light answers every note; a body only ever answers the phrase. */
   note(): void {
-    this.drive = Math.min(1, this.drive + .34);
-    if (this.strokeAge > 1.7) this.strokeAge = 0;
+    this.drive = Math.min(1, this.drive + .12);
+    if (this.strokeAge > 5) this.strokeAge = 0;
     const jump = this.style.leap;
     if (jump && this.leap < 0 && this.rested >= jump.rest) this.wantLeap = true;
-    if (this.actAge > this.hold) this.next();
   }
 
   /** Asked by hand: a leap where there is air above, otherwise a slow roll or a new line. */
@@ -114,7 +140,7 @@ export class Intent {
   }
 
   private next(): void {
-    const { acts } = this.style;
+    const { acts } = this;
     this.step += 1 + (drift(this.seed + 5, this.step + .5) > .35 ? 1 : 0);
     this.act = acts[this.step % acts.length];
     this.actAge = 0;
@@ -124,10 +150,10 @@ export class Intent {
 
   advance(dt: number): void {
     this.actAge += dt; this.strokeAge += dt; this.rested += dt;
-    if (this.actAge > this.hold + 6) this.next();
+    if (this.actAge > this.hold) this.next();
     this.drive *= Math.exp(-dt / 2.4);
     this.energy += (this.drive - this.energy) * (1 - Math.exp(-dt * 1.5));
-    this.stroke = this.strokeAge < 1.7 ? Math.sin(Math.PI * this.strokeAge / 1.7) ** 2 : 0;
+    this.stroke = this.strokeAge < 3.4 ? Math.sin(Math.PI * this.strokeAge / 3.4) ** 2 : 0;
     const to = SHAPES[this.act], k = 1 - Math.exp(-dt * .55);
     for (const key of ['lift', 'reach', 'tight', 'pace'] as const) this.shape[key] += (to[key] - this.shape[key]) * k;
     if (this.roll < 1) this.roll = Math.min(1, this.roll + dt / (this.style.kind === 'play' ? 2.6 : 5.5));
@@ -137,7 +163,7 @@ export class Intent {
     }
   }
 
-  get pace(): number { return this.shape.pace * (.82 + .5 * this.energy) * (1 + .1 * drift(this.seed + 9, this.angle * 1.3)); }
+  get pace(): number { return this.shape.pace * (.62 + .5 * this.full + .3 * this.energy) * (1 + .1 * drift(this.seed + 9, this.angle * 1.3)); }
 
   /** Whether a leap asked for by the music begins now. */
   launch(): boolean {

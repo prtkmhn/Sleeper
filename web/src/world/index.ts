@@ -22,6 +22,7 @@ import { BACKDROP_FS, setBackdrop } from './shaders/backdrop';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
+import type { SongSection } from '../dsp/score';
 import type { Part, LayerTrims } from '../core/types';
 import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
@@ -125,6 +126,12 @@ export interface World {
   /** A note of this part sounded: its animals light up. */
   cues(joining?: Part, waiting?: Part[]): void;
   note(voice: Part): void;
+  /** How full the song is, 0..1, and which part of its story it is in: the sea fills, brightens and moves with it. */
+  song?(full: number, section?: SongSection): void;
+  /** Group i swims to the middle and is lit while it plays a solo; -1 lets it flow on. */
+  hero?(i: number): void;
+  /** You are pointing here (-1..1, y up): animals come over, look and follow for a while. */
+  attend?(nx: number, ny: number): void;
   /** Where group i is on screen (-1..1, y up), or null. */
   groupScreen(i: number): { x: number; y: number; r: number } | null;
   /** How lit group i is from its last note, 0..1. */
@@ -288,6 +295,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     return sorted[sorted.length >> 1] ?? 0;
   };
   const dolly = new Dolly();
+  // How full the song is, what the water shows of it, and the soloist's light.
+  let full = .5, fullness = .5, lamp = 0, lampAt = [.5, .5, .5];
   let focused = -1, focusStart = 0;
   let ripple: V3 = [0,0,-100];
   const follow = [new Spring(), new Spring(), new Spring()];
@@ -657,7 +666,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if(post.msaa) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
     if (!reefOnly && activeStage)
-      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail));
+      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.2 + 1.1 * fullness)));
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
       if (slide) {
@@ -697,6 +706,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     creatures?.splashes.splice(0);
     const deepWater = activeStage?.world === 'abyss';
+    fullness = damp(fullness, full, .8, dt);
+    const star = creatures.soloist, at = star < 0 ? null : creatures.screenOf(viewProj, star);
+    if (at) {
+      const next = [.5 + .5 * at.x, .5 + .5 * at.y, clamp(at.r * 2, .3, .5)];
+      lampAt = lamp < .02 ? next : lampAt.map((v, i) => damp(v, next[i], 4, dt));
+    }
+    lamp = damp(lamp, at ? 1 : 0, 1.4, dt);
+    // Quiet water is dimmer water. The middle of the range is the stage as it was painted.
+    const lift = activeStage ? mix(.74, 1.2, fullness) : 1;
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
     post.msaa?.resolve();
@@ -709,10 +727,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     post.finish(time, {
       shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
+      spot: [...lampAt, lamp * .85],
       sea: shoreKind, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
-      bloom: engine ? (deepWater ? .34 : .075) : deepWater ? .48 + .22 * glow : .19 + .11 * glow, exposure: activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light, veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+      bloom: lift * (engine ? (deepWater ? .34 : .075) : deepWater ? .48 + .22 * glow : .19 + .11 * glow), exposure: lift * (activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light), veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
@@ -889,6 +908,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { creatures.note(v); scenery.note?.(v); },
+    song(level, section) { full = clamp(level); creatures.song(full, section); },
+    hero(i) { lastTouch = time; creatures.feature(i); },
+    attend(nx, ny) {
+      if (map.zoom > .1) return;
+      lastTouch = time;
+      creatures.attend(cam, norm(sub(pointAt(nx, ny, 1), cam)));
+    },
     groupScreen(i) { return lastViewProj && map.zoom < 0.1 ? creatures.screenOf(lastViewProj, i) : null; },
     groupFlash(i) { return creatures.flashOf(i); },
     groupMood(i) { return creatures.moodOf(i); },

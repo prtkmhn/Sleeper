@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools }: {
   playing: boolean; timerText: string; onToggle(): void; onTimer(): void; onSounds(): void; onTools(): void;
@@ -27,17 +27,65 @@ export function Dock({ playing, timerText, onToggle, onTimer, onSounds, onTools 
 }
 
 const STEPS = [
-  { cls:'hold', text:'Tap an animal and it shows off. Hold it to hear it alone.' },
-  { cls:'up', text:'Drag an animal: its group follows your hand and plays as you move. Pass over others to gather them.' },
-  { cls:'side', text:'Throw it off the screen to silence it. Its button brings it back.' },
-  { cls:'side', text:'Drag the water to look all around you.' },
-  { cls:'hold', text:'Double-tap to swim there. With a mouse, scroll or press W A S D.' },
-  { cls:'circle', text:'Circle faster or slower to set the tempo.' },
-  { cls:'pair', text:'Move two fingers up or down for master volume.' },
+  { cls:'side', text:'Move slowly. The animals come to you.' },
+  { cls:'tap', text:'Tap an animal. It swims to the middle and plays a solo.' },
+  { cls:'side', text:'Slide the Tide, the glowing line: calm to full.' },
+  { cls:'side', text:'Swipe quickly for the next song.' },
+  { cls:'hold', text:'Hold an animal to hear it alone. Throw it up to silence it.' },
   { cls:'spread', text:'Spread two fingers to open the ocean map.' },
-  { cls:'hold', text:'Tap the water for a note. Hold, then draw, for a melody.' },
   { cls:'tilt', text:'Tilt your phone to look around.' },
 ];
+
+const TIDE_W = 400;
+/** The water line at x: still on the calm side, rolling on the full side. */
+const tideY = (x: number, t: number) => 22 - (1.2 + 9 * (x / TIDE_W) ** 1.4) * Math.sin(x * .052 - t * .0011) - 1.2 * Math.sin(x * .021 + t * .0007);
+
+/** One thin line of water with a drop of light on it. Slide it from calm to full. */
+export function Tide({ value, onChange }: { value: number; onChange(v: number): void }) {
+  const root = useRef<HTMLDivElement>(null), line = useRef<SVGPathElement>(null), lit = useRef<SVGPathElement>(null), drop = useRef<SVGGElement>(null);
+  const goal = useRef(value), shown = useRef(value);
+  goal.current = value;
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    let raf = 0, last = 0;
+    const draw = (now: number) => {
+      raf = requestAnimationFrame(draw);
+      const t = still.matches ? 0 : now;
+      shown.current += (goal.current - shown.current) * (1 - Math.exp(-Math.min(100, now - last) / 90)); last = now;
+      const at = 14 + shown.current * (TIDE_W - 28);
+      const to = (end: number) => {
+        let d = 'M0 ' + tideY(0, t).toFixed(1);
+        for (let x = 8; x < end; x += 8) d += 'L' + x + ' ' + tideY(x, t).toFixed(1);
+        return d + 'L' + end.toFixed(1) + ' ' + tideY(end, t).toFixed(1);
+      };
+      line.current?.setAttribute('d', to(TIDE_W));
+      lit.current?.setAttribute('d', to(at));
+      drop.current?.setAttribute('transform', `translate(${at.toFixed(1)} ${tideY(at, t).toFixed(1)})`);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const slide = (e: React.PointerEvent) => {
+    const r = root.current!.getBoundingClientRect(), pad = 14 * r.width / TIDE_W;
+    onChange(Math.max(0, Math.min(1, (e.clientX - r.left - pad) / (r.width - 2 * pad))));
+  };
+  return <div ref={root} className="tide" role="slider" tabIndex={0} aria-label="Tide, calm to full"
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}
+    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); slide(e); }}
+    onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) slide(e); }}
+    onKeyDown={(e) => {
+      const by = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key];
+      if (!by) return;
+      e.preventDefault(); e.stopPropagation();
+      onChange(Math.max(0, Math.min(1, value + by)));
+    }}>
+    <svg viewBox={`0 0 ${TIDE_W} 44`} aria-hidden="true">
+      <path ref={line} className="tide-line" /><path ref={lit} className="tide-lit" />
+      <g ref={drop}><circle r="13" className="tide-halo" /><circle r="5.5" className="tide-drop" /></g>
+    </svg>
+    <span>calm</span><span>full</span>
+  </div>;
+}
 export function GhostGuide({ onDone, withTilt }: { onDone: () => void; withTilt: boolean }) {
   const steps = withTilt ? STEPS : STEPS.slice(0, -1);
   const [i, setI] = useState(0);

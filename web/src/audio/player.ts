@@ -132,6 +132,7 @@ export class LullPlayer {
     if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
     this.send({ type: 'texture', t: this.lastTexture });
     this.send({ type: 'ambience', a: this.lastAmbience });
+    this.setTide(this.lastTide);
     loadBank(ctx, (bank, buffers) => {
       if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
@@ -206,6 +207,10 @@ export class LullPlayer {
   setAmbience(a: number): void { this.lastAmbience = a * 2; this.send({ type: 'ambience', a: a * 2 }); }
   private lastAmbience = 1;
   callAnimal(): void { this.send({ type: 'call' }); }
+  /** How full the song may grow, 0 calm .. 1 everyone. */
+  setTide(amount: number): void { this.lastTide = amount; this.conduct({ kind: 'tide', amount }); }
+  private lastTide = 0.5;
+
   /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void { this.send({ type: 'conduct', cmd }); }
   private lastWorld: WorldMusic | null = null;

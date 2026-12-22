@@ -93,6 +93,8 @@ uniform float uRaw;
 uniform float uShadowLift;
 ${SWELL}
 uniform vec3 uRipple;
+/** The soloist's light: where it is, how wide, how strong. */
+uniform vec4 uSpot;
 uniform float uWobble; uniform float uAberr; uniform float uGrain; uniform vec2 uRes; uniform float uFlash; uniform float uLow;
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -164,6 +166,10 @@ void main() {
   }
   col += ring*(.17+uTint*.52);
   col *= 1. + (uTint-.5) * uScatter.z;
+  if (uSpot.w > .001) {
+    vec2 away=(uv-uSpot.xy)*vec2(uRes.x/uRes.y,1.)/uSpot.z;
+    col *= mix(1.,.5+.72*exp(-dot(away,away)),uSpot.w);
+  }
   col *= uExposure * (1.0 + uFlash);
   // Preserve warm colony tips against the blue shadows after tone mapping.
   col = aces(col);
@@ -196,7 +202,7 @@ export interface PostSettings {
   shadowLift?: number;
   engine?: number;
   shafts?: number;
-  ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
+  spot?: readonly number[]; ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
@@ -296,6 +302,7 @@ export class Post {
     gl.uniform1f(p.u.uVeil, s.veil);
     gl.uniform3fv(p.u.uVeilColor, s.veilColor);
     gl.uniform3fv(p.u.uRipple, s.ripple ?? [0,0,-100]);
+    gl.uniform4fv(p.u.uSpot, s.spot ?? [0,0,1,0]);
     gl.uniform1f(p.u.uSea, s.sea ?? 0);
     gl.uniform1f(p.u.uSplit, s.split ?? 0);
     gl.uniform1f(p.u.uWobble, s.wobble);

@@ -11,7 +11,7 @@ vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash,clear:vi.fn()})})
 function setup() {
   const world = {
     stage:'sleep', groups:[{id:'spermWhale',voice:'bells',part:'bass'},{id:'angler',voice:'bells'}],
-    groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), mute:vi.fn(), dim:vi.fn(), lead:vi.fn(), touch:vi.fn(),
+    groupAt:vi.fn((x:number)=>x<0?0:-1), focus:vi.fn(), hold:vi.fn(), hover:vi.fn(), hero:vi.fn(), attend:vi.fn(), mute:vi.fn(), dim:vi.fn(), lead:vi.fn(), touch:vi.fn(),
     gather:vi.fn((groups:number[])=>groups), release:vi.fn()
   };
   const canvas=Object.assign(new EventTarget(),{clientWidth:390,clientHeight:844,style:{},setPointerCapture:vi.fn()});
@@ -40,47 +40,74 @@ it('holds the contracted part, dims its neighbour and releases on capture loss',
   expect(world.dim).toHaveBeenCalledWith(1,.6);
   send('lostpointercapture');
   expect(conduct).toHaveBeenLastCalledWith({kind:'solo',part:null});
-  expect(world.focus).toHaveBeenLastCalledWith(-1);
+  expect(world.hero).toHaveBeenNthCalledWith(1,0);
+  expect(world.hero).toHaveBeenLastCalledWith(-1);
   expect(world.dim).toHaveBeenLastCalledWith(1,1);
   control.dispose();
 });
-it('cancels the solo deadline when a second contact arrives and locks volume',()=>{
+it('cancels the solo deadline when a second contact arrives; volume belongs to the device',()=>{
   const {send,actions,control}=setup();
   send('pointerdown');send('pointerdown',210,400,2);
   send('pointermove',90,350);send('pointermove',210,350,2);
   send('pointermove',330,350,2);vi.advanceTimersByTime(600);
   send('pointerup');send('pointerup',330,350,2);
-  expect(volume).toHaveBeenLastCalledWith(.5+50/300);
+  expect(volume).not.toHaveBeenCalled();
   expect(actions.map).not.toHaveBeenCalled();
   expect(conduct).not.toHaveBeenCalled();
   control.dispose();
 });
+it('taps an animal into the middle for a solo, with no camera move',()=>{
+  const {send,world,control}=setup();
+  send('pointerdown');send('pointerup');
+  expect(conduct).toHaveBeenLastCalledWith({kind:'feature',part:'bass'});
+  expect(world.hero).toHaveBeenLastCalledWith(0);
+  expect(world.focus).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('calls animals over with a slow hand and leaves the music alone',()=>{
+  const {send,world,actions,control}=setup();
+  send('pointermove',300,400,1,0,900,'mouse');
+  send('pointerdown',300,400,1,0,1000);send('pointermove',330,410,1,0,1500);send('pointerup',360,420,1,0,2200);
+  expect(world.attend).toHaveBeenCalledTimes(2);
+  expect(conduct).not.toHaveBeenCalled();
+  expect(actions.step).not.toHaveBeenCalled();
+  control.dispose();
+});
+it.each(['touch','mouse'])('steps to the next song on a quick %s swipe, even across an animal',(kind)=>{
+  const {send,world,actions,control}=setup();
+  send('pointerdown',90,400,1,0,1000,kind);send('pointermove',180,402,1,0,1060,kind);send('pointerup',290,404,1,0,1140,kind);
+  expect(actions.step).toHaveBeenLastCalledWith(-1);
+  send('pointerdown',330,400,1,0,2000,kind);send('pointermove',200,402,1,0,2060,kind);send('pointerup',100,404,1,0,2140,kind);
+  expect(actions.step).toHaveBeenLastCalledWith(1);
+  expect(world.mute).not.toHaveBeenCalled();
+  control.dispose();
+});
 it('mutes and recalls without triggering a sweep',()=>{
   const {send,world,actions,control}=setup();
-  send('pointerdown');send('pointerup',305);
+  send('pointerdown',90,600);send('pointerup',90,300);
   expect(actions.step).not.toHaveBeenCalled();
-  expect(world.mute).toHaveBeenCalledWith(0,true,[1,-0]);
+  expect(world.mute).toHaveBeenCalledWith(0,true,[0,1]);
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:-1});
   control.partAction(0,'mute');
   expect(world.mute).toHaveBeenLastCalledWith(0,false);
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:0});
   control.dispose();
 });
-it('right drag does not cue, focus or hold a player',()=>{
+it('ignores the right button',()=>{
   const {send,world,control}=setup();
   send('pointerdown',90,400,1,2);send('pointermove',90,310);
   vi.advanceTimersByTime(510);send('pointerup');
-  expect(volume).toHaveBeenCalledWith(.8);
+  expect(volume).not.toHaveBeenCalled();
   expect(conduct).not.toHaveBeenCalled();
   expect(world.focus).not.toHaveBeenCalled();
   control.dispose();
 });
-it('a dragged group gathers at the hand, keeps its level and swims free on release',()=>{
+it('a dragged group gathers at the hand, leaves the music alone and swims free on release',()=>{
   const {send,control,world}=setup();
   send('pointerdown',90,400,1,0,1000);send('pointermove',90,320,1,0,1300);send('pointermove',220,276,1,0,1700);send('pointerup',220,276,1,0,2100);
   expect(world.gather).toHaveBeenLastCalledWith([0],2*220/390-1,1-2*276/844);
   expect(world.release).toHaveBeenCalledTimes(1);
-  expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:0});
+  expect(conduct).not.toHaveBeenCalled();
   expect(world.mute).not.toHaveBeenCalled();
   control.dispose();
 });

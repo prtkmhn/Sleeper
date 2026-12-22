@@ -10,14 +10,14 @@ import { stageFor, stagesIn, WORLD_NAME, STAGES, STAGE_WORLDS } from '../core/st
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, recoverAudio, selectMode, setVolume, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, recoverAudio, selectMode, setTune, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { Dock, GhostGuide, ZoneCard } from './GardenControls';
+import { Dock, GhostGuide, Tide, ZoneCard } from './GardenControls';
 import { Sheet } from './Sheet';
 import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
@@ -151,6 +151,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Each world gives the music its own voice.
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
   useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
+  useEffect(() => { player.setTide(st.tide); }, [st.tide]);
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
   const partLevel = (k: Part) => {
     const factor = natureLayer(k) ? (st.nature[k] ?? (mode.layers[k] || 0.5)) * 2 : 1;
@@ -347,13 +348,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back
         </button>}
+        {!mapOn && !closingJourney && <Tide value={st.tide} onChange={(tide) => {
+          settings.set({ tide });
+          // Where a sound has its own soft-to-techno dial, the Tide turns that too.
+          if (mode.tune && !sp) setTune(tide);
+        }} />}
         <Dock playing={s.playing} timerText={timerText} onTimer={() => onSheet('timer')}
           onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
       </footer>
 
-      {!mapOn && !closingJourney && <aside className="desk" aria-label="Volume and tempo">
-        <label>Volume<input type="range" min={0} max={1} step={.01} value={st.volume} onChange={e=>setVolume(+e.target.value)} /></label>
-        <label>Tempo<input type="range" min={.85} max={1.15} step={.01} value={controller.current?.scale??1} onChange={e=>controller.current?.tempo(+e.target.value)} /></label>
+      {!mapOn && !closingJourney && <aside className="desk" aria-label="Help and tools">
         <button onClick={()=>setShowGuide(true)}>How to play</button>
         <button onClick={()=>setMenu(true)}>Tools</button>
       </aside>}
@@ -383,8 +387,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
-          <p className="hint">Tap an animal and it shows off. Drag it and its whole group gathers to your hand. Move and they stream after you and play along; rest and they circle you. Pass over other animals to gather them too. Scroll over one for louder or softer. Hold it to hear it alone. Throw it away quickly to silence it.</p>
-          <p className="hint">Drag the water to look all around. Scroll, press W A S D or double-tap to swim there. Hold, then draw, for a melody. With two fingers, move for volume or spread for the map.</p>
+          <p className="hint">Move slowly and the animals come to you. Tap one and it plays a solo in the middle. Slide the Tide from calm to full. Swipe for the next song.</p>
+          <p className="hint">Drag an animal to lead its group. Hold it to hear it alone, or throw it up to silence it. Tap the water for a note, or hold and draw a melody. Double-tap to swim there. Spread two fingers for the map.</p>
         </Sheet>
       )}
     </main>
