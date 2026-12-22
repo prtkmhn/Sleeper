@@ -156,6 +156,10 @@ float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float 
   vec3 p = (vp*vec4(wp+bias,1.)).xyz*.5+.5;
   float edge = max(abs(p.x-.5),abs(p.y-.5));
   if(edge>=.5) return 1.;
+#ifdef FAN_PASS
+  // WebGL compare-linear already filters a 2x2 footprint on thin tissue.
+  if (uQuality>.5) return mix(textureLod(tex,p,0.),1.,smoothstep(.43,.5,edge));
+#endif
   int taps = uQuality<.5 ? 6 : uQuality<1.5 ? 2 : 1;
   float sum = 0.;
   float angle = fract(dot(floor(wp.xz*50.),vec2(.75488,.56984)))*6.283;

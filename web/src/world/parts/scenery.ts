@@ -206,11 +206,11 @@ function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir
     pts.push(cur);
   }
   const rad = size * 0.083 * Math.pow(0.79, depth) * (g.enhanced ? 1.35+.2*depth : 1);
-  if (g.enhanced && depth>=2 && p[2]>3) {
+  if (g.enhanced && depth>=2 && p[2]>5 && (g.detail>=1 || rad>.071)) {
     g.buds.push({p:cur, radius:rad*1.32, tint:mix3(c,[1,.86,.64],.47)});
   }
   // Preserve the seed stream and fork locations when thinning distant twigs.
-  const small = g.enhanced && depth>0 && (p[2]<2 || (g.detail<1 && size<.68));
+  const small = g.enhanced && depth>0 && (p[2]<2 || (g.detail<1 && (size<.95 || p[2]<6)));
   tube(g, small ? [pts[0],pts[2],pts[4]] : pts, rad, rad * (g.enhanced ? .86 : .55), mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, small ? 3 : depth > 1 ? 4 : 5);
   if (depth < (g.enhanced && p[2]>5 && size>.65 ? 3 : 2)) {
     const kids = 2 + (r.next() < 0.5 ? 1 : 0);
@@ -243,11 +243,11 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
       end[2]+=Math.sin(angle*3)*.045*size;
       end[0]+=bend*len*.13;
       tube(g,[start,end],len*.073,len*.037,scale(c,.59+level*.13),MAT.coral,4);
-      if(level<4) for(const side of [-1,1]) vein(end,angle+side*(.46-.075*level),level+1);
+      if(level<(g.detail<1 && (p[2]<5 || size<2.2) ? 3 : 4)) for(const side of [-1,1]) vein(end,angle+side*(.46-.075*level),level+1);
     };
     for(const a of [-.78,0,.78]) vein(p,a,0);
   }
-  const base = g.n, rings = 6, seg = g.enhanced && p[2]>0 ? 20 : 10;
+  const base = g.n, rings = 6, seg = g.enhanced && p[2]>4 && size>2 ? 20 : 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg - 0.5) * 2.4;
     const rr = (i / rings) * size * (.96+.075*Math.sin(13*a+yaw)+.036*Math.sin(23*a));
