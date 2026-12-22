@@ -750,12 +750,21 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
 #ifndef SCHOOL
   // Otariids sweep the paired foreflippers. Phocids scull from the hips.
   if(uPattern==74 && part==2. && u<.66){
-    float reach=smoothstep(.08,.32,length(q.yz));
-    float beat=ph+.6-reach*.61;
-    float sweep=sin(beat)*(.74+.21*stroke);
-    p.z*=1.-reach*.23*(1.+sweep);
-    p.x-=uLen*reach*.112*sweep;
-    p.y+=uLen*reach*(.061+.131*cos(beat));
+    // Rotate the blade around its shoulder instead of shortening the tip.
+    float arm=max(.0,abs(q.z)-.075);
+    float reach=smoothstep(.0,.18,arm);
+    float beat=ph+.6-arm*2.65;
+    float sweep=reach*(.54+.12*stroke)*sin(beat);
+    float pitch=sign(q.z)*reach*(.14+.52*cos(beat));
+    vec3 joint=vec3(.207,-.019,sign(q.z)*.075);
+    vec3 blade=q-joint;
+    mat2 azimuth=mat2(cos(sweep),-sin(sweep),sin(sweep),cos(sweep));
+    mat2 roll=mat2(cos(pitch),-sin(pitch),sin(pitch),cos(pitch));
+    blade.xy=azimuth*blade.xy;
+    blade.yz=roll*blade.yz;
+    localN.xy=azimuth*localN.xy;
+    localN.yz=roll*localN.yz;
+    p=uLen*(joint+blade);
   }
   if(uPattern==40 || uPattern==74 || uPattern==75){
     float drive=.49+.31*cos(.43*ph)+.3*stroke;
@@ -1576,6 +1585,7 @@ void main() {
   if((uPattern==40 || uPattern==74 || uPattern==75) && material!=24.){
     float guardHair=vnoise(vLp*vec3(72.,235.,210.));
     float saddle=smoothstep(-.08,.04,vLp.y);
+    if (uPattern==74 && material==2.) albedo=uTopC*(.62+.37*guardHair);
     vec3 coat=mix(uBellyC,uTopC,.32+.68*saddle)*(.59+.41*guardHair);
     lit=mix(lit,coat*(.58+.42*softKey),material==27.?.82:.46);
     float neck=smoothstep(.12,.185,vUv.x)*(1.-smoothstep(.24,.34,vUv.x));
