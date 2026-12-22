@@ -576,12 +576,13 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       }
       if(id==='seaLion') oval(.336,.061,.069*side,.024,.011,.009,21);
       oval(.479,y+.001,(ot?.032:.024)*side,.032,ot?.033:.029,ot?.041:.032,26);
-      if(ot) oval(.343,y+.015,side*.096,.022,.024,.016,21);
+      if(ot) oval(.348,y+.012,side*.095,.016,.018,.012,21);
       if(ot){
-        strand([[.21,.024,.078*side],[.177,.061,.1*side],[.151,.105,.096*side],
-          [.156,.138,.071*side],[.19,.14,.044*side]],.031,27,.61);
-        oval(.198,.14,.043*side,.037,.021,.028,27);
-        for(let j=0;j<4;j++) oval(.225,.142,.026*side+j*.011*side,.018-.001*j,.011,.007,27);
+        const lift=side*.009;
+        strand([[.217,.026,.07*side],[.183,.057,.093*side],[.161,.096,.094*side],
+          [.154,.115,.078*side],[.164,.126,.06*side],[.186,.127+lift,.043*side]],.037,27,.55);
+        oval(.19,.129+lift,.043*side,.036,.022,.029,27);
+        for(let j=0;j<4;j++) oval(.216,.131+lift,.026*side+j*.011*side,.016-.001*j,.009,.007,27);
       }
       for(let j=0;j<9;j++) {
         const root=y+.014-.003*j, tip=.036-.01*j;
@@ -1382,9 +1383,11 @@ void main() {
     float fur=vnoise(vLp*vec3(100.,230.,190.));
     float hood=smoothstep(.244,.404,vLp.x+.037*fur);
     float bib=smoothstep(.058,.15,vLp.y)*smoothstep(.04,.27,vLp.x);
-    albedo=mix(vec3(.087,.042,.021),vec3(.53,.36,.21),max(hood,.59*bib))*(.51+.94*fur);
+    albedo=mix(vec3(.119,.063,.032),vec3(.57,.397,.244),max(hood,.59*bib))*(.65+.68*fur);
+    float mask=length((vLp.xy-vec2(.443,.166))*vec2(1.,1.6));
+    albedo*=.73+.27*smoothstep(.017,.056,mask);
     if (material==21.) albedo=vec3(.185,.095,.051)*(.71+.7*fur);
-    if (material==27.) albedo=vec3(.072,.035,.023)*(.62+.7*fur);
+    if (material==27.) albedo=vec3(.109,.056,.031)*(.62+.7*fur);
     shine=.09;
   }
   float ao = 0.55 + 0.45 * smoothstep(-1.0, 0.6, n.y);
