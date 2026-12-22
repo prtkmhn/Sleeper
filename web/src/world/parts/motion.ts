@@ -262,15 +262,17 @@ export function swim(b: Body, goal: V3, speed: number, turn: number, length: num
   const care = clamp(d / (length * .3 + .4));
   const yawError = wrap(Math.atan2(to[2], to[0]) - yaw) * care;
   const pitchError = clamp(Math.atan2(to[1], Math.max(flat, d * .35)), -.95, .95) * care - pitch;
-  const limit = turn * (1 + 3 * chase);
+  // A hurry makes a seal whip round. A whale stays a whale: it comes about first and sprints after.
+  const nimble = clamp((turn - .15) / .6);
+  const limit = turn * (1 + 3 * chase * nimble);
   const inertia = 1 - Math.exp(-dt * (2.2 + 5 * chase));
   b.yawRate += (clamp(yawError * (1.1 + 2.4 * chase), -limit, limit) - b.yawRate) * inertia;
   b.pitchRate += (clamp(pitchError * (1 + 2 * chase), -limit * .75, limit * .75) - b.pitchRate) * inertia;
   const heading = yaw + b.yawRate * dt, slope = clamp(pitch + b.pitchRate * dt, -1.1, 1.1);
   b.dir = [Math.cos(heading) * Math.cos(slope), Math.sin(slope), Math.sin(heading) * Math.cos(slope)];
   // Slow into a sharp turn, sprint when far behind.
-  const facing = .5 + .5 * Math.cos(yawError);
-  const want = speed * clamp(d / arrive, chase ? .04 : .32, 1.7 + 4.2 * chase) * (.45 + .55 * facing);
+  const facing = .5 + .5 * Math.cos(yawError), glide = .45 * (1 - .85 * chase * (1 - nimble));
+  const want = speed * clamp(d / arrive, chase ? .04 : .32, 1.7 + 4.2 * chase) * (glide + (1 - glide) * facing ** (1 + 2 * chase * (1 - nimble)));
   const before = b.speed;
   b.speed += (want - b.speed) * (1 - Math.exp(-dt * (.9 + 4 * chase)));
   b.pos = add(b.pos, scale(b.dir, b.speed * dt));

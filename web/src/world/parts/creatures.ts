@@ -2451,7 +2451,8 @@ export class Creatures {
   /** Leaps, barrel rolls and the lean that shows a ray's back. */
   private flourish(sw:Swimmer,j:number,own:number,form:Formation,intent:Intent,kind:string,dt:number,f:Frame):void {
     const spin=intent.roll<1?clamp(intent.roll*1.35-j*.12):1;
-    let twist=spin>0&&spin<1?Math.PI*2*(spin*spin*(3-2*spin)):0;
+    // Only the ones that roll in the sea go all the way round. A turtle or a whale shark leans over once and comes back.
+    let twist=spin<=0||spin>=1?0:intent.style.acts.includes('roll')?Math.PI*2*(spin*spin*(3-2*spin)):.8*Math.sin(Math.PI*spin)**2;
     if(kind==='soar') twist+=present(sw.dir,sw.pos,f.cam,.62);
     else if(kind==='cruise') twist+=present(sw.dir,sw.pos,f.cam,.2)+.07*drift(j+intent.seed,form.time*.1);
     sw.tilt=0;
