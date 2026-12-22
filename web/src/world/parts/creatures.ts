@@ -2401,7 +2401,9 @@ export class Creatures {
     const room=clamp(length*(.3+.13*n),1.7,7), R=Math.min(room,h===this.star?wide*.42:7)+slot*1.9;
     // A narrow screen has no room for the whole ring, so the group winds up it like a spiral stair.
     const stair=h===this.star?((j+.5)/n-.5)*Math.min((room-R)*5,wide*1.7):0;
-    const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)+.75)+slot*2.1+j*2*Math.PI/n;
+    // The longer the animal, the slower it can turn: a whale in a small circle must not spin on the spot.
+    const heavy=h===this.star?Math.min(1,R/(length*.42))**1.5:1;
+    const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)*heavy+.75)+slot*2.1+j*2*Math.PI/n;
     const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=(h===this.star?.16:.42)*Math.sin(h.turn*.23+slot*1.7);
     const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,stair+R*(tilt*Math.cos(a)+(h===this.star?.14:.3)*Math.sin(a*2+j)),0])));
     const quick=smooth(2.5,9,len(h.v));
