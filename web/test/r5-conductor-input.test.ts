@@ -141,6 +141,17 @@ it('brings the nearest animal to a thumb that rests on open water, and opens not
   expect(actions.tools).not.toHaveBeenCalled();
   control.dispose();
 });
+it('a thumb that slides over open water takes the first animal it comes to',()=>{
+  const {send,world,actions}=setup();
+  send('pointerdown',330,500,1,0,0);
+  for(let i=1;i<=12;i++) send('pointermove',330-6*i,500,1,0,i*60);
+  expect(world.gather).not.toHaveBeenCalled();
+  for(let i=13;i<=30;i++) send('pointermove',330-6*i,500,1,0,i*60);
+  expect(world.gather.mock.calls[0][0]).toEqual([0]);
+  send('pointerup',150,500,1,0,1860);
+  expect(world.release).toHaveBeenCalled();
+  expect(actions.step).not.toHaveBeenCalled();
+});
 it('thrown any way by a mouse, a player leaves that way with its level kept',()=>{
   const {send,control,world}=setup();
   send('pointerdown',90,400,1,0,1000,'mouse');send('pointermove',90,340,1,0,1050,'mouse');send('pointerup',90,220,1,0,1110,'mouse');

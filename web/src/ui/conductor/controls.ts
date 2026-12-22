@@ -219,6 +219,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(path.length>=1024) path=path.filter((_,i)=>i%2===0);
     const prev=path[path.length-1];
     path.push(p);
+    // A thumb that slides over open water takes the first animal it comes to.
+    if(hit<0 && !mouse && !held && leads(p)){
+      const over=world?.groupAt?.(...norm(tip(p)),REACH.thumb)??-1;
+      if(over>=0 && !muted.has(over)) hit=over;
+    }
     if(hit<0){
       const dx=prev.x-p.x,dy=prev.y-p.y,ds=Math.hypot(dx,dy);
       const at=tip(p), [x,y]=norm(at);
