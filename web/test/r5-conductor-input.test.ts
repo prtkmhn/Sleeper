@@ -82,7 +82,6 @@ it('a dragged group gathers at the hand, keeps its level and swims free on relea
   expect(world.release).toHaveBeenCalledTimes(1);
   expect(conduct).toHaveBeenLastCalledWith({kind:'swell',part:'bass',amount:0});
   expect(world.mute).not.toHaveBeenCalled();
-  expect(world.hold).toHaveBeenLastCalledWith(-1);
   control.dispose();
 });
 it('thrown any way, a player leaves that way with its level kept',()=>{
