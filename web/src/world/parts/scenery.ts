@@ -742,6 +742,8 @@ void main() {
       float nearSand=1.-smoothstep(20.,39.,distance(vWp,uCam));
       alb*=1.+nearSand*vec3(.62,.37,.16);
     }
+    // In moonlight the eye loses colour first, reds before blues.
+    if(uAbyss<.5) alb=mix(alb,dot(alb,vec3(.21,.5,.29))*vec3(.74,.98,1.3),.78*moonlit());
     if(vMat==2) {
       float relay=uReefNoteAge-clamp((12.-vWp.z)*.012,0.,.35);
       alb*=1.+.45*smoothstep(0.,.055,relay)*exp(-max(0.,relay)*4.5);

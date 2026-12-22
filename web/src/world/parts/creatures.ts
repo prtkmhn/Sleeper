@@ -2278,25 +2278,24 @@ export class Creatures {
   }
 
   /**
-   * On a narrow screen an animal comes about before it leaves the picture, and never crosses it faster than a thumb
-   * can follow. A wide window has room for the whole range, so nothing changes there.
+   * Keeps an animal in the picture, whole, with room for its own length. On a narrow screen it also comes about
+   * before it reaches the edge, and never crosses faster than a thumb can follow.
    */
   private within(to:V3,sw:Swimmer,own:number,f:Frame):{to:V3;fast:number;about:number} {
     const narrow=smooth(1.9,3.4,f.proj[0]);
-    if(!narrow) return {to,fast:Infinity,about:0};
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
     const d=sub(to,f.cam), deep=dot(d,f.fwd);
     // Far enough back to see most of a big one, and to turn it round in the space there is.
-    const depth=Math.max(deep,own*f.proj[0]*.42,9), wide=depth/f.proj[0], tall=depth/f.proj[5];
+    const depth=Math.max(deep,own*f.proj[0]*mix(.62,.42,narrow),9), wide=depth/f.proj[0], tall=depth/f.proj[5];
     const soft=(x:number,lo:number,hi:number)=>{ const c=(lo+hi)/2, h=(hi-lo)/2; return c+h*Math.tanh((x-c)/h); };
-    const x=dot(d,right), y=dot(d,upward), room=wide*FRAME.side;
-    const nx=soft(x,-room,room), ny=soft(y,-tall*FRAME.low,tall*FRAME.high);
+    const x=dot(d,right), y=dot(d,upward), room=mix(Math.max(wide*.4,wide*.96-own*.45),wide*FRAME.side,narrow);
+    const nx=soft(x,-room,room), ny=soft(y,-tall*mix(.56,FRAME.low,narrow),tall*FRAME.high);
     const here=sub(sw.pos,f.cam), at=Math.max(6,dot(here,f.fwd));
     // Near the edge and still heading out: come about harder, not faster.
     const edge=dot(here,right)*f.proj[0]/at, out=dot(sw.dir,right)*Math.sign(edge);
     return {
-      to:add(to,scale(add(add(scale(right,nx-x),scale(upward,ny-y)),scale(f.fwd,depth-deep)),narrow)),
-      fast:mix(40,at/f.proj[0]*FRAME.fast/Math.max(1,this.tempoScale),narrow),
+      to:add(to,add(add(scale(right,nx-x),scale(upward,ny-y)),scale(f.fwd,depth-deep))),
+      fast:narrow?mix(40,at/f.proj[0]*FRAME.fast/Math.max(1,this.tempoScale),narrow):Infinity,
       about:.8*narrow*smooth(.4,.85,Math.abs(edge))*smooth(-.3,.3,out),
     };
   }
