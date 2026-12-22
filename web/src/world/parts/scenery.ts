@@ -1171,8 +1171,37 @@ export class Scenery {
     }
   }
 
+  // Keep a single return trip resident. The ray index and the VAOs must
+  // travel together so taps land on the same surface after a dive.
+  private reefKey = '';
+  private parked?: ReturnType<Scenery['detachReef']>;
+
+  private detachReef() {
+    const state = {
+      rocks:this.rocks, solidCount:this.solidCount, patches:this.patches,
+      plants:this.plants, plantCount:this.plantCount, solids:this.solids, ray:this.ray,
+      colors:{...this.colors}, abyss:this.abyss, stageSediment:this.stageSediment,
+      shelfLight:this.shelfLight, kelpFloor:this.kelpFloor,
+    };
+    this.rocks = this.plants = null;
+    this.patches = [];
+    this.ray = undefined;
+    return {key:this.reefKey, state};
+  }
+
   private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
+    const key = this.enhanced && layout && this.stage?.id==='focus'
+      ? [bandY,seed,detail,look.accent].join('/') : '';
+    if (!key && this.reefKey && this.rocks) this.parked = this.detachReef();
     this.free();
+    this.reefKey = key;
+    if (key && this.parked) {
+      const saved = this.parked;
+      this.parked = undefined;
+      Object.assign(this,saved.state);
+      if (saved.key===key) return;
+      this.free();
+    }
     const work = this.geometry(look,bandY,seed,detail,layout);
     if (this.slicing) this.startup = work;
     else for (const _ of work) { /* synchronous scene change */ }
@@ -1998,6 +2027,11 @@ export class Scenery {
 
   destroy(): void {
     this.free();
+    if (this.parked) {
+      Object.assign(this,this.parked.state);
+      this.parked = undefined;
+      this.free();
+    }
     this.stones?.destroy();
     freeMesh(this.gl, this.blades);
     if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
