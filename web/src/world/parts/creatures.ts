@@ -2457,13 +2457,17 @@ export class Creatures {
     sw.tilt=0;
     const top=this.surfaceAt(sw.pos), before=sw.pos[1]+sw.lift-top, jump=intent.style.leap;
     sw.lift=0;
-    if(jump && intent.leap>=0){
+    const whale=own>9;
+    if(jump && intent.leap>=0 && !(whale && j)){
       const age=intent.leap-j*.24, h=arc(age,jump.seconds), next=arc(age+.04,jump.seconds);
+      // A whale is too heavy to fly like a dolphin: it stands up out of the sea, tail still in it, and falls on its side.
+      const ease=(a:number,b:number)=>{ const x=clamp((age/jump.seconds-a)/(b-a)); return x*x*(3-2*x); };
+      if(whale) twist+=1.35*ease(.34,.8)*(1-ease(1,1.24));
       if(h>0||next>0){
-        const rise=jump.rise*.72+top-sw.pos[1];
+        const rise=(whale?own*.17:jump.rise*.72)+top-sw.pos[1];
         sw.lift=rise*h;
-        sw.tilt=clamp(Math.atan2(rise*(next-h)/.04,Math.max(2.2,sw.speed)),-1.15,1.15)*clamp(age*3+.2)*clamp((jump.seconds-age)*2.5);
-        if(own>9) twist+=1.5*h;
+        if(whale) sw.tilt=1.05*ease(0,.3)*(1-ease(.5,.86));
+        else sw.tilt=clamp(Math.atan2(rise*(next-h)/.04,Math.max(2.2,sw.speed)),-1.15,1.15)*clamp(age*3+.2)*clamp((jump.seconds-age)*2.5);
       }
       const now=sw.pos[1]+sw.lift-top;
       if(before*now<0) this.splashes.push({p:[sw.pos[0],top,sw.pos[2]],s:clamp(own/12,.1,1)});
