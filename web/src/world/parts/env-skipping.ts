@@ -56,7 +56,7 @@ void main() {
     vec4 projected = uViewProj*vec4(p,1.);
     float sx = .5+.5*projected.x/max(projected.w,.1);
     float line = waterline(sx,uTime) + .018 + (18.-p.z)*.00125;
-    projected.y = (line*2.-1.)*projected.w + p.y*1.9;
+    projected.y = (line*2.-1.)*projected.w + p.y*(ring ? .16 : 1.9);
     vWorld = p;
     gl_Position = projected;
     return;

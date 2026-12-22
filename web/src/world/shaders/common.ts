@@ -163,9 +163,10 @@ float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float 
   // WebGL compare-linear already filters a 2x2 footprint on thin tissue.
   if (uQuality>.5) return mix(textureLod(tex,p,0.),1.,smoothstep(.43,.5,edge));
 #endif
-  int taps = uQuality<.5 ? 6 : uQuality<1.5 ? 2 : 1;
+  int taps = uQuality<.5 ? 6 : uQuality<1.5 ? 4 : 1;
   float sum = 0.;
-  float angle = fract(dot(floor(wp.xz*50.),vec2(.75488,.56984)))*6.283;
+  // Few taps need one fixed pattern: turning it from point to point frays the edge.
+  float angle = uQuality<.5 ? fract(dot(floor(wp.xz*50.),vec2(.75488,.56984)))*6.283 : .6;
   vec2 dir = vec2(cos(angle),sin(angle));
   for(int i=0;i<9;i++){
     if(i>=taps) break;
@@ -177,7 +178,8 @@ float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float 
 }
 float visibility(vec3 wp, vec3 n) {
   float s = mapLight(uStaticDepth,uStaticVP,wp,n,136.,1.35)
-          * mapLight(uMovingDepth,uMovingVP,wp,n,54.,3.6);
+          // Water scatters light into the shade of a swimmer.
+          * mix(.32,1.,mapLight(uMovingDepth,uMovingVP,wp,n,54.,3.6));
   return mix(s,1.,smoothstep(50.,95.,distance(wp,uCam)));
 }
 

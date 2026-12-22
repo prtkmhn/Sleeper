@@ -107,7 +107,8 @@ void main() {
   vec2 uv = vUv;
   if (uSplit > 0.) {
     float h = uv.y-waterline(uv.x,uTime);
-    uv += vec2(.007*sin(h*173.+uTime),.004*cos(uv.x*37.-uTime*2.))*exp(-abs(h)*51.);
+    // The film of water on the glass bends the picture a little, close to its edge only.
+    uv += vec2(.0028*sin(h*95.+uTime),.0022*cos(uv.x*31.-uTime*1.7))*exp(-abs(h)*70.);
   }
   float age = uTime-uRipple.z;
   float ring = 0.;

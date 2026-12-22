@@ -34,6 +34,9 @@ const transitions = new WeakMap<Program, Transition>();
 const fast = import.meta.env.DEV && typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('debug') === 'sunrise';
 
+/** How far the sun is up, 0..1, this many seconds into Wake Up. The song fills out along the same curve. */
+export const sunrise = (age: number) => 1 - Math.exp(-age * (fast ? 32 : 1) / 150);
+
 export function setStageSky(gl: GL, p: Program, id: string): void {
   const now = performance.now() * 0.001;
 
@@ -70,7 +73,7 @@ export function setStageSky(gl: GL, p: Program, id: string): void {
   gl.uniform4fv(p.u.uStageMood, state.shown, 24, 4);
   const age = state.sunriseStart === null ? 0 : (now - state.sunriseStart) * (fast ? 32 : 1);
   gl.uniform1f(p.u.uSunriseAge, age);
-  if (p.u.uDawn && stage?.sunrise) gl.uniform1f(p.u.uDawn, Math.min(1,age/600));
+  if (p.u.uDawn && stage?.sunrise) gl.uniform1f(p.u.uDawn, sunrise(now - (state.sunriseStart ?? now)));
 }
 
 export const STAGE_LOOK = /* glsl */ `
@@ -82,7 +85,7 @@ uniform vec4 uStageMood;    // wind, dusk, pastel morning, sparkle
 uniform float uSunriseAge;
 
 float sunriseProgress() {
-  return smoothstep(0.0, 600.0, uSunriseAge);
+  return 1.0 - exp(-uSunriseAge / 150.0);
 }
 
 vec3 stageFog(vec3 d) {

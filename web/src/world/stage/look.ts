@@ -1,5 +1,6 @@
 import type { Stage } from '../../core/stage';
 import { hex, type Sea } from '../frame';
+import type { V3 } from '../math';
 import type { FxLook } from '../parts/fx';
 
 export function engineFor(id?: string, force?: string | null): 0 | 1 {
@@ -26,6 +27,12 @@ const seas: Record<string, Sea> = {
   skipping:    { deep: [.006,.066,.080], mid: [.016,.27,.29],  top: [.06,.32,.21],   glow: [.68,.98,.80], sun: [2.30,2.12,1.66], murk: [.027,.016,.016], way: .33 },
 };
 export const seaOf = (id?: string): Sea => seas[id ?? ''] ?? seas.focus;
+/** The same water before sunrise: what the moon leaves of its light, turning to its own colours as day comes, 0..1. */
+export function dawnSea(sea: Sea, day: number): Sea {
+  const dim = (c: V3, night: V3): V3 => c.map((v, i) => v * (night[i] + (1 - night[i]) * day)) as V3;
+  return { ...sea, deep: dim(sea.deep, [.1, .2, .5]), mid: dim(sea.mid, [.1, .22, .5]), top: dim(sea.top, [.05, .16, .7]),
+    glow: dim(sea.glow, [.1, .22, .6]), sun: dim(sea.sun, [.1, .22, .5]) };
+}
 
 const extinction: Record<string,number> = {
   clear: .009, light: .016, 'light (feels vast)': .011, medium: .026, thick: .041, 'very thick': .063,

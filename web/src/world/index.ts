@@ -14,7 +14,8 @@ import { linkBatch, noiseLattice, units } from './gl';
 import { Shafts } from './shafts';
 import { Shadows } from './sun';
 import { gpuTimer } from './timer';
-import { engineFor, lighting, particles, seaOf } from './stage/look';
+import { dawnSea, engineFor, lighting, particles, seaOf } from './stage/look';
+import { sunrise } from './shaders/sky-look';
 import { Dolly, Spring } from './stage/camera';
 import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
@@ -264,6 +265,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     return stage;
   }
   let activeStage = normalizeScene();
+  // When Wake Up last started, in the dark.
+  let nightfall = performance.now() * .001;
   const firstReef = !!engineFor(activeStage?.id, dev?.get('engine'));
   const scenery: Scenery & { setStage?(s: Stage | null): void; note?(p: Part): void } = new Scenery(gl,firstReef);
   let shown = { realm: scene.realm, depth: scene.depth, key: '' };
@@ -569,7 +572,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     cam = add(add(add(add(base, walk), [0, offY, 0]), scale(bob, dolly.sway)), par);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const engine = engineFor(activeStage?.id, dev?.get('engine'));
-    const sea = seaOf(activeStage?.id);
+    if (!activeStage?.sunrise) nightfall = started * .001;
+    const sea = activeStage?.sunrise ? dawnSea(seaOf(activeStage.id), sunrise(started * .001 - nightfall)) : seaOf(activeStage?.id);
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
       canvas.toggleAttribute('data-reef-light', !!engine);
     }

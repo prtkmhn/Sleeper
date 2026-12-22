@@ -18,30 +18,123 @@ float bird(vec2 q,float phase) {
   float wing = .32*sin(a*3.) + .46*a*sin(phase);
   return (1.-smoothstep(.036,.12,abs(q.y-wing)))*(1.-smoothstep(.67,1.,a));
 }
-vec3 headland(vec3 sky,vec2 q) {
+float ridgeline(float x) { return .22*max(0.,.72-x)+.018*sin(23.*x)+.036*sin(9.*x); }
+// A wooded shore: three ridges covered in rows of conifers, paler with distance, with mist at their feet.
+vec3 headland(vec3 sky,vec2 q,float aspect) {
+  float px = fwidth(q.y);
   for (int j=0;j<3;j++) {
-    float layer = float(j);
-    float x = q.x+.18*layer;
-    float ground = .22*max(0.,.72-x)+.018*sin(23.*x)+.036*sin(9.*x);
-    float cell = x*(63.-layer*19.);
-    float seed = hash1(vec3(floor(cell),layer,41.));
-    float crown = (.012+.038*seed)*(.6+layer*.42);
-    float y = (q.y-ground)/crown;
-    float twig = hash1(vec3(floor(cell),floor(y*60.),layer));
-    float needle = (.36+.18*cos(y*31.)+.24*twig)*(1.-y);
-    vec3 green = mix(vec3(.14,.29,.33),vec3(.011,.085,.047),layer*.46);
-    if (y < 0. || (y<1. && abs(fract(cell)-.5)<needle))
-      sky = green*(.74+.46*seed)+vec3(.21,.145,.023)*smoothstep(.07,1.,y)
-            *(.35+twig)*smoothstep(.22,.65,fract(cell));
+    float near = float(j)*.5, layer = float(j);
+    float x = q.x+.18*layer, tall = mix(.021,.046,near);
+    float ground = ridgeline(x);
+    if (q.y > ground+tall*1.6) continue;
+    vec3 tone = mix(vec3(.17,.34,.42),vec3(.016,.085,.05),near*(1.6-.6*near));
+    vec3 warm = mix(vec3(.10,.10,.07),vec3(.17,.17,.035),near);
+    vec3 col = mix(sky,tone*.62,clamp((ground-q.y)/px+.5,0.,1.));
+    float gap = tall*.52, wide = tall*.44;
+    float first = ceil((ground-q.y)/gap)-1.;
+    for (int k=0;k<4;k++) {
+      float row = first+float(k);
+      if (row < 0.) continue;
+      float cell = x*aspect/wide+row*.37+layer*5.;
+      float id = floor(cell);
+      float seed = hash1(vec3(id,row,layer+41.));
+      float foot = ridgeline((id+.5-row*.37-layer*5.)*wide/aspect)-row*gap;
+      float y = (q.y-foot)/(tall*(.66+.72*seed));
+      if (y < 0. || y > 1.) continue;
+      float side = fract(cell)-.5;
+      // Boughs hang in tiers, each one wider than the one above it.
+      float width = (1.-y)*(.34+.24*fract((1.-y)*(5.+2.*seed)+.6*abs(side)));
+      float leaf = clamp((width-abs(side))*wide/px+.5,0.,1.);
+      vec3 tree = tone*(.62+.7*seed)*(.55+.6*y)
+                + warm*smoothstep(-.1,.9,side/max(.05,width))*(.3+.7*y)*(.5+seed);
+      col = mix(col,tree,leaf);
+    }
+    float mist = exp(-max(0.,q.y)*mix(17.,46.,near))*mix(.62,.34,near);
+    sky = mix(col,vec3(.52,.76,.92),mist*clamp((ground+tall*.5-q.y)/tall,0.,1.));
   }
   return sky;
+}
+// Wind waves on the open sea at p: slope x and y, height, and the slope variance a pixel is too coarse to show.
+// A pixel averages the waves inside it, so each train fades by the Gaussian it is seen through and turns into
+// roughness instead. That is what makes distant water a sheen and not noise (Bruneton, Neyret, Holzschuch 2010).
+vec4 windSea(vec2 p,float t,float gale,vec2 foot,int trains) {
+  vec4 sea = vec4(0.);
+  float k = .52;
+  for (int i=0;i<trains;i++) {
+    float turn = .3+1.15*sin(float(i)*2.4);
+    vec2 way = vec2(sin(turn),cos(turn));
+    float blur = k*length(way*foot);
+    float seen = exp(-.5*blur*blur);
+    float steep = gale*(i<2 ? .11 : .15);
+    float phase = k*dot(way,p)+t*sqrt(9.8*k)*.5+float(i)*1.7;
+    float crest = exp(sin(phase)-1.);
+    float slope = steep*cos(phase)*crest*1.6;
+    sea.xy += way*slope*seen;
+    sea.z += (crest-.46)*steep/k*seen;
+    sea.w += steep*steep*.34*(1.-seen);
+    // Small waves crowd onto the crests of the big ones.
+    p -= way*slope*.5/k;
+    k *= 1.57;
+  }
+  return sea;
+}
+struct Air { vec3 low; vec3 high; vec3 light; vec2 sun; vec3 moon; float shore; };
+// How much of the light at x lands in the pixel: a path that is narrow at the horizon and spreads toward us.
+float path(float x,float from,float aspect,float drop) {
+  float off = (x-from)*aspect/(.045+1.5*drop);
+  return .06+.94*exp(-off*off);
+}
+// The sea from just above it, out to the horizon. "drop" is how far below the horizon we look.
+vec3 seaView(float x,float drop,float aspect,float px,float t,float gale,Air air) {
+  const float EYE = .42;
+  drop = max(drop,.0006);
+  float side = (x-.5)*aspect, z = EYE/drop;
+  // Near swells stand up and hide the water behind them.
+  for (int i=0;i<2;i++) {
+    vec2 foot = vec2(z,z*z/EYE)*px;
+    z = mix(z,(EYE-windSea(vec2(side*z,z),t,gale,foot,4).z)/drop,.6);
+  }
+  vec2 foot = vec2(z,z*z/EYE)*px;
+  vec4 sea = windSea(vec2(side*z,z),t,gale,foot,9);
+  vec3 v = normalize(vec3(side,-drop,1.));
+  vec3 n = normalize(vec3(-sea.x,1.,-sea.y));
+  float rough = sqrt(sea.w), facing = max(dot(n,-v),.015);
+  float mirror = .02+.98*pow(1.-facing,5.*exp(-2.69*rough))/(1.+22.7*pow(rough,1.5));
+  vec3 r = reflect(v,n);
+  // Rough water shows us the faces that lean our way, and those mirror the sky higher up.
+  r.y = abs(r.y)+rough*1.1;
+  r = normalize(r);
+  vec3 sky = mix(air.low,air.high,smoothstep(.02,.62,r.y));
+  sky += air.low*.35*smoothstep(.5,.8,vnoise(vec3(r.xz/(r.y+.25)*1.7,t*.02)));
+  sky = mix(sky,vec3(.022,.085,.062),air.shore*(1.-smoothstep(.16,.34,r.y+.05*sin(side*z*.7))));
+  float lit = dot(air.low,vec3(.3,.5,.2));
+  vec3 body = uStagePalette[0]*.55*min(1.,lit*1.4)
+            + uStagePalette[1]*(.12+.5*smoothstep(-.04,.17,sea.z))*min(1.,lit);
+  vec3 col = mix(body,sky,mirror);
+  // Sun on the wavelets: sparks where we can see each one, a wide soft path where we cannot.
+  float gloss = 1./(.0016+sea.w*.9);
+  float spark = pow(max(0.,dot(r,normalize(vec3((air.sun.x-.5)*aspect,max(.012,air.sun.y),1.)))),gloss);
+  // Close by, the path breaks into glints that open and shut.
+  float glint = mix(1.,2.2*smoothstep(.42,.8,vnoise(vec3(side*z*5.,z*2.4,t*1.3))),exp(-foot.y*1.5));
+  col += air.light*spark*min(6.,.013*gloss)*path(x,air.sun.x,aspect,drop)*glint;
+  spark = pow(max(0.,dot(r,normalize(vec3(-.39*aspect,.3,1.)))),gloss*.5);
+  col += air.moon*spark*min(3.,.007*gloss)*path(x,.11,aspect,drop)*glint;
+  float cap = smoothstep(.09,.2,sea.z)*smoothstep(.48,.72,vnoise(vec3(side*z*2.1,z*1.3,t*.5)));
+  col += air.low*cap*.5*gale*exp(-foot.y*3.);
+  return mix(col,air.low,.42*exp(-drop*95.));
+}
+// Water climbing the glass at the waterline: a thin bright lip, with a soft shade above it.
+vec3 lip(vec3 c,float x,float h,vec3 light,float t) {
+  float shade = (h-.0085)/.0052, line = (h-.0021)/.0015;
+  c *= 1.-.38*exp(-shade*shade);
+  return c+light*exp(-line*line)*(.22+.6*vnoise(vec3(x*13.,2.,t*.55)));
 }
 // The air and sea share a fixed, distant horizon. The nearby swell moves
 // independently. Screen y is measured in viewport heights, x in widths.
 // Turning the view slides the far shore past, all the way round.
 uniform vec2 uPan;
 float around(float x) { return mod(x+uPan.x-.5+.5*uPan.y,uPan.y)-.5*uPan.y+.5; }
-vec4 oceanView(vec2 uv, vec3 d, float h) {
+vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   bool wake = uSea == 2., sunset = uSea == 3., shallow = uSea == 4.;
   float t = uTime;
   float day = wake ? sunriseProgress() : 1.;
@@ -89,29 +182,26 @@ vec4 oceanView(vec2 uv, vec3 d, float h) {
   float sail = step(0.,boat.x)*step(.006,boat.y)*step(boat.y+.72*boat.x,.025);
   sky = mix(sky,vec3(.86,.74,.48)*(.17+.83*day),sail);
   sky = mix(sky,vec3(.017,.029,.067),max(hull,mast));
-  float forward = 1./max(.024,.036-y);
-  vec2 seaPos = vec2((x-.5)*forward,forward*1.83);
-  vec3 wave = ceilingWave(seaPos,t*(sunset ? .51 : 1.),sunset ? 1. : .3);
-  float chop = fbm(vec3(seaPos*vec2(1.9,4.8),t*.39));
-  float tilt = wave.x+1.1*(chop-.49)+.08*sin(seaPos.y*11.+wave.x*9.);
-  float fresnel = clamp(.44 + tilt + .1*wave.z,.02,.94);
-  vec3 sea = mix(uStagePalette[0],mix(low,high,.35),fresnel*fresnel)*(.24+.76*day);
-  float reflection = exp(-abs(x-sunX+tilt*.34)*14.);
-  sea += sunlight*day*reflection*(.23+pow(fresnel,6.)*6.);
-  float turbulence = vnoise(vec3(x*52.,h*213.,t*1.7));
-  float edge = exp(-abs(h+.005*(turbulence-.5))*610.) * smoothstep(.22,.65,turbulence);
-  edge += .28*exp(-abs(h-.007-.0018*wave.z)*840.)*chop;
-  float white = smoothstep(.27,.48,tilt)*(.42+.58*chop);
-  sea += vec3(.64,.91,1.)*(white+edge*(.19+1.65*chop))*(.28+.72*day);
-  float horizonChop = (.003*wave.z + .006*(chop-.5))*(sunset ? 2.1 : 1.);
-  return vec4(mix(sea,sky,smoothstep(-.003,.001,y+horizonChop)),smoothstep(-.026,-.001,h));
+  Air air;
+  air.low = wake ? mix(vec3(.035,.022,.127),low,day) : low;
+  air.high = wake ? mix(vec3(.012,.016,.07),high,day) : high;
+  air.light = sunlight*day*2.4;
+  air.sun = vec2(sunX,sunY);
+  air.moon = wake ? vec3(.62,.7,.95)*(1.-day) : vec3(0.);
+  air.shore = 0.;
+  float gale = sunset ? 1.25 : shallow ? .62 : wake ? .7 : .95;
+  float roll = .0011*gale*(sin(x*aspect*31.+t*.8)+.6*sin(x*aspect*57.-t*1.1));
+  vec3 c = mix(seaView(x,roll-y,aspect,px,t*(sunset ? .7 : 1.),gale,air),sky,clamp((y-roll)/px+.5,0.,1.));
+  c = lip(c,x,h,mix(vec3(.75,.95,1.),sunlight,.4*warm)*(.2+.8*day),t);
+  return vec4(c,smoothstep(-.008,.0004,h));
 }
 
 vec4 shoreline(vec2 uv,vec3 d) {
   float t = uTime;
   float h = uv.y - waterline(uv.x,t);
-  if (h < -.026) discard;
-  if (uSea > 0.) return oceanView(uv,d,h);
+  float px = fwidth(uv.y), aspect = px/max(1e-6,fwidth(uv.x));
+  if (h < -.0085) discard;
+  if (uSea > 0.) return oceanView(uv,d,h,aspect,px);
   // The trees and clouds live beyond the swell. Only their reflection
   // should travel with the wave against the lens.
   vec2 q = vec2(around(uv.x),uv.y-uSplit);
@@ -122,19 +212,15 @@ vec4 shoreline(vec2 uv,vec3 d) {
   vec3 face = mix(vec3(1.45,1.52,1.47),vec3(.065,.11,.21),storm);
   face += .33*exp(-abs(.49-cloud)*26.);
   sky = mix(sky,face*(.3+cloud),smoothstep(.44,.64,cloud+.19*storm));
-  sky = headland(sky,vec2(q.x,q.y-.051));
+  sky = headland(sky,vec2(q.x,q.y-.051),aspect);
   for(int i=0;i<5;i++){
     float k = float(i);
     vec2 center = vec2(fract(.21*k+t*.023)*1.4-.24,.111+.036*sin(k*7.+t*.44));
     float b = bird((q-center)*vec2(20.,39.)*(1.+k*.16),t*3.+k);
     sky = mix(sky,vec3(.024,.043,.062),b);
   }
-  // Reflected ribbons between the distant horizon and the lens.
-  float chop = fbm(vec3(q.x*21.,h*158.,t*.86));
-  float glint = sin(490.*h + 11.*chop + 3.*sin(18.*q.x-t) + t*2.);
-  float foam = exp(-abs(h+.008*(chop-.5))*520.);
-  vec3 sea = mix(vec3(.008,.067,.079),sky,.22+.19*glint);
-  sea += vec3(.44,.86,.91)*(.075+2.1*foam+.7*smoothstep(.59,.75,chop))*(.84+.35*glint);
-  return vec4(mix(sea,sky,smoothstep(.045,.053,q.y+.009*(chop-.5))),smoothstep(-.026,-.002,h));
+  Air air = Air(vec3(.65,1.,1.6),vec3(.05,.3,.95),vec3(1.1,1.1,.95),vec2(.62,.2),vec3(0.),1.);
+  vec3 c = mix(seaView(q.x,.051-q.y,aspect,px,t,.62,air),sky,clamp((q.y-.051)/px+.5,0.,1.));
+  return vec4(lip(c,q.x,h,vec3(.8,1.,.95),t),smoothstep(-.008,.0004,h));
 }
 `;

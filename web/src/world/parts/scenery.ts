@@ -942,9 +942,11 @@ void main() {
   // kinds: 0 kelp ribbon, 1 anemone tentacle, 2 Ediacaran frond, 3 sea-lily stalk, 4 sea-lily arm
   bool kelp = kind < 0.5, frond = kind > 1.5 && kind < 2.5, stalk = kind > 2.5 && kind < 3.5, arm = kind > 3.5;
   // ribbons twist slowly along their length; fronds turn a little
-  float tw = kelp ? sin(t * 3.0 + ph) * 1.1 : frond ? sin(ph) * 0.6 + t * 0.4 : 0.0;
+  float tw = kelp ? sin(t * 3.0 + ph) * .8 : frond ? sin(ph) * 0.6 + t * 0.4 : 0.0;
+  // a leaf twists about the way it faces us, so it never thins to a line halfway up
+  if (kelp) side = normalize(cross(up, normalize(uCam - iBase.xyz)));
   vec3 s2 = side * cos(tw) + cross(up, side) * sin(tw);
-  float w = iLook.x * (kelp ? (0.55 + 0.45 * sin(t * 3.14159)) * (0.75 + 0.25 * sin(t * 40.0 + ph))
+  float w = iLook.x * (kelp ? (0.55 + 0.45 * sin(t * 3.14159)) * (0.86 + 0.14 * sin(t * 40.0 + ph)) * min(1., .3 + 3.*t) * sqrt(min(1., 5.*(1.-t)))
     : frond ? (t < 0.12 ? 0.08 : pow(sin(3.14159 * (t - 0.12) / 0.88), 0.75))
     : stalk ? 1.0 - t * 0.3 : arm ? 1.0 - t * 0.55 : (1.0 - t * 0.7));
   vec3 p = iBase.xyz + up * t * L + s2 * aPos.x * w;
@@ -982,7 +984,9 @@ void main() {
   vec3 v = normalize(uCam - vWp);
   vec3 alb, emit = vec3(0.0);
   if (vKind < 0.5) {
-    alb = mix(uKelpA, uKelpB, vT * 0.7 + vHue * 0.3);
+    // thin leaves pass on the light that falls on them from above
+    n = normalize(n + vec3(0., .7, 0.));
+    alb = mix(uKelpA, uKelpB, .12 + vT * 0.6 + vHue * 0.28);
     alb *= 0.8 + 0.3 * vnoise(vec3(vAcross * 3.0, vT * 40.0, vHue * 10.0));
     float vein = 1.0 - smoothstep(0.0, 0.12, abs(vAcross));
     alb = mix(alb, alb * 1.4, vein * 0.4);
@@ -1674,9 +1678,13 @@ export class Scenery {
         island(g, root(Math.cos(a) * d, Math.sin(a) * d), sr, look.islandStyle, seed + 900 + i * 2.3);
       }
       // a kelp forest or a coral garden across the sand
+      let foot: V3 = [0, 0, 0];
       for (let i = 0; i < 260 * look.kelp * detail; i++) {
-        const a = r.range(0, Math.PI * 2), d = r.range(8, 90);
-        addPlant(root(Math.cos(a) * d, Math.sin(a) * d), [0, 1, 0], r.range(3, 8), r.range(0.25, 0.4), r.next(), 0);
+        // Leaves share a foot, five to a clump, the way they grow.
+        const a = r.range(0, Math.PI * 2), d = r.range(8, 90), k = i % 5;
+        if (!k) foot = root(Math.cos(a) * d, Math.sin(a) * d);
+        addPlant(k ? root(foot[0] + Math.cos(a) * .3, foot[2] + Math.sin(a) * .3) : foot,
+          norm([Math.cos(a) * .05 * k, 1, Math.sin(a) * .05 * k]), r.range(3, 8) * (1 - .13 * k), r.range(0.13, 0.24), r.next(), 0);
       }
       for (let i = 0; grassy && i < (st === 'coral' ? 105 : 70) * look.coral * detail; i++) {
         const a = r.range(0, Math.PI * 2), d = r.range(7, 60);
