@@ -1681,7 +1681,7 @@ class Swimmer {
   target: V3 | null = null;
   yawRate = 0; pitchRate = 0; speed = 0; effort = .8;
   /** A leap or a roll drawn on top of the swimming body: height, extra pitch, extra roll. */
-  lift = 0; tilt = 0; twist = 0;
+  lift = 0; tilt = 0; twist = 0; loop = 0;
   constructor(public pos: V3, public dir: V3, public size = 1) {}
 
   follow(r: Route, t: number, dt: number, held: boolean, rng: Rand, mood: string, social?: V3, passing = false): void {
@@ -1729,6 +1729,12 @@ class Swimmer {
     }
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
+    if(this.loop){
+      const c=Math.cos(this.loop), s=Math.sin(this.loop);
+      const nose=add(scale(f,c),scale(up,s));
+      up=add(scale(up,c),scale(f,-s));
+      f=nose;
+    }
     const cr = Math.cos(this.roll + this.twist), sr = Math.sin(this.roll + this.twist);
     const up2 = add(scale(up, cr), scale(side, sr));
     side = cross(f, up2); up = up2;
@@ -2204,8 +2210,10 @@ export class Creatures {
       if(rock){
         // Perch, then drift a body length along the bed and settle again.
         const u=form.time*.09*(form.habit?.swim[2]??1)+j*3.1, move=drift(j+3,u);
+        const ambush=form.habit?.middle??0;
+        x+=2.4*ambush; y+=1.5*ambush;
         x+=3.4*move; z+=1.8*drift(j+8,u);
-        y=.5*Math.abs(drift(j+12,u*1.7));
+        y+=.5*Math.abs(drift(j+12,u*1.7));
         sw.dir=norm(add(sw.dir,scale(sub(norm([.94,.05*drift(j,u*2),.5*drift(j+5,u*.8)]),sw.dir),k)));
         sw.twist=.05*drift(j+9,form.time*.3);
       } else { sw.dir=norm([1,0,.23]); }
@@ -2305,6 +2313,8 @@ export class Creatures {
         to=add(scale(to,1-form.figure),scale(ring,form.figure));
         pace=Math.max(pace,2.2*form.figure); hurry=Math.max(hurry,.4*form.figure*clamp((len(sub(ring,sw.pos))-4)/12));
       }
+      const habit=free && !held && !L.target && intent.leap<0 ? form.habit : undefined;
+      if(habit && habit.weight>0) to=this.habitGoal(id,j,sw,to,own,habit);
       // A gathered group already has its own places, a push would only knock them out of it.
       if(free && !held) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
@@ -2318,6 +2328,15 @@ export class Creatures {
       }
       if(form.habit && free && !held && !L.target) pace*=form.habit.swim[2]*(.65+.35*form.habit.drive);
       if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
+      if(habit && habit.weight>0){
+        const w=habit.weight;
+        if(id==='spermWhale'||id==='angler'||id==='seal'||id==='manta'){
+          pace*=1-w*(id==='manta'?.87:.99);
+          hurry*=1-w;
+        } else if(id==='blueWhale') pace*=1+.48*habit.middle;
+        else if(id==='wrasse') pace+=w*1.8;
+        else pace*=1-.48*habit.middle;
+      }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive);
       if(held && !solo) sw.pos=add(sw.pos,this.tow(held,sub(to,sw.pos),own,sdt));
@@ -2327,9 +2346,105 @@ export class Creatures {
       }
       if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
-      form.positions[j]=add(sw.pos,[0,sw.lift,0]);
+      sw.loop=0;
+      if(habit && habit.weight>0) this.habitPose(id,sw,own,habit);
+      const drawn=add(sw.pos,[0,sw.lift,0]);
+      form.positions[j]=sw.loop ? add(drawn,scale(form.heading,own*.33*Math.sin(sw.loop))) : drawn;
     }
     if(school) form.spread=(inHand?.82:1.06)-.22*intent.energy+.13*drift(i+30,form.time*.12);
+  }
+
+  // A habit moves the same steering target as a route. The hand, exits and
+  // leaps keep priority. A cleaner follows a moving shell, never a fixed mark.
+  private habitGoal(id:string,j:number,sw:Swimmer,to:V3,own:number,h:Habit):V3 {
+    const w=h.weight, m=h.middle, t=h.age, side=j%2?1:-1;
+    const towards=(p:V3)=>add(to,scale(sub(p,to),w));
+    const [x,y,z]=sw.pos;
+    switch(id){
+      case 'clownfish': {
+        const home=this.formations[this.cast.findIndex(g=>g.id==='anemone')];
+        if(!home) break;
+        const p=home.positions[j%home.capacity];
+        const peek=smooth(5,7,t)*(1-smooth(8,10,t));
+        return towards(add(p,[side*(.6+peek*1.7),1.1+1.5*peek,.4+peek]));
+      }
+      case 'wrasse': {
+        const turtle=this.pods.find(p=>p.sp.id==='turtle');
+        if(!turtle) break;
+        const host=turtle.leader, span=host.size*turtle.sp.length;
+        const along=scale(host.dir,span*(.14-.13*j)+host.speed*.7);
+        const offset=scale(norm(cross(host.dir,[0,1,0])),side*span*.18);
+        return towards(add(add(host.pos,along),add(offset,[0,span*.17+.48*Math.cos(t*3+j),0])));
+      }
+      case 'sailfish': {
+        const prey=this.pods.find(p=>p.sp.id==='flyingFish')?.leader;
+        if(prey) return towards(add(prey.pos,[0,-own*.46,-2]));
+        break;
+      }
+      case 'garibaldi':
+        return towards([side*4+3*Math.cos(t*.78),this.origin[1]-6+Math.sin(t),6+3*Math.sin(t*.78)]);
+      case 'blueWhale': case 'lantern': case 'jelly':
+        to[1]+=w*(id==='lantern'?8:id==='blueWhale'?5:3); break;
+      case 'combJelly': return add(to,scale(sw.dir,-4*w));
+      case 'dolphin': case 'flyingFish': case 'seal':
+        to[1]+=w*5; break;
+      case 'siphonophore': case 'seaOtter': return towards([x,y+.16,z]);
+      case 'parrotfish': case 'butterflyfish': {
+        const rock=this.rocks[j%2];
+        if(!rock) break;
+        const edge=rock.r+own*.36;
+        return towards(add(rock.p,[-Math.sign(rock.p[0])*edge*.64,edge*.91,(j-1)*1.4]));
+      }
+      case 'tang':
+        return towards([-8+side*2,this.origin[1]-6,10]);
+      case 'angler': case 'spermWhale':
+        return towards(add(sw.pos,scale(sw.dir,2)));
+      case 'batRay': case 'eagleRay':
+        return towards(add(sw.pos,scale(sw.dir,own*(.6-.24*m))));
+    }
+    return to;
+  }
+
+  private habitPose(id:string,sw:Swimmer,own:number,h:Habit):void {
+    const w=h.weight, m=h.middle, t=h.age;
+    const pitch=Math.asin(clamp(sw.dir[1],-1,1));
+    const setPitch=(a:number)=>{ sw.tilt+=(a-pitch-sw.tilt)*w; };
+
+    switch(id){
+      case 'spermWhale': setPitch(1.33); break;
+      case 'seal': setPitch(1.1); break;
+      case 'babyHumpback': sw.twist+=2*Math.PI*smooth(1,11,t); break;
+      case 'seaOtter':
+        // The model is already lying belly up, paws above the chest.
+        sw.twist=sw.twist*(1-w)+.22*w*Math.sin(t*1.4);
+        setPitch(.13); break;
+      case 'manta':
+        sw.loop=2*Math.PI*smooth(0,12,t);
+        sw.lift=own*.33*(1-Math.cos(sw.loop));
+        sw.twist*=1-w;
+        break;
+      case 'turtle': case 'humpback': {
+        const turtle=id==='turtle';
+        setPitch(turtle?.55:.24);
+        if(this.surfaceStage){
+          const top=this.surfaceAt(sw.pos)-own*(turtle?.22:.15);
+          sw.lift=(top-sw.pos[1])*smooth(0,5,t)*(1-smooth(7,12,t));
+        }
+        break;
+      }
+      case 'batRay': case 'eagleRay': {
+        const dig=smooth(0,5,t)*(1-smooth(7,12,t));
+        sw.lift=dig*(this.bed(sw.pos[0],sw.pos[2])+own*.17-sw.pos[1]);
+        setPitch(id==='batRay'?-.12:-.23);
+        sw.twist=sw.twist*(1-w)+.14*m*Math.sin(3*t);
+        break;
+      }
+      case 'butterflyfish': case 'parrotfish': case 'wrasse':
+        sw.tilt-=m*(.27+.17*Math.cos(t*(id==='butterflyfish'?4:3))); break;
+      case 'flyingFish': setPitch(.04); sw.twist*=1-w; break;
+      case 'seaLion': sw.tilt+=.35*m; break;
+      case 'dolphin': sw.twist+=.6*w*Math.sin(t*1.3); break;
+    }
   }
 
   /** A companion's slot behind the leader: a loose echelon that keeps stretching and closing. */
@@ -3193,6 +3308,17 @@ export class Creatures {
       oy += 1.85 * ribbon + ((i % 7 === 3) ? 5.5 : 0);
 
       oy += Math.sin(form.time * 0.7 + s.phase[i]) * (s.sp.pattern === 47 ? .74 : .34);
+      const h=form.habit;
+      if(h && !led && h.weight>0){
+        const id=this.cast[groupIndex].id;
+        if(id==='sardine'){
+          oy=oy*(1-.63*h.weight)+(i%2?1:-1)*4*h.middle;
+          oz*=1-.45*h.weight;
+        } else if(id==='silverside'){
+          oy*=1-.61*h.weight; oz*=1-.48*h.weight;
+        } else if(id==='tang') oy+=.55*h.middle*Math.cos(form.time*2.7+i);
+        else if(id==='fireflySquid') ox+=5*h.middle;
+      }
       if (rows) {
         // Three lines, evenly spaced, with one slow wave through all of them.
         const file = Math.floor(i / 3), row = i % 3 - 1, long = Math.ceil(s.n / 3);

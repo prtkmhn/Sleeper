@@ -1,3 +1,4 @@
+import { gait, Habit } from './habit-clock';
 import { expect, it } from 'vitest';
 import { STAGES } from '../../core/stage';
 import { lookAt, mul, perspective } from '../math';
@@ -43,8 +44,6 @@ it.each(['focus','study','sleep','move'])('stocks passing shoals outside the %s 
   c.clear();
 });
 
-import { gait, Habit } from './habit-clock';
-
 it('gives each performing species a distinct stroke and a smooth independent clock',()=>{
   const ids=new Set(Object.values(STAGES).flatMap(stage=>players(stage.cast).map(a=>a.species)));
   expect([...ids].sort()).toEqual(Object.keys(gait).sort());
@@ -66,4 +65,35 @@ it('gives each performing species a distinct stroke and a smooth independent clo
     expect(last).toBeGreaterThanOrEqual(240*60);
   }
   expect(largest).toBeLessThan(.025);
+});
+
+it('keeps staged motion independent of beat spikes across a complete habit',()=>{
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]);
+  const proj=perspective(1.3,.46,.1,200);
+  function trace(sound:boolean){
+    const c=ensemble();
+    stock(c,STAGES.sleep,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+    const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    const track:number[]=[];
+    const whale=c['pods'][0].leader;
+    let speed=0, turn=0, maxSpeedStep=0, maxTurnStep=0, hanging=false;
+    for(let j=0;j<75*60;j++){
+      frame.time+=1/60;
+      frame.beat=sound && j%30===0 ? 1 : 0;
+      c.update(1/60,frame,[]);
+      track.push(...whale.pos,...whale.dir,whale.tilt);
+      if(whale.tilt>1) hanging=true;
+      if(j){
+        maxSpeedStep=Math.max(maxSpeedStep,Math.abs(speed-whale.speed));
+        maxTurnStep=Math.max(maxTurnStep,Math.abs(turn-whale.yawRate));
+      }
+      speed=whale.speed; turn=whale.yawRate;
+    }
+    c.clear();
+    expect(hanging).toBe(true);
+    expect(maxSpeedStep).toBeLessThan(.5);
+    expect(maxTurnStep).toBeLessThan(.1);
+    return track;
+  }
+  expect(trace(true)).toEqual(trace(false));
 });
