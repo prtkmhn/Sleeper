@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import contract from '../../shared/stages.json';
 import { BED_NAMES, bedCutoff } from '../src/dsp/amb-mix';
 import { Ocean } from '../src/dsp/ocean';
+import { weatherBed } from '../src/dsp/score';
+
+/** What a stage opens with: its bed in the weather of its first part, without the silent ones. */
+const opening = (id: string, bed: object) => Object.fromEntries(
+  Object.entries(weatherBed(id, bed as Record<string, number>, 'start')).filter(([, level]) => level > 0));
 
 const sr = 12000;
 function advance(ocean: Ocean, count: number): number {
@@ -16,10 +21,10 @@ function advance(ocean: Ocean, count: number): number {
 }
 
 describe('Round 5 stage ambience', () => {
-  it.each(Object.entries(contract.stages))('%s loads exactly its authored sources at their authored levels', (id, stage) => {
+  it.each(Object.entries(contract.stages))('%s opens with its own sources at their own levels', (id, stage) => {
     const ocean = new Ocean(sr, 11);
     ocean.set({ amount: 1, depth: 0.5, animals: ['humpback'], stage: id });
-    expect(ocean.bedLevels).toEqual(stage.ambience);
+    expect(ocean.bedLevels).toEqual(opening(id, stage.ambience));
     expect(Object.keys(ocean.bedLevels).every((name) => BED_NAMES.some((known) => known === name))).toBe(true);
     ocean.callSoon();
     expect(advance(ocean, sr)).toBeGreaterThan(0);
@@ -36,11 +41,11 @@ describe('Round 5 stage ambience', () => {
     advance(ocean, sr);
     ocean.set(target);
     advance(ocean, sr / 2);
-    expect(ocean.bedLevels).toEqual({ waves: 0.4, gulls: 0.25, birds: 0.25, stream: 0.3, thunder: 0.125 });
+    expect(ocean.bedLevels).toEqual({ waves: 0.4, gulls: 0.25, birds: 0.25, stream: 0.3 });
     advance(ocean, sr * 1.5 - 1);
     expect(ocean.bedLevels.gulls).toBeGreaterThan(0);
     advance(ocean, 1);
-    expect(ocean.bedLevels).toEqual(contract.stages.nature.ambience);
+    expect(ocean.bedLevels).toEqual(opening('nature', contract.stages.nature.ambience));
   });
 
   it('retargets a fade from the present mix and retains Journey animal calls in legacy modes', () => {

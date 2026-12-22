@@ -10,7 +10,7 @@ import { stageFor, stagesIn, WORLD_NAME, STAGES, STAGE_WORLDS } from '../core/st
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, recoverAudio, selectMode, setTune, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, rateNight, recoverAudio, selectMode, setTune, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -320,13 +320,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const timerText = s.playing && s.timerEndsAt ? countdown(s.timerEndsAt - now)
     : s.playing && s.phaseEndsAt ? countdown(s.phaseEndsAt - now)
     : s.timerKind === 'fixed' ? s.timerMinutes + 'm' : '';
+  // The morning after a sleep sound, one tap teaches tonight's music.
+  const woke = st.lastSleep ? (now - st.lastSleep.at) / 3600000 : Infinity;
+  const morning = !mapOn && !era && date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap a world to dive' : !s.playing ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
-  const next = !hint && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
+  const next = !hint && !morning && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
-    <main className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+    <main data-asking={morning || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
       {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
@@ -376,6 +379,12 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
           : !closingJourney && <p key={next?.id} className={next ? 'g-hint next' : 'g-hint'} role="status">{next?.text ?? hint}</p>}
+        {morning && <div className="g-morning" role="group" aria-label="How did you sleep?">
+          <span>How did you sleep?</span>
+          {(['Rough', 'Okay', 'Rested'] as const).map((word, i) => (
+            <button className="water-action" key={word} onClick={() => { rateNight(i - 1); say('Thanks. Tonight learns from that'); }}>{word}</button>
+          ))}
+        </div>}
         {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
         {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
           Dive back

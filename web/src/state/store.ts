@@ -12,13 +12,17 @@ export interface Settings {
   parts: Record<string, import('../core/voices').Parts>;
   /** Gestures you have used once: the hint line stops suggesting them. */
   tried: string[];
-  noise: Record<string, NoiseColor>;
+  /** Plain noise under the music to cover sound around you: 0 off .. 1 full, and its colour. */
+  hush: number;
+  hushColor: NoiseColor;
   useLocation: boolean;
   focusWork: number;
   focusBreak: number;
   breathGuide: boolean;
   restingHeartRate: number;
   lastMode: string;
+  /** Let the hour, the light, the weather, your steps and heart choose the sound. */
+  auto: boolean;
   /** Deeper Focus slider per mode, 0 soft .. 1 techno. */
   tune: Record<string, number>;
   /** Nature Elements mix: absolute level per nature layer. */
@@ -57,13 +61,15 @@ const DEFAULTS: Settings = {
   trims: {},
   parts: {},
   tried: [],
-  noise: {},
+  hush: 0,
+  hushColor: 'pink',
   useLocation: false,
   focusWork: 25,
   focusBreak: 5,
   breathGuide: true,
   restingHeartRate: 62,
   lastMode: '',
+  auto: false,
   tune: {},
   nature: {},
   alarm: { on: false, hour: 7, minute: 0 },

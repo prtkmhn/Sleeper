@@ -1,8 +1,8 @@
 import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
-import { useSession } from '../../state/session';
+import { autoPick, useSession } from '../../state/session';
+import { useSettings } from '../../state/store';
 import { Sheet } from '../Sheet';
 import { useRef, useState, type CSSProperties } from 'react';
-import { pickMood } from '../../core/smartpick';
 import { Spark } from '../icons';
 import { publicStage } from '../sounds';
 
@@ -15,8 +15,21 @@ function tempoLabel({ start, end }: Stage['tempo']): string {
   return end === undefined ? `${start} BPM` : `${start} → ${end} BPM`;
 }
 
-export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }: { onChoose: (id: string) => void; onClose: () => void; focusMood?: boolean; onNavigate: (page: 'favorites' | 'energy' | 'settings') => void }) {
-  const { modeId } = useSession();
+interface Props {
+  onChoose: (id: string) => void;
+  onClose: () => void;
+  onNavigate: (page: 'favorites' | 'energy' | 'settings') => void;
+  /** Let the day choose. */
+  onAuto: () => void;
+  /** What someone typed: a mood, a length, a noise colour or a guided session. */
+  onAsk: (words: string) => void;
+  focusMood?: boolean;
+}
+
+export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focusMood = false }: Props) {
+  const session = useSession(), { modeId } = session;
+  const { auto } = useSettings();
+  const pick = autoPick(session);
   const current = publicStage(modeId);
   const currentTile = useRef<HTMLButtonElement>(null);
   const [mood, setMood] = useState('');
@@ -36,12 +49,12 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
       <div className="sound-picker-tools">
         <form className="sound-mood" onSubmit={(event) => {
           event.preventDefault();
-          if (mood.trim()) onChoose(pickMood(mood));
+          if (mood.trim()) onAsk(mood);
         }}>
           <span aria-hidden="true"><Spark /></span>
           <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
           <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
-            placeholder="Rainy evening, cozy" enterKeyHint="go" maxLength={240} />
+            placeholder="Rainy evening, 30 min" enterKeyHint="go" maxLength={240} />
           <button type="submit" disabled={!mood.trim()}>Find sound</button>
         </form>
         <nav className="sound-nav" aria-label="Listening tools">
@@ -50,6 +63,10 @@ export function SoundPicker({ onChoose, onClose, onNavigate, focusMood = false }
           <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
         </nav>
       </div>
+      <button type="button" className="sound-auto" aria-pressed={auto} onClick={onAuto}>
+        <b>Auto</b>
+        <span>{pick.why} · {publicStage(pick.mode)?.name}</span>
+      </button>
       <div className="sound-worlds">
         {STAGE_WORLDS.map((world) => {
           const stages = stagesIn(world).map((id) => STAGES[id]);

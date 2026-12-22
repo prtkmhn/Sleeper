@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { pickMood } from '../src/core/smartpick';
+import { describe, expect, it } from 'vitest';
+import { pickMood, understand } from '../src/core/smartpick';
 import { STAGE_IDS, STAGES } from '../src/core/stage';
 
 it.each([
@@ -44,4 +44,19 @@ it('accepts every stage name, with a stage-only fallback', () => {
   for (const id of STAGE_IDS) expect(pickMood(STAGES[id].name)).toBe(id);
   expect(pickMood('???', 'study')).toBe('study');
   expect(pickMood('???', 'fireside')).toBe('relax');
+});
+
+describe('what someone asks for', () => {
+  it.each([
+    ['brown noise', { mode: null, noise: 'brown', session: null, minutes: null }],
+    ['20 minutes', { mode: null, noise: null, session: null, minutes: 20 }],
+    ['power nap', { session: 'powernap', minutes: null }],
+    ['rain for 30 min', { mode: 'rain', session: null, minutes: 30 }],
+    ['calm rainy reading for 45 min', { session: 'read', minutes: 45 }],
+    ['Focus', { mode: 'focus', session: null }],
+    ['work', { mode: 'focus', session: null }],
+    ['ocean with pink noise', { mode: 'ocean', noise: 'pink' }],
+    ['???', { mode: 'relax', session: null }],
+  ])('%s', (words, wish) => expect(understand(words)).toMatchObject(wish));
+  it('brings the rain along', () => expect(understand('calm rainy reading for 45 min').layers.rain).toBeGreaterThan(0));
 });

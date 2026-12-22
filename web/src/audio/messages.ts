@@ -13,6 +13,7 @@ export type ToEngine =
   | { type: 'lives'; lives: Lives }
   | { type: 'volume'; volume: number }
   | { type: 'noise'; color: NoiseColor }
+  | { type: 'hush'; level: number; color: NoiseColor }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'chime' }
@@ -38,6 +39,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'lives': e.setLives(m.lives); break;
     case 'volume': e.setVolume(m.volume); break;
     case 'noise': e.setNoiseColor(m.color); break;
+    case 'hush': e.setHush(m.level, m.color); break;
     case 'play': e.play(); break;
     case 'pause': e.pause(); break;
     case 'chime': e.chime(); break;

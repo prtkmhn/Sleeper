@@ -6,7 +6,7 @@ const audio = vi.hoisted(() => ({
   ready: true, modeId: '',
   start: vi.fn(async () => {}),
   setMode: vi.fn(), setWorld: vi.fn(), setParams: vi.fn(),
-  setVolume: vi.fn(), setTrims: vi.fn(), setParts: vi.fn(), setNoiseColor: vi.fn(),
+  setVolume: vi.fn(), setTrims: vi.fn(), setParts: vi.fn(), setHush: vi.fn(), setNoiseColor: vi.fn(),
   play: vi.fn(), pause: vi.fn(), chime: vi.fn(),
 }));
 vi.mock('../src/audio/player', () => ({ player: audio }));

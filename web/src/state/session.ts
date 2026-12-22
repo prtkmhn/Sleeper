@@ -1,7 +1,6 @@
 // The live session: which mode plays, the timer, and the context the sound adapts to.
 import { useSyncExternalStore } from 'react';
-import { composeFromWords } from './compose';
-import { smartPick } from '../core/smartpick';
+import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { eraAt } from '../core/garden';
 import { modeById, replacementModeId } from '../core/modes';
@@ -9,7 +8,7 @@ import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
 import { NATURE_LAYERS } from '../core/types';
 import {
-  applyLayerAdds, applyShape, applyTune, parsePrompt, sessionById, sessionShape, type SessionPhase,
+  applyLayerAdds, applyShape, applyTune, sessionById, sessionShape, type SessionPhase,
 } from '../core/sessions';
 import { player } from '../audio/player';
 import { connectHeartRate } from '../inputs/heart';
@@ -180,7 +179,7 @@ function recompute(sendMode = false): void {
     // The sounding stage's own controls: a Journey era or a focus break brings its saved mix.
     player.setTrims(st.trims[now] ?? {});
     player.setParts(st.parts[now] ?? {});
-    player.setNoiseColor(st.noise[now] ?? mode.noiseColor);
+    player.setHush(st.hush, st.hushColor);
   } else {
     player.setParams(params);
   }
@@ -240,6 +239,7 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
   const sp = sessionById(id);
   if (!sp) return;
   if (sp.journey && !sessionById(state.sessionId ?? '')?.journey) journeyReturnMode = state.modeId;
+  settings.set({ auto: false });
   const mins = Math.round(Math.max(sp.minMinutes, Math.min(sp.maxMinutes, minutes ?? sp.defaultMinutes)));
   if (state.playing) finishRun();
   set({
@@ -254,19 +254,36 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
 
 /** "Calm rainy reading for 45 min": understood on the device, no AI service. */
 export async function startPrompt(text: string): Promise<void> {
-  const r = parsePrompt(text);
-  if (r.sessionId) return startSession(r.sessionId, r.minutes ?? undefined, { layers: r.layers, label: r.label });
-  // Anything that isn't one of the guided sessions becomes a soundscape of its own, composed from the words.
-  // Unlock audio before the optional model can consume the user activation.
-  const request = ++playRequest;
-  player.seed = nightSeed(myTaste());
-  void player.start().catch(() => {});
-  const c = await composeFromWords(text);
-  if (request !== playRequest) return;
-  if (state.playing) finishRun();
-  set({ sessionId: null, layerAdds: {}, label: c.mode.name, playing: false });
-  if (r.minutes) set({ timerKind: 'fixed', timerMinutes: r.minutes });
-  await play(c.mode.id, true);
+  const wish = understand(text);
+  if (wish.noise) setHush(settings.get().hush || 0.5, wish.noise);
+  if (wish.session) return startSession(wish.session, wish.minutes ?? undefined, { layers: wish.layers });
+  if (wish.mode) selectMode(wish.mode);
+  if (!state.playing && !state.starting) void play();
+  if (wish.minutes) setTimer('fixed', wish.minutes);
+}
+
+/** The sound that fits this moment. */
+export function autoPick(s: SessionState = state): Pick {
+  const hour = hourNow();
+  return smartPick({
+    hour, daylight: daylightAt(hour, s.sunrise, s.sunset), weather: s.weather?.condition,
+    cadence: s.cadence, heartRate: s.heartRate, restingHeartRate: settings.get().restingHeartRate,
+  });
+}
+
+/** Follow the day until you choose a sound yourself. */
+export function startAuto(): void {
+  selectMode(autoPick().mode);
+  settings.set({ auto: true });
+  if (!state.playing && !state.starting) void play();
+}
+
+function followDay(now: number): void {
+  const s = state;
+  if (!settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
+  const { mode } = autoPick();
+  // Never pull anyone out of a sound they may have fallen asleep to.
+  if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) void play(mode);
 }
 
 let playRequest = 0;
@@ -444,6 +461,7 @@ function tick(): void {
     recompute(true);
     updateMediaSession();
   }
+  followDay(now);
   recompute();
 }
 
@@ -489,13 +507,13 @@ export function resetTrims(): void {
     recompute();
   }
 }
-export function setNoise(c: import('../core/types').NoiseColor): void {
-  const id = state.modeId;
-  settings.set((s) => ({ noise: { ...s.noise, [id]: c } }));
-  player.setNoiseColor(c);
+export function setHush(level: number, color = settings.get().hushColor): void {
+  settings.set({ hush: level, hushColor: color });
+  player.setHush(level, color);
 }
 export function selectMode(id: string): void {
   id = modeById(replacementModeId(id)).id;
+  settings.set({ auto: false });
   if (state.playing && state.sessionId && id === state.modeId) {
     finishRun();
     set({ startedAt: Date.now(), sessionProgress: 0 });

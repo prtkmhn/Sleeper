@@ -1,6 +1,7 @@
 import { voiceLead } from './voice-leading';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
+import { leanOf } from '../core/lean';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
 // The Swift port (ios/LullCore/Sources/LullCore/Engine.swift) follows the same structure.
@@ -44,6 +45,8 @@ const KEY_MOVES = [7, -5, 5, -7, 2, -2];
 interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'theme' | 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; extra?: boolean; audition?: Part; tap?: boolean }
 
 const SUB = 32; // samples per control update
+/** Loudness of the plain noise with its slider all the way up. */
+const HUSH = 0.4;
 
 export interface EngineTelemetry {
   waiting?: Part[];
@@ -289,10 +292,10 @@ export class LullEngine {
     this.band = stage ? new StageBand(stage, this.sr, this.telemetry) : undefined;
     this.mode = mode;
     this.goal = params;
+    this.lean();
     if (!this.blendFrom) this.params = params;
     this.noiseColor = mode.noiseColor;
-    this.noiseL.setColor(mode.noiseColor);
-    this.noiseR.setColor(mode.noiseColor);
+    this.tintNoise(stage ? this.hushColor : mode.noiseColor);
     this.chordTimer = 0; // new chord right away, old one releases slowly
     this.chordIndex = 0;
     this.noteQueue = this.noteQueue.filter((n) => n.kind === 'chime');
@@ -309,8 +312,16 @@ export class LullEngine {
     }
   }
 
+  /** Hand the moment to the band: how far the hour, the weather, the body and a session move it from the song as written. */
+  private lean(): void {
+    if (!this.band || !this.mode) return;
+    this.band.lean = leanOf(this.mode, this.goal);
+    this.ocean.setRain(this.goal.layers.rain - this.mode.layers.rain);
+  }
+
   setParams(p: SoundParams): void {
     this.goal = p;
+    this.lean();
     if (!this.blendFrom) this.params = p;
   }
 
@@ -388,8 +399,21 @@ export class LullEngine {
 
   setNoiseColor(c: NoiseColor): void {
     this.noiseColor = c;
+    this.tintNoise(c);
+  }
+  private tintNoise(c: NoiseColor): void {
     this.noiseL.setColor(c);
     this.noiseR.setColor(c);
+  }
+
+  private hush = 0;
+  private hushGain = 0;
+  private hushColor: NoiseColor = 'pink';
+  /** A steady coloured noise under any song, to cover the sounds around you. 0 is off. */
+  setHush(level: number, color: NoiseColor): void {
+    this.hush = Math.max(0, Math.min(1, level));
+    this.hushColor = color;
+    if (this.band) this.tintNoise(color);
   }
 
   play(): void {
@@ -1106,6 +1130,7 @@ export class LullEngine {
       if (this.sampleClock++ % SUB === 0) {
         this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
         this.seaGain += ((this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
+        this.hushGain += (this.hush * this.hush * HUSH - this.hushGain) * 3 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right));
       }
       b.tickAudio(!!this.gateTarget);
@@ -1130,6 +1155,10 @@ export class LullEngine {
         this.ocean.tick(this.ex);
         a += this.ex[0] * this.seaGain;
         c += this.ex[1] * this.seaGain;
+      }
+      if (this.hushGain > 1e-4) {
+        a += this.noiseL.tick() * this.hushGain;
+        c += this.noiseR.tick() * this.hushGain;
       }
       L[i] = 0.85 * softClip(a * this.gain * 1.5);
       R[i] = 0.85 * softClip(c * this.gain * 1.5);

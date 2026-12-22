@@ -1,7 +1,9 @@
 // Smart pick: the soundscape that fits right now, from the time, the light, the weather and,
 // when you allow them, your steps and heart rate. Mirrored in Swift (LullCore/SmartPick.swift).
 import { STAGE_IDS, STAGES } from './stage';
-import type { WeatherCondition } from './types';
+import { NOISE_COLORS } from './modes';
+import { parsePrompt, SESSIONS } from './sessions';
+import type { LayerName, NoiseColor, WeatherCondition } from './types';
 
 export interface PickInputs {
   hour: number;
@@ -72,12 +74,17 @@ const stageNames = new Map(STAGE_IDS.flatMap((id) => [[normalizeMood(STAGES[id].
 
 /** A direct stage name wins. For a description, a specific phrase outweighs broad mood words. */
 export function pickMood(text: string, fallback = 'relax'): string {
+  return moodMatch(text) ?? (STAGE_IDS.includes(fallback) ? fallback : 'relax');
+}
+
+/** The sound the words ask for, or null when they name none. */
+function moodMatch(text: string): string | null {
   const mood = normalizeMood(text);
   const exact = stageNames.get(mood);
   if (exact) return exact;
 
   const query = ` ${mood} `;
-  let match = STAGE_IDS.includes(fallback) ? fallback : 'relax';
+  let match: string | null = null;
   let best = 0;
   let first = Infinity;
   for (const id of STAGE_IDS) {
@@ -91,4 +98,26 @@ export function pickMood(text: string, fallback = 'relax'): string {
     }
   }
   return match;
+}
+
+export interface Wish {
+  /** One of the 16 sounds, or null to keep the one playing. */
+  mode: string | null;
+  /** A guided session, when the words name one or give a task and a length. */
+  session: string | null;
+  minutes: number | null;
+  noise: NoiseColor | null;
+  layers: Partial<Record<LayerName, number>>;
+}
+
+/** "Rainy reading for 45 min", "brown noise", "power nap", "20 minutes": understood here on the device. */
+export function understand(text: string): Wish {
+  const words = ` ${normalizeMood(text)} `;
+  const { minutes, layers, sessionId } = parsePrompt(text);
+  const noise = NOISE_COLORS.find((c) => words.includes(` ${c} noise `)) ?? null;
+  const exact = stageNames.get(words.trim());
+  const named = exact ? undefined : SESSIONS.find((s) => words.includes(` ${normalizeMood(s.name)} `))?.id;
+  const session = named ?? (minutes && !exact ? sessionId : null);
+  const mode = moodMatch(text) ?? (minutes || noise || session ? null : 'relax');
+  return { mode, session, minutes, noise, layers };
 }

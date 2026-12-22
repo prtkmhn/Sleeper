@@ -176,6 +176,7 @@ export class LullPlayer {
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
+  setHush(level: number, color: NoiseColor): void { this.send({ type: 'hush', level, color }); }
   // On cold launch, shader compilation can outlast the entire solo. Open
   // the audio context in the gesture but hold its first downbeat for the reef.
   private waitingForWater = 0;

@@ -4,7 +4,7 @@ import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
 import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import {
-  enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setNoise, setTimer, setTrim, setTune, setVolume, startSession,
+  enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setHush, setTimer, setTrim, setTune, setVolume, startSession,
   toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
@@ -52,7 +52,14 @@ export function SessionSheet({ id, onClose, onStarted }: { id: string; onClose: 
   );
 }
 
-export function TimerSheet({ onClose }: { onClose: () => void }) {
+/** Guided sessions: a length, a soft start and a soft end around one of the sounds. */
+const GUIDED: [string, string[]][] = [
+  ['Focus', ['deepwork', 'quicktask', 'read', 'create', 'chores']],
+  ['Rest', ['powernap', 'wakeup', 'babysleep']],
+  ['Calm', ['meditate', 'anxiety', 'selfcare', 'brainmassage']],
+];
+
+export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSession: (id: string) => void }) {
   const s = useSession();
   const st = useSettings();
   const opts = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
@@ -75,6 +82,16 @@ export function TimerSheet({ onClose }: { onClose: () => void }) {
       </label>
       <p className="hint">Audio fades out over 30 seconds when the timer ends.</p>
       {sp && <button className="wide-btn" onClick={() => { endSession(); onClose(); }}>End {sp.name} session, keep playing</button>}
+      <div className="divider" />
+      <h3>Guided</h3>
+      {GUIDED.map(([group, ids]) => (
+        <div className="picker-guided" key={group}>
+          <span>{group}</span>
+          <div className="chips">
+            {ids.map((id) => <button key={id} className={`chip ${s.sessionId === id ? 'on' : ''}`} onClick={() => onSession(id)}>{sessionById(id)?.name}</button>)}
+          </div>
+        </div>
+      ))}
       <div className="divider" />
       <h3>Wake-up alarm</h3>
       <p className="hint">Sleep eases into Wake Up 20 minutes before your alarm. Keep the browser tab open.</p>
@@ -114,8 +131,6 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
   const trims = st.trims[s.modeId] ?? {};
   const isNature = mode.id === 'nature';
   const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && s.params.layers[k] > 0);
-  const noiseOn = mode.layers.noise > 0;
-  const current = st.noise[s.modeId] ?? mode.noiseColor;
   const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
   return (
     <Sheet title="Mix" onClose={onClose}>
@@ -128,9 +143,19 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
         <input type="range" min={0} max={1} step={0.01} value={st.ocean} onChange={(e) => setOceanLevel(+e.target.value)} />
       </label>
       <label className="slider">
-        <span>Background · weather and noise</span>
+        <span>Background · waves and weather</span>
         <input type="range" min={0} max={1} step={0.01} value={st.ambience} onChange={(e) => settings.set({ ambience: +e.target.value })} />
       </label>
+      <label className="slider">
+        <span>Noise · covers sound around you</span>
+        <input type="range" min={0} max={1} step={0.01} value={st.hush} onChange={(e) => setHush(+e.target.value)} />
+      </label>
+      <div className="chips" role="group" aria-label="Noise color">
+        {NOISE_COLORS.map((c) => (
+          <button key={c} className={`chip ${st.hush > 0 && st.hushColor === c ? 'on' : ''}`} aria-pressed={st.hush > 0 && st.hushColor === c}
+            onClick={() => setHush(st.hush || 0.5, c)}>{c[0].toUpperCase() + c.slice(1)}</button>
+        ))}
+      </div>
       {mode.tune && (
         <label className="slider tune">
           <span className="tune-ends"><em>{mode.tune.low}</em><em>{mode.tune.high}</em></span>
@@ -184,17 +209,7 @@ export function MixerSheet({ onClose }: { onClose: () => void }) {
           })}
         </>
       )}
-      {noiseOn && (
-        <>
-          <h3>Noise color</h3>
-          <div className="chips">
-            {NOISE_COLORS.map((c) => (
-              <button key={c} className={`chip ${current === c ? 'on' : ''}`} onClick={() => setNoise(c)}>{c[0].toUpperCase() + c.slice(1)}</button>
-            ))}
-          </div>
-        </>
-      )}
-      <button className="text-btn" onClick={() => { resetTrims(); settings.set({ ocean: 0.5, ambience: 0.25 }); }}>Reset mix</button>
+      <button className="text-btn" onClick={() => { resetTrims(); setHush(0); settings.set({ ocean: 0.5, ambience: 0.25 }); }}>Reset mix</button>
     </Sheet>
   );
 }

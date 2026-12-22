@@ -3,6 +3,7 @@ import { openingMotif, type WorldMusic } from './composer';
 ﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
+import { type Lean, NO_LEAN } from '../core/lean';
 import { scaleNote } from '../core/music';
 import { voiceLead } from './voice-leading';
 import type { EngineTelemetry } from './engine';
@@ -90,6 +91,9 @@ export class StageBand {
   private feature?: { seat: Seat, from: number, until: number, line: number[], seed: number };
   /** 0 calm, .5 as written, 1 full. Set by the engine, so it outlives a change of song. */
   tide = 0.5;
+  /** The hour, the weather, your heart, a guided session. */
+  lean: Readonly<Lean> = NO_LEAN;
+  private level = -1;
   seed = 0;
   bpm: number;
   cadence?: number;
@@ -314,20 +318,23 @@ export class StageBand {
 
   private advance() {
     const t = this.clock / this.sr;
-    const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy, this.tide);
+    const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy + this.lean.energy, this.tide);
     this.full = this.full < 0 ? full : this.full + (full - this.full) * Math.min(1, 3 * block / this.sr);
+    this.level = this.level < 0 ? this.lean.level : this.level + (this.lean.level - this.level) * Math.min(1, block / this.sr);
     this.meter.full = this.full;
     this.meter.section = song.section;
     // A dark room at low water, all the light at high water.
-    this.open = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1100 * Math.exp(4.2 * this.full)) / this.sr);
+    this.open = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1100 * Math.exp(4.2 * Math.max(0, this.full + this.lean.light))) / this.sr);
     // Fast, shallow pulsing at sixteen a second (on the beat's own grid), once the song has settled in.
     if (this.stage.id === 'focus' || this.stage.id === 'deeperfocus')
       this.flutter = 0.16 * Math.min(1, t / 60) * (0.5 - 0.5 * Math.cos(2 * Math.PI * t * 12 * this.bpm / 60));
-    const lift = this.stage.tempo.follows || this.stage.breath ? 1 : 0.94 + 0.12 * this.tide;
-    this.bpm = tempoAt(this.stage, t, this.scale * lift, this.cadence);
+    // Your steps and a guided breath keep their own time.
+    const fixed = this.stage.tempo.follows || this.stage.breath, pace = fixed ? 1 : this.lean.tempo;
+    const lift = fixed ? 1 : 0.94 + 0.12 * this.tide;
+    this.bpm = tempoAt(this.stage, t, this.scale * lift * pace, this.cadence);
     // Match the energy of held notes to the gesture even when the next
     // subdivision is seconds away. Never retune a running pitched sample.
-    this.tempoLift = Math.sqrt(this.bpm / tempoAt(this.stage, t, 1, this.cadence));
+    this.tempoLift = Math.sqrt(this.bpm / tempoAt(this.stage, t, pace, this.cadence));
     this.meter.breath = breathAt(this.stage, t);
     if (this.entering && t >= this.nextJoin) {
       const s = this.seats.find(a => !a.joined);
@@ -432,7 +439,7 @@ export class StageBand {
       const breath = this.stage.breath && s.part === 'pad' ? 0.12 + 0.88 * this.meter.breath : 1;
       const shape = this.clock < s.auditionUntil ? Math.max(s.swell, 1) : s.swell;
       const front = this.feature ? s === this.feature.seat ? 1.35 : 0.42 : 1;
-      const target = trim * breath * shape * this.tempoLift * front * (0.72 + 0.56 * Math.max(0, this.full)) * (this.solo && s.part !== this.solo ? 0.2 : 1);
+      const target = trim * breath * shape * this.tempoLift * this.level * front * (0.72 + 0.56 * Math.max(0, this.full)) * (this.solo && s.part !== this.solo ? 0.2 : 1);
       s.gain += (target - s.gain) * 40 / this.sr;
       const rate = (this.rates[s.part] ?? 1) * (s.inst === 'beat' ? this.tempoLift : 1);
       s.rate += (rate - s.rate) * 35 / this.sr;

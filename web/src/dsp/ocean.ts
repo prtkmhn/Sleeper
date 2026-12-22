@@ -166,14 +166,27 @@ export class Ocean {
     const stage = p.stage ? stageFor(p.stage) ?? null : null;
     if (stage?.id !== this.stage?.id) this.section = 'start';
     this.stage = stage;
-    this.setBedMix(stage ? weatherBed(stage.id, stage.ambience, this.section) : {}, stage?.world ?? null);
+    this.setBedMix(stage ? this.bed(stage) : {}, stage?.world ?? null);
   }
 
   /** The song has moved on, and its weather with it. */
   moveOn(section: SongSection): void {
     if (section === this.section || !this.stage) return;
     this.section = section;
-    this.stageBed.set(weatherBed(this.stage.id, this.stage.ambience, section), this.stage.world, this.depth, 8);
+    this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, 8);
+  }
+
+  /** When it rains where you are, it rains softly here too. */
+  setRain(amount: number): void {
+    const rain = Math.round(Math.max(0, Math.min(0.4, amount * 1.3)) * 100) / 100;
+    if (rain === this.rain) return;
+    this.rain = rain;
+    if (this.stage) this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, 8);
+  }
+  private rain = 0;
+  private bed(stage: Stage): Readonly<Record<string, number>> {
+    const bed = weatherBed(stage.id, stage.ambience, this.section);
+    return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
   get strikes(): number { return this.stageBed.strikes; }
 

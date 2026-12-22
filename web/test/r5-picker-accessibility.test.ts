@@ -4,14 +4,14 @@ import { expect, it, vi } from 'vitest';
 import { STAGE_IDS, STAGES } from '../src/core/stage';
 import { SoundPicker } from '../src/ui/picker/SoundPicker';
 
-vi.mock('../src/state/session', () => ({ useSession: () => ({ modeId: 'sleep' }) }));
+vi.mock('../src/state/session', () => ({ useSession: () => ({ modeId: 'sleep' }), autoPick: () => ({ mode: 'relax', why: 'Evening' }) }));
 vi.mock('../src/ui/Sheet', () => ({
   Sheet: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 
 it('renders each stage as a native button with a visible name, description, tempo and current state', () => {
   const html = renderToStaticMarkup(createElement(SoundPicker, {
-    onClose: vi.fn(), onChoose: vi.fn(), onNavigate: vi.fn(),
+    onClose: vi.fn(), onChoose: vi.fn(), onAuto: vi.fn(), onAsk: vi.fn(), onNavigate: vi.fn(),
   }));
   const tiles = html.match(/<button type="button" class="sound-tile".*?<\/button>/g) ?? [];
   expect(tiles).toHaveLength(16);
@@ -24,5 +24,6 @@ it('renders each stage as a native button with a visible name, description, temp
     expect(tile).toContain(STAGES[id].line);
     expect(tile).toContain(`--stage-accent:${STAGES[id].look.palette[3]}`);
   }
+  expect(html).toContain('Evening · Relax');
   expect(html).toContain('for="sound-mood">Describe a mood');
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { player } from '../audio/player';
-import { boot, getSession, play, selectMode } from '../state/session';
+import { boot, getSession, play, selectMode, startAuto, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
 import { EnergyCard } from './Energy';
 import { GardenScreen, type GardenSheet } from './Garden';
@@ -81,11 +81,12 @@ export function App() {
       <div className={onboarded ? undefined : 'behind'} {...asleep}><GardenScreen onSheet={setSheet} /></div>
       {!onboarded && <Onboarding />}
       {(sheet === 'library' || sheet === 'describe') && (
-        <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'} />
+        <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'}
+          onAuto={() => { startAuto(); close(); }} onAsk={(words) => { void startPrompt(words); close(); }} />
       )}
       {sheet === 'favorites' && <Favorites onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
       {sheet === 'energy' && <EnergySheet onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
-      {sheet === 'timer' && <TimerSheet onClose={close} />}
+      {sheet === 'timer' && <TimerSheet onClose={close} onSession={(session) => setSheet({ session })} />}
       {sheet === 'mix' && <MixerSheet onClose={close} />}
       {sheet === 'sensors' && <SensorsSheet onClose={close} />}
       {sheet === 'settings' && (

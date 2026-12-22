@@ -40,6 +40,25 @@ dialog.picker-library .sheet-head {
   padding: 2px max(15px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left));
 }
 .sound-worlds { display: grid; gap: 12px; }
+.picker-glass .sheet .sound-auto {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 10px;
+  padding: 6px 14px;
+  border: 1px solid #b8e6fb40;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #6e7fd92e, #ffd27a24 50%, #6e7fd92e);
+  color: var(--picker-ink);
+  text-align: left;
+}
+.sound-auto span { min-width: 0; color: #c1d3dd; font-size: .82rem; }
+.picker-glass .sheet .sound-auto[aria-pressed=true] { border-color: #ffe0a1; box-shadow: inset 0 0 0 1px #ffe0a166; }
+.picker-guided { display: grid; grid-template-columns: 52px 1fr; align-items: baseline; gap: 6px; margin-top: 8px; }
+.picker-guided > span { color: var(--picker-muted); font-size: .84rem; }
+.picker-guided .chips { margin: 0; }
 .sound-world {
   min-width: 0;
   padding: 11px;
@@ -389,7 +408,9 @@ dialog.picker-glass:not(.picker-library) .sheet-body {
   /* All sixteen sounds on one screen, so choosing one never needs a scroll. */
   .sheet-map { display: none; }
   .picker-library .sheet-body { display: flex; flex-direction: column; }
-  .picker-library .sound-worlds { order: -1; gap: 8px; margin-bottom: 14px; }
+  .picker-library :is(.sound-worlds, .sound-auto) { order: -1; }
+  .picker-library .sound-worlds { gap: 8px; margin-bottom: 14px; }
+  .picker-glass .sheet .sound-auto { flex: none; order: -2; margin-bottom: 8px; min-height: 44px; }
   .sound-world { padding: 7px 9px 9px; }
   .picker-library .sound-world h3 { margin: 0 3px 6px; font-size: 17px; }
   .sound-grid { gap: 6px; }

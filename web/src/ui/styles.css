@@ -218,6 +218,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .mapview .g-foot::before { display: none; }
 .g-hint { font-size: 14px; line-height: 1.45; color: #d7edf5; margin-bottom: 4px; }
 .g-hint:empty { display: none; }
+.g-morning { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; pointer-events: auto; font-size: 15px; color: #e6f6fb; }
+.g-morning span { flex-basis: 100%; }
+.g-morning .water-action { padding-inline: 20px; border-radius: 22px; background: #0a2a3a8c; border: 1px solid #c8f0ff2e; }
 @keyframes g-fade { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes g-breathe { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
 
