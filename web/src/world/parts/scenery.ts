@@ -23,6 +23,7 @@ const MAT = { rock: 0, sand: 1, coral: 2, crystal: 3, vent: 4, fan: 5, sponge: 6
 
 /** A growing pile of triangles with a colour and a material on every vertex. */
 class Geo {
+  buds: {p: V3; radius: number; tint: V3}[] = [];
   enhanced = false;
   detail = 1;
   pos: number[] = []; nrm: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
@@ -204,10 +205,13 @@ function branchCoral(g: Geo, r: Rand, p: V3, size: number, c: V3, depth = 0, dir
     cur = add(cur, scale(d, len / 4));
     pts.push(cur);
   }
-  const rad = size * 0.083 * Math.pow(0.79, depth);
+  const rad = size * 0.083 * Math.pow(0.79, depth) * (g.enhanced ? 1.35+.2*depth : 1);
+  if (g.enhanced && depth>=2 && p[2]>3) {
+    g.buds.push({p:cur, radius:rad*1.32, tint:mix3(c,[1,.86,.64],.47)});
+  }
   // Preserve the seed stream and fork locations when thinning distant twigs.
   const small = g.enhanced && depth>0 && (p[2]<2 || (g.detail<1 && size<.68));
-  tube(g, small ? [pts[0],pts[2],pts[4]] : pts, rad, rad * 0.55, mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, small ? 3 : depth > 1 ? 4 : 5);
+  tube(g, small ? [pts[0],pts[2],pts[4]] : pts, rad, rad * (g.enhanced ? .86 : .55), mix3(c, [1, 1, 1], depth * 0.12), MAT.coral, small ? 3 : depth > 1 ? 4 : 5);
   if (depth < (g.enhanced && p[2]>5 && size>.65 ? 3 : 2)) {
     const kids = 2 + (r.next() < 0.5 ? 1 : 0);
     for (let k = 0; k < kids; k++) {
@@ -243,7 +247,7 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
     };
     for(const a of [-.78,0,.78]) vein(p,a,0);
   }
-  const base = g.n, rings = 6, seg = 10;
+  const base = g.n, rings = 6, seg = g.enhanced && p[2]>0 ? 20 : 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg - 0.5) * 2.4;
     const rr = (i / rings) * size * (.96+.075*Math.sin(13*a+yaw)+.036*Math.sin(23*a));
@@ -253,7 +257,7 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
   }
   // Slightly raised structural ribs support the reticulated tissue.
   if (size > 2.15) {
-    for (let k = 0; k <= seg; k+=2) {
+    for (let k = 0; k <= seg; k+=seg/5) {
       const rib: V3[] = [];
       for (let i=0;i<=rings;i++) {
         const off = 3*(base+i*(seg+1)+k);
@@ -441,11 +445,13 @@ float fanMask(vec3 vWp,vec3 vN,float detail) {
     q += vec2(.65*sin(q.y*.73),.48*cos(q.x*.59)) + 1.8*detail;
     if(uEngine>.5){
       // Offset secondary forks along the midrib to avoid straight crossbars.
-      q*=1.73;
+      q*=2.25;
+      // Average fine tissue before individual openings become subpixel.
+      float blur=smoothstep(.86,3.2,max(length(dFdx(q)),length(dFdy(q))));
       float warp=sin(.83*q.y+sin(q.x*.45))+.46*sin(1.37*q.x+q.y);
       float stem=abs(sin(q.x+.5*warp));
       float fork=abs(sin(.83*q.x+.68*q.y+warp));
-      float tissue=1.-smoothstep(.05,.44,min(stem,fork+.08));
+      float tissue=mix(1.-smoothstep(.14,.68,min(stem,fork+.06)),.52,blur);
       if(tissue<.14) discard;
       return tissue;
     }
@@ -682,7 +688,7 @@ void main() {
     emit += vec3(2.5, 0.69, 0.11) * uVent * lip * (0.9 + 0.18 * sin(vWp.x + uTime * 1.4));
   } else if (vMat == 5) {
     float lattice = fanMask(vWp,vN,detail);
-    coverage = smoothstep(.04,.42,lattice);
+    coverage = uEngine>.5 ? smoothstep(.02,.78,lattice) : smoothstep(.04,.42,lattice);
     alb *= .51+.34*detail+.32*lattice;
     emit = alb * (uAccent * uGlow * 0.4 * (1.0 - uLight) + vec3(0.46, 0.16, 0.24) * uLight);
   } else if (vMat == 6) {
@@ -722,6 +728,7 @@ void main() {
     if(vMat==0) ao*=clamp(.53+vCol.r,.45,1.);
     if(vMat==2 || vMat==5 || vMat==6) {
       alb=vCol*vec3(2.65,1.36,1.24);
+      if (vMat==5) alb*=.48+.64*coverage+.38*detail;
       ao=.79+.21*max(n.y,0.);
     }
     relief(vWp,n,alb,ao);
@@ -1606,6 +1613,12 @@ export class Scenery {
             const spot = r.pick(crown).p, c = r.pick(colors);
             if (k%2 === 0 && (spot[0]-x)*side > 0) continue;
             const size = (g.enhanced ? 1.12 : 1)*r.range(.9,3.2)*(pastel && side<0 ? .52 : 1);
+            if (g.enhanced && row<2 && k%4===1) {
+              // Separate seed keeps the neighbouring colonies in place.
+              brainCoral(g,new Rand(seed+k+301),spot,size*.49,c);
+              const lip=add(spot,[.35*side,.32,0]);
+              tube(g,[lip,add(lip,[0,.14,0]),add(lip,[0,.2,0])],.15,size*.64,mix3(c,[1,.72,.52],.27),MAT.coral,14);
+            }
             switch (k%8) {
               case 0: case 1: case 2: branchCoral(g,r,spot,size,c); break;
               case 3: fanCoral(g,r,spot,size*1.55,c); break;
@@ -1712,6 +1725,10 @@ export class Scenery {
             colors.push(...color,rng.range(0,6.28));
           }
         }
+      }
+      if(kind==='chip') for(const bud of g.buds) {
+        positions.push(...bud.p,bud.radius);
+        colors.push(...bud.tint,bud.p[0]);
       }
       if(!positions.length) continue;
       const geo=mesh(this.gl,[
