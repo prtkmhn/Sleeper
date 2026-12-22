@@ -53,7 +53,7 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
         ? .008 * Math.max(0, cy) ** 3 * Math.max(0, Math.cos(u * 95 + Math.cos(a * 3) * 1.8)) ** 4 : 0;
       // Preserve the thorax and taper the outer disc into a thin foil.
       const span = Math.abs(hw*cz);
-      const wing = (sp.pattern===14 || sp.pattern===76) && u<.55;
+      const wing = (sp.pattern===14 || sp.pattern===76 || sp.pattern===7) && u<.6;
       const thickness = wing ? .36+1.02*Math.exp(-24*span*span) : 1;
       const y = (yo + bumps + thickness*hh*cy*(cy<0 ? 1-flat*.45 : 1)) * L;
       const plates = sp.id === 'shrimp' && u > .4 ? 1 - .105 * Math.max(0, Math.cos(56 * u)) ** 8 : 1;
@@ -274,12 +274,21 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       break;
     case 'cephalic':
       for (const sign of [-1, 1]) {
-        const tip: V3[] = [];
-        for (let i = 0; i <= 10; i++) {
-          const t = i / 10;
-          tip.push([(x0 / L + t * .17) * L, (-.02 - .061 * Math.sin(Math.PI * t)) * L, sign * (.114 + t * .082) * L]);
+        // Rolled cephalic lobes have an open seam on the medial side.
+        for (let i=0;i<=12;i++) for (let j=0;j<=8;j++) {
+          const t=i/12, a=j*.61-2.2+t*.72;
+          const radius=.034-.021*t, y=Math.sin(a), z=sign*Math.cos(a);
+          const k=g.pos.length/3;
+          g.pos.push(x0+t*.147*L,L*(-.012-.032*Math.sin(Math.PI*t)+radius*y),
+            L*(sign*(.121+.053*t)+radius*z));
+          g.nrm.push(...norm([.19,y,z]));
+          g.uv.push(u,PART.head);
+          if(i && j) {
+            const a=k-10,b=k-9;
+            if(sign>0) g.idx.push(a,b,k,a,k,k-1);
+            else g.idx.push(a,k,b,a,k-1,k);
+          }
         }
-        addTube(g, tip, t => (.027 - .019 * t) * L, u, PART.head, 7);
       }
       break;
     case 'swimmerets':
@@ -591,7 +600,7 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,14,40,74,75,76].includes(sp.pattern);
+    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [7,8,14,40,74,75,76].includes(sp.pattern);
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
@@ -665,19 +674,17 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==75 && part==27.) p.x+=.021*uLen*stroke*smoothstep(.055,.13,p.y/uLen);
   if(uPattern==11 && part==3.) p.y*=1.+.4*stroke;
   if(uPattern==10 && part==3.) p.z+=p.y*.43*stroke;
-  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==76) {
+  if(uPattern==7 || uPattern==14 || uPattern==76) {
     // Integrate the changing tangent across the span, preserving wing length.
     // Avoid the hard centre crease that adding abs(z) to y produces on a stroke.
     float radius=abs(p.z);
     float phase=t*uSwim.y*6.2831853;
     vec2 yz=vec2(0.);
     for(int j=0;j<5;j++) {
-      float s=radius*(float(j)+.5)/4.5/uLen;
-      float theta=smoothstep(.06,.44,s)*(.48*sin(phase-1.8*s-.6*u)+.20*stroke);
-      if (uPattern==14 || uPattern==76) {
-        float travel=phase-2.75*s-4.3*u;
-        theta=smoothstep(.09,.34,s)*((.79+.19*stroke)*sin(travel)+.08);
-      }
+      float s=radius*(float(j)+.5)/5./uLen;
+      float travel=phase-(uPattern==7 ? 2.32*s+3.35*u : 2.75*s+4.3*u);
+      float flex=smoothstep(.09,uPattern==7 ? .46 : .34,s);
+      float theta=flex*((uPattern==7 ? .69 : .79)*sin(travel)+.08+.16*stroke*sin(travel));
       yz+=vec2(sin(theta),cos(theta));
     }
     p.y+=radius*yz.x*.2;
@@ -685,7 +692,6 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  if(uSwim.x==2.) p.y+=stroke*.55*abs(p.z);
   vec3 q=p/uLen;
   if(uPattern==70 || uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
@@ -838,7 +844,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if((uPattern==7 && uEngine>.5) || uPattern==14 || uPattern==76 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
+  if(uPattern==7 || uPattern==14 || uPattern==76 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -1034,13 +1040,15 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float edge = smoothstep(-0.12, 0.12, up);
     c = mix(uBellyC, uTopC, edge);
     if (p == 7) {
-      if(uEngine>.5) c=mix(uBellyC,vec3(.009,.024,.053),edge);
+      c=mix(uBellyC,vec3(.009,.024,.053),edge);
+      shine=.13;
       float patchT = (1.0 - smoothstep(0.18, 0.38, length(vec2((u - 0.26) * 2.2, abs(lp.z) - 0.36)))) * edge;
-      if (uEngine>.5) {
+      {
         float mark=abs(abs(lp.z)-.23-.55*abs(u-.27));
         patchT*=1.-smoothstep(.025,.117,mark);
         c=mix(c,vec3(.49,.65,.67),patchT*.83);
-      } else c = mix(c, uAccentC * 1.8, patchT * 0.9);
+      }
+      if (part==5.) c=mix(uTopC,uBellyC*.54,smoothstep(-.2,.4,-up));
       float sp = spot(lp.xz * 9.0, 0.3) * (1.0 - edge) * step(u, 0.58);
       c = mix(c, uTopC * 1.4, sp * 0.8);
       // Five short paired gill slits on the ventral disc, curving toward the wing roots.
@@ -1406,7 +1414,7 @@ void main() {
       // A grazing highlight follows the curvature of the lit leading edge.
       float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
       float glint=pow(max(dot(n,h),0.),28.);
-      col+=vec3(.28,.57,.64)*direct*max(0.,dot(n,uSunDir))*(.55*edge+.31*glint);
+      col+=vec3(.28,.57,.64)*direct*max(0.,dot(n,uSunDir))*(.36*edge+.15*glint);
     }
     col+=film*uFish*direct*max(dot(n,uSunDir),0.)*(.026*fres+.22*spec);
     col=mix(col,col*tint*1.75,abs(uMusic.x)*.58);
