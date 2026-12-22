@@ -582,6 +582,7 @@ export function boot(): void {
     } catch { /* ignore */ }
   }
   window.addEventListener('pagehide', finishRun);
+  window.addEventListener('visibilitychange', () => player.carryOn());
   if (onPhone) meetPhone();
 }
 
@@ -595,6 +596,7 @@ function meetPhone(): void {
     sleep: () => withTimer('sleep', 90),
     toggle,
     stop: () => { pause(); setTimer('none'); },
+    carryOn: () => player.carryOn(),
     heart: (bpm: number) => { if (stopHeart) { set({ heartRate: bpm }); recompute(); } },
   });
   let last = '';

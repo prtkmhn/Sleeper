@@ -94,6 +94,8 @@ export class LullPlayer {
     this.ctx = ctx;
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
+    // A call or an alarm stops the sound on a phone. Once it lets go, the music comes back by itself.
+    ctx.addEventListener('statechange', () => { if (ctx === this.ctx && ctx.state === 'suspended') this.carryOn(); });
     // Observe rejection even while the worklet module is in flight.
     void resumed.catch(() => {});
     try {
@@ -190,11 +192,16 @@ export class LullPlayer {
     this.waitingForWater = 0;
     if (this.pendingPlay) this.play();
   }
+  private wanted = false;
+  carryOn(): void {
+    if (this.wanted && this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {});
+  }
   play(): void {
+    this.wanted = true;
     this.pendingPlay = !!this.waitingForWater;
     if (!this.pendingPlay) this.send({ type: 'play' });
   }
-  pause(): void { this.pendingPlay = false; this.send({ type: 'pause' }); }
+  pause(): void { this.wanted = this.pendingPlay = false; this.send({ type: 'pause' }); }
   chime(): void { this.send({ type: 'chime' }); }
   private lastOcean?: OceanParams;
   setOcean(ocean: OceanParams): void { this.lastOcean = ocean; this.send({ type: 'ocean', ocean }); }

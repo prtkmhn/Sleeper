@@ -19,6 +19,7 @@ final class LullWeb: NSObject {
 
     private(set) lazy var view = makeView()
     private var ready = false
+    private var playing = false
     /// What Siri or a link asked for before the page was up.
     private var waiting: [String] = []
 
@@ -34,6 +35,17 @@ final class LullWeb: NSObject {
         for old in Activity<LullActivityAttributes>.activities {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
+        // A call or an alarm stops every sound. When it is over, go on.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue else { return }
+            Task { @MainActor in LullWeb.shared.carryOn() }
+        }
+    }
+
+    private func carryOn() {
+        guard playing else { return }
+        stayAwake(true)
+        ask("carryOn")
     }
 
     private func makeView() -> WKWebView {
@@ -143,7 +155,8 @@ final class LullWeb: NSObject {
             else { await WakeAlarm.ensure(hour: h, minute: m) }
         case "state":
             NSLog("Lull: %@ %@", body["id"] as? String ?? "", body["playing"] as? Bool == true ? "playing" : "quiet")
-            stayAwake(body["playing"] as? Bool == true)
+            playing = body["playing"] as? Bool == true
+            stayAwake(playing)
             showCard(body)
         default: break
         }
@@ -213,6 +226,7 @@ extension LullWeb: WKNavigationDelegate, WKUIDelegate {
     /// iOS may drop a page that has been away for long; bring it back.
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
         ready = false
+        playing = false
         stayAwake(false)
         web.load(URLRequest(url: Self.home))
     }

@@ -2164,7 +2164,7 @@ export class Creatures {
     const pod=this.pods[i], rock=this.cast[i].id==='rockfish';
     if(!pod) return;
     // After a solo it sinks back to its ledge.
-    const k=form.age<.2 || !rock ? 1 : 1-Math.exp(-dt*1.4);
+    const k=form.age<.2 || !rock ? 1 : 1-Math.exp(-dt*.7);
     for(let j=0;j<form.capacity;j++){
       const sw=j?pod.members[j-1].sw:pod.leader;
       let x=(j%2?1:-1)*Math.ceil(j/2)*4.2, z=7-j, y=0;
@@ -2181,6 +2181,8 @@ export class Creatures {
       sw.pos=add(sw.pos,scale(sub([x,bed+(rock?1.25:.12)+y,z],sw.pos),k));
       form.positions[j]=sw.pos;
     }
+    // Tapped, it swims up from where it sits.
+    form.settled=true; form.heading=[...pod.leader.dir];
   }
 
   private stageMotion(i:number,form:Formation,dt:number,f:Frame,disturb:Disturbance[]):void {
