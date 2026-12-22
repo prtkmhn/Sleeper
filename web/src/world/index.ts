@@ -430,9 +430,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       dive.t += Math.min(0.5, realDt);
       if (!dive.swapped) {
         const target = resolveStage(scene.mode,scene.realm);
-        if (target?.id==='focus' && engineFor(target.id,dev?.get('engine'))) {
+        if (target && engineFor(target.id,dev?.get('engine'))) {
           const {seed,terrain} = terrainFor(scene.realm,scene.depth);
-          if (!scenery.approachReef(target,terrain,scene.depth,seed,QUALITY[level].detail)) {
+          if (!scenery.approach(target,terrain,scene.depth,seed,QUALITY[level].detail)) {
             dive.t = Math.min(dive.t,dive.dur*.499);
           }
         } else scenery.cancelArrival();

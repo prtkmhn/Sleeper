@@ -1135,6 +1135,8 @@ export class Scenery {
       this.blades = shared.blades;
       this.opaque = shared.opaque;
       this.fans = shared.fans;
+      this.stageBlades = shared.stageBlades;
+      this.plumeProgram = shared.plumeProgram;
       return;
     }
     this.depth = program(gl, STATIC_VS, DEPTH_FS, 'terrain shadow');
@@ -1222,68 +1224,62 @@ export class Scenery {
     }
   }
 
-  // Keep a single return trip resident. The ray index and the VAOs must
-  // travel together so taps land on the same surface after a dive.
-  private reefKey = '';
-  private parked?: ReturnType<Scenery['detachReef']>;
+  // The next place is built by a second builder in small steps while you are still in this one,
+  // then handed over whole. The ray index and the VAOs travel together so taps land on the same surface.
+  private stageKey = '';
+  private incoming?: {builder: Scenery; work: Generator<void>; done: boolean};
 
-  private detachReef() {
-    const state = {
-      rocks:this.rocks, solidCount:this.solidCount, patches:this.patches,
-      plants:this.plants, plantCount:this.plantCount, solids:this.solids, ray:this.ray,
-      colors:{...this.colors}, abyss:this.abyss, stageSediment:this.stageSediment,
-      shelfLight:this.shelfLight, kelpFloor:this.kelpFloor,
-    };
-    this.rocks = this.plants = null;
-    this.patches = [];
-    this.ray = undefined;
-    return {key:this.reefKey, state};
+  private keyFor(stage: Stage, look: RealmLook, bandY: number, seed: number, detail: number): string {
+    return [stage.id,bandY,seed,detail,look.accent].join('/');
   }
 
-  private incoming?: {builder: Scenery; work: Generator<void>};
-
   cancelArrival() {
+    this.plumeProgram ??= this.incoming?.builder.plumeProgram;
     this.incoming?.builder.free();
     this.incoming = undefined;
   }
 
-  // A cold arrival (e.g. starting in Relax) has no previous Focus mesh.
-  // Slice the same generator as startup, without changing live picking data.
-  approachReef(stage: Stage, look: RealmLook, depth: number, seed: number, detail: number): boolean {
-    if (this.parked || this.reefKey || this.preview) return true;
+  /** Builds a bit more of the place you are heading for. True once it can be shown without a pause. */
+  approach(stage: Stage, look: RealmLook, bandY: number, seed: number, detail: number): boolean {
+    if (this.preview) return true;
+    // A new stage in the same world keeps the source it was built from.
+    const from = this.source?.look.realm === look.realm ? this.source : {look,bandY,seed,detail};
+    const key = this.keyFor(stage,from.look,from.bandY,from.seed,from.detail);
+    if (this.stageKey === key) return true;
+    if (this.incoming && this.incoming.builder.stageKey !== key) this.cancelArrival();
     if (!this.incoming) {
       const layout = environmentFor(stage);
       if (!layout) return true;
+      this.stageBlades ??= strip(this.gl, 20, 4);
       const builder = new Scenery(this.gl,true,this);
       builder.enhanced = true;
-      builder.reefKey = [depth,seed,detail,look.accent].join('/');
-      this.incoming = {builder,work:builder.geometry(look,depth,seed,detail,layout)};
+      builder.source = from;
+      builder.stageKey = key;
+      this.incoming = {builder,work:builder.geometry(from.look,from.bandY,from.seed,from.detail,layout),done:false};
     }
-    const {builder,work} = this.incoming;
-    const start = performance.now();
-    do {
-      if (work.next().done) {
-        this.parked = builder.detachReef();
-        this.incoming = undefined;
-        return true;
-      }
-    } while (performance.now()-start < 7);
-    return false;
+    const next = this.incoming, start = performance.now();
+    while (!next.done && performance.now()-start < 6) next.done = !!next.work.next().done;
+    return next.done;
+  }
+
+  private take(from: Scenery) {
+    this.rocks = from.rocks; this.solidCount = from.solidCount; this.patches = from.patches;
+    this.plants = from.plants; this.plantCount = from.plantCount; this.solids = from.solids; this.ray = from.ray;
+    this.plumes = from.plumes; this.plumeProgram ??= from.plumeProgram;
+    this.colors = from.colors; this.abyss = from.abyss; this.stageSediment = from.stageSediment;
+    this.shelfLight = from.shelfLight; this.kelpFloor = from.kelpFloor;
   }
 
   private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
-    const key = this.enhanced && layout && this.stage?.id==='focus'
-      ? [bandY,seed,detail,look.accent].join('/') : '';
-    if (!key && this.reefKey && this.rocks) this.parked = this.detachReef();
+    const key = this.enhanced && layout && this.stage ? this.keyFor(this.stage,look,bandY,seed,detail) : '';
     this.free();
-    this.reefKey = key;
-    if (key && this.parked) {
-      const saved = this.parked;
-      this.parked = undefined;
-      Object.assign(this,saved.state);
-      if (saved.key===key) return;
-      this.free();
+    this.stageKey = key;
+    if (key && this.incoming?.done && this.incoming.builder.stageKey === key) {
+      this.take(this.incoming.builder);
+      this.incoming = undefined;
+      return;
     }
+    this.cancelArrival();
     const work = this.geometry(look,bandY,seed,detail,layout);
     if (this.slicing) this.startup = work;
     else for (const _ of work) { /* synchronous scene change */ }
@@ -1699,7 +1695,7 @@ export class Scenery {
       this.kelpFloor = layout.world === 'kelp';
       this.shelfLight = layout.world === 'lagoon' ? .86 : layout.world === 'kelp' ? 0.82 : layout.world === 'coral' ? .86 : 0;
       yield;
-      this.dressStage(g, layout, bandY, seed, giantKelp);
+      yield* this.dressStage(g, layout, bandY, seed, giantKelp);
       if (layout.world === 'lagoon') {
         // The crowns carry colonies at several scales. Keep a sandy channel
         // between the two banks for the ray and the breathing light.
@@ -1898,10 +1894,10 @@ export class Scenery {
     }
   }
 
-  private dressStage(
+  private *dressStage(
     g: Geo, layout: Environment, bandY: number, seed: number,
     kelp: (p: V3, height: number, layer: 'near' | 'middle' | 'far') => void,
-  ): void {
+  ): Generator<void> {
     const r = new Rand(seed);
     const floor = layout.floor;
     const height = shelfHeight(floor,bandY,seed);
@@ -1918,7 +1914,7 @@ export class Scenery {
       const first = g.n, firstIndex = g.idx.length;
       const steps = this.source && this.source.detail < .6 ? 56 : 96, stride = steps + 1;
       const dark = hex(floor[2]), sand = hex(floor[3]);
-      for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+      for (let i = 0; i <= steps; i++) { if (i % 8 === 0) yield; for (let j = 0; j <= steps; j++) {
         const x = (i / steps - 0.5) * 286;
         const z = (j / steps - 0.5) * 286;
         const color = mix3(dark, sand, 0.24 + 0.7 * fbm3(x * 0.075, 0, z * 0.09, 2));
@@ -1932,7 +1928,7 @@ export class Scenery {
           shade *= 1 - 0.54 * Math.max(0, 1 - distance * 0.57) ** 2;
         }
         g.v([x, height(x, z), z], [0, 1, 0], scale(color, shade), MAT.sand);
-      }
+      } }
       for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) {
         const a = first + i * stride + j;
         g.tri(a, a + 1, a + stride);
@@ -1942,6 +1938,7 @@ export class Scenery {
     }
     const crowns = new Map<number, V3>();
     for (const [x, z, radius, rise = 1] of layout.rocks ?? []) {
+      yield;
       const p: V3 = [x, height(x, z) - radius * 0.15, z];
       const crown = island(g, p, radius, layout.world === 'kelp' ? 'rock' : 'coral',
         seed + z, false, false, [1.16, rise, 1], true);
@@ -1968,6 +1965,7 @@ export class Scenery {
       // Overlapping buttresses hang down into the drop-off on one side.
       for (const [x, y, z, radius] of [[-20, -18, 14, 10], [-24, -18, 2, 11],
         [-30, -21, -14, 13], [-35, -22, -27, 15], [-50, -25, -55, 18]]) {
+        yield;
         const p: V3 = [x, bandY + y, z];
         const crown = island(g, p, radius, 'reef', seed + z, false, false, [0.83, 1.42, 1.05], true);
         const top = crown.reduce((best, spot) => spot.p[1] + (spot.p[0] - x) * 1.65 >
@@ -1977,6 +1975,7 @@ export class Scenery {
       }
     }
     for (const [x, z, size, form, tint] of layout.coral ?? []) {
+      yield;
       const top = crowns.get(z);
       const p: V3 = top ? add(top, [layout.reefWall ? Math.max(0, x - top[0]) * 0.45 : 0, -0.24, 0])
         : [x, height(x, z), z];
@@ -2157,11 +2156,6 @@ export class Scenery {
   destroy(): void {
     this.cancelArrival();
     this.free();
-    if (this.parked) {
-      Object.assign(this,this.parked.state);
-      this.parked = undefined;
-      this.free();
-    }
     this.stones?.destroy();
     freeMesh(this.gl, this.blades);
     if (this.stageBlades) freeMesh(this.gl, this.stageBlades);
