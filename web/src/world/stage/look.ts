@@ -41,7 +41,7 @@ export function dawnSea(sea: Sea, day: number): Sea {
   return { ...sea, deep: dim(sea.deep, [.1, .2, .5]), mid: dim(sea.mid, [.1, .22, .5]), top: dim(sea.top, [.05, .16, .7]),
     glow: dim(sea.glow, [.1, .22, .6]),
     // Sand stays moonlit until the sky itself has some gold to give.
-    sun: sea.sun.map((v, i) => v * mixTo([.07, .19, .52][i], day * day)) as V3 };
+    sun: sea.sun.map((v, i) => v * mixTo([.07, .19, .52][i], day ** 4)) as V3 };
 }
 
 const extinction: Record<string,number> = {

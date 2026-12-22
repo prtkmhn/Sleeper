@@ -679,9 +679,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     timer?.begin('sky');
     gl.depthMask(false); gl.depthRange(1, 1);
     const sky = engine && reefSky ? reefSky : backdrop;
-    sky.use(); applyCommon(gl, sky, f);
+    const dress = (p: Program) => {
+      p.use(); applyCommon(gl, p, f);
+      setBackdrop(gl, p, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
+    };
+    dress(sky);
     if(sky.u.uSplit) gl.uniform1f(sky.u.uSplit, 0);
-    setBackdrop(gl, sky, { realm: shown.realm, stage: activeStage?.id ?? '', sky: L.sky, dawn: L.dawn, time, beat: beatS, breath });
     gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true); gl.depthRange(0, 1);
     timer?.begin('creatures');
@@ -704,7 +707,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      backdrop.use();
+      // The air above may be painted by another program than the water: it needs the time and the hour of day too.
+      if (sky === backdrop) backdrop.use(); else dress(backdrop);
+      gl.uniform1f(backdrop.u.uEngine, 0); // only the strip above the waterline, not the water again
       gl.uniform1f(backdrop.u.uSea, shoreKind);
       gl.uniform2f(backdrop.u.uStorm, activeStage?.id === 'nature' ? storm : 0, bolt);
 
