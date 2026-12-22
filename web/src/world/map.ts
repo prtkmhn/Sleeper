@@ -11,10 +11,10 @@ export interface MapIsland {
 
 /** The four worlds on the map, from the bright surface down to the dark. */
 export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
-  coral: { x: .64, y: .195 },
-  lagoon: { x: .36, y: .425 },
-  kelp: { x: .64, y: .655 },
-  abyss: { x: .36, y: .885 },
+  coral: { x: .77, y: .195 },
+  lagoon: { x: .23, y: .425 },
+  kelp: { x: .77, y: .655 },
+  abyss: { x: .23, y: .885 },
 };
 
 type RGB = [number, number, number];
@@ -271,7 +271,7 @@ export class OceanMap {
     const sounds = isl.sounds ?? [isl.feel];
     ctx.font = '500 13px system-ui, sans-serif';
     for (let i = 0; i < sounds.length; i += 2) {
-      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * (W > H ? .23 : .68)));
+      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * (W > H ? .23 : .5)));
     }
     ctx.globalAlpha = 1;
   }
