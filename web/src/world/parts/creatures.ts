@@ -572,7 +572,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
       const eye=ot?.047:id==='seaLion'?.092:.073;
       const [w,h,mid]=station(sp,eye);
       const z=w*(ot?.83:.87);
-      oval(.5-eye,mid+h*.37,side*z,.014,.015,.012,24);
+      oval(.5-eye,mid+h*.37,side*z,.017,.018,.014,24);
       if (ot) {
         strand([[.506,y-.009,0],[.504,y-.016,.015*side],[.5,y-.017,.028*side],
           [.494,y-.015,.044*side]],.0024,25,.41);
@@ -584,7 +584,7 @@ function anatomy(g:Geo, sp:Species, detail:number) {
         const lift=side*.009;
         strand([[.217,.026,.07*side],[.183,.057,.093*side],[.161,.096,.094*side],
           [.154,.115,.078*side],[.164,.126,.06*side],[.186,.127+lift,.043*side]],.037,27,.55);
-        oval(.19,.129+lift,.043*side,.036,.022,.029,27);
+        oval(.19,.129+lift,.043*side,.041,.026,.034,27);
         for(let j=0;j<4;j++) oval(.216,.131+lift,.026*side+j*.011*side,.016-.001*j,.009,.007,27);
       }
       for(let j=0;j<9;j++) {
@@ -605,16 +605,29 @@ function anatomy(g:Geo, sp:Species, detail:number) {
 
 export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   const g: Geo = { pos: [], nrm: [], uv: [], idx: [] };
+  const props=['dolphin','seaLion','seaOtter','batRay','parrotfish','humpback'].includes(sp.id);
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
     const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [7,8,14,40,74,75,76].includes(sp.pattern);
-    addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
+    addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail)-Number(props), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
     }
   }
   
+  // Reuse one body ring's triangle budget. Each indexed quad has a
+  // local corner in xy and its place along the strand or plume in z.
+  if(props){
+    for(let i=0;i<8;i++){
+      const base=g.pos.length/3;
+      for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+        g.pos.push(x*.01*sp.length,y*.01*sp.length,i*.01*sp.length);
+        g.nrm.push(0,0,1); g.uv.push(.5,35);
+      }
+      g.idx.push(base,base+1,base+2,base+2,base+1,base+3);
+    }
+  }
   if (sp.id === 'mola') for (let i=0;i<g.pos.length;i+=3) {
     g.pos[i] *= .83;
     g.nrm[i] /= .83;
@@ -656,6 +669,7 @@ uniform float uBend;
 #endif
 uniform mat4 uViewProj;
 uniform highp int uPattern;
+uniform vec3 uHabit;
 uniform float uLen;
 uniform vec4 uSwim;
 uniform float uReach;
@@ -676,6 +690,23 @@ vec3 localN;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   localN=aNrm;
   float stroke=uAction.x;
+  float hold=uHabit.x, feed=uHabit.y, age=uHabit.z;
+  if(uPattern==2){
+    float jaw=feed*(1.-smoothstep(.0,.16,u));
+    p.y+=uLen*jaw*(.035*tanh((p.y/uLen+.016)*140.)-.018);
+  }
+  if(uPattern==75 && part==27.){
+    float paw=smoothstep(.06,.13,p.y/uLen);
+    p.y+=uLen*paw*feed*(.019+.018*sin(5.*age));
+    p.z*=1.-paw*feed*.33;
+  }
+  if(uPattern==11 && part==3.) p.y*=1.+hold*.45;
+  if(uPattern==53 && part==2.) stroke=max(stroke,hold);
+  if(uPattern==42 && part==4.){
+    float tip=smoothstep(.23,.64,p.x/uLen);
+    p.y+=uLen*hold*tip*.058*sin(3.*age);
+    p.z+=uLen*hold*tip*.082*cos(2.*age);
+  }
   if(uPattern==53 && part==2.){
     float span=smoothstep(.08,.52,abs(p.z/uLen));
     p.y+=uLen*span*(.043+.12*stroke);
@@ -729,6 +760,9 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   }
   if(uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
+    float fold=feed*smoothstep(-.17,.28,q.y);
+    q.xz*=1.-.44*fold;
+    q.y-=.24*fold;
     q.xz*=1.+.105*pulse*uReach+.32*stroke;
     q.y+=stroke*.046;
     q.y+=.038*pulse*uReach;
@@ -741,6 +775,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     return p;
   }
   if(uPattern==71){
+    q.y+=feed*.38*min(q.y,0.);
     q.y+=.06*uReach*sin(t*.8+q.x*4.6);
     q.z+=.08*cos(t*.6+q.x*3.8);
     return q*uLen;
@@ -912,6 +947,33 @@ void main() {
   vMember = vec2(iCol.w, float(gl_InstanceID));
 #else
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
+  if(part==35.){
+    vec2 corner=aPos.xy*100./uLen;
+    float i=round(aPos.z*100./uLen), age=uHabit.z;
+    float k=uHabit.y, t=fract(i*.382+age*.37);
+    float size=k*(.012+.009*sin(i*4.));
+    vec3 at=vec3(.48-.16*t,.04+.43*t,.05*sin(i*4.));
+    if(uPattern==12) at+=vec3(-.18,.06,0.);
+    if(uPattern==43 || uPattern==76){
+      float ray=float(uPattern==76);
+      at=vec3(mix(-.21,.26,ray)-.28*t,-.1-.08*t,(.1+.21*ray)*sin(i*3.7));
+      size=k*(.014+.044*t);
+    }
+    lp=at+size*vec3(corner,corner.x*.66);
+    if(uPattern==3){
+      float s=(i+.5+.5*corner.x)/8.;
+      lp=vec3(.49-.31*s,.012+.09*sin(4.*s+age*1.6)*s+.022*corner.y*uHabit.x,
+        .03+.14*s+.045*cos(6.*s+age)*s);
+    }
+    if(uPattern==75){
+      float leaf=i<4.?-1.:1., a=(mod(i,4.)+.5+.5*corner.x)*.7854;
+      float r=.035*(corner.y+1.)*uHabit.x;
+      lp=vec3(.2+r*cos(a),.153+r*sin(a)+k*(.019+.018*sin(5.*age)),
+         leaf*r*sin(a)*(.28+.76*smoothstep(5.,7.,age)));
+    }
+    lp*=uLen;
+    if(uHabit.x<=0.) lp=vec3(0.);
+  }
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vN = normalize(mat3(uModel) * localN);
   vVar = 0.0;
@@ -931,6 +993,7 @@ uniform vec3 uTopC;
 uniform vec3 uBellyC;
 uniform vec3 uAccentC;
 uniform highp int uPattern;
+uniform vec3 uHabit;
 uniform float uGlow;
 uniform float uShine;
 uniform vec4 uEye;   // u, height, radius, how far round the side (body lengths); radius 0 = draws its own or none
@@ -1076,6 +1139,9 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     float broken = .66 + .34 * vnoise(lp * 61.0);
     c = mix(c, uAccentC, max(s * .56, freckles * .54) * broken * shade);
     shine *= .57;
+    float gape=length(vec2(lp.z/.073,(lp.y+.016)/.018));
+    float mouth=(1.-smoothstep(.72,1.,gape))*(1.-smoothstep(.001,.014,u));
+    c=mix(c,vec3(.011,.006,.015),uHabit.y*mouth);
   } else if (p == 9) {
     if (part == 5.0) {
       c = uTopC;
@@ -1112,7 +1178,11 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
       c *= 1.0 - .62 * jaw * (1.0 - smoothstep(.31,.42,u));
     }
   } else if (p==76) {
-    c=mix(uBellyC*.66,uTopC,smoothstep(-.21,.17,up));
+    c=mix(uBellyC*.88,uTopC,smoothstep(-.21,.17,up));
+    float gills=abs(abs(lp.z)-.12+.16*(u-.2));
+    float slits=smoothstep(.58,.97,cos(205.*u+gills*28.))*(1.-smoothstep(.012,.026,gills));
+    float mouth=length(vec2((u-.097-.9*lp.z*lp.z)*130.,lp.z*17.));
+    c*=1.-(1.-smoothstep(-.65,-.15,up))*(.48*slits*step(.137,u)*step(u,.29)+.7*(1.-smoothstep(.62,1.,mouth)));
     c*=.86+.23*vnoise(lp*21.);
     shine=.12;
   } else if (p == 7 || p == 14) {
@@ -1334,6 +1404,17 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
 
 void main() {
   float material=floor(vUv.y+.5);
+  if(material==35.){
+    float r=length(vLp.xy*100.);
+    float edge=1.-smoothstep(.72,1.,r);
+    vec3 tint=vec3(.61,.87,.95);
+    float a=edge*(.12+.68*smoothstep(.45,.79,r))*uHabit.y;
+    if(uPattern==43 || uPattern==76){tint=vec3(.85,.72,.48);a=edge*.48*uHabit.y;}
+    if(uPattern==3){tint=vec3(.22,.48,.12)*(.77+vLp.y*21.);a=uHabit.x;}
+    if(uPattern==75){tint=mix(vec3(.24,.09,.04),vec3(.97,.68,.38),.5+vLp.y*42.);a=uHabit.x;}
+    if(a<.01) discard;
+    outColor=vec4(tint*uBrightness,a*vMember.x);return;
+  }
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float emit, shine;
@@ -1567,7 +1648,7 @@ void main() {
     vec3 scaleLight=albedo*(.39+.84*softKey+.23*max(0.,n.y)*caustics(vWp*.67,uTime));
     lit=mix(lit,scaleLight*(1.+pulse),.81);
   }
-  if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
+  if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.+uHabit.y*1.7),smoothstep(.57,.63,vLp.x));
   if(uPattern==77){
     float phase=5.*vLp.y-uTime*2.7+atan(vLp.z,vLp.x);
     vec3 spectrum=.56+.44*cos(phase*2.+vec3(0.,2.1,4.2));
@@ -1597,7 +1678,7 @@ void main() {
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
-    lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+sin(uTime*5.+vLp.x*27.));
+    lit+=uAccentC*dots*(material==21.?.23:1.)*(1.3+strike*5.+uHabit.y*(3.+2.*sin(6.*uHabit.z))+sin(uTime*5.+vLp.x*27.));
   }
   if((uPattern==40 || uPattern==74 || uPattern==75) && material!=24.){
     float guardHair=vnoise(vLp*vec3(72.,235.,210.));
@@ -2259,7 +2340,7 @@ export class Creatures {
     let goal=carrot, chase=0;
     if(!form.settled){
       form.settled=true;
-      const from=outside?add(C,[(i%2?1:-1)*(reach*2+26),0,0]):this.wet(intent.route(C,reach),length);
+      const from=outside?add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]):this.wet(intent.route(C,reach),length);
       L.pos=[...from]; L.speed=style.speed;
       L.dir=norm(outside?[i%2?-1:1,0,.1]:sub(carrot,from));
       form.heading=[...L.dir];
@@ -2275,7 +2356,7 @@ export class Creatures {
       goal=add(add(f.cam,scale(f.fwd,36)),add(scale(right,way[0]*out),scale(upward,way[1]*out*Math.max(1,f.proj[0]/f.proj[5]))));
       chase=1;
     } else if(held){ goal=this.around(held,i,0,school?1:pod.members.length+1,school?9:length,style.speed,f); chase=held===this.star?.35:1; }
-    else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+26),0,0]);
+    else if(outside) goal=add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]);
     else if(L.target){ goal=L.target; chase=1; }
     else {
       goal=add(goal,this.drawn(goal,length,f));
@@ -3432,6 +3513,7 @@ export class Creatures {
       const h=form.habit;
       const reach=h ? h.swim[1]*h.drive : 1;
       gl.uniform1f(p.u.uReach,reach);
+      gl.uniform3f(p.u.uHabit,h?.weight??0,h?.middle??0,h?.age??0);
       if(h && this.cast[i].school){
         const sp=this.schools[i-this.pods.length].sp;
         gl.uniform4f(p.u.uSwim,STYLE[sp.swim],sp.freq*.64,sp.amp*reach,sp.wave);
