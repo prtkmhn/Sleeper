@@ -539,8 +539,9 @@ const drifting = (id:string, pattern:number, top:string, accent:string): Species
 });
 SPECIES.combJelly=drifting('combJelly',77,'#3757bb','#ffabfc');
 SPECIES.babyHumpback={
-  ...SPECIES.humpback,id:'babyHumpback',length:4.7,top:'#394772',belly:'#c3c4e6',freq:.46,
-  body:[[0,.032,.022,-.016],[.06,.096,.063,0],[.16,.136,.113,.003],[.31,.144,.133,0],
+  ...SPECIES.humpback,id:'babyHumpback',length:4.7,top:'#394772',belly:'#c3c4e6',freq:.54,amp:.066,
+  fins:REEF_SURFACE_SPECIES.humpback.fins,
+  body:[[0,.032,.022,-.016],[.06,.081,.051,-.01],[.16,.109,.085,-.002],[.31,.125,.118,0],
     [.48,.119,.114,-.005],[.65,.074,.074,0],[.81,.039,.041,0],[1,.017,.018,.002]],
 };
 SPECIES.jelly = drifting('jelly',70,'#955eed','#ff98cf');

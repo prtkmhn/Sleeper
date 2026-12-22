@@ -203,7 +203,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       break;
     case 'fluke':
       for (const side of [-1, 1]) {
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='blueWhale') {
+        if (sp.id==='humpback' || sp.id==='babyHumpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='blueWhale') {
           paddle(g,f,[x0,yo*L,0],[-1,0,0],[0,.065,side],L,PART.tail);
           continue;
         }
@@ -222,8 +222,8 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='blueWhale' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter' || sp.id==='turtle') {
-          paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
+        if ([3,6,8,12,13,40,74,75].includes(sp.pattern)) {
+          paddle(g,f,o,back,out,L,PART.side,sp.pattern===12);
           continue;
         }
         const n = norm(cross(back, out));
