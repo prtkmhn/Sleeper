@@ -793,7 +793,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  if (uPattern==43) {
+  if (uPattern==43 || uPattern==49) {
     // Body and fin vertices sample the same wave by physical position.
     // Its derivative shears normals with the peduncle, including instanced fish.
     float x=clamp(.5-q.x,0.,1.25);
@@ -1502,6 +1502,10 @@ void main() {
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
   }
+  if(uPattern==49 && finPart) {
+    float margin=smoothstep(.61,.84,vFinEdge);
+    lit*=1.-.72*margin;
+  }
   if(uPattern==8 && eyeMask<.1) {
     vec3 scaleLight=albedo*(.39+.84*softKey+.23*max(0.,n.y)*caustics(vWp*.67,uTime));
     lit=mix(lit,scaleLight*(1.+pulse),.81);
@@ -1582,7 +1586,7 @@ void main() {
   if(material==28.) lit=vec3(.085,.042,.025)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
-  if (uPattern==43 && finPart) edgeAlpha*=.93-.34*finFar;
+  if ((uPattern==43 || uPattern==49) && finPart) edgeAlpha*=.93-.34*finFar;
   vec3 radiance = max(vec3(0.),lit*uBrightness);
   float luminance=dot(radiance,vec3(.2126,.7152,.0722));
   float knee=mix(.72,1.4,1.-uLight);
