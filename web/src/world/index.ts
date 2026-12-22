@@ -292,18 +292,25 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     };
   }
 
+  function terrainFor(realm: string, depth: number) {
+    const R = REALMS[realm] ?? REALMS.lagoon;
+    const seed = (scene.seed | 0) + Math.round(-depth)*13 + REALM_IDS.indexOf(realm)*101;
+    const style = R.islandStyle as RealmLook['islandStyle'];
+    return {seed, terrain:{islands:R.islands, islandStyle:style, kelp:R.kelp, coral:R.coral,
+      anemone:R.anemone, accent:R.accent, realm, fronds:R.fronds, crinoids:R.crinoids}};
+  }
+
   function rebuild(reefOnly = false): void {
     const R = REALMS[shown.realm] ?? REALMS.lagoon;
     scenery.enhanced = !!engineFor(activeStage?.id, dev?.get('engine'));
     if (reefOnly || shown.key !== keyOf()) shadows.dirty = true;
     if (import.meta.env.DEV) replay = true;
     const q = QUALITY[level];
-    const seed = (scene.seed | 0) + Math.round(-shown.depth) * 13 + REALM_IDS.indexOf(shown.realm) * 101;
-    const style = R.islandStyle as RealmLook['islandStyle'];
+    const {seed,terrain} = terrainFor(shown.realm,shown.depth);
     if (reefOnly || shown.key !== keyOf()) {
       scenery.setStage?.(activeStage);
       const open = !scenery.setStage && activeStage && (activeStage.world === 'coral' || activeStage.world === 'abyss');
-      scenery.build({ islands: open ? 0 : R.islands, islandStyle: style, kelp: R.kelp, coral: R.coral, anemone: R.anemone, accent: R.accent, realm: shown.realm, fronds: R.fronds, crinoids: R.crinoids }, shown.depth - (open ? 22 : 0), seed, q.detail);
+      scenery.build({...terrain, islands: open ? 0 : R.islands}, shown.depth - (open ? 22 : 0), seed, q.detail);
     }
     if (reefOnly) {
       shown.key = keyOf();
@@ -392,6 +399,15 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       // Real time, not the capped step: a slow or throttled browser must still arrive in
       // a few seconds instead of sitting for a minute behind the veil.
       dive.t += Math.min(0.5, realDt);
+      if (!dive.swapped) {
+        const target = resolveStage(scene.mode,scene.realm);
+        if (target?.id==='focus' && engineFor(target.id,dev?.get('engine'))) {
+          const {seed,terrain} = terrainFor(scene.realm,scene.depth);
+          if (!scenery.approachReef(target,terrain,scene.depth,seed,QUALITY[level].detail)) {
+            dive.t = Math.min(dive.t,dive.dur*.499);
+          }
+        } else scenery.cancelArrival();
+      }
       const p = clamp(dive.t / dive.dur);
       veil = Math.sin(p * Math.PI) ** 2 * (dive.sideways ? .14 : 1);
       veilNow = veil;

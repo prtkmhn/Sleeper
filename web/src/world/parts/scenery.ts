@@ -1084,7 +1084,16 @@ export class Scenery {
     }
   }
 
-  constructor(private gl: GL, reef=false) {
+  constructor(private gl: GL, reef=false, shared?: Scenery) {
+    // A dive builder borrows programs and the strip. Only free its geometry.
+    if (shared) {
+      this.depth = shared.depth;
+      this.flora = shared.flora;
+      this.blades = shared.blades;
+      this.opaque = shared.opaque;
+      this.fans = shared.fans;
+      return;
+    }
     this.depth = program(gl, STATIC_VS, DEPTH_FS, 'terrain shadow');
     this.prepareTerrain(reef);
     this.flora = program(gl, FLORA_VS, FLORA_FS, 'flora');
@@ -1155,8 +1164,7 @@ export class Scenery {
   private startup?: Generator<void>;
   private slicing = false;
 
-  // Only yield before the first frame. Later dives still swap the complete
-  // geometry atomically with their stage and raycast data.
+  // Startup can await frames directly. Dives advance from the render loop.
   async prepare(build: () => void) {
     this.slicing = true;
     try { build(); } finally { this.slicing = false; }
@@ -1187,6 +1195,37 @@ export class Scenery {
     this.patches = [];
     this.ray = undefined;
     return {key:this.reefKey, state};
+  }
+
+  private incoming?: {builder: Scenery; work: Generator<void>};
+
+  cancelArrival() {
+    this.incoming?.builder.free();
+    this.incoming = undefined;
+  }
+
+  // A cold arrival (e.g. starting in Relax) has no previous Focus mesh.
+  // Slice the same generator as startup, without changing live picking data.
+  approachReef(stage: Stage, look: RealmLook, depth: number, seed: number, detail: number): boolean {
+    if (this.parked || this.reefKey || this.preview) return true;
+    if (!this.incoming) {
+      const layout = environmentFor(stage);
+      if (!layout) return true;
+      const builder = new Scenery(this.gl,true,this);
+      builder.enhanced = true;
+      builder.reefKey = [depth,seed,detail,look.accent].join('/');
+      this.incoming = {builder,work:builder.geometry(look,depth,seed,detail,layout)};
+    }
+    const {builder,work} = this.incoming;
+    const start = performance.now();
+    do {
+      if (work.next().done) {
+        this.parked = builder.detachReef();
+        this.incoming = undefined;
+        return true;
+      }
+    } while (performance.now()-start < 7);
+    return false;
   }
 
   private buildGeometry(look: RealmLook, bandY: number, seed: number, detail: number, layout?: Environment): void {
@@ -2026,6 +2065,7 @@ export class Scenery {
   }
 
   destroy(): void {
+    this.cancelArrival();
     this.free();
     if (this.parked) {
       Object.assign(this,this.parked.state);
