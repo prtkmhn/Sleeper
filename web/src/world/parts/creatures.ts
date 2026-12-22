@@ -101,7 +101,7 @@ function eyeOf(sp: Species): [number, number, number, number] {
     return sp.pattern === 7 ? [0.063, 0.22, 0.017, 0] : [0.05, 0.091, 0.017, 0];
   }
   const positions: Record<string, [number, number, number]> = {
-    dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
+    turtle:[.058,.043,.013], dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
     blueWhale:[.188,-.012,.009], spermWhale: [.304, -.056, .008], beluga: [.209, -.024, .012],
     narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
     octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
@@ -214,7 +214,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || sp.id==='seal' || sp.id==='seaLion' || sp.id==='seaOtter' || sp.id==='turtle') {
           paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
           continue;
         }
@@ -586,7 +586,7 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [40,74,75].includes(sp.pattern);
+    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin' || [8,40,74,75].includes(sp.pattern);
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       addFin(g, sp, f);
@@ -676,7 +676,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  if(uSwim.x==2. || (part==2. && uPattern==8)) p.y+=stroke*.55*abs(p.z);
+  if(uSwim.x==2.) p.y+=stroke*.55*abs(p.z);
   vec3 q=p/uLen;
   if(uPattern==70 || uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
@@ -726,6 +726,26 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
       p.z+=bend*p.x*p.x/uLen;
       return p;
     }
+  }
+  if (uPattern==8) {
+    if (part==2.) {
+      // Paired downstroke, then feather the blade on the recovery.
+      // Lateral and vertical sweeps trace two lobes about each shoulder.
+      float reach=max(0.,abs(q.z)-.125);
+      float cycle=ph-.93*reach;
+      if (u<.5) {
+        float angle=(.73+.13*stroke)*sin(cycle);
+        float sweep=.44*sin(2.*cycle+.17)-.09;
+        float pitch=cos(cycle)*.44*(q.x-.2+.47*reach);
+        p.y+=uLen*(reach*sin(angle)+pitch*smoothstep(0.,.12,reach));
+        p.x+=uLen*reach*sweep;
+        p.z+=sign(q.z)*uLen*reach*(cos(angle)*cos(sweep)-1.);
+      } else {
+        p.y+=uLen*reach*.18*sin(cycle-1.8);
+        p.x-=uLen*reach*.18;
+      }
+    }
+    return p;
   }
   if (uPattern==12 || uPattern==13 || uPattern==3) {
     // Pitch travels from the peduncle into the lobes, with a pause
@@ -809,7 +829,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if((uPattern==7 && uEngine>.5) || uPattern==12 || uPattern==13 || uPattern==3) {
+  if((uPattern==7 && uEngine>.5) || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -1024,16 +1044,30 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p == 8) {
     bool shell = u > 0.17 && u < 0.93 && part < 0.5 && up > -0.2;
     if (shell) {
-      vec2 d = cells(vec2(lp.x, abs(lp.z)) * 9.0);
-      float seam = 1.0 - smoothstep(0.0, 0.09, d.y - d.x);
-      float streak = vnoise(vec3(lp.x * 40.0, lp.z * 40.0, 0.0));
-      c = mix(uTopC * (0.75 + 0.6 * streak), mix(uTopC, vec3(0.42, 0.3, 0.16), 0.6), smoothstep(0.1, 0.5, d.x));
-      c = mix(c, vec3(0.98, 0.56, 0.13), smoothstep(0.55, 0.85, streak) * 0.65);
-      c = mix(c, uAccentC, seam * 0.9);
-      shine *= 1.6;
+      // Five vertebral shields, staggered costals, narrow marginal plates.
+      float x=(u-.53)/.371, z=abs(lp.z)/.33;
+      float r=length(vec2(x,z)), row=2.5*(x+1.);
+      float centre=.32-.23*x*x-.26*abs(fract(row)-.5);
+      float band=z<centre ? row : 2.*(x+1.)+.46-.37*z;
+      float line=min(abs(z-centre),.68*abs(fract(band+.5)-.5));
+      if (r>.84) line=abs(fract(3.5*atan(z,x))-.5)*.29;
+      line=min(line,abs(r-.84));
+      float seam=1.-smoothstep(.002,.014+fwidth(r),line);
+      float amber=vnoise(vec3(lp.x*24.,lp.z*48.,3.))+vnoise(lp*87.)*.25;
+      c=mix(uTopC*.64,vec3(.215,.127,.038),smoothstep(.31,.94,amber));
+      c*=.87+.13*cos(line*144.+amber*6.);
+      c=mix(c,uAccentC*.5,seam*.86);
+      shine=.19;
     } else {
       float sc = 1.0 - smoothstep(0.0, 0.12, cells(vec2(lp.x, lp.y + lp.z) * 40.0).y - cells(vec2(lp.x, lp.y + lp.z) * 40.0).x);
-      c = mix(uBellyC, uAccentC * 2.0, sc * .63) * (up > 0.0 ? .69 : 1.0);
+      c=mix(mix(vec3(.095,.09,.043),uBellyC,.51*sc),uBellyC,1.-smoothstep(-.83,-.21,up));
+      if (u<.075 && part==0.) {
+        float beak=1.-smoothstep(.028,.044,u);
+        c=mix(c,vec3(.34,.265,.15),beak);
+        float nare=length(vec2(abs(lp.z)-.016,lp.y-.027));
+        c*=1.-.89*(1.-smoothstep(.002,.005,nare))*(1.-smoothstep(.004,.016,u));
+        c*=.25+.75*smoothstep(.001,.004,abs(lp.y+.009-.23*u));
+      }
       if (part == 2.0) c = mix(c,uTopC,.43) + vec3(.067,.075,.037) * smoothstep(.22,.79,abs(lp.z));
     }
   } else if (p == 10) {
@@ -1409,6 +1443,10 @@ void main() {
   }
   lit+=mix(vec3(.65,.83,1.),uTop,.26)*pow(max(dot(n,h),0.),84.)*.29*uLight;
   lit+=vec3(.13,.34,.41)*caustics(vWp*.67,uTime)*max(.0,n.y)*uLight;
+  }
+  if(uPattern==8 && eyeMask<.1) {
+    vec3 scaleLight=albedo*(.39+.84*softKey+.23*max(0.,n.y)*caustics(vWp*.67,uTime));
+    lit=mix(lit,scaleLight*(1.+pulse),.81);
   }
   if(uPattern==42 && material==4.) lit=mix(lit,vec3(1.,.62,.23)*(.69+strike*4.),smoothstep(.57,.63,vLp.x));
   if(uPattern==77){
