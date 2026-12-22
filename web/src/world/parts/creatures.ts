@@ -41,7 +41,10 @@ function addBody(g: Geo, sp: Species, rings: number, radial: number): void {
     // more rings near the head and tail, where the shape changes fastest
     const s = i / rings;
     const u = 0.5 - 0.5 * Math.cos(s * Math.PI);
-    const [hw, hh, yo] = station(sp, u);
+    const [width, height, yo] = station(sp, u);
+    const narrow = SCALED.has(sp.pattern) && sp.pattern!==43 && sp.pattern!==49
+      ? clamp((u-.67)*4.6) : 0;
+    const hw=width*(1-.26*narrow), hh=height*(1-.18*narrow);
     const x = L * (0.5 - u);
     for (let j = 0; j < radial; j++) {
       const a = (j / radial) * Math.PI * 2;
@@ -793,7 +796,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
-  if (uPattern==43 || uPattern==49) {
+  if (uFish>.5 && (style==1. || style==3.)) {
     // Body and fin vertices sample the same wave by physical position.
     // Its derivative shears normals with the peduncle, including instanced fish.
     float x=clamp(.5-q.x,0.,1.25);
@@ -869,7 +872,7 @@ void main() {
   float s = iPos.w * (1.0 + 1.35 * uGhost);
   vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
-  vN = normalize(f * aNrm.x + up * aNrm.y + side * aNrm.z);
+  vN = normalize(f * (aNrm.x+tailSlope*aNrm.z) + up * aNrm.y + side * aNrm.z);
   vVar = iCol.x;
   vMember = vec2(iCol.w, float(gl_InstanceID));
 #else
@@ -1369,9 +1372,9 @@ void main() {
   float nearWater = 1.0 - smoothstep(9.0, 24.0, length(vWp - uCam));
   float spec = pow(max(dot(n, h), 0.0), mix(40.0, 14.0, nearWater)) * shine * uLight * (1.0 - 0.77 * nearWater);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  col += uTop * spec * 1.48 + water(-v) * fres * 0.12;
+  col += uTop * spec * mix(1.48,.58,uFish) + water(-v) * fres * 0.12;
   if (uFish > 0.5 && uPattern != 10) {
-    col = col * 0.78 + albedo * vec3(0.52, 0.32, 0.26) * (0.4 + 0.6 * uLight);
+    col = col * 0.78 + albedo * vec3(0.39, 0.26, 0.21) * (0.4 + 0.6 * uLight);
     // a thin-film sheen: blue, green and violet slide over the flank as the fish turns
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + fres * 1.6 + dot(n, v) * 0.7 + vUv.x * 0.8));
     col += film * (fres * 0.09 + spec * 0.35 + 0.13 * wrap * (1.0 - smoothstep(0.0, 0.06, abs(vLp.y)))) * (finPart ? 0.3 : 1.0) * (0.4 + 0.6 * uLight);
@@ -1586,7 +1589,7 @@ void main() {
   if(material==28.) lit=vec3(.085,.042,.025)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
-  if ((uPattern==43 || uPattern==49) && finPart) edgeAlpha*=.93-.34*finFar;
+  if (uFish>.5 && finPart) edgeAlpha*=.93-.34*finFar;
   vec3 radiance = max(vec3(0.),lit*uBrightness);
   float luminance=dot(radiance,vec3(.2126,.7152,.0722));
   float knee=mix(.72,1.4,1.-uLight);
