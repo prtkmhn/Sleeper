@@ -28,7 +28,7 @@
   },
   "stages": {
     "sleep": {
-      "world": "abyss", "name": "Sleep", "line": "A sperm whale sleeps upright in the dark while lanternfish twinkle around it.",
+      "world": "abyss", "name": "Sleep", "line": "A sperm whale glides through the dark while lanternfish twinkle around it.",
       "tempo": { "start": 52, "end": 44, "overMinutes": 45 }, "key": "A", "scale": "minor pentatonic",
       "intro": { "seconds": 24, "order": ["bass", "arp", "bells"], "line": "Low strings first as the whale turns, then the lanternfish, then one bell from the anglerfish." },
       "cast": [

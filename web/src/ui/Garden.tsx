@@ -427,8 +427,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
           </div>
           <p className="hint">{matchMedia('(pointer:coarse)').matches
-            ? 'Hold an animal to hear it alone. Slide it and its friends follow. Rest on open water and the nearest one comes; draw there for a melody. Spread two fingers for the map.'
-            : 'Hold an animal to hear it alone. Drag it and its friends follow. Throw it up to silence it. Hold the water and draw a melody. Double-click to swim there.'}</p>
+            ? 'Tap an animal for a solo, hold it to hear it alone. Slide it and its friends follow. Rest on open water and the nearest one comes; draw there for a melody. Spread two fingers for the map.'
+            : 'Click an animal for a solo, hold it to hear it alone. Drag it and its friends follow. Throw it up to silence it. Hold the water and draw a melody. Double-click to swim there.'}</p>
         </Sheet>
       )}
     </main>
