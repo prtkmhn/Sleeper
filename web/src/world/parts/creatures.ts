@@ -662,6 +662,8 @@ uniform float uClock;
 uniform float uGhost;
 
 uniform vec3 uAction;
+uniform float uFish;
+float tailSlope=0.;
 vec3 swim(vec3 p, float u, float part, float t, float bend) {
   float stroke=uAction.x;
   if(uPattern==53 && part==2.){
@@ -791,6 +793,23 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     p.z+=bend*p.x*p.x/uLen;
     return p;
   }
+  if (uPattern==43) {
+    // Body and fin vertices sample the same wave by physical position.
+    // Its derivative shears normals with the peduncle, including instanced fish.
+    float x=clamp(.5-q.x,0.,1.25);
+    float along=max(0.,x-.135);
+    float power=uSwim.z*(.84+.16*cos(.39*ph)+.36*stroke);
+    float angle=ph-x*uSwim.w;
+    float amplitude=power*along*along;
+    p.z+=uLen*amplitude*sin(angle);
+    tailSlope=2.*power*along*sin(angle)-amplitude*uSwim.w*cos(angle);
+    if (part==2.) {
+      float reach=max(0.,abs(q.z)-.05);
+      p.y+=uLen*reach*.43*sin(ph-2.*reach);
+      p.x+=uLen*reach*.23*cos(ph);
+    }
+    return p+vec3(0.,0.,bend*p.x*p.x/uLen);
+  }
   float env = 0.1 + 0.9 * u * u;
 #ifndef SCHOOL
   if (part > 0.5 && part < 1.5) env = 1.0;
@@ -857,6 +876,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
+  localN.x+=tailSlope*aNrm.z;
   if(uPattern==7 || uPattern==14 || uPattern==76 || uPattern==12 || uPattern==13 || uPattern==3 || (uPattern==8 && part==2.)) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
@@ -981,17 +1001,20 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
   } else if (p >= 43 && p <= 46) {
     float band = abs(sin(u * 10.0 + lp.y * 1.8));
     if (p == 43) c = mix(c, uAccentC, 0.7 * smoothstep(0.5, 0.95, sin(lp.y * 60.0 + u * 9.0)));
-    if (p==43 && uEngine>.5) {
+    if (p==43) {
       vec2 scales=vec2(u*19.,lp.y*22.);
       scales.x+=.5*mod(floor(scales.y),2.);
       vec2 uv=fract(scales)-.5;
       float lip=length(vec2(uv.x+.21,uv.y));
       float edge=smoothstep(.39,.54,lip)*(1.-smoothstep(.54,.64,lip));
       c=mix(vec3(.015,.57,.31),vec3(.015,.28,.44),smoothstep(-.09,.13,lp.y));
-      c=mix(c,vec3(.96,.085,.31),.7*edge*smoothstep(.13,.24,u));
+      c=mix(c,vec3(.96,.085,.31),.52*edge*smoothstep(.13,.24,u)*(1.-smoothstep(.64,1.18,fwidth(scales.x))));
       c=mix(c,vec3(.99,.62,.12),smoothstep(.79,1.,u));
       c=mix(c,vec3(1.,.37,.34),1.-smoothstep(.03,.055,u));
-      shine=.6+.38*edge;
+      float beak=1.-smoothstep(.017,.043,u);
+      c=mix(c,vec3(.87,.71,.42),beak);
+      c*=1.-beak*.81*(1.-smoothstep(.001,.005,abs(lp.y+.039+.067*u)));
+      shine=.29+.28*edge;
     }
     if (p == 44) c = mix(c, uAccentC, smoothstep(0.68, 0.93, cos(48.0 * u)) * 0.58);
     if (p == 45) c = mix(mix(uBellyC, uAccentC, smoothstep(0.22, 0.32, band)), uTopC, smoothstep(0.36, 0.46, band));
@@ -1559,6 +1582,7 @@ void main() {
   if(material==28.) lit=vec3(.085,.042,.025)*(.6+.4*n.y);
   float membrane = uFish * float(finPart) * (uPattern == 10 ? .28 : .65);
   float edgeAlpha = 1.0 - membrane * smoothstep(.4,.87,vFinEdge);
+  if (uPattern==43 && finPart) edgeAlpha*=.93-.34*finFar;
   vec3 radiance = max(vec3(0.),lit*uBrightness);
   float luminance=dot(radiance,vec3(.2126,.7152,.0722));
   float knee=mix(.72,1.4,1.-uLight);
