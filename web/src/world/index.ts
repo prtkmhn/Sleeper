@@ -203,12 +203,15 @@ interface Look {
   sky: number; dawn: number; lookUp: number; sunX: number;
 }
 
+function phoneScreen(): boolean {
+  return /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 700;
+}
+
 function guessLevel(gl: GL): number {
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const r = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   if (/swiftshader|llvmpipe|software/i.test(r)) return 3;
-  const phone = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 700;
-  return phone ? 1 : 0;
+  return phoneScreen() ? 1 : 0;
 }
 
 const frameNow = () => new Promise<void>((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
@@ -226,6 +229,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('detail') : null;
   let level = override === 'medium' ? 2 : override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
+  // Mobile level zero spends its headroom on pixels. Keep scene generation,
+  // lighting and sample counts stable when moving between the two top tiers.
+  const phone = phoneScreen();
+  let tier = level;
+  if (phone) level = Math.max(1, tier);
   const initialLevel = level;
   say('Filling the water…', 0.1);
   await frameNow();
@@ -430,7 +438,10 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const led = creatures.handAt, open = scenery.hand[3];
     if (led) scenery.hand = [led[0], led[1], led[2], open + (1 - open) * (1 - Math.exp(-dt * 2.2))];
     else scenery.hand[3] = open * Math.exp(-dt * 1.3);
-    if (!reefOnly) adapt(dt, interval);
+    if (!reefOnly) {
+      adapt(dt, interval);
+      if (tier !== 0 || !phone) tier = level;
+    }
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
     if (Math.abs(distance - zoomTo) < 0.002) distance = zoomTo;
@@ -586,7 +597,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
       canvas.toggleAttribute('data-reef-light', !!engine);
     }
-    const sc = engine ? REEF_SCALE[level] : QUALITY[level].scale;
+    const sc = phone && tier === 0 ? 1 : engine ? REEF_SCALE[level] : QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     post.resize(cw, ch, QUALITY[level].bloom,engine && level>0 ? level+1 : level);
@@ -886,7 +897,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
     start() { if (running || lost) return; running = true; last = 0; lastCap = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
-    get level() { return level; },
+    get level() { return tier; },
     call() {
       lastTouch = time;
       const id = creatures.call();
