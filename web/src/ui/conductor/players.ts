@@ -34,7 +34,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         if(musician(world,i).part===part) until.set(i,performance.now()+3200);
       });
     },
-    /** `touched` is under a thumb: its name goes above it. The one playing alone keeps its name lit. */
+    /** `touched` is under a thumb: its name goes above it. The one with the solo keeps its name lit. */
     draw(t:number,w:number,h:number,muted:Set<number>,touched=-1,solo=-1) {
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
@@ -52,7 +52,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
           el.className='player-tag';
           root.append(el);
         }
-        const name=musician(world,i).label, label=i===solo?name.replace(/·.*/,'· solo'):name;
+        const name=musician(world,i).label, label=i===solo?name+' solo':name;
         if (el.textContent!==label) el.textContent=label;
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));

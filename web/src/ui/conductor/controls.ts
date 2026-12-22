@@ -380,7 +380,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(playing && tel.hits[k]>hits[k]) world.note?.(part);
       hits[k]=tel.hits[k];
     });
-    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1,solo);
+    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1,solo>=0?solo:star);
   }
   everyFrame.add(frame);
   return {

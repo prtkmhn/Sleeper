@@ -375,7 +375,7 @@ button:active { opacity: .78; }
 
 .g-head { top:calc(clamp(24px,6vh,58px) + env(safe-area-inset-top)); left:3%; right:3%; }
 .g-eyebrow { font-size:clamp(13px,3.7vw,16px); letter-spacing:.31em; padding-left:.31em; color:#f1fbff; }
-.g-title { font-family:"Iowan Old Style","Palatino Linotype",Baskerville,serif; font-size:clamp(38px,13vw,62px); line-height:1.04; letter-spacing:-.018em; }
+.g-title { font-family:"Iowan Old Style","Palatino Linotype",Baskerville,serif; font-size:clamp(38px,12.2vw,62px); line-height:1.04; letter-spacing:-.018em; }
 .sound-dots { display:flex; justify-content:center; }
 .sound-dots button { pointer-events:auto; display:grid; place-items:center; width:26px; height:44px; border-radius:20px; }
 .sound-dots i { width:7px; height:7px; border-radius:50%; background:#dcf1ff55; box-shadow:inset 0 0 0 1px #fff3; transition:transform .4s cubic-bezier(.22,1.65,.42,1); }

@@ -2274,10 +2274,13 @@ export class Creatures {
       }
       if(free) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
-      if(free && !held && !L.target){
+      if(free && (!held || solo) && !L.target){
         const seen=this.within(to,sw,own,f);
         to=seen.to; hurry=Math.max(hurry,seen.about);
-        pace=Math.min(pace,seen.fast/clamp(len(sub(to,sw.pos))/arrive,.32,1.7+4.2*hurry));
+        // Its circle has to fit the screen, so once it is there a slow turner also swims slowly while it leads.
+        const wide=solo?len(sub(held.p,f.cam))/f.proj[0]:1, gap=len(sub(to,sw.pos));
+        const most=solo?mix(Math.min(seen.fast,style.turn*.55*wide),clamp(seen.fast,4,40),smooth(1,1.9,gap/wide)):seen.fast;
+        pace=Math.min(pace,most/clamp(gap/arrive,.32,1.7+4.2*hurry));
       }
       if(free) to=this.clearOfLens(this.wet(to,own),own,f,1);
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
@@ -2393,7 +2396,8 @@ export class Creatures {
   /** Where body j of a gathered group wants to be. */
   private around(h:Hand,i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
     const slot=h.groups.indexOf(i), way=slot%2?-1:1;
-    const R=clamp(length*(.3+.13*n),1.7,7)+slot*1.9;
+    const wide=len(sub(h.p,f.cam))/f.proj[0];
+    const R=Math.min(clamp(length*(.3+.13*n),1.7,7),h===this.star?wide*.42:7)+slot*1.9;
     const a=way*(h.turn*Math.min(1.5,Math.max(3.4,speed)/R)+.75)+slot*2.1+j*2*Math.PI/n;
     const right:V3=[f.view[0],f.view[4],f.view[8]], tilt=(h===this.star?.16:.42)*Math.sin(h.turn*.23+slot*1.7);
     const wheel=add(h.p,add(scale(right,Math.cos(a)*R*1.15),add(scale(f.fwd,Math.sin(a)*R*.8),[0,R*(tilt*Math.cos(a)+(h===this.star?.14:.3)*Math.sin(a*2+j)),0])));

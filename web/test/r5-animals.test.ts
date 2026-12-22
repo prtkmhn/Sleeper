@@ -79,3 +79,26 @@ it('keeps anemones fixed, breaches the waterline and changes pace',()=>{
   };
   expect(swim(1,60)).toBeCloseTo(swim(1.25,48));
 });
+
+// A wide window has no speed limit (Infinity), which once turned a tapped animal's place into NaN.
+it.each([['phone',.46],['laptop',1.6]] as const)('keeps every tapped animal in the picture on a %s',(_,aspect)=>{
+  const view=lookAt([0,-18,45],[0,-18,0],[0,1,0]), proj=perspective(1.1,aspect,.1,420);
+  for(const stage of [STAGES.sleep,STAGES.odyssey,STAGES.study]){
+    const c=animals();
+    c.populateCast(stage.cast,[0,-22,0],7,1);
+    const f={time:0,cam:[0,-18,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    const tick=(n:number)=>{for(let j=0;j<n;j++){f.time+=1/30;c.update(1/30,f,[]);}};
+    tick(60);
+    c.groups.forEach((g,i)=>{
+      if(g.role==='scenery') return;
+      c.feature(i); tick(600);
+      for(let k=0;k<20;k++){
+        tick(15);
+        const s=c.screenOf(mul(proj,view),i);
+        expect(s,stage.id+' '+g.species).not.toBeNull();
+        expect(Math.abs(s!.x),stage.id+' '+g.species).toBeLessThan(1);
+      }
+    });
+    c.clear();
+  }
+});
