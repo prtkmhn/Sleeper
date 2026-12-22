@@ -195,7 +195,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
       break;
     case 'fluke':
       for (const side of [-1, 1]) {
-        if (sp.id==='humpback' || sp.id==='spermWhale') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin') {
           paddle(g,f,[x0,yo*L,0],[-1,0,0],[0,.065,side],L,PART.tail);
           continue;
         }
@@ -214,7 +214,7 @@ function addFin(g: Geo, sp: Species, f: FinSpec): void {
         let back: V3 = [-1, 0, 0];
         back = norm(sub(back, scale(out, dot(back, out))));
         const o: V3 = [x0, (yo - hh * 0.3) * L, s * hw * 0.8 * L];
-        if (sp.id==='humpback' || sp.id==='spermWhale') {
+        if (sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin') {
           paddle(g,f,o,back,out,L,PART.side,sp.id==='humpback');
           continue;
         }
@@ -577,7 +577,7 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
   if (anatomy(g,sp,detail)) { /* complete radial body */ }
   else if (sp.id === 'freediver') diverMesh(g, sp.length);
   else {
-    const profile = sp.id==='humpback' || sp.id==='spermWhale';
+    const profile = sp.id==='humpback' || sp.id==='spermWhale' || sp.id==='dolphin';
     addBody(g, sp, Math.round(14 + (profile ? 41 : 18) * detail), Math.round(8 + (profile ? 16 : 10) * detail));
     for (const f of sp.fins) {
       if((sp.id==='seaLion'||sp.id==='seal') && f.kind==='flipper' && f.at<.5) continue;
@@ -704,7 +704,7 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
   if(uPattern==40 || uPattern==74 || uPattern==75){
     p.z+=uLen*smoothstep(.32,1.,u)*sin(ph-u*4.)*(uPattern==40?.11:.036);
   }
-  if (uPattern==12 || uPattern==13) {
+  if (uPattern==12 || uPattern==13 || uPattern==3) {
     // Pitch travels from the peduncle into the lobes, with a pause
     // between bursts. Keep the skull still and flipper roots attached.
     float station=clamp(.5-q.x,0.,1.2);
@@ -786,7 +786,7 @@ void main() {
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   vec3 localN=aNrm;
-  if((uPattern==7 && uEngine>.5) || uPattern==12 || uPattern==13) {
+  if((uPattern==7 && uEngine>.5) || uPattern==12 || uPattern==13 || uPattern==3) {
     vec3 tangent=normalize(cross(aNrm,abs(aNrm.y)<.9?vec3(0,1,0):vec3(1,0,0)));
     vec3 bitangent=cross(aNrm,tangent);
     float e=.001*uLen;
@@ -949,10 +949,15 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     }
   } else if (p == 3) {
     float cape = smoothstep(-.043,.028,lp.y - .023 * sin(7.5 * u));
-    c = mix(uBellyC,uTopC,cape);
+    float flank=lp.y+.024*sin(9.*u+.5);
+    c=mix(uBellyC,uAccentC,smoothstep(-.068,-.012,flank));
+    c=mix(c,uTopC*.67,.76*cape+.24*smoothstep(.0,.044,flank));
+    float crease=abs(u-.12-.36*abs(lp.z));
+    c*=1.-.47*(1.-smoothstep(.001,.006,crease))*smoothstep(-.03,-.01,lp.y);
     float gape = 1.0 - smoothstep(.001,.006,abs(lp.y + .034 + .03 * u));
     c *= 1.0 - .76 * gape * (1.0 - smoothstep(.19,.25,u)) * step(.01,abs(lp.z));
-    shine = .43;
+    if (part>0.) c=mix(uTopC,uAccentC,.19);
+    shine = .18;
   } else if (p == 4) {
     c *= 0.95 + 0.08 * vnoise(lp * 30.0);
     shine *= 1.3;
@@ -1366,6 +1371,7 @@ void main() {
     float mantle=smoothstep(-.03,.07,vLp.y);
     lit=mix(lit,albedo*(.55+.47*softKey),.17+.31*mantle);
     lit+=vec3(.04,.12,.19)*rim;
+    if(uPattern==3 && eyeMask<.1) lit=mix(lit,albedo*(.32+.64*softKey)*(1.+pulse),.53);
   }
   if(ray || uPattern==8 || uPattern==2){
     // Preserve shell scutes and dark dorsal colours under the shallow-water key.
