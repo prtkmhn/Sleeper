@@ -474,23 +474,23 @@ function anatomy(g:Geo, sp:Species, detail:number) {
   if(id==='jelly'||id==='anemone'){
     const jelly=id==='jelly';
     if(jelly) {
-      oval(0,.12,0,.35,.24,.35,20,true);
+      oval(0,.12,0,.355,.203,.355,20,true);
       for(let k=0;k<4;k++){
         const a=k*tau/4;
         strand(Array.from({length:20},(_,j)=>{
           const b=a+.42+j*.28;
-          return [.102*cos(a)+.069*cos(b),.243+.014*sin(b-a),.102*sin(a)+.069*sin(b)];
+          return [.102*cos(a)+.069*cos(b),.22+.014*sin(b-a),.102*sin(a)+.069*sin(b)];
         }),.009,23,1);
       }
     }
     else oval(0,-.21,0,.34,.2,.34,21);
     for(let j=0;j<(detail>.45?32:16);j++){
-      const a=j*2.4, oral=j<4,r=jelly?(oral?.08:.31):.045+.27*j/32;
+      const a=j*2.4, oral=j<4,r=jelly?(oral?.066:.344):.045+.27*j/32;
       const points:V3[]=Array.from({length:23},(_,i)=>{
-        const t=i/22, q=r+t*.04*sin(8*t+a)+(jelly?0:.12*t);
-        return [q*cos(a)+t*.035*sin(a+11*t),jelly?.11-t*(.52+.19*sin(a)):-.16+t*(.58-.6*r+.05*sin(a)),q*sin(a)];
+        const t=i/22, q=r+t*.04*sin(8*t+a)+(jelly?(oral?.013*sin(31*t+a):-.04*t):.12*t);
+        return [q*cos(a)+t*.035*sin(a+11*t),jelly?.092-t*(oral?.45+.08*sin(a):.38+.165*sin(a)):-.16+t*(.58-.6*r+.05*sin(a)),q*sin(a)];
       });
-      strand(points,jelly?(oral?.036:.003):.026,oral?21:22,jelly?.12:.61);
+      strand(points,jelly?(oral?.029:.003):.026,oral?21:22,jelly?.12:.61);
       if(!jelly) oval(...points[22],.022,.03,.022,23);
     }
     return true;
@@ -693,9 +693,22 @@ vec3 swim(vec3 p, float u, float part, float t, float bend) {
     return p;
   }
   vec3 q=p/uLen;
-  if(uPattern==70 || uPattern==72){
+  if (uPattern==70) {
+    // Fast squeeze travels down the bell. The skirt opens slowly on refill.
+    float lag=max(0.,.115-q.y);
+    float cycle=fract(.37*t-.48*lag-.27*length(q.xz));
+    float squeeze=smoothstep(0.,.19,cycle)*(1.-smoothstep(.19,.82,cycle));
+    float edge=smoothstep(.02,.34,length(q.xz));
+    q.xz*=1.-(.115+.176*edge)*squeeze+.026*cos(6.283*cycle);
+    q.y+=squeeze*(.28*(q.y-.12)-.024*edge)*exp(-lag*7.);
+    q.x+=lag*(.23*sin(2.32*t-8.*lag+q.z)+.12*sin(11.*lag+q.z*6.));
+    q.z+=lag*.135*cos(t*1.95-7.*lag+q.x*6.);
+    if(part==21.) q.z+=.013*sin(q.y*77.+t*2.);
+    return q*uLen;
+  }
+  if(uPattern==72){
     float lag=max(.0,.12-q.y), pulse=sin(t*2.6-lag*6.);
-    q.xz*=1.+.105*pulse+(uPattern==70?-.23:.32)*stroke;
+    q.xz*=1.+.105*pulse+.32*stroke;
     q.y+=stroke*.046;
     q.y+=.038*pulse;
     q.x+=lag*.17*sin(t*2.-lag*7.+q.z);
@@ -1484,8 +1497,19 @@ void main() {
     float core=material==23.?1.:.0;
     vec3 dye=mix(uTopC,uAccentC,.48+.4*sin(vLp.y*12.+uTime));
     lit=dye*(.42+rim+wave)+vec3(.83,.69,1.)*(rim*.6+core*wave+radial*.21);
-    lit+=uAccentC*(uPattern==70?strike:2.*exp(-abs(.5-vLp.x-uAction.y)*17.));
-    outColor=vec4(lit*uBrightness,vMember.x*(uPattern==71?(core>.5?.19:.075):material==20.?.13+.44*rim+.09*radial:.35)); return;
+    if (uPattern==70) {
+      float margin=1.-smoothstep(.0,.027,abs(vLp.y-.09));
+      float halo=pow(1.-abs(dot(normalize(vN),v)),2.);
+      float bell=material==20. ? 1. : 0.;
+      float tissue=material==21. ? .21 : .14;
+      float alpha=mix(tissue,.074+.31*halo+.09*radial+.17*margin,bell);
+      vec3 glass=mix(uTopC,uAccentC,.41+.19*wave);
+      lit=glass*(.46+.58*halo+.19*radial+.43*strike)+vec3(.41,.56,.72)*(.34*halo+core*.67+margin*.26);
+      outColor=vec4(lit*uBrightness,vMember.x*alpha);
+      return;
+    }
+    lit+=uAccentC*2.*exp(-abs(.5-vLp.x-uAction.y)*17.);
+    outColor=vec4(lit*uBrightness,vMember.x*(core>.5?.19:.075)); return;
   }
   if(uPattern==73){
     float dots=spot(vLp.xy*34.,.24);
