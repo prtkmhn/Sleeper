@@ -42,3 +42,28 @@ it.each(['focus','study','sleep','move'])('stocks passing shoals outside the %s 
   }
   c.clear();
 });
+
+import { gait, Habit } from './habit-clock';
+
+it('gives each performing species a distinct stroke and a smooth independent clock',()=>{
+  const ids=new Set(Object.values(STAGES).flatMap(stage=>players(stage.cast).map(a=>a.species)));
+  expect([...ids].sort()).toEqual(Object.keys(gait).sort());
+  expect(new Set(Object.values(gait).map(row=>row.join(','))).size).toBe(ids.size);
+  let largest=0;
+  for(const [i,id] of [...ids].entries()){
+    const h=new Habit(gait[id],Math.imul(1777,i+1));
+    let last=0;
+    for(let n=1;n<=60*300;n++){
+      const w=h.weight, d=h.drive, age=h.age;
+      h.advance(1/60,n/60,true);
+      largest=Math.max(largest,Math.abs(w-h.weight),Math.abs(d-h.drive));
+      if(age<0 && h.age>=0){
+        expect(n-last).toBeGreaterThanOrEqual(20*60);
+        expect(n-last).toBeLessThanOrEqual(60*60);
+        last=n;
+      }
+    }
+    expect(last).toBeGreaterThanOrEqual(240*60);
+  }
+  expect(largest).toBeLessThan(.025);
+});
