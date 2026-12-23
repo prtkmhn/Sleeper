@@ -622,13 +622,16 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // open water, so a turn around a rock never pulls the eye through it.
     const target=zoom>0;
     const framing=target ? clearOf(add(cam,scale(fwd,zoom*1.2))) : cam;
+    // The lens narrows as we come close, so the sea behind draws near too.
+    const shotLens=lens*(1-.27*zoom);
+    lastFov=2*Math.atan(shotLens)*180/Math.PI;
     cam=cam.map((v,i)=>v+follow[i].step(framing[i]-v,dt,14)) as V3;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
-    const proj = perspective(fov, aspect, 0.1, 420);
+    const proj = perspective(2 * Math.atan(shotLens), aspect, 0.1, 420);
     const viewProj = mul(proj, view);
     lastViewProj = viewProj;
-    const lineNdc = Math.tan(clamp(Math.atan((waterHeight - (cam[1] - offY)) / R) - lp, -1.5, 1.5)) / lens;
+    const lineNdc = Math.tan(clamp(Math.atan((waterHeight - (cam[1] - offY)) / R) - lp, -1.5, 1.5)) / shotLens;
     const split = shoreline && lineNdc < 1.06 ? clamp((lineNdc + 1) / 2, .02, 1.03) : 0;
     const f: Frame = {
       engine, sea, level, debug,
@@ -637,7 +640,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       shore: shoreline ? { eye: [Math.sin(orbit) * R, seat, Math.cos(orbit) * R], ahead: [-Math.sin(orbit), 0, -Math.cos(orbit)], slope } : undefined,
       sunDir: engine ? norm([sea.way, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
       light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
-      width: cw, height: ch, pixelRatio: dpr * sc,
+      width: cw, height: ch, pixelRatio: dpr * sc, close: zoom,
     };
     if (import.meta.env.DEV && f.proof) {
       const view=canvas.dataset.proof;
@@ -653,8 +656,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.tempo(scene.tempo ?? 1);
       if (target) {
         const wideView = lookAt(wideCam, add(wideCam, fwd), [0,1,0]);
-        const wideVP = mul(proj, wideView);
-        creatures.update(dt, { ...f, cam: wideCam, view: wideView, viewProj: wideVP, invViewProj: invert(wideVP) }, disturb);
+        const wideProj = perspective(fov, aspect, 0.1, 420), wideVP = mul(wideProj, wideView);
+        creatures.update(dt, { ...f, cam: wideCam, view: wideView, proj: wideProj, viewProj: wideVP, invViewProj: invert(wideVP) }, disturb);
       } else if (import.meta.env.DEV && frozen !== null) {
         if (replay) {
           const count = Math.max(1, Math.ceil(frozen * 30));
@@ -738,7 +741,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.uniform2f(backdrop.u.uStorm, activeStage?.id === 'nature' ? storm : 0, bolt);
 
       gl.uniform1f(backdrop.u.uSplit, split);
-      const across = 2 * Math.atan(lens * aspect);
+      const across = 2 * Math.atan(shotLens * aspect);
       gl.uniform2f(backdrop.u.uPan, ly / across, 2 * Math.PI / across);
       // Maximum swell is 1.63 * .0298 plus the .0085 transition in shoreline().
       const bottom = Math.max(0, Math.floor(ch * (split - .06)));
@@ -785,7 +788,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       tide: reefOnly ? null : controls.look, css: [W, H],
       shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
-      spot: zoom>0 ? [.5,.5,.24,.72*zoom] : [...lampAt, lamp * .85],
+      close: zoom, spot: zoom>0 ? [.5,.5,.24,.72*zoom] : [...lampAt, lamp * .85],
       sea: shoreKind, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
