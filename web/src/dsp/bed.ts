@@ -20,10 +20,10 @@ const LEVEL = 1.1;
 export const TOP = 84;
 /** The most notes a minute the animals play by themselves over a bed. */
 export const LIMITS: Record<string, number> = {
-  sleep: 8, lullaby: 8, hibernation: 8, odyssey: 20,
-  study: 40, relax: 20, rain: 20, nature: 20,
-  focus: 40, deeperfocus: 40, uplift: 80, recovery: 20,
-  move: 80, wake: 80, ocean: 20, skipping: 80,
+  sleep: 8, lullaby: 8, hibernation: 8, odyssey: 80,
+  study: 80, relax: 80, rain: 80, nature: 80,
+  focus: 80, deeperfocus: 80, uplift: 80, recovery: 80,
+  move: 80, wake: 80, ocean: 80, skipping: 80,
 };
 const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 

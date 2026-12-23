@@ -61,7 +61,9 @@ interface Say { card?: Card; unit?: number; centre?: number; shift?: number; gai
 /** A line drawn by the finger, as heights 0..1 in time with the music. */
 type Tune = { at: number; height: number; length: number }[];
 /** Over a bed: how far the one in front rises and the others step back, and how fast, in dB a second. */
-const FRONT = 3, BACK = -3, STEP = 2, RETURN = 0.75;
+const FRONT = 3, BACK = -3, STEP = 5, RETURN = 0.75;
+/** Over a bed an answer to a touch is played this much stronger than a turn of the animal's own. */
+const ANSWER = 1.45;
 
 const limitTo = (n: number) => Math.max(-1, Math.min(1, n));
 
@@ -298,6 +300,7 @@ export class StageBand {
   }
 
   /** Say a phrase, starting now. Returns when it is over. */
+  private get answering() { return this.bed ? ANSWER : 1; }
   private say(s: Seat, steps: readonly Step[], o: Say = {}): number {
     const card = o.card ?? s.card, unit = o.unit ?? 1, from = this.clock + (o.after ?? 0) * this.sr;
     const centre = o.centre ?? (s.guide.placed ? s.guide.height : .5);
@@ -306,7 +309,7 @@ export class StageBand {
       const when = from + at * unit * this.sr;
       end = Math.max(end, when + length * unit * this.sr);
       return { at: when, seat: s, voice: voice ?? card.voice, low: card.low, high: card.high, centre, step: step + (o.shift ?? 0),
-        hold: length * unit, vel: gain * (o.gain ?? 1), pan: o.pan ?? 0, bend };
+        hold: length * unit, vel: gain * (o.gain ?? this.answering), pan: o.pan ?? 0, bend };
     }));
     return end;
   }
@@ -319,7 +322,7 @@ export class StageBand {
       const when = from + n.at * this.sr;
       end = Math.max(end, when + n.length * this.sr);
       return { at: when, seat: s, voice: card.voice, low: card.low, high: card.high, centre: n.height, step: o.shift ?? 0,
-        hold: n.length, vel: o.gain ?? 1, pan: o.pan ?? 0 };
+        hold: n.length, vel: o.gain ?? this.answering, pan: o.pan ?? 0 };
     }));
     return end;
   }
@@ -332,7 +335,7 @@ export class StageBand {
   // User cues and solos use note() directly so a full minute cannot silence a tap.
   private roomFor(count: number) {
     while (this.starts.length && this.starts[0] <= this.clock - this.sr * 60) this.starts.shift();
-    const limit = LIMITS[this.stage.id] === 8 ? 8 : 80;
+    const limit = LIMITS[this.stage.id];
     return this.starts.length + count <= limit;
   }
 
@@ -506,11 +509,13 @@ export class StageBand {
     const end = this.phrase(s, steps, { card: led && answer ? calf : undefined, unit, centre, gain, pan: led ? 0 : pan });
     // Near full, somebody holds a long note under the one who sings.
     const under = bed.bass > .4 && others.find(a => a !== s && !VOICES[a.card.voice].decay);
-    if (under && bed.room(many + 1, limit)) this.say(under, [[0, 0, 1, .5]], { unit: (end - this.clock) / this.sr, centre: .3, pan: -.3 });
+    if (under && bed.room(many + 1, limit)) this.say(under, [[0, 0, 1, .5]], { unit: (end - this.clock) / this.sr, centre: .3, gain: 1, pan: -.3 });
     this.singing = end;
     // Half the time at the middle of the slider, nearly always at full. The songs for sleep leave more room.
     const share = Math.min(.95, (.5 * bed.fish + .42 * bed.bass) * (.75 + .5 * Math.max(0, this.full)) * (limit === 8 ? .6 : 1));
-    this.free = end + Math.min(24 * this.sr, Math.max(.4 * this.sr, (end - this.clock) * (1 / Math.max(.05, share) - 1)));
+    const rest = Math.min(24 * this.sr, Math.max(.4 * this.sr, (end - this.clock) * (1 / Math.max(.05, share) - 1)));
+    // The notes of a minute are spread over that minute, never spent at once with silence after them.
+    this.free = Math.max(end + rest, this.clock + (many + (under ? 1 : 0)) * 60 / limit * this.sr);
   }
 
   /** The bed has just come in, or run out: let go of what the other way of playing was holding. */
@@ -743,8 +748,8 @@ export class StageBand {
       } else if (cmd.kind === 'choir') {
         // Its friends come in one after the other, above and below, on both sides.
         end = this.phrase(seat, card.phrase, { unit });
-        this.phrase(seat, card.phrase, { unit, shift: 1, after: .16, gain: .62, pan: -.6 });
-        this.phrase(seat, card.phrase, { unit, shift: -1, after: .3, gain: .62, pan: .6 });
+        this.phrase(seat, card.phrase, { unit, shift: 1, after: .16, gain: .62 * this.answering, pan: -.6 });
+        this.phrase(seat, card.phrase, { unit, shift: -1, after: .3, gain: .62 * this.answering, pan: .6 });
       } else if (cmd.kind === 'duet') {
         const other = this.seats.find(a => a.part === cmd.other && a !== seat);
         end = this.phrase(seat, card.phrase, { unit, pan: -.25 });

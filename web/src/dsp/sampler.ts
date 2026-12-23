@@ -108,6 +108,14 @@ export class SamplerVoice {
     this.age = 0;
   }
 
+  /** Begin this far into the recording: bowed strings need a second to swell, an animal answers a touch at once. */
+  skip(seconds: number): void {
+    const by = seconds * this.zone.rate;
+    if (by >= (this.zone.loopEnd ?? this.zone.data.length) / 2) return;
+    this.posL += by;
+    this.posR += by;
+  }
+
   stop(): void {
     this.releasing = true;
   }

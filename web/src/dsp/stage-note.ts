@@ -61,6 +61,7 @@ export class StageNote {
       this.sample.start(inst, pickZone(zones, midi), midi, 0.86,
         Math.max(soft, sustain ? 0.38 : inst === 'piano' ? 0.072 : 0.095),
         seconds, sustain ? 2.4 : 0.65, 0, bright, 0, 0);
+      if (voice?.skip) this.sample.skip(voice.skip);
       return;
     }
     this.kind = inst === 'beat' ? 2 + drum : 1;
