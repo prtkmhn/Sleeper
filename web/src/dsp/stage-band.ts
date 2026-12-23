@@ -518,6 +518,9 @@ export class StageBand {
     this.free = Math.max(end + rest, this.clock + (many + (under ? 1 : 0)) * 60 / limit * this.sr);
   }
 
+  /** Nobody starts a phrase for a while. Whoever is touched still answers. */
+  wait(seconds: number) { this.free = Math.max(this.free, this.clock + seconds * this.sr); }
+
   /** The bed has just come in, or run out: let go of what the other way of playing was holding. */
   private changeover() {
     this.hadBed = this.bed;

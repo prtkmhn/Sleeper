@@ -98,3 +98,22 @@ it('repeats a phrase, never a machine: a held animal moves its phrase about', ()
   expect(s.starts.length).toBeGreaterThan(6);
   expect(new Set(s.starts.map(n => n.midi)).size).toBeGreaterThan(3);
 });
+
+it('is quiet after thunder, but still answers a touch', () => {
+  const phrases = (wait: number) => {
+    const s = stage('uplift', 1);
+    s.run(1.5);
+    s.starts.length = 0;
+    if (wait) s.e.band!.wait(wait);
+    s.run(6);
+    const own = s.starts.length;
+    s.e.conduct({ kind: 'cue', part: STAGES.uplift.cast[0].part });
+    s.run(.1);
+    const touched = s.starts.length - own;
+    vi.restoreAllMocks();
+    return { own, touched };
+  };
+  expect(phrases(0).own).toBeGreaterThan(2);
+  expect(phrases(7).own).toBe(0);
+  expect(phrases(7).touched).toBeGreaterThan(0);
+});

@@ -1216,7 +1216,7 @@ export class LullEngine {
       R[i] = 0.85 * softClip(c * this.gain * 1.5);
     }
     if (hits !== this.ocean.hits) this.hit('sea');
-    if (strikes !== this.ocean.strikes) this.hit('thunder');
+    if (strikes !== this.ocean.strikes) { this.hit('thunder'); this.band?.wait(7); }
   }
 
   /** `bedL`, `bedR`: the recorded music, if any is playing. Stages only. */
