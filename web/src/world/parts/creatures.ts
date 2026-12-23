@@ -3068,6 +3068,14 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
+  private handX=0; private handY=0; private guideUntil=0;
+  private offsetX=0; private offsetY=0;
+  private duetAt=-20; private choirAt=-20; private trickAt=-20;
+  guide(x:number,y:number){this.handX=x;this.handY=y;this.guideUntil=this.elapsed+.25;}
+  playPose(kind:'choir'|'duet'){
+    if(kind==='duet')this.duetAt=this.elapsed;
+    else this.choirAt=this.elapsed;
+  }
   private portraits=new Map<number,Portrait>();
   private facing:number[]=[];
 
@@ -3077,34 +3085,43 @@ export class Creatures {
     this.portraits.clear();
     if(!zoom){this.facing.length=0;return;}
     const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
+    const age=this.elapsed-this.trickAt;
+    const trick=Math.sin(Math.PI*clamp(age/1.6))**2;
+    const visit=(start:number)=>smooth(0,.85,this.elapsed-start)*(1-smooth(4,5.5,this.elapsed-start));
+    const duet=visit(this.duetAt), choir=visit(this.choirAt);
+    const hand=this.elapsed<this.guideUntil, ease=1-Math.exp(-f.dt*5);
+    this.offsetX=mix(this.offsetX,hand?this.handX*.25:0,ease);
+    this.offsetY=mix(this.offsetY,hand?this.handY*.29:0,ease);
     const role=(i:number,lead:number)=>lead<0?0:i===lead?1:i===(lead+1)%this.controlCount?2:0;
     for(let i=0;i<this.controlCount;i++){
       const a=role(i,previous), b=role(i,current);
-      const w=(a?1-t:0)+(b?t:0);
-      if(!w)continue;
-      const side=((a===2?1-t:0)+(b===2?t:0))/w;
+      const weight=(a?1-t:0)+(b?t:0);
+      if(!weight)continue;
+      const side=((a===2?1-t:0)+(b===2?t:0))/weight;
       const pod=this.pods[i], school=this.schools[i-this.pods.length], form=this.formations[i];
       const sp=(pod??school).sp, wing=sp.swim==='wing';
-      const count=Math.min(form.visible,school?5:1);
+      const count=Math.min(form.visible,school?5:choir && !side?3:1);
       const sizes:number[]=[];
       for(let j=0;j<count;j++){
-        const k=j*4, sw=pod?.leader, size=sw?.size??school.bufPos[k+3];
+        const w=weight*(pod && j?choir:1);
+        const k=j*4, sw=pod && (j?pod.members[j-1].sw:pod.leader), size=sw?.size??school.bufPos[k+3];
         const dir:V3=sw?.dir??[school.bufDir[k],school.bufDir[k+1],school.bufDir[k+2]];
         const delta=sub(form.positions[j],f.cam), depth=Math.max(1,dot(delta,f.fwd));
         const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
         const drift=Math.sin(f.time*.54+i);
-        const x=j ? (j%2?-.49:.49) : mix(.026*drift,.69,side);
-        const y=j ? (j>2?-.15:.16)+.015*drift : mix(.014*drift,.32,side);
-        const width=j ? .21 : mix(wing?.49:.56,.205,side);
+        const show=trick*(1-side);
+        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.69-.47*duet,side);
+        const y=j ? (j>2?-.15:.16)+.015*drift : mix(.014*drift+this.offsetY+.13*show-.11*duet,.32-.17*duet,side);
+        const width=j ? .21 : mix(wing?.49:.56,.205+.23*duet,side);
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
         const p=add(f.cam,scale(add(f.fwd,add(scale(right,px),scale(up,py))),z));
         form.positions[j]=p;
-        const heading=norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift))));
+        const heading=norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift+.55*show*Math.cos(age*3)))));
         const pose={dir:norm(add(scale(dir,1-w),scale(heading,w))),weight:w,
-          size:z*mix(size/depth,2*width/(sp.length*f.proj[0]),w),bank:w*(wing?.85:.06)*sign};
-        if(!j)this.portraits.set(i,pose);
+          size:z*mix(size/depth,2*width/(sp.length*f.proj[0]),w),bank:w*((wing?.85:.06)+show*(wing?.48:sp.swim==='vertical'?.18:1.1))*sign};
+        if(sw || !j)this.portraits.set(i+j*100,pose);
         if(!sw) {
           school.bufPos.set(p,k);school.bufPos[k+3]=pose.size;school.bufDir.set(pose.dir,k);
           sizes.push(size);
@@ -3224,7 +3241,7 @@ export class Creatures {
   /** A note of this part sounded: every group playing it lights up without accelerating. */
   note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0;
       this.formations[i].intent?.note(); } }); }
-  perform(i:number):void { this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
+  perform(i:number):void { this.trickAt=this.elapsed; this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -3696,7 +3713,7 @@ export class Creatures {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
         if (aloft && !up(sw)) continue;
         gl.uniform2f(p.u.uMember, form.alpha[j], j);
-        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],j?undefined:this.portraits.get(pi)));
+        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],this.portraits.get(pi+j*100)));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
         // Glide on a small stroke, sprint on a full one.

@@ -142,3 +142,20 @@ export function flick(path: Sample[]): readonly [number, number] | undefined {
   if (Math.hypot(b.x - path[0].x, b.y - path[0].y) < 55 || far < 30 || far / Math.max(16, b.t - from.t) < .75) return undefined;
   return [dx / far, -dy / far];
 }
+
+/** Decide before emitting a note. An unfinished arc stays uncommitted. */
+export function closeStroke(path:Sample[], partner:boolean, finished:boolean) {
+  const a=path[0],b=path[path.length-1],dt=b.t-a.t;
+  const x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y);
+  const moved=path.find(q=>Math.hypot(q.x-a.x,q.y-a.y)>=16);
+  if(!moved)return finished?(partner?'duet':'feature'):'wait';
+  if(partner && x< -48 && Math.abs(y)<-x*1.6)return finished?'duet':'wait';
+  if(moved.t-a.t>=300)return finished?'tune':'wait';
+  const g=conductGesture({target:'water',path});
+  if(g==='tempo')return finished?'choir':'wait';
+  if(thumbSwipe(path))return finished?'next':'wait';
+  if(dt<390 && y< -55 && -y>1.45*Math.abs(x) && -y>dt*.45)return finished?'trick':'wait';
+  if(finished)return 'lead';
+  const straight=path.every(q=>Math.abs((q.x-a.x)*y-(q.y-a.y)*x)<d*6);
+  return dt>310 && straight && d>25 && (y>=0 || dt>=390)?'lead':'wait';
+}

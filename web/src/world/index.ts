@@ -92,6 +92,8 @@ export interface World {
   inspect(kind: string, yaw?: number): void;
   /** Round 5: the camera follows group i (the real "find an animal"); -1 lets go. */
   focus(i: number): void;
+  guide?(x:number,y:number):void;
+  playPose?(kind:'choir'|'duet'):void;
   readonly close?: number;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
@@ -952,6 +954,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       return able;
     },
     release(linger) { handDepth = 0; creatures.release(linger); },
+    guide(x,y){lastTouch=time;creatures.guide(x,y);},
+    playPose(kind){lastTouch=time;creatures.playPose(kind);},
     perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; contactAt=lastTouch=time; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
