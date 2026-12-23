@@ -3129,13 +3129,19 @@ export class Creatures {
   private closeLight=0;
   private portraits=new Map<number,Portrait>();
   private facing:number[]=[];
+  /** How far each player is into the close view, as lead and as partner. */
+  private near:[number,number][]=[];
+  private nearFrom:[number,number][]=[];
+  private nearest=-1;
 
   /** Interpolate image position and angular size, then unproject. Linear
    * world travel would accelerate sharply at the near end of the glide. */
-  framePlayers(f:Frame,previous:number,current:number,t:number,zoom:number){
+  framePlayers(f:Frame,current:number,t:number,zoom:number){
     this.closeLight=zoom;
     this.portraits.clear();
-    if(!zoom){this.facing.length=0;return;}
+    if(!zoom){this.facing.length=this.near.length=0;this.nearest=-1;return;}
+    // A new choice may come mid glide, so each glide starts from where the last one is.
+    if(current!==this.nearest){this.nearFrom=this.near.map(n=>[...n]);this.nearest=current;}
     const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
     const age=this.elapsed-this.trickAt;
     const trick=Math.sin(Math.PI*clamp(age/1.6))**2;
@@ -3144,12 +3150,14 @@ export class Creatures {
     const hand=this.elapsed<this.guideUntil, ease=1-Math.exp(-f.dt*5);
     this.offsetX=mix(this.offsetX,hand?this.handX*.25:0,ease);
     this.offsetY=mix(this.offsetY,hand?this.handY*.29:0,ease);
-    const role=(i:number,lead:number)=>lead<0?0:i===lead?1:i===(lead+1)%this.controlCount?2:0;
     for(let i=0;i<this.controlCount;i++){
-      const a=role(i,previous), b=role(i,current);
-      const weight=(a?1-t:0)+(b?t:0);
+      const from=this.nearFrom[i]??[0,0];
+      const lead=mix(from[0],+(i===current),t);
+      const partner=mix(from[1],+(current>=0 && i!==current && i===(current+1)%this.controlCount),t);
+      this.near[i]=[lead,partner];
+      const weight=lead+partner;
       if(!weight)continue;
-      const side=((a===2?1-t:0)+(b===2?t:0))/weight;
+      const side=partner/weight;
       const pod=this.pods[i], school=this.schools[i-this.pods.length], form=this.formations[i];
       const sp=(pod??school).sp, wing=sp.swim==='wing';
       const count=Math.min(form.visible,school?5:choir && !side?3:1);

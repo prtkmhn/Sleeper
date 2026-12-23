@@ -321,7 +321,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let full = .5, fullness = .5, lamp = 0, lampAt = [.5, .5, .5];
   let focused = -1, focusStart = 0;
   let ripple: V3 = [0,0,-100];
-  let contactAt=0, previous=-1, fromZoom=0, zoom=0, still=false;
+  let contactAt=0, fromZoom=0, zoom=0, still=false;
   const follow = [new Spring(), new Spring(), new Spring()];
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -474,7 +474,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
-        previous = focused = -1; fromZoom = zoom = 0;
+        focused = -1; fromZoom = zoom = 0;
         samples = maxAnimals = 0;
         activeStage = normalizeScene();
         if (!dive.sideways) shownLook = look;
@@ -669,7 +669,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
           replay = false;
         }
       } else creatures.update(dt, f, disturb);
-      creatures.framePlayers(f,previous,focused,glide,zoom);
+      creatures.framePlayers(f,focused,glide,zoom);
     }
     // draw
     if (engine) {
@@ -992,8 +992,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get close() { return focused; },
     focus(i) {
       if (focused !== i) {
-        contactAt=time;previous=focused;fromZoom=zoom;focusStart=time;
-        still=!!canvas.closest('[data-still]') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        contactAt=time;fromZoom=zoom;focusStart=time;
+        still=matchMedia('(prefers-reduced-motion: reduce)').matches;
       }
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
