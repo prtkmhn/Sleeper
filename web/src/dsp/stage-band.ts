@@ -506,14 +506,14 @@ export class StageBand {
     const answer = !led || (n % 2 === 1), limit = LIMITS[id];
     const steps = !answer ? line : led && calf ? calf.phrase : s.card.phrase, many = s.tune?.length ?? steps.length;
     if (!bed.room(many, limit)) { this.free = this.clock + 2 * this.sr; return; }
-    const gain = .55 + .45 * bed.fish;
+    const gain = .8 + .2 * bed.fish;
     const end = this.phrase(s, steps, { card: led && answer ? calf : undefined, unit, centre, gain, pan: led ? 0 : pan });
     // Near full, somebody holds a long note under the one who sings.
     const under = bed.bass > .4 && others.find(a => a !== s && !VOICES[a.card.voice].decay);
     if (under && bed.room(many + 1, limit)) this.say(under, [[0, 0, 1, .5]], { unit: (end - this.clock) / this.sr, centre: .3, gain: 1, pan: -.3 });
     this.singing = end;
     // Half the time at the middle of the slider, nearly always at full. The songs for sleep leave more room.
-    const share = Math.min(.95, (.5 * bed.fish + .42 * bed.bass) * (.75 + .5 * Math.max(0, this.full)) * (limit === 8 ? .6 : 1));
+    const share = Math.min(.95, (.5 * Math.sqrt(bed.fish) + .42 * bed.bass) * (.75 + .5 * Math.max(0, this.full)) * (limit === 8 ? .6 : 1));
     const rest = Math.min(24 * this.sr, Math.max(.4 * this.sr, (end - this.clock) * (1 / Math.max(.05, share) - 1)));
     // The notes of a minute are spread over that minute, never spent at once with silence after them.
     this.free = Math.max(end + rest, this.clock + (many + (under ? 1 : 0)) * 60 / limit * this.sr);
