@@ -50,8 +50,8 @@ export const want = {
   pull: 0,
   /** The moon of the timer throws its light on the water here; null when there is none. */
   lamp: null as number | null,
-  /** No controls at all: the ocean map, the start. */
-  away: false,
+  /** The ocean map: the water and its drops stay, the light on the line goes out. */
+  map: false,
   drops: Array.from({ length: TIDE_DROPS }, () => ({ x: 0, y: 0, r: 0, down: false })),
 };
 
@@ -103,8 +103,8 @@ function frame(ms: number): void {
   const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)), t = still.matches ? 0 : ms / 1000;
   last = ms;
   if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; }
-  const menu = want.menu !== null && !want.away;
-  const goal = want.away ? H + 40 : menu ? want.menu! + want.pull : want.ebb ? H - 20 : want.line;
+  const menu = want.menu !== null;
+  const goal = menu ? want.menu! + want.pull : want.ebb ? H - 20 : want.line;
   if (!awake) { tide.x = H + 40; awake = true; }
   if (still.matches) { tide.x = goal; tide.v = 0; }
   // Under a finger it follows at once; let go and it is water again.
@@ -133,14 +133,14 @@ function frame(ms: number): void {
   look.solid = solid.to(menu ? .95 : want.ebb ? .74 : .88, dt);
   look.reach = reach.to(menu ? Math.max(260, (H - want.menu!) * .82) : 150, dt);
   look.light = light.to(want.playing ? 1 : .3, dt);
-  look.glass = glass.to(want.away ? 0 : want.ebb && !menu ? .5 : 1, dt);
-  beadSize.to(lamp ? 3.4 : want.away || menu ? 0 : want.ebb ? 0 : 6.6, dt);
+  look.glass = glass.to(want.ebb && !menu ? .5 : 1, dt);
+  beadSize.to(lamp ? 3.4 : want.map || menu || want.ebb ? 0 : 6.6, dt);
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
   let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
-    press[i].to(d.down ? 1 : 0, dt); size[i].to(want.away ? 0 : d.r, dt);
+    press[i].to(d.down ? 1 : 0, dt); size[i].to(d.r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
-    springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(want.away ? 0 : d.r, .3);
+    springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(d.r, .3);
   });
   const k = 1 - Math.exp(-dt * 2.4);
   look.shallow = blend(look.shallow, goalShallow, k); look.deep = blend(look.deep, goalDeep, k); look.glow = blend(look.glow, goalGlow, k);

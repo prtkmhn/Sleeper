@@ -71,7 +71,7 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   const heading = page === 'alarm' ? 'Wake-up alarm' : page === 'guided' ? 'Guided' : page === 'intervals' ? 'Focus intervals'
     : fixed ? long(left).replace(/^1 minutes/, '1 minute') : s.timerKind === 'intervals' ? 'Intervals' : 'No timer';
-  const about = fixed ? (running ? `Ends at ${clock(end.getHours() + end.getMinutes() / 60).toLowerCase()}. ` : 'Starts when you press Play. ') + `The last ${fade.replace(/^1 /, '')} fade out.`
+  const about = fixed ? (running ? `Ends at ${clock(end.getHours() + end.getMinutes() / 60).toLowerCase()}. ` : 'Starts when you press Play. ') + `The last ${fade.replace(/^1 /, '')} ${fade.startsWith('1 ') ? 'fades' : 'fade'} out.`
     : s.timerKind === 'intervals' ? `${st.focusWork} minutes of work, ${st.focusBreak} of rest, again and again.`
     : 'It plays until you stop it. Lift the moon to set a time.';
   return (

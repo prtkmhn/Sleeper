@@ -396,7 +396,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const map = new OceanMap(canvas.parentElement);
   canvas.after(map.canvas);
   map.setIslands(STAGE_WORLDS.map((id) => ({
-    id, name: WORLD_NAME[id], feel: '', sounds: stagesIn(id).map(s => STAGES[s].name), x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
+    id, name: WORLD_NAME[id], feel: '', songs: stagesIn(id), sounds: stagesIn(id).map(s => STAGES[s].name), x: MAP_LAYOUT[id].x, y: MAP_LAYOUT[id].y,
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
   let zoomTo = 0, distance = 0;
@@ -438,7 +438,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     map.zoom = clamp((distance - 0.56) / 0.44);
     map.current = MAP_LAYOUT[scene.realm] ? scene.realm : map.current;
     if (map.zoom === 0 && zoomTo === 0) map.focus = map.current;
-    map.draw(dt, beatS);
+    map.draw(dt, beatS, controls.look);
     flash = Math.max(0, flash - dt * 2.5);
 
     // dives and drifts between realms

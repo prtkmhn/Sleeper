@@ -1,9 +1,12 @@
-// The ocean map: pinch out of the water you're in and it shrinks into one glowing island among the others,
-// each world floating at its own depth in its own colour. Pinch into an island, or tap it, to dive there.
+// The ocean map: pinch out of the water you're in and it shrinks into one bubble among the others,
+// each world hanging at its own depth in its own water. Pinch into a bubble, or tap it, to dive there.
 // Drawn on a 2D canvas over the 3D water, so it costs nothing while hidden.
 
+import { ANIMALS } from '../ui/water/animals';
+import type { TideLook } from './tide';
+
 export interface MapIsland {
-  id: string; name: string; feel: string; sounds?: string[];
+  id: string; name: string; feel: string; sounds?: string[]; songs?: string[];
   /** Where it floats on the map, 0..1 across and 0 (surface) .. 1 (deepest) down. */
   x: number; y: number;
   deep: string; mid: string; top: string; accent: string;
@@ -22,6 +25,7 @@ const rgb = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16); re
 const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const lift = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
 const ease = (t: number) => t * t * (3 - 2 * t);
+const HAND = 'Optima, Candara, "Segoe UI", sans-serif';
 
 interface Mote { x: number; y: number; s: number; v: number; ph: number }
 
@@ -29,7 +33,10 @@ export class OceanMap {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private islands: MapIsland[] = [];
-  private shapes = new Map<string, number[]>();
+  /** 0..1 for each world: how much it swells under a finger. */
+  private grown = new Map<string, number>();
+  /** Where the controls' own water begins. The map ends there. */
+  private floor = 0;
   private motes: Mote[] = [];
   /** 0: the map is hidden and you're in the water; 1: the whole ocean is in view. */
   zoom = 0;
@@ -50,7 +57,6 @@ export class OceanMap {
 
   setIslands(list: MapIsland[]): void {
     this.islands = list;
-    for (const isl of list) if (!this.shapes.has(isl.id)) this.shapes.set(isl.id, outline(isl.id));
   }
 
   /** The island under a screen point (-1..1, y up), or '' for open water. */
@@ -61,8 +67,9 @@ export class OceanMap {
     for (const isl of this.islands) {
       const p = this.place(isl, W, H);
       const d = Math.hypot(px - p.x, py - p.y) / p.r;
-      const label = Math.abs(px - p.x) < 100 && py > p.y + p.r && py < p.y + p.r * 1.45 + 38;
-      if ((d < 1.55 || label) && d < bd) { bd = d; best = isl.id; }
+      // In portrait the words beside a bubble belong to it, so its whole row dives.
+      const label = W > H ? Math.abs(px - p.x) < 100 && py > p.y && py < p.y + p.r + 90 : Math.abs(py - p.y) < p.r * 1.05;
+      if ((d < 1.35 || label) && d < bd) { bd = d; best = isl.id; }
     }
     return best;
   }
@@ -71,15 +78,13 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .42, r: Math.min(W*.064,H*.13) };
-    const r = Math.min(W * 0.091, H * 0.042, 62);
-    const x = W / 2 + (isl.x - 0.5) * Math.min(W * 0.82, H * 0.95);
-    // Leave the stage heading and transport controls clear at both ends.
-    const margin = Math.min(89, H*.105);
-    return { x, y: margin + isl.y * Math.max(140, H - margin - 163), r };
+    if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .4, r: Math.min(W * .085, H * .16) };
+    // Four rows between the heading and the water of the controls, a bubble at one side and its words at the other.
+    const top = Math.min(112, H * .15), row = ((this.floor || H - 190) - top - 14) / 4, r = Math.min(W * .155, row * .42, 84);
+    return { x: isl.x < .5 ? r + 22 : W - r - 22, y: top + row * (this.islands.indexOf(isl) + .5), r };
   }
 
-  draw(dt: number, beat: number): void {
+  draw(dt: number, beat: number, tide: TideLook | null): void {
     this.t += dt;
     const z = this.zoom;
     this.canvas.style.opacity = String(Math.min(1, ease(Math.min(1, z * 1.6))));
@@ -90,6 +95,12 @@ export class OceanMap {
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    const line = tide ? tide.heights[tide.heights.length >> 1] : H - 190;
+    this.floor = this.floor ? this.floor + (line - this.floor) * (1 - Math.exp(-dt * 3)) : line;
+    for (const { id } of this.islands) {
+      const g = this.grown.get(id) ?? 0;
+      this.grown.set(id, g + ((id === this.hover ? 1 : 0) - g) * (1 - Math.exp(-dt * 12)));
+    }
 
     // the open ocean: light from above fading to the dark far below
     const sea = ctx.createLinearGradient(0, 0, 0, H);
@@ -138,162 +149,168 @@ export class OceanMap {
     }
     ctx.restore();
 
-    // a thread of light joining the worlds from top to bottom, the way you sink through moods
-    const order = [...this.islands].sort((a, b) => a.y - b.y);
+    // One thread of light joins the worlds from the bright water down to the dark.
+    const at = this.islands.map((isl) => this.place(isl, W, H)), thread = new Path2D();
+    at.forEach((p, i) => {
+      if (!i) return thread.moveTo(p.x, p.y);
+      const q = at[i - 1], m = (q.y + p.y) / 2;
+      if (W > H) thread.bezierCurveTo((q.x + p.x) / 2, q.y + 46, (q.x + p.x) / 2, p.y - 46, p.x, p.y); else thread.bezierCurveTo(q.x, m, p.x, m, p.x, p.y);
+    });
     ctx.save();
-    ctx.setLineDash([2, 7]);
-    ctx.strokeStyle = 'rgba(200,235,255,0.22)'; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    order.forEach((isl, i) => { const p = this.place(isl, W, H); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-    ctx.stroke(); ctx.restore();
-
-    for (const isl of this.islands) this.drawIsland(ctx, isl, W, H, beat, k);
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(150,215,235,.07)'; ctx.lineWidth = 9; ctx.stroke(thread);
+    ctx.strokeStyle = 'rgba(220,242,246,.34)'; ctx.lineWidth = 1.2; ctx.stroke(thread);
+    // a glint running down it
+    ctx.setLineDash([26, 2400]); ctx.lineDashOffset = -(this.t * 62 % 1700);
+    ctx.strokeStyle = 'rgba(255,236,190,.9)'; ctx.lineWidth = 1.8; ctx.stroke(thread);
     ctx.restore();
 
+    for (const isl of this.islands) this.drawWorld(ctx, isl, W, H, beat, k);
+    ctx.restore();
+
+    // Below the line the real water of the controls shows through.
+    if (tide) {
+      const n = tide.heights.length;
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath(); ctx.moveTo(-40, H + 40);
+      for (let i = 0; i < n; i++) ctx.lineTo(i / (n - 1) * W, tide.heights[i]);
+      ctx.lineTo(W + 40, H + 40); ctx.closePath();
+      ctx.fill();
+      // and its light spills a little way up
+      for (let i = 0; i < 6; i++) { ctx.strokeStyle = `rgba(0,0,0,${.13 + i * .03})`; ctx.lineWidth = 40 - i * 7; ctx.stroke(); }
+      ctx.restore();
+    }
   }
 
-  private drawIsland(ctx: CanvasRenderingContext2D, isl: MapIsland, W: number, H: number, beat: number, k: number): void {
-    const p = this.place(isl, W, H), r = p.r;
-    const t = this.t, bob = Math.sin(t * 0.5 + isl.x * 9) * r * 0.05;
-    const cx = p.x, cy = p.y + bob;
+  /** A drop of the world itself: its water, its floor and its four animals, held in one bubble. */
+  private drawWorld(ctx: CanvasRenderingContext2D, isl: MapIsland, W: number, H: number, beat: number, k: number): void {
+    const p = this.place(isl, W, H), t = this.t, on = isl.id === this.current, hover = isl.id === this.hover;
+    const seed = isl.y * 9, grow = this.grown.get(isl.id) ?? 0;
+    const r = p.r * (1 + grow * .09 + (on ? .012 * beat : 0)), cx = p.x, cy = p.y + Math.sin(t * .5 + seed) * p.r * .05;
     const acc = rgb(isl.accent), mid = rgb(isl.mid), top = rgb(isl.top), deep = rgb(isl.deep);
-    const on = isl.id === this.current, hover = isl.id === this.hover;
-    // its own water: a soft sphere of colour, glowing with the beat when it's playing
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * (2.1 + (on ? 0.25 * beat : 0)));
-    halo.addColorStop(0, css(acc, 0.32)); halo.addColorStop(0.45, css(mid, 0.22)); halo.addColorStop(1, css(mid, 0));
-    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 2.3, 0, 6.283); ctx.fill();
-    ctx.restore();
-    // the island: a floating rock, lit from above, with hanging spires
-    const pts = this.shapes.get(isl.id)!;
-    const body = ctx.createLinearGradient(0, cy - r * 0.5, 0, cy + r * 1.1);
-    body.addColorStop(0, css(lift(top, 0.25))); body.addColorStop(0.3, css(mid)); body.addColorStop(1, css(deep));
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    for (let i = 0; i < pts.length; i += 2) {
-      const x = cx + pts[i] * r, y = cy + pts[i + 1] * r;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath(); ctx.fill();
-    ctx.save();
-    ctx.clip();
-    for (let i = 0; i < pts.length; i += 2) {
-      const x = cx + pts[i] * r, y = cy + pts[i + 1] * r;
-      ctx.beginPath();
-      ctx.moveTo(cx + r * 0.28, cy - r * 0.4);
-      ctx.lineTo(x, y);
-      ctx.lineTo(cx + pts[(i + 2) % pts.length] * r, cy + pts[(i + 3) % pts.length] * r);
-      ctx.fillStyle = css(i % 4 ? deep : top, 0.08 + 0.12 * Math.sin(i) ** 2);
-      ctx.fill();
+    const halo = ctx.createRadialGradient(cx, cy, r * .7, cx, cy, r * 2.2);
+    halo.addColorStop(0, css(mid, on ? .55 : .34)); halo.addColorStop(1, css(mid, 0));
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 2.2, 0, 6.283); ctx.fill();
+    // you are here: the bubble keeps sending rings through the water
+    if (on) for (let i = 0; i < 2; i++) {
+      const f = (t * .22 + i * .5) % 1;
+      ctx.strokeStyle = `rgba(255,230,176,${.5 * (1 - f) ** 1.6})`; ctx.lineWidth = 1.6 - f;
+      ctx.beginPath(); ctx.arc(cx, cy, r * (1.05 + f * .62), 0, 6.283); ctx.stroke();
     }
     ctx.restore();
-    // Silhouettes on the shelf echo the destination below.
+
+    const skin = new Path2D();
+    for (let i = 0; i <= 60; i++) {
+      const a = i / 60 * Math.PI * 2, q = r * (1 + .014 * Math.sin(a * 3 + t * .9 + seed) + .011 * Math.sin(a * 2 - t * .7));
+      if (i) skin.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); else skin.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q);
+    }
     ctx.save();
-    ctx.translate(cx, cy - r * 0.31);
-    ctx.scale(r, r);
+    ctx.clip(skin);
+    ctx.translate(cx, cy); ctx.scale(r, r);
+    const water = ctx.createLinearGradient(0, -1, 0, 1);
+    water.addColorStop(0, css(lift(top, .12))); water.addColorStop(.45, css(mid)); water.addColorStop(1, css(deep));
+    ctx.fillStyle = water; ctx.fillRect(-1.1, -1.1, 2.2, 2.2);
+    this.scene(ctx, isl.id, acc, deep, t);
+    isl.songs?.forEach((id, i) => {
+      const swim = swimmer(id);
+      if (!swim) return;
+      const way = i % 2 ? -1 : 1, f = (t * (.035 + i * .006) + i * .29 + seed) % 1, size = .74 - i * .05;
+      ctx.save();
+      ctx.translate((f * 3 - 1.5) * way, -.5 + i * .27 + Math.sin(t * .8 + i * 2) * .035);
+      ctx.scale(way * size, size); ctx.rotate(Math.sin(t * .8 + i * 2 + .8) * .07); ctx.translate(-.5, -.5); ctx.scale(.001, .001);
+      ctx.fillStyle = css(lift(acc, .3), .8 + .2 * (1 - i / 4)); ctx.fill(swim.body);
+      ctx.fillStyle = css(lift(acc, .85), .72); ctx.fill(swim.top);
+      ctx.restore();
+    });
+    // glass: darker toward the rim, a window of light above, light gathered below
+    const glass = ctx.createRadialGradient(0, 0, .62, 0, 0, 1.02);
+    glass.addColorStop(0, css(deep, 0)); glass.addColorStop(1, css(deep, .72));
+    ctx.fillStyle = glass; ctx.fillRect(-1.1, -1.1, 2.2, 2.2);
+    ctx.globalCompositeOperation = 'lighter';
+    const pool = ctx.createRadialGradient(.34, .74, 0, .34, .74, .6);
+    pool.addColorStop(0, css(lift(acc, .3), .42)); pool.addColorStop(1, css(acc, 0));
+    ctx.fillStyle = pool; ctx.fillRect(-1.1, -1.1, 2.2, 2.2);
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = .055;
+    ctx.beginPath(); ctx.arc(0, 0, .84, 3.55, 4.35); ctx.stroke();
+    ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, .84, 4.56, 4.6); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = on ? 'rgba(255,230,176,.95)' : `rgba(234,246,242,${.42 + .4 * grow})`; ctx.lineWidth = on ? 1.7 : 1.1;
+    ctx.stroke(skin);
+
+    // its name, and the songs that live there
+    ctx.globalAlpha = Math.max(0, (k - .75) / .25);
+    const wide = W > H, side = p.x < W / 2 ? 1 : -1;
+    const x = wide ? cx : cx + side * (r + 18), size = Math.max(17, Math.min(24, p.r * .42));
+    const songs = isl.sounds ?? [], rows = [songs.slice(0, 2).join(', '), songs.slice(2, 4).join(', ')];
+    const line = size * .92, y = wide ? cy + r + 34 : p.y - line * .55;
+    ctx.textAlign = wide ? 'center' : side > 0 ? 'left' : 'right';
+    ctx.shadowColor = 'rgba(2,12,28,.8)'; ctx.shadowBlur = 8;
+    ctx.fillStyle = on ? '#ffe6b0' : hover ? '#ffffff' : '#eaf6f2';
+    ctx.font = `400 ${size}px ${HAND}`; ctx.fillText(isl.name, x, y);
+    ctx.fillStyle = 'rgba(214,234,238,.92)'; ctx.font = `400 ${Math.max(14, size * .64)}px ${HAND}`;
+    const room = wide ? W * .23 : W - r * 2 - 22 - 18 - 18;
+    rows.forEach((words, i) => ctx.fillText(words, x, y + line * (1.12 + i * .98), room));
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+
+  /** What stands on the floor of each world, in bubble radii. */
+  private scene(ctx: CanvasRenderingContext2D, id: string, acc: RGB, deep: RGB, t: number): void {
     ctx.lineCap = 'round';
-    ctx.lineWidth = 0.048;
-    if (isl.id === 'coral') {
-      const glow = ctx.createRadialGradient(0,-.32,.05,0,-.32,.73);
-      glow.addColorStop(0,'rgba(255,218,124,.82)');
-      glow.addColorStop(1,'rgba(255,173,71,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(-.8,-1.06,1.6,1.2);
-      ctx.fillStyle = '#ffe2a1';
-      ctx.beginPath(); ctx.arc(0,-.29,.26,Math.PI,2*Math.PI); ctx.fill();
-    }
-    for (let j = -3; j <= 3; j++) {
-      const x = j * 0.19, h = 0.24 + 0.32 * Math.sin(j * 2.1 + 1) ** 2;
-      ctx.strokeStyle = css(lift(acc, 0.56), 0.94);
-      ctx.fillStyle = css(lift(acc, 0.28), 0.9);
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      if (isl.id === 'kelp') {
-        const sway = Math.sin(t + j) * 0.1;
-        ctx.bezierCurveTo(x - 0.18, -h * 0.4, x + 0.18, -h, x + sway, -h * 1.6);
-        for (let k=0;k<4;k++) {
-          const y = -h*(.3+k*.29), turn = k%2 ? -1 : 1;
-          ctx.moveTo(x,y);
-          ctx.quadraticCurveTo(x+.09*turn,y-.012,x+.105*turn+sway*.24,y-.117);
-        }
-      } else if (isl.id === 'lagoon') {
-        ctx.lineTo(x, -h); ctx.moveTo(x, -h * 0.42); ctx.lineTo(x - 0.1, -h * 0.78);
-        ctx.moveTo(x, -h * 0.6); ctx.lineTo(x + 0.11, -h * 0.9);
-      } else if (isl.id === 'coral') {
-                const y = -.12+.03*Math.sin(t*1.9+j);
-        ctx.moveTo(x-.095,y); ctx.quadraticCurveTo(x,y-.16,x+.095,y);
-      } else if (isl.id === 'abyss') {
-        // A cluster of lanterns instead of the ice cave's sharp crown.
-        const y = -h + Math.sin(t + j) * 0.05;
-        ctx.quadraticCurveTo(x + 0.09, y * 0.6, x, y);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, y, 0.065, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.lineTo(x + 0.07, -h); ctx.lineTo(x + 0.14, 0); ctx.fill();
+    if (id === 'coral') {
+      // the sun on the water, seen from just above it
+      const glow = ctx.createRadialGradient(.1, -.12, .04, .1, -.12, .95);
+      glow.addColorStop(0, 'rgba(255,226,150,.95)'); glow.addColorStop(.3, 'rgba(255,190,110,.42)'); glow.addColorStop(1, 'rgba(255,173,71,0)');
+      ctx.fillStyle = glow; ctx.fillRect(-1.1, -1.1, 2.2, 2.2);
+      ctx.fillStyle = '#ffeebf'; ctx.beginPath(); ctx.arc(.1, -.12, .2, 0, 6.283); ctx.fill();
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = css(j ? deep : lift(acc, .1), .3 + j * .13);
+        ctx.beginPath(); ctx.moveTo(-1.1, 1.1);
+        for (let i = 0; i <= 24; i++) { const x = -1.1 + i * .092; ctx.lineTo(x, -.02 + j * .2 + .035 * Math.sin(x * (7 - j) + t * (1.1 - j * .15) + j * 2)); }
+        ctx.lineTo(1.1, 1.1); ctx.fill();
       }
-      ctx.stroke();
+      return;
     }
-    ctx.restore();
-    // a bright rim of life on top in the world's accent colour
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) {
-      const a = -0.85 + i * 0.21, x = cx + Math.cos(a - 1.5708) * r * 0.75 * Math.sin(a + 1.5708) * 1.15, y = cy - r * 0.33 - Math.abs(Math.sin(i * 1.7)) * r * 0.08;
-      const s = r * (0.028 + 0.018 * Math.sin(t * 1.3 + i));
-      const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3);
-      g.addColorStop(0, css(lift(acc, 0.4), 0.9)); g.addColorStop(1, css(acc, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 3, 0, 6.283); ctx.fill();
+    ctx.fillStyle = css(deep, .92);
+    ctx.beginPath(); ctx.moveTo(-1.1, 1.1);
+    for (let i = 0; i <= 24; i++) { const x = -1.1 + i * .092; ctx.lineTo(x, .6 + .07 * Math.sin(x * 3.1 + acc[0]) + .03 * Math.sin(x * 8)); }
+    ctx.lineTo(1.1, 1.1); ctx.fill();
+    for (let j = id === 'kelp' ? -3 : -4; j <= (id === 'kelp' ? 3 : 4); j++) {
+      const x = j * (id === 'kelp' ? .29 : .2) + .05 * Math.sin(j * 5), h = .22 + .34 * Math.sin(j * 2.1 + 1) ** 2, foot = .64, near = j % 2 === 0;
+      ctx.strokeStyle = near ? css(id === 'kelp' ? acc : lift(acc, .2), id === 'kelp' ? .55 : .7) : css(deep, .8); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = near ? .045 : .06;
+      ctx.beginPath(); ctx.moveTo(x, foot);
+      if (id === 'kelp') {
+        const sway = Math.sin(t * .8 + j) * .09, tall = h * 2.1;
+        ctx.bezierCurveTo(x - .16, foot - tall * .35, x + .16, foot - tall * .7, x + sway, foot - tall);
+        for (let n = 0; n < 5; n++) {
+          const y = foot - tall * (.16 + n * .18), turn = n % 2 ? -1 : 1;
+          ctx.moveTo(x, y); ctx.quadraticCurveTo(x + .09 * turn, y - .01, x + .12 * turn + sway * .3, y - .11);
+        }
+        ctx.stroke();
+      } else if (id === 'abyss') {
+        const y = foot - h * 1.15 + Math.sin(t * .7 + j) * .03;
+        ctx.lineWidth = .025; ctx.quadraticCurveTo(x + .09, (foot + y) / 2, x, y); ctx.stroke();
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, .2);
+        glow.addColorStop(0, css(lift(acc, .75), .95)); glow.addColorStop(.25, css(acc, .5)); glow.addColorStop(1, css(acc, 0));
+        ctx.fillStyle = glow; ctx.fillRect(x - .2, y - .2, .4, .4);
+      } else {
+        ctx.lineTo(x, foot - h); ctx.moveTo(x, foot - h * .4); ctx.quadraticCurveTo(x - .1, foot - h * .5, x - .11, foot - h * .85);
+        ctx.moveTo(x, foot - h * .55); ctx.quadraticCurveTo(x + .1, foot - h * .62, x + .11, foot - h);
+        ctx.stroke();
+      }
     }
-    // a little school circling it
-    for (let i = 0; i < 7; i++) {
-      const a = t * 0.35 + i * 0.22 + isl.y * 5, rx = r * 1.35, ry = r * 0.38;
-      const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry - r * 0.05;
-      ctx.fillStyle = css(lift(acc, 0.6), 0.7 * (0.5 + 0.5 * Math.sin(a)));
-      ctx.beginPath(); ctx.ellipse(x, y, r * 0.05, r * 0.018, Math.cos(a) > 0 ? 0.2 : -0.2, 0, 6.283); ctx.fill();
-    }
-    ctx.restore();
-    // you are here
-    if (on || hover) {
-      ctx.strokeStyle = on ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 1.05;
-      ctx.beginPath(); ctx.arc(cx, cy, r * (1.42 + 0.05 * Math.sin(t * 2)), 2.42, 7.0); ctx.stroke();
-    }
-    // its name
-    ctx.globalAlpha = Math.max(0, (k - 0.5) / 0.5);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.font = `300 ${Math.max(13, Math.round(r * 0.3 + 6))}px Inter, system-ui, sans-serif`;
-    ctx.fillText(isl.name, cx, cy + r * 1.45);
-    ctx.fillStyle = css(lift(acc, 0.6), 1);
-    const sounds = isl.sounds ?? [isl.feel];
-    ctx.font = '500 13px system-ui, sans-serif';
-    for (let i = 0; i < sounds.length; i += 2) {
-      ctx.fillText(sounds.slice(i, i + 2).join(' · '), cx, cy + r * 1.45 + 17 + i * 8, Math.min(210, W * (W > H ? .23 : .5)));
-    }
-    ctx.globalAlpha = 1;
   }
 
   destroy(): void { this.canvas.remove(); }
 }
 
-/** A floating island's outline, in island radii: a flat-topped rock with ragged spires hanging below. */
-function outline(id: string): number[] {
-  let seed = 0;
-  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const pts: number[] = [];
-  const n = 40;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const x = Math.cos(a), y = Math.sin(a);
-    let rad = 0.9 + rnd() * 0.12;
-    let yy = y * 0.42;
-    if (y > 0) yy = y * (0.55 + (i % 3 === 0 ? rnd() * 0.9 : rnd() * 0.25)) * (1 - Math.abs(x) * 0.35);  // spires underneath
-    else yy = Math.max(yy, -0.32) - rnd() * 0.04;                                                         // a flat top
-    pts.push(x * rad, yy * rad);
-  }
-  return pts;
+const trace = (loops: string) => loops.split('|').filter(Boolean).map((l) => 'M' + l + 'Z').join('');
+const paths = new Map<string, { body: Path2D; top: Path2D }>();
+/** A song's own animal, the same shape as in the Sounds list. */
+function swimmer(id: string): { body: Path2D; top: Path2D } | undefined {
+  const a = ANIMALS[id];
+  if (a && !paths.has(id)) paths.set(id, { body: new Path2D(trace(a.body)), top: new Path2D(trace(a.top)) });
+  return paths.get(id);
 }

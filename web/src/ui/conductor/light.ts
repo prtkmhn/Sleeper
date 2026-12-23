@@ -50,9 +50,15 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
           ctx.beginPath(); ctx.arc(end.x,end.y,13+2.5*Math.sin(t*.004),0,Math.PI*2); ctx.stroke();
           ctx.globalAlpha=1;
         } else {
-          ctx.beginPath();
-          for(let i=Math.max(0,path.length-80);i<path.length;i++) ctx.lineTo(path[i].x,path[i].y);
-          ctx.setLineDash([1,8]); ctx.stroke(); ctx.setLineDash([]);
+          // A thread of light drawn through the water, the same light as the line below, gone again at its tail.
+          const from=Math.max(1,path.length-60), end=path[path.length-1];
+          ctx.strokeStyle='#ffe6b0'; ctx.shadowColor='#ffd98a'; ctx.shadowBlur=12;
+          for(let i=from;i<path.length;i++) {
+            const k=(i-from+1)/(path.length-from), a=path[i-1], b=path[i], c=path[Math.max(0,i-2)];
+            ctx.globalAlpha=k**1.5*.95; ctx.lineWidth=.6+2.6*k;
+            ctx.beginPath(); ctx.moveTo((c.x+a.x)/2,(c.y+a.y)/2); ctx.quadraticCurveTo(a.x,a.y,(a.x+b.x)/2,(a.y+b.y)/2); ctx.stroke();
+          }
+          ctx.globalAlpha=1; ctx.beginPath(); ctx.arc(end.x,end.y,4.2,0,Math.PI*2); ctx.fill();
         }
       }
       const f=fx;
@@ -84,12 +90,12 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
               ctx.globalAlpha=bright*.3; ctx.beginPath(); ctx.arc(x,y,46,0,Math.PI*2); ctx.stroke();
               ctx.globalAlpha=bright; ctx.lineWidth=3.4; ctx.strokeStyle='#ffe6b0';
               ctx.beginPath(); ctx.arc(x,y,46,Math.PI/2-half,Math.PI/2+half); ctx.stroke();
-            } else for(let i=0;i<3;i++) {
-              // Rings on water, one after the other, each thinner than the one before.
-              const own=Math.max(0,Math.min(1,(k*1.45-i*.17)/.95)), r=9+(86-i*10)*(1-(1-own)**2);
+            } else for(let i=0;i<2;i++) {
+              // Shells of light through the water, one after the other, the second thinner than the first.
+              const own=Math.max(0,Math.min(1,(k*1.45-i*.17)/.95)), r=9+(note?52:74-i*10)*(1-(1-own)**2);
               if(!own&&k) continue;
-              ctx.globalAlpha=(1-own)**1.4*(1-i*.24); ctx.lineWidth=2.4*(1-own)+.5;
-              ctx.beginPath(); ctx.ellipse(x,y,r,note?r*.38:r*.8,0,0,Math.PI*2); ctx.stroke();
+              ctx.globalAlpha=(1-own)**1.4*(1-i*.35); ctx.lineWidth=2.2*(1-own)+.4;
+              ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
             }
           }
         }

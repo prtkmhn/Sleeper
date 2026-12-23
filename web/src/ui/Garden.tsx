@@ -154,7 +154,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => pour(), []);
   const look = stage?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
   useEffect(() => { palette(look[0], look[1], look[3]); push(innerWidth / 2, -260, 70); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [look.join()]);
-  want.playing = s.playing; want.away = mapOn;
+  want.playing = s.playing; want.map = mapOn;
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
@@ -229,10 +229,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools);
     return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); };
   },[api]);
-  const peekRealm = (id:string) => {
-    api?.mapHover?.(id);
-    if(id) say(WORLD_NAME[id as keyof typeof WORLD_NAME]??id);
-  };
+  const peekRealm = (id:string) => api?.mapHover?.(id);
   const pickRealm = (id:string) => {
     const target = stagesIn(id)[0];
     if (!target) return;
@@ -338,9 +335,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]
     : list.map((id) => ({ id, name: id === base.id ? title : STAGES[id]?.name ?? modeById(id).name }));
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
-  const hint = s.starting ? 'Connecting audio…' : mapOn ? 'Tap a world to dive' : !s.playing ? 'Press Play to listen' : '';
+  const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
-  const next = !hint && !morning && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
+  const next = !hint && !mapOn && !morning && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
@@ -360,6 +357,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <header className="g-head">
         <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
+        {mapOn && <p className="g-sub">Tap a world to dive</p>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
@@ -391,9 +389,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           ))}
         </div>}
         {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
-        {tool !== 'listen' && <button className="water-action" onClick={() => openMap(false)}>
-          Dive back
-        </button>}
+        {tool !== 'listen' && <button className="water-action dive-back" onClick={() => openMap(false)}>Dive back</button>}
         {!mapOn && !closingJourney && <>
           <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
             onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} />

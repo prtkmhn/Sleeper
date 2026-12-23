@@ -170,7 +170,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       return;
     }
     path=[p]; mouse=e.pointerType==='mouse';
-    if(map) return;
+    if(map) { preview(p); return; }
     hit=world?.groupAt?.(...norm(p),mouse?REACH.mouse:REACH.thumb)??-1;
     if(hit<0 && mouse && pointed && p.t-pointed.p.t<1500 && Math.hypot(p.x-pointed.p.x,p.y-pointed.p.y)<30) hit=pointed.i;
     pointed=undefined;
@@ -284,7 +284,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const kind=conductGesture({target:hit>=0?'player':'water',path});
     if(map) {
       const id=world?.mapHit?.(...norm(p));
-      if(id && Math.hypot(a.x-p.x,a.y-p.y)<12) actions.dive(id);
+      if(id && Math.hypot(a.x-p.x,a.y-p.y)<12) { navigator.vibrate?.(8); actions.dive(id); }
+      else if(!mouse) { peeked=''; actions.peek?.(''); }
     } else if(hit>=0) {
       const way=mouse?heading():undefined;
       if(way) partAction(hit,'mute',0,way);
