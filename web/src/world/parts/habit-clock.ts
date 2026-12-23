@@ -43,6 +43,9 @@ export class Habit {
   weight = 0;
   middle = 0;
   drive = 1;
+  /** 1 while it runs, easing to 0 once a touch ends it early. */
+  hold = 1;
+  private ending = false;
   constructor(readonly swim: typeof gait[string], seed: number) {
     this.seed = seed | 0;
     this.drive = 1 - swim[3];
@@ -55,10 +58,15 @@ export class Habit {
     return this.seed / 4294967296;
   }
 
+  /** Leaves the pose over a second, so nobody snaps back when they are called. */
+  end() { this.ending = true; }
+
   advance(dt: number, time: number, available: boolean) {
     this.next -= dt;
     if (this.next <= 0 && available) {
       this.age = 0;
+      this.hold = 1;
+      this.ending = false;
       this.next += 20 + 40 * this.random();
       if (this.next < 20) this.next = 20;
     }
@@ -66,9 +74,13 @@ export class Habit {
       this.age += dt;
       if (this.age >= 12) this.age = -1;
     }
-    const t = this.age;
-    this.weight = smooth(0, 3, t) * (1 - smooth(9, 12, t));
-    this.middle = smooth(3, 5, t) * (1 - smooth(7, 9, t));
+    if (this.ending) {
+      this.hold = Math.max(0, this.hold - dt / 1.1);
+      if (!this.hold) this.age = -1;
+    }
+    const t = this.age, k = smooth(0, 1, this.hold);
+    this.weight = smooth(0, 3, t) * (1 - smooth(9, 12, t)) * k;
+    this.middle = smooth(3, 5, t) * (1 - smooth(7, 9, t)) * k;
     const [rate,,,glide] = this.swim;
     this.drive = 1 - glide * smooth(.15, .94, Math.cos(time * rate * 1.32));
   }

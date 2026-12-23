@@ -2423,6 +2423,7 @@ export class Creatures {
         pace=Math.max(pace,2.2*form.figure); hurry=Math.max(hurry,.4*form.figure*clamp((len(sub(ring,sw.pos))-4)/12));
       }
       const habit=free && !held && !L.target && intent.leap<0 ? form.habit : undefined;
+      if(!habit) form.habit?.end();
       if(habit && habit.weight>0) to=this.habitGoal(id,j,sw,to,own,habit);
       // A gathered group already has its own places, a push would only knock them out of it.
       if(free && !held) to=add(to,this.yielding(i,j,sw.pos,own));
@@ -2470,7 +2471,7 @@ export class Creatures {
       }
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
       sw.loop=0;
-      if(habit && habit.weight>0) this.habitPose(id,sw,own,habit);
+      if(form.habit && form.habit.weight>0) this.habitPose(id,sw,own,form.habit);
       const drawn=add(sw.pos,[0,sw.lift,0]);
       form.positions[j]=sw.loop ? add(drawn,scale(form.heading,own*.33*Math.sin(sw.loop))) : drawn;
     }
@@ -2532,17 +2533,19 @@ export class Creatures {
     const w=h.weight, m=h.middle, t=h.age;
     const pitch=Math.asin(clamp(sw.dir[1],-1,1));
     const setPitch=(a:number)=>{ sw.tilt+=(a-pitch-sw.tilt)*w; };
+    // Ended early, a full turn goes on to the nearer upright.
+    const k=smooth(0,1,h.hold), turn=(a:number)=>mix(a>Math.PI?2*Math.PI:0,a,k);
 
     switch(id){
       case 'spermWhale': setPitch(1.33); break;
       case 'seal': setPitch(1.1); break;
-      case 'babyHumpback': sw.twist+=2*Math.PI*smooth(1,11,t); break;
+      case 'babyHumpback': sw.twist+=turn(2*Math.PI*smooth(1,11,t)); break;
       case 'seaOtter':
         // The model is already lying belly up, paws above the chest.
         sw.twist=sw.twist*(1-w)+.22*w*Math.sin(t*1.4);
         setPitch(.13); break;
       case 'manta':
-        sw.loop=2*Math.PI*smooth(0,12,t);
+        sw.loop=turn(2*Math.PI*smooth(0,12,t));
         sw.lift=own*.33*(1-Math.cos(sw.loop));
         sw.twist*=1-w;
         break;
@@ -2551,12 +2554,12 @@ export class Creatures {
         setPitch(turtle?.55:.24);
         if(this.surfaceStage){
           const top=this.surfaceAt(sw.pos)-own*(turtle?.22:.15);
-          sw.lift=(top-sw.pos[1])*smooth(0,5,t)*(1-smooth(7,12,t));
+          sw.lift+=(top-sw.pos[1])*smooth(0,5,t)*(1-smooth(7,12,t))*k;
         }
         break;
       }
       case 'batRay': case 'eagleRay': {
-        const dig=smooth(0,5,t)*(1-smooth(7,12,t));
+        const dig=smooth(0,5,t)*(1-smooth(7,12,t))*k;
         sw.lift=dig*(this.bed(sw.pos[0],sw.pos[2])+own*.17-sw.pos[1]);
         setPitch(id==='batRay'?-.12:-.23);
         sw.twist=sw.twist*(1-w)+.14*m*Math.sin(3*t);
