@@ -13,7 +13,7 @@ import { musician, tags, type Ensemble } from './players';
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
   tools():void; step(dir:1|-1):void; map():void; back?():void; peek?(id:string):void; dive(id:string):void;
-  update():void; did?(step:Step):void;
+  proximity?(near:boolean):void; update():void; did?(step:Step):void;
 }
 
 export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|null, initialMap:boolean, actions:Actions) {
@@ -68,10 +68,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     labels?.show(i);
     if(kind!=='solo'||solo!==i) light.flash(kind,clamp(amount,-1,1),i);
     if(kind==='cue') {
-      actions.did?.('tap');
+      actions.did?.((world.close??-1)>=0?'feature':'tap');
       command({kind:'feature',part});
       feature(i);
     } else if(kind==='solo') {
+      if(solo!==i)actions.did?.('solo');
       solo=solo===i?-1:i;
       command({kind,part:solo<0?null:part});
       world.hold?.(solo);
@@ -107,7 +108,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     back.setAttribute('aria-label','Back to wide view');
     root.after(back);
   }
-  function wide(){clearTimeout(pending);tapped=undefined;world?.focus(-1);if(back)back.hidden=true;}
+  function wide(){if((world?.close??-1)>=0)actions.did?.('back');clearTimeout(pending);tapped=undefined;world?.focus(-1);actions.proximity?.(false);if(back)back.hidden=true;}
   if(back)back.onclick=wide;
   function tune(i:number,keep:boolean){
     if(!world?.groups[i])return;
@@ -115,6 +116,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(start<0)return;
     replay=path.slice(Math.max(0,start-1));replayAt=performance.now();
     const line=replay.map(q=>({at:(q.t-replay[0].t)/1000,y:clamp(norm(q)[1],-1,1)}));
+    actions.did?.(keep?'tune':'waterLine');
     command({kind:'tune',part:musician(world,i).part,line,keep});
     if(!keep)world.attend?.(...norm(path[path.length-1]));
   }
@@ -322,6 +324,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       path.push(p);
       const i=close, part=musician(world,i).part;
       const kind=dragging?'lead':closeStroke(path,partner>=0,true);
+      if(kind!=='wait' && kind!=='feature')actions.did?.(kind);
       if(kind==='feature'){
         if(tapped && p.t-tapped.t<320 && Math.hypot(p.x-tapped.x,p.y-tapped.y)<36)wide();
         else {
@@ -439,7 +442,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const q=replay.find(q=>q.t-replay[0].t>=t-replayAt)??replay[replay.length-1];
       world?.guide?.(...norm(q));
     }
-    if(back)back.hidden=map || (world?.close??-1)<0;
+    const hideBack=map || (world?.close??-1)<0;
+    if(back && back.hidden!==hideBack){back.hidden=hideBack;actions.proximity?.(!hideBack);}
     if(last && close>=0)world?.hover?.(hit);
     root.classList.toggle('harmony',t<echoesUntil && (world?.close??-1)>=0);
     light.draw(t,pair?[]:playingLine && !last?replay:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered,
@@ -502,7 +506,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       world?.hold?.(-1); feature(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
       light.clear();
-      clearTimeout(pending);back?.remove();
+      clearTimeout(pending);back?.remove();actions.proximity?.(false);
       root.replaceChildren(); everyFrame.delete(frame);
       el.removeEventListener('wheel',wheel);
       el.removeEventListener('pointerdown',down);
