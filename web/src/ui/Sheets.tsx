@@ -5,7 +5,7 @@ import { sessionById } from '../core/sessions';
 import { heartRateSupported } from '../inputs/heart';
 import { onPhone } from '../state/phone';
 import {
-  enableLocation, endSession, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setNatureLevel, setHush, setTimer, setTrim, setTune, setVolume, startSession,
+  enableLocation, endSession, setMixLevel, setOceanLevel, soundingModeId, resetTrims, setAlarm, setPart, setHush, setTimer, setTrim, setTune, setVolume, startSession,
   timerFadeMs, toggleHeart, toggleSteps, useSession,
 } from '../state/session';
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
@@ -16,7 +16,8 @@ import { Sheet, sink } from './Sheet';
 import { MoonSky } from './water/Moon';
 import { Slide } from './water/Slide';
 import { BUSY_MAX, BUSY_MIN, VOICES, type Voice, busyWord } from '../core/voices';
-import { fishFor } from './fish';
+import { animalName, fishFor } from './fish';
+import { mixFor, mixLimit, type MixKey } from '../core/mix';
 import { clock, condLabel, tempLabel } from './format';
 
 export const LAYER_LABEL: Record<LayerName, string> = {
@@ -128,10 +129,21 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
   const s = useSession();
   const st = useSettings();
   const mode = modeById(soundingModeId());
-  const trims = st.trims[s.modeId] ?? {};
+  const stage = STAGES[mode.id];
+  const mix = mixFor(mode.id, st);
+  const trims = st.trims[mode.id] ?? {};
+  const fader = (key: MixKey, label: string, hint?: string) => (
+    <Slide key={key} label={label + (hint ? ' · ' + hint : '')} name={label}
+      value={mix[key]} max={mixLimit(key)} percent onChange={(v) => setMixLevel(key, v)} />
+  );
   const isNature = mode.id === 'nature';
-  const layers = LAYER_NAMES.filter((k) => !(isNature && NATURE_LAYERS.includes(k)) && s.params.layers[k] > 0);
-  const parts = VOICES.filter((v: Voice) => mode.layers[v] > 0);
+  const layers = LAYER_NAMES.filter(k => s.params.layers[k] > 0);
+  const parts = VOICES.filter((v: Voice) => stage ? stage.cast.some(c => c.part === v) : mode.layers[v] > 0);
+  const nameOf = (part: Voice) => {
+    const cast = stage?.cast.filter(c => c.part === part).map(c => animalName(c.species));
+    const name = cast?.join(' & ') || fishFor(part) || LAYER_LABEL[part];
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
   const noise = (
     <>
       <Slide label="Noise · covers sound around you" value={st.hush} onChange={(v) => setHush(v)} />
@@ -146,49 +158,70 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
   return (
     <Sheet title="Mix" onClose={onClose}>
       {noiseFirst && noise}
-      <Slide label="Volume" value={st.volume} onChange={(v) => setVolume(v)} />
-      <Slide label="Sea · animal calls and bubbles" value={st.ocean} onChange={(v) => setOceanLevel(v)} />
-      <Slide label="Background · waves and weather" value={st.ambience} onChange={(v) => settings.set({ ambience: v })} />
-      {!noiseFirst && noise}
-      {mode.tune && (
-        <Slide ends={[mode.tune.low, mode.tune.high]} name={`${mode.tune.low} to ${mode.tune.high}`} value={st.tune[mode.id] ?? 0} onChange={setTune} />
-      )}
-      <div className="divider" />
-      {isNature && (
-        <>
-          <h3>Nature elements</h3>
-          {NATURE_LAYERS.map((k) => (
-            <Slide key={k} label={LAYER_LABEL[k]} value={Math.min(1, (st.nature[k] ?? mode.layers[k]) * (trims[k] ?? 1))} onChange={(v) => setNatureLevel(k, v)} />
-          ))}
-          <h3>Music</h3>
-        </>
-      )}
-      {layers.map((k) => (
-        <Slide key={k} label={`${LAYER_LABEL[k]}${fishFor(k) ? ' · ' + fishFor(k) : ''}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
-      ))}
-      {(['sea', 'tone'] as const).map(k => (k === 'sea' ? st.ocean > 0 : mode.tone) && (
-        <Slide key={k} label={`${k === 'sea' ? 'Sea sounds' : 'Steady tones'} · ${fishFor(k)}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
-      ))}
-      {parts.length > 0 && (
-        <>
-          <h3>How each part plays</h3>
-          {parts.map((v) => {
-            const ps = st.parts[s.modeId]?.[v] ?? {}, pitch = ps.pitch ?? 0, busy = ps.busy ?? 1;
-            return (
-              <div className="part-row" key={v}>
-                <span>{LAYER_LABEL[v]}</span>
-                <div className="chips">
-                  {([[-1, 'Lower'], [0, 'Middle'], [1, 'Higher']] as [number, string][]).map(([p, w]) => (
-                    <button key={p} className={`chip ${Math.sign(pitch) === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
-                  ))}
-                </div>
-                <Slide label={'How busy · ' + busyWord(busy)} name={`${LAYER_LABEL[v]}: calmer to busier`} min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} onChange={(b) => setPart(v, { busy: b })} />
-              </div>
-            );
+      <Slide label="Volume" value={st.volume} onChange={setVolume} percent />
+      <h3>{stage?.name ?? mode.name}</h3>
+      {stage ? <>
+        {fader('music', 'Music', 'all instruments and recordings')}
+        {fader('animals', 'Animals', 'live notes and solos')}
+        {fader('ambience', 'Ambience', 'sea and weather')}
+        <details className="mix-section">
+          <summary>Melody, bass and rhythm</summary>
+          {fader('melody', 'Melody', 'animal phrases')}
+          {fader('bass', 'Bass', 'low notes')}
+          {fader('rhythm', 'Rhythm', 'beat and pulse')}
+          {fader('warmth', 'Warmth', 'clear to mellow')}
+          {fader('complexity', 'Complexity', 'sparse to layered')}
+          {mode.tune && <Slide ends={[mode.tune.low, mode.tune.high]} name={mode.tune.low + ' to ' + mode.tune.high}
+            value={st.tune[mode.id] ?? 0} onChange={setTune} />}
+        </details>
+        <details className="mix-section">
+          <summary>Sea and weather</summary>
+          {fader('sea', 'Sea', 'waves and ocean life')}
+          {fader('weather', 'Weather', 'rain and background')}
+          {isNature && <h3>Nature elements</h3>}
+          {(isNature ? NATURE_LAYERS : Object.keys(stage.ambience)).map(k => {
+            const label = LAYER_LABEL[k as LayerName] || animalName(k);
+            const initial = k in stage.ambience ? 1 : 0;
+            return <Slide key={k} label={label.charAt(0).toUpperCase() + label.slice(1)} max={2} percent
+              value={trims[k as LayerName] ?? initial} onChange={v => setTrim(k, v)} />;
           })}
-        </>
-      )}
-      <button className="text-btn" onClick={() => { resetTrims(); setHush(0); settings.set({ ocean: 0.5, ambience: 0.25 }); }}>Reset mix</button>
+        </details>
+      </> : <>
+        <Slide label="Sea · animal calls and bubbles" value={st.ocean} onChange={setOceanLevel} />
+        <Slide label="Background · waves and weather" value={st.ambience} onChange={(v) => settings.set({ ambience: v }, true)} />
+        {layers.map((k) => (
+          <Slide key={k} label={`${LAYER_LABEL[k]}${fishFor(k) ? ' · ' + fishFor(k) : ''}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
+        ))}
+        {(['sea', 'tone'] as const).map(k => (k === 'sea' ? st.ocean > 0 : mode.tone) && (
+          <Slide key={k} label={`${k === 'sea' ? 'Sea sounds' : 'Steady tones'} · ${fishFor(k)}`} min={0} max={2} step={0.01} value={trims[k] ?? 1} onChange={(v) => setTrim(k, v)} />
+        ))}
+      </>}
+      {fader('adaptation', 'Adaptation', mix.adaptation ? 'time, weather and body' : 'off')}
+      <p className="hint">At zero the song follows its own score. Your mix stays in place at every setting.</p>
+      {parts.length > 0 && <details className="mix-section">
+        <summary>Individual players</summary>
+        {parts.map((v) => {
+          const ps = st.parts[mode.id]?.[v] ?? {}, pitch = ps.pitch ?? 0, busy = ps.busy ?? 1;
+          const name = nameOf(v);
+          return <div className="part-row" key={v}>
+            {stage && <Slide label={name + ' · ' + LAYER_LABEL[v]} name={name} max={2} percent
+              value={trims[v] ?? 1} onChange={level => setTrim(v, level)} />}
+            {!stage && <span>{LAYER_LABEL[v]}</span>}
+            <div className="chips" role="group" aria-label={name + ' pitch'}>
+              {([[-1, 'Lower'], [0, 'Middle'], [1, 'Higher']] as [number, string][]).map(([p, w]) => (
+                <button key={p} aria-pressed={Math.sign(pitch) === p} className={`chip ${Math.sign(pitch) === p ? 'on' : ''}`}
+                  onClick={() => setPart(v, { pitch: p })}>{w}</button>
+              ))}
+            </div>
+            {stage && <Slide ends={['Left', 'Right']} name={name + ' pan'} min={-1} max={1}
+              value={ps.pan ?? 0} onChange={pan => setPart(v, { pitch, pan })} />}
+            <Slide label={'How busy · ' + busyWord(busy)} name={name + ' activity'} min={BUSY_MIN} max={BUSY_MAX} step={0.05}
+              value={busy} onChange={b => setPart(v, { busy: b })} />
+          </div>;
+        })}
+      </details>}
+      {!noiseFirst && <details className="mix-section"><summary>Noise colors</summary>{noise}</details>}
+      <button className="text-btn" onClick={() => { resetTrims(); setHush(0); }}>Reset mix</button>
     </Sheet>
   );
 }

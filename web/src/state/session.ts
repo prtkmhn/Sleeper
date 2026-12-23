@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
+import { adaptSound, mixFor, type MixKey } from '../core/mix';
 import { eraAt } from '../core/garden';
 import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
@@ -134,15 +135,15 @@ export function soundingModeId(): string {
 function shapeParams(base: SoundParams, modeId: string): { params: SoundParams; phase: SessionPhase | null; progress: number } {
   const st = settings.get();
   const mode = modeById(modeId);
-  let p = applyTune(base, mode, st.tune[state.modeId] ?? 0);
+  const learned = st.taste && SLEEPY.has(mode.id) ? applyTaste(base, st.taste) : base;
+  const context = adaptSound(mode, learned, mixFor(modeId, st).adaptation);
+  let p = applyTune(context, mode, st.tune[modeId] ?? 0);
   if (mode.id === 'nature') {
     const layers = { ...p.layers };
     for (const k of NATURE_LAYERS) if (st.nature[k] !== undefined) layers[k] = st.nature[k];
     p = { ...p, layers };
   }
   p = applyLayerAdds(p, state.layerAdds);
-  const taste = settings.get().taste;
-  if (taste && SLEEPY.has(mode.id)) p = applyTaste(p, taste);
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || !state.playing || sp.intervals) return { params: p, phase: null, progress: 0 };
   const sh = sessionShape(sp, (Date.now() - state.sessionStartedAt) / 1000, state.sessionMinutes * 60);
@@ -178,7 +179,7 @@ function recompute(sendMode = false): void {
     player.setMode(mode, params);
     const st = settings.get();
     // The sounding stage's own controls: a Journey era or a focus break brings its saved mix.
-    player.setTrims(st.trims[now] ?? {});
+    player.setTrims(st.trims[now] ?? {}, mixFor(now, st));
     player.setParts(st.parts[now] ?? {});
     player.setHush(st.hush, st.hushColor);
   } else {
@@ -485,8 +486,8 @@ function tick(): void {
 }
 
 export function setTune(v: number): void {
-  const id = state.modeId;
-  settings.set((s) => ({ tune: { ...s.tune, [id]: v } }));
+  const id = soundingModeId();
+  settings.set((s) => ({ tune: { ...s.tune, [id]: v } }), true);
   recompute();
 }
 export function setNatureLevel(layer: LayerName, v: number): void {
@@ -508,30 +509,43 @@ export function setAlarm(a: { on: boolean; hour: number; minute: number }): void
   set({ alarmFiredDay: '' });
 }
 export function setOceanLevel(v: number): void { settings.set({ ocean: Math.max(0, Math.min(1, v)) }); }
-export function setVolume(v: number): void { settings.set({ volume: v }); player.setVolume(v); }
+export function setVolume(v: number): void { settings.set({ volume: v }, true); player.setVolume(v); }
+function sendMix(id: string) {
+  const st = settings.get();
+  player.setTrims(st.trims[id] ?? {}, mixFor(id, st));
+}
+
+export function setMixLevel(k: MixKey, v: number): void {
+  const id = soundingModeId();
+  settings.set(s => ({ mixes: { ...s.mixes, [id]: { ...s.mixes[id], [k]: v } } }), true);
+  sendMix(id);
+  if (k === 'adaptation') recompute();
+}
+
 export function setTrim(layer: string, v: number): void {
-  const id = state.modeId;
-  settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }));
-  player.setTrims(settings.get().trims[id] ?? {});
+  const id = soundingModeId();
+  settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }), true);
+  sendMix(id);
 }
 /** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
 export function setPart(voice: import('../core/types').Part, shape: import('../core/voices').PartShape): void {
-  const id = state.modeId;
-  settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: { ...(s.parts[id]?.[voice] ?? {}), ...shape } } } }));
+  const id = soundingModeId();
+  settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: { ...(s.parts[id]?.[voice] ?? {}), ...shape } } } }), true);
   player.setParts(settings.get().parts[id] ?? {});
 }
 export function resetTrims(): void {
-  const id = state.modeId;
-  settings.set((s) => { const t = { ...s.trims }, p = { ...s.parts }; delete t[id]; delete p[id]; return { trims: t, parts: p }; });
-  player.setTrims({});
+  const id = soundingModeId();
+  settings.set(s => {
+    const trims = { ...s.trims }, parts = { ...s.parts }, mixes = { ...s.mixes }, tune = { ...s.tune };
+    delete trims[id]; delete parts[id]; delete mixes[id]; delete tune[id];
+    return { trims, parts, mixes, tune, nature: id === 'nature' ? {} : s.nature };
+  });
+  sendMix(id);
   player.setParts({});
-  if (soundingModeId() === 'nature') {
-    settings.set({ nature: {} });
-    recompute();
-  }
+  recompute();
 }
 export function setHush(level: number, color = settings.get().hushColor): void {
-  settings.set({ hush: level, hushColor: color });
+  settings.set({ hush: level, hushColor: color }, true);
   player.setHush(level, color);
 }
 export function selectMode(id: string): void {

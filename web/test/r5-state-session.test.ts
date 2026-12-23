@@ -100,13 +100,16 @@ describe('guided playback', () => {
   it('applies the sounding stage controls when the Journey enters another era', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
-    browserState({ trims: { hibernation: { pad: 0.4 }, recovery: { pad: 0.75 } } });
+    browserState({
+      trims: { hibernation: { pad: 0.4 }, recovery: { pad: 0.75 } },
+      mixes: { hibernation: { bass: 0.6 }, recovery: { bass: 1.1 } },
+    });
     const session = await import('../src/state/session');
     session.boot();
     await session.startSession('journey', 7);
-    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.4 });
+    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.4 }, expect.objectContaining({ bass: 0.6 }));
     vi.advanceTimersByTime(65_000);
-    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.75 });
+    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.75 }, expect.objectContaining({ bass: 1.1 }));
   });
 
   it('returns to the earlier sound in both live and saved state when the Journey ends', async () => {

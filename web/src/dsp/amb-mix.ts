@@ -1,3 +1,5 @@
+import { isSea, type SongMix } from '../core/mix';
+import type { LayerTrims } from '../core/types';
 import type { StageWorld } from '../core/stage';
 import { Calls, WhaleClicks } from './amb-calls';
 import { type BedSource, pole } from './amb-primitives';
@@ -40,6 +42,8 @@ export function bedCutoff(world: StageWorld, depth: number, name: BedName): numb
 
 type Slot = {
   name: BedName;
+  level: number;
+  levelTarget: number;
   source: BedSource;
   gain: number;
   from: number;
@@ -70,10 +74,20 @@ export class AmbienceMix {
     this.duration = this.glide = Math.round(sr * 3);
     this.dcPole = pole(9, sr);
     this.slots = BED_NAMES.map((name, index) => ({
-      name, source: createSource(name, sr, (seed + 11) * 601 + index * 131),
+      name, level: 1, levelTarget: 1, source: createSource(name, sr, (seed + 11) * 601 + index * 131),
       gain: 0, from: 0, target: 0,
       filter: 1, filterFrom: 1, filterTarget: 1, fast: 0, slow: 0, dc: 0,
     }));
+  }
+
+  /** Keep manual levels separate from the slow authored weather transitions. */
+  setMix(mix: SongMix, trims: LayerTrims) {
+    for (const slot of this.slots) {
+      const family = isSea(slot.name) ? mix.sea : mix.weather;
+      const level = trims[slot.name as keyof LayerTrims] ?? 1;
+      slot.levelTarget = family * level;
+      if (!this.started) slot.level = slot.levelTarget;
+    }
   }
 
   get levels(): Partial<Record<BedName, number>> {
@@ -140,7 +154,8 @@ export class AmbienceMix {
       slot.fast += (input - slot.fast) * slot.filter;
       slot.slow += (slot.fast - slot.slow) * slot.filter;
       slot.dc += (slot.slow - slot.dc) * this.dcPole;
-      const dry = (slot.slow - slot.dc) * slot.gain;
+      slot.level += (slot.levelTarget - slot.level) * 32 / this.sr;
+      const dry = (slot.slow - slot.dc) * slot.gain * slot.level;
       const pan = slot.source.pan;
       left += dry * (1 - Math.max(0, pan) * 0.67);
       right += dry * (1 + Math.min(0, pan) * 0.67);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart } from '../icons';
 import { Swimmer } from './Swimmer';
 import { followers, push, surface, want } from './tide';
@@ -59,13 +59,41 @@ export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, o
   onToggle(): void; onTimer(): void; onSounds(): void; onTools(): void;
 }) {
   const hold = useRef(0), held = useRef(false), a = useDrop(0), b = useDrop(1), c = useDrop(2);
-  useEffect(() => () => clearTimeout(hold.current), []);
-  const drop = () => clearTimeout(hold.current);
+  const touch = useRef<{ id: number; x: number; y: number }>();
+  const fallback = useRef(0);
+  useEffect(() => () => { clearTimeout(hold.current); clearTimeout(fallback.current); }, []);
+  const drop = () => { clearTimeout(hold.current); touch.current = undefined; };
   return <nav className="dock" aria-label="Controls">
     <span className="berth"><button {...a} className="drop" title="Hold for tools" aria-label="Sounds"
-      onClick={() => { if (!held.current) onSounds(); held.current = false; }}
-      onPointerDown={() => { a.onPointerDown(); held.current = false; hold.current = window.setTimeout(() => { held.current = true; a.onPointerUp(); onTools(); }, 600); }}
-      onPointerUp={() => { drop(); a.onPointerUp(); }} onPointerCancel={() => { drop(); a.onPointerCancel(); }} onPointerLeave={() => { drop(); a.onPointerLeave(); }}
+      onClick={e => {
+        clearTimeout(fallback.current);
+        if (!held.current || !e.detail) onSounds();
+        held.current = false;
+      }}
+      onPointerDown={e => {
+        clearTimeout(fallback.current);
+        drop();
+        if (!e.isPrimary || e.button !== 0) return;
+        a.onPointerDown(); held.current = false;
+        if (e.pointerType === 'touch') touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        hold.current = window.setTimeout(() => { held.current = true; a.onPointerUp(); onTools(); }, 600);
+      }}
+      onPointerMove={e => {
+        const t = touch.current;
+        if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12) { held.current = true; drop(); }
+      }}
+      onPointerUp={e => {
+        // A touch click can arrive after pointerup. Let it activate the original
+        // button before mounting a sheet with another control in the same place.
+        // Some browsers omit click after a slider drag, so keep a short fallback.
+        const t = touch.current;
+        drop(); a.onPointerUp();
+        if (t?.id === e.pointerId && !held.current && Math.hypot(e.clientX - t.x, e.clientY - t.y) <= 12) {
+          fallback.current = window.setTimeout(() => {
+            if (!document.querySelector('dialog[open]')) onSounds();
+          }, 150);
+        }
+      }} onPointerCancel={() => { drop(); a.onPointerCancel(); }} onPointerLeave={() => { drop(); a.onPointerLeave(); }}
       onContextMenu={(e) => e.preventDefault()}>
       <Swimmer id={song} size={44} moving={playing} />
     </button><i aria-hidden="true">Sounds</i></span>
@@ -77,8 +105,15 @@ export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, o
 }
 
 /** The surface itself is the slider: calm on the left, full on the right, and the drop of light says where you are. */
-export function Line({ value, onChange }: { value: number; onChange(v: number): void }) {
+export function Line({ value: saved, onChange, onPreview }: {
+  value: number; onChange(v: number): void; onPreview(v: number): void;
+}) {
   const root = useRef<HTMLDivElement>(null);
+  // The water and engine follow every move. Publish to the rest of the app
+  // only when the gesture ends, so a long drag does not rerender the world.
+  const pending = useRef<number>();
+  const [draft, show] = useState<number>();
+  const value = draft ?? saved;
   want.value = value;
   useLayoutEffect(() => {
     const r = root.current!.getBoundingClientRect();
@@ -87,14 +122,32 @@ export function Line({ value, onChange }: { value: number; onChange(v: number): 
   const set = (v: number) => {
     const to = Math.max(0, Math.min(1, v));
     if (to !== value && (to === 0 || to === 1)) navigator.vibrate?.(8);   // the end of the line can be felt
-    onChange(to);
+    if (to === (pending.current ?? saved)) return;
+    if (want.holding) {
+      pending.current = to;
+      onPreview(to);
+      show(to);
+    } else onChange(to);
   };
   const jump = (e: React.PointerEvent) => { push(e.clientX, 150); set((e.clientX - want.left) / (want.right - want.left)); };
   // A thumb pushes the light from wherever it lands, a little further than it moves itself, so both ends are in reach.
   const thumb = useRef<{ x: number; from: number; moved: boolean }>();
-  const end = () => { want.holding = false; };
+  const end = () => {
+    want.holding = false;
+    if (pending.current !== undefined) onChange(pending.current);
+    pending.current = undefined;
+    show(undefined);
+  };
+  useEffect(() => {
+    const stop = () => { if (pending.current !== undefined) end(); };
+    window.addEventListener('pagehide', stop);
+    return () => { window.removeEventListener('pagehide', stop); want.holding = false; };
+  }, []);
+  const description = value <= .12 ? 'Music alone' : value <= .5 ? 'Animals join' : 'Bass and movement';
+  const readout = Math.round(value * 100) + '% · ' + description;
   return <div ref={root} className="line" role="slider" tabIndex={0} aria-label="Tide, calm to full"
     aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}
+    aria-valuetext={readout}
     onPointerDown={(e) => {
       e.currentTarget.setPointerCapture(e.pointerId);
       want.holding = true;
@@ -108,14 +161,19 @@ export function Line({ value, onChange }: { value: number; onChange(v: number): 
       t.moved ||= Math.abs(e.clientX - t.x) > 6;
       if (t.moved) set(t.from + 1.25 * (e.clientX - t.x) / (want.right - want.left));
     }}
-    onPointerUp={(e) => { if (thumb.current && !thumb.current.moved) jump(e); end(); }} onPointerCancel={end}
+    onPointerUp={(e) => { if (thumb.current && !thumb.current.moved) jump(e); end(); }} onPointerCancel={end} onLostPointerCapture={end}
     onKeyDown={(e) => {
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault(); e.stopPropagation(); set(e.key === 'Home' ? 0 : 1); return;
+      }
       const by = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key];
       if (!by) return;
       e.preventDefault(); e.stopPropagation();
       set(value + by);
     }}>
-    <span>calm</span><span>full</span>
+    <span>calm</span>
+    <span className="tide-readout" aria-hidden="true" data-dragging={draft !== undefined}>{readout}</span>
+    <span>full</span>
   </div>;
 }
 

@@ -30,7 +30,7 @@ const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a
 export class Bed {
   /** The audio clock at the start of the block being rendered. */
   time = 0;
-  /** The slider, eased over about four seconds, and the layers it lets in. */
+  /** The slider, smoothed over a short attack, and the layers it lets in. */
   tide = -1;
   fish = 0;
   bass = 0;
@@ -108,9 +108,9 @@ export class Bed {
 
   /** Once every few samples: move everything slowly towards where it should be. */
   ease(dt: number, slider: number, band: StageBand) {
-    this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 0.8);
-    this.fish = ramp(this.tide, 0.25, 0.35);
-    this.bass = ramp(this.tide, 0.75, 0.85);
+    this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
+    this.fish = ramp(this.tide, 0.12, 0.5);
+    this.bass = ramp(this.tide, 0.5, 1);
     this.beat = this.bass;
     const goal = band.standing();
     this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);

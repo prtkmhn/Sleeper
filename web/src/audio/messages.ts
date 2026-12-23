@@ -9,7 +9,7 @@ import type { Lives, Parts } from '../core/voices';
 export type ToEngine =
   | { type: 'mode'; mode: ModeSpec; params: SoundParams }
   | { type: 'params'; params: SoundParams }
-  | { type: 'trims'; trims: LayerTrims }
+  | { type: 'trims'; trims: LayerTrims; mix?: import('../core/mix').SongMix }
   | { type: 'parts'; parts: Parts }
   | { type: 'lives'; lives: Lives }
   | { type: 'volume'; volume: number }
@@ -36,7 +36,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
   switch (m.type) {
     case 'mode': e.setMode(m.mode, m.params); break;
     case 'params': e.setParams(m.params); break;
-    case 'trims': e.setTrims(m.trims); break;
+    case 'trims': e.setTrims(m.trims, m.mix); break;
     case 'parts': e.setParts(m.parts); break;
     case 'lives': e.setLives(m.lives); break;
     case 'volume': e.setVolume(m.volume); break;

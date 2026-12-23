@@ -210,7 +210,7 @@ export class LullPlayer {
     this.beds.choose(mode.id);
   }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
-  setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
+  setTrims(trims: LayerTrims, mix?: import('../core/mix').SongMix): void { this.send({ type: 'trims', trims, mix }); }
   setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }

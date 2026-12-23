@@ -35,3 +35,4 @@
   .sheet-backdrop .sound-nav .word { font-size:16px; }
   .listen-tools { gap:6px; }
 }
+.sound-mood .open-mix { min-width:44px; color:var(--warm); }

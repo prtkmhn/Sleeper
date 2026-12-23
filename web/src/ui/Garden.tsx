@@ -1,3 +1,4 @@
+import { mixFor } from '../core/mix';
 import { PlayerDock } from './conductor/Dock';
 import { musician } from './conductor/players';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,7 +11,7 @@ import { stageFor, stagesIn, WORLD_NAME, STAGES, STAGE_WORLDS } from '../core/st
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, rateNight, recoverAudio, selectMode, setTune, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -136,6 +137,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const eraIdx = era ? JOURNEY.indexOf(era) : -1;
   const mode = modeById(soundingModeId());
   const base = modeById(s.modeId);
+  const mix = mixFor(mode.id, st);
   const date = new Date(now);
   const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
   const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo*(controller.current?.scale??1), playing: s.playing };
@@ -165,19 +167,22 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   // Each world gives the music its own voice.
   useEffect(() => { player.setTexture(settings.get().texture); }, []);
-  useEffect(() => { player.setAmbience(st.ambience); }, [st.ambience]);
+  const isStage = !!stageFor(mode.id);
+  // Stages have separate source and family faders, applied in the worklet.
+  const backgroundLevel = isStage ? .25 : st.ambience;
+  useEffect(() => { player.setAmbience(backgroundLevel); }, [backgroundLevel]);
   useEffect(() => { player.setTide(st.tide); }, [st.tide]);
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
   const partLevel = (k: Part) => {
     const factor = natureLayer(k) ? (st.nature[k] ?? (mode.layers[k] || 0.5)) * 2 : 1;
-    return Math.min(2, factor * (st.trims[base.id]?.[k] ?? 1));
+    return Math.min(2, factor * (st.trims[mode.id]?.[k] ?? 1));
   };
   useEffect(() => {
-    const trims = { ...st.trims[base.id] };
+    const trims = { ...st.trims[mode.id] };
     // Background and sea are master sliders in addition to individual trims.
-    trims.sea = Math.min(2, st.ocean * 2 * (trims.sea ?? 1));
+    trims.sea = Math.min(2, mix.sea * (trims.sea ?? 1));
     for (const k of PARTS) {
-      if (background(k)) trims[k] = Math.min(2, st.ambience * 4 * partLevel(k));
+      if (background(k)) trims[k] = Math.min(2, mix.ambience * partLevel(k));
     }
     // Older World builds expose setMix but no per-group dim/mute forwards.
     const control=controller.current;
@@ -188,15 +193,16 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         else if(!control.directDim && level!==0) trims[voice]=Math.min(2,(trims[voice]??1)*(1+level));
       });
     }
-    api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[base.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, st.ocean, st.ambience, st.nature, revision]);
+    api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
+  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
+  const oceanLevel = isStage ? .5 : st.ocean;
   useEffect(() => {
-    player.setOcean({ amount: st.ocean, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: base.id });
+    player.setOcean({ amount: oceanLevel, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: mode.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [band, speciesKey, st.ocean, base.id]);
+  }, [band, speciesKey, oceanLevel, mode.id]);
 
   useEffect(() => {
     if (!st.tilt || !tiltSupported() || !api) return;
@@ -393,10 +399,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {!mapOn && !closingJourney && <>
           <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
             onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} />
-          <Line value={st.tide} onChange={(tide) => {
+          <Line value={st.tide} onPreview={value => player.setTide(value)} onChange={(tide) => {
             settings.set({ tide }); did('tide');
-            // Where a sound has its own soft-to-techno dial, the Tide turns that too.
-            if (mode.tune && !sp) setTune(tide);
           }} />
         </>}
         <Dock song={base.id} playing={s.playing} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
@@ -440,8 +444,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
           </div>
           <p className="hint">{matchMedia('(pointer:coarse)').matches
-            ? 'Tap an animal for a solo, hold it to hear it alone. Slide it and its friends follow. Rest on open water and the nearest one comes; draw there for a melody. Spread two fingers for the map.'
-            : 'Click an animal for a solo, hold it to hear it alone. Drag it and its friends follow. Throw it up to silence it. Hold the water and draw a melody. Double-click to swim there.'}</p>
+            ? 'Tap an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Swipe open water to change songs, hold to draw a melody or spread two fingers for the map.'
+            : 'Click an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Hold the water and draw a melody. Double-click to swim there.'}</p>
+          <p className="hint">Slide from Calm to Full to bring in the animals, then bass and movement. Open Sounds and choose Mix to adjust this song.</p>
         </Sheet>
       )}
     </main>

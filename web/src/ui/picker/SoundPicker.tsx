@@ -19,7 +19,7 @@ const LIT: Record<string, [string, string]> = {
 interface Props {
   onChoose: (id: string) => void;
   onClose: () => void;
-  onNavigate: (page: 'favorites' | 'energy' | 'listen') => void;
+  onNavigate: (page: 'favorites' | 'energy' | 'listen' | 'mix') => void;
   /** Let the day choose. */
   onAuto: () => void;
   /** What someone typed: a mood, a length, a noise colour or a guided session. */
@@ -44,8 +44,10 @@ export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focu
       }}>
         <label className="picker-sr-only" htmlFor="sound-mood">Describe a mood</label>
         <input id="sound-mood" value={mood} onChange={(event) => setMood(event.target.value)}
-          placeholder="Say a mood: rainy evening, 30 min" enterKeyHint="go" autoComplete="off" maxLength={240} />
-        {mood.trim() && <button type="submit" className="word on">Find</button>}
+          placeholder="Try rainy evening, 30 min" enterKeyHint="go" autoComplete="off" maxLength={240} />
+        {mood.trim()
+          ? <button type="submit" className="word on">Find</button>
+          : <button type="button" className="word open-mix" onClick={() => onNavigate('mix')}>Mix</button>}
       </form>
       <nav className="sound-nav" aria-label="Other ways to choose">
         <button type="button" className={auto ? 'word on' : 'word'} aria-pressed={auto} onClick={() => sink(onAuto)}>

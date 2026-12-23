@@ -3,6 +3,7 @@ import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { Bed, type BedPlan } from './bed';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
+import { DEFAULT_MIX, type SongMix } from '../core/mix';
 import { leanOf } from '../core/lean';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
@@ -86,6 +87,10 @@ export class LullEngine {
   private blendFrom: SoundParams | null = null;
   private blendLeft = 0;
   private trims: LayerTrims = {};
+  private songMix = DEFAULT_MIX;
+  private gardenWind = 0;
+  private gardenFire = 0;
+  private readonly insects = { birds: 0, stream: 0, thunder: 0, crickets: 0 };
   private volume = 0.8;
   private gateTarget = 0;
   private waiting = new Set<Part>();
@@ -344,7 +349,9 @@ export class LullEngine {
     return Object.keys(this.bank).length > 0;
   }
 
-  setTrims(t: LayerTrims): void {
+  setTrims(t: LayerTrims, mix?: SongMix): void {
+    if (mix) this.songMix = mix;
+    this.ocean.setMix(this.songMix, t);
     for (const k of LAYER_NAMES) {
       if ((this.trims[k] ?? 1) !== (t[k] ?? 1)) {
         this.sm[k].setHz(this.sr / SUB, 5);
@@ -1120,9 +1127,15 @@ export class LullEngine {
     b.parts = this.parts;
     b.lives = this.lives;
     b.trims = this.trims;
+    b.mixer.target = this.songMix;
     const bed = this.bed;
+    const nature = b.stage.id === 'nature';
+    const weather = nature ? this.songMix.weather : 0;
+    const wind = (this.trims.wind ?? 0) * weather;
+    const fire = (this.trims.fire ?? 0) * weather;
+    const night = (this.trims.crickets ?? 0) * weather;
     b.bed = bed.on ? bed : undefined;
-    b.tide = b.bed && bed.tide >= 0 ? bed.tide : this.tide;
+    b.tide = this.tide;
     if (!bedL) bed.rest();
     if (!b.bed) this.telemetry.layers = undefined;
     else if (this.sampleClock % 4096 < n) this.telemetry.layers = ['bed', this.ocean.active && 'water', bed.fish > 0.05 && 'fish', bed.bass > 0.4 && 'bass', bed.beat > 0.05 && b.seats.some(s => s.inst === 'beat') && 'beat'].filter(Boolean).join(' ');
@@ -1138,6 +1151,13 @@ export class LullEngine {
         this.hushGain += (this.hush * this.hush * HUSH - this.hushGain) * 3 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
         bed.ease(SUB / this.sr, this.tide, b);
+        // Nature's optional textures share the original wind, fire and insect
+        // generators. Leave them idle unless the listener brings them in.
+        const glide = Math.min(1, 32 * SUB / this.sr);
+        this.gardenWind += (wind - this.gardenWind) * glide;
+        this.gardenFire += (fire - this.gardenFire) * glide;
+        this.insects.crickets += (night - this.insects.crickets) * glide;
+        if (this.gardenWind > .001) this.windBp.set(260 + 470 * this.windCenter.tick(), 1.4);
       }
       b.tickAudio(!!this.gateTarget);
       let a = b.left, c = b.right;
@@ -1162,12 +1182,32 @@ export class LullEngine {
         a += bed.left;
         c += bed.right;
       }
+      // Apply the same tonal balance to a recorded passage and its live
+      // accompaniment. Keep timer and noise levels outside the music faders.
+      const mix = b.mixer;
+      a *= mix.music; c *= mix.music;
       if (this.ocean.active) {
         this.ex.fill(0);
         this.ocean.tick(this.ex);
-        a += this.ex[0] * this.seaGain;
-        c += this.ex[1] * this.seaGain;
+        if (this.insects.crickets > .001) this.extras.nature(this.insects, this.ex);
+        if (this.gardenWind > .001 || this.gardenFire > .001) {
+          let texture = 0;
+          if (this.gardenWind > .001) {
+            this.windBp.tick(this.windNoise.tick());
+            texture += this.windBp.bp * (.12 + .28 * this.gust.tick()) * this.gardenWind;
+          }
+          if (this.gardenFire > .001) {
+            this.fireLp.tick(this.fireNoise.tick());
+            texture += this.fireLp.lp * (.1 + .18 * this.fireFlicker.tick()) * this.gardenFire;
+          }
+          this.ex[0] += texture;
+          this.ex[1] += texture;
+        }
+        a += this.ex[0] * this.seaGain * mix.ambience;
+        c += this.ex[1] * this.seaGain * mix.ambience;
       }
+      mix.tick(a, c);
+      a = mix.left; c = mix.right;
       if (this.hushGain > 1e-4) {
         a += this.noiseL.tick() * this.hushGain;
         c += this.noiseR.tick() * this.hushGain;

@@ -7,6 +7,7 @@ import type { LayerTrims, NoiseColor } from '../core/types';
 export interface Settings {
   onboarded: boolean;
   volume: number;
+  mixes: Record<string, Partial<import('../core/mix').SongMix>>;
   trims: Record<string, LayerTrims>;
   /** Per soundscape, each part's pitch and busyness, from leading its animals. */
   parts: Record<string, import('../core/voices').Parts>;
@@ -58,6 +59,7 @@ export interface Stats { sessions: Session[] }
 const DEFAULTS: Settings = {
   onboarded: false,
   volume: 0.8,
+  mixes: {},
   trims: {},
   parts: {},
   tried: [],
@@ -96,12 +98,22 @@ export function createStore<T extends object>(key: string, def: T, migrate?: (s:
   const saved = load(key, def);
   let state = migrate ? migrate(saved) : saved;
   const subs = new Set<() => void>();
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const persist = () => {
+    clearTimeout(pending);
+    pending = undefined;
+    try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* private or full storage */ }
+  };
+  const flush = () => { if (pending !== undefined) persist(); };
   return {
-    get: () => state,
-    set(patch: Partial<T> | ((s: T) => Partial<T>)) {
+    get: () => state, flush,
+    set(patch: Partial<T> | ((s: T) => Partial<T>), defer = false) {
       const p = typeof patch === 'function' ? patch(state) : patch;
       state = { ...state, ...p };
-      try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* ignore */ }
+      if (defer) {
+        clearTimeout(pending);
+        pending = setTimeout(persist, 200);
+      } else persist();
       subs.forEach((f) => f());
     },
     subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; },
@@ -116,11 +128,16 @@ function migratedEntries(saved: unknown): string[] {
 
 export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved) => ({
   ...saved,
+  mixes: saved.mixes && typeof saved.mixes === 'object' ? saved.mixes : {},
   lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',
   favorites: migratedEntries(saved.favorites),
   recents: migratedEntries(saved.recents),
 }));
 if (settings.get().tiltV !== 4) settings.set({ tilt: true, tiltV: 4 });
+if (typeof document !== 'undefined') {
+  for (const name of ['pointerup', 'pointercancel', 'pagehide', 'visibilitychange'])
+    window.addEventListener(name, settings.flush);
+}
 export const stats = createStore<Stats>('lull.stats', { sessions: [] });
 
 export const useSettings = (): Settings => useSyncExternalStore(settings.subscribe, settings.get, settings.get);

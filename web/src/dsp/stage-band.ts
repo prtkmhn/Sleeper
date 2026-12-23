@@ -11,6 +11,7 @@ import type { EngineTelemetry } from './engine';
 import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
 import { FishVoice } from './fish-voice';
+import { TideMix } from './tide-mix';
 import { StageNote } from './stage-note';
 import { Place, Rotation } from './rotation';
 import { arrangements, breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
@@ -37,6 +38,12 @@ const trims: Record<string, LayerTrims> = {
   deeperfocus: { pad: 0.82, pulse: 0.84, arp: 1.24 }, recovery: { bells: 1.45 }, rain: { bells: 0.64, pad: 0.65 },
   nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 1.1 }, move: { pulse: 1.3 }, uplift: { arp: 1.25 },
 };
+// The quiet sympathetic strings that normally sit behind the lead must
+// carry a whole piece alone at calm. Compensate only the held line, never
+// a gesture or a freshly arriving animal. Surf and rain otherwise mask it.
+const soloSupport: Record<string, number> = {
+  rain: 4.7, ocean: 5.6, relax: 2.25, recovery: 2.45, deeperfocus: 1.45,
+};
 const block = 32;
 // Two bars of an improvised line, in eighth notes: say it, say it again, answer, come home.
 const riffs = [[1, 1, 0, 1, 1, 0, 1, 0], [1, 0, 1, 1, 1, 0, 1, 0], [1, 1, 1, 0, 1, 0, 1, 1], [1, 0, 0, 1, 1, 1, 0, 1]];
@@ -62,6 +69,7 @@ class Seat {
   rate = 1;
   energy = 0;
   auditionUntil = 0;
+  cueUntil = 0;
   /** Over a bed: dB in front of (+) or behind (-) its usual place, and the last pitch it sang. */
   lift = 0;
   front = 1;
@@ -114,6 +122,12 @@ export class StageBand {
   private eighth = NaN;
   /** 0 calm, .5 as written, 1 full. Set by the engine, so it outlives a change of song. */
   tide = 0.5;
+  readonly mixer: TideMix;
+  private fishArmed = false;
+  private bassArmed = false;
+  private lastAnswer = -Infinity;
+  private readonly support: number;
+  private floorGain = 1;
   /** The hour, the weather, your heart, a guided session. */
   lean: Readonly<Lean> = NO_LEAN;
   private level = -1;
@@ -137,6 +151,7 @@ export class StageBand {
   constructor(readonly stage: Stage, private sr: number, private meter: EngineTelemetry) {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
+    this.mixer = new TideMix(sr);
     this.arrangement = arrangements[stage.id];
     // Open with weather, then let the first player come in through it.
     if (stage.id === 'rain') this.nextJoin = 2.5;
@@ -148,6 +163,7 @@ export class StageBand {
     // arrangements without a dedicated held bass or strings part.
     if(!score.order.includes('pad') && !score.order.includes('bass'))
       this.resonance=this.seats.find(s=>s.inst!=='beat');
+    this.support = this.resonance ? 2.6 : soloSupport[stage.id] ?? 1;
     this.room = new FdnReverb(sr / 2);
     const [feedback, hz] = rooms[stage.world];
     this.room.feedback = feedback;
@@ -182,7 +198,13 @@ export class StageBand {
     else if (s.guide.placed && !direct && inst !== 'beat') midi = s.guide.voice(midi);
     const base = sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel *= trims[this.stage.id]?.[s.part] ?? 1;
-    s.pool[s.active].direct = direct;
+    const voice = s.pool[s.active];
+    voice.direct = direct;
+    // A single player can hold the foundation and answer a gesture. Keep
+    // those functions independent, even on Ocean's one-whale arrangement.
+    voice.layer = hold === Infinity && !this.bed ? 'foundation'
+      : inst === 'beat' || s.part === 'pulse' ? 'rhythm'
+      : hold === Infinity || midi < 48 ? 'bass' : 'animal';
     s.pool[s.active++].start(this.bank, inst, midi, vel * base, pan, sustain, hold, drum, rooms[this.stage.world][3], soft, tunedKick);
     s.last = this.clock;
     this.meter.hits[PARTS.indexOf(s.part)]++;
@@ -207,7 +229,7 @@ export class StageBand {
 
   /** Give each part its own share of the written rhythms at lower energy. */
   private plays(s: Seat, first: boolean) {
-    const busy = (this.parts[s.part]?.busy ?? 1) * this.density();
+    const busy = (this.parts[s.part]?.busy ?? 1) * this.density() * (.25 + 1.5 * this.mixer.target.complexity);
     if (first || busy >= 1) return true;
     s.density += busy;
     if (s.density < 1) return false;
@@ -226,32 +248,40 @@ export class StageBand {
     // answers the same question, with a different ending on some passes.
     const chord = Math.floor(bar / sustain) % 4, degree = progression[chord];
     const pitch = (step: number) => scaleNote(root, scale, degree + step);
-    const thin = this.tide < 0.25, full = this.tide > 0.75;
+    const thin = this.tide < .25 || this.mixer.target.complexity < .2;
+    const full = this.tide > .75 || this.mixer.target.complexity > .8;
     const held = s.part === 'pad' || s.part === 'bass';
     if ((held || s === this.resonance) && (first || i % (span * sustain) === 0)) {
       const low = s.part === 'bass' || id === 'rain' || id === 'hibernation' || id === 'ocean';
       const single = low || !held || thin || id === 'lullaby' || id === 'recovery';
       const tones = single ? [pitch(0) - (low || !held ? 12 : 0)] : [pitch(0), pitch(2)];
+      // Give pieces without a string player a quiet harmony on the upper
+      // side of the root. At higher Tide the melody carries that register.
+      if (s === this.resonance && this.tide <= .12) tones.push(pitch(2));
       if (full && !single) tones.push(pitch(scale.length === 5 ? 3 : 4));
       // If a faster tempo leaves no room for a whole new chord, hold the old one.
       if (this.roomFor(tones.length) && this.trimsEnabled(s)) {
         for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
         this.previous = voiceLead(this.previous, tones, low || !held ? 35 : 43, low || !held ? 55 : 68);
-        this.previous.forEach((m, k) => this.written(s, m, !held ? 0.32 : single ? 1.3 : 0.85 - k * 0.08,
+        this.previous.forEach((m, k) => this.written(s, m, !held ? (k ? .22 : .32) : single ? 1.3 : 0.85 - k * 0.08,
           single ? 0 : (k - 0.5) * 0.18, Infinity, 0, true, held ? undefined : 'synth'));
         this.meter.chord = chord;
       }
     }
     if (held) {
+      const busy = this.parts[s.part]?.busy ?? 1;
+      if (!thin && busy > 1.1 && !first && slot === Math.floor(span / 2))
+        this.written(s, pitch(shape[bar % shape.length]), (busy - 1) * .54, -.12, beat * 1.5, 0, true);
       // Ocean has only the whale. The upper voice follows the swell, leaving
       // the next wave to the strings alone.
       if (id === 'ocean' && !thin && slot === calls[0] && bar % 2 === 0)
         this.written(s, pitch(shape[(bar / 2) % shape.length]), 0.68, 0.25, beat * length, 0, true);
       return;
     }
-    if (this.front(s)) return;
+    if (this.front(s) || this.tide <= .12) return;
     if (s.part === 'pulse') {
-      if (!first && !pulse.includes(slot)) return;
+      const extra = (this.parts[s.part]?.busy ?? 1) > 1.25 && slot % 8 === 2;
+      if (!first && !pulse.includes(slot) && !extra) return;
       // The dolphins keep a half-time kick. At running pace leave alternate
       // kicks to the feet so the pulse stays regular at the busiest cadence.
       if (id === 'move' && this.bpm > 128 && slot % 8) return;
@@ -266,7 +296,13 @@ export class StageBand {
     }
     const reply = s.part === 'arp', positions = reply ? answers : calls;
     const index = positions.indexOf(slot);
-    if (!first && index < 0) return;
+    // High complexity adds answering tones in the gaps of the written line.
+    if (!first && index < 0) {
+      if ((this.mixer.target.complexity > .65 || (this.parts[s.part]?.busy ?? 1) > 1.15) && !thin && LIMITS[id] !== 8 &&
+        slot % 4 === 3 && !positions.includes(slot + 1) && this.plays(s, false))
+        this.written(s, pitch(shape[(bar + (slot >> 2)) % shape.length]), .38, reply ? .24 : -.16, beat * .8);
+      return;
+    }
     if (!first) {
       // The two sides of a phrase take turns. The three night songs get
       // whole phrases of rest, even at high Tide.
@@ -327,7 +363,8 @@ export class StageBand {
     if (first ? held : this.turn !== s) return;
     const reply = s.part === 'arp';
     const slots = reply && answers.length ? answers : calls.length ? calls : answers;
-    const k = first ? 0 : slots.indexOf(slot);
+    const extra = (this.parts[s.part]?.busy ?? 1) > 1.15 && slot % 8 === 3;
+    const k = first ? 0 : extra ? 1 : slots.indexOf(slot);
     if (k < 0 || !bed.room(1, LIMITS[this.stage.id]) || !this.plays(s, first)) return;
     const pos = (k + bar * slots.length) % shape.length;
     const contour = shape[reply ? shape.length - 1 - pos : pos];
@@ -372,7 +409,7 @@ export class StageBand {
   /** How loud the recording stands: behind an animal in front, with the hour and the breath, under a flat palm. */
   standing() {
     const breath = this.stage.breath ? 0.7 + 0.3 * this.meter.breath : 1;
-    const backing = this.stage.id === 'rain' ? 0.15 : 1;
+    const backing = this.stage.id === 'rain' ? .15 + .52 * (1 - this.mixer.fish) : 1;
     return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * backing * 10 ** (this.bedLift / 20);
   }
   get pulsing() { return 1 - this.flutter; }
@@ -496,15 +533,55 @@ export class StageBand {
     if (answer) this.play(s, this.tick, true);
   }
 
+  /** A slider crossing is a musical gesture. Do not wait for a phrase or
+   * restart the backing. Hysteresis and a short rest keep scrubbing bounded. */
+  private answerTide() {
+    if (this.tide <= .18) this.fishArmed = true;
+    if (this.tide <= .56) this.bassArmed = true;
+    const high = this.fishArmed && this.tide >= .31;
+    const low = this.bassArmed && this.tide >= .7;
+    if (!high && !low) return;
+    if (this.clock - this.lastAnswer < this.sr * .22) return;
+    if (high) this.fishArmed = false;
+    if (low) this.bassArmed = false;
+    this.lastAnswer = this.clock;
+    const { root, scale } = this.score, { span, sustain } = this.arrangement;
+    const degree = motifs[this.stage.id][3][Math.floor(Math.max(0, this.tick - 1) / (span * sustain)) % 4];
+    if (high) {
+      const player = this.seats.find(s => s.part === 'bells' && this.trimsEnabled(s))
+        ?? this.seats.find(s => s.inst !== 'beat' && this.trimsEnabled(s));
+      if (player) {
+        let key = scaleNote(root, scale, degree + 2);
+        while (key < 63 && this.stage.id !== 'sleep') key += 12;
+        this.note(player, key, .85, .12, 1.8, 0, false, false, 'synth');
+      }
+    }
+    if (low && this.lowest) {
+      let key = scaleNote(root, scale, degree);
+      while (key >= 48) key -= 12;
+      this.note(this.lowest, key, this.bed ? .53 : .8, -.06, 2.6, 0, false, false, 'synth');
+    }
+  }
+
   private advance() {
     const t = this.clock / this.sr, bed = this.bed;
     if (bed !== this.hadBed) this.changeover();
+    this.mixer.advance(block / this.sr, this.tide, this.bpm);
+    this.floorGain = 1 + (this.support - 1) * (1 - this.mixer.fish);
+    this.answerTide();
+    // Where the opening player is percussion, bring the sustained part
+    // straight in at calm. It must not wait behind an inaudible intro.
+    if (!bed && this.tide <= .12 && this.lowest && !this.lowest.joined) {
+      this.lowest.need = 0;
+      this.join(this.lowest);
+      this.entering = false;
+    }
     if (bed) {
       const dt = block / this.sr, way = (from: number, to: number) => from + Math.max(-dt * (to ? STEP : RETURN), Math.min(dt * (to ? STEP : RETURN), to - from));
       this.bedLift = way(this.bedLift, this.features.length ? BACK : 0);
       for (const s of this.seats) s.front = 10 ** ((s.lift = way(s.lift, this.features.length ? this.front(s) ? FRONT : BACK : 0)) / 20);
     }
-    const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy + this.lean.energy, this.tide);
+    const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy + this.lean.energy + (this.mixer.target.complexity - .5) * .65, this.tide);
     this.full = this.full < 0 ? full : this.full + (full - this.full) * Math.min(1, 3 * block / this.sr);
     this.level = this.level < 0 ? this.lean.level : this.level + (this.lean.level - this.level) * Math.min(1, block / this.sr);
     this.meter.full = this.full;
@@ -629,7 +706,7 @@ export class StageBand {
         this.seats.find(a => a.part === 'bells') ?? this.seats[0];
       if (!s) return;
       if (cmd.kind === 'cue') {
-        s.auditionUntil = this.clock + this.sr;
+        s.cueUntil = s.auditionUntil = this.clock + this.sr;
         for (let i = 0; i < 3; i++) this.pending.push({ at: this.clock + i * 0.18 * this.sr, seat: s, step: [0, 2, 1][i], pan: (i - 1) * 0.24 });
       } else {
         const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
@@ -672,7 +749,12 @@ export class StageBand {
       const guide = s.guide;
       if (!playing && guide.held) guide.release(this.parts[s.part]);
       guide.tick();
-      const trim = this.clock < s.auditionUntil ? 1 : this.trims[s.part] ?? 1;
+      const preview = this.clock < s.auditionUntil;
+      // Only the explicit legacy three-note audition can preview a muted part.
+      const trim = this.clock < s.cueUntil ? 1 : this.trims[s.part] ?? 1;
+      const mix = this.mixer;
+      const live = preview || guide.held || this.solo === s.part;
+      const fish = mix.animals * (live ? 1 : mix.fish);
       const breath = this.stage.breath && s.part === 'pad' ? 0.12 + 0.88 * this.meter.breath : 1;
       const shape = this.clock < s.auditionUntil ? Math.max(s.swell, 1) : s.swell;
       const front = this.bed ? s.front : this.features.length ? this.front(s) ? 1.35 : 0.42 : 1;
@@ -684,7 +766,10 @@ export class StageBand {
       s.rate += (rate - s.rate) * 35 / this.sr;
       let a = 0, b = 0, directL = 0, directR = 0;
       for (let i = s.active - 1; i >= 0; i--) {
-        const n = s.pool[i], x = n.tick(s.rate);
+        const n = s.pool[i];
+        const part = n.layer === 'rhythm' ? mix.rhythm : n.layer === 'bass' ? mix.bass : mix.melody;
+        const layer = n.layer === 'foundation' ? this.floorGain : (n.direct ? mix.animals : fish) * part;
+        const x = n.tick(s.rate) * layer;
         if (n.direct) { directL += x * n.left; directR += x * n.right; }
         else { a += x * n.left; b += x * n.right; }
         if (!n.active) {
@@ -700,8 +785,8 @@ export class StageBand {
         s.place.tick(a, b, life ? Math.max(-.8, Math.min(.8, life.pan * 2.4)) : 0, life ? Math.max(.78, Math.min(1.2, life.lift)) : 1);
         a = s.place.left; b = s.place.right;
       }
-      a = (a * guide.balanceL + directL + guide.left) * s.gain;
-      b = (b * guide.balanceR + directR + guide.right) * s.gain;
+      a = (a * guide.balanceL + directL + guide.left * mix.animals) * s.gain;
+      b = (b * guide.balanceR + directR + guide.right * mix.animals) * s.gain;
       l += a; r += b;
       s.energy += (a * a + b * b) * 0.5 * this.master * this.master;
     }

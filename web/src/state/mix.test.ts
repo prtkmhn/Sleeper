@@ -1,0 +1,88 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+const audio = vi.hoisted(() => ({
+  ready: true, modeId: '',
+  start: vi.fn(async () => {}),
+  setMode: vi.fn(), setWorld: vi.fn(), setParams: vi.fn(),
+  setVolume: vi.fn(), setTrims: vi.fn(), setParts: vi.fn(), setHush: vi.fn(), setNoiseColor: vi.fn(),
+  play: vi.fn(), pause: vi.fn(), chime: vi.fn(),
+}));
+vi.mock('../audio/player', () => ({ player: audio }));
+
+function setup() {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 22, 6, 39, 55));
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+  vi.stubGlobal('addEventListener', vi.fn());
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  vi.clearAllMocks();
+});
+
+it('keeps manual controls with the sounding song during a break and resets only that song', async () => {
+  setup();
+  const session = await import('./session');
+  const { settings } = await import('./store');
+  session.boot();
+  await session.play('focus');
+  session.setMixLevel('music', .58);
+  session.setTrim('bells', .3);
+  session.setTimer('intervals');
+  vi.advanceTimersByTime(settings.get().focusWork * 60_000);
+  expect(session.soundingModeId()).toBe('relax');
+  session.setMixLevel('music', .4);
+  session.setMixLevel('adaptation', 0);
+  session.setPart('pad', { busy: .4 });
+  session.setTrim('bells', 0);
+  session.setTune(.42);
+  expect(settings.get().mixes.relax).toMatchObject({ music: .4, adaptation: 0 });
+  expect(settings.get().parts.relax.pad?.busy).toBe(.4);
+  expect(settings.get().tune.relax).toBe(.42);
+  expect(settings.get().trims.relax.bells).toBe(0);
+  session.resetTrims();
+  expect(settings.get().mixes.relax).toBeUndefined();
+  expect(settings.get().parts.relax).toBeUndefined();
+  expect(settings.get().trims.relax).toBeUndefined();
+  expect(settings.get().tune.relax).toBeUndefined();
+  vi.advanceTimersByTime(settings.get().focusBreak * 60_000);
+  expect(audio.setTrims).toHaveBeenLastCalledWith({ bells: .3 }, expect.objectContaining({ music: .58 }));
+});
+
+it('a Journey era takes its own mix', async () => {
+  setup();
+  const session = await import('./session');
+  const { settings } = await import('./store');
+  session.boot();
+  await session.startSession('journey', 35);
+  const first = session.soundingModeId();
+  session.setMixLevel('rhythm', .35);
+  vi.advanceTimersByTime(session.getSession().sessionMinutes * 12_000);
+  const second = session.soundingModeId();
+  expect(second).not.toBe(first);
+  session.setMixLevel('rhythm', 1.45);
+  expect(settings.get().mixes[first].rhythm).toBe(.35);
+  expect(settings.get().mixes[second].rhythm).toBe(1.45);
+});
+
+it('updates the live snapshot throughout a drag and stores the final value once', async () => {
+  setup();
+  const { createStore } = await import('./store');
+  const control = createStore('mix-test', { tide: .5 });
+  const update = vi.fn();
+  control.subscribe(update);
+  vi.mocked(localStorage.setItem).mockClear();
+  for (let n = 1; n <= 100; n++) control.set({ tide: n / 100 }, true);
+  expect(update).toHaveBeenCalledTimes(100);
+  expect(control.get().tide).toBe(1);
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+  control.flush();
+  vi.advanceTimersByTime(500);
+  expect(localStorage.setItem).toHaveBeenCalledTimes(1);
+  expect(localStorage.setItem).toHaveBeenCalledWith('mix-test', JSON.stringify({ tide: 1 }));
+});

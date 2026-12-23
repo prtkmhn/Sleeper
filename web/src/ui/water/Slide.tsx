@@ -12,8 +12,8 @@ function waves(k: number): string {
 }
 
 /** A line of water you push a light along. The range input under it speaks for the keyboard and for screen readers. */
-export function Slide({ label, name, ends, min = 0, max = 1, step = .01, value, onChange }: {
-  label?: string; name?: string; ends?: [string, string]; min?: number; max?: number; step?: number; value: number; onChange(v: number): void;
+export function Slide({ label, name, ends, percent, min = 0, max = 1, step = .01, value, onChange }: {
+  label?: string; name?: string; percent?: boolean; ends?: [string, string]; min?: number; max?: number; step?: number; value: number; onChange(v: number): void;
 }) {
   const id = useId(), line = useRef<HTMLDivElement>(null), thumb = useRef<{ x: number; from: number; moved: boolean; mouse: boolean }>();
   const k = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -24,6 +24,7 @@ export function Slide({ label, name, ends, min = 0, max = 1, step = .01, value, 
   const jump = (x: number) => { const r = line.current!.getBoundingClientRect(); set((x - r.left) / r.width); };
   return <div className="slide">
     {ends && <span className="slide-ends" aria-hidden="true"><em>{ends[0]}</em><em>{ends[1]}</em></span>}
+    {percent && <span className="mix-value" aria-hidden="true">{Math.round(value * 100)}%</span>}
     {label && <span className="slide-name" id={id}>{label.split(' · ').map((part, i) => i ? <small key={i}> {part}</small> : part)}</span>}
     <div ref={line} className="slide-line"
       onPointerDown={(e) => {
@@ -41,7 +42,7 @@ export function Slide({ label, name, ends, min = 0, max = 1, step = .01, value, 
       }}
       onPointerUp={(e) => { if (thumb.current && !thumb.current.moved) jump(e.clientX); thumb.current = undefined; }}
       onPointerCancel={() => { thumb.current = undefined; }}>
-      <input type="range" min={min} max={max} step={step} value={value} aria-label={name} aria-labelledby={name ? undefined : id}
+      <input type="range" min={min} max={max} step={step} value={value} aria-valuetext={percent ? Math.round(value * 100) + '%' : undefined} aria-label={name} aria-labelledby={name ? undefined : id}
         onChange={(e) => onChange(+e.target.value)} />
       <svg viewBox={`0 0 ${WIDE} ${MID * 2}`} preserveAspectRatio="none" aria-hidden="true">
         <path d={`M${k * WIDE} ${MID}H${WIDE}`} className="flat" /><path d={waves(k)} />

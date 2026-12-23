@@ -12,6 +12,7 @@ for (let i = 0; i < wave.length; i++) {
 export class StageNote {
   active = false;
   direct = false;
+  layer: 'foundation' | 'animal' | 'bass' | 'rhythm' = 'animal';
   private held = false;
   left = 0;
   right = 0;

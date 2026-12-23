@@ -3,6 +3,8 @@
 // (about four minutes a swell) lifts and lowers the whole layer and the music's brightness with it.
 // The Swift port (ios/LullCore/Sources/LullCore/Ocean.swift) follows the same structure and numbers.
 
+import { isSea, type SongMix } from '../core/mix';
+import type { LayerTrims } from '../core/types';
 import { MAX_HZ, MIN_ATTACK } from './soft';
 import { Rng } from '../core/rng';
 import { type Stage, stageFor, type StageWorld } from '../core/stage';
@@ -189,8 +191,27 @@ export class Ocean {
     if (this.stage) this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, 8);
   }
   private rain = 0;
+  private mix?: SongMix;
+  private manualRain = false;
+  setMix(mix: SongMix, trims: LayerTrims) {
+    const previous = this.mix;
+    this.mix = mix;
+    const changed = this.manualRain !== (trims.rain !== undefined);
+    this.manualRain = trims.rain !== undefined;
+    this.stageBed.setMix(mix, trims);
+    if (this.stage && (changed || !!previous?.sea !== !!mix.sea || !!previous?.weather !== !!mix.weather))
+      this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, .12);
+  }
   private bed(stage: Stage): Readonly<Record<string, number>> {
-    const bed = weatherBed(stage.id, stage.ambience, this.section);
+    let bed = weatherBed(stage.id, stage.ambience, this.section);
+    // A song with no weather or sea starts with that fader down. Raising
+    // it brings in actual rain or surf without replacing the authored bed.
+    if (this.mix) {
+      const names = Object.keys(stage.ambience);
+      if (this.mix.sea && !names.some(isSea)) bed = { ...bed, waves: .35 };
+      if (this.mix.weather && names.every(isSea)) bed = { ...bed, rain: .28 };
+    }
+    if (stage.id === 'nature' && this.manualRain) return { ...bed, rain: .52 };
     return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
   get strikes(): number { return this.stageBed.strikes; }
