@@ -159,7 +159,7 @@ float mapLight(sampler2DShadow tex, mat4 vp, vec3 wp, vec3 n, float span, float 
   vec3 p = (vp*vec4(wp+bias,1.)).xyz*.5+.5;
   float edge = max(abs(p.x-.5),abs(p.y-.5));
   if(edge>=.5) return 1.;
-#ifdef FAN_PASS
+#if defined(FAN_PASS) || defined(REEF_PASS)
   // WebGL compare-linear already filters a 2x2 footprint on thin tissue.
   if (uQuality>.5) return mix(textureLod(tex,p,0.),1.,smoothstep(.43,.5,edge));
 #endif

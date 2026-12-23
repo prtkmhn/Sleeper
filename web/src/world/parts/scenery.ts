@@ -271,7 +271,7 @@ function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
     };
     for(const a of [-.78,0,.78]) vein(p,a,0);
   }
-  const base = g.n, rings = 6, seg = g.enhanced && p[2]>4 && size>2 ? 20 : 10;
+  const base = g.n, rings = g.enhanced && g.detail < .9 ? 4 : 6, seg = g.enhanced && p[2]>4 && size>2 ? 20 : 10;
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg - 0.5) * 2.4;
     const rr = (i / rings) * size * (.96+.075*Math.sin(13*a+yaw)+.036*Math.sin(23*a));
@@ -571,7 +571,10 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     vec4 a=surfaceLayer(q/11.,w,g,.94);
     vec4 b=surfaceLayer(q/2.6+.321,w,g,1.24);
     vec4 c=vec4(.5);
-    if(uQuality<1.5) c=surfaceLayer(q/.6+.713,w,g,.85);
+    if(uQuality<.5 || (uQuality<1.5 && dist<38.)) {
+      float fade=uQuality<.5 ? 1. : 1.-smoothstep(28.,38.,dist);
+      c=mix(c,surfaceLayer(q/.6+.713,w,g,.85*fade),fade);
+    }
     if(uQuality<.5 && dist<9.) c+=.5*(surfaceLayer(q/.16+.193,w,g,.48*(1.-smoothstep(5.,9.,dist)))-.5);
     float cavity=smoothstep(.32,.7,.45*a.b+.35*b.b+.2*c.b);
     ao*=.29+.71*cavity;
@@ -1078,7 +1081,9 @@ void main() {
       alb = mix(c2 * 0.6, c1 * 0.8, vT) * (0.75 + 0.35 * step(0.5, fract(vT * 70.0)));
     } else {
       float pin = step(0.35, abs(vAcross)) * step(0.45, fract(vT * 26.0));
+      #ifndef REEF_PASS
       if (pin > 0.5) discard;
+#endif
       alb = mix(c1, vec3(1.0, 0.9, 0.7), vT * 0.5);
       emit = c1 * smoothstep(0.6, 1.0, vT) * 0.3 * (0.5 + uGlow);
     }
@@ -1142,7 +1147,8 @@ export class Scenery {
   /** The still reef in cells: solid rock and coral, seabed, fans. */
   private cells: Cell[][] = [];
   private fans?: Program;
-  private stat?: Program; private flora: Program; private plumeProgram?: Program;
+  private stat?: Program; private flora: Program; private reefFlora?: Program;
+  private hasLilyArms = false; private plumeProgram?: Program;
   private rocks: Mesh | null = null;
   private plumes: Mesh | null = null;
   private abyss = false;
@@ -1160,6 +1166,8 @@ export class Scenery {
   prepareTerrain(reef: boolean) {
     if (reef) {
       const source = STATIC_FS.replace('#version 300 es','#version 300 es\n#define REEF_PASS');
+      // Only sea lily arms need discard. Other plants can reject hidden fragments early.
+      this.reefFlora ??= program(this.gl, FLORA_VS, FLORA_FS.replace('#version 300 es','#version 300 es\n#define REEF_PASS'), 'opaque plants');
       this.opaque ??= program(this.gl, STATIC_VS, source.replace('#define REEF_PASS','#define REEF_PASS\n#define SOLID'), 'opaque reef');
       this.fans ??= program(this.gl, STATIC_VS, source.replace('#define REEF_PASS','#define REEF_PASS\n#define FAN_PASS'), 'reef fans');
     } else {
@@ -1172,6 +1180,7 @@ export class Scenery {
     if (shared) {
       this.depth = shared.depth;
       this.flora = shared.flora;
+      this.reefFlora = shared.reefFlora;
       this.opaque = shared.opaque;
       this.fans = shared.fans;
       this.plumeProgram = shared.plumeProgram;
@@ -1300,6 +1309,7 @@ export class Scenery {
 
   private take(from: Scenery) {
     this.rocks = from.rocks; this.cells = from.cells; this.view.fill(0); this.patches = from.patches;
+    this.hasLilyArms = from.hasLilyArms;
     this.plants = from.plants; this.solids = from.solids; this.ray = from.ray;
     this.plumes = from.plumes; this.plumeProgram ??= from.plumeProgram;
     this.colors = from.colors; this.abyss = from.abyss; this.stageSediment = from.stageSediment;
@@ -2061,8 +2071,10 @@ export class Scenery {
       { loc: 3, size: 1, data: mat },
       { loc: 4, size: 1, data: heat },
     ], idx);
+    this.hasLilyArms = plants[2].some((v,i) => i % 4 === 2 && v === 4);
     if (plants[0].length) this.plants = new Crowd(this.gl, plants.map(d => new Float32Array(d)), 4, plantBalls(plants),
-      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(12, 2, 22), strip(8, 2)] : [strip(18)]);
+      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(10, 2, 22), strip(6, 2)] :
+        g.enhanced && g.detail < .9 ? [strip(18, 1, 9), strip(9, 1, 20), strip(5)] : [strip(18)]);
   }
 
   cast(f: Frame) {
@@ -2124,7 +2136,7 @@ export class Scenery {
       }
     }
     if (this.plants) {
-      const p = this.flora; p.use(); applyCommon(gl, p, f);
+      const p = f.engine && !this.hasLilyArms && this.reefFlora ? this.reefFlora : this.flora; p.use(); applyCommon(gl, p, f);
       gl.uniform3fv(p.u.uCurrent, current);
       gl.uniform4fv(p.u.uTouch, this.touch);
       gl.uniform4fv(p.u.uHand, this.hand);
@@ -2187,6 +2199,7 @@ export class Scenery {
     if(this.opaque) this.gl.deleteProgram(this.opaque.prog);
     if(this.fans) this.gl.deleteProgram(this.fans.prog);
     if(this.stat) this.gl.deleteProgram(this.stat.prog);
+    if (this.reefFlora) this.gl.deleteProgram(this.reefFlora.prog);
     this.gl.deleteProgram(this.flora.prog);
   }
 }

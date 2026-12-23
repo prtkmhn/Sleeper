@@ -1,7 +1,7 @@
 // Cuts a still mesh into cells, so a frame draws only the part of the reef it can see.
 import type { M4 } from '../math';
 
-export interface Cell { start: number; count: number; x: number; y: number; z: number; r: number }
+export interface Cell { start: number; count: number; x: number; y: number; z: number; r: number; half: number[] }
 
 const SIZE = 8, SEAT = [0, 45];
 
@@ -34,19 +34,29 @@ export function* coarserSteps(pos: ArrayLike<number>, idx: ArrayLike<number>, ki
   const joined = (v: number): number => {
     if (to[v] >= 0) return to[v];
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], far = Math.hypot(x - SEAT[0], z - SEAT[1]);
-    if (far < 30 || keep(v)) return to[v] = v;
-    const size = far < 55 ? .3 : far < 90 ? .6 : 1.2;
+    if (far < 10 || keep(v)) return to[v] = v;
+    const size = far < 16 ? .12 : far < 23 ? .23 : far < 30 ? .36 : far < 55 ? .7 : far < 90 ? 1.6 : 4;
     const key = gridKey(kindOf(v), size, Math.round(x / size), Math.round(y / size), Math.round(z / size));
     const match = first.get(key);
     if (match !== undefined) return to[v] = match;
     first.set(key, v);
     return to[v] = v;
   };
+  // Collapsed folds can leave coincident faces. Keep the first, as the reef is two-sided.
+  const stride = pos.length / 3;
+  const faces = stride ** 3 <= Number.MAX_SAFE_INTEGER ? new Set<number>() : undefined;
   const out: number[] = [];
   for (let i = 0; i < idx.length; i += 3) {
     if (i && i % BATCH === 0) yield;
     const a = joined(idx[i]), b = joined(idx[i + 1]), c = joined(idx[i + 2]);
-    if (a !== b && b !== c && a !== c) out.push(a, b, c);
+    if (a === b || b === c || a === c) continue;
+    if (faces) {
+      const lo = Math.min(a,b,c), hi = Math.max(a,b,c);
+      const face = (lo * stride + (a+b+c-lo-hi)) * stride + hi;
+      if (faces.has(face)) continue;
+      faces.add(face);
+    }
+    out.push(a, b, c);
   }
   return new Uint32Array(out);
 }
@@ -76,6 +86,7 @@ export function* cellSteps(pos: ArrayLike<number>, idx: ArrayLike<number>, group
       if (n % BATCH === 0) yield;
     }
     cells[g].push({ start, count: n - start, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2,
+      half: hi.map((v, i) => (v - lo[i]) / 2),
       r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 });
   }
   return { idx: out, cells };
@@ -88,7 +99,8 @@ export const intoCells = (...args: Parameters<typeof cellSteps>) => finish(cellS
 /** The cells inside the view, nearest to `eye` first so hidden pixels are skipped early. */
 export function inView(cells: readonly Cell[], m: M4, eye?: ArrayLike<number>): Cell[] {
   const planes = sidePlanes(m);
-  const seen = cells.filter(c => planes.every(p => p[0] * c.x + p[1] * c.y + p[2] * c.z + p[3] > -c.r));
+  const seen = cells.filter(c => planes.every(p => p[0] * c.x + p[1] * c.y + p[2] * c.z + p[3] >
+    -Math.abs(p[0]) * c.half[0] - Math.abs(p[1]) * c.half[1] - Math.abs(p[2]) * c.half[2] - .6));
   if (eye) {
     const far = (c: Cell) => Math.hypot(c.x - eye[0], c.y - eye[1], c.z - eye[2]) - c.r;
     seen.sort((a, b) => far(a) - far(b));

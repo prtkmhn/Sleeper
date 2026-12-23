@@ -40,14 +40,15 @@ uniform vec3 uBead;
 uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uGlow;
 uniform vec4 uDrop[${TIDE_DROPS}];
 // How far under the dense water a point is, how far inside the nearest drop, and the free surface alone.
-struct Tide { vec2 px; float wet, lens, line, press; vec2 q; };
+struct Tide { vec2 px; float wet, lens, line, press, surface; vec2 q; };
 float surfaceAt(float x) { return texture(uTide,vec2((clamp(x/uCss.x,0.,1.)*${TIDE_N - 1}.+.5)/${TIDE_N}.,.5)).r; }
 float joined(float a,float b,float k) { float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 Tide tideAt(vec2 at) {
   Tide t;
   t.px=vec2(at.x,1.-at.y)*uCss;
   float slope=(surfaceAt(t.px.x+3.)-surfaceAt(t.px.x-3.))/6.;
-  t.line=(t.px.y-surfaceAt(t.px.x))/sqrt(1.+slope*slope);
+  t.surface=surfaceAt(t.px.x);
+  t.line=(t.px.y-t.surface)/sqrt(1.+slope*slope);
   t.lens=1e3; t.press=0.; t.q=vec2(0.);
   for(int i=0;i<${TIDE_DROPS};i++) {
     vec4 b=uDrop[i];
@@ -68,7 +69,7 @@ vec2 tideBend(Tide t,vec2 uv,float time) {
   }
   if(t.wet<=0.) return uv;
   // Under the surface: the sea above, mirrored, broken up by small swell, more so further down.
-  float s=surfaceAt(t.px.x), away=t.wet;
+  float s=t.surface, away=t.wet;
   // Ripples lie flat, close together at the surface and wider apart below, as they do on a lake.
   float band=30.*log(1.+away*.09);
   float a=sin(band*.62-time*1.1+t.px.x*.012), b=sin(band*.27+time*.63-t.px.x*.019+1.7);
@@ -82,7 +83,7 @@ vec3 tideInk(Tide t,vec3 col,float time) {
   float above=clamp(-t.line,0.,400.);
   col*=1.-.52*uWater.x*exp(-above/64.)*step(0.,-t.wet);
   if(t.wet>-1.) {
-    float under=max(t.wet,0.), down=clamp((t.px.y-surfaceAt(t.px.x))/uWater.y,0.,1.);
+    float under=max(t.wet,0.), down=clamp((t.px.y-t.surface)/uWater.y,0.,1.);
     vec3 body=mix(uShallow*1.12,uDeep,pow(down,.78));
     float solid=uWater.x*mix(.2,1.,smoothstep(0.,uWater.y*.62,under));
     // The mirror takes on the colour of this water: the reef stays readable in it, but as light, not as mud.

@@ -1,4 +1,4 @@
-import { controls, everyFrame } from './pace';
+import { controls, everyFrame, FramePace } from './pace';
 import './reef.css';
 import { shoal } from './parts/env-shoal';
 import type { SceneryHit } from './parts/env-ray';
@@ -94,7 +94,7 @@ export interface World {
   focus(i: number): void;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
-  stats(): { animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
+  stats(): { level: number; frameMs: number; width: number; height: number; fps: number; animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
@@ -203,12 +203,15 @@ interface Look {
   sky: number; dawn: number; lookUp: number; sunX: number;
 }
 
+function phoneScreen(): boolean {
+  return /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 700;
+}
+
 function guessLevel(gl: GL): number {
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const r = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   if (/swiftshader|llvmpipe|software/i.test(r)) return 3;
-  const phone = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 700;
-  return phone ? 1 : 0;
+  return phoneScreen() ? 1 : 0;
 }
 
 const frameNow = () => new Promise<void>((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
@@ -226,7 +229,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('detail') : null;
   let level = override === 'medium' ? 2 : override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
-  const initialLevel = level;
+  const phone = phoneScreen();
+  const pace = new FramePace(level, host.level != null || override === 'medium' || override === 'low' || override === 'high');
   say('Filling the water…', 0.1);
   await frameNow();
   const noise = noiseLattice(gl);
@@ -299,9 +303,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (events.length === 4) events.shift();
     events.push(event);
   }
-  let frameMs = 16, slowFor = 0, fastFor = 0;
+  let drawnWidth = 0, drawnHeight = 0;
   // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
-  let maxFps = 60, lastTouch = -99, nextDrawMs = 0, lastCap = 0;
+  let maxFps = 60, lastTouch = -99;
   const intervals = new Float32Array(180), costs = new Float32Array(180);
   let samples = 0, animals = 0, maxAnimals = 0;
   const median = (values: Float32Array) => {
@@ -411,20 +415,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(nowMs: number, reefOnly = false): void {
     if (lost || (!running && !reefOnly)) return;
     if (!reefOnly) raf = requestAnimationFrame(frame);
-    const busy = roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 || focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > 0.002 || map.zoom > 0 || time - lastTouch < 3;
-    // A phone left alone for three minutes plays on at a lower rate, to save its battery.
-    const cap = busy && !reefOnly ? 60 : level && time - Math.max(0, lastTouch) > 180 ? Math.min(20, maxFps) : maxFps;
-    // Accumulate the deadline so non-divisible refresh rates (e.g. 90 Hz)
-    // don't halve motion speed. A touch always gets an immediate frame.
-    const interval = 1000 / cap;
-    if (cap !== lastCap) {
-      lastCap = cap;
-      nextDrawMs = nowMs;
-      frameMs = interval;
-      slowFor = fastFor = 0;
+    // Ignore tiny sensor corrections while the water is at rest.
+    if (Math.hypot(gyro.ty - gyro.yaw, gyro.tp - gyro.pitch) > .012) lastTouch = time;
+    const busy = gripped || handDepth > 0 || roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 ||
+      focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > .002 ||
+      map.zoom > 0 || time - lastTouch < 3 || !!controls.look?.moving;
+    if (!reefOnly) {
+      // A dive owns its geometry until the handoff. Changing detail midway
+      // would invalidate the incoming mesh and start the builder over.
+      if (!pace.due(nowMs, busy, maxFps, dive.t >= 0)) return;
+      level = pace.tier;
     }
-    if (nowMs + 1 < nextDrawMs) return;
-    nextDrawMs = Math.max(nextDrawMs + interval, nowMs + 1);
     if (!reefOnly) for (const run of everyFrame) run(nowMs);
     if (controls.look?.moving) lastTouch = Math.max(lastTouch, time - 2.4);
     const started = performance.now();
@@ -437,7 +438,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const led = creatures.handAt, open = scenery.hand[3];
     if (led) scenery.hand = [led[0], led[1], led[2], open + (1 - open) * (1 - Math.exp(-dt * 2.2))];
     else scenery.hand[3] = open * Math.exp(-dt * 1.3);
-    if (!reefOnly) adapt(dt, interval);
     beatS = Math.max(beat, beatS * Math.exp(-dt * 5));
     distance = damp(distance, zoomTo, zoomTo === 1 || distance > 0.55 ? 4 : 10, dt);
     if (Math.abs(distance - zoomTo) < 0.002) distance = zoomTo;
@@ -593,9 +593,18 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!!engine !== canvas.hasAttribute('data-reef-light')) {
       canvas.toggleAttribute('data-reef-light', !!engine);
     }
-    const sc = engine ? REEF_SCALE[level] : QUALITY[level].scale;
+    // Avoid undersampling 1x displays any further. Put the savings on
+    // dense phones into frame time and keep two samples on silhouettes.
+    const sc = engine && phone && level === 1 && dpr === 2 ? .62
+      : engine ? REEF_SCALE[level] : QUALITY[level].scale;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
-    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+    // The final colour pass used to shade over twice as many pixels as the
+    // scene on phones. Keep a small margin for the fine water ribbon. Text,
+    // icons and touch effects are separate overlays at their own pixel ratio.
+    const out = phone && level > 0 ? Math.min(dpr, 1.5) : dpr;
+    const outW = Math.round(W * out), outH = Math.round(H * out);
+    if (canvas.width !== outW || canvas.height !== outH) { canvas.width = outW; canvas.height = outH; }
+    drawnWidth = cw; drawnHeight = ch;
     post.resize(cw, ch, QUALITY[level].bloom,engine && level>0 ? level+1 : level);
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
@@ -724,8 +733,13 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.uniform1f(backdrop.u.uSplit, split);
       const across = 2 * Math.atan(lens * aspect);
       gl.uniform2f(backdrop.u.uPan, ly / across, 2 * Math.PI / across);
+      // Maximum swell is 1.63 * .0298 plus the .0085 transition in shoreline().
+      const bottom = Math.max(0, Math.floor(ch * (split - .06)));
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, bottom, cw, ch - bottom);
       gl.bindVertexArray(emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.BLEND);
     }
     if (shoreKind === 4) scenery.renderStones(f, split);
@@ -770,7 +784,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
       bloom: lift * (engine ? (deepWater ? .34 : .075) : deepWater ? .48 + .22 * glow : .19 + .11 * glow), exposure: lift * (activeStage?.id === 'hibernation' ? .16 : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light), veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
-      wobble: 0.38 + L.vent * 0.55, aberr: 0.18, grain: 0.017, flash: flash * 0.045,
+      wobble: 0.38 + L.vent * 0.55, aberr: phone && level > 0 ? 0 : .18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
     timer?.end();
     if (!reefOnly) {
@@ -785,16 +799,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let lastViewProj: Float32Array | null = null;
 
   function veilColor(L: Look): V3 { return [0, 1, 2].map((i) => Math.pow(Math.min(1, L.mid[i] * 1.4 + L.deep[i] * 0.4), 1 / 2.2)) as V3; }
-
-  /** Drops quality when frames run slow for two seconds, and raises it again after a long smooth stretch. */
-  function adapt(dt: number, budget: number): void {
-    if (host.level != null || override === 'medium' || override === 'low' || override === 'high') return;
-    frameMs = frameMs * 0.95 + dt * 1000 * 0.05;
-    // judged against the frame budget, so a frame cap is never mistaken for a slow phone
-    if (frameMs > budget * 1.25 && level < 3) { slowFor += dt; fastFor = 0; if (slowFor > 2) { level++; slowFor = 0; } }
-    else if (frameMs < budget * 1.04 && level > initialLevel) { fastFor += dt; slowFor = 0; if (fastFor > 12) { level--; fastFor = 0; } }
-    else { slowFor = 0; fastFor = Math.max(0, fastFor - dt); }
-  }
 
   /** The point in the water under a screen position, `dist` metres out. */
   function pointAt(nx: number, ny: number, dist = 9): V3 {
@@ -892,7 +896,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get roaming() { return roam || Math.abs(Math.sin(dragYaw / 2)) > .35; },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
-    start() { if (running || lost) return; running = true; last = 0; lastCap = 0; raf = requestAnimationFrame(frame); },
+    start() { if (running || lost) return; running = true; last = 0; pace.restart(); raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     get level() { return level; },
     call() {
@@ -976,7 +980,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },
-    stats: () => ({ gpuMs: timer?.ms, samples: post.msaa?.count ?? 0, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
+    stats: () => ({
+      level: pace.tier, frameMs: pace.frameMs, width: drawnWidth, height: drawnHeight, fps: pace.fps,
+      gpuMs: timer?.ms, samples: post.msaa?.count ?? 0, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },
     destroy() {

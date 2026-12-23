@@ -13,21 +13,15 @@ uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uThreshold;
 uniform float uEngine;
 in vec2 vUv; out vec4 o;
 void main() {
-  vec3 c = vec3(0.0);
-  c += texture(uSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
-  c += texture(uSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb;
-  c += texture(uSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
-  c += texture(uSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
-  c *= 0.25;
-  if(uEngine>.5) {
-    vec4 sum=vec4(0.);
-    for(int i=0;i<4;i++){
-      vec2 offset=vec2(i&1,i>>1)*2.-1.;
-      vec3 tap=texture(uSrc,vUv+offset*uTexel).rgb;
-      sum+=vec4(tap,1.)/(1.+dot(tap,vec3(.2126,.7152,.0722)));
-    }
-    c=sum.rgb/sum.a;
+  // Share the four taps. Only the HDR reef needs brightness weighting.
+  vec4 sum = vec4(0.);
+  for(int i=0;i<4;i++) {
+    vec2 offset=vec2(i&1,i>>1)*2.-1.;
+    vec3 tap=texture(uSrc,vUv+offset*uTexel).rgb;
+    float w = uEngine>.5 ? 1./(1.+dot(tap,vec3(.2126,.7152,.0722))) : 1.;
+    sum+=vec4(tap,1.)*w;
   }
+  vec3 c=sum.rgb/sum.a;
   float b = max(c.r, max(c.g, c.b));
   // A knee wider than the threshold turns even black water luminous.
   float knee = min(.5, uThreshold*.65);
@@ -133,7 +127,7 @@ void main() {
   uv += uWobble * vec2(sin(uv.y * 14.0 + uTime * 0.9) + sin(uv.y * 31.0 - uTime * 1.3) * 0.4, cos(uv.x * 12.0 + uTime * 0.7)) * 0.0016;
   vec2 c = uv - 0.5;
   vec3 col;
-  if (uLow > 0.5) col = texture(uScene, uv).rgb;
+  if (uLow > 0.5 || uAberr == 0.) col = texture(uScene, uv).rgb;
   else {
     vec2 sh = c * uAberr * 0.006;
     col = vec3(texture(uScene, uv + sh).r, texture(uScene, uv).g, texture(uScene, uv - sh).b);
@@ -156,6 +150,12 @@ void main() {
       : smoothstep(.003,.019,peak)*smoothstep(.06,.33,col.r/max(.001,peak))*3.1/(1.+20.*peak);
     col*=1.+gain*nearField;
   }
+  // The waterline only varies by .049. Outside its soft edge the mask
+  // is constant, and shafts and haze can share the same result.
+  float shoreHeight = -1.;
+  if (uSplit > 0. && uv.y > uSplit-.08) {
+    shoreHeight = uv.y >= uSplit+.05 ? 1. : uv.y-waterline(uv.x,uTime);
+  }
   if(uShaftMode>.5) {
     // Keep the high-contrast part of the shaft offshore. The full-size
     // depth sample follows the wing edge even on the half-size march.
@@ -163,12 +163,11 @@ void main() {
     vec3 beam=shafts(uv,meters)*mix(.075,1.,offshore);
     if(uShaftMode>1.5) { o=vec4(sqrt(beam*3.),1.); return; }
     // Shafts live in the water, not in the sky above it.
-    if (uSplit > 0.) beam *= 1.-smoothstep(-.03,-.002,uv.y-waterline(uv.x,uTime));
-    col+=beam;
+    col+=beam*(1.-smoothstep(-.03,-.002,shoreHeight));
   }
   float bank = smoothstep(24.,62.,meters) * (1. - smoothstep(75.,140.,meters));
   float haze = (1.-exp(-uDensity * max(meters-19.,0.))) * bank;
-  if (uSplit > 0.) haze *= 1.-smoothstep(-.026,-.002,uv.y-waterline(uv.x,uTime));
+  haze *= 1.-smoothstep(-.026,-.002,shoreHeight);
   col = mix(col, uMist*(.46+.54*uv.y),haze);
   col += texture(uBloom, uv).rgb * uBloomAmt;
   // Integrate bright openings toward the sun. The bloom pyramid
@@ -256,7 +255,9 @@ export class Post {
     catch { this.hdr = false; this.scene = target(this.gl, w, h, false, true); }
     this.level=level;
     this.msaa=multisample(this.gl,this.scene,this.hdr,level);
-    let mw = w, mh = h;
+    // Keep the three bloom bands, starting on a smaller grid on mobile.
+    const scale = level === 2 ? Math.min(.75, 864 / Math.max(w, h)) : 1;
+    let mw = w * scale, mh = h * scale;
     for (let i = 0; i < levels; i++) {
       mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1);
       this.mips.push(target(this.gl, mw, mh, this.hdr, false));
