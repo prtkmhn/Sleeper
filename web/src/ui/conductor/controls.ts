@@ -137,7 +137,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const leads=(p:Sample)=>{
     const far=Math.hypot(path[0].x-p.x,path[0].y-p.y), dt=p.t-path[0].t;
     if(mouse || held) return far>=7;
-    if(hit>=0) return far>=18 && (!world?.outline || !(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.3*dt,1.3*Math.abs(p.y-path[0].y))));
+    if(hit>=0) return far>=18 && (world?.close===undefined || !(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.3*dt,1.3*Math.abs(p.y-path[0].y))));
     // Do not pick up a passing fish in the middle of a song swipe.
     if(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.27*dt,Math.abs(p.y-path[0].y))) return false;
     const a=path.find(q=>p.t-q.t<=80)??path[0];
@@ -343,7 +343,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(world?.close!==undefined && held && hit<0 && !pair && gathered.length)tune(gathered[0],false);
     if(held && hit<0 && path.length===2 && mouse) actions.tools();
     // A fast sideways thumb stroke can start on a swimmer.
-    const quick=!map && !held && !pair && !dragging && (!mouse && world?.outline || hit<0) && (mouse
+    const quick=!map && !held && !pair && !dragging && (!mouse && world?.close!==undefined || hit<0) && (mouse
       ? p.t-a.t<520 && Math.abs(p.x-a.x)>1.6*Math.abs(p.y-a.y) && conductGesture({target:'water',path:[...path,p]})==='sweep'
       : thumbSwipe([...path,p]));
     if(quick) { cancel(); actions.step(a.x>p.x?1:-1); return; }
@@ -483,7 +483,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(playing && tel.hits[k]>hits[k]) world.note?.(part);
       hits[k]=tel.hits[k];
     });
-    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1,solo>=0?solo:star);
+    if(!map) labels?.draw(t,el.clientWidth,el.clientHeight,muted,!mouse && contacts.size?gathered[0]??hit:-1,solo);
   }
   everyFrame.add(frame);
   return {

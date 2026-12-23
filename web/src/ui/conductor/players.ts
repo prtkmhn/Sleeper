@@ -37,11 +37,14 @@ export function tags(root: HTMLElement, world: World, start: number) {
     },
     /** `touched` is under a thumb: its name goes above it. The one with the solo keeps its name lit. */
     draw(t:number,w:number,h:number,muted:Set<number>,touched=-1,solo=-1) {
-      const body=touched>=0 && world.outline?.(touched);
+      const close=world.close??-1, marked=close>=0?close:touched;
+      const body=marked>=0 && world.outline?.(marked);
+
       if(!ring){ring=document.createElement('i');ring.className='wake-ring';root.append(ring);}
       ring.hidden=!body;
       if(body){
         const {x,y,rx,ry,angle}=body;
+        ring.style.opacity=touched>=0?'1':'.46';
         ring.style.width=2*rx+'px';ring.style.height=2*ry+'px';
         ring.style.transform='translate3d('+(x-rx)+'px,'+(y-ry)+'px,0) rotate('+angle+'rad)';
       }
@@ -49,11 +52,12 @@ export function tags(root: HTMLElement, world: World, start: number) {
       const rows:{x:number;y:number;width:number}[] = [];
       const groups=world.groups, tip=!!document.querySelector('.g-foot > .g-hint:not(:empty)');
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
-        const visible = groups[i] && !muted.has(i), bright = i===solo || t-start<8000 || (until.get(i) ?? 0)>t;
-        const p = body && touched===i ? {x:2*body.x/w-1,y:1-2*body.y/h,r:body.ry/w} : visible && world.groupScreen?.(i);
+        const visible = groups[i] && !muted.has(i) && (close<0 || i===close || i===(close+1)%groups.length);
+        const bright = i===solo || i===close || i===touched || t-start<8000 || (until.get(i) ?? 0)>t;
+        const p = visible && body && marked===i ? {x:2*body.x/w-1,y:1-2*body.y/h,r:body.ry/w} : visible && world.groupScreen?.(i);
         let el = nodes[i];
         if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {
-          if (el) el.style.opacity='0';
+          if (el) { el.classList.remove('caught');el.style.opacity='0'; }
           continue;
         }
         if (!el) {
@@ -67,8 +71,9 @@ export function tags(root: HTMLElement, world: World, start: number) {
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
         const top=h<540?96:170, bottom=h-(h<540?170:264)-(root.parentElement?.dataset.asking?62:0)-(tip?28:0); // clear of the song's name, the tip and the water
-        const gap=Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
-        const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched?-gap-32:gap)));
+        const gap=body && i===marked ? Math.min(115,16+Math.hypot(body.rx*Math.sin(body.angle),body.ry*Math.cos(body.angle)))
+          : close>=0 ? 52 : Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
+        const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched && close<0 || close>=0 && i!==close?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
         const slot=candidates.sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired))
           .find(v=>v>=top && v<=bottom && !rows.some(r=>Math.abs(v-r.y)<33 && x<r.x+r.width+6 && x+width+6>r.x));
@@ -80,7 +85,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         // A thread of light runs from the name to its animal, when there is water between them.
         const to=(1-p.y)*h/2-y, over=to>13;
         el.classList.toggle('over',over);
-        el.style.setProperty('--thread',Math.max(0,Math.min(60,(over?to-24:-to)-p.r*Math.min(w,h)*.16)).toFixed(0)+'px');
+        el.style.setProperty('--thread',Math.max(0,Math.min(60,(over?to-24:-to)-(close>=0?gap-10:p.r*Math.min(w,h)*.16))).toFixed(0)+'px');
         el.style.setProperty('--at',Math.max(6,Math.min(width-6,(1+p.x)*w/2-x)).toFixed(0)+'px');
       }
     },

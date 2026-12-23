@@ -957,7 +957,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     guide(x,y){lastTouch=time;creatures.guide(x,y);},
     playPose(kind){lastTouch=time;creatures.playPose(kind);},
     perform(i) { lastTouch = time; creatures.perform(i); },
-    hover(i) { creatures.hover = i; contactAt=lastTouch=time; },
+    hover(i) { creatures.hover = i; contactAt=time; if(i>=0)lastTouch=time; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { if (v === 'thunder') boltAt = time; creatures.note(v); scenery.note?.(v); },
     song(level, part) { full = clamp(level); section = part; creatures.song(full, part); },

@@ -3130,16 +3130,18 @@ export class Creatures {
       const count=Math.min(form.visible,school?5:choir && !side?3:1);
       const sizes:number[]=[];
       for(let j=0;j<count;j++){
-        const w=weight*(pod && j?choir:1);
+        const w=weight*(j?(pod?choir:1-side):1);
         const k=j*4, sw=pod && (j?pod.members[j-1].sw:pod.leader), size=sw?.size??school.bufPos[k+3];
         const dir:V3=sw?.dir??[school.bufDir[k],school.bufDir[k+1],school.bufDir[k+2]];
         const delta=sub(form.positions[j],f.cam), depth=Math.max(1,dot(delta,f.fwd));
         const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
         const drift=Math.sin(f.time*.54+i);
         const show=trick*(1-side);
-        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.69-.47*duet,side);
-        const y=j ? (j>2?-.15:.16)+.015*drift : mix(.014*drift+this.offsetY+.13*show-.11*duet,.32-.17*duet,side);
-        const width=j ? .21 : mix(wing?.49:.56,.205+.23*duet,side);
+        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
+        const partnerY=this.surfaceStage?.14:.32;
+        const y=j ? (j>2?-.19:this.surfaceStage?.12:.21)+.015*drift :
+          mix(.014*drift+(this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
+        const width=j ? .17 : mix(wing?.49:.56,.205+.23*duet,side);
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
@@ -3152,10 +3154,13 @@ export class Creatures {
         if(!sw) {
           school.bufPos.set(p,k);school.bufPos[k+3]=pose.size;school.bufDir.set(pose.dir,k);
           sizes.push(size);
-
         }
       }
-      if(school){update(this.gl,school.inst,4,school.bufPos,count*4);update(this.gl,school.inst,5,school.bufDir,count*4);sizes.forEach((size,j)=>school.bufPos[j*4+3]=size);}
+      if(school){
+        update(this.gl,school.inst,4,school.bufPos,count*4);
+        update(this.gl,school.inst,5,school.bufDir,count*4);
+        sizes.forEach((size,j)=>school.bufPos[j*4+3]=size);
+      }
     }
   }
 
@@ -3166,7 +3171,7 @@ export class Creatures {
   outline(m:Float32Array,i:number,width:number,height:number) {
     const form=this.formations[i], pod=this.pods[i], school=this.schools[i-this.pods.length];
     if(!form?.visible) return null;
-    const j=this.picked===i && this.member<form.visible ? this.member : 0;
+    const j=!this.portraits.has(i) && this.picked===i && this.member<form.visible ? this.member : 0;
     const sw=pod && (j?pod.members[j-1].sw:pod.leader);
     const [x,y,z]=form.positions[j], w=m[3]*x+m[7]*y+m[11]*z+m[15];
     if(w<.5)return null;
@@ -3174,7 +3179,7 @@ export class Creatures {
     const axis=sw ? sw.model(form.positions[j],pose) : school.bufDir.subarray(j*4,j*4+3);
     const [a,b,c]=norm([axis[0],axis[1],axis[2]]);
     const dx=(m[0]*a+m[4]*b+m[8]*c)*width, dy=-(m[1]*a+m[5]*b+m[9]*c)*height;
-    const size=sw ? (pose?.size??sw.size)*pod.sp.length : school.sp.length*school.bufPos[j*4+3];
+    const size=sw ? (pose?.size??sw.size)*pod.sp.length : school.sp.length*(pose?.size??school.bufPos[j*4+3]);
     const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
     const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
     return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
