@@ -73,6 +73,15 @@ export type ConductCmd =
   | { kind: 'tempo'; scale: number }
   /** Tap an animal: it steps forward and improvises while the others back it, then the song flows on. */
   | { kind: 'feature'; part: Part }
+  /** Flick an animal: its own short show piece, once. */
+  | { kind: 'trick'; part: Part }
+  /** Circle an animal: its friends sing its phrase with it, in harmony. */
+  | { kind: 'choir'; part: Part }
+  /** Two animals brought together: one calls, the other answers, then both. */
+  | { kind: 'duet'; part: Part; other: Part }
+  /** A line drawn with the finger, `at` in seconds from its start, `y` -1 (low) to 1 (high). The animal plays it back
+   *  on notes that fit. With `keep` it is taught: the animal goes on using it as its own phrase in this song. */
+  | { kind: 'tune'; part: Part; line: readonly { at: number; y: number }[]; keep: boolean }
   /** The Tide: how full the music is, 0 calm to 1 full. */
   | { kind: 'tide'; amount: number }
   /** Point at a silent animal: bring its part in on the next bar. */
