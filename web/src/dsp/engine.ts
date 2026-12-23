@@ -21,7 +21,7 @@ import { Blip, Ocean, type OceanParams } from './ocean';
 /** Layers that are background sound, not music: the background level scales them. */
 const VOICE_SET = new Set<string>(VOICES);
 const AMBIENT = new Set<string>(['noise', 'vinyl', 'birds', 'stream', 'thunder', 'wind', 'rain', 'fire', 'waves', 'crickets']);
-import { Composer, openingMotif, type WorldMusic } from './composer';
+import { Composer, openingMotif, type EchoPoint, type WorldMusic } from './composer';
 import { type InstrumentName, type SampleBank, SamplerVoice, type Zone, pickZone } from './sampler';
 
 /** Mixer buses for sampled notes. */
@@ -42,7 +42,7 @@ interface MelodyLoop { period: number; next: number; degrees: number[]; gaps: nu
 const ARP_PATTERNS = [[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 3, 1, 2], [0, 2, 3, 1, 3, 2]];
 /** Neighbouring keys the music can move to, in semitones. */
 const KEY_MOVES = [7, -5, 5, -7, 2, -2];
-interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'theme' | 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; extra?: boolean; audition?: Part; tap?: boolean }
+interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'theme' | 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; echoPoint?: EchoPoint; extra?: boolean; audition?: Part; tap?: boolean }
 
 const SUB = 32; // samples per control update
 /** Loudness of the plain noise with its slider all the way up. */
@@ -60,6 +60,7 @@ export interface EngineTelemetry {
   key: number;        // semitones the music has moved from the mode's home key
   echoes: number;     // count of drawn-melody notes played back so far
   echoAt: number;     // which drawn note sounded last (0 = the first)
+  echoPoint?: EchoPoint;
   full?: number;      // 0..1 how full the song is now (its own shape with the Tide)
   section?: import('./score').SongSection;
   featured?: Part;    // the part improvising in front, while it does
@@ -554,7 +555,7 @@ export class LullEngine {
     const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
     const midi = this.fitToChord(scaleNote(this.mode.rootMidi + this.keyShift + 12, this.mode.scale, step));
     this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
-    this.composer.hear(step);
+    this.composer.hear(step, [x, y]);
   }
 
   get currentNoiseColor(): NoiseColor {
@@ -856,7 +857,7 @@ export class LullEngine {
       if (n.fit) midi = this.fitToChord(midi);
       while (midi > 100) midi -= 12;
       while (midi < 28) midi += 12;
-      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold, echo: n.echo });
+      this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold, echo: n.echo, echoPoint: n.echoPoint });
     }
   }
 
@@ -881,7 +882,11 @@ export class LullEngine {
 
   private playQueued(q: QueuedNote): void {
     if (q.audition) return this.articulate(q.audition, q);
-    if (q.echo !== undefined) { this.telemetry.echoes++; this.telemetry.echoAt = q.echo; }
+    if (q.echo !== undefined) {
+      this.telemetry.echoes++;
+      this.telemetry.echoAt = q.echo;
+      this.telemetry.echoPoint = q.echoPoint;
+    }
     if ((q.kind === 'melody' || q.kind === 'sparkle' || q.kind === 'world') && q.echo === undefined) {
       // Calm leaves space. Busy adds a chord tone after the melody.
       const b = this.busy('bells');

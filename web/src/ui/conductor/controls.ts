@@ -97,7 +97,6 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // Every stroke owns the group that was under its first contact, even as it swims away.
   const contacts=new Map<number,Sample>();
   let path:Sample[]=[], hit=-1, held=false, dragging=false;
-  const drawn:Sample[]=[];
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
   let mouse=false;
   let tapped:Sample|undefined;
@@ -231,9 +230,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
         distance+=ds;
         if(!gathered.length) world?.lead?.(world.groups.findIndex(g=>g.school),x,y);
         if(distance>=21 && p.t-sounded>=48){
-          if(p.t-sounded>6000) drawn.length=0;
           distance=0;sounded=p.t;
-          player.pluck(x,y);drawn.push(at);
+          player.pluck(x,y);
           world?.stir?.(x,y,.46);
         }
       }else if(ds>0){
@@ -357,8 +355,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const tel=player.telemetry, playing=getSession().playing;
     if(echoes!==tel.echoes){
       echoes=tel.echoes;
-      const q=drawn[tel.echoAt];
-      if(q){light.flash('accent',0,...norm(q));world.stir?.(...norm(q),.5);}
+      const q=tel.echoPoint;
+      if(q){light.flash('accent',0,...q);world.stir?.(...q,.5);}
     }
     pulse=beats!==tel.beats?1:pulse*.92**steps;
     beats=tel.beats;

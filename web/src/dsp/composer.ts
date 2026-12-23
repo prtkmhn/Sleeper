@@ -35,6 +35,7 @@ export interface WorldNote {
   at: number;           // seconds from now
   /** Set on a melody you drew when it comes back: which of your notes this is (0 = the first). */
   echo?: number;
+  echoPoint?: EchoPoint;
   deg: number;
   chord: boolean;       // deg indexes the current chord (0..3) plus 4 per octave
   octave: number;       // octaves above the soundscape's root
@@ -45,6 +46,9 @@ export interface WorldNote {
   fit: boolean;         // lean onto the chord
 }
 
+/** Normalized screen coordinates of a pluck, carried only until its echo plays. */
+export type EchoPoint = readonly [number, number];
+interface DrawnNote { deg: number; point?: EchoPoint }
 interface Motif { deg: number[]; dur: number[] }
 
 /** Keep the first cell recognizable across different keys and tempos.
@@ -70,7 +74,7 @@ export class Composer {
   private nextPhrase = 0;     // seconds until the next phrase
   private nextBed = 0;
   private bedStep = 0;
-  private heard: number[] = [];
+  private heard: DrawnNote[] = [];
   private heardAgo = 99;
   /** 0 sparse .. 1 full: two fingers turning on the water. */
   texture = 0.5;
@@ -98,9 +102,9 @@ export class Composer {
   }
 
   /** A note drawn on the water, in scale steps from the lead's root. */
-  hear(deg: number): void {
+  hear(deg: number, point?: EchoPoint): void {
     if (this.heardAgo > 6) this.heard = [];
-    this.heard.push(deg);
+    this.heard.push({ deg, point });
     if (this.heard.length > 8) this.heard.shift();
     this.heardAgo = 0;
   }
@@ -128,9 +132,9 @@ export class Composer {
     this.nextPhrase -= dt;
     // what you drew comes back, once you've paused, and becomes the motif
     if (this.heard.length >= 3 && this.heardAgo > 3.5) {
-      const m: Motif = { deg: this.heard.slice(), dur: this.heard.map((_, i) => this.cellDur(w, i)) };
+      const m: Motif = { deg: this.heard.map(n => n.deg), dur: this.heard.map((_, i) => this.cellDur(w, i)) };
+      const len = this.play(m, w.lead, 0, beat, 0.62, w, 0, this.heard);
       this.heard = [];
-      const len = this.play(m, w.lead, 0, beat, 0.62, w, 0, true);
       if (this.section === 1) this.motifB = m; else this.motifA = m;
       this.nextPhrase = len + beat * 2;
       return;
@@ -164,7 +168,7 @@ export class Composer {
   }
 
   /** Queues a motif; returns how long it lasts in seconds. */
-  private play(m: Motif, inst: InstrumentName, lift: number, beat: number, vel: number, w: WorldMusic, delay = 0, echo = false): number {
+  private play(m: Motif, inst: InstrumentName, lift: number, beat: number, vel: number, w: WorldMusic, delay = 0, echo?: DrawnNote[]): number {
     let at = delay;
     const pan = this.rng.range(-0.45, 0.45);
     const grace = this.texture > 0.6;
@@ -174,7 +178,7 @@ export class Composer {
         this.out.push({ at: Math.max(0, at - beat * 0.12), deg: m.deg[i] + 1, chord: false, octave: w.register + lift, inst, vel: vel * 0.45, pan, hold: 0.25, fit: false });
       }
       const accent = i === 0 ? 1 : 0.86 + 0.1 * Math.sin(i * 2.1);
-      this.out.push({ at, deg: m.deg[i], chord: false, octave: w.register + lift, inst, vel: vel * accent, pan: pan + (i % 2 ? 0.08 : -0.08), hold: Math.min(w.sustain, d * 1.6), fit: i === m.deg.length - 1 || d >= beat * 2, ...(echo ? { echo: i } : {}) });
+      this.out.push({ at, deg: m.deg[i], chord: false, octave: w.register + lift, inst, vel: vel * accent, pan: pan + (i % 2 ? 0.08 : -0.08), hold: Math.min(w.sustain, d * 1.6), fit: i === m.deg.length - 1 || d >= beat * 2, ...(echo ? { echo: i, echoPoint: echo[i].point } : {}) });
       at += d;
     }
     return at - delay;

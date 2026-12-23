@@ -293,6 +293,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
+  // Both the school simulation and the water shader read only the newest
+  // four events. Bound at insertion even if rendering pauses during input.
+  function remember<T>(events: T[], event: T) {
+    if (events.length === 4) events.shift();
+    events.push(event);
+  }
   let frameMs = 16, slowFor = 0, fastFor = 0;
   // the frame cap: idle water needs fewer frames; a finger, a dive or the map gets all of them
   let maxFps = 60, lastTouch = -99, nextDrawMs = 0, lastCap = 0;
@@ -731,7 +737,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.scissor(0, row, cw, Math.max(1, ch - row));
       creatures.render(f, glow, false, true);
       gl.disable(gl.SCISSOR_TEST);
-      for (const s of creatures.splashes) { splash.add(s.p, s.s, time); fx.stirs.push({ p: s.p, t: time }); }
+      for (const s of creatures.splashes) { splash.add(s.p, s.s, time); remember(fx.stirs, { p: s.p, t: time }); }
       splash.render(f);
     }
     creatures?.splashes.splice(0);
@@ -823,8 +829,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       lastTouch = time;
       const p = pointAt(nx, ny, stageDist * 0.8);
       ripple = [.5+.5*nx,.5+.5*ny,time];
-      fx.stirs.push({ p, t: time });
-      disturb.push({ p, t: time, s: Math.max(0.3, s) });
+      remember(fx.stirs, { p, t: time });
+      remember(disturb, { p, t: time, s: Math.max(0.3, s) });
       scenery.touch = [p[0], p[1], p[2], Math.min(1, s * 2)];
     },
     touch(nx, ny, phase) {
@@ -841,12 +847,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         ripple = [.5+.5*nx,.5+.5*ny,time];
         if (activeStage?.id === 'skipping') scenery.skip();
         fx.touch = { p, t: time };
-        fx.stirs.push({ p, t: time }); disturb.push({ p, t: time, s: 1.2 });
+        remember(fx.stirs, { p, t: time }); remember(disturb, { p, t: time, s: 1.2 });
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
       } else if (phase === 'move') {
-        if (fx.stirs.length === 0 || time - fx.stirs[fx.stirs.length - 1].t > 0.12) fx.stirs.push({ p, t: time });
-        disturb.push({ p, t: time, s: 0.6 });
+        if (fx.stirs.length === 0 || time - fx.stirs[fx.stirs.length - 1].t > 0.12) remember(fx.stirs, { p, t: time });
+        remember(disturb, { p, t: time, s: 0.6 });
         scenery.touch = [p[0], p[1], p[2], 0.7];
 
       } else if (phase === 'hold') {

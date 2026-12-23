@@ -1,6 +1,6 @@
 import { Crowd, type Shape } from './crowd';
 import { GardenRay } from './env-ray';
-import { type Cell, inView, coarser, intoCells, moved } from './cells';
+import { type Cell, inView, coarserSteps, cellSteps, moved } from './cells';
 // The places you float past: rock and coral islands drifting in open water, their gardens of coral, anemones and
 // kelp, glowing crystals and warm vents in the deep, and the sand of the sea floor. Built fresh for each realm.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
@@ -1869,7 +1869,7 @@ export class Scenery {
     yield;
     if(g.enhanced && look.realm!=='abyss') this.colonies(g,seed);
     yield;
-    this.uploadGeo(g, heat, plants);
+    yield* this.uploadGeo(g, heat, plants);
     const kelpTint = layout?.kelpColors ?? (look.islandStyle === 'vent' ? ['#3a2a14', '#c27a2c'] : look.islandStyle === 'crystal' || look.islandStyle === 'ice' ? ['#1d2d4a', '#6fc0d8']
       : look.islandStyle === 'frond' ? ['#a77f6c', '#f3dcc2'] : look.islandStyle === 'dawn' ? ['#1d4a44', '#8fe6cf'] : ['#2b4a17', '#b6c24a']);
     this.colors = { kelpA: hex(kelpTint[0]), kelpB: hex(kelpTint[1]), anemA: mix3(acc, hex('#ff5f9e'), 0.5), anemB: mix3(acc, [1, 1, 1], 0.5) };
@@ -2041,15 +2041,19 @@ export class Scenery {
     return { plants: this.plants?.count ?? 0, terrainTriangles: (this.rocks?.count ?? 0) / 3 };
   }
   ray?: GardenRay;
-  private uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): void {
+  private *uploadGeo(g: Geo, heat: Float32Array, plants: number[][]): Generator<void> {
     const pos = new Float32Array(g.pos), mat = new Float32Array(g.mat);
     // Solid shelves first, then the deeper seabed. Only the last group, the fans, needs discard and alpha-to-coverage.
-    const { idx, cells } = intoCells(pos, g.enhanced && g.detail < .9 ? coarser(pos, g.idx, i => mat[i], i => mat[i] === MAT.fan) : g.idx, i => !g.enhanced ? 0 : mat[i] === MAT.fan ? 2 : mat[i] === MAT.sand ? 1 : 0, 3);
+    const triangles = g.enhanced && g.detail < .9
+      ? yield* coarserSteps(pos, g.idx, i => mat[i], i => mat[i] === MAT.fan)
+      : g.idx;
+    const { idx, cells } = yield* cellSteps(pos, triangles, i => !g.enhanced ? 0 : mat[i] === MAT.fan ? 2 : mat[i] === MAT.sand ? 1 : 0, 3);
     this.cells = cells; this.view.fill(0);
     if (g.enhanced) {
       this.prepareTerrain(true);
     }
     this.ray = new GardenRay(pos, idx, mat, plants);
+    yield;
     if (g.n) this.rocks = mesh(this.gl, [
       { loc: 0, size: 3, data: pos },
       { loc: 1, size: 3, data: new Float32Array(g.nrm) },

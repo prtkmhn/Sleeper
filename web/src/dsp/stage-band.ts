@@ -1,5 +1,5 @@
 import garden from '../../../shared/garden.json';
-import { openingMotif, type WorldMusic } from './composer';
+import { openingMotif, type EchoPoint, type WorldMusic } from './composer';
 ﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
@@ -74,7 +74,7 @@ export class StageBand {
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
-  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, theme?: boolean }[] = [];
+  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, echoPoint?: EchoPoint, theme?: boolean }[] = [];
   private scale = 1;
   private tempoLift = 1;
   private solo: Part | null = null;
@@ -82,8 +82,6 @@ export class StageBand {
   private master = 1;
   private sub = 0;
   private nextJoin = 0;
-  private echo = 0;
-  private echoTime = 0;
   private entering = true;
   private full = -1;
   private lpL = 0;
@@ -364,7 +362,11 @@ export class StageBand {
     while (this.pending.length && this.pending[0].at <= this.clock) {
       const q = this.pending.shift()!;
       this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
-      if (q.echo !== undefined) { this.meter.echoes++; this.meter.echoAt = q.echo; }
+      if (q.echo !== undefined) {
+        this.meter.echoes++;
+        this.meter.echoAt = q.echo;
+        this.meter.echoPoint = q.echoPoint;
+      }
     }
   }
 
@@ -418,9 +420,16 @@ export class StageBand {
         }
         this.pending.push({ at: this.clock, seat: s, step, pan });
         if (replay) {
-          if (this.clock > this.echoTime) this.echo = 0;
-          this.echoTime = Math.max(this.clock + this.sr * 2, this.echoTime + this.sr * 0.32);
-          this.pending.push({ at: this.echoTime, seat: s, step, pan: -pan, echo: this.echo++ });
+          // Only retained echoes set the next deadline. A fast stroke can pluck
+          // much faster than playback, so allow one eight-note phrase in flight.
+          let count = 0, echo = 0, at = this.clock + this.sr * 2;
+          for (const q of this.pending) {
+            if (q.echo === undefined) continue;
+            count++;
+            echo = q.echo + 1;
+            at = Math.max(at, q.at + this.sr * .32);
+          }
+          if (count < 8) this.pending.push({ at, seat: s, step, pan: -pan, echo, echoPoint: [cmd.x, cmd.y] });
         }
       }
       this.pending.sort((a, b) => a.at - b.at);
