@@ -1203,8 +1203,9 @@ export class LullEngine {
           this.ex[0] += texture;
           this.ex[1] += texture;
         }
-        a += this.ex[0] * this.seaGain * mix.ambience;
-        c += this.ex[1] * this.seaGain * mix.ambience;
+        const sea = this.seaGain * mix.ambience * b.behind;
+        a += this.ex[0] * sea;
+        c += this.ex[1] * sea;
       }
       mix.tick(a, c);
       a = mix.left; c = mix.right;
