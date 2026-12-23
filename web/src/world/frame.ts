@@ -31,6 +31,8 @@ export interface Frame {
   beat: number; breath: number;
   width: number; height: number;  // render target size in pixels
   pixelRatio: number;
+  /** 0 in the wide view, 1 beside one animal. */
+  close?: number;
 }
 
 export function applyCommon(gl: GL, p: Program, f: Frame): void {

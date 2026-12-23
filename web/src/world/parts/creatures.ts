@@ -2170,7 +2170,9 @@ export class Creatures {
   dim(i:number,amount:number):void { this.attenuation.set(i,clamp(amount,0,2)); }
   brightness(i:number):number {
     const focus=this.selected>=0 && this.selected!==i ? .42 : this.hand && !this.hand.groups.includes(i) ? .72 : 1;
-    return Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i))*(this.shade[i]??1);
+    const light=Math.min(focus===1?2:focus,this.attenuation.get(i)??this.levelOf(i))*(this.shade[i]??1);
+    // Beside a solo, the partner up close stays a lit animal.
+    return this.muted.has(i) ? light : Math.max(light,.8*(this.portraits.get(i)?.weight??0));
   }
 
   private rocks:{p:V3;r:number}[]=[];
@@ -3157,11 +3159,12 @@ export class Creatures {
         const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
         const drift=Math.sin(f.time*.54+i);
         const show=trick*(1-side);
-        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
-        const partnerY=f.shore?.12:.32;
+        // By the shore the partner sits low, so the second mate moves in.
+        const x=j ? (j%2?-.49:j===2 && f.shore?.08:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
+        const partnerY=f.shore?.17:.32;
         const y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
           mix(.014*drift+(f.shore?Math.min(.06,this.offsetY+.13*show):this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
-        const width=j ? .17 : mix(wing?.45:.56,.205+.23*duet,side);
+        const width=j ? .17 : mix(wing?.52:sp.id==='angler'?.5:['jelly','combJelly','anemone'].includes(sp.id)?.57:.66,.205+.23*duet,side);
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
@@ -3203,11 +3206,11 @@ export class Creatures {
     const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
     const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
     const bell=pod && ['jelly','combJelly','anemone'].includes(pod.sp.id);
-    const heightScale=bell?1.02:wing?1.64:pod?.sp.id==='angler'?.8:upright?.38:.48;
+    const heightScale=bell?1.02:wing?1.5:pod?.sp.id==='angler'?.8:upright?.38:.48;
     const span=bell?.8:wing?1.25:pose && upright?1.16:upright?.96:.65;
     return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
       y:height*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w),
-      rx:Math.max(26,12+Math.max(radius*span,bell?0:size*Math.hypot(dx,dy)/(4*w))),
+      rx:Math.max(26,12+Math.max(radius*span,bell?0:size*Math.hypot(dx,dy)/(3.5*w))),
       ry:Math.max(21,12+radius*heightScale),angle:bell?0:Math.atan2(dy,dx)};
   }
 
@@ -3775,10 +3778,10 @@ export class Creatures {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
         if (aloft && !up(sw)) continue;
         const pose=this.portraits.get(pi+j*100);
-        // Transparent bells behind the glass soloist used to obscure its
-        // silhouette. Let the rest of the pod recede into the water.
-        const opacity=1-(this.closeLight-(pose?.weight??0))*(glass?.94:.78);
-        gl.uniform2f(p.u.uMember, form.alpha[j]*clamp(opacity), j);
+        // Up close, everyone but the players recedes into the water.
+        const alpha=form.alpha[j]*clamp(1-this.closeLight+(pose?.weight??0));
+        if(alpha<.01) continue;
+        gl.uniform2f(p.u.uMember, alpha, j);
         gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],pose));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);

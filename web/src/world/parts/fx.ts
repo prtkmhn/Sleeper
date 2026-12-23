@@ -438,7 +438,7 @@ export class Fx {
       const p = this.jelly; p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uBox, 100);
       gl.uniform1f(p.u.uNursery, Number(nursery));
-      gl.uniform1f(p.u.uBellLight, nursery ? 1.51 : still ? .008 : mode === 'sleep' ? 1.58 : 1);
+      gl.uniform1f(p.u.uBellLight, (nursery ? 1.51 : still ? .008 : mode === 'sleep' ? 1.58 : 1) * (1 - .88 * (f.close ?? 0)));
       gl.uniform1f(p.u.uIceChannel, this.look.realm === 'drift' ? 1 : 0);
       gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
       gl.uniform1f(p.u.uGlow, glow);

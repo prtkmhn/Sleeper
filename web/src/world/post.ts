@@ -62,6 +62,7 @@ uniform sampler2D uScene; uniform sampler2D uBloom;
 uniform float uTime; uniform float uBloomAmt; uniform float uExposure; uniform float uVeil; uniform vec3 uVeilColor;
 uniform sampler2D uDepth;
 uniform vec3 uMist;
+uniform float uClose;
 uniform float uEngine;
 uniform float uSmooth;
 uniform float uDensity;
@@ -140,6 +141,19 @@ void main() {
   // Linearize the 0.1..420 perspective depth. Leave sky pixels clear.
   float z = texture(uDepth,uv).r;
   float meters = 42. / (420. - z * 419.9);
+  // Up close the sea behind the players goes out of focus.
+  float blur = uClose*smoothstep(12.,26.,meters);
+  if(blur>.01) {
+    vec3 sum=col; float n=1.;
+    for(int i=0;i<10;i++) {
+      float a=float(i)*2.4;
+      vec2 at=uv+vec2(cos(a),sin(a))*sqrt(float(i)+.6)*1.7*blur/uCss;
+      // Leave the animal's own light out of the blur.
+      float far=step(.9918,texture(uDepth,at).r);
+      sum+=far*texture(uScene,at).rgb; n+=far;
+    }
+    col=sum/n;
+  }
   if(uShadowLift>.5) {
     // Meter warm fur or cool skin in the foreground depth range. Lift
     // mid-shadows proportionally, leaving black water and hot rims alone.
@@ -225,7 +239,7 @@ export interface PostSettings {
   shadowLift?: number;
   engine?: number;
   shafts?: number;
-  spot?: readonly number[]; ripple?: V3; sea?: number; split?: number; mist?: V3; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
+  spot?: readonly number[]; ripple?: V3; sea?: number; split?: number; mist?: V3; close?: number; density?: number; tint?: V3; rays?: number; sunX?: number; threshold?: number;
   bloom: number; exposure: number; veil: number; veilColor: V3; wobble: number; aberr: number; grain: number; flash: number;
 }
 
@@ -319,6 +333,7 @@ export class Post {
     gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
     gl.uniform1f(p.u.uEngine,s.engine ?? 0);
     gl.uniform1f(p.u.uSmooth,this.msaa ? 0 : 1);
+    gl.uniform1f(p.u.uClose, s.close ?? 0);
     gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);
     gl.uniform3fv(p.u.uTint, s.tint ?? s.veilColor);

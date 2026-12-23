@@ -242,3 +242,41 @@ it('keeps open water drawing independent of the gathered fish',()=>{
   expect(setPart).not.toHaveBeenCalled();
   control.dispose();
 });
+
+/** The same input, with the camera already beside the first animal. */
+function near() {
+  const s=setup(), world=Object.assign(s.world,{close:0,perform:vi.fn(),playPose:vi.fn(),guide:vi.fn()});
+  world.focus.mockImplementation((i:number)=>{world.close=i;});
+  return {...s,world};
+}
+const kinds=()=>conduct.mock.calls.map(([c])=>c.kind);
+it('up close, a tap sounds at once and a second one goes back',()=>{
+  const {send,world,control}=near();
+  send('pointerdown',200,400,1,0,1000);send('pointerup',200,400,1,0,1070);
+  expect(kinds()).toEqual(['feature']);
+  send('pointerdown',204,402,1,0,1200);send('pointerup',204,402,1,0,1260);
+  expect(kinds()).toEqual(['feature']);
+  expect(world.focus).toHaveBeenLastCalledWith(-1);
+  control.dispose();
+});
+it('up close, a long rest and then a line is a tune, and a rest alone is a solo',()=>{
+  const {send,control}=near();
+  send('pointerdown',100,400,1,0,1000);vi.advanceTimersByTime(600);
+  for(let i=1;i<=8;i++)send('pointermove',100+i*18,400-i*9,1,0,1600+i*40);
+  send('pointerup',244,328,1,0,1960);
+  expect(kinds()).toEqual(['solo','solo','tune']);
+  conduct.mockClear();
+  send('pointerdown',100,400,1,0,3000);vi.advanceTimersByTime(600);
+  send('pointermove',106,404,1,0,3500);send('pointerup',106,404,1,0,3700);
+  expect(kinds()).toEqual(['solo','solo']);
+  control.dispose();
+});
+it('up close, a slow circle calls the choir and saves no lead',()=>{
+  const {send,control}=near();
+  send('pointerdown',260,400,1,0,1000);
+  for(let i=1;i<=40;i++)send('pointermove',180+80*Math.cos(i*Math.PI/20),400+80*Math.sin(i*Math.PI/20),1,0,1000+i*70);
+  send('pointerup',260,400,1,0,3810);
+  expect(kinds().at(-1)).toBe('choir');
+  expect(setPart).not.toHaveBeenCalled();
+  control.dispose();
+});
