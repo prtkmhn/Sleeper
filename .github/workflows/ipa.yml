@@ -107,14 +107,14 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           mkdir -p look
           xcrun simctl install "$id" dd/Build/Products/Debug-iphonesimulator/Lull.app
-          for song in focus sleep move; do
+          for song in sleep focus move sleep; do  # the first start is slow: open it again last
             xcrun simctl launch --terminate-running-process "$id" com.prtkmhn.lull -play $song
             sleep 30
             xcrun simctl io "$id" screenshot look/$song-1.png
             sleep 8
             xcrun simctl io "$id" screenshot look/$song-2.png
           done
-          xcrun simctl spawn "$id" log show --last 4m --style compact --predicate 'process == "Lull" AND eventMessage BEGINSWITH "Lull:"' | tee look/log.txt | tail -n 40
+          xcrun simctl spawn "$id" log show --last 6m --style compact --predicate 'process == "Lull" AND eventMessage BEGINSWITH "Lull:"' | tee look/log.txt | tail -n 40
       - uses: actions/upload-artifact@v4
         if: always()
         with:
