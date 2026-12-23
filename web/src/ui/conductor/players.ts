@@ -50,7 +50,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
       }
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
-      const groups=world.groups, tip=!!document.querySelector('.g-foot > .g-hint:not(:empty)');
+      const groups=world.groups, tip=!!document.querySelector('.g-foot > :is(.g-hint:not(:empty),.water-action)');
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
         const visible = groups[i] && !muted.has(i) && (close<0 || i===close || i===(close+1)%groups.length);
         const bright = i===solo || i===close || i===touched || t-start<8000 || (until.get(i) ?? 0)>t;
