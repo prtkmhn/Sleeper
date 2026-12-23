@@ -3216,7 +3216,8 @@ export class Creatures {
       const body=clamp(focal*radius/depth,3,46);
       const gap=Math.max(0,d-body);
       if(gap>reach || d>Math.max(reach,body+12)) return;
-      const cost=gap>0?gap+.15*d:d/body*.2+depth*.01;
+      // A slim animal over a big glassy one is the one you mean.
+      const cost=gap>0?gap+.15*d:d/body*.2+depth*.01+body*.006;
       if(cost<score){score=cost;best=i;member=candidate;}
     };
     this.pods.forEach((pod,i)=>{
