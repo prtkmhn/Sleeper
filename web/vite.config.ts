@@ -1,9 +1,23 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'lull-offline-shell',
+    apply: 'build',
+    async writeBundle({ dir }, bundle) {
+      // The first page load predates service worker control. Include lazy sea
+      // code and audio workers as well as the page, but never preload music.
+      if (!dir) return;
+      const files = Object.keys(bundle).filter(file => /\.(css|js)$/.test(file)).sort();
+      const worker = join(dir, 'sw.js');
+      const source = await readFile(worker, 'utf8');
+      await writeFile(worker, source.replace('/* shell */ []', JSON.stringify(files.map(file => '/' + file))));
+    },
+  }],
   // Dependencies can be shared between worktrees. Keep the running
   // preview's optimized modules local and skip the separate garden host.
   cacheDir: '.build/vite',

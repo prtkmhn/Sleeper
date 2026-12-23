@@ -3,6 +3,7 @@ import { LullEngine } from '../dsp/engine';
 import { applyMessage, type FromEngine, type ToEngine } from './messages';
 
 declare const sampleRate: number;
+declare const currentTime: number;
 declare function registerProcessor(name: string, ctor: unknown): void;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
@@ -18,11 +19,14 @@ class LullProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (ev: MessageEvent<ToEngine>) => applyMessage(this.engine, ev.data);
   }
 
-  process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const out = outputs[0];
     const L = out[0];
     const R = out[1] ?? out[0];
-    this.engine.process(L, R, L.length);
+    // The recorded music of the song, when one plays (audio/beds.ts).
+    const [bedL, bedR] = inputs[0] ?? [];
+    this.engine.bed.time = currentTime;
+    this.engine.process(L, R, L.length, bedL, bedR);
     this.sinceTelemetry += L.length;
     if (this.sinceTelemetry >= sampleRate / 30) {
       this.sinceTelemetry = 0;

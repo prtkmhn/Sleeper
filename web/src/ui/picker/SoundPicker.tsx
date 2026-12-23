@@ -19,7 +19,7 @@ const LIT: Record<string, [string, string]> = {
 interface Props {
   onChoose: (id: string) => void;
   onClose: () => void;
-  onNavigate: (page: 'favorites' | 'energy') => void;
+  onNavigate: (page: 'favorites' | 'energy' | 'listen') => void;
   /** Let the day choose. */
   onAuto: () => void;
   /** What someone typed: a mood, a length, a noise colour or a guided session. */
@@ -53,6 +53,7 @@ export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focu
         </button>
         <button type="button" className="word" onClick={() => onNavigate('favorites')}>Favorites</button>
         <button type="button" className="word" onClick={() => onNavigate('energy')}>Energy</button>
+        <button type="button" className="word" aria-label="Listening library" onClick={() => onNavigate('listen')}>Listen</button>
       </nav>
       <div className="column">
         {STAGE_WORLDS.map((world) => (

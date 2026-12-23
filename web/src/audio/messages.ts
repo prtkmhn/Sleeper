@@ -1,6 +1,7 @@
 import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import type { EngineTelemetry } from '../dsp/engine';
 import type { SampleBank } from '../dsp/sampler';
+import type { BedPlan } from '../dsp/bed';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
 import type { Lives, Parts } from '../core/voices';
@@ -25,6 +26,7 @@ export type ToEngine =
   | { type: 'texture'; t: number }
   | { type: 'ambience'; a: number }
   | { type: 'call' }
+  | { type: 'bed'; plan: BedPlan }
   | { type: 'conduct'; cmd: import('../core/stage').ConductCmd };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
@@ -51,6 +53,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'texture': e.setTexture(m.t); break;
     case 'ambience': e.setAmbience(m.a); break;
     case 'call': e.callAnimal(); break;
+    case 'bed': e.setBed(m.plan); break;
     case 'conduct': e.conduct(m.cmd); break;
   }
 }

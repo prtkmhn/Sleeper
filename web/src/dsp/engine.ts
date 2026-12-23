@@ -1,5 +1,6 @@
 import { voiceLead } from './voice-leading';
 import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
+import { Bed, type BedPlan } from './bed';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
 import { leanOf } from '../core/lean';
@@ -65,6 +66,7 @@ export interface EngineTelemetry {
   full?: number;      // 0..1 how full the song is now (its own shape with the Tide)
   section?: import('./score').SongSection;
   featured?: Part;    // the part improvising in front, while it does
+  layers?: string;    // over a recorded bed: what the calm-to-full slider lets in, e.g. 'bed water fish bass'
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
@@ -76,6 +78,8 @@ export class LullEngine {
   mode!: ModeSpec;
   band?: StageBand;
   private outgoing?: StageBand;
+  /** The recorded music under the song. Outlives a change of song, so the old recording can fade. */
+  readonly bed: Bed;
   /** What is heard now: the goal, or a glide toward it after a swipe to a neighbouring soundscape. */
   private params!: SoundParams;
   private goal!: SoundParams;
@@ -280,6 +284,7 @@ export class LullEngine {
     this.ocean = new Ocean(sr, seed);
     this.bubble = new Blip(sr);
     this.composer = new Composer(seed);
+    this.bed = new Bed(sr);
     this.mixLpL = new Svf(sr);
     this.mixLpR = new Svf(sr);
   }
@@ -417,6 +422,9 @@ export class LullEngine {
     this.hushColor = color;
     if (this.band) this.tintNoise(color);
   }
+
+  /** Which recordings sound when, or none. Their sound itself comes in with process(). */
+  setBed(plan: BedPlan): void { this.bed.plan(plan); }
 
   play(): void {
     if (!this.gateTarget && this.mode) {
@@ -1106,13 +1114,18 @@ export class LullEngine {
 
   // ---------------------------------------------------------------- audio
 
-  private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number) {
+  private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number, bedL?: Float32Array, bedR = bedL) {
     b.bank = this.bank;
     b.rates = this.targetRate;
     b.parts = this.parts;
     b.lives = this.lives;
     b.trims = this.trims;
-    b.tide = this.tide;
+    const bed = this.bed;
+    b.bed = bed.on ? bed : undefined;
+    b.tide = b.bed && bed.tide >= 0 ? bed.tide : this.tide;
+    if (!bedL) bed.rest();
+    if (!b.bed) this.telemetry.layers = undefined;
+    else if (this.sampleClock % 4096 < n) this.telemetry.layers = ['bed', this.ocean.active && 'water', bed.fish > 0.05 && 'fish', bed.bass > 0.4 && 'bass', bed.beat > 0.05 && b.seats.some(s => s.inst === 'beat') && 'beat'].filter(Boolean).join(' ');
     b.seed = this.seed;
     b.cadence = this.goal.leading === 'steps' ? this.goal.tempo : undefined;
     const hits = this.ocean.hits, strikes = this.ocean.strikes;
@@ -1123,7 +1136,8 @@ export class LullEngine {
         this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
         this.seaGain += ((this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
         this.hushGain += (this.hush * this.hush * HUSH - this.hushGain) * 3 * SUB / this.sr;
-        this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right));
+        this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
+        bed.ease(SUB / this.sr, this.tide, b);
       }
       b.tickAudio(!!this.gateTarget);
       let a = b.left, c = b.right;
@@ -1142,6 +1156,12 @@ export class LullEngine {
         }
         if (!this.blendLeft) { this.params = this.goal; this.blendFrom = null; this.outgoing = undefined; }
       }
+      if (bedL) {
+        // The page fades old and new recordings itself, so they stay outside the glide above.
+        bed.tick(bedL[i], bedR![i]);
+        a += bed.left;
+        c += bed.right;
+      }
       if (this.ocean.active) {
         this.ex.fill(0);
         this.ocean.tick(this.ex);
@@ -1159,13 +1179,14 @@ export class LullEngine {
     if (strikes !== this.ocean.strikes) this.hit('thunder');
   }
 
-  process(outL: Float32Array, outR: Float32Array, frames: number): void {
+  /** `bedL`, `bedR`: the recorded music, if any is playing. Stages only. */
+  process(outL: Float32Array, outR: Float32Array, frames: number, bedL?: Float32Array, bedR?: Float32Array): void {
     if (!this.mode) {
       outL.fill(0, 0, frames);
       outR.fill(0, 0, frames);
       return;
     }
-    if (this.band) return this.renderBand(this.band, outL, outR, frames);
+    if (this.band) return this.renderBand(this.band, outL, outR, frames, bedL, bedR);
     const m = this.mode;
     const sr = this.sr;
     const lv = this.lv;

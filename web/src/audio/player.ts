@@ -4,6 +4,7 @@ import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/type
 import { applyMessage, type FromEngine, type ToEngine } from './messages';
 import workletUrl from './lull-worklet.ts?worker&url';
 import { loadBank } from './bank';
+import { Beds } from './beds';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
 
@@ -16,6 +17,20 @@ export class LullPlayer {
   /** The listener's own seed for the engine; set before the first start. */
   seed = 0;
   private ctx?: AudioContext;
+  private main?: GainNode;
+  private previewing = false;
+
+  /** Keep the engine, timer fades and selected output intact while a preview plays. */
+  previewOutput() {
+    const ready = this.start();
+    return { ctx: this.ctx, ready };
+  }
+
+  duck(active: boolean): void {
+    this.previewing = active;
+    if (!this.main || !this.ctx) return;
+    this.main.gain.setTargetAtTime(active ? 0 : 1, this.ctx.currentTime, active ? .025 : .12);
+  }
   private node?: AudioWorkletNode | ScriptProcessorNode;
   private fallback?: LullEngine;
   private listeners = new Set<Listener>();
@@ -25,6 +40,8 @@ export class LullPlayer {
   /** Number of recorded instruments loaded so far (the engine uses synth voices for the rest). */
   instrumentsLoaded = 0;
   private bankListeners = new Set<(n: number) => void>();
+  /** Recorded music, for the songs that have it. */
+  readonly beds = new Beds((plan) => this.send({ type: 'bed', plan }));
 
   private lastFrame = 0;
   private forceFallback = false;
@@ -61,7 +78,11 @@ export class LullPlayer {
   }
 
   private dispose(): void {
+    this.beds.detach();
     this.node?.disconnect();
+    this.main?.disconnect();
+    this.main = undefined;
+    this.previewing = false;
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {});
     this.node = this.ctx = this.fallback = undefined;
     this.configuredMode = undefined;
@@ -92,44 +113,49 @@ export class LullPlayer {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx({ latencyHint: 'playback' });
     this.ctx = ctx;
+    const main = this.main = ctx.createGain();
+    main.connect(ctx.destination);
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
     // A call or an alarm stops the sound on a phone. Once it lets go, the music comes back by itself.
     ctx.addEventListener('statechange', () => { if (ctx === this.ctx && ctx.state === 'suspended') this.carryOn(); });
     // Observe rejection even while the worklet module is in flight.
     void resumed.catch(() => {});
+    void this.beds.load();
     try {
       if (this.forceFallback || !ctx.audioWorklet) throw new Error('no worklet');
       await ctx.audioWorklet.addModule(workletUrl);
       if (ctx !== this.ctx) return;
-      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { seed: this.seed } });
+      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 1, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { seed: this.seed } });
       node.port.onmessage = (ev: MessageEvent<FromEngine>) => { if (this.ctx === ctx) this.emit(ev.data.t, ev.data.silent); };
       node.onprocessorerror = () => {
         if (this.ctx === ctx) { this.failed = true; this.forceFallback = true; }
       };
-      node.connect(ctx.destination);
+      node.connect(main);
       this.node = node;
       this.usingWorklet = true;
     } catch {
       if (ctx !== this.ctx) return;
       // Fallback for old browsers: run the engine on the main thread.
       const engine = new LullEngine(ctx.sampleRate, this.seed || ((Math.random() * 1e9) >>> 0));
-      const sp = ctx.createScriptProcessor(2048, 0, 2);
+      const sp = ctx.createScriptProcessor(2048, 2, 2);
       let frames = 0;
       sp.onaudioprocess = (ev) => {
         if (this.ctx !== ctx) return;
         const L = ev.outputBuffer.getChannelData(0);
         const R = ev.outputBuffer.getChannelData(1);
-        engine.process(L, R, L.length);
+        engine.bed.time = ctx.currentTime;
+        engine.process(L, R, L.length, ev.inputBuffer.getChannelData(0), ev.inputBuffer.getChannelData(1));
         frames += L.length;
         if (frames > ctx.sampleRate / 30) { frames = 0; this.emit({ ...engine.telemetry, hits: [...engine.telemetry.hits] }, engine.isSilent); }
       };
-      sp.connect(ctx.destination);
+      sp.connect(main);
       this.node = sp;
       this.fallback = engine;
     }
     await resumed;
     if (ctx !== this.ctx) return;
+    this.beds.attach(ctx, this.node);
     if (this.lastOcean) this.setOcean(this.lastOcean);
     if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
     this.send({ type: 'texture', t: this.lastTexture });
@@ -155,8 +181,10 @@ export class LullPlayer {
     this.lastFrame = performance.now();
     this.telemetry = t;
     for (const l of this.listeners) l(t, silent);
+    if (silent && !this.wanted) this.beds.hold();
+    else this.beds.tick();
     // Paused and silent for a while: let the sound hardware sleep and save the battery. Play wakes it.
-    if (!silent || this.wanted || this.onWatch) this.quietSince = this.lastFrame;
+    if (!silent || this.wanted || this.onWatch || this.previewing) this.quietSince = this.lastFrame;
     else if (this.lastFrame - this.quietSince > 20000 && this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {});
   }
   private quietSince = 0;
@@ -177,6 +205,7 @@ export class LullPlayer {
     if (!this.ready) return;
     this.send({ type: 'mode', mode, params });
     this.configuredMode = mode.id;
+    this.beds.choose(mode.id);
   }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
   setTrims(trims: LayerTrims): void { this.send({ type: 'trims', trims }); }
@@ -205,7 +234,9 @@ export class LullPlayer {
   play(): void {
     this.wanted = true;
     this.pendingPlay = !!this.waitingForWater;
-    if (!this.pendingPlay) this.send({ type: 'play' });
+    if (this.pendingPlay) return;
+    this.beds.play();
+    this.send({ type: 'play' });
   }
   pause(): void { this.wanted = this.pendingPlay = false; this.send({ type: 'pause' }); }
   chime(): void { this.send({ type: 'chime' }); }

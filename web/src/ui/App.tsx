@@ -8,6 +8,7 @@ import { Output } from './Output';
 import { Sheet } from './Sheet';
 import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
 import { Favorites } from './picker/Favorites';
+import { ListeningLibrary } from './picker/ListeningLibrary';
 import { SoundPicker } from './picker/SoundPicker';
 import { publicStage, stageFromSearch } from './sounds';
 import { useDeliberateTaps } from './taps';
@@ -20,7 +21,7 @@ export function openSoundMood(): void {
   window.dispatchEvent(new Event(OPEN_SOUND_MOOD));
 }
 
-type ShellSheet = 'library' | 'describe' | 'timer' | 'mix' | 'sensors' | 'settings' | 'favorites' | 'energy' | 'output';
+type ShellSheet = 'library' | 'describe' | 'timer' | 'mix' | 'sensors' | 'settings' | 'favorites' | 'energy' | 'output' | 'listen';
 type SheetName = GardenSheet | ShellSheet | { session: string } | null;
 
 export function useNow(ms: number): number {
@@ -86,6 +87,7 @@ export function App() {
           onAuto={() => { startAuto(); close(); }} onAsk={(words) => { void startPrompt(words); close(); }} />
       )}
       {sheet === 'favorites' && <Favorites onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
+      {sheet === 'listen' && <ListeningLibrary onClose={close} onBack={openLibrary} />}
       {sheet === 'energy' && <EnergySheet onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
       {sheet === 'timer' && <TimerSheet onClose={close} onSession={(session) => setSheet({ session })} />}
       {(sheet === 'mix' || sheet === 'noise') && <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />}
