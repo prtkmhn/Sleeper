@@ -83,7 +83,7 @@ describe('living cast', () => {
   it('calling selects the hero, flashes its voice and records the visitor for the next selection', () => {
     const animals = Object.assign(Object.create(Creatures.prototype), {
       pods: [{ sp: SPECIES.mola }, { sp: SPECIES.octopus }],
-      controlCount: 2, cast: [{ voice: 'pad' }, { voice: 'bells' }], flash: [], formations: [new Formation(2), new Formation(2)],
+      controlCount: 2, cast: [{ voice: 'pad' }, { voice: 'bells' }], flash: [], singUntil: [], formations: [new Formation(2), new Formation(2)],
     });
     expect(animals.call()).toBe('mola');
     expect(animals.passing).toBe(0);
