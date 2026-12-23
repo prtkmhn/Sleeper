@@ -100,7 +100,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const contacts=new Map<number,Sample>();
   let path:Sample[]=[], hit=-1, held=false, dragging=false;
   let echoes=player.telemetry.echoes, distance=0, sounded=0;
-  let mouse=false, close=-1, partner=-1, pending=0;
+  let mouse=false, close=-1, partner=-1;
   let replay:Sample[]=[], replayAt=0, echoesUntil=0;
   const back=root.ownerDocument?.createElement('button');
   if(back){
@@ -108,7 +108,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     back.setAttribute('aria-label','Back to wide view');
     root.after(back);
   }
-  function wide(){if((world?.close??-1)>=0)actions.did?.('back');clearTimeout(pending);tapped=undefined;world?.focus(-1);actions.proximity?.(false);if(back)back.hidden=true;}
+  function wide(){if((world?.close??-1)>=0)actions.did?.('back');tapped=undefined;world?.focus(-1);actions.proximity?.(false);if(back)back.hidden=true;}
   if(back)back.onclick=wide;
   function tune(i:number,keep:boolean){
     if(!world?.groups[i])return;
@@ -320,17 +320,20 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const p=point(e), a=path[0];
     if(pair && close<0)world?.zoom?.(map?1:0);
     if(close>=0 && world && !map){
-      if(pair || held){cancel();return;}
       path.push(p);
-      const i=close, part=musician(world,i).part;
-      const kind=dragging?'lead':closeStroke(path,partner>=0,true);
+      // A finger that rested into the solo and then drew has drawn a tune.
+      const drew=path.some(q=>Math.hypot(q.x-a.x,q.y-a.y)>=24);
+      if(pair || held && !drew){cancel();return;}
+      if(solo>=0)partAction(solo,'solo');
+      const i=close, part=musician(world,i).part, read=held?'tune':closeStroke(path,partner>=0,true);
+      // A slow circle looks like a lead until it closes.
+      const kind=dragging && read!=='choir'?'lead':read;
+      if(dragging && kind==='choir')letGo();
       if(kind!=='wait' && kind!=='feature')actions.did?.(kind);
       if(kind==='feature'){
+        // The first tap already sounds. A second one right after it goes back.
         if(tapped && p.t-tapped.t<320 && Math.hypot(p.x-tapped.x,p.y-tapped.y)<36)wide();
-        else {
-          tapped=p;
-          pending=window.setTimeout(()=>{if(world.close===i)partAction(i,'cue');},320);
-        }
+        else {tapped=p;partAction(i,'cue');}
       }else if(kind==='lead'){lead(p);letGo(true);}
       else if(kind==='tune')tune(i,true);
       else if(kind==='next')world.focus((i+(a.x>p.x?1:-1)+world.groups.length)%world.groups.length);
@@ -506,7 +509,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       world?.hold?.(-1); feature(-1); leave();
       world?.groups.forEach((_,i)=>{ world.dim?.(i,1); world.mute?.(i,false); });
       light.clear();
-      clearTimeout(pending);back?.remove();actions.proximity?.(false);
+      back?.remove();actions.proximity?.(false);
       root.replaceChildren(); everyFrame.delete(frame);
       el.removeEventListener('wheel',wheel);
       el.removeEventListener('pointerdown',down);
