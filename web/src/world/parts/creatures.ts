@@ -1754,6 +1754,8 @@ const CROSSING_START = 3;
 const CROSSING_END = 9;
 const apparentLength = (sp: Species) => sp.id === 'mola' ? .88 : sp.id === 'manta' ? 1.35 : sp.id === 'narwhal' ? 1.32 : sp.id === 'octopus' ? 1.62 : 1.05;
 
+interface Portrait { dir:V3; size:number; weight:number; bank:number }
+
 class Swimmer {
   bend = 0; roll = 0;
   private goal?: V3;
@@ -1802,24 +1804,26 @@ class Swimmer {
     this.roll += ((bank ? -.36 * window : 0) - this.roll) * (1 - Math.exp(-dt * 2.7));
   }
 
-  model(pos = this.pos): Float32Array {
-    let f = this.dir;
+  model(pos = this.pos, pose?: Portrait): Float32Array {
+    let f = pose?.dir ?? this.dir;
+    const natural=1-(pose?.weight??0);
     if (this.tilt) {
-      const flat = Math.hypot(f[0], f[2]) || 1, a = clamp(Math.asin(clamp(f[1], -1, 1)) + this.tilt, -1.35, 1.35);
+      const flat = Math.hypot(f[0], f[2]) || 1, a = clamp(Math.asin(clamp(f[1], -1, 1)) + this.tilt*natural, -1.35, 1.35);
       f = [f[0] / flat * Math.cos(a), Math.sin(a), f[2] / flat * Math.cos(a)];
     }
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
     if(this.loop){
-      const c=Math.cos(this.loop), s=Math.sin(this.loop);
+      const c=Math.cos(this.loop*natural), s=Math.sin(this.loop*natural);
       const nose=add(scale(f,c),scale(up,s));
       up=add(scale(up,c),scale(f,-s));
       f=nose;
     }
-    const cr = Math.cos(this.roll + this.twist), sr = Math.sin(this.roll + this.twist);
+    const bank=(this.roll+this.twist)*natural+(pose?.bank??0);
+    const cr = Math.cos(bank), sr = Math.sin(bank);
     const up2 = add(scale(up, cr), scale(side, sr));
     side = cross(f, up2); up = up2;
-    const s = this.size;
+    const s = pose?.size ?? this.size;
     return new Float32Array([f[0] * s, f[1] * s, f[2] * s, 0, up[0] * s, up[1] * s, up[2] * s, 0, side[0] * s, side[1] * s, side[2] * s, 0, pos[0], pos[1], pos[2], 1]);
   }
 }
@@ -3064,6 +3068,53 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
+  private portraits=new Map<number,Portrait>();
+  private facing:number[]=[];
+
+  /** Interpolate image position and angular size, then unproject. Linear
+   * world travel would accelerate sharply at the near end of the glide. */
+  framePlayers(f:Frame,previous:number,current:number,t:number,zoom:number){
+    this.portraits.clear();
+    if(!zoom){this.facing.length=0;return;}
+    const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
+    const role=(i:number,lead:number)=>lead<0?0:i===lead?1:i===(lead+1)%this.controlCount?2:0;
+    for(let i=0;i<this.controlCount;i++){
+      const a=role(i,previous), b=role(i,current);
+      const w=(a?1-t:0)+(b?t:0);
+      if(!w)continue;
+      const side=((a===2?1-t:0)+(b===2?t:0))/w;
+      const pod=this.pods[i], school=this.schools[i-this.pods.length], form=this.formations[i];
+      const sp=(pod??school).sp, wing=sp.swim==='wing';
+      const count=Math.min(form.visible,school?5:1);
+      const sizes:number[]=[];
+      for(let j=0;j<count;j++){
+        const k=j*4, sw=pod?.leader, size=sw?.size??school.bufPos[k+3];
+        const dir:V3=sw?.dir??[school.bufDir[k],school.bufDir[k+1],school.bufDir[k+2]];
+        const delta=sub(form.positions[j],f.cam), depth=Math.max(1,dot(delta,f.fwd));
+        const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
+        const drift=Math.sin(f.time*.54+i);
+        const x=j ? (j%2?-.49:.49) : mix(.026*drift,.69,side);
+        const y=j ? (j>2?-.15:.16)+.015*drift : mix(.014*drift,.32,side);
+        const width=j ? .21 : mix(wing?.49:.56,.205,side);
+        const z=1/mix(1/depth,1/(j?10:side*2+7),w);
+        const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
+        const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
+        const p=add(f.cam,scale(add(f.fwd,add(scale(right,px),scale(up,py))),z));
+        form.positions[j]=p;
+        const heading=norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift))));
+        const pose={dir:norm(add(scale(dir,1-w),scale(heading,w))),weight:w,
+          size:z*mix(size/depth,2*width/(sp.length*f.proj[0]),w),bank:w*(wing?.85:.06)*sign};
+        if(!j)this.portraits.set(i,pose);
+        if(!sw) {
+          school.bufPos.set(p,k);school.bufPos[k+3]=pose.size;school.bufDir.set(pose.dir,k);
+          sizes.push(size);
+
+        }
+      }
+      if(school){update(this.gl,school.inst,4,school.bufPos,count*4);update(this.gl,school.inst,5,school.bufDir,count*4);sizes.forEach((size,j)=>school.bufPos[j*4+3]=size);}
+    }
+  }
+
   private picked = -1;
   private member = 0;
   private history: {x:number;y:number;t:number}[][] = [];
@@ -3075,10 +3126,11 @@ export class Creatures {
     const sw=pod && (j?pod.members[j-1].sw:pod.leader);
     const [x,y,z]=form.positions[j], w=m[3]*x+m[7]*y+m[11]*z+m[15];
     if(w<.5)return null;
-    const axis=sw ? sw.model(form.positions[j]) : school.bufDir.subarray(j*4,j*4+3);
+    const pose=this.portraits.get(i+j*100);
+    const axis=sw ? sw.model(form.positions[j],pose) : school.bufDir.subarray(j*4,j*4+3);
     const [a,b,c]=norm([axis[0],axis[1],axis[2]]);
     const dx=(m[0]*a+m[4]*b+m[8]*c)*width, dy=-(m[1]*a+m[5]*b+m[9]*c)*height;
-    const size=sw ? sw.size*pod.sp.length : school.sp.length*school.bufPos[j*4+3];
+    const size=sw ? (pose?.size??sw.size)*pod.sp.length : school.sp.length*school.bufPos[j*4+3];
     const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
     const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
     return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
@@ -3644,7 +3696,7 @@ export class Creatures {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
         if (aloft && !up(sw)) continue;
         gl.uniform2f(p.u.uMember, form.alpha[j], j);
-        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j]));
+        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],j?undefined:this.portraits.get(pi)));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
         // Glide on a small stroke, sprint on a full one.

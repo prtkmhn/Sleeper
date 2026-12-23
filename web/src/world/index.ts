@@ -92,6 +92,7 @@ export interface World {
   inspect(kind: string, yaw?: number): void;
   /** Round 5: the camera follows group i (the real "find an animal"); -1 lets go. */
   focus(i: number): void;
+  readonly close?: number;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
   stats(): { level: number; frameMs: number; width: number; height: number; fps: number; animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
@@ -318,6 +319,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let full = .5, fullness = .5, lamp = 0, lampAt = [.5, .5, .5];
   let focused = -1, focusStart = 0;
   let ripple: V3 = [0,0,-100];
+  let contactAt=0, previous=-1, fromZoom=0, zoom=0, still=false;
   const follow = [new Spring(), new Spring(), new Spring()];
   // the last frame's view, so a touch lands where you see it
   let lastFwd: V3 = [0, 0, -1], lastFov = 80, stageDist = 30;
@@ -470,7 +472,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (!dive.swapped && p >= 0.5) {
         dive.swapped = true;
         shown = { realm: scene.realm, depth: scene.depth, key: '' };
-        focused = -1;
+        previous = focused = -1; fromZoom = zoom = 0;
         samples = maxAnimals = 0;
         activeStage = normalizeScene();
         if (!dive.sideways) shownLook = look;
@@ -521,13 +523,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       pulledX = pulledY = 0;
     } else if (gripped) spin *= Math.exp(-dt * 16);
     else { dragYaw += spin * dt; spin *= Math.exp(-dt * 1.7); }
-    if (focused >= 0 && time - focusStart > 6) focused = -1;
+    if (focused >= 0 && time - contactAt > 10) world.focus(-1);
+    const phase=clamp((time-focusStart)/(still?.32:1.08));
+    const glide=still ? Number(phase>=.5) : smooth(0,1,phase);
+    if(still && phase<1) veil=Math.max(veil,Math.sin(phase*Math.PI)**2);
+    zoom=mix(fromZoom,focused>=0?1:0,glide);
     yaw = damp(yaw, dragYaw, 13, dt);
     elevation = damp(elevation, dragPitch, 11, dt);
     const orbit = yaw + dolly.bearing;
     const stage: V3 = [0, shown.depth, 0];
     // The first reef-only frame paints before the animals exist.
-    const glance = frozen !== null || reefOnly || focused >= 0 ? null : creatures.glance();
+    const glance = frozen !== null || reefOnly ? null : creatures.glance();
     const aim: V3 = glance ? add(stage, glance) : stage;
     const angle = elevation + Math.max(0, distance) ** 2 * 0.57;
     const radius = R * Math.cos(angle);
@@ -610,14 +616,11 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
-    const target = !reefOnly && focused >= 0 ? creatures.groupPos(focused) ?? (focused === 0 ? creatures.heroPos() : null) : null;
-    const group = target ? creatures.groups[focused] : null;
-    // Leave room for the tips of the pectoral fins as the animal banks.
-    const span = group && /whale|humpback|manta|ray/i.test(group.id) ? 19
-      : group?.school ? 13 : group?.id === 'sailfish' ? 11 : 9.4;
-    const framing = target ? add(target, scale(fwd, -Math.max(9, span / (Math.tan(fov / 2) * Math.min(.8, 1.65 * aspect))))) : cam;
-    const response = target ? 5 + 5 * smooth(.65, 1.45, time - focusStart) : 5;
-    cam = cam.map((v,i) => v + follow[i].step(framing[i] - v, dt, response)) as V3;
+    // Stay inside the wide camera's clearance. The animal meets us in
+    // open water, so a turn around a rock never pulls the eye through it.
+    const target=zoom>0;
+    const framing=target ? clearOf(add(cam,scale(fwd,zoom*1.2))) : cam;
+    cam=cam.map((v,i)=>v+follow[i].step(framing[i]-v,dt,14)) as V3;
     lastFwd = fwd; stageDist = Math.hypot(cam[0] - stage[0], cam[1] - stage[1], cam[2] - stage[2]);
     const view = lookAt(cam, add(cam, fwd), [0, 1, 0]);
     const proj = perspective(fov, aspect, 0.1, 420);
@@ -661,6 +664,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
           replay = false;
         }
       } else creatures.update(dt, f, disturb);
+      creatures.framePlayers(f,previous,focused,glide,zoom);
     }
     // draw
     if (engine) {
@@ -758,7 +762,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     creatures?.splashes.splice(0);
     const deepWater = activeStage?.world === 'abyss';
     fullness = damp(fullness, full, .8, dt);
-    const star = creatures.soloist, at = star < 0 ? null : creatures.screenOf(viewProj, star);
+    const star = focused>=0 ? focused : creatures.soloist, at = star < 0 ? null : creatures.screenOf(viewProj, star);
     if (at) {
       const next = [.5 + .5 * at.x, .5 + .5 * at.y, clamp(at.r * 2, .3, .5)];
       lampAt = lamp < .02 ? next : lampAt.map((v, i) => damp(v, next[i], 4, dt));
@@ -779,7 +783,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       tide: reefOnly ? null : controls.look, css: [W, H],
       shadowLift: activeStage?.id==='relax' ? 1 : activeStage?.id==='sleep' ? 2 : 0,
       engine, shafts: integrate ? (debug===5 ? 2 : 1) : 0,
-      spot: [...lampAt, lamp * .85],
+      spot: zoom>0 ? [.5,.5,.24,.72*zoom] : [...lampAt, lamp * .85],
       sea: shoreKind, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
@@ -949,7 +953,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     release(linger) { handDepth = 0; creatures.release(linger); },
     perform(i) { lastTouch = time; creatures.perform(i); },
-    hover(i) { creatures.hover = i; },
+    hover(i) { creatures.hover = i; contactAt=lastTouch=time; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { if (v === 'thunder') boltAt = time; creatures.note(v); scenery.note?.(v); },
     song(level, part) { full = clamp(level); section = part; creatures.song(full, part); },
@@ -978,8 +982,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     lives() { return creatures.lives(map.zoom < 0.1 ? lastViewProj : null); },
     setMix(layers, trims, parts) { mixState = { layers, trims, parts: parts ?? {} }; syncMix(mixState); },
+    get close() { return focused; },
     focus(i) {
-      if (focused !== i) focusStart = time;
+      if (focused !== i) {
+        contactAt=time;previous=focused;fromZoom=zoom;focusStart=time;
+        still=!!canvas.closest('[data-still]') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;
     },

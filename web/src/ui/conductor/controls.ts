@@ -294,7 +294,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     // A thumb rolls a little as it taps.
     if(!mouse && !map && !held && !pair && !dragging && hit>=0 && p.t-a.t<HOLD_MS && Math.hypot(p.x-a.x,p.y-a.y)<22) {
       const i=hit;
-      cancel(); partAction(i,'cue');
+      cancel(); partAction(i,'cue'); if(world?.close!==undefined)world.focus(i);
       return;
     }
     // Only a mouse throws an animal away. A thumb that slips just lets it go.
