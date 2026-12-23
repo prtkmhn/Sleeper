@@ -792,7 +792,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       sea: shoreKind, split, ripple, threshold: deepWater ? .24 : .85,
       mist: L.mid, density: !engine && activeStage ? L.fog * 1.48 : 0,
       rays: engine ? 0 : L.rays, sunX: L.sunX, tint: !engine && activeStage ? mix3(L.top, L.accent, .4) : undefined,
-      bloom: lift * (engine ? (deepWater ? .34 : .075) : deepWater ? .48 + .22 * glow : .19 + .11 * glow), exposure: lift * (activeStage?.id === 'hibernation' ? .16+.34*zoom : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light), veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
+      bloom: lift * (engine ? (deepWater ? .34 : .075) : deepWater ? .48 + .22 * glow : .19 + .11 * glow), exposure: lift * (activeStage?.id === 'hibernation' ? .22+.28*zoom : deepWater ? .66 + 2 * L.light : .73 + .14 * L.light), veil: Math.max(veil, Math.min(0.85, map.zoom * 1.4)), veilColor: dive.t < 0 ? veilColor(L) :
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: phone && level > 0 ? 0 : .18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
