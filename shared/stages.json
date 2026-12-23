@@ -42,7 +42,7 @@
     "lullaby": {
       "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight to a quiet piano melody.",
       "tempo": { "start": 66 }, "key": "D", "scale": "major pentatonic",
-      "intro": { "seconds": 20, "order": ["bells", "pad", "arp"], "line": "Moon jellies play piano, the calf hums, then the comb jelly answers." },
+      "intro": { "seconds": 12, "order": ["bells", "pad", "arp"], "line": "Moon jellies play piano, the calf hums, then the comb jelly answers." },
       "cast": [
         { "species": "jelly", "role": "hero", "part": "bells", "instrument": "piano",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
         { "species": "babyHumpback", "role": "section", "part": "pad", "instrument": "strings", "count": 1, "plays": "the calf glides on warm strings" },
@@ -72,13 +72,13 @@
         { "species": "fireflySquid","role": "school",  "part": "arp",   "instrument": "strings", "count": 20, "plays": "blue dots blink on each string note" },
         { "species": "lantern",     "role": "section", "part": "bells", "instrument": "piano",   "count": 5,  "plays": "lights on each piano note" }
       ],
-      "ambience": { "deepHum": 0.3 },
+      "ambience": { "deepHum": 0.32, "whaleSong": 0.22 },
       "look": { "palette": ["#03031a", "#111049", "#165894", "#4fd2ff"], "light": 0.12, "fog": "light (feels vast)", "rays": 0, "particles": "blue bioluminescent sparks", "props": ["no floor, vast void"], "camera": "slow orbit" }
     },
     "study": {
       "world": "kelp", "name": "Study", "line": "A harbour seal plays lo-fi piano in warm afternoon kelp light while sardines keep the beat.",
       "tempo": { "start": 78 }, "key": "F", "scale": "major", "swing": 0.12,
-      "intro": { "seconds": 18, "order": ["bells", "pulse", "arp"], "line": "The sardines set the beat, the seal starts the piano, then the garibaldi join on strings." },
+      "intro": { "seconds": 18, "order": ["bells", "pulse", "arp"], "line": "The seal starts on piano, the sardines add a beat, then the garibaldi join on strings." },
       "cast": [
         { "species": "seal",      "role": "hero",    "part": "bells", "instrument": "piano", "count": 1,  "plays": "rolls and bobs its head on each phrase" },
         { "species": "sardine",   "role": "school",  "part": "pulse", "instrument": "beat",  "count": 22, "plays": "the school flashes silver and tightens on every beat" },
@@ -90,25 +90,25 @@
     "relax": {
       "world": "kelp", "name": "Relax", "line": "A sea otter floats on its back in the canopy above while bat rays glide below.",
       "tempo": { "start": 64 }, "key": "Bb", "scale": "major pentatonic",
-      "intro": { "seconds": 18, "order": ["bells", "pad"], "line": "The bat rays' strings swell first, then the otter's piano." },
+      "intro": { "seconds": 18, "order": ["bells", "pad"], "line": "The otter starts on piano, then the bat rays swell on strings." },
       "cast": [
         { "species": "seaOtter", "role": "hero",    "part": "bells", "instrument": "piano",   "count": 1, "plays": "floats on its back at the canopy, paws tap on each note" },
         { "species": "batRay",   "role": "section", "part": "pad",   "instrument": "strings", "count": 2, "plays": "one slow wing beat per chord" },
         { "species": "kelpStalks","role": "scenery","part": "arp",   "instrument": "synth",    "count": 0, "plays": "the nearest fronds sway on each soft chord" }
       ],
-      "ambience": { "waves": 0.3 },
+      "ambience": { "waves": 0.4, "stream": 0.18 },
       "look": { "palette": ["#121339", "#4d5289", "#ffa796", "#f299e5"], "light": 0.6, "fog": "light", "rays": 0.8, "particles": "few", "props": ["kelp canopy at the surface", "sandy floor"], "camera": "looking up toward the canopy" }
     },
     "rain": {
       "world": "kelp", "name": "Rainy Outside", "line": "Rain dimples the surface; rockfish sit on rocks and glow like piano drops.",
       "tempo": { "start": 58 }, "key": "G", "scale": "minor",
-      "intro": { "seconds": 22, "order": ["bells", "pad", "arp"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
+      "intro": { "seconds": 22, "order": ["pad", "bells", "arp"], "line": "Rain falls, then the kelp strings rise under the piano and the rockfish answer." },
       "cast": [
         { "species": "seal",       "role": "hero",    "part": "arp",   "instrument": "synth",    "count": 1, "plays": "rises to the rain rings on a soft reply" },
         { "species": "rockfish",   "role": "section", "part": "bells", "instrument": "piano",   "count": 4, "plays": "each sits on its own rock and glows when its piano drop plays" },
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],
-      "ambience": { "rain": 0.8, "thunder": 0.1 },
+      "ambience": { "rain": 0.8, "thunder": 0.045 },
       "look": { "palette": ["#041e27", "#165064", "#96c3cd", "#bfe8ff"], "light": 0.35, "fog": "medium", "rays": 0.2, "particles": "raindrops entering the water from the surface, rings on the surface", "props": ["rocks on the floor", "kelp"], "camera": "low, looking up at the rain-dimpled surface" }
     },
     "nature": {
@@ -125,7 +125,7 @@
     "focus": {
       "world": "lagoon", "name": "Focus", "line": "A manta loops overhead on strings, parrotfish play piano on the coral, clownfish answer from their anemone.",
       "tempo": { "start": 80 }, "key": "G", "scale": "major pentatonic",
-      "intro": { "seconds": 18, "order": ["arp", "bells", "pad"], "line": "The manta's strings, then the parrotfish piano, then the clownfish pad." },
+      "intro": { "seconds": 18, "order": ["arp", "bells", "pad"], "line": "The clownfish pad, then the parrotfish piano and the manta's strings." },
       "cast": [
         { "species": "manta",      "role": "hero",    "part": "pad",   "instrument": "strings", "count": 1, "plays": "one wing beat per chord, loops overhead" },
         { "species": "parrotfish", "role": "section", "part": "bells", "instrument": "piano",   "count": 2, "plays": "bites the coral on each note: a small puff of sand" },
@@ -138,7 +138,7 @@
     "deeperfocus": {
       "world": "lagoon", "name": "Deeper Focus", "line": "A whale shark glides along a deep reef wall while blue tangs turn together to a steady reef pulse.",
       "tempo": { "start": 80, "end": 104, "overMinutes": 20 }, "key": "C", "scale": "dorian",
-      "intro": { "seconds": 20, "order": ["pad", "pulse", "arp"], "line": "The reef pulse first, then the whale shark's pad, then the tangs' piano." },
+      "intro": { "seconds": 20, "order": ["pad", "pulse", "arp"], "line": "The whale shark opens on a low pad, then the reef pulse and the tangs' piano join." },
       "cast": [
         { "species": "whaleShark", "role": "hero",    "part": "pad",   "instrument": "synth",   "count": 1,  "plays": "slow tail sweeps with the pad" },
         { "species": "tang",       "role": "school",  "part": "arp",   "instrument": "piano", "count": 18, "plays": "the school turns together on each piano run" },
@@ -167,7 +167,7 @@
         { "species": "eagleRay", "role": "hero",   "part": "bells", "instrument": "piano",  "count": 3, "plays": "glide in a V; the lead dips a wing on each note" },
         { "species": "anemone",  "role": "garden", "part": "pad",   "instrument": "strings", "count": 5, "plays": "open on the in-breath, close on the out-breath" }
       ],
-      "ambience": { "waves": 0.3 },
+      "ambience": { "waves": 0.24, "softHush": 0.28 },
       "look": { "palette": ["#39335c", "#678fa6", "#ffccb1", "#ffb6c8"], "light": 0.8, "fog": "light", "rays": 0.9, "particles": "few", "props": ["sand flat", "anemone garden"], "camera": "calm, slow drift" }
     },
     "move": {
@@ -185,7 +185,7 @@
     "wake": {
       "world": "coral", "name": "Wake Up", "line": "Sunrise through the surface; a turtle comes up to breathe and gulls call above.",
       "tempo": { "start": 88 }, "key": "C", "scale": "major", "sunrise": true,
-      "intro": { "seconds": 30, "order": ["pad", "bells", "arp"], "line": "Dawn light and swell strings, the turtle's piano, then the silversides' strings." },
+      "intro": { "seconds": 30, "order": ["bells", "arp"], "line": "The turtle starts a rising piano phrase as the sun comes up, then the silversides answer on strings." },
       "cast": [
         { "species": "turtle",     "role": "hero",   "part": "bells", "instrument": "piano", "count": 1,  "plays": "rises to breathe; one flipper stroke per note" },
         { "species": "silverside", "role": "school", "part": "arp",   "instrument": "strings", "count": 14, "plays": "the school catches the light on each string note" }
@@ -212,7 +212,7 @@
         { "species": "sardine",    "role": "school",  "part": "arp",   "instrument": "strings", "count": 16, "plays": "the bait ball flickers like ripples on each string note" },
         { "species": "stones",     "role": "scenery", "part": "pulse", "instrument": "synth",    "count": 0,  "plays": "a stone skips across the surface overhead on each beat, leaving ripple rings" }
       ],
-      "ambience": { "waves": 0.4 },
+      "ambience": { "waves": 0.38, "gulls": 0.12 },
       "look": { "palette": ["#00425b", "#089b9f", "#c7fff0", "#ffe08a"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "ripple rings on the surface", "props": ["calm bright surface overhead"], "camera": "just under the surface looking up" }
     }
   }

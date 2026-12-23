@@ -1,6 +1,5 @@
-import garden from '../../../shared/garden.json';
-import { openingMotif, type EchoPoint, type WorldMusic } from './composer';
-﻿import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
+import type { EchoPoint } from './composer';
+import type { ConductCmd, Stage, StageInstrument } from '../core/stage';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
 import { type Lean, NO_LEAN } from '../core/lean';
@@ -13,7 +12,7 @@ import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
 import { StageNote } from './stage-note';
 import { Place, Rotation } from './rotation';
-import { breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
+import { arrangements, breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
 
 const levels: Record<StageInstrument, number> = {
   piano: 1, strings: 0.42,
@@ -28,14 +27,14 @@ const rooms = {
 // Static trims leave the musical dynamics intact. Dry-bus corrections precede the room.
 const mix: Record<string, number> = {
   sleep: 0.95, lullaby: 0.93, hibernation: 0.95, odyssey: 0.84,
-  study: 1.13, relax: 1.12, rain: 1.12, nature: 1.14,
+  study: 1.02, relax: 1.12, rain: 0.41, nature: 0.89,
   focus: 1, deeperfocus: 0.98, uplift: 1.02, recovery: 0.82,
-  move: 0.84, wake: 1.18, ocean: 1.15, skipping: 1.05,
+  move: 0.93, wake: 1.1, ocean: 0.54, skipping: 1.05,
 };
 const trims: Record<string, LayerTrims> = {
   sleep: { bells: 0.7 }, lullaby: { bells: 0.65 }, hibernation: { bells: 0.4 }, odyssey: { bells: 0.48, arp: 1.14 },
-  deeperfocus: { pad: 0.82, pulse: 0.84, arp: 1.24 }, recovery: { bells: 1.45 }, rain: { bells: 1.23 },
-  nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 1.1 }, move: { pulse: 1.15 }, uplift: { arp: 1.25 },
+  deeperfocus: { pad: 0.82, pulse: 0.84, arp: 1.24 }, recovery: { bells: 1.45 }, rain: { bells: 0.64, pad: 0.65 },
+  nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 1.1 }, move: { pulse: 1.3 }, uplift: { arp: 1.25 },
 };
 const block = 32;
 // Two bars of an improvised line, in eighth notes: say it, say it again, answer, come home.
@@ -80,12 +79,14 @@ export class StageBand {
   private clock = 0;
   private tick = 0;
   private remaining = 0;
+  private readonly arrangement;
+  private readonly starts: number[] = [];
   private previous: number[] = [];
   private resonance?: Seat;
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
-  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, echoPoint?: EchoPoint, theme?: boolean }[] = [];
+  private pending: { at: number, seat: Seat, step: number, pan: number, echo?: number, echoPoint?: EchoPoint }[] = [];
   private scale = 1;
   private tempoLift = 1;
   private solo: Part | null = null;
@@ -127,6 +128,10 @@ export class StageBand {
   constructor(readonly stage: Stage, private sr: number, private meter: EngineTelemetry) {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
+    this.arrangement = arrangements[stage.id];
+    // Open with weather, then let the first player come in through it.
+    if (stage.id === 'rain') this.nextJoin = 2.5;
+    if (stage.id === 'nature' || stage.id === 'ocean') this.nextJoin = 0.8;
     this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1));
     [...this.seats].sort((a, b) => +(b.part === 'pad' || b.part === 'bass') - +(a.part === 'pad' || a.part === 'bass'))
       .forEach((s, i) => { s.need = i * 0.16; });
@@ -141,18 +146,6 @@ export class StageBand {
     meter.key = meter.breath = 0;
     meter.joining = meter.featured = undefined;
     meter.waiting = score.order.slice();
-    // Round 4's opening cell, voiced on the stage lead in the stage key.
-    const key=garden.realms[stage.world].music as keyof typeof garden.worldMusic;
-    const music=garden.worldMusic[key] as WorldMusic;
-    const motif=openingMotif(music);
-    const beats=motif.dur.reduce((a,b)=>a+b,0);
-    const beat=Math.min(3.25/beats,Math.max(2.25/beats,60/(this.bpm*music.pace)));
-    const seat=this.seats.find(s=>s.inst!=='beat')??this.seats[0];
-    let at=.9; // leave the first attack clear for an immediate user cue
-    motif.deg.forEach((step,i)=>{
-      this.pending.push({at:at*sr,seat,step:step+music.register*score.scale.length,pan:0,theme:true});
-      at+=motif.dur[i]*beat;
-    });
   }
 
   private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false, color?: StageInstrument) {
@@ -183,93 +176,108 @@ export class StageBand {
   }
   private trimsEnabled(s: Seat) { return (this.trims[s.part] ?? 1) > 0; }
 
+  // Include chord tones, quiet resonance and the drum in the rolling minute.
+  // User cues and solos use note() directly so a full minute cannot silence a tap.
+  private roomFor(count: number) {
+    while (this.starts.length && this.starts[0] <= this.clock - this.sr * 60) this.starts.shift();
+    const limit = LIMITS[this.stage.id] === 8 ? 8 : 80;
+    return this.starts.length + count <= limit;
+  }
+
+  private written(s: Seat, pitch: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, color?: StageInstrument) {
+    if (!this.roomFor(1)) return;
+    const before = s.active;
+    this.note(s, pitch, vel, pan, hold, drum, sustain, false, color);
+    if (s.active > before) this.starts.push(this.clock);
+  }
+
+  /** Give each part its own share of the written rhythms at lower energy. */
+  private plays(s: Seat, first: boolean) {
+    const busy = (this.parts[s.part]?.busy ?? 1) * this.density();
+    if (first || busy >= 1) return true;
+    s.density += busy;
+    if (s.density < 1) return false;
+    s.density--;
+    return true;
+  }
+
   private play(s: Seat, i: number, first = false) {
     if (this.bed) return this.accompany(this.bed, s, i, first);
-    const { root, scale } = this.score;
-    const [calls, shape, answers, progression] = motifs[this.stage.id];
-    const bar = Math.floor(i / 16), slot = i % 16;
-    // Every four bars the players look at each other and choose how to say it this time.
-    const phrase = Math.floor(bar / 4), turnOf = (k: number) => phrase ? chance(this.seed + phrase * 17 + k) : 1;
-    const degree = progression[turnOf(0) < 0.35 ? [0, 2, 1, 3][bar % 4] : bar % 4];
+    const { id } = this.stage, { root, scale } = this.score;
+    const { span, sustain, octave, pulse, length } = this.arrangement;
+    const [calls, shape, answers, progression] = motifs[id];
+    const bar = Math.floor(i / span), slot = i % span;
     const beat = 60 / this.bpm;
-    const pitch = (d: number) => scaleNote(root, scale, d);
-    if(s===this.resonance && (first || slot===0)){
-      for(let k=0;k<s.active;k++) s.pool[k].releaseChord();
-      this.previous=voiceLead(this.previous,[pitch(degree),pitch(degree+2)],42,63);
-      for(const key of this.previous){
-        if(s.active===s.pool.length) break;
-        const n=s.pool[s.active++];
-        n.direct=false;
-        n.start(this.bank,'synth',key,.009,0,true,Infinity,0,rooms[this.stage.world][3]);
+    // A sustained bass changes the harmony for the whole band. Each repeat
+    // answers the same question, with a different ending on some passes.
+    const chord = Math.floor(bar / sustain) % 4, degree = progression[chord];
+    const pitch = (step: number) => scaleNote(root, scale, degree + step);
+    const thin = this.tide < 0.25, full = this.tide > 0.75;
+    const held = s.part === 'pad' || s.part === 'bass';
+    if ((held || s === this.resonance) && (first || i % (span * sustain) === 0)) {
+      const low = s.part === 'bass' || id === 'rain' || id === 'hibernation' || id === 'ocean';
+      const single = low || !held || thin || id === 'lullaby' || id === 'recovery';
+      const tones = single ? [pitch(0) - (low || !held ? 12 : 0)] : [pitch(0), pitch(2)];
+      if (full && !single) tones.push(pitch(scale.length === 5 ? 3 : 4));
+      // If a faster tempo leaves no room for a whole new chord, hold the old one.
+      if (this.roomFor(tones.length) && this.trimsEnabled(s)) {
+        for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
+        this.previous = voiceLead(this.previous, tones, low || !held ? 35 : 43, low || !held ? 55 : 68);
+        this.previous.forEach((m, k) => this.written(s, m, !held ? 0.32 : single ? 1.3 : 0.85 - k * 0.08,
+          single ? 0 : (k - 0.5) * 0.18, Infinity, 0, true, held ? undefined : 'synth'));
+        this.meter.chord = chord;
       }
     }
-    if (s.part === 'pad' || s.part === 'bass') {
-      const span = this.stage.breath ? 4 : 16;
-      if (!first && slot % span) {
-        // In Ocean the humpback is the entire cast. Let one desk answer the
-        // swell, resolving down to a chord tone before the next wave.
-        if (this.stage.id === 'ocean' && (slot === 8 || slot === 11))
-          this.note(s, pitch(degree + (slot === 8 ? 3 : 2)) + 12, 0.72, 0.25, beat * 1.4, 0, true);
-        return;
-      }
-      for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
-      const low = s.part === 'bass';
-      const chord = low ? [pitch(degree) - 12] : (scale.length === 5 ? [0, 2, 3] : [0, 2, 4]).map(d => pitch(degree + d)).slice(0, this.full < 0.24 ? 2 : 3);
-      const rain = this.stage.id === 'rain';
-      this.previous = voiceLead(this.previous, chord, low || rain ? 35 : 43, low || rain ? 55 : 68);
-      this.previous.forEach((m, k) => this.note(s, m, low ? 1.4 : 0.85 - 0.08 * k, (k - 1) * 0.18, Infinity, 0, true));
-      // A full song opens the harmony upward: strings divide, low strings gain their octave.
-      if (this.full > 0.7) this.note(s, low ? this.previous[0] + 12 : pitch(degree) + 24, low ? 0.6 : 0.4, 0.3, Infinity, 0, true);
-      this.meter.chord = bar % 4;
+    if (held) {
+      // Ocean has only the whale. The upper voice follows the swell, leaving
+      // the next wave to the strings alone.
+      if (id === 'ocean' && !thin && slot === calls[0] && bar % 2 === 0)
+        this.written(s, pitch(shape[(bar / 2) % shape.length]), 0.68, 0.25, beat * length, 0, true);
       return;
     }
     if (this.front(s)) return;
-    const busy = (this.parts[s.part]?.busy ?? 1) * this.density();
-    if (!first && busy < 1) {
-      const positions = s.part === 'arp' ? answers : calls;
-      if (s.part === 'pulse' ? slot % 2 === 0 || s.inst === 'beat' : positions.includes(slot)) {
-        s.density += busy;
-        if (s.density < 1) return;
-        s.density--;
-      }
-    }
     if (s.part === 'pulse') {
+      if (!first && !pulse.includes(slot)) return;
+      // The dolphins keep a half-time kick. At running pace leave alternate
+      // kicks to the feet so the pulse stays regular at the busiest cadence.
+      if (id === 'move' && this.bpm > 128 && slot % 8) return;
+      if (!this.plays(s, first)) return;
       if (s.inst === 'beat') {
-        const drum = slot % 2 ? 2 : slot % 4 === 2 && this.stage.id === 'study' ? 1 : 0;
-        // Open the hats gradually over the Deeper Focus accelerando.
-        const rise = this.stage.id === 'deeperfocus' ? Math.min(1, this.clock / (1200 * this.sr)) : 1;
-        if (drum === 2 && slot % 4 === 3 && rise < 0.45) return;
-        this.note(s, 36, [0.95, 1.25, 0.42 + 0.2 * rise][drum], drum === 2 ? 0.25 : 0, 0.3, drum);
-      } else if (first || slot % 2 === 0 && slot !== 14 || busy > 1.5) {
-        this.note(s, pitch(degree + (slot % 4 ? 2 : 0)), slot % 4 ? 0.38 : 0.68, -0.18, beat * 0.58);
-      } else if (this.stage.id === 'move' && slot === 15 && bar % 2) {
-        this.note(s, pitch(degree + 1), 0.36, 0.14, beat * 0.36);
+        const drum = id === 'study' ? (slot === 6 ? 1 : slot === 11 ? 2 : 0) : 0;
+        this.written(s, 36, slot % 8 ? 0.7 : 1, drum ? 0.16 : 0, 0.3, drum);
+      } else {
+        this.written(s, pitch(slot % 8 ? 2 : 0) - (id === 'uplift' ? 12 : 0), slot % 8 ? 0.6 : 0.95, -0.18, beat * length);
       }
       return;
     }
-    const reply = s.part === 'arp';
-    const pickup = this.stage.id === 'nature' && reply && slot < 8 && !this.seats[1].joined;
-    const idx = (pickup ? calls : reply ? answers : calls).indexOf(slot);
-    const passing = idx < 0 && !first;
-    if (passing && !(busy > 1.5 && slot % 4 === 3) && !(this.full > 0.66 && slot % 4 !== 1 && chance(this.seed + i * 3 + +reply) < (this.full - 0.6) * 0.9)) return;
-    const line = reply ? answers : calls, mood = turnOf(reply ? 1 : 2);
-    // Said again, the same few notes come backwards, or stop short.
-    if (idx > 1 && idx === line.length - 1 && mood > 0.3 && mood < 0.5) return;
-    const j = passing ? slot % 5 : idx < 0 ? 0 : mood < 0.3 ? line.length - 1 - idx : idx;
-    const contour = shape[(reply ? shape.length - 1 - j % shape.length : j + bar * (shape.length === 4 && calls.length === 1 ? 1 : 0)) % shape.length];
-    // On alternate repeats turn back towards the tonic instead of
-    // restating the high point. The section answers the changed ending.
-    const turn = bar % 8 >= 4 && j >= 2;
-    const d = turn ? degree + Math.max(0, contour - 2) : degree + contour + (bar % 4 === 2 && !reply ? 1 : 0);
-    const octave = reply || this.stage.world === 'abyss' ? 0 : 12;
-    if (this.stage.id === 'wake' && !reply && (slot === 0 || slot === 8))
-      this.note(s, pitch(degree + (slot ? 4 : 0)) - 12, 0.76, -0.28, beat * 3.7);
-    const taper = this.stage.id === 'skipping' ? 0.13 : 0.055;
-    const vel = (reply ? 0.72 : 1) * (1 - taper * j) * (passing ? 0.55 : 1), length = beat * (reply ? 1 : this.stage.id === 'wake' ? 3 : 1.65);
-    this.note(s, pitch(d) + octave, vel, reply ? 0.27 : -0.09, length);
-    // As the song fills, the line gains a second voice, and its downbeats a low octave.
-    if (this.full > 0.64 && !passing && (slot % 4 === 0 || this.full > 0.85)) this.note(s, pitch(d + (scale.length === 5 ? 2 : 4)) + octave, vel * 0.5, reply ? 0.4 : 0.1, length);
-    if (this.full > 0.74 && slot === 0 && !reply) this.note(s, pitch(degree) - 12, 0.7, -0.2, beat * 3);
+    const reply = s.part === 'arp', positions = reply ? answers : calls;
+    const index = positions.indexOf(slot);
+    if (!first && index < 0) return;
+    if (!first) {
+      // The two sides of a phrase take turns. The three night songs get
+      // whole phrases of rest, even at high Tide.
+      if ((id === 'move' || id === 'rain') && reply !== (bar % 2 === 1)) return;
+      if (id === 'sleep' && reply !== (bar > 4 && bar % 4 === 1)) return;
+      if (id === 'lullaby' && (reply ? bar % 4 !== 3 : bar % 2 !== 0)) return;
+      if (thin && (reply || index > 0)) return;
+      if (id === 'wake' && index > 0 && this.full < 0.22 * index) return;
+      if (id !== 'sleep' && id !== 'hibernation' && !this.plays(s, false)) return;
+    }
+    const j = Math.max(0, index);
+    const offset = bar * Math.max(1, positions.length);
+    const k = (j + offset) % shape.length;
+    const contour = shape[reply ? shape.length - 1 - k : k];
+    const resolve = j > 0 && j === positions.length - 1 && bar >= 4 && chance(this.seed + bar) < 0.35;
+    const shift = reply ? Math.min(0, octave) : octave;
+    const top = pitch(resolve ? 0 : contour) + shift * 12;
+    // A single unaccompanied piano starts Lullaby. Its fallback fades
+    // faster than the recorded piano while the bank is still arriving.
+    const pickup = id === 'lullaby' && first && !this.bank.piano?.length && s.inst === 'piano' ? 1.35 : 1;
+    const vel = (reply ? 0.78 : pickup) * (1 - (id === 'skipping' ? 0.18 : 0.07) * j);
+    this.written(s, top, vel, reply ? 0.27 : -0.09, beat * length);
+    // Only double unhurried downbeats. Keep the space around the short replies.
+    if (full && j === 0 && !reply && id !== 'move' && LIMITS[id] !== 8)
+      this.written(s, pitch(0) - 12, 0.68, -0.26, beat * 2.6);
   }
 
   private front(s: Seat) { return this.features.find(f => f.seat === s); }
@@ -278,39 +286,44 @@ export class StageBand {
    *  and near full one of them holds a warm low note and the drummer plays softly. */
   private accompany(bed: Bed, s: Seat, i: number, first: boolean) {
     const [calls, shape, answers, progression] = motifs[this.stage.id];
-    const { root, scale } = this.score, slot = i % 16, bar = Math.floor(i / 16), beat = 60 / this.bpm;
+    const { span, sustain, octave, length, pulse } = this.arrangement;
+    const { root, scale } = this.score, slot = i % span, bar = Math.floor(i / span), beat = 60 / this.bpm;
     if (s.inst === 'beat') {
-      if (bed.beat > 0.05 && slot % 2 === 0) this.note(s, 36, (slot % 4 ? 0.3 : 0.75) * bed.beat, slot % 4 ? 0.2 : 0, 0.3, slot % 4 ? 2 : 0);
+      if (bed.beat > 0.05 && pulse.includes(slot) && !(this.stage.id === 'move' && this.bpm > 128 && slot % 8))
+        this.written(s, 36, (slot % 8 ? 0.45 : 0.75) * bed.beat, 0, 0.3, slot % 2 ? 2 : 0);
       return;
     }
     const held = s.part === 'pad' || s.part === 'bass';
     if (s === this.lowest && slot % 4 === 0) {
       const on = bed.bass > 0.4 && this.trimsEnabled(s);
-      if (!on || slot === 0 || !bed.fit().includes(this.deep % 12)) {
+      if (!on || i % (span * sustain) === 0 || !this.deep || !bed.fit().includes(this.deep % 12)) {
         if (this.deep) for (let k = 0; k < s.active; k++) s.pool[k].releaseChord();
         this.deep = 0;
-        if (on && bed.room(1, LIMITS[this.stage.id])) {
+        if (on && this.roomFor(1) && bed.room(1, LIMITS[this.stage.id])) {
           this.deep = 36 + bed.best()[0] % 12;
-          this.note(s, this.deep, 2, 0, Infinity, 0, true, false, held ? undefined : 'synth');
+          this.written(s, this.deep, 2, 0, Infinity, 0, true, held ? undefined : 'synth');
         }
       }
     }
     // The recording is the pad's own sound: its animal still moves with every new chord.
     if (held && slot === 0) this.meter.hits[PARTS.indexOf(s.part)]++;
     if (this.front(s) || bed.fish < 0.05) return;
-    // An animal that joins says hello with one note.
-    if (first && !held && bed.room(1, LIMITS[this.stage.id])) this.note(s, scaleNote(root, scale, 2) + 12, bed.fish, 0, beat * 1.65);
-    if (first || this.turn !== s) return;
-    const slots = s.part === 'arp' && answers.length ? answers : calls.length ? calls : answers.length ? answers : [0, 6, 10];
-    const k = slots.indexOf(slot);
-    if (k < 0 || !bed.room(1, LIMITS[this.stage.id])) return;
-    const contour = shape[(s.part === 'arp' ? shape.length - 1 - k % shape.length : k) % shape.length];
-    const octave = held || s.part === 'arp' ? 0 : 12;
-    let midi = bed.snap(scaleNote(root, scale, progression[bar % 4] + contour) + octave);
+    // A player enters on the first note of its own phrase, in the same
+    // register as the unaccompanied song. Let the piece answer between turns.
+    if (first ? held : this.turn !== s) return;
+    const reply = s.part === 'arp';
+    const slots = reply && answers.length ? answers : calls.length ? calls : answers;
+    const k = first ? 0 : slots.indexOf(slot);
+    if (k < 0 || !bed.room(1, LIMITS[this.stage.id]) || !this.plays(s, first)) return;
+    const pos = (k + bar * slots.length) % shape.length;
+    const contour = shape[reply ? shape.length - 1 - pos : pos];
+    const shift = held || reply ? Math.min(0, octave) : octave;
+    const degree = progression[Math.floor(bar / sustain) % 4];
+    let midi = bed.snap(scaleNote(root, scale, degree + contour) + shift * 12);
     // Few notes fit, so a line can fall onto one of them. Step on instead of repeating it.
     if (midi === s.sung && k) midi = bed.snap(midi + (contour > shape[0] ? 3 : -3));
     s.sung = midi;
-    this.note(s, midi, (1.6 - 0.08 * k) * bed.fish, s.part === 'arp' ? 0.27 : -0.09, beat * (held ? 2.4 : 1.65), 0, held);
+    this.written(s, midi, (first ? 1 : 1.6 - 0.08 * k) * bed.fish, reply ? 0.27 : -0.09, beat * length, 0, held);
   }
   /** Who holds the warm low note of a full song. */
   private get lowest() { return this.seats.find(s => s.part === 'bass' || s.part === 'pad') ?? this.resonance; }
@@ -320,9 +333,11 @@ export class StageBand {
     const joined = this.seats.filter(s => s.joined && s.inst !== 'beat' && this.trimsEnabled(s) && !this.front(s));
     const tunes = joined.filter(s => s.part !== 'pad' && s.part !== 'bass'), singers = tunes.length ? tunes : joined;
     this.turn = undefined;
-    if (!singers.length || chance(this.seed + this.tick * 37) > 0.12 + 0.7 * this.full) return;
+    const bar = this.tick / this.arrangement.span;
+    if (!singers.length || (bar % 2 && chance(this.seed + this.tick * 37) > this.full)) return;
     const s = singers[this.turns++ % singers.length], [calls, , answers] = motifs[this.stage.id];
-    if (bed.room((s.part === 'arp' ? answers : calls).length || 3, LIMITS[this.stage.id])) this.turn = s;
+    const count = s.part === 'arp' && answers.length ? answers.length : calls.length || answers.length;
+    if (bed.room(count, LIMITS[this.stage.id])) this.turn = s;
   }
 
   /** The bed has just come in, or run out: let go of what the other way of playing was holding. */
@@ -343,7 +358,8 @@ export class StageBand {
   /** How loud the recording stands: behind an animal in front, with the hour and the breath, under a flat palm. */
   standing() {
     const breath = this.stage.breath ? 0.7 + 0.3 * this.meter.breath : 1;
-    return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * 10 ** (this.bedLift / 20);
+    const backing = this.stage.id === 'rain' ? 0.15 : 1;
+    return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * backing * 10 ** (this.bedLift / 20);
   }
   get pulsing() { return 1 - this.flutter; }
   get fill() { return Math.max(0, this.full); }
@@ -418,7 +434,7 @@ export class StageBand {
     }
     if (n && !riff[slot]) return;
     const { root, scale } = this.score, size = scale.length;
-    const degree = motifs[this.stage.id][3][Math.floor(this.tick / 16) % 4];
+    const degree = motifs[this.stage.id][3][Math.floor(this.tick / (this.arrangement.span * this.arrangement.sustain)) % 4];
     // Rise to a high point two thirds of the way through, then come down to the home note.
     const arc = Math.sin(Math.PI * Math.min(1, n / total * 0.75 + 0.12));
     let step = (f.line.at(-1) ?? 2) + [-2, -1, 1, 1, 2, 3][Math.floor(chance(f.seed + n * 7) * 6)];
@@ -513,7 +529,7 @@ export class StageBand {
     }
     if (this.remaining <= 0) {
       if (!(this.tick % 2)) this.meter.beats++;
-      if (bed && this.tick % 16 === 0) this.takeTurn(bed);
+      if (bed && this.tick % this.arrangement.span === 0) this.takeTurn(bed);
       for (const f of this.features) if (bed) this.sing(f); else this.improvise(f);
       for (const s of this.seats) {
         if (s.joined && this.clock - s.last > this.sr * (s.part === 'bells' && this.stage.world === 'abyss' && !this.stage.spatial ? 0.8 : 0.15)) this.play(s, this.tick);
@@ -524,9 +540,8 @@ export class StageBand {
     for (const s of this.seats) s.rotation?.aim(t, block);
     while (this.pending.length && this.pending[0].at <= this.clock) {
       const q = this.pending.shift()!;
-      if (q.theme && bed && bed.fish < 0.05) continue;
-      const root = q.theme ? this.score.root : phraseRoot(this.score.root);
-      this.note(q.seat, scaleNote(root, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
+      const root = phraseRoot(this.score.root);
+      this.note(q.seat, scaleNote(root, this.score.scale, q.step), 1, q.pan, 0.38, q.step % 3, false, true);
       if (q.echo !== undefined) {
         this.meter.echoes++;
         this.meter.echoAt = q.echo;

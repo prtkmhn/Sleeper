@@ -33,26 +33,58 @@ export function subdivision(stage: Stage, index: number) {
   return 0.5 + (index % 2 ? -1 : 1) * (stage.swing ?? 0);
 }
 
-// Eighth-note positions in a two-bar question. Negative space belongs to the answer.
-// Each contour also supplies the top line of solo string arrangements.
+// Eighth-note positions in a question and its answer. Each keeps its contour
+// when the harmony changes. Leave space at the end for the next animal.
 export const motifs: Record<string, [number[], number[], number[], number[]]> = {
-  //            calls              contour           answer slots      harmonic rhythm (degrees)
-  sleep: [[0], [3, 2, 1, 0], [4, 7, 10], [0, 0, 3, 2]],
-  lullaby: [[0, 3, 4, 8, 10, 12], [4, 3, 2, 0, 1, 2], [6, 14], [0, 3, 1, 0]],
-  hibernation: [[0], [4, 2, 1, 0], [], [0, 0, 3, 0]],
-  odyssey: [[0, 2, 3, 6], [0, 2, 4, 3], [8, 9, 11, 12, 14], [0, 1, 5, 4]],
-  study: [[0, 3, 6, 10], [2, 4, 5, 2], [7, 11, 12, 15], [0, 5, 1, 4]],
-  relax: [[0, 4, 7], [2, 3, 1], [10, 12], [0, 1, 3, 0]],
-  rain: [[0, 5, 12], [4, 2, 1], [7, 14], [0, 5, 2, 6]],
-  nature: [[0, 2, 5, 6], [0, 1, 4, 2], [8, 10, 11, 14], [0, 6, 3, 0]],
-  focus: [[0, 2, 5, 8], [0, 2, 3, 2], [4, 9, 10, 12, 14], [0, 3, 2, 1]],
-  deeperfocus: [[], [0, 4, 2, 6], [1, 3, 5, 9, 11, 13, 15], [0, 2, 3, 6]],
-  uplift: [[0, 1, 4, 6, 7], [0, 2, 4, 5, 7], [9, 10, 12, 15], [0, 3, 6, 0]],
-  recovery: [[0, 4, 10], [3, 2, 0], [], [0, 2, 1, 0]],
-  move: [[0, 2, 3, 6, 8, 10], [0, 4, 2, 5, 7, 4], [1, 5, 9, 11, 12, 13, 14, 15], [0, 4, 5, 3]],
-  wake: [[0, 4, 6, 8], [0, 1, 2, 4], [10, 11, 14], [0, 3, 5, 4]],
-  ocean: [[], [0, 2, 1, 0], [], [0, 2, 3, 0]],
-  skipping: [[0, 3, 5, 6], [0, 3, 4, 2], [8, 11, 13, 14], [0, 2, 3, 1]],
+  //           calls          contour             answer       harmonic degrees
+  sleep:       [[0],          [3, 2, 1, 0],       [8],         [0, 0, 3, 2]],
+  lullaby:     [[0, 8],       [4, 3, 2, 0, 1, 2], [14],        [0, 3, 1, 0]],
+  hibernation: [[2],          [4, 2, 1, 0],       [],          [0, 0, 3, 0]],
+  odyssey:     [[0, 6],       [0, 2, 4, 3],       [9, 14],     [0, 1, 5, 4]],
+  study:       [[0, 3, 10],   [2, 4, 5, 2],       [13],        [0, 5, 1, 4]],
+  relax:       [[0, 4, 7],    [2, 3, 1],          [12],        [0, 1, 3, 0]],
+  rain:        [[5],          [4, 2, 1],          [14],        [0, 5, 2, 6]],
+  nature:      [[0, 2, 5],    [0, 1, 4, 2],       [8, 11, 14], [0, 6, 3, 0]],
+  focus:       [[0, 5],       [0, 2, 3, 2],       [4, 10],     [0, 3, 2, 1]],
+  deeperfocus: [[],           [0, 4, 2, 6],       [3, 11],     [0, 2, 3, 6]],
+  uplift:      [[0, 4, 7],    [0, 2, 4, 5, 7],    [12],        [0, 3, 6, 0]],
+  recovery:    [[8],          [3, 2, 0],          [],          [0, 2, 1, 0]],
+  move:        [[2],          [0, 4, 2, 5, 7, 4], [10],        [0, 4, 5, 3]],
+  wake:        [[0, 4, 6, 8], [0, 1, 2, 4],       [14],        [0, 3, 5, 4]],
+  ocean:       [[8],          [0, 2, 1, 0],       [],          [0, 2, 3, 0]],
+  skipping:    [[3, 5],       [0, 3, 4, 2],       [11],        [0, 2, 3, 1]],
+};
+
+interface Arrangement {
+  /** Eighth notes per phrase. Recovery is a complete four-in, six-out breath. */
+  span: number;
+  /** How many phrases a held root or chord lasts. */
+  sustain: number;
+  /** Octave of the main line relative to the stage key. */
+  octave: number;
+  /** Length of the lead note in beats. */
+  length: number;
+  /** Percussion or a repeated bass figure. */
+  pulse: number[];
+}
+
+export const arrangements: Record<string, Arrangement> = {
+  sleep:       { span: 16, sustain: 4, octave: -1, length: 4,    pulse: [] },
+  lullaby:     { span: 32, sustain: 3, octave:  1, length: 2,    pulse: [] },
+  hibernation: { span: 16, sustain: 4, octave: -1, length: 3,    pulse: [] },
+  odyssey:     { span: 16, sustain: 2, octave:  0, length: 2.7,  pulse: [] },
+  study:       { span: 16, sustain: 2, octave:  0, length: 1.35, pulse: [0, 6, 11] },
+  relax:       { span: 16, sustain: 2, octave:  0, length: 2.5,  pulse: [] },
+  rain:        { span: 16, sustain: 3, octave:  0, length: 1,    pulse: [] },
+  nature:      { span: 16, sustain: 2, octave:  1, length: 1.6,  pulse: [] },
+  focus:       { span: 16, sustain: 1, octave:  0, length: 1.5,  pulse: [] },
+  deeperfocus: { span: 16, sustain: 2, octave:  0, length: 1.25, pulse: [0, 8, 12] },
+  uplift:      { span: 16, sustain: 2, octave:  0, length: 1.8,  pulse: [0, 8] },
+  recovery:    { span: 20, sustain: 1, octave:  0, length: 3,    pulse: [] },
+  move:        { span: 16, sustain: 4, octave:  1, length: 1.2,  pulse: [0, 4, 8, 12] },
+  wake:        { span: 16, sustain: 2, octave:  1, length: 2.8,  pulse: [] },
+  ocean:       { span: 16, sustain: 2, octave:  0, length: 3.5,  pulse: [] },
+  skipping:    { span: 16, sustain: 3, octave:  1, length: 0.7,  pulse: [0, 6] },
 };
 
 export type SongSection = 'start' | 'grow' | 'big' | 'settle';
@@ -108,7 +140,7 @@ export function weatherBed(id: string, bed: Readonly<Record<string, number>>, se
   if (!weather[id]) return bed;
   const w = weatherAt(id, section), clear = 1 - w;
   return id === 'rain'
-    ? { ...bed, rain: (bed.rain ?? 0) * (0.3 + 0.7 * w), thunder: (bed.thunder ?? 0) * (0.4 + 2 * w * w) }
+    ? { ...bed, rain: (bed.rain ?? 0) * (0.65 + 0.55 * w), thunder: (bed.thunder ?? 0) * (0.4 + 2 * w * w) }
     // Birds stop singing when a storm comes over.
     : { ...bed, birds: (bed.birds ?? 0) * clear, rain: 0.6 * w, thunder: 0.5 * w, waves: (bed.waves ?? 0) * (1 + 0.5 * w) };
 }

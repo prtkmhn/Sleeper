@@ -116,6 +116,7 @@ export class Ocean {
   private swishBp: Svf;
   private amount = 0;
   private amountS = 0;
+  private foreground = 1;
   private depth = 0.5;
   private calls: string[] = [];
   private nextCall = 0;
@@ -271,7 +272,11 @@ export class Ocean {
     if (this.tidePh > TWO_PI) this.tidePh -= TWO_PI;
     this.tide = 0.5 - 0.5 * Math.cos(this.tidePh);
     const swell = 0.6 + 0.4 * this.tide;
-    this.stageBed.tick(out, this.amountS * this.bedGain);
+    // Bring rain and surf forward through the same gain controls. Ease the
+    // transition so a song change cannot switch the level in one sample.
+    const target = this.stage?.id === 'rain' ? 10 : this.stage?.id === 'ocean' ? 5 : 1;
+    this.foreground += (target - this.foreground) * 2 / sr;
+    this.stageBed.tick(out, Math.min(1.6, this.amountS * this.bedGain * this.foreground));
     const legacyGain = this.stageBed.legacyGain;
     if (legacyGain > 0) this.tickLegacy(out, swell, this.amountS * legacyGain);
   }
