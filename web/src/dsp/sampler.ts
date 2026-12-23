@@ -44,6 +44,7 @@ const TONE: Record<InstrumentName, [number, number]> = {
   piano: [760, 950],
   strings: [950, 1250],
   flute: [1100, 1000],
+  clarinet: [900, 1000],
 };
 
 export class SamplerVoice {

@@ -20,7 +20,7 @@ const samples = testBank();
 afterEach(() => { vi.restoreAllMocks(); });
 
 it('ships only the recordings played by the current cast, all at or below E5', () => {
-  expect([...INSTRUMENTS].sort()).toEqual(['flute', 'piano', 'strings']);
+  expect([...INSTRUMENTS].sort()).toEqual(['clarinet', 'flute', 'piano', 'strings']);
   const bank = JSON.parse(readFileSync(join(__dirname, '..', 'public', 'samples', 'bank.json'), 'utf8')) as {
     instruments: Record<string, { file: string; midi: number }[]>;
   };
@@ -88,7 +88,8 @@ it('uses the soft palette for every tap material, cue, timer, lead and solo', ()
     render();
     expect(starts.mock.calls.length).toBeGreaterThan(9);
     for (const [, name, midi] of starts.mock.calls) {
-      expect(['strings', 'piano', 'synth', 'beat', ...(stage.id === 'nature' ? ['flute'] : [])]).toContain(name);
+      expect(['strings', 'piano', 'synth', 'beat', ...(stage.id === 'nature' ? ['flute'] : []),
+        ...(stage.cast.some(c => c.species === 'turtle') ? ['clarinet'] : [])]).toContain(name);
       expect(midi).toBeLessThanOrEqual(76);
     }
   }

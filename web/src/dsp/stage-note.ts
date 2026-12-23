@@ -2,6 +2,7 @@
 import { midiToHz } from '../core/music';
 import type { StageInstrument } from '../core/stage';
 import { pickZone, SamplerVoice, type SampleBank } from './sampler';
+import { ToneCore, type VoiceSpec } from './animal-voice';
 
 const wave = new Float32Array(4096);
 for (let i = 0; i < wave.length; i++) {
@@ -17,6 +18,7 @@ export class StageNote {
   left = 0;
   right = 0;
   private sample: SamplerVoice;
+  private core: ToneCore;
   private kind = 0;
   private phase = 0;
   private second = 0;
@@ -33,10 +35,14 @@ export class StageNote {
   private glide = 0;
   private seed = 1;
 
-  constructor(private sr: number) { this.sample = new SamplerVoice(sr); }
+  constructor(private sr: number) {
+    this.sample = new SamplerVoice(sr);
+    this.core = new ToneCore(sr);
+  }
 
   start(bank: SampleBank, inst: StageInstrument, midi: number, gain: number, pan: number,
-    sustain: boolean, seconds: number, drum: number, bright: number, soft = 0, tunedKick = false) {
+    sustain: boolean, seconds: number, drum: number, bright: number, soft = 0, tunedKick = false,
+    voice?: VoiceSpec, bend?: number) {
     midi = songMidi(midi);
     this.active = true;
     this.age = this.phase = this.second = this.lp = 0;
@@ -44,6 +50,11 @@ export class StageNote {
     this.right = gain * Math.sqrt(1 + pan);
     this.hold = seconds * this.sr;
     this.held = seconds === Infinity;
+    if (voice && !(inst !== 'beat' && inst !== 'synth' && bank[inst]?.length)) {
+      this.kind = 5;
+      this.core.start(voice, midi, seconds, bend, undefined, soft);
+      return;
+    }
     if (inst !== 'beat' && inst !== 'synth' && bank[inst]?.length) {
       const zones = bank[inst]!;
       this.kind = 0;
@@ -83,6 +94,7 @@ export class StageNote {
     if (!this.held) return;
     this.held = false;
     if (this.kind === 0) this.sample.stop();
+    else if (this.kind === 5) this.core.stop();
     else this.hold = 0;
   }
 
@@ -91,6 +103,11 @@ export class StageNote {
       this.sample.tick(rate);
       this.active = this.sample.active;
       return this.sample.outL;
+    }
+    if (this.kind === 5) {
+      const x = this.core.tick(rate);
+      this.active = this.core.active;
+      return x;
     }
     this.age++;
     if (this.age > this.hold) this.env *= this.decay;

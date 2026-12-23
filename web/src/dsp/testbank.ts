@@ -7,7 +7,7 @@ export function testBank(): SampleBank {
   const rate = 44100;
   const bank: SampleBank = {};
   for (const inst of INSTRUMENTS) {
-    const sustained = inst === 'strings' || inst === 'flute';
+    const sustained = inst !== 'piano';
     const midis = [48, 60, 72];
     bank[inst] = midis.map((midi): Zone => {
       const hz = 440 * Math.pow(2, (midi - 69) / 12);

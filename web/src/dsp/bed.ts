@@ -75,10 +75,15 @@ export class Bed {
     const both = lists[0].filter(n => lists[1].includes(n));
     return both.length ? both : lists[t > (live[1].from + live[0].to) / 2 ? 1 : 0];
   }
-  /** Fits now, and still fits while the note rings, if there is such a note. */
-  best(): number[] {
-    const now = this.fit(), soon = this.fit(this.time + 1.2), stays = now.filter(n => soon.includes(n));
-    return stays.length ? stays : now;
+  /** Fits now, and still fits while the note rings, as far as there is such a note. */
+  best(seconds = 1.2): number[] {
+    let set = this.fit();
+    for (let t = 1.2; t < seconds + 1.2; t += 1.2) {
+      const soon = this.fit(this.time + Math.min(t, Math.max(1.2, seconds))), stays = set.filter(n => soon.includes(n));
+      if (!stays.length) break;
+      set = stays;
+    }
+    return set;
   }
   snap(midi: number): number {
     const set = this.best();
