@@ -3206,7 +3206,7 @@ export class Creatures {
     const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
     const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
     const bell=pod && ['jelly','combJelly','anemone'].includes(pod.sp.id);
-    const heightScale=bell?1.02:wing?1.5:pod?.sp.id==='angler'?.8:upright?.38:.48;
+    const heightScale=bell?1.02:wing?(pod?.sp.id==='manta'?1.5:1.2):pod?.sp.id==='angler'?.8:upright?.38:.48;
     const span=bell?.8:wing?1.25:pose && upright?1.16:upright?.96:.65;
     return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
       y:height*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w),
