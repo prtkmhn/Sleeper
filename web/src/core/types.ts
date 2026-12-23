@@ -29,7 +29,7 @@ export type NoiseColor =
 
 export interface Range { base: number; min: number; max: number; daylight: number }
 
-export const RECORDINGS = ['strings', 'piano', 'flute'] as const;
+export const RECORDINGS = ['strings', 'piano', 'flute', 'clarinet'] as const;
 export type InstrumentId = (typeof RECORDINGS)[number];
 
 /** Which recorded instruments a mode plays, and how its melody loops behave. */

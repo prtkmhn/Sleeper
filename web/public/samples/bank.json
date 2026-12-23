@@ -301,6 +301,62 @@
      8.40571
     ]
    }
+  ],
+  "clarinet": [
+   {
+    "file": "clarinet-50.m4a",
+    "midi": 50,
+    "tune": -0.003,
+    "loop": [
+     0.6,
+     1.99637
+    ]
+   },
+   {
+    "file": "clarinet-58.m4a",
+    "midi": 58,
+    "tune": 0.046,
+    "loop": [
+     0.6,
+     1.99918
+    ]
+   },
+   {
+    "file": "clarinet-62.m4a",
+    "midi": 62,
+    "tune": 0.047,
+    "loop": [
+     1.45,
+     3.82388
+    ]
+   },
+   {
+    "file": "clarinet-65.m4a",
+    "midi": 65,
+    "tune": -0.001,
+    "loop": [
+     1.05,
+     3.44399
+    ]
+   },
+   {
+    "file": "clarinet-70.m4a",
+    "midi": 70,
+    "tune": 0.035,
+    "loop": [
+     1.45,
+     2.91859
+    ]
+   },
+   {
+    "file": "clarinet-74.m4a",
+    "midi": 74,
+    "tune": 0.029,
+    "loop": [
+     1.1,
+     3.39814
+    ]
+   }
   ]
  }
 }

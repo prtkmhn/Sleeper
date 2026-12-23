@@ -199,7 +199,9 @@ for (const id of STAGE_IDS) it(id + ' lets any part step forward, then flows on'
     e.conduct({ kind: 'feature', part });
     rms(e, part, 4);
     expect(e.telemetry.featured).toBe(part);
-    expect(e.telemetry.hits[PARTS.indexOf(part)] - before[PARTS.indexOf(part)]).toBeGreaterThan(2);
+    expect(e.telemetry.hits[PARTS.indexOf(part)] - before[PARTS.indexOf(part)]).toBeGreaterThanOrEqual(
+      // Its whole phrase in about four seconds. The great whales sing one or two long notes in that time.
+      Math.min(3, e.band!.seats.find(s => s.part === part)!.card.phrase.filter(([at]) => at < 8).length));
     for (const s of others) expect(s.gain).toBeLessThan(0.7);
     rms(e, part, 26);
     expect(e.telemetry.featured).toBeUndefined();

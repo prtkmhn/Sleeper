@@ -20,10 +20,10 @@ const LEVEL = 1.1;
 export const TOP = 84;
 /** The most notes a minute the animals play by themselves over a bed. */
 export const LIMITS: Record<string, number> = {
-  sleep: 8, lullaby: 8, hibernation: 8, odyssey: 20,
-  study: 40, relax: 20, rain: 20, nature: 20,
-  focus: 40, deeperfocus: 40, uplift: 80, recovery: 20,
-  move: 80, wake: 80, ocean: 20, skipping: 80,
+  sleep: 8, lullaby: 8, hibernation: 8, odyssey: 80,
+  study: 80, relax: 80, rain: 80, nature: 80,
+  focus: 80, deeperfocus: 80, uplift: 80, recovery: 80,
+  move: 80, wake: 80, ocean: 80, skipping: 80,
 };
 const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -75,10 +75,15 @@ export class Bed {
     const both = lists[0].filter(n => lists[1].includes(n));
     return both.length ? both : lists[t > (live[1].from + live[0].to) / 2 ? 1 : 0];
   }
-  /** Fits now, and still fits while the note rings, if there is such a note. */
-  best(): number[] {
-    const now = this.fit(), soon = this.fit(this.time + 1.2), stays = now.filter(n => soon.includes(n));
-    return stays.length ? stays : now;
+  /** Fits now, and still fits while the note rings, as far as there is such a note. */
+  best(seconds = 1.2): number[] {
+    let set = this.fit();
+    for (let t = 1.2; t < seconds + 1.2; t += 1.2) {
+      const soon = this.fit(this.time + Math.min(t, Math.max(1.2, seconds))), stays = set.filter(n => soon.includes(n));
+      if (!stays.length) break;
+      set = stays;
+    }
+    return set;
   }
   snap(midi: number): number {
     const set = this.best();

@@ -91,7 +91,7 @@
         "padBlend": 0.35,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "pizz",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 7.5,
         "melodyOctave": 0
@@ -178,8 +178,8 @@
         "pad": "strings",
         "padBlend": 0.3,
         "melody": "piano",
-        "sparkle": "harp",
-        "arp": "harp",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 10,
         "melodyOctave": 0
@@ -264,9 +264,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.6,
-        "melody": "harp",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 14,
         "melodyOctave": -1
@@ -353,9 +353,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.25,
-        "melody": "marimba",
-        "sparkle": "glock",
-        "arp": "marimba",
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 5,
         "melodyOctave": 0
@@ -443,7 +443,7 @@
         "padBlend": 1.0,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 8,
         "melodyOctave": 0
@@ -527,9 +527,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.35,
-        "melody": "flute",
-        "sparkle": "bells",
-        "arp": "harp",
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 10,
         "melodyOctave": 0
@@ -616,9 +616,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.25,
-        "melody": "marimba",
-        "sparkle": "glock",
-        "arp": "pizz",
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
@@ -704,7 +704,7 @@
         "padBlend": 0.4,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 13,
         "melodyOctave": 0
@@ -789,9 +789,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.45,
-        "melody": "harp",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "pizz",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 12,
         "melodyOctave": 0
@@ -879,7 +879,7 @@
         "padBlend": 0.4,
         "melody": "strings",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 13,
         "melodyOctave": 0
@@ -959,7 +959,7 @@
         "padBlend": 1.0,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 2,
         "loopSeconds": 20,
         "melodyOctave": 0
@@ -1041,9 +1041,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.7,
-        "melody": "harp",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 2,
         "loopSeconds": 20,
         "melodyOctave": -1
@@ -1132,7 +1132,7 @@
         "padBlend": 1.0,
         "melody": "flute",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 2,
         "loopSeconds": 16,
         "melodyOctave": 0
@@ -1216,9 +1216,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.7,
-        "melody": "harp",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 2,
         "loopSeconds": 18,
         "melodyOctave": 0
@@ -1314,9 +1314,9 @@
       "orchestra": {
         "pad": "synth",
         "padBlend": 1.0,
-        "melody": "bells",
-        "sparkle": "glock",
-        "arp": "marimba",
+        "melody": "strings",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
@@ -1405,9 +1405,9 @@
       "orchestra": {
         "pad": "synth",
         "padBlend": 1.0,
-        "melody": "glock",
-        "sparkle": "bells",
-        "arp": "bells",
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 10,
         "melodyOctave": 0
@@ -1498,8 +1498,8 @@
         "pad": "strings",
         "padBlend": 0.45,
         "melody": "piano",
-        "sparkle": "harp",
-        "arp": "harp",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 11,
         "melodyOctave": 0
@@ -1510,7 +1510,7 @@
     {
       "id": "lullaby",
       "name": "Lullaby",
-      "tagline": "Soft music box for little ones",
+      "tagline": "Soft piano for little ones",
       "palette": [
         "#0E0A1A",
         "#3E2F6B",
@@ -1584,9 +1584,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.7,
-        "melody": "glock",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 3,
         "loopSeconds": 9,
         "melodyOctave": 0
@@ -1670,9 +1670,9 @@
       "orchestra": {
         "pad": "synth",
         "padBlend": 1.0,
-        "melody": "marimba",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "pizz",
+        "arp": "piano",
         "loops": 4,
         "loopSeconds": 7.5,
         "melodyOctave": 0
@@ -1755,7 +1755,7 @@
         "padBlend": 1.0,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 1,
         "loopSeconds": 30,
         "melodyOctave": 0
@@ -1843,7 +1843,7 @@
         "padBlend": 1.0,
         "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 1,
         "loopSeconds": 30,
         "melodyOctave": 0
@@ -1939,9 +1939,9 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.25,
-        "melody": "marimba",
-        "sparkle": "glock",
-        "arp": "harp",
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
         "loops": 5,
         "loopSeconds": 6,
         "melodyOctave": 0
@@ -2025,14 +2025,101 @@
       "orchestra": {
         "pad": "strings",
         "padBlend": 0.6,
-        "melody": "harp",
+        "melody": "piano",
         "sparkle": "none",
-        "arp": "harp",
+        "arp": "piano",
         "loops": 2,
         "loopSeconds": 17,
         "melodyOctave": 0
       },
       "group": "nature"
+    },
+    {
+      "id": "skipping",
+      "name": "Skipping Stones",
+      "tagline": "Plucked strings dance across the shallows",
+      "palette": [
+        "#062751",
+        "#128EAE",
+        "#FFCA78"
+      ],
+      "rootMidi": 51,
+      "scale": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "progression": [
+        0,
+        2,
+        1,
+        4,
+        3,
+        1
+      ],
+      "chordSeconds": 7,
+      "tempo": {
+        "base": 102,
+        "min": 94,
+        "max": 112,
+        "heartRateGain": 0.12
+      },
+      "brightness": {
+        "base": 0.63,
+        "min": 0.42,
+        "max": 0.87,
+        "daylight": 0.18
+      },
+      "density": {
+        "base": 0.59,
+        "min": 0.34,
+        "max": 0.79,
+        "daylight": 0.11
+      },
+      "intensity": {
+        "base": 0.8,
+        "night": 0.86,
+        "sleepFadeMinutes": 0,
+        "sleepFloor": 1
+      },
+      "layers": {
+        "pad": 0.26,
+        "bass": 0.2,
+        "bells": 0.52,
+        "pulse": 0,
+        "arp": 0.51,
+        "noise": 0,
+        "rain": 0,
+        "wind": 0,
+        "waves": 0.23,
+        "fire": 0,
+        "vinyl": 0,
+        "birds": 0,
+        "stream": 0,
+        "thunder": 0,
+        "crickets": 0
+      },
+      "noiseColor": "pink",
+      "reverb": 0.21,
+      "padShape": 0.32,
+      "pulseFollows": "none",
+      "breathRate": 0,
+      "swing": 0.26,
+      "weatherTexture": false,
+      "dipBoost": 0,
+      "orchestra": {
+        "pad": "synth",
+        "padBlend": 0.45,
+        "melody": "piano",
+        "sparkle": "strings",
+        "arp": "piano",
+        "loops": 3,
+        "loopSeconds": 6,
+        "melodyOctave": 0
+      },
+      "group": "music"
     }
   ]
 }

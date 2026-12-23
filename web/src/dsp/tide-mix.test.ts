@@ -51,7 +51,8 @@ it.each(STAGE_IDS)('%s answers a moving Tide in the active engine with and witho
     e.play();
     expect(render(0, 80)).toBeGreaterThan(.0001);
     expect(e.band!.mixer.fish).toBe(0);
-    expect(e.band!.mixer.ambience).toBe(0);
+    // Calm is the music and the water: the sea is softer there, never gone.
+    expect(e.band!.mixer.ambience).toBeCloseTo(.55, 5);
     const before = e.telemetry.notes;
     expect(render(.5, 9)).toBeGreaterThan(.0001);
     expect(e.telemetry.notes).toBeGreaterThan(before);

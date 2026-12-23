@@ -39,11 +39,11 @@ export class TideMix {
     this.melody += (m.melody - this.melody) * k;
     this.bass += (m.bass - this.bass) * k;
     this.rhythm += (m.rhythm - this.rhythm) * k;
-    this.ambience += (m.ambience * Math.min(1, tide * 2) - this.ambience) * k;
-    // Keep the body of the piece at low Tide. Open the upper register as
+    this.ambience += (m.ambience * (.55 + .45 * Math.min(1, tide * 2)) - this.ambience) * k;
+    // Calm is the music and the water, a little softer and darker, never dull or dry. Open the upper register as
     // the animals enter, and let the listener independently shade its tone.
     const warmth = 2 ** ((.5 - m.warmth) * 2.6);
-    this.bright += ((.12 + .88 * this.fish) * warmth * (1 - .15 * this.movement) - this.bright) * k;
+    this.bright += ((.5 + .5 * this.fish) * warmth * (1 - .15 * this.movement) - this.bright) * k;
     this.phase = (this.phase + dt * bpm / 60) % 1;
     this.pulse = .5 + .5 * Math.cos(2 * Math.PI * this.phase);
     const depth = this.movement * .18 + Math.max(0, this.rhythm - 1) * .26;

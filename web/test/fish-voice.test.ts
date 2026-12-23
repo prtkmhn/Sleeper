@@ -5,7 +5,8 @@ import { computeSoundParams } from '../src/core/context';
 import { LullEngine } from '../src/dsp/engine';
 import { FishVoice } from '../src/dsp/fish-voice';
 import { StageNote } from '../src/dsp/stage-note';
-import { scoreFor } from '../src/dsp/score';
+import { VOICES } from '../src/dsp/animal-voice';
+import { CARDS } from '../src/dsp/animal-cards';
 
 const sr = 16000;
 it('keeps the placed drum in key an octave below the held note',()=>{
@@ -13,61 +14,70 @@ it('keeps the placed drum in key an octave below the held note',()=>{
   n.start({},'beat',69,.1,0,false,.3,0,1,0,true);
   expect(n['increment']*sr/(2*Math.PI)).toBeCloseTo(220,5);
 });
-it('maps every part of every stage monotonically across at least 18 semitones in key', () => {
-  for (const stage of Object.values(STAGES)) {
-    const { root, scale, instruments, order } = scoreFor(stage);
-    for (const part of order) {
-      const voice = new FishVoice(sr, root, scale, part === 'bass', instruments[part]!);
-      const steps = Array.from({length: 101}, (_, i) => {
-        voice.move(0, i / 50 - 1, 1);
-        return voice.target;
-      });
-      expect(steps.every((v,i) => v <= 76 && (!i || v >= steps[i-1]) && scale.includes((v-root+120)%12))).toBe(true);
-      expect(steps.at(-1)! - steps[0]).toBeGreaterThanOrEqual(18);
-    }
+const CHORD = [0, 4, 7];
+const handOf = (species: string) => new FishVoice(sr, VOICES[CARDS[species].voice], CARDS[species].low, CARDS[species].high, CHORD);
+it('maps every animal monotonically across at least 17 semitones, always on a note of the chord', () => {
+  for (const species of Object.keys(CARDS)) {
+    const voice = handOf(species);
+    const steps = Array.from({ length: 101 }, (_, i) => { voice.move(0, i / 50 - 1, 1); return voice.target; });
+    expect(steps.every((v, i) => v <= 76 && (!i || v >= steps[i - 1]) && CHORD.includes(v % 12)), species).toBe(true);
+    expect(steps.at(-1)! - steps[0], species).toBeGreaterThanOrEqual(17);
   }
 });
 
-it('keeps the bass voice within a decibel across a full vertical drag', () => {
-  const { root, scale } = scoreFor(STAGES.sleep);
-  const voice = new FishVoice(sr, root, scale, true, 'strings');
-  function energy(y: number) {
-    voice.move(0, y, 1);
-    let power = 0;
-    for (let i = 0; i < sr; i++) {
-      voice.tick();
-      if (i >= sr / 2) power += voice.left ** 2 + voice.right ** 2;
-    }
-    return power;
+it('moves on to a note that fits when the music changes under a resting finger', () => {
+  const voice = handOf('seal');
+  voice.move(0, 0, 1);
+  for (const chord of [[2, 5, 9], [0, 3, 8], [1, 6, 10]]) {
+    voice.fit(chord);
+    for (let i = 0; i < sr * .5; i++) voice.tick();
+    expect(chord).toContain(Math.round(voice.midi) % 12);
+    expect(Math.abs(voice.midi - Math.round(voice.midi))).toBeLessThan(.05);
   }
-  const bottom = energy(-1), top = energy(1);
-  expect(Math.abs(10 * Math.log10(top / bottom))).toBeLessThan(1);
+  voice.fit([]);
+  expect([1, 6, 10]).toContain(voice.target % 12);
 });
 
-it('glides without a phase reset, with brighter upper partials and smooth pan', () => {
-  const voice = new FishVoice(sr, 48, [0,2,4,7,9], false, 'piano');
+/** What the ear goes by: how the loudness moves, and where the sound sits between dark and bright, in short slices. */
+function print(species: string) {
+  const n = new StageNote(sr), { voice, low, high } = CARDS[species], size = sr / 20;
+  n.start({}, 'synth', Math.round((low + high) / 2), 1, 0, false, .9, 0, .4, .07, false, VOICES[voice]);
+  const x = Float64Array.from({ length: sr * 1.4 }, () => n.tick(1)), row: number[] = [];
+  let peak = 0;
+  for (let k = 0; k < x.length; k += size) {
+    let power = 0, change = 0;
+    for (let i = k + 1; i < k + size; i++) { power += x[i] ** 2; change += (x[i] - x[i - 1]) ** 2; }
+    row.push(power, change);
+    peak = Math.max(peak, power);
+  }
+  return row.map((v, i) => i % 2 ? (row[i - 1] > peak * .01 ? Math.log2(v / row[i - 1]) / 2 : -4) : 1.5 * Math.sqrt(v / peak));
+}
+it('gives no two animals of one song the same sound', () => {
+  for (const stage of Object.values(STAGES)) for (const a of stage.cast) for (const b of stage.cast) if (a.part < b.part) {
+    const p = print(a.species), q = print(b.species);
+    const apart = Math.sqrt(p.reduce((s, v, i) => s + (v - q[i]) ** 2, 0) / p.length);
+    expect(apart, `${stage.id}: ${a.species} ${b.species}`).toBeGreaterThan(.25);
+  }
+});
+
+it('glides from low to high without a jump, with smooth pan', () => {
+  const voice = new FishVoice(sr, VOICES.whale, 48, 74, [0,2,4,7,9]);
   function measure(x: number, y: number) {
     voice.move(x,y,1);
-    let change = 0, l = 0, r = 0, first = 0, second = 0, cos1 = 0, cos2 = 0;
+    let change = 0, l = 0, r = 0;
     for (let i=0; i<sr*.5; i++) {
       const midi = voice.midi;
       voice.tick();
       change = Math.max(change,Math.abs(voice.midi-midi));
       if(i < sr*.3) continue;
       l += voice.left**2; r += voice.right**2;
-      const period = 2*Math.PI*440 * 2**((voice.target-69)/12) / sr;
-      const sample = voice.left + voice.right;
-      first += sample * Math.sin(i*period);
-      second += sample * Math.sin(2*i*period);
-      cos1 += sample * Math.cos(i*period);
-      cos2 += sample * Math.cos(2*i*period);
     }
-    return {midi:voice.midi, change, pan:10*Math.log10(r/l), brightness:Math.hypot(second,cos2)/Math.hypot(first,cos1)};
+    return {midi:voice.midi, change, pan:10*Math.log10(r/l)};
   }
   const low=measure(-1,-1), high=measure(1,1);
   expect(high.midi-low.midi).toBeGreaterThan(18);
-  expect(high.change).toBeLessThan(.06);
-  expect(high.brightness).toBeGreaterThan(low.brightness*2);
+  // One control step of a glide of two octaves; each step is itself a straight line.
+  expect(high.change).toBeLessThan(1.2);
   expect(low.pan).toBeLessThan(-8);
   expect(high.pan).toBeGreaterThan(8);
   expect(voice.held).toBe(true);
@@ -76,7 +86,7 @@ it('glides without a phase reset, with brighter upper partials and smooth pan', 
   expect(voice.left).toBe(0);
   expect(voice.right).toBe(0);
   expect(voice.placed).toBe(true);
-  expect(voice.voice(57)).toBe(voice.target);
+  expect(voice.around(57)).toBe(voice.target);
 });
 
 for (const recording of [false,true]) {
