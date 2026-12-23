@@ -50,8 +50,8 @@ export function assignParts(roles: Voice[], active: Part[]): Part[] {
 /** The parts in a fixed order, for counting each part's notes. */
 export const VOICES: Voice[] = ['bells', 'bass', 'pad', 'pulse', 'arp'];
 
-/** How a part plays besides how loud: pitch in octaves (-1 lower .. 1 higher) and busy (0.25 calm .. 2 busy, 1 as composed). */
-export interface PartShape { pitch?: number; busy?: number }
+/** How a part plays besides how loud: pitch in octaves (-1 lower .. 1 higher) and busy (0.25 calm .. 2 busy, 1 as composed). A saved pan marks an in-key animal position, with pitch as normalized height. */
+export interface PartShape { pitch?: number; busy?: number; pan?: number }
 export type Parts = Partial<Record<Part, PartShape>>;
 
 // Keep the original five telemetry indices stable.

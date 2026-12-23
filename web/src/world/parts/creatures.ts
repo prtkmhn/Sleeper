@@ -2083,6 +2083,7 @@ export class Creatures {
   get soloist():number { return this.star?.groups[0] ?? -1; }
   feature(i:number):void {
     if(i===this.soloist) return;
+    this.settling.delete(i);
     if(this.star) this.sendHome(this.star);
     this.star=undefined;
     if(i<0 || i>=this.controlCount) return;
@@ -2315,7 +2316,8 @@ export class Creatures {
       else this.crossing(lane,form,school,dt,f);
       return;
     }
-    if(g.role==='garden'||id==='rockfish' && this.soloist!==i) return this.rooted(i,form,dt);
+    const guided=this.hand?.groups.includes(i)?this.hand:this.settling.get(i)?.hand;
+    if(g.role==='garden'||id==='rockfish' && this.soloist!==i && !guided) return this.rooted(i,form,dt);
     const pod=this.pods[i], L=(pod??school).leader, intent=form.intent!, style=intent.style;
     const sdt=dt*this.tempoScale, sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
@@ -2328,7 +2330,7 @@ export class Creatures {
     intent.advance(sdt);
     const muted=this.muted.has(i)||this.levelOf(i)===0;
     const outside=(!f.proof && this.waiting.includes(g.voice));
-    const held=muted?undefined:this.hand?.groups.includes(i)?this.hand:this.star?.groups.includes(i)?this.star:undefined;
+    const held=muted?undefined:guided??(this.star?.groups.includes(i)?this.star:undefined);
     const inHand=!!held;
     // The soloist swims its circle at its own speed. Only a moving hand makes anyone sprint.
     const solo=inHand && held===this.star;
@@ -2589,21 +2591,26 @@ export class Creatures {
 
   /** The groups in your hand. They wheel around it while it rests and stream behind it while it moves. */
   private hand?:Hand;
+  // One destination per player. Released hands keep no touch capture or glow.
+  private settling=new Map<number,{hand:Hand;until:number}>();
   gather(groups:number[],p:V3):void {
     const g=groups.filter(i=>i<this.controlCount && this.canGather(i));
     if(!g.length) return;
+    for(const i of g) this.settling.delete(i);
     if(!this.hand) this.hand={groups:g,p:[...p],to:[...p],v:[0,0,0],turn:0,path:new Trail()};
     this.hand.groups=g; this.hand.to=[...p];
   }
-  canGather(i:number):boolean { return !!this.cast[i] && this.cast[i].role!=='garden' && this.cast[i].id!=='rockfish'; }
+  canGather(i:number):boolean { return !!this.cast[i] && this.cast[i].role!=='garden'; }
   /** The spot the gathered groups are swimming to, while there are any. */
   get handAt():V3|null { return this.hand?.p ?? null; }
   /** Lets the gathered groups go. A quick hand sends them off with a leap or a roll. */
-  release():void {
+  release(linger=false):void {
     const hand=this.hand;
     this.hand=undefined;
     if(!hand) return;
-    this.sendHome(hand);
+    if(linger) {
+      for(const i of hand.groups) this.settling.set(i,{hand,until:this.elapsed+4.5});
+    } else this.sendHome(hand);
   }
   private sendHome(hand:Hand):void {
     for(const i of hand.groups){
@@ -2621,12 +2628,17 @@ export class Creatures {
   }
   /** The water your hand drags along carries whoever falls behind; close to the hand they swim on their own. */
   private tow(h:Hand,d:V3,own:number,dt:number):V3 {
-    const gap=len(d), behind=gap-1.5-own*.2;
+    const gap=len(d), behind=gap-.45-own*.065;
     if(behind<=0) return [0,0,0];
-    return scale(d,Math.min(behind*8/(1+own*.07),42)*smooth(0,.7,h.turn)*dt/gap);
+    return scale(d,Math.min(behind*8/(1+own*.07),42)*smooth(0,.34,h.turn)*dt/gap);
   }
   /** Where body j of a gathered group wants to be. */
   private around(h:Hand,i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
+    // Keep the leader near the marked height. Companions can still circle it.
+    if(!j && h!==this.star){
+      const side:V3=[f.view[0],f.view[4],f.view[8]];
+      return add(h.p,add(scale(side,.8*Math.sin(h.turn)),[0,.23*Math.sin(h.turn*1.4),0]));
+    }
     const slot=h.groups.indexOf(i), way=slot%2?-1:1;
     const wide=len(sub(h.p,f.cam))/f.proj[0];
     const room=clamp(length*(.3+.13*n),1.7,7), R=Math.min(room,h===this.star?wide*.42:7)+slot*1.9;
@@ -3051,40 +3063,61 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
-  /** Pick in CSS pixels: the nearest group within `reach`. A pod
-   * can be picked by a follower. For a broadside whale, follow the body axis. */
-  groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 44): number {
-    let best = -1, distance = Infinity;
-    const hit = (i: number, pos: ArrayLike<number>, offset = 0) => {
-      const x = pos[offset], y = pos[offset + 1], z = pos[offset + 2];
-      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
-      if (w < 0.5) return;
-      const dx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w - nx) * width / 2;
-      const dy = ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w - ny) * height / 2;
-      const d = dx * dx + dy * dy;
-      if (d <= reach * reach && d < distance) { distance = d; best = i; }
+  /** Compare visible bodies in CSS pixels. A direct body hit beats a nearby
+   * thumb target. At an overlap, prefer the nearer swimmer. */
+  groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 18): number {
+    let best=-1, score=Infinity;
+    const focal=Math.hypot(m[1],m[5],m[9])*height*.5;
+    const project=(p:V3)=>{
+      const [x,y,z]=p, w=m[3]*x+m[7]*y+m[11]*z+m[15];
+      const dx=((m[0]*x+m[4]*y+m[8]*z+m[12])/w-nx)*width*.5;
+      const dy=((m[1]*x+m[5]*y+m[9]*z+m[13])/w-ny)*height*.5;
+      return {x:dx,y:dy,w};
     };
-    this.pods.forEach((pod, i) => {
-      const formation = this.formations[i];
-      for (let j = 0; j < formation.visible; j++) {
-        if (formation.alpha[j] < 0.1) continue;
-        const sw = j ? pod.members[j - 1].sw : pod.leader;
-        const pos = formation.positions[j];
-        hit(i, pos);
-        const step = scale(sw.dir, sw.size * pod.sp.length * 0.2);
-        for (const k of [-2, -1, 1, 2]) hit(i, add(pos, scale(step, k)));
-        if (pod.sp.swim === 'wing') {
-          const model = sw.model(pos);
-          const span = scale([model[8], model[9], model[10]], pod.sp.length * 0.25);
-          const shoulder = add(pos, step);
-          for (const k of [-3, -2, -1, 1, 2, 3]) hit(i, add(shoulder, scale(span, k)));
+    type Point=ReturnType<typeof project>;
+    const hit=(i:number,a:Point,b:Point,radius:number)=>{
+      if(a.w<.5 || b.w<.5) return;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const t=clamp(-(a.x*dx+a.y*dy)/(dx*dx+dy*dy||1));
+      const d=Math.hypot(a.x+t*dx,a.y+t*dy), depth=mix(a.w,b.w,t);
+      const body=clamp(focal*radius/depth,3,46);
+      const gap=Math.max(0,d-body);
+      if(gap>reach || d>Math.max(reach,body+12)) return;
+      const cost=gap>0?gap+.15*d:d/body*.2+depth*.01;
+      if(cost<score){score=cost;best=i;}
+    };
+    this.pods.forEach((pod,i)=>{
+      if(i>=this.controlCount || this.muted.has(i)) return;
+      const form=this.formations[i];
+      for(let j=0;j<form.visible;j++){
+        if(form.alpha[j]<.2) continue;
+        const sw=j?pod.members[j-1].sw:pod.leader;
+        const pos=form.positions[j], length=sw.size*pod.sp.length;
+        const centre=project(pos);
+        hit(i,centre,centre,length*.08);
+        let prev:Point|undefined, r=0;
+        for(const [u,w,h,lift] of pod.sp.body){
+          const p=add(pos,scale(sw.dir,(.5-u)*length));
+          p[1]+=lift*length;
+          const at=project(p), next=Math.max(w,h)*length;
+          if(prev) hit(i,prev,at,(next+r)*.45);
+          prev=at; r=next;
+        }
+        if(pod.sp.swim==='wing'){
+          const model=sw.model(pos);
+          const span=scale([model[8],model[9],model[10]],pod.sp.length*.73);
+          const shoulder=add(pos,scale(sw.dir,length*.2));
+          hit(i,project(sub(shoulder,span)),project(add(shoulder,span)),length*.08);
         }
       }
     });
-    this.schools.forEach((_, i) => {
-      const index = this.pods.length + i, formation = this.formations[index];
-      if (index >= this.controlCount) return;
-      for (let j = 0; j < formation.visible; j++) if (formation.alpha[j] >= 0.1) hit(index, formation.positions[j]);
+    this.schools.forEach((school,j)=>{
+      const i=this.pods.length+j, form=this.formations[i];
+      if(i>=this.controlCount || this.muted.has(i) || school.hidden) return;
+      for(let k=0;k<form.visible;k++) if(form.alpha[k]>=.2){
+        const p=project(form.positions[k]);
+        hit(i,p,p,school.sp.length*school.bufPos[k*4+3]*.15);
+      }
     });
     return best;
   }
@@ -3174,6 +3207,12 @@ export class Creatures {
       this.shore=f.shore; this.crowd=this.pods.flatMap((pod,i)=>i<this.controlCount && !this.muted.has(i) && this.cast[i].role!=='garden'
         ? [pod.leader,...pod.members.map(m=>m.sw)].map((sw,j)=>({i,j,p:sw.pos,r:sw.size*pod.sp.length})) : []);
       this.moveHand(this.hand,dt);
+      if(this.settling.size) for(const [i,{hand,until}] of this.settling){
+        if(this.elapsed>=until || this.muted.has(i)){
+          this.sendHome(hand);
+          this.settling.delete(i);
+        }else this.moveHand(hand,dt);
+      }
       if(this.star){
         // Centre stage: close enough to fill the view, far enough to see all of it.
         const i=this.soloist, pod=this.pods[i], own=pod?pod.leader.size*pod.sp.length:6;
@@ -3375,7 +3414,7 @@ export class Creatures {
     const width = 0.85 + 0.6 * Math.sqrt(form.visible / form.capacity);
     const speed = s.route.len / s.route.lap;
     // In your hand the whole school keeps up with it.
-    const led = this.hand?.groups.includes(groupIndex);
+    const led = this.hand?.groups.includes(groupIndex) || this.settling.has(groupIndex);
     const k = 1 - Math.exp(-dt * (led ? 7 : 2.2)), damp = Math.exp(-dt * (led ? 5 : 1.5));
     // How many swimmers of a playing shoal are out follows how full the song is. They come and go one by one.
     const playing = this.staged && groupIndex < this.controlCount;
@@ -3593,7 +3632,7 @@ export class Creatures {
       freeMesh(gl, s.mesh);
     }
     this.muted.clear(); this.away.clear(); this.attenuation.clear(); this.splashes=[];
-    this.trail=undefined; this.hand=undefined;
+    this.trail=undefined; this.hand=undefined; this.settling.clear();
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }

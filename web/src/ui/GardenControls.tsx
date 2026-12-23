@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 /** The whole instrument, in the order it is taught. The water suggests the first one you have not used yet. */
 export const STEPS = [
   { id:'tap', cls:'tap', text:'Tap an animal. It plays for you.' },
-  { id:'lead', cls:'draw', text:'Hold and slide. It follows you.' },
+  { id:'lead', cls:'draw', text:'Drag a fish up for higher notes, down for lower.' },
   { id:'tide', cls:'side', text:'Slide the glowing line: calm to full.' },
-  { id:'swipe', cls:'flick', text:'Swipe for the next song.' },
+  { id:'swipe', cls:'flick', text:'Swipe open water for the next song.' },
 ] as const;
 export type Step = (typeof STEPS)[number]['id'];
 

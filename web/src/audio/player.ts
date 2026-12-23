@@ -111,7 +111,9 @@ export class LullPlayer {
       try { nav.audioSession.type = 'playback'; } catch { /* ignore */ }
     }
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx({ latencyHint: 'playback' });
+    // The animals are an instrument. Keep touch latency low while the audio
+    // session above still permits music to continue behind a locked screen.
+    const ctx = new Ctx({ latencyHint: 'interactive' });
     this.ctx = ctx;
     const main = this.main = ctx.createGain();
     main.connect(ctx.destination);

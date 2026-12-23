@@ -35,7 +35,7 @@ export class StageNote {
   constructor(private sr: number) { this.sample = new SamplerVoice(sr); }
 
   start(bank: SampleBank, inst: StageInstrument, midi: number, gain: number, pan: number,
-    sustain: boolean, seconds: number, drum: number, bright: number, soft = 0) {
+    sustain: boolean, seconds: number, drum: number, bright: number, soft = 0, tunedKick = false) {
     midi = songMidi(midi);
     this.active = true;
     this.age = this.phase = this.second = this.lp = 0;
@@ -63,7 +63,9 @@ export class StageNote {
       attack = MIN_ATTACK;
       tau = [0.105, 0.075, 0.034][drum];
       cutoff = [300, 1000, 1750][drum];
-      this.increment = 2 * Math.PI * 58 / this.sr;
+      // A placed drummer keeps the kick envelope and settles an octave
+      // below the pitch it sang under the hand.
+      this.increment = 2 * Math.PI * (tunedKick ? hz * .5 : 58) / this.sr;
       this.drop = 2 * Math.PI * 98 / this.sr;
       this.glide = Math.exp(-46 / this.sr);
       this.hold = 0;

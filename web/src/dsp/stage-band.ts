@@ -10,6 +10,7 @@ import { LIMITS, type Bed } from './bed';
 import type { EngineTelemetry } from './engine';
 import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
+import { FishVoice } from './fish-voice';
 import { StageNote } from './stage-note';
 import { Place, Rotation } from './rotation';
 import { arrangements, breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
@@ -49,6 +50,7 @@ const FRONT = 3, BACK = -3, STEP = 2, RETURN = 0.75;
 
 class Seat {
   pool: StageNote[];
+  guide: FishVoice;
   active = 0;
   density = 0;
   joined = false;
@@ -66,7 +68,8 @@ class Seat {
   sung = 0;
   /** How full the song must be before this part plays. The bed under the others is the last to leave. */
   need = 0;
-  constructor(sr: number, readonly part: Part, readonly inst: StageInstrument, orbit: number) {
+  constructor(sr: number, readonly part: Part, readonly inst: StageInstrument, orbit: number, root: number, scale: number[]) {
+    this.guide = new FishVoice(sr, root, scale, part === 'bass', inst);
     this.pool = Array.from({ length: 16 }, () => new StageNote(sr));
     this.place = new Place(sr);
     if (orbit >= 0) this.rotation = new Rotation(sr, orbit);
@@ -119,7 +122,13 @@ export class StageBand {
   cadence?: number;
   bank: SampleBank = {};
   trims: LayerTrims = {};
-  parts: Parts = {};
+  private shapes: Parts = {};
+  get parts() { return this.shapes; }
+  set parts(value: Parts) {
+    if (this.shapes === value) return;
+    this.shapes = value;
+    for (const seat of this.seats) seat.guide.restore(value[seat.part]);
+  }
   lives: Lives = {};
   rates: Partial<Record<Part, number>> = {};
   left = 0;
@@ -132,7 +141,7 @@ export class StageBand {
     // Open with weather, then let the first player come in through it.
     if (stage.id === 'rain') this.nextJoin = 2.5;
     if (stage.id === 'nature' || stage.id === 'ocean') this.nextJoin = 0.8;
-    this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1));
+    this.seats = score.order.map((k, i) => new Seat(sr, k, score.instruments[k]!, stage.spatial ? i : -1, score.root, score.scale));
     [...this.seats].sort((a, b) => +(b.part === 'pad' || b.part === 'bass') - +(a.part === 'pad' || a.part === 'bass'))
       .forEach((s, i) => { s.need = i * 0.16; });
     // A pitched desk carries the room's quiet sympathetic resonance on
@@ -166,10 +175,15 @@ export class StageBand {
         soft = !sustain ? 0.07 : hold === Infinity ? 1.5 : 0.38;
       }
     }
+    // Leave water accents alone. Place the written line around the last
+    // in-key hand position, without pitching the whole bus a second time.
+    const tunedKick = s.guide.placed && !direct && inst === 'beat' && drum === 0;
+    if (tunedKick) midi = s.guide.target;
+    else if (s.guide.placed && !direct && inst !== 'beat') midi = s.guide.voice(midi);
     const base = sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel *= trims[this.stage.id]?.[s.part] ?? 1;
     s.pool[s.active].direct = direct;
-    s.pool[s.active++].start(this.bank, inst, midi, vel * base, pan, sustain, hold, drum, rooms[this.stage.world][3], soft);
+    s.pool[s.active++].start(this.bank, inst, midi, vel * base, pan, sustain, hold, drum, rooms[this.stage.world][3], soft, tunedKick);
     s.last = this.clock;
     this.meter.hits[PARTS.indexOf(s.part)]++;
     this.meter.notes++;
@@ -398,10 +412,10 @@ export class StageBand {
   private stepForward(s: Seat, ticks: number) {
     this.hush = false;
     this.features = this.features.filter(f => f.seat !== s).slice(-1);
-    const from = this.tick + this.tick % 2;
+    const from = this.tick + 1;
     this.features.push({ seat: s, from, until: from + ticks, line: [], seed: this.seed + this.tick * 13 + this.meter.notes });
     this.meter.featured = s.part;
-    if (!s.joined) this.join(s);
+    if (!s.joined) this.join(s, false);
     s.auditionUntil = this.clock + (ticks * 30 / this.bpm + 5) * this.sr;
     // Answer the touch now with one very soft note. The line starts on the next beat.
     this.note(s, scaleNote(this.score.root, this.score.scale, 4) + (s.part === 'bass' ? 0 : 12), 0.4, 0, 0.6, 0, false);
@@ -417,6 +431,7 @@ export class StageBand {
   /** One animal steps forward. Its line is made up on the spot, inside the harmony the others are holding. */
   private improvise(f: Feature) {
     const s = f.seat, n = this.tick - f.from, total = f.until - f.from;
+    if (n < 0) return;
     if (n >= total) {
       this.features = [];
       this.meter.featured = undefined;
@@ -474,11 +489,11 @@ export class StageBand {
     if (t >= this.nextJoin) this.meter.joining = undefined;
   }
 
-  private join(s: Seat) {
+  private join(s: Seat, answer = true) {
     s.joined = true;
     this.meter.joining = s.part;
     this.meter.waiting = this.seats.filter(a => !a.joined).map(a => a.part);
-    this.play(s, this.tick, true);
+    if (answer) this.play(s, this.tick, true);
   }
 
   private advance() {
@@ -555,6 +570,7 @@ export class StageBand {
     if (cmd.kind === 'hush') this.hush = true;
     if (cmd.kind === 'solo' || cmd.kind === 'swell') {
       this.hush = false;
+      if (cmd.kind === 'solo') this.solo = cmd.part;
       if (cmd.kind === 'solo' && this.bed) {
         // Held under a finger: in front for as long as it lasts, then the same soft way back.
         const s = this.seats.find(a => a.part === cmd.part);
@@ -563,8 +579,15 @@ export class StageBand {
           f.seat.auditionUntil = this.clock + 5 * this.sr;
         }
         if (s) this.stepForward(s, Infinity);
-      } else if (cmd.kind === 'solo') this.solo = cmd.part;
-      else {
+      } else if (cmd.kind === 'solo') {
+        const s = this.seats.find(a => a.part === cmd.part);
+        if (s) {
+          this.features = [];
+          this.meter.featured = undefined;
+          if (!s.joined) this.join(s, false);
+          this.note(s, scaleNote(this.score.root, this.score.scale, 2), .42, 0, 1.2);
+        }
+      } else {
         const s = this.seats.find(a => a.part === cmd.part);
         if (s) s.swell = Math.min(2, Math.max(0, 1 + cmd.amount));
       }
@@ -572,23 +595,34 @@ export class StageBand {
     if (cmd.kind === 'feature') {
       const s = this.seats.find(a => a.part === cmd.part);
       if (!s) return;
-      // Long enough to be a solo in a fast song, short enough to come back from in a slow one.
-      const length = this.bpm > 100 ? 48 : this.bpm > 64 ? 32 : 16;
+      // A short answer, about five seconds regardless of tempo.
+      const length = Math.ceil(this.bpm * 5 / 30);
       if (this.bed) return this.stepForward(s, length);
       this.hush = false;
-      if (!s.joined) this.join(s);
-      this.features = [{ seat: s, from: this.tick, until: this.tick + length, line: [], seed: this.seed + this.tick * 13 + this.meter.notes }];
+      if (!s.joined) this.join(s, false);
+      this.features = [{ seat: s, from: this.tick + 1, until: this.tick + 1 + length, line: [], seed: this.seed + this.tick * 13 + this.meter.notes }];
       this.meter.featured = s.part;
       s.auditionUntil = this.clock + length * 30 / this.bpm * this.sr;
       // Answer the touch now. The line itself starts on the next eighth note.
-      if (s.active < s.pool.length - 2) this.note(s, scaleNote(this.score.root, this.score.scale, 4) + (s.part === 'bass' ? 0 : 12), s.part === 'pad' ? 1.2 : 0.8, 0, 0.5, 2, s.part === 'pad' || s.part === 'bass');
+      if (s.active < s.pool.length - 2) this.note(s, scaleNote(this.score.root, this.score.scale, 4) + (s.part === 'bass' ? 0 : 12), .48, 0, .62, 2, false);
     }
-    if (cmd.kind === 'lead') {
+    if (cmd.kind === 'lead' || cmd.kind === 'endLead') {
       const s = this.seats.find(a => a.part === cmd.part);
-      if (!s || s.active > s.pool.length - 3) return;
-      const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
-      const octave = s.part === 'bass' ? -12 : 0;
-      this.note(s, scaleNote(phraseRoot(this.score.root + octave), this.score.scale, step), .3 + .4 * Math.max(0, Math.min(1, cmd.strength)), Math.max(-1, Math.min(1, cmd.x)), s.part === 'pad' ? 1.6 : .5, step % 3, s.part === 'pad');
+      if (!s) return;
+      if (cmd.kind === 'endLead') {
+        s.guide.release(this.parts[s.part]);
+        return;
+      }
+      if (!s.guide.held) {
+        this.hush = false;
+        this.features = [];
+        this.meter.featured = undefined;
+        if (!s.joined) this.join(s, false);
+        this.meter.hits[PARTS.indexOf(s.part)]++;
+        this.meter.notes++;
+      }
+      s.guide.move(cmd.x, cmd.y, cmd.strength);
+      return;
     }
     if (cmd.kind === 'accent' || cmd.kind === 'cue') {
       const s = cmd.kind === 'cue' ? this.seats.find(a => a.part === cmd.part) :
@@ -635,13 +669,18 @@ export class StageBand {
     let l = 0, r = 0;
     for (let j = 0; j < this.seats.length; j++) {
       const s = this.seats[j];
+      const guide = s.guide;
+      if (!playing && guide.held) guide.release(this.parts[s.part]);
+      guide.tick();
       const trim = this.clock < s.auditionUntil ? 1 : this.trims[s.part] ?? 1;
       const breath = this.stage.breath && s.part === 'pad' ? 0.12 + 0.88 * this.meter.breath : 1;
       const shape = this.clock < s.auditionUntil ? Math.max(s.swell, 1) : s.swell;
       const front = this.bed ? s.front : this.features.length ? this.front(s) ? 1.35 : 0.42 : 1;
-      const target = trim * breath * shape * this.tempoLift * this.level * front * (0.72 + 0.56 * Math.max(0, this.full)) * (this.solo && s.part !== this.solo ? 0.2 : 1);
+      const held = guide.held || this.solo === s.part;
+      const lift = held ? Math.max(front, 1) * 2 : front;
+      const target = trim * (held ? 1 : breath) * shape * this.tempoLift * this.level * lift * (0.72 + 0.56 * Math.max(0, this.full)) * (!this.bed && this.solo && s.part !== this.solo ? 0.2 : 1);
       s.gain += (target - s.gain) * 40 / this.sr;
-      const rate = (this.rates[s.part] ?? 1) * (s.inst === 'beat' ? this.tempoLift : 1);
+      const rate = guide.placed ? 1 : (this.rates[s.part] ?? 1) * (s.inst === 'beat' ? this.tempoLift : 1);
       s.rate += (rate - s.rate) * 35 / this.sr;
       let a = 0, b = 0, directL = 0, directR = 0;
       for (let i = s.active - 1; i >= 0; i--) {
@@ -661,7 +700,8 @@ export class StageBand {
         s.place.tick(a, b, life ? Math.max(-.8, Math.min(.8, life.pan * 2.4)) : 0, life ? Math.max(.78, Math.min(1.2, life.lift)) : 1);
         a = s.place.left; b = s.place.right;
       }
-      a = (a + directL) * s.gain; b = (b + directR) * s.gain;
+      a = (a * guide.balanceL + directL + guide.left) * s.gain;
+      b = (b * guide.balanceR + directR + guide.right) * s.gain;
       l += a; r += b;
       s.energy += (a * a + b * b) * 0.5 * this.master * this.master;
     }

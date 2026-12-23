@@ -2,8 +2,9 @@ import { everyFrame } from '../../world/pace';
 import { feedback } from './light';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
+import type { Part } from '../../core/types';
 import { PARTS } from '../../core/voices';
-import { ENDING_MS, getSession, play, setVolume } from '../../state/session';
+import { ENDING_MS, getSession, play, setPart, setVolume } from '../../state/session';
 import type { Step } from '../GardenControls';
 import { noteFishParts } from '../fish';
 import { conductGesture, fingertip, flick, HOLD_MS, REACH, thumbSwipe, type Sample } from '../gestures';
@@ -104,11 +105,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   let pointed:{i:number;p:Sample}|undefined;
   const heading=():readonly [number,number]|undefined=>flick(path);
   /** The point that leads: the mouse itself, or the light above a thumb. */
-  const tip=(p:Sample,t=p.t)=>mouse||!path.length?p:fingertip(path[0],p,t);
+  const tip=(p:Sample,t=p.t)=>{
+    if(mouse||!path.length) return p;
+    if(!dragging) return fingertip(path[0],p,t);
+    // Keep the light just clear of the thumb, without losing the top or
+    // bottom of the range on a small screen or drifting while stationary.
+    const h=el.clientHeight;
+    return {...p,y:clamp(p.y-Math.min(46,h*.075,Math.max(0,p.y*.4)),.08*h,.9*h)};
+  };
   /** A thumb starts to lead once its stroke is clearly not a swipe. */
   const leads=(p:Sample)=>{
     const far=Math.hypot(path[0].x-p.x,path[0].y-p.y), dt=p.t-path[0].t;
     if(mouse || held) return far>=7;
+    if(hit>=0) return far>=18;
+    // Do not pick up a passing fish in the middle of a song swipe.
+    if(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.27*dt,Math.abs(p.y-path[0].y))) return false;
     const a=path.find(q=>p.t-q.t<=80)??path[0];
     return far>=12 && (dt>520 || dt>160 && Math.hypot(p.x-a.x,p.y-a.y)<.6*Math.max(16,p.t-a.t));
   };
@@ -116,7 +127,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   // The groups in hand.
   let gathered:number[]=[];
   function collect(i:number,p:Sample) {
-    const now=world?.gather?.(gathered.includes(i)||gathered.length>3?gathered:[...gathered,i],...norm(p))??[];
+    const now=world?.gather?.([i],...norm(p))??[];
     if(now.length>gathered.length) { labels?.show(i); light.flash('cue',0,i); }
     gathered=now;
   }
@@ -129,13 +140,37 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     }).sort((a,b)=>a.d-b.d);
     for(const {i} of near) { collect(i,p); if(gathered.length) return; }
   }
-  function letGo() {
-    if(!gathered.length) return;
-    actions.did?.('lead');
-    world?.release?.();
+  let leading:{part:Part;x:number;y:number}|undefined;
+  function lead(p:Sample) {
+    if(!world?.groups[hit]) return;
+    if(!dragging) {
+      if(solo>=0) partAction(solo,'solo');
+      if(star>=0) feature(-1);
+      dragging=true;
+      world.hover?.(-1);
+    }
+    collect(hit,tip(p));
+    const part=leading?.part??musician(world,hit).part;
+    const [nx,ny]=norm(p);
+    const x=clamp(nx/.86,-1,1),y=clamp(ny/.78,-1,1);
+    if(leading?.x===x && leading.y===y) return;
+    leading={part,x,y};
+    command({kind:'lead',part,x,y,strength:1});
+  }
+  function letGo(save=false) {
+    if(leading) {
+      const {part,x,y}=leading;
+      leading=undefined;
+      if(save && getSession().modeId===mode) {
+        setPart(part,{pitch:y,pan:x});
+        actions.did?.('lead');
+      }
+      command({kind:'endLead',part});
+    }
+    if(gathered.length) world?.release?.(save);
     gathered=[];
   }
-  /** You are here: animals come over, look and follow. The song stays as it is. */
+  /** Hover and open-water movement only draw the animals' attention. */
   function attend(p:Sample) {
     const [x,y]=norm(p);
     world?.attend?.(x,y);
@@ -164,10 +199,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(contacts.size===2) {
       clearTimeout(timer);
       if(held && solo>=0) partAction(solo,'solo');
-      held=false;
+      letGo();
+      held=dragging=false;
+      world?.hover?.(-1);
       pair=geometry();
       return;
     }
+    distance=0;
     path=[p]; mouse=e.pointerType==='mouse';
     if(map) { preview(p); return; }
     hit=world?.groupAt?.(...norm(p),mouse?REACH.mouse:REACH.thumb)??-1;
@@ -240,27 +278,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
         attend(at);
       }
     }
-    if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=12) clearTimeout(timer);
-    if(hit>=0 && (dragging || leads(p))) {
-      // The whole group comes to the hand, and so does any other group it passes over.
-      const at=tip(p);
-      if(!dragging) { dragging=true; world?.hover?.(-1); collect(hit,at); }
-      const over=world?.groupAt?.(...norm(at))??-1;
-      collect(over>=0 && !muted.has(over)?over:hit,at);
-    }
+    if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=(hit>=0&&!mouse?18:12)) clearTimeout(timer);
+    if(hit>=0 && (dragging || leads(p))) lead(p);
   }
   function up(e:PointerEvent) {
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
     if(pair)world?.zoom?.(map?1:0);
     if(held && hit<0 && path.length===2 && mouse) actions.tools();
-    // A quick swipe sideways is the next song, wherever it starts.
-    const quick=!map && !held && !pair && (mouse
+    // An animal owns the whole stroke. Only a swipe on water changes songs.
+    const quick=!map && !held && !pair && hit<0 && (mouse
       ? p.t-a.t<520 && Math.abs(p.x-a.x)>1.6*Math.abs(p.y-a.y) && conductGesture({target:'water',path:[...path,p]})==='sweep'
       : thumbSwipe([...path,p]));
     if(quick) { cancel(); actions.step(a.x>p.x?1:-1); return; }
     // A thumb rolls a little as it taps.
-    if(!mouse && !map && !held && !pair && hit>=0 && p.t-a.t<HOLD_MS && Math.hypot(p.x-a.x,p.y-a.y)<22) {
+    if(!mouse && !map && !held && !pair && !dragging && hit>=0 && p.t-a.t<HOLD_MS && Math.hypot(p.x-a.x,p.y-a.y)<22) {
       const i=hit;
       cancel(); partAction(i,'cue');
       return;
@@ -271,12 +303,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const way=heading();
       // A quick throw, or one that ends at the edge, sends it away. A longer lead just lets it go.
       const [x,y]=norm(p);
-      if(way && (p.t-a.t<520 || Math.abs(x)>.93 || Math.abs(y)>.93)) {
+      if(way && Math.abs(way[1])>Math.abs(way[0]) && (p.t-a.t<520 || Math.abs(x)>.93 || Math.abs(y)>.93)) {
         const thrown=gathered.length?gathered:[hit];
         letGo();
         for(const i of thrown) partAction(i,'mute',0,way);
       }
     }
+    if(dragging && leading && !pair) { lead(p); letGo(true); }
     if(held || pair || dragging) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});
@@ -348,10 +381,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   function frame(t:number) {
     const steps=Math.min(6,(t-drawnAt)/16.7); drawnAt=t;
     const last=path[path.length-1];
-    light.draw(t,pair?[]:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered);
+    light.draw(t,pair?[]:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered,
+      !pair && last && hit>=0 ? {i:hit, height:leading?.y, pan:leading?.x} : undefined);
     if(!world) return;
     // The light keeps rising over a resting thumb, and the animals with it.
-    if(!mouse && gathered.length && last) world.gather?.(gathered,...norm(tip(last,t)));
+    if(!mouse && !dragging && gathered.length && last) world.gather?.(gathered,...norm(tip(last,t)));
     const tel=player.telemetry, playing=getSession().playing;
     if(echoes!==tel.echoes){
       echoes=tel.echoes;

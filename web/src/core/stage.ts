@@ -65,7 +65,7 @@ export const LIMITS = data.limits;
 
 /** A conductor's command from a gesture to the music (ui -> player -> engine). */
 export type ConductCmd =
-  /** Tap an animal: its part plays alone for a bar or two (null lets the band back in). */
+  /** Hold an animal: bring its part forward (null lets the band back in). */
   | { kind: 'solo'; part: Part | null }
   /** Hold an animal and raise or lower the finger: its part louder (+) or softer (-), -1..1. */
   | { kind: 'swell'; part: Part; amount: number }
@@ -77,9 +77,10 @@ export type ConductCmd =
   | { kind: 'tide'; amount: number }
   /** Point at a silent animal: bring its part in on the next bar. */
   | { kind: 'cue'; part: Part }
-  /** Lead an animal: it plays one note where your hand is, x and y -1..1. */
+  /** Sustain one voice at the hand, x and y -1..1. End on up, cancellation or capture loss. */
   | { kind: 'lead'; part: Part; x: number; y: number; strength: number }
   /** Palm down (two fingers pressing down): everyone plays softer for a while. */
   | { kind: 'hush' }
+  | { kind: 'endLead'; part: Part }
   /** A tap on open water: a soft accent on the next beat. */
   | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

@@ -16,16 +16,16 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       if(kind==='accent'||kind==='cue'||kind==='solo') navigator.vibrate?.(kind==='solo'?25:10);
       fx={kind,value,x,y,t:performance.now()};
     },
-    draw(t:number, path:Sample[], gathered:readonly number[]=[]) {
+    draw(t:number, path:Sample[], gathered:readonly number[]=[], selected?:{i:number;height?:number;pan?:number}) {
       const trail=!reduced.matches && path.length>1;
-      if(!fx && !trail && !dirty) return;
+      if(!fx && !trail && !dirty && !selected) return;
       const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
       if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)) {
         canvas.width=Math.round(w*d); canvas.height=Math.round(h*d);
       }
       ctx.setTransform(d,0,0,d,0,0);
       ctx.clearRect(0,0,w,h);
-      dirty=!!fx||trail;
+      dirty=!!fx||trail||!!selected;
       ctx.save();
       ctx.lineWidth=1.8; ctx.lineCap='round'; ctx.strokeStyle='#eaf6f2';
       ctx.fillStyle='#fff6de'; ctx.shadowColor='#bff3f0'; ctx.shadowBlur=7;
@@ -59,6 +59,23 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
             ctx.beginPath(); ctx.moveTo((c.x+a.x)/2,(c.y+a.y)/2); ctx.quadraticCurveTo(a.x,a.y,(a.x+b.x)/2,(a.y+b.y)/2); ctx.stroke();
           }
           ctx.globalAlpha=1; ctx.beginPath(); ctx.arc(end.x,end.y,4.2,0,Math.PI*2); ctx.fill();
+        }
+      }
+      if (selected && path.length) {
+        const end=path[path.length-1];
+        ctx.strokeStyle='#ffe6b0'; ctx.lineWidth=1.6; ctx.globalAlpha=.9;
+        // Mark the exact contact so even a small shoal member acknowledges
+        // the press immediately. Keep the readout clear of the finger.
+        if(selected.height===undefined){
+          ctx.beginPath();ctx.arc(end.x,end.y,25,0,2*Math.PI);ctx.stroke();
+        }else{
+          const pitch=selected.height>.32?'High':selected.height<-.32?'Low':'Mid';
+          const pan=(selected.pan??0);
+          const text=pitch+'  ·  '+(pan<-.25?'Left':pan>.25?'Right':'Centre');
+          const x=Math.max(66,Math.min(w-66,end.x)),y=Math.max(25,end.y-25);
+          ctx.font='600 14px system-ui'; ctx.textAlign='center'; ctx.shadowBlur=4;
+          ctx.strokeStyle='#001832cc';ctx.shadowColor='#001832';ctx.lineWidth=3.5;
+          ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
         }
       }
       const f=fx;

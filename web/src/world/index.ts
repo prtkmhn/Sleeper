@@ -116,7 +116,7 @@ export interface World {
   /** Takes these groups in hand at a screen point: they swim round it, or stream after it as it moves. Returns those that came. */
   gather?(groups: number[], nx: number, ny: number): number[];
   /** Opens the hand. */
-  release?(): void;
+  release?(linger?: boolean): void;
   /** Silence group i's glow and send it off, or bring it back. */
   mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   /** Brightness of group i, 0..2, following its volume. */
@@ -944,7 +944,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.gather(able, pointAt(nx, ny, handDepth));
       return able;
     },
-    release() { handDepth = 0; creatures.release(); },
+    release(linger) { handDepth = 0; creatures.release(linger); },
     perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },

@@ -112,3 +112,44 @@ it('keeps staged motion independent of beat spikes across a complete habit',()=>
   }
   expect(trace(true)).toEqual(trace(false));
 });
+
+it('picks the visible body on a narrow phone and ignores empty water and muted groups',()=>{
+  const c=ensemble();
+  stock(c,STAGES.study,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]), proj=perspective(1.3,320/568,.1,200);
+  const vp=mul(proj,view);
+  const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  for(let j=0;j<60;j++) c.update(1/60,frame,[]);
+  const forms=c['formations'];
+  for(const f of forms)f.visible=0;
+  for(const i of [0,1]){
+    const f=forms[i];
+    f.visible=1;f.positions[0]=[0,-8,i===0?-10:15];f.alpha[0]=1;
+  }
+  expect(c.groupAt(vp,0,0,320,568,32)).toBe(1);
+  c.mute(1,true);
+  expect(c.groupAt(vp,0,0,320,568,32)).toBe(0);
+  expect(c.groupAt(vp,0,.8,320,568,32)).toBe(-1);
+  c.clear();
+});
+
+it('swims higher and remains near the last height without retaining a hand',()=>{
+  const c=ensemble();
+  stock(c,STAGES.focus,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]), proj=perspective(1.3,320/568,.1,200);
+  const vp=mul(proj,view);
+  const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  const tick=(n:number)=>{for(let j=0;j<n;j++){frame.time+=1/60;c.update(1/60,frame,[]);}};
+  tick(80);
+  c.gather([0],[0,-19,16]);tick(120);
+  const low=c.screenOf(vp,0)!.y;
+  c.gather([0],[0,3,16]);tick(120);
+  const high=c.screenOf(vp,0)!.y;
+  expect(high-low).toBeGreaterThan(.6);
+  c.release(true);tick(120);
+  expect(c.handAt).toBeNull();
+  expect(Math.abs(c.screenOf(vp,0)!.y-high)).toBeLessThan(.18);
+  tick(165);
+  expect(c['settling'].size).toBe(0);
+  c.clear();
+});

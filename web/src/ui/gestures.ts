@@ -117,7 +117,7 @@ export function conductGesture(input: Stroke) {
 /** How far above a thumb its light floats, so the thumb never covers what it leads. */
 const TIP = 78;
 /** How near a tap must be, in pixels, for an animal to take it: a thumb covers about as much, a mouse points. */
-export const REACH = { thumb: 95, mouse: 44 };
+export const REACH = { thumb: 32, mouse: 18 };
 
 /** Where a thumb's light is at time t. It starts at the skin and rises clear as the stroke goes on. */
 export function fingertip(start: Sample, p: Sample, t = p.t): Sample {
