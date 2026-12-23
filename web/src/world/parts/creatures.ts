@@ -2333,7 +2333,10 @@ export class Creatures {
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
     intent.advance(sdt);
     const muted=this.muted.has(i)||this.levelOf(i)===0;
-    const outside=(!f.proof && this.waiting.includes(g.voice));
+    // On a phone a resting part waits at the side of the channel. Its
+    // instrument can still be played before its entrance in the score.
+    const channel=f.proj[0]>1.8 && !f.proof;
+    const outside=(!channel && !f.proof && this.waiting.includes(g.voice));
     const held=muted?undefined:guided??(this.star?.groups.includes(i)?this.star:undefined);
     const inHand=!!held;
     // The soloist swims its circle at its own speed. Only a moving hand makes anyone sprint.
@@ -2347,7 +2350,7 @@ export class Creatures {
     if(!form.settled){
       form.settled=true;
       const from=outside?add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]):this.wet(intent.route(C,reach),length);
-      L.pos=[...from]; L.speed=style.speed;
+      L.pos=channel ? this.channel(from,length,i,f) : [...from]; L.speed=style.speed;
       L.dir=norm(outside?[i%2?-1:1,0,.1]:sub(carrot,from));
       form.heading=[...L.dir];
       pod?.members.forEach((m,j)=>{
@@ -2424,6 +2427,11 @@ export class Creatures {
         else if(id==='wrasse') pace+=w*1.8;
         else pace*=1-.48*habit.middle;
       }
+      if(channel && L.target && !j && !held)pace=Math.max(pace,5);
+      if(channel && free && !held && !L.target && !j) {
+        to=this.channel(to,own,i,f);
+        pace=Math.min(pace,Math.max(1.6,style.speed));
+      }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive,
         free && !held && !L.target && (id==='wrasse'||id==='butterflyfish'));
@@ -2433,6 +2441,14 @@ export class Creatures {
         if(sw.pos[1]>top) sw.pos[1]+=(top-sw.pos[1])*(1-Math.exp(-sdt*5));
       }
       if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
+      if(channel && free && !held && !L.target && !j){
+        // Large swimmers need room for the turn even after the nose
+        // has passed the goal. Ease back in during that outward leg.
+        const delta=sub(sw.pos,f.cam), z=dot(delta,f.fwd);
+        const edge=Math.abs(dot(delta,right))*f.proj[0]/Math.max(1,z);
+        const turn=smooth(.52,.92,edge);
+        if(turn)sw.pos=add(sw.pos,scale(sub(this.channel(sw.pos,own,i,f),sw.pos),turn*(1-Math.exp(-sdt*5))));
+      }
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
       sw.loop=0;
       if(habit && habit.weight>0) this.habitPose(id,sw,own,habit);
@@ -2560,6 +2576,17 @@ export class Creatures {
    * Keeps an animal in the picture, whole, with room for its own length. On a narrow screen it also comes about
    * before it reaches the edge, and never crosses faster than a thumb can follow.
    */
+  private channel(p:V3,length:number,i:number,f:Frame):V3{
+    const r:V3=[f.view[0],f.view[4],f.view[8]], u:V3=[f.view[1],f.view[5],f.view[9]];
+    const d=sub(p,f.cam), z=clamp(dot(d,f.fwd),Math.max(18,length*f.proj[0]*.69),52);
+    const width=z/f.proj[0], height=z/f.proj[5];
+    const room=Math.max(width*.31,width*.75-length*.38);
+    const x=room*Math.tanh(dot(d,r)/room);
+    const lane=i===0?.15:i%2?-.14:.02;
+    const y=clamp(.64*dot(d,u)+lane*height,-.31*height,.4*height);
+    return this.wet(add(f.cam,add(scale(f.fwd,z),add(scale(r,x),scale(u,y)))),length);
+  }
+
   private within(to:V3,sw:Swimmer,own:number,f:Frame):{to:V3;fast:number;about:number} {
     const narrow=smooth(1.9,3.4,f.proj[0]);
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
@@ -3629,6 +3656,12 @@ export class Creatures {
       let dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
       if (along) { dx += (along[0] - dx) * ring; dy += (along[1] - dy) * ring; dz += (along[2] - dz) * ring; }
       if (i >= form.visible) continue;
+      if(playing && !led && !i && f.proj[0]>1.8 && !f.proof){
+        // Keep a scout close to the head of the ribbon while its tail
+        // streams past the margins.
+        const k=1-Math.exp(-dt*3);
+        for(let a=0;a<3;a++)s.pos[a]=mix(s.pos[a],L.pos[a],k);
+      }
       const drawn=form.place(i,s.pos,i3,f,L.dir);
       if(playing && i<out) this.reserve(drawn,s.sp.length*s.bufPos[i*4+3]*.15);
       s.bufPos.set(drawn,i*4);
