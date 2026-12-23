@@ -3103,12 +3103,14 @@ export class Creatures {
     if(kind==='duet')this.duetAt=this.elapsed;
     else this.choirAt=this.elapsed;
   }
+  private closeLight=0;
   private portraits=new Map<number,Portrait>();
   private facing:number[]=[];
 
   /** Interpolate image position and angular size, then unproject. Linear
    * world travel would accelerate sharply at the near end of the glide. */
   framePlayers(f:Frame,previous:number,current:number,t:number,zoom:number){
+    this.closeLight=zoom;
     this.portraits.clear();
     if(!zoom){this.facing.length=0;return;}
     const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
@@ -3138,10 +3140,10 @@ export class Creatures {
         const drift=Math.sin(f.time*.54+i);
         const show=trick*(1-side);
         const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
-        const partnerY=this.surfaceStage?.14:.32;
-        const y=j ? (j>2?-.19:this.surfaceStage?.12:.21)+.015*drift :
-          mix(.014*drift+(this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
-        const width=j ? .17 : mix(wing?.49:.56,.205+.23*duet,side);
+        const partnerY=f.shore?.12:.32;
+        const y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
+          mix(.014*drift+(f.shore?Math.min(.06,this.offsetY+.13*show):this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
+        const width=j ? .17 : mix(wing?.45:.56,.205+.23*duet,side);
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
@@ -3182,10 +3184,13 @@ export class Creatures {
     const size=sw ? (pose?.size??sw.size)*pod.sp.length : school.sp.length*(pose?.size??school.bufPos[j*4+3]);
     const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
     const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
+    const bell=pod && ['jelly','combJelly','anemone'].includes(pod.sp.id);
+    const heightScale=bell?1.02:wing?1.64:pod?.sp.id==='angler'?.8:upright?.38:.48;
+    const span=bell?.8:wing?1.25:pose && upright?1.16:upright?.96:.65;
     return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
       y:height*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w),
-      rx:Math.max(26,12+Math.max(radius*(upright?.96:.65),size*Math.hypot(dx,dy)/(4*w))),
-      ry:Math.max(21,12+radius*(wing?1.12:upright?.38:.48)),angle:Math.atan2(dy,dx)};
+      rx:Math.max(26,12+Math.max(radius*span,bell?0:size*Math.hypot(dx,dy)/(4*w))),
+      ry:Math.max(21,12+radius*heightScale),angle:bell?0:Math.atan2(dy,dx)};
   }
 
   /** Compare visible bodies in CSS pixels. A direct body hit beats a nearby
@@ -3750,8 +3755,12 @@ export class Creatures {
       for (const j of order) {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
         if (aloft && !up(sw)) continue;
-        gl.uniform2f(p.u.uMember, form.alpha[j], j);
-        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],this.portraits.get(pi+j*100)));
+        const pose=this.portraits.get(pi+j*100);
+        // Transparent bells behind the glass soloist used to obscure its
+        // silhouette. Let the rest of the pod recede into the water.
+        const opacity=1-(this.closeLight-(pose?.weight??0))*(glass?.94:.78);
+        gl.uniform2f(p.u.uMember, form.alpha[j]*clamp(opacity), j);
+        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],pose));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
         // Glide on a small stroke, sprint on a full one.

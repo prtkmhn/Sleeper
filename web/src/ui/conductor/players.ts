@@ -71,7 +71,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         const width=el.offsetWidth;
         const x=Math.max(10,Math.min(w-width-10,(1+p.x)*w/2-width/2));
         const top=h<540?96:170, bottom=h-(h<540?170:264)-(root.parentElement?.dataset.asking?62:0)-(tip?28:0); // clear of the song's name, the tip and the water
-        const gap=body && i===marked ? Math.min(115,16+Math.hypot(body.rx*Math.sin(body.angle),body.ry*Math.cos(body.angle)))
+        const gap=body && i===marked ? Math.min(132,16+Math.hypot(body.rx*Math.sin(body.angle),body.ry*Math.cos(body.angle)))
           : close>=0 ? 52 : Math.max(26,Math.min(90,p.r*Math.min(w,h)*.4));
         const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched && close<0 || close>=0 && i!==close?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
