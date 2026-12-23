@@ -85,6 +85,8 @@ interface Playing {
   data?: { piece: BedPiece; bytes: ArrayBuffer };
   ready?: { piece: BedPiece; buffer: AudioBuffer };
   failed: number; retryAt: number;
+  /** Pieces already asked for. */
+  asked: Set<BedPiece>;
 }
 
 export class Beds {
@@ -138,7 +140,7 @@ export class Beds {
     }
     const spec = this.songs?.[id];
     this.song = spec?.pieces?.length && keys[spec.key] !== undefined
-      ? { spec, order: new Shuffle(spec.pieces.length, this.random), stop: new AbortController(), voices: [], failed: 0, retryAt: 0 } : undefined;
+      ? { spec, order: new Shuffle(spec.pieces.length, this.random), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
     this.report(PATIENCE);
   }
 
@@ -214,7 +216,7 @@ export class Beds {
     if (this.busy || s.ready || now < s.retryAt || (head && s.spec.pieces.length === 1)) return;
     const work = !s.data ? this.fetch(s)
       : (!head || now > head.out[0] - AHEAD) && this.buffers().size < 2 ? this.decode(s) : undefined;
-    if (!work) return;
+    if (!work) { if (head) this.keep(s); return; }
     this.busy = true;
     void work.then(() => { s.failed = 0; }, () => {
       s.data = undefined;
@@ -223,8 +225,18 @@ export class Beds {
       s.retryAt = (this.ctx?.currentTime ?? 0) + (s.failed < s.spec.pieces.length ? 0.5 : 15);
     }).finally(() => { this.busy = false; });
   }
+  /** With nothing else to do, ask once for the pieces that come later, so the browser has the whole song when the net is gone. */
+  private keep(s: Playing): void {
+    const piece = s.spec.pieces.find(p => !s.asked.has(p));
+    if (!piece) return;
+    s.asked.add(piece);
+    this.busy = true;
+    void this.host.fetch(piece, s.stop.signal).catch(() => { /* asked again when its turn comes */ }).finally(() => { this.busy = false; });
+  }
   private async fetch(s: Playing): Promise<void> {
-    const piece = s.spec.pieces[s.order.next()], bytes = await this.host.fetch(piece, s.stop.signal);
+    const piece = s.spec.pieces[s.order.next()];
+    s.asked.add(piece);
+    const bytes = await this.host.fetch(piece, s.stop.signal);
     if (s === this.song) s.data = { piece, bytes };
   }
   private async decode(s: Playing): Promise<void> {

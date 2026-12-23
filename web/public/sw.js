@@ -1,5 +1,5 @@
 // Offline support: the app shell and its assets are cached after the first visit.
-// Weather calls always go to the network. Recorded music is kept once it has been played, never fetched ahead.
+// Weather calls always go to the network. Recorded music is kept once a song has been played: the player asks for all its pieces.
 const SHELL = /* shell */ [];
 const CACHE = 'lull-v3-' + SHELL.join(',');
 self.addEventListener('install', (e) => {
