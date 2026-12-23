@@ -17,17 +17,18 @@ const minutesAt = (t: number): number => {
 const MARKS: Record<number, string> = { 15: '15 min', 30: '30 min', 60: '1 hour', 120: '2 hours', 240: '4 hours' };
 
 /** Lift the moon out of the water: the higher, the longer the music plays. It goes down again as time passes. */
-export function MoonSky({ minutes, text, onChange }: { minutes: number; text: string; onChange(m: number): void }) {
+export function MoonSky({ minutes, text, page, onChange }: { minutes: number; text: string; page: string | null; onChange(m: number): void }) {
   const sky = useRef<HTMLDivElement>(null), moon = useRef<HTMLDivElement>(null), dots = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number; from: number; moved: boolean }>();
   const goal = useRef(0), at = useRef<number | null>(null), speed = useRef(0), live = useRef(minutes);
-  live.current = minutes;
+  const away = useRef(page);   // on the inner pages the sky is only a sky
+  live.current = minutes; away.current = page;
   if (!grab.current) goal.current = heightOf(minutes);
 
   const path = (t: number, W: number, H: number): [number, number] => {
     const left = Math.max(46, W / 2 - 250), right = Math.min(W - 58, W / 2 + 250), roof = Math.max(96, H * .3);
     const up = Math.sin(Math.min(1, t) * Math.PI / 2) ** .92;
-    return [left + (right - left) * t, H + 34 - (H + 34 - roof) * up];
+    return [left + (right - left) * t, H + 8 - (H + 8 - roof) * up];
   };
   useLayoutEffect(() => {
     let last = performance.now();
@@ -41,7 +42,7 @@ export function MoonSky({ minutes, text, onChange }: { minutes: number; text: st
       }
       const [x, y] = path(at.current, W, H);
       moon.current!.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
-      want.lamp = at.current > .02 ? x : null;
+      want.lamp = !away.current ? x : away.current === 'alarm' ? W * .78 : null;
       sky.current!.style.opacity = String(Math.max(0, Math.min(1, (H - 200) / 60)));
       Array.from(dots.current!.children).forEach((d, i) => {
         const el = d as HTMLElement, t = (i + 1) / LAST, [px, py] = path(t, W, H);
@@ -76,8 +77,8 @@ export function MoonSky({ minutes, text, onChange }: { minutes: number; text: st
     goal.current = heightOf(live.current);
     push(want.lamp ?? 40, 120, 40);
   };
-  return <div ref={sky} className="sky"
-    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); grab.current = { x: e.clientX, y: e.clientY, from: goal.current, moved: false }; }}
+  return <div ref={sky} className="sky" data-page={page ?? undefined}
+    onPointerDown={(e) => { if (page) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { x: e.clientX, y: e.clientY, from: goal.current, moved: false }; }}
     onPointerMove={(e) => {
       const g = grab.current;
       if (!g) return;
@@ -88,7 +89,7 @@ export function MoonSky({ minutes, text, onChange }: { minutes: number; text: st
       lift(g.from + 1.45 * (dx * (x1 - x0) + dy * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2));
     }}
     onPointerUp={drop} onPointerCancel={() => { grab.current = undefined; goal.current = heightOf(live.current); }}>
-    <input type="range" min={0} max={240} step={5} value={Math.min(240, Math.round(minutes))} aria-label="Timer, minutes" aria-valuetext={text}
+    <input type="range" min={0} max={240} disabled={!!page} step={5} value={Math.min(240, Math.round(minutes))} aria-label="Timer, minutes" aria-valuetext={text}
       onChange={(e) => onChange(+e.target.value)} />
     <div ref={dots} className="moon-path" aria-hidden="true">{STOPS.slice(1).map((m) => <i key={m}>{MARKS[m] && <em>{MARKS[m]}</em>}</i>)}</div>
     <div ref={moon} className="full-moon" aria-hidden="true"><svg viewBox="-60 -60 120 120">

@@ -79,7 +79,7 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
       onBack={page ? () => setPage(null) : undefined} backLabel="Back to Timer"
       left={{ label: a.on ? clock(a.hour + a.minute / 60).toLowerCase() : 'Alarm', name: 'Wake-up alarm', icon: <Sun />, onClick: () => setPage('alarm') }}
       right={page === 'guided' ? undefined : { label: 'Guided', icon: <Breath />, onClick: () => setPage('guided') }}
-      sky={<MoonSky minutes={fixed ? left : s.timerKind === 'intervals' ? st.focusWork : 0} text={heading} onChange={(m) => { if (m) setTimer('fixed', m); else setTimer('none'); }} />}>
+      sky={<MoonSky minutes={fixed ? left : s.timerKind === 'intervals' ? st.focusWork : 0} text={heading} page={page} onChange={(m) => { if (m) setTimer('fixed', m); else setTimer('none'); }} />}>
       {!page && <>
         <p className="hint">{about}</p>
         <div className="chips">
@@ -182,7 +182,7 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
                     <button key={p} className={`chip ${Math.sign(pitch) === p ? 'on' : ''}`} onClick={() => setPart(v, { pitch: p })}>{w}</button>
                   ))}
                 </div>
-                <Slide label={busyWord(busy)} name={`${LAYER_LABEL[v]}: calmer to busier`} min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} onChange={(b) => setPart(v, { busy: b })} />
+                <Slide label={'How busy · ' + busyWord(busy)} name={`${LAYER_LABEL[v]}: calmer to busier`} min={BUSY_MIN} max={BUSY_MAX} step={0.05} value={busy} onChange={(b) => setPart(v, { busy: b })} />
               </div>
             );
           })}

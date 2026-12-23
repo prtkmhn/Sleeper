@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { useSession } from '../state/session';
 import { smartPick } from '../core/smartpick';
 import { publicStage } from './sounds';
@@ -7,7 +6,6 @@ import { clock } from './format';
 
 /** The day's energy curve with a dot for now, and whether it's rising or falling. */
 export function EnergyCard({ hour, sunrise, onChoose }: { hour: number; sunrise?: number; onChoose?: (id: string) => void }) {
-  const gradientId = useId();
   const session = useSession();
   const sr = sunrise ?? session.sunrise ?? 6.5;
   const pick = smartPick({
@@ -38,18 +36,12 @@ export function EnergyCard({ hour, sunrise, onChoose }: { hour: number; sunrise?
   return (
     <div className="energy">
       <div className="energy-head">
-        <span className="eyebrow">Typical daily rhythm</span>
-        <span className={`trend ${trend}`}>{trend === 'rising' ? '↗' : trend === 'falling' ? '↘' : '→'} {trend}</span>
+        A usual day, now {trend}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="energy-svg" preserveAspectRatio="none" aria-hidden>
-        <defs>
-          <linearGradient id={gradientId} x1="0" x2="1">
-            <stop offset="0" stopColor="#6E7FD9" /><stop offset="0.45" stopColor="#FFD27A" /><stop offset="1" stopColor="#6E7FD9" />
-          </linearGradient>
-        </defs>
-        <polyline points={pts.join(' ')} fill="none" stroke={`url(#${gradientId})`} strokeWidth="2.2" strokeLinecap="round" />
-        <line x1={x} x2={x} y1={4} y2={H} stroke="rgba(255,255,255,.18)" strokeDasharray="2 3" />
-        <circle cx={x} cy={y} r="5" fill="#fff" />
+        <polyline points={pts.join(' ')} fill="none" />
+        <line x1={x} x2={x} y1={4} y2={H} className="energy-hour" />
+        <path d={`M${x} ${y}h0`} className="energy-now" />
       </svg>
       <p className="energy-line">{line}</p>
       {stage && onChoose && (

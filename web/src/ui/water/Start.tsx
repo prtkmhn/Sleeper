@@ -18,7 +18,7 @@ function word(): [number, number][] {
 
 /** The first screen: the word stands on the water, and a tap lets go of it. */
 export function Start({ onStart, onDone }: { onStart(): void; onDone(): void }) {
-  const root = useRef<HTMLDialogElement>(null), line = useRef<SVGPathElement>(null), glow = useRef<SVGPathElement>(null);
+  const root = useRef<HTMLDialogElement>(null), line = useRef<SVGPathElement>(null), glow = useRef<SVGGElement>(null);
   const [gone, setGone] = useState(false), left = useRef(0);
   const [, again] = useState(false);
   useDrop(0); const drop = useDrop(1); useDrop(2);
@@ -45,7 +45,8 @@ export function Start({ onStart, onDone }: { onStart(): void; onDone(): void }) 
         d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (surface(x) + ly * size * up).toFixed(1);
       }
       const show = String(Math.max(0, Math.min(1, 2.4 - t * 2)));
-      for (const p of [line.current!, glow.current!]) { p.setAttribute('d', d); p.style.opacity = show; }
+      for (const p of [line.current!, ...glow.current!.children]) p.setAttribute('d', d);
+      glow.current!.parentElement!.style.opacity = show;
     };
     draw();
     followers.add(draw);
@@ -64,7 +65,7 @@ export function Start({ onStart, onDone }: { onStart(): void; onDone(): void }) 
   };
   return <dialog ref={root} className={'sheet-backdrop start' + (gone ? ' gone' : '')} aria-label="Lull" tabIndex={-1} onCancel={(e) => e.preventDefault()}>
     <h1 className="picker-sr-only">Lull</h1>
-    <svg className="start-word" aria-hidden="true"><path ref={glow} /><path ref={line} /></svg>
+    <svg className="start-word" aria-hidden="true"><g ref={glow}><path /><path /><path /></g><path ref={line} /></svg>
     <div className="start-words">
       <p>An ocean to listen to</p>
       <button {...drop} type="button" className="drop big" aria-label="Start listening" onClick={go}><Play /></button>

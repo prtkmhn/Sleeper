@@ -56,10 +56,10 @@ export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focu
       </nav>
       <div className="column">
         {STAGE_WORLDS.map((world) => (
-          <section key={world} className={'zone ' + world} aria-labelledby={`world-${world}`}>
+          <section key={world} className={'depth ' + world} aria-labelledby={`world-${world}`}>
             <h3 id={`world-${world}`}>{WORLD_NAME[world]}</h3>
             {stagesIn(world).map((id) => STAGES[id]).map((stage) => {
-              const on = modeId === stage.id, [body, back] = on ? ['#d79a3c', '#ffefc2'] : LIT[world];
+              const on = modeId === stage.id, [body, back] = on ? ['#ffd684', '#fff8e2'] : LIT[world];
               return <button
                 type="button"
                 className="sound-tile"
