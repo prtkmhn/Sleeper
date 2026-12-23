@@ -153,3 +153,32 @@ it('swims higher and remains near the last height without retaining a hand',()=>
   expect(c['settling'].size).toBe(0);
   c.clear();
 });
+
+it('brings a singing animal closer and lets the others lean toward it, without hurry',()=>{
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]), proj=perspective(1.3,.46,.1,200);
+  const swimFor=(id:string,sings:boolean)=>{
+    const stage=STAGES[id], c=ensemble();
+    stock(c,stage,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+    const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    const n=c.groups.length, voice=stage.cast.find(a=>a.role==='hero')!.part, star=c.groups.findIndex(g=>g.voice===voice);
+    let near=0, apart=0, fastest=0, last:number[][]=[];
+    for(let k=0;k<1200;k++){
+      frame.time+=1/30;
+      if(sings && k>=300 && k%30===0) c.note(voice);
+      c.update(1/30,frame,[]);
+      const at=c.groups.map((_,i)=>[...(c as unknown as {leaderOf(i:number):{pos:number[]}}).leaderOf(i).pos]);
+      if(k>=300 && last.length) for(let i=0;i<n;i++) fastest=Math.max(fastest,30*Math.hypot(...at[i].map((v,a)=>v-last[i][a])));
+      last=at;
+      if(k<600) continue;
+      near+=Math.hypot(...at[star].map((v,a)=>v-frame.cam[a]));
+      for(let i=0;i<n;i++) if(i!==star) apart+=Math.hypot(...at[i].map((v,a)=>v-at[star][a]))/(n-1);
+    }
+    c.clear();
+    return {near:near/600,apart:apart/600,fastest};
+  };
+  for(const id of Object.keys(STAGES)) {
+    const sung=swimFor(id,true), quiet=swimFor(id,false);
+    expect(sung.near,id).toBeLessThan(quiet.near*.99);
+    expect(sung.fastest,id).toBeLessThan(Math.max(6,quiet.fastest*1.3));
+  }
+},60_000);

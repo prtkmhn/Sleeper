@@ -2113,6 +2113,19 @@ export class Creatures {
     const to=sub(add(l.eye,scale(l.ray,mix(depth,near,.55)/Math.max(.2,dot(l.ray,f.fwd)))),p), d=len(to);
     return scale(to,l.k*(own>9?.5:.78)*Math.exp(-((d/34)**2)));
   }
+  /** How much each group is singing now, 0 to 1, and until when. It rises and falls over seconds. */
+  private singing: number[] = [];
+  private singUntil: number[] = [];
+  /** Whoever sings comes a little closer, and those nearby lean over to it. */
+  private listening(p:V3,i:number,f:Frame):V3 {
+    const own=this.singing[i]??0, closer=scale(sub(f.cam,p),.2*own);
+    let star=-1;
+    for(let k=0;k<this.controlCount;k++) if(k!==i && (this.singing[k]??0)>Math.max(.05,own,this.singing[star]??0)) star=k;
+    const at=star<0?undefined:(this.pods[star]??this.schools[star-this.pods.length])?.leader.pos;
+    if(!at) return closer;
+    const to=sub(at,p);
+    return add(closer,scale(to,.24*(this.singing[star]-own)*Math.exp(-((len(to)/32)**2))));
+  }
   private trims: LayerTrims = {};
   private shapes: Parts = {};
   private population?: Parameters<Creatures['populate']>;
@@ -2359,7 +2372,7 @@ export class Creatures {
       });
       if(school) this.reseed(school);
     }
-    const gap=len(sub(carrot,L.pos));
+    let gap=len(sub(carrot,L.pos));
     if(muted){
       const way=this.away.get(i)??[i%2?-1:1,.12] as const, out=(68/f.proj[0]+length*.7);
       goal=add(add(f.cam,scale(f.fwd,36)),add(scale(right,way[0]*out),scale(upward,way[1]*out*Math.max(1,f.proj[0]/f.proj[5]))));
@@ -2369,6 +2382,9 @@ export class Creatures {
     else if(L.target){ goal=L.target; chase=1; }
     else {
       goal=add(goal,this.drawn(goal,length,f));
+      const lean=this.listening(goal,i,f);
+      goal=add(goal,lean);
+      gap=Math.max(0,gap-len(lean)); // leaning over is not falling behind
       intent.angle+=rate*intent.pace*sdt*clamp(1.7-gap/(style.speed*3.4+length*.45));
       chase=.8*clamp((gap-style.speed*3-length*.3)/9);
     }
@@ -2386,6 +2402,7 @@ export class Creatures {
       } else if(style.kind==='flit' && free && !L.target){
         to=this.spot(i,j,intent,C,reach,form.time);
         to=add(to,this.drawn(to,own,f));
+        to=add(to,this.listening(to,i,f));
         // Small fish dart, then coast.
         pace*=.5+1.25*Math.max(0,drift(j*7+i,form.time*.7))+.5*intent.energy;
         arrive=1.1;
@@ -2854,6 +2871,7 @@ export class Creatures {
     }
     this.controlCount=this.cast.length-(players.length-controls);
     this.flash=this.cast.map(()=>0);
+    this.singing=[]; this.singUntil=[];
   }
 
   /** Fills the water with today's animals and the realm's school fish. */
@@ -3276,7 +3294,7 @@ export class Creatures {
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
-  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0;
+  note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.singUntil[i]=this.elapsed+2.6; this.formations[i].note++; this.formations[i].age=0;
       this.formations[i].intent?.note(); } }); }
   perform(i:number):void { this.trickAt=this.elapsed; this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
@@ -3397,6 +3415,7 @@ export class Creatures {
         }
         form.age+=dt;
         this.flash[i]*=Math.exp(-dt*2.2);
+        this.singing[i]=mix(+((this.singUntil[i]??0)>this.elapsed),this.singing[i]??0,Math.exp(-dt/1.8));
         const lead=this.soloist, bright=lead<0?1:lead===i?1.18:.62;
         this.shade[i]=(this.shade[i]??1)+(bright-(this.shade[i]??1))*(1-Math.exp(-dt*1.6));
         const school=this.schools[i-this.pods.length];
