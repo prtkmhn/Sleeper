@@ -195,8 +195,11 @@ void main() {
     vec3 b=aces(texture(uScene,uv-stepUV.xy).rgb*uExposure);
     vec3 c1=aces(texture(uScene,uv+vec2(stepUV.x,-stepUV.y)).rgb*uExposure);
     vec3 d=aces(texture(uScene,uv-vec2(stepUV.x,-stepUV.y)).rgb*uExposure);
-    float edge=max(length(a-b),length(c1-d));
-    col=mix(col,(a+b+c1+d)*.25,.36*smoothstep(.21,.68,edge));
+    // Without multisampling a thin bright edge can sit between all four
+    // taps. Include the centre in the contrast test, using the same taps.
+    vec3 avg=(a+b+c1+d)*.25;
+    float edge=max(max(length(a-b),length(c1-d)),length(col-avg));
+    col=mix(col,avg,.42*smoothstep(.14,.56,edge));
   }
   float luma = dot(col,vec3(.2126,.7152,.0722));
   col = max(vec3(0.),mix(vec3(luma),col,1.+uScatter.z*.62));
@@ -211,7 +214,8 @@ void main() {
   float wash = sin(vUv.y * 12.0 + uTime * 1.5 + sin(vUv.x * 4.0 + uTime));
   col = mix(col, uVeilColor * (0.90 + wash * 0.075), uVeil);
   if (controls) col = tideInk(tide,col,uTime);
-  col += (h(vUv * uRes + fract(uTime * 13.1)) - 0.5) * uGrain;
+  // A fixed, two-code-value dither breaks up bands without swimming.
+  col += (h(gl_FragCoord.xy) - 0.5) * (uGrain*.46);
   o = vec4(col, 1.0);
 }`;
 

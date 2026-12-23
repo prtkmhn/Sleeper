@@ -32,6 +32,7 @@ uniform vec4 uStir[4];     // touches in the water: xyz, start time
 uniform vec4 uHold;        // a held finger: xyz, strength
 out vec3 particlePos;
 out float vAlpha; out float vKind; out float vTw; out float vAngle;
+out float vFine;
 void main() {
   vec3 s = aSeed.xyz;
   float ph = aSeed.w * 6.2831;
@@ -116,6 +117,10 @@ void main() {
     gl_PointSize = clamp(size*uViewport.y/dist,2.,46.);
     vAlpha = (1.-smoothstep(.1,1.8,uBurst.w))*(uKind==6. ? .53 : 1.);
   }
+  // The core of a glint occupies only a fraction of its point sprite.
+  // Fade it away as that core becomes smaller than a scene pixel.
+  vFine = smoothstep(1.5,7.,gl_PointSize);
+  if (uKind < 4.) vAlpha *= mix(.22,1.,vFine);
   vAngle = ph + uTime * (0.21 + 0.48 * aSeed.x);
   if (uKind < 4.0) vTw = 0.55 + 0.45 * sin(uTime * (0.36 + aSeed.w * 0.76) + ph * 7.0);
 }`;
@@ -127,6 +132,7 @@ uniform float uAmount;
 uniform float uStageMotes;
 uniform float uWater;
 in float vAlpha; in float vKind; in float vTw; in float vAngle;
+in float vFine;
 out vec4 outColor;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
@@ -150,8 +156,9 @@ void main() {
   if (vKind < 0.5) { c = mix(uTop, vec3(1.0), 0.5) * (0.5 + 0.6 * uLight) + uAccent * 0.08; a = (1.0 - r) * 0.35; }
   else if (vKind < 1.5) { c = uAccent * (1.2 + 1.8 * uBeat) * vTw; a = pow(1.0 - r, 2.0); }
   else if (vKind < 2.5) {
-    float ring = smoothstep(0.65, 0.9, r) * (1.0 - smoothstep(0.9, 1.0, r));
-    float spec = smoothstep(0.35, 0.0, length(q - vec2(-0.35, 0.35)));
+    // Small bubble rims otherwise flash as a whole pixel crosses the ring.
+    float ring = smoothstep(mix(.32,.65,vFine), .84, r) * (1.0 - smoothstep(.84, 1.0, r));
+    float spec = 1.0 - smoothstep(0.,.35,length(q - vec2(-.35,.35)));
     c = mix(uTop, vec3(1.0), 0.6) * (0.3 + 0.6 * uLight);
     a = ring * 0.4 + spec * 0.5;
   } else { c = mix(vec3(1.0, 0.18, 0.025), vec3(1.0, 0.78, 0.26), 1.0 - smoothstep(0.0, 0.42, r)) * (1.9 + uBeat) * vTw; a = pow(1.0 - r, 1.4); }
@@ -161,7 +168,7 @@ void main() {
       uWater == 2.0 ? vec3(1.0,0.91,0.65) : vec3(1.0,0.54,0.09);
     pollen = mix(pollen,uAccent,uStageMotes*.67);
     if (uWater == 6.) pollen = mix(uAccent, uTop, .35*vTw);
-    float core = 1.0 - smoothstep(0.05,0.38,r);
+    float core = (1.0 - smoothstep(0.05,mix(.57,.38,vFine),r)) * mix(.44,1.,vFine);
     c = mix(c, pollen, vKind < 0.5 ? 0.56 : 0.92);
     if (uWater == 6.0 && vKind < .5) c = mix(uAccent, uTop, .4) * .56;
     a = (core + 0.48 * (1.0-r)*(1.0-r)) * (0.22 + 0.94*vTw);

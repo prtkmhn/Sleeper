@@ -471,7 +471,7 @@ float fanMask(vec3 vWp,vec3 vN,float detail) {
       // Offset secondary forks along the midrib to avoid straight crossbars.
       q*=2.25;
       // Average fine tissue before individual openings become subpixel.
-      float blur=smoothstep(.86,3.2,max(length(dFdx(q)),length(dFdy(q))));
+      float blur=smoothstep(.60,2.35,max(length(dFdx(q)),length(dFdy(q))));
       float warp=sin(.83*q.y+sin(q.x*.45))+.46*sin(1.37*q.x+q.y);
       float stem=abs(sin(q.x+.5*warp));
       float fork=abs(sin(.83*q.x+.68*q.y+warp));
@@ -516,7 +516,8 @@ uniform highp sampler2D uRelief;
 
 vec4 surfaceLayer(vec3 p, vec3 w, inout vec3 gradient, float gain) {
   vec4 t = vec4(0.);
-  vec3 dx=dFdx(p),dy=dFdy(p);
+  // Slightly overlap the neighbouring pixel footprints on the relief map.
+  vec3 dx=dFdx(p)*1.22,dy=dFdy(p)*1.22;
   if(w.x>0.) {
     vec4 a=textureGrad(uRelief,p.zy,dx.zy,dy.zy);
     gradient.yz += gain*w.x*(a.yx-.5);
@@ -558,7 +559,7 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
     // would be nearly constant across a polyp.
     if(vMat>1) {
       vec2 uv=vec2(p.x+.43*p.z,p.y-.72*p.z);
-      vec4 pores=texture(uRelief,uv*.63);
+      vec4 pores=texture(uRelief,uv*.63,.3);
       vec2 slope=pores.xy-.5;
       vec3 grad=vec3(slope,.43*slope.x-.72*slope.y);
       n=normalize(n-(grad-n*dot(n,grad)));
@@ -582,7 +583,9 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
       float band=p.y*3.4+a.a+2.*a.b;
       float seam=smoothstep(.012,.14,abs(fract(band)-.5));
       vec3 limestone=mix(vec3(.11,.087,.066),vec3(.51,.42,.32),a.b);
-      limestone*=.6+.28*seam+.22*hash1(vec3(floor(band)));
+      // Broken seams on the rock become a single tone in the distance.
+      float strata=.6+.28*seam+.22*hash1(vec3(floor(band)));
+      limestone*=mix(strata,.95,smoothstep(.10,.48,fwidth(band)));
       limestone=mix(limestone,vec3(.64,.17,.096),smoothstep(.54,.83,b.a)*(1.-max(0.,n.y)));
       limestone=mix(limestone,vec3(.71,.65,.49),smoothstep(.69,.87,a.a));
       alb=mix(limestone,vec3(.14,.19,.058),smoothstep(.23,.85,n.y)*b.a);
@@ -777,7 +780,7 @@ void main() {
     if(uDebug==3.) {outColor=vec4(.5+.5*n,1.);return;}
     if(uDebug==4.) {outColor=vec4(vec3(ao),1.);return;}
     float gloss=pow(max(0.,dot(n,normalize(v+uSunDir))),mix(48.,15.,smoothstep(8.,42.,length(vWp-uCam))));
-    float shine=.075*gloss*max(dot(n,uSunDir),0.);
+    float shine=.075*gloss*max(dot(n,uSunDir),0.)*(1.-.8*smoothstep(.18,.75,fwidth(gloss)));
     if(shine>.003) shine*=visibility(vWp,n)*net(vWp,.6).g;
     else shine=0.;
     if(uDebug==2.) {outColor=vec4(net(vWp,0.)*.35,1.);return;}
@@ -1006,6 +1009,9 @@ in vec3 vWp; in vec3 vN; in float vT; in float vKind; in float vHue; in float vA
 in float vShimmer;
 out vec4 outColor;
 void main() {
+  // Across goes from -1 to +1 per ribbon. A pixel spanning much of that
+  // interval sees mostly water. Keep the close blades and stipes intact.
+  float ribbonFade=smoothstep(.65,2.1,fwidth(vAcross))*smoothstep(15.,42.,distance(vWp,uCam));
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 v = normalize(uCam - vWp);
@@ -1100,7 +1106,7 @@ void main() {
   }
   float pulse = uContact.w * exp(-.23*dot(vWp-uContact.xyz,vWp-uContact.xyz));
   col += mix(uAccent, vec3(1.,.52,.26),.4) * pulse * (vKind == 1. ? 1.7 : .43) * (.35+.65*vT);
-  outColor = vec4(fogged(col, vWp), 1.0);
+  outColor = vec4(mix(fogged(col,vWp),water(-v),ribbonFade*.72), 1.);
 }`;
 
 /** One strip of quads, x across -1..1 and y along 0..1, shared by every kelp blade and tentacle. */

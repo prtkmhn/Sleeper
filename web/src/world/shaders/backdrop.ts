@@ -244,10 +244,12 @@ void main() {
       vec2 capillary=(texture(uWaves,(hit*askew).yx*vec2(.41,.67)+uTime*.012).gb-.5)*(1.-.8*far);
       float face=slope.x-.65*slope.y+.85*capillary.y;
       float facet=smoothstep(-.095,.215,face);
-      float glint=pow(facet,5.);
+      // Retain broad reflections as small wavelets merge in the distance.
+      float detail = 1.-.72*far;
+      float glint=pow(facet,5.)*detail;
       vec3 transmitted=mix(vec3(.002,.096,.205),vec3(.082,.75,.84),facet)*seaTint;
       vec3 canopy=mix(mirror,transmitted,.84)+crest*.21;
-      float glints=smoothstep(.09,.21,slope.y+.52*slope.x+.7*capillary.x);
+      float glints=smoothstep(.09,.21,slope.y+.52*slope.x+.7*capillary.x)*detail;
       canopy+=vec3(.37,.94,1.)*seaTint*glints*(.67+rim*3.7);
       canopy=mix(canopy,sky,.13*window);
       float sunDisk=pow(source,860.)*smoothstep(-.055,.095,face+.8*capillary.x);
