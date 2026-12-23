@@ -1754,6 +1754,8 @@ const CROSSING_START = 3;
 const CROSSING_END = 9;
 const apparentLength = (sp: Species) => sp.id === 'mola' ? .88 : sp.id === 'manta' ? 1.35 : sp.id === 'narwhal' ? 1.32 : sp.id === 'octopus' ? 1.62 : 1.05;
 
+interface Portrait { dir:V3; size:number; weight:number; bank:number }
+
 class Swimmer {
   bend = 0; roll = 0;
   private goal?: V3;
@@ -1802,24 +1804,26 @@ class Swimmer {
     this.roll += ((bank ? -.36 * window : 0) - this.roll) * (1 - Math.exp(-dt * 2.7));
   }
 
-  model(pos = this.pos): Float32Array {
-    let f = this.dir;
+  model(pos = this.pos, pose?: Portrait): Float32Array {
+    let f = pose?.dir ?? this.dir;
+    const natural=1-(pose?.weight??0);
     if (this.tilt) {
-      const flat = Math.hypot(f[0], f[2]) || 1, a = clamp(Math.asin(clamp(f[1], -1, 1)) + this.tilt, -1.35, 1.35);
+      const flat = Math.hypot(f[0], f[2]) || 1, a = clamp(Math.asin(clamp(f[1], -1, 1)) + this.tilt*natural, -1.35, 1.35);
       f = [f[0] / flat * Math.cos(a), Math.sin(a), f[2] / flat * Math.cos(a)];
     }
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
     if(this.loop){
-      const c=Math.cos(this.loop), s=Math.sin(this.loop);
+      const c=Math.cos(this.loop*natural), s=Math.sin(this.loop*natural);
       const nose=add(scale(f,c),scale(up,s));
       up=add(scale(up,c),scale(f,-s));
       f=nose;
     }
-    const cr = Math.cos(this.roll + this.twist), sr = Math.sin(this.roll + this.twist);
+    const bank=(this.roll+this.twist)*natural+(pose?.bank??0);
+    const cr = Math.cos(bank), sr = Math.sin(bank);
     const up2 = add(scale(up, cr), scale(side, sr));
     side = cross(f, up2); up = up2;
-    const s = this.size;
+    const s = pose?.size ?? this.size;
     return new Float32Array([f[0] * s, f[1] * s, f[2] * s, 0, up[0] * s, up[1] * s, up[2] * s, 0, side[0] * s, side[1] * s, side[2] * s, 0, pos[0], pos[1], pos[2], 1]);
   }
 }
@@ -2319,7 +2323,7 @@ export class Creatures {
     const guided=this.hand?.groups.includes(i)?this.hand:this.settling.get(i)?.hand;
     if(g.role==='garden'||id==='rockfish' && this.soloist!==i && !guided) return this.rooted(i,form,dt);
     const pod=this.pods[i], L=(pod??school).leader, intent=form.intent!, style=intent.style;
-    const sdt=dt*this.tempoScale, sp=(pod??school).sp;
+    const sdt=dt*this.tempoScale*(this.hover===i && !guided ? .15 : 1), sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
     // The home range follows the shape of the window, never the camera, so looking around moves you, not them.
     const reach=clamp(25/f.proj[0],5.5,18);
@@ -2329,7 +2333,10 @@ export class Creatures {
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
     intent.advance(sdt);
     const muted=this.muted.has(i)||this.levelOf(i)===0;
-    const outside=(!f.proof && this.waiting.includes(g.voice));
+    // On a phone a resting part waits at the side of the channel. Its
+    // instrument can still be played before its entrance in the score.
+    const channel=f.proj[0]>1.8 && !f.proof;
+    const outside=(!channel && !f.proof && this.waiting.includes(g.voice));
     const held=muted?undefined:guided??(this.star?.groups.includes(i)?this.star:undefined);
     const inHand=!!held;
     // The soloist swims its circle at its own speed. Only a moving hand makes anyone sprint.
@@ -2343,7 +2350,7 @@ export class Creatures {
     if(!form.settled){
       form.settled=true;
       const from=outside?add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]):this.wet(intent.route(C,reach),length);
-      L.pos=[...from]; L.speed=style.speed;
+      L.pos=channel ? this.channel(from,length,i,f) : [...from]; L.speed=style.speed;
       L.dir=norm(outside?[i%2?-1:1,0,.1]:sub(carrot,from));
       form.heading=[...L.dir];
       pod?.members.forEach((m,j)=>{
@@ -2420,6 +2427,11 @@ export class Creatures {
         else if(id==='wrasse') pace+=w*1.8;
         else pace*=1-.48*habit.middle;
       }
+      if(channel && L.target && !j && !held)pace=Math.max(pace,5);
+      if(channel && free && !held && !L.target && !j) {
+        to=this.channel(to,own,i,f);
+        pace=Math.min(pace,Math.max(1.6,style.speed));
+      }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive,
         free && !held && !L.target && (id==='wrasse'||id==='butterflyfish'));
@@ -2429,6 +2441,14 @@ export class Creatures {
         if(sw.pos[1]>top) sw.pos[1]+=(top-sw.pos[1])*(1-Math.exp(-sdt*5));
       }
       if(free) sw.pos=this.clearOfLens(sw.pos,own,f,1-Math.exp(-sdt*2.2));
+      if(channel && free && !held && !L.target && !j){
+        // Large swimmers need room for the turn even after the nose
+        // has passed the goal. Ease back in during that outward leg.
+        const delta=sub(sw.pos,f.cam), z=dot(delta,f.fwd);
+        const edge=Math.abs(dot(delta,right))*f.proj[0]/Math.max(1,z);
+        const turn=smooth(.52,.92,edge);
+        if(turn)sw.pos=add(sw.pos,scale(sub(this.channel(sw.pos,own,i,f),sw.pos),turn*(1-Math.exp(-sdt*5))));
+      }
       this.flourish(sw,j,own,form,intent,style.kind,sdt,f);
       sw.loop=0;
       if(habit && habit.weight>0) this.habitPose(id,sw,own,habit);
@@ -2556,6 +2576,17 @@ export class Creatures {
    * Keeps an animal in the picture, whole, with room for its own length. On a narrow screen it also comes about
    * before it reaches the edge, and never crosses faster than a thumb can follow.
    */
+  private channel(p:V3,length:number,i:number,f:Frame):V3{
+    const r:V3=[f.view[0],f.view[4],f.view[8]], u:V3=[f.view[1],f.view[5],f.view[9]];
+    const d=sub(p,f.cam), z=clamp(dot(d,f.fwd),Math.max(18,length*f.proj[0]*.69),52);
+    const width=z/f.proj[0], height=z/f.proj[5];
+    const room=Math.max(width*.31,width*.75-length*.38);
+    const x=room*Math.tanh(dot(d,r)/room);
+    const lane=i===0?.15:i%2?-.14:.02;
+    const y=clamp(.64*dot(d,u)+lane*height,-.31*height,.4*height);
+    return this.wet(add(f.cam,add(scale(f.fwd,z),add(scale(r,x),scale(u,y)))),length);
+  }
+
   private within(to:V3,sw:Swimmer,own:number,f:Frame):{to:V3;fast:number;about:number} {
     const narrow=smooth(1.9,3.4,f.proj[0]);
     const right:V3=[f.view[0],f.view[4],f.view[8]], upward:V3=[f.view[1],f.view[5],f.view[9]];
@@ -2731,6 +2762,7 @@ export class Creatures {
     this.origin=[...origin]; this.castSeed=seed;
     this.population=undefined;
     this.rnd=new Rand(seed);
+    this.history=[];this.picked=-1;
     this.passing=this.selected=this.hover=-1;
     const r=this.rnd;
     // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
@@ -3063,10 +3095,108 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
+  private handX=0; private handY=0; private guideUntil=0;
+  private offsetX=0; private offsetY=0;
+  private duetAt=-20; private choirAt=-20; private trickAt=-20;
+  guide(x:number,y:number){this.handX=x;this.handY=y;this.guideUntil=this.elapsed+.25;}
+  playPose(kind:'choir'|'duet'){
+    if(kind==='duet')this.duetAt=this.elapsed;
+    else this.choirAt=this.elapsed;
+  }
+  private closeLight=0;
+  private portraits=new Map<number,Portrait>();
+  private facing:number[]=[];
+
+  /** Interpolate image position and angular size, then unproject. Linear
+   * world travel would accelerate sharply at the near end of the glide. */
+  framePlayers(f:Frame,previous:number,current:number,t:number,zoom:number){
+    this.closeLight=zoom;
+    this.portraits.clear();
+    if(!zoom){this.facing.length=0;return;}
+    const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
+    const age=this.elapsed-this.trickAt;
+    const trick=Math.sin(Math.PI*clamp(age/1.6))**2;
+    const visit=(start:number)=>smooth(0,.85,this.elapsed-start)*(1-smooth(4,5.5,this.elapsed-start));
+    const duet=visit(this.duetAt), choir=visit(this.choirAt);
+    const hand=this.elapsed<this.guideUntil, ease=1-Math.exp(-f.dt*5);
+    this.offsetX=mix(this.offsetX,hand?this.handX*.25:0,ease);
+    this.offsetY=mix(this.offsetY,hand?this.handY*.29:0,ease);
+    const role=(i:number,lead:number)=>lead<0?0:i===lead?1:i===(lead+1)%this.controlCount?2:0;
+    for(let i=0;i<this.controlCount;i++){
+      const a=role(i,previous), b=role(i,current);
+      const weight=(a?1-t:0)+(b?t:0);
+      if(!weight)continue;
+      const side=((a===2?1-t:0)+(b===2?t:0))/weight;
+      const pod=this.pods[i], school=this.schools[i-this.pods.length], form=this.formations[i];
+      const sp=(pod??school).sp, wing=sp.swim==='wing';
+      const count=Math.min(form.visible,school?5:choir && !side?3:1);
+      const sizes:number[]=[];
+      for(let j=0;j<count;j++){
+        const w=weight*(j?(pod?choir:1-side):1);
+        const k=j*4, sw=pod && (j?pod.members[j-1].sw:pod.leader), size=sw?.size??school.bufPos[k+3];
+        const dir:V3=sw?.dir??[school.bufDir[k],school.bufDir[k+1],school.bufDir[k+2]];
+        const delta=sub(form.positions[j],f.cam), depth=Math.max(1,dot(delta,f.fwd));
+        const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
+        const drift=Math.sin(f.time*.54+i);
+        const show=trick*(1-side);
+        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
+        const partnerY=f.shore?.12:.32;
+        const y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
+          mix(.014*drift+(f.shore?Math.min(.06,this.offsetY+.13*show):this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
+        const width=j ? .17 : mix(wing?.45:.56,.205+.23*duet,side);
+        const z=1/mix(1/depth,1/(j?10:side*2+7),w);
+        const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
+        const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
+        const p=add(f.cam,scale(add(f.fwd,add(scale(right,px),scale(up,py))),z));
+        form.positions[j]=p;
+        const heading=norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift+.55*show*Math.cos(age*3)))));
+        const pose={dir:norm(add(scale(dir,1-w),scale(heading,w))),weight:w,
+          size:z*mix(size/depth,2*width/(sp.length*f.proj[0]),w),bank:w*((wing?.85:.06)+show*(wing?.48:sp.swim==='vertical'?.18:1.1))*sign};
+        if(sw || !j)this.portraits.set(i+j*100,pose);
+        if(!sw) {
+          school.bufPos.set(p,k);school.bufPos[k+3]=pose.size;school.bufDir.set(pose.dir,k);
+          sizes.push(size);
+        }
+      }
+      if(school){
+        update(this.gl,school.inst,4,school.bufPos,count*4);
+        update(this.gl,school.inst,5,school.bufDir,count*4);
+        sizes.forEach((size,j)=>school.bufPos[j*4+3]=size);
+      }
+    }
+  }
+
+  private picked = -1;
+  private member = 0;
+  private history: {x:number;y:number;t:number}[][] = [];
+
+  outline(m:Float32Array,i:number,width:number,height:number) {
+    const form=this.formations[i], pod=this.pods[i], school=this.schools[i-this.pods.length];
+    if(!form?.visible) return null;
+    const j=!this.portraits.has(i) && this.picked===i && this.member<form.visible ? this.member : 0;
+    const sw=pod && (j?pod.members[j-1].sw:pod.leader);
+    const [x,y,z]=form.positions[j], w=m[3]*x+m[7]*y+m[11]*z+m[15];
+    if(w<.5)return null;
+    const pose=this.portraits.get(i+j*100);
+    const axis=sw ? sw.model(form.positions[j],pose) : school.bufDir.subarray(j*4,j*4+3);
+    const [a,b,c]=norm([axis[0],axis[1],axis[2]]);
+    const dx=(m[0]*a+m[4]*b+m[8]*c)*width, dy=-(m[1]*a+m[5]*b+m[9]*c)*height;
+    const size=sw ? (pose?.size??sw.size)*pod.sp.length : school.sp.length*(pose?.size??school.bufPos[j*4+3]);
+    const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
+    const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
+    const bell=pod && ['jelly','combJelly','anemone'].includes(pod.sp.id);
+    const heightScale=bell?1.02:wing?1.64:pod?.sp.id==='angler'?.8:upright?.38:.48;
+    const span=bell?.8:wing?1.25:pose && upright?1.16:upright?.96:.65;
+    return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
+      y:height*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w),
+      rx:Math.max(26,12+Math.max(radius*span,bell?0:size*Math.hypot(dx,dy)/(4*w))),
+      ry:Math.max(21,12+radius*heightScale),angle:bell?0:Math.atan2(dy,dx)};
+  }
+
   /** Compare visible bodies in CSS pixels. A direct body hit beats a nearby
    * thumb target. At an overlap, prefer the nearer swimmer. */
   groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 18): number {
-    let best=-1, score=Infinity;
+    let best=-1, member=0, candidate=0, score=Infinity;
     const focal=Math.hypot(m[1],m[5],m[9])*height*.5;
     const project=(p:V3)=>{
       const [x,y,z]=p, w=m[3]*x+m[7]*y+m[11]*z+m[15];
@@ -3084,7 +3214,7 @@ export class Creatures {
       const gap=Math.max(0,d-body);
       if(gap>reach || d>Math.max(reach,body+12)) return;
       const cost=gap>0?gap+.15*d:d/body*.2+depth*.01;
-      if(cost<score){score=cost;best=i;}
+      if(cost<score){score=cost;best=i;member=candidate;}
     };
     this.pods.forEach((pod,i)=>{
       if(i>=this.controlCount || this.muted.has(i)) return;
@@ -3093,6 +3223,7 @@ export class Creatures {
         if(form.alpha[j]<.2) continue;
         const sw=j?pod.members[j-1].sw:pod.leader;
         const pos=form.positions[j], length=sw.size*pod.sp.length;
+        candidate=j;
         const centre=project(pos);
         hit(i,centre,centre,length*.08);
         let prev:Point|undefined, r=0;
@@ -3115,17 +3246,39 @@ export class Creatures {
       const i=this.pods.length+j, form=this.formations[i];
       if(i>=this.controlCount || this.muted.has(i) || school.hidden) return;
       for(let k=0;k<form.visible;k++) if(form.alpha[k]>=.2){
+        candidate=k;
         const p=project(form.positions[k]);
         hit(i,p,p,school.sp.length*school.bufPos[k*4+3]*.15);
       }
     });
+    // Only bridge a miss, never steal a present body hit. Cap extrapolation
+    // in screen space so even a fast crossing leaves open water.
+    if(best<0 && reach>=32) this.history.forEach((trail,i)=>{
+      if(this.muted.has(i)||!trail.length)return;
+      const a=trail[0], b=trail[trail.length-1], dt=b.t-a.t;
+      if(dt<=0 || this.elapsed-b.t>.25)return;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const x=(nx-b.x)*width*.5,y=(ny-b.y)*height*.5;
+      const u=clamp((x*dx*width*.5+y*dy*height*.5)/((dx*width*.5)**2+(dy*height*.5)**2||1),-1,.25/dt);
+      const d=Math.hypot(x-u*dx*width*.5,y-u*dy*height*.5);
+      if(Math.hypot(x,y)<85 && d<reach && d<score){score=d;best=i;}
+    });
+    this.picked=best;this.member=member;
     return best;
+  }
+
+  rememberBodies(m:Float32Array) {
+    for(let i=0;i<this.controlCount;i++){
+      const p=this.screenOf(m,i), trail=this.history[i]??=[];
+      while(trail.length && this.elapsed-trail[0].t>.26)trail.shift();
+      if(p && (!trail.length || this.elapsed-trail[trail.length-1].t>.035))trail.push({x:p.x,y:p.y,t:this.elapsed});
+    }
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
   note(voice: Part): void { this.cast.forEach((g, i) => { if (i < this.controlCount && g.voice === voice) { this.flash[i] = 1; this.formations[i].note++; this.formations[i].age=0;
       this.formations[i].intent?.note(); } }); }
-  perform(i:number):void { this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
+  perform(i:number):void { this.trickAt=this.elapsed; this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -3248,7 +3401,7 @@ export class Creatures {
         this.shade[i]=(this.shade[i]??1)+(bright-(this.shade[i]??1))*(1-Math.exp(-dt*1.6));
         const school=this.schools[i-this.pods.length];
         if(school && i>=this.controlCount) form.thin(this.full,(i-this.controlCount)*.37,dt);
-        if(school) { if(!school.hidden)this.stepSchool(school,dt,f,disturb,form); }
+        if(school) { if(!school.hidden)this.stepSchool(school,this.hover===i ? dt*.15 : dt,f,disturb,form); }
       });
       return;
     }
@@ -3513,6 +3666,12 @@ export class Creatures {
       let dz = fw[2] * (1 - blend) + (vz / (sp || 1)) * blend;
       if (along) { dx += (along[0] - dx) * ring; dy += (along[1] - dy) * ring; dz += (along[2] - dz) * ring; }
       if (i >= form.visible) continue;
+      if(playing && !led && !i && f.proj[0]>1.8 && !f.proof){
+        // Keep a scout close to the head of the ribbon while its tail
+        // streams past the margins.
+        const k=1-Math.exp(-dt*3);
+        for(let a=0;a<3;a++)s.pos[a]=mix(s.pos[a],L.pos[a],k);
+      }
       const drawn=form.place(i,s.pos,i3,f,L.dir);
       if(playing && i<out) this.reserve(drawn,s.sp.length*s.bufPos[i*4+3]*.15);
       s.bufPos.set(drawn,i*4);
@@ -3596,8 +3755,12 @@ export class Creatures {
       for (const j of order) {
         const sw = j ? pod.members[j - 1].sw : pod.leader;
         if (aloft && !up(sw)) continue;
-        gl.uniform2f(p.u.uMember, form.alpha[j], j);
-        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j]));
+        const pose=this.portraits.get(pi+j*100);
+        // Transparent bells behind the glass soloist used to obscure its
+        // silhouette. Let the rest of the pod recede into the water.
+        const opacity=1-(this.closeLight-(pose?.weight??0))*(glass?.94:.78);
+        gl.uniform2f(p.u.uMember, form.alpha[j]*clamp(opacity), j);
+        gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],pose));
         gl.uniform1f(p.u.uPhase, j ? pod.members[j - 1].phase : pi * 2.7);
         gl.uniform1f(p.u.uBend, sw.bend);
         // Glide on a small stroke, sprint on a full one.

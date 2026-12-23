@@ -2,12 +2,23 @@ import { useEffect, useState } from 'react';
 
 /** The whole instrument, in the order it is taught. The water suggests the first one you have not used yet. */
 export const STEPS = [
-  { id:'tap', cls:'tap', text:'Tap an animal. It plays for you.' },
-  { id:'lead', cls:'draw', text:'Drag a fish up for higher notes, down for lower.' },
-  { id:'tide', cls:'side', text:'Slide the glowing line: calm to full.' },
-  { id:'swipe', cls:'flick', text:'Swipe open water for the next song.' },
+  { id:'tap', cls:'tap', text:'Tap an animal' },
+  { id:'lead', cls:'draw', text:'Drag to play' },
+  { id:'tide', cls:'side', text:'Slide the tide' },
+  { id:'swipe', cls:'flick', text:'Swipe to change songs' },
 ] as const;
-export type Step = (typeof STEPS)[number]['id'];
+export const CLOSE_STEPS = [
+  {id:'feature',text:'Tap for a phrase'},
+  {id:'solo',text:'Hold to solo'},
+  {id:'lead',text:'Drag to play'},
+  {id:'trick',text:'Flick up for tricks'},
+  {id:'choir',text:'Circle for harmony'},
+  {id:'duet',text:'Tap their partner'},
+  {id:'tune',text:'Rest, then draw'},
+  {id:'next',text:'Swipe between animals'},
+  {id:'back',text:'Pinch to return'},
+] as const;
+export type Step = (typeof STEPS | typeof CLOSE_STEPS)[number]['id'] | 'waterLine';
 
 export function GhostGuide({ onDone }: { onDone: () => void }) {
   const steps = STEPS;

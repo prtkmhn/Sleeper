@@ -18,7 +18,7 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { GhostGuide, STEPS, ZoneCard, type Step } from './GardenControls';
+import { GhostGuide, STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
@@ -106,6 +106,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const canvas = useRef<HTMLCanvasElement>(null);
   const tagRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof attach>>();
+  const [near,setNear]=useState(false);
   const [revision, refresh] = useState(0);
   const overlay = useRef<HTMLCanvasElement>(null);
   const [zone, setZone] = useState({ name: '', feel: '', line: '', stamp: 0 });
@@ -250,7 +251,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   useEffect(() => {
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
-      tools:()=>setMenu(true), step:(dir)=>{ did('swipe'); step(dir); }, did, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
+      proximity:setNear, tools:()=>setMenu(true), step:(dir)=>{ did('swipe'); step(dir); }, did, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
@@ -260,7 +261,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Sit still and the words fade: only the water and the band. Any move brings them back.
   // While there is a gesture left to try, there is time to read it.
   const learning = useRef(true);
-  learning.current = st.tried.length < STEPS.length;
+  learning.current = STEPS.some(s=>!st.tried.includes(s.id));
   useEffect(()=>{
     const root=overlay.current!.parentElement!;
     let timer=0;
@@ -343,7 +344,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
-  const next = !hint && !mapOn && !morning && !era && !showGuide && s.playing ? STEPS.find(({ id }) => !st.tried.includes(id)) : undefined;
+  const tips=near ? CLOSE_STEPS.filter(({id})=>!['duet','next'].includes(id) || (api?.groups.length??0)>1)
+    : [...STEPS,{id:'waterLine',text:'Rest, then draw'}];
+  const next = !hint && !mapOn && !morning && !era && !showGuide && s.playing ? tips.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}

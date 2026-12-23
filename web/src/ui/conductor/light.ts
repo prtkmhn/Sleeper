@@ -66,9 +66,7 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
         ctx.strokeStyle='#ffe6b0'; ctx.lineWidth=1.6; ctx.globalAlpha=.9;
         // Mark the exact contact so even a small shoal member acknowledges
         // the press immediately. Keep the readout clear of the finger.
-        if(selected.height===undefined){
-          ctx.beginPath();ctx.arc(end.x,end.y,25,0,2*Math.PI);ctx.stroke();
-        }else{
+        if(selected.height!==undefined){
           const pitch=selected.height>.32?'High':selected.height<-.32?'Low':'Mid';
           const pan=(selected.pan??0);
           const text=pitch+'  ·  '+(pan<-.25?'Left':pan>.25?'Right':'Centre');
