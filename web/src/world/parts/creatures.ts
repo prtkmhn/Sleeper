@@ -2319,7 +2319,7 @@ export class Creatures {
     const guided=this.hand?.groups.includes(i)?this.hand:this.settling.get(i)?.hand;
     if(g.role==='garden'||id==='rockfish' && this.soloist!==i && !guided) return this.rooted(i,form,dt);
     const pod=this.pods[i], L=(pod??school).leader, intent=form.intent!, style=intent.style;
-    const sdt=dt*this.tempoScale, sp=(pod??school).sp;
+    const sdt=dt*this.tempoScale*(this.hover===i && !guided ? .15 : 1), sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
     // The home range follows the shape of the window, never the camera, so looking around moves you, not them.
     const reach=clamp(25/f.proj[0],5.5,18);
@@ -2731,6 +2731,7 @@ export class Creatures {
     this.origin=[...origin]; this.castSeed=seed;
     this.population=undefined;
     this.rnd=new Rand(seed);
+    this.history=[];this.picked=-1;
     this.passing=this.selected=this.hover=-1;
     const r=this.rnd;
     // Storage is pods followed by instanced schools. Each cast id stays attached to its part.
@@ -3063,10 +3064,33 @@ export class Creatures {
     return { x, y, r: clamp(size / w, 0.12, 0.24) };
   }
 
+  private picked = -1;
+  private member = 0;
+  private history: {x:number;y:number;t:number}[][] = [];
+
+  outline(m:Float32Array,i:number,width:number,height:number) {
+    const form=this.formations[i], pod=this.pods[i], school=this.schools[i-this.pods.length];
+    if(!form?.visible) return null;
+    const j=this.picked===i && this.member<form.visible ? this.member : 0;
+    const sw=pod && (j?pod.members[j-1].sw:pod.leader);
+    const [x,y,z]=form.positions[j], w=m[3]*x+m[7]*y+m[11]*z+m[15];
+    if(w<.5)return null;
+    const axis=sw ? sw.model(form.positions[j]) : school.bufDir.subarray(j*4,j*4+3);
+    const [a,b,c]=norm([axis[0],axis[1],axis[2]]);
+    const dx=(m[0]*a+m[4]*b+m[8]*c)*width, dy=-(m[1]*a+m[5]*b+m[9]*c)*height;
+    const size=sw ? sw.size*pod.sp.length : school.sp.length*school.bufPos[j*4+3];
+    const radius=size*Math.hypot(m[1],m[5],m[9])*height/(4*w);
+    const wing=pod?.sp.swim==='wing', upright=pod?.sp.swim==='vertical';
+    return {x:width*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w),
+      y:height*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w),
+      rx:Math.max(26,12+Math.max(radius*(upright?.96:.65),size*Math.hypot(dx,dy)/(4*w))),
+      ry:Math.max(21,12+radius*(wing?1.12:upright?.38:.48)),angle:Math.atan2(dy,dx)};
+  }
+
   /** Compare visible bodies in CSS pixels. A direct body hit beats a nearby
    * thumb target. At an overlap, prefer the nearer swimmer. */
   groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 18): number {
-    let best=-1, score=Infinity;
+    let best=-1, member=0, candidate=0, score=Infinity;
     const focal=Math.hypot(m[1],m[5],m[9])*height*.5;
     const project=(p:V3)=>{
       const [x,y,z]=p, w=m[3]*x+m[7]*y+m[11]*z+m[15];
@@ -3084,7 +3108,7 @@ export class Creatures {
       const gap=Math.max(0,d-body);
       if(gap>reach || d>Math.max(reach,body+12)) return;
       const cost=gap>0?gap+.15*d:d/body*.2+depth*.01;
-      if(cost<score){score=cost;best=i;}
+      if(cost<score){score=cost;best=i;member=candidate;}
     };
     this.pods.forEach((pod,i)=>{
       if(i>=this.controlCount || this.muted.has(i)) return;
@@ -3093,6 +3117,7 @@ export class Creatures {
         if(form.alpha[j]<.2) continue;
         const sw=j?pod.members[j-1].sw:pod.leader;
         const pos=form.positions[j], length=sw.size*pod.sp.length;
+        candidate=j;
         const centre=project(pos);
         hit(i,centre,centre,length*.08);
         let prev:Point|undefined, r=0;
@@ -3115,11 +3140,33 @@ export class Creatures {
       const i=this.pods.length+j, form=this.formations[i];
       if(i>=this.controlCount || this.muted.has(i) || school.hidden) return;
       for(let k=0;k<form.visible;k++) if(form.alpha[k]>=.2){
+        candidate=k;
         const p=project(form.positions[k]);
         hit(i,p,p,school.sp.length*school.bufPos[k*4+3]*.15);
       }
     });
+    // Only bridge a miss, never steal a present body hit. Cap extrapolation
+    // in screen space so even a fast crossing leaves open water.
+    if(best<0 && reach>=32) this.history.forEach((trail,i)=>{
+      if(this.muted.has(i)||!trail.length)return;
+      const a=trail[0], b=trail[trail.length-1], dt=b.t-a.t;
+      if(dt<=0 || this.elapsed-b.t>.25)return;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const x=(nx-b.x)*width*.5,y=(ny-b.y)*height*.5;
+      const u=clamp((x*dx*width*.5+y*dy*height*.5)/((dx*width*.5)**2+(dy*height*.5)**2||1),-1,.25/dt);
+      const d=Math.hypot(x-u*dx*width*.5,y-u*dy*height*.5);
+      if(Math.hypot(x,y)<85 && d<reach && d<score){score=d;best=i;}
+    });
+    this.picked=best;this.member=member;
     return best;
+  }
+
+  rememberBodies(m:Float32Array) {
+    for(let i=0;i<this.controlCount;i++){
+      const p=this.screenOf(m,i), trail=this.history[i]??=[];
+      while(trail.length && this.elapsed-trail[0].t>.26)trail.shift();
+      if(p && (!trail.length || this.elapsed-trail[trail.length-1].t>.035))trail.push({x:p.x,y:p.y,t:this.elapsed});
+    }
   }
 
   /** A note of this part sounded: every group playing it lights up without accelerating. */
@@ -3248,7 +3295,7 @@ export class Creatures {
         this.shade[i]=(this.shade[i]??1)+(bright-(this.shade[i]??1))*(1-Math.exp(-dt*1.6));
         const school=this.schools[i-this.pods.length];
         if(school && i>=this.controlCount) form.thin(this.full,(i-this.controlCount)*.37,dt);
-        if(school) { if(!school.hidden)this.stepSchool(school,dt,f,disturb,form); }
+        if(school) { if(!school.hidden)this.stepSchool(school,this.hover===i ? dt*.15 : dt,f,disturb,form); }
       });
       return;
     }

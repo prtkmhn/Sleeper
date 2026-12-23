@@ -261,3 +261,14 @@ button:active { opacity: .78; }
 }
 
 .alarm-row { flex-wrap: wrap; align-items: center; }
+
+.wake-ring {
+  position:absolute; left:0; top:0; pointer-events:none; box-sizing:border-box;
+  border:2px solid #effffb; border-radius:50%;
+  box-shadow:0 0 3px #002936,0 0 14px #62ffea,inset 0 0 12px #8affff91;
+}
+.wake-ring::after {
+  content:'';position:absolute;inset:-8px;border-radius:50%;
+  border:1px solid transparent;border-top-color:#d5ffff;border-bottom-color:#a8fff5;
+}
+.garden .player-tag.caught { opacity:1 !important; transition:none; font-weight:600; font-size:19px; }

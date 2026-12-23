@@ -109,6 +109,7 @@ export interface World {
   /** The groups of animals in the water and the part of the music each one plays. */
   readonly groups: Group[];
   /** The group under a screen point (-1..1, y up), or -1. */
+  outline?(i:number): {x:number;y:number;rx:number;ry:number;angle:number} | null;
   groupAt(nx: number, ny: number, reach?: number): number;
   /** Group i swims toward the water under a screen point, and glows while you hold it (-1 lets go). */
   lead(i: number, nx: number, ny: number): void;
@@ -786,6 +787,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         mix3(departure, veilColor(look), smooth(0.12, 0.88, dive.t / dive.dur)),
       wobble: 0.38 + L.vent * 0.55, aberr: phone && level > 0 ? 0 : .18, grain: 0.017, flash: flash * 0.045,
     }, canvas.width, canvas.height);
+    if(!reefOnly && activeStage) creatures.rememberBodies(viewProj);
     timer?.end();
     if (!reefOnly) {
       // Submitted animals are a conservative upper bound including any outside the frustum.
@@ -927,6 +929,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     get groups() { return creatures.groups; },
     mute(i, on, way) { creatures.mute(i, on, way); },
     dim(i, amount) { creatures.dim(i, amount); },
+    outline(i) { return lastViewProj ? creatures.outline(lastViewProj,i,canvas.clientWidth,canvas.clientHeight) : null; },
     groupAt(nx, ny, reach) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight, reach) : -1; },
     lead(i, nx, ny) {
       lastTouch = time;
