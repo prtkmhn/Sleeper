@@ -159,7 +159,11 @@ export function Names({ songs, current, favorite, onPick, onStep, onFavorite }: 
         if (n === 1) d = 0;
         const toRight = ease(clamp(d)), s = 1 - (1 - SMALL) * toRight, w = wide[i] * s;
         const x = d < 0 ? d * box.width * .8 : (box.width - w) * toRight + Math.max(0, d - 1) * 90;
-        const show = d < 0 ? clamp(1 + d * 1.5) : d <= 1 ? 1 - .16 * toRight : clamp(1.7 - d) * .84;
+        let show = d < 0 ? clamp(1 + d * 1.5) : d <= 1 ? 1 - .16 * toRight : clamp(1.7 - d) * .84;
+        // Reserve the heart's 2px gap and 44px hit area while the next name rests on the right.
+        if (i === (index + 1) % n && n > 1 && box.width - wide[i] * SMALL <= wide[index] + 2 + 44) {
+          show *= clamp((.67 - d) * 3);
+        }
         // Where the water has sunk away the name stays, alone in the sea.
         const l = Math.min(want.line + 14, surface(box.left + x + w * .15)), r = Math.min(want.line + 14, surface(box.left + x + w * .85));
         const lean = Math.atan2(r - l, Math.max(40, w * .7)) * .6;
