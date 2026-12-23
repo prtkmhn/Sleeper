@@ -86,6 +86,18 @@ describe('recorded music without end', () => {
     expect(s.most()).toBe(2);
   });
 
+  it('asks for every piece soon after the start, once, so the song is there without a net', async () => {
+    const asked: string[] = [];
+    const s = setup([piece('a'), piece('b'), piece('c')], { fetch: async (p) => { asked.push(p.file); if (asked.length === 3) throw new Error('lost'); return p.file as unknown as ArrayBuffer; } });
+    await s.start();
+    await s.run(5);
+    expect([...asked].sort()).toEqual(['a', 'b', 'c']);
+    expect(s.beds.status.decoded).toBe(1);
+    await s.run(170); // The lost one is asked for again in its turn, and no turn is missed.
+    expect(new Set(s.clock.played.filter(p => p.until > p.at + 1).slice(0, 3).map(p => p.file)).size).toBe(3);
+    expect(s.most()).toBeLessThanOrEqual(2);
+  });
+
   it('starts a piece where its bar lines meet those of the piece before', () => {
     const now = piece('a', { beat: { bpm: 80, first: 0.7 } }), next = piece('b', { beat: { bpm: 80, first: 2.1 } }), at = meet(now, 100, next);
     const bars = (at - next.start + 2.1 - (100 + 0.7)) / 3;
