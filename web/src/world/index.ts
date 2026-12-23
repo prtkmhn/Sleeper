@@ -481,7 +481,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         if (!dive.sideways) {
           dragYaw = yaw = dragPitch = elevation = spin = roamK = 0;
           roam = false; goal = null; walk = [0, 0, 0]; swimming = [0, 0, 0];
-        }
+        } else world.goHome?.(); // a swum-away camera would leave the next song's animals off screen
         splash.clear();
         rebuild();
         if (!dive.sideways) cam = [cam[0], shown.depth, cam[2]];
