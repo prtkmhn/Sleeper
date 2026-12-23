@@ -3141,11 +3141,12 @@ export class Creatures {
         const sign=this.facing[i]??=dot(dir,right)<0?-1:1;
         const drift=Math.sin(f.time*.54+i);
         const show=trick*(1-side);
-        const x=j ? (j%2?-.49:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
-        const partnerY=f.shore?.12:.32;
+        // By the shore the partner sits low, so the second mate moves in.
+        const x=j ? (j%2?-.49:j===2 && f.shore?.08:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
+        const partnerY=f.shore?.17:.32;
         const y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
           mix(.014*drift+(f.shore?Math.min(.06,this.offsetY+.13*show):this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
-        const width=j ? .17 : mix(wing?.52:sp.id==='angler'?.5:.66,.205+.23*duet,side);
+        const width=j ? .17 : mix(wing?.52:sp.id==='angler'?.5:['jelly','combJelly','anemone'].includes(sp.id)?.57:.66,.205+.23*duet,side);
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
