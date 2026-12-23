@@ -3,6 +3,7 @@
 // (about four minutes a swell) lifts and lowers the whole layer and the music's brightness with it.
 // The Swift port (ios/LullCore/Sources/LullCore/Ocean.swift) follows the same structure and numbers.
 
+import { MAX_HZ, MIN_ATTACK } from './soft';
 import { Rng } from '../core/rng';
 import { type Stage, stageFor, type StageWorld } from '../core/stage';
 import { AmbienceMix } from './amb-mix';
@@ -21,18 +22,18 @@ export interface OceanParams {
 }
 
 /** Which call each animal makes. */
-const CALLS: Record<string, 'song' | 'low' | 'whistle' | 'click' | 'chime' | 'horn' | 'none'> = {
+const CALLS: Record<string, 'song' | 'low' | 'whistle' | 'click' | 'hum' | 'horn' | 'none'> = {
   humpback: 'song', blueWhale: 'low', spermWhale: 'click', orca: 'whistle', dolphin: 'whistle', beluga: 'whistle',
   narwhal: 'click', whaleShark: 'none', manta: 'none', turtle: 'none', jelly: 'none', hammerhead: 'none',
   mola: 'none', sailfish: 'none', eagleRay: 'none',
-  // the Journey of Life: the first cells tinkle like glass, trilobites tick, sea reptiles call, and at the very end
+  // the Journey of Life: the first cells hum, trilobites tick, sea reptiles call, and at the very end
   // a lighthouse foghorn sounds far off across the water
-  cell: 'chime', trilobite: 'click', ichthyosaur: 'whistle', plesiosaur: 'low', lighthouse: 'horn',
+  cell: 'hum', trilobite: 'click', ichthyosaur: 'whistle', plesiosaur: 'low', lighthouse: 'horn',
   anomalocaris: 'none', dunkleosteus: 'none', coelacanth: 'none', tiktaalik: 'none', ammonite: 'none',
 };
 
 const TIDE_SECONDS = 240;
-const CHIME_STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2];
+const HUM_STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2];
 
 /** A sung, gliding tone with a few soft harmonics: one whale phrase or one dolphin whistle. */
 class Glide {
@@ -64,7 +65,7 @@ class Glide {
     const f = p < 0.5 ? this.f0 + (this.fMid - this.f0) * smoothstep(p * 2) : this.fMid + (this.f1 - this.fMid) * smoothstep((p - 0.5) * 2);
     this.vph += (TWO_PI * this.vibRate) / this.sr;
     if (this.vph > TWO_PI) this.vph -= TWO_PI;
-    this.ph += (TWO_PI * rate * f * (1 + this.vib * Math.sin(this.vph))) / this.sr;
+    this.ph += (TWO_PI * Math.min(MAX_HZ, rate * f * (1 + this.vib * Math.sin(this.vph)))) / this.sr;
     if (this.ph > TWO_PI * 64) this.ph -= TWO_PI * 64;
     const env = Math.sin(Math.PI * p) ** 1.5;
     const s = Math.sin(this.ph) + this.harm * Math.sin(this.ph * 2 + 0.6) + this.harm * 0.4 * Math.sin(this.ph * 3 + 1.1);
@@ -79,21 +80,24 @@ export class Blip {
   private f = 0;
   private rise = 0;
   private amp = 0;
+  private onset = 0;
   private decay = 0;
   pan = 0;
   constructor(private sr: number) {}
   start(freq: number, risePerSec: number, seconds: number, gain: number, pan: number): void {
+    this.onset = 0;
     this.f = freq; this.rise = Math.exp(Math.log(1 + risePerSec) / this.sr); this.amp = gain;
     this.decay = Math.exp(-6.9 / (seconds * this.sr)); this.pan = pan; this.ph = 0; this.active = true;
   }
   tick(rate: number): number {
     if (!this.active) return 0;
-    this.ph += (TWO_PI * rate * this.f) / this.sr;
+    this.ph += (TWO_PI * Math.min(MAX_HZ, rate * this.f)) / this.sr;
     if (this.ph > TWO_PI) this.ph -= TWO_PI;
     this.f *= this.rise;
-    this.amp *= this.decay;
+    if (this.onset < 1) this.onset = Math.min(1, this.onset + 1 / (MIN_ATTACK * this.sr));
+    else this.amp *= this.decay;
     if (this.amp < 0.0002) this.active = false;
-    return Math.sin(this.ph) * this.amp;
+    return Math.sin(this.ph) * this.amp * this.onset;
   }
 }
 
@@ -120,8 +124,8 @@ export class Ocean {
   private clickNext = 0;
   private clickPan = 0;
   private nextPing = 0;
-  /** Notes of a glassy chime waiting to ring, counted down in samples; -1 is a free slot. */
-  private chimes = Array.from({ length: 6 }, () => ({ at: -1, f: 0, pan: 0 }));
+  /** Notes of a quiet hum waiting to play, counted down in samples; -1 is a free slot. */
+  private hums = Array.from({ length: 6 }, () => ({ at: -1, f: 0, pan: 0 }));
   private tidePh = 0;
   private sr: number;
   /** 0..1, the slow swell of the tide, also read by the engine to lift the music's brightness. */
@@ -226,21 +230,21 @@ export class Ocean {
         g2?.start(base * 1.5, base * r.range(1.8, 2.6), base * 1.2, r.range(1.8, 3.2), 0.06, 0.3, 0.015, 5, -pan, r.range(1.5, 3));
       }
     } else if (kind === 'whistle') {
-      // two or three quick whistles, high and bright
+      // two or three soft rising calls
       const n = 2 + Math.floor(r.next() * 2);
       for (let i = 0; i < n; i++) {
         const g = this.glide(); if (!g) break;
-        const f = r.range(5000, 9000);
+        const f = r.range(230, 400);
         g.start(f, f * r.range(1.1, 1.5), f * r.range(0.7, 1.05), r.range(0.25, 0.7), 0.018, 0.05, 0.02, r.range(14, 30), pan, i * r.range(0.3, 0.6));
       }
-    } else if (kind === 'chime') {
-      // a little cluster of glassy notes from a high pentatonic, each ringing out slowly
+    } else if (kind === 'hum') {
+      // a few low notes from a pentatonic scale
       const n = 3 + r.int(3);
-      const root = r.range(1500, 2100);
+      const root = r.range(105, 146);
       for (let i = 0; i < n; i++) {
-        const c = this.chimes[i];
+        const c = this.hums[i];
         c.at = Math.round(this.sr * (i * r.range(0.18, 0.42)));
-        c.f = root * CHIME_STEPS[r.int(CHIME_STEPS.length)];
+        c.f = root * HUM_STEPS[r.int(HUM_STEPS.length)];
         c.pan = Math.max(-1, Math.min(1, pan + r.range(-0.3, 0.3)));
       }
     } else if (kind === 'horn') {
@@ -281,26 +285,26 @@ export class Ocean {
       this.call();
       this.nextCall = Math.round(sr * r.range(14, 34) * (1.3 - 0.5 * this.tide));
     }
-    for (const c of this.chimes) {
+    for (const c of this.hums) {
       if (c.at < 0) continue;
       if (c.at-- === 0) this.blip().start(c.f, 0, r.range(1.2, 2.2), 0.022, c.pan);
     }
     if (this.clickLeft > 0 && --this.clickNext <= 0) {
-      this.blip().start(r.range(2400, 3400), 0, 0.012, 0.05, this.clickPan);
+      this.blip().start(r.range(240, 340), 0, 0.012, 0.05, this.clickPan);
       this.clickLeft--;
       this.clickGap *= 0.93;
       this.clickNext = Math.round(sr * this.clickGap);
     }
     // a far sonar ping, in the deep only
     if (--this.nextPing <= 0) {
-      if (d > 0.45) this.blip().start([1320, 1480, 1760][r.int(3)], 0, 2.4, 0.035 * d, r.range(-0.4, 0.4));
+      if (d > 0.45) this.blip().start([165, 185, 220][r.int(3)], 0, 2.4, 0.035 * d, r.range(-0.4, 0.4));
       this.nextPing = Math.round(sr * r.range(30, 60));
     }
     // bubbles: many near the surface, few in the deep
     if (r.next() < ((1.1 - 0.95 * d) * swell * this.busy) / sr) {
       this.hits++;
       const n = r.chance(0.3) ? 3 : 1;
-      for (let i = 0; i < n; i++) this.blip().start(r.range(500, 1800) * (1 - 0.4 * d), r.range(2, 5), r.range(0.03, 0.07), r.range(0.02, 0.05), r.range(-0.7, 0.7));
+      for (let i = 0; i < n; i++) this.blip().start(r.range(160, 410) * (1 - 0.4 * d), r.range(2, 5), r.range(0.03, 0.07), r.range(0.02, 0.05), r.range(-0.7, 0.7));
     }
 
     let L = 0, R = 0;

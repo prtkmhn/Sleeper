@@ -3,7 +3,11 @@
 // second, slightly delayed read head that gives each note natural stereo width.
 // The Swift port lives in ios/LullCore/Sources/LullCore/Sampler.swift.
 
-export const INSTRUMENTS = ['piano', 'strings', 'harp', 'glock', 'flute', 'pizz', 'marimba', 'bells'] as const;
+import { RECORDINGS as INSTRUMENTS } from '../core/types';
+import { MAX_HZ, MIN_ATTACK, songMidi } from './soft';
+import { midiToHz } from '../core/music';
+
+export { INSTRUMENTS };
 export type InstrumentName = (typeof INSTRUMENTS)[number];
 
 export interface Zone {
@@ -37,14 +41,9 @@ export function pickZone(zones: Zone[], midi: number): Zone {
 
 /** Tone ceiling per instrument (Hz at brightness 0 and the extra added at brightness 1). */
 const TONE: Record<InstrumentName, [number, number]> = {
-  piano: [1100, 5200],
-  strings: [1300, 5600],
-  harp: [2200, 6800],
-  glock: [3000, 7000],
-  flute: [2000, 6000],
-  pizz: [1200, 4200],
-  marimba: [1600, 5200],
-  bells: [2600, 7400],
+  piano: [760, 950],
+  strings: [950, 1250],
+  flute: [1100, 1000],
 };
 
 export class SamplerVoice {
@@ -55,6 +54,7 @@ export class SamplerVoice {
   private posL = 0;
   private posR = 0;
   private inc = 0;
+  private maxRate = 1;
   private env = 0;
   private attackInc = 1;
   private releaseMul = 0.9999;
@@ -84,19 +84,21 @@ export class SamplerVoice {
   ): void {
     this.inst = inst;
     this.zone = zone;
+    midi = songMidi(midi);
+    this.maxRate = MAX_HZ / midiToHz(midi);
     this.inc = Math.pow(2, (midi - zone.midi - zone.tune) / 12) * (zone.rate / this.sr);
     this.posL = 0;
     this.posR = -(widthMs / 1000) * zone.rate;
     this.env = 0;
-    this.attackInc = 1 / Math.max(1, attackSec * this.sr);
+    this.attackInc = 1 / Math.ceil(Math.max(MIN_ATTACK, attackSec) * this.sr);
     this.releaseMul = Math.exp(-6.9 / Math.max(1, releaseSec * this.sr));
-    this.holdLeft = Number.isFinite(holdSec) ? Math.round(holdSec * this.sr) : -1;
+    this.holdLeft = Number.isFinite(holdSec) ? Math.max(Math.ceil(MIN_ATTACK * this.sr) + 1, Math.round(holdSec * this.sr)) : -1;
     this.gain = 0.25 + 0.75 * velocity * velocity;
     const ang = ((Math.max(-1, Math.min(1, pan)) + 1) * Math.PI) / 4;
     this.gl = Math.cos(ang);
     this.gr = Math.sin(ang);
     const [lo, span] = TONE[inst];
-    const cutoff = Math.min(toneLimit, 0.45 * this.sr, lo + span * (0.35 * bright + 0.65 * bright * velocity) + 400 * velocity);
+    const cutoff = Math.min(toneLimit, 2400, 0.45 * this.sr, lo + span * (0.35 * bright + 0.65 * bright * velocity) + 400 * velocity);
     this.a = 1 - Math.exp((-2 * Math.PI * cutoff) / this.sr);
     this.l1 = this.l2 = this.r1 = this.r2 = 0;
     this.delay = Math.max(0, Math.round(delaySec * this.sr));
@@ -157,6 +159,7 @@ export class SamplerVoice {
     }
     const sl = this.read(this.posL);
     const sr = this.read(this.posR);
+    rate = Math.min(rate, this.maxRate);
     this.posL = this.advance(this.posL, rate);
     this.posR = this.advance(this.posR, rate);
     if (this.zone.loopEnd === undefined && this.posL >= this.zone.data.length) {

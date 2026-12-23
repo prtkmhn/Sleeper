@@ -26,7 +26,7 @@
   {
    "id": "focustimer",
    "name": "Focus Timer",
-   "tagline": "Work and break blocks, chime between",
+   "tagline": "Soft notes mark each work break",
    "mode": "focus",
    "group": "focus",
    "defaultMinutes": 50,
@@ -248,7 +248,7 @@
   {
    "id": "babysleep",
    "name": "Baby Sleep",
-   "tagline": "Music box over soft pink noise",
+   "tagline": "Piano over soft pink noise",
    "mode": "lullaby",
    "group": "rest",
    "defaultMinutes": 45,

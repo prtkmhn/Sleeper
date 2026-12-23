@@ -8,9 +8,9 @@ export function testBank(): SampleBank {
   const bank: SampleBank = {};
   for (const inst of INSTRUMENTS) {
     const sustained = inst === 'strings' || inst === 'flute';
-    const midis = inst === 'bells' ? [0] : [48, 60, 72];
+    const midis = [48, 60, 72];
     bank[inst] = midis.map((midi): Zone => {
-      const hz = inst === 'bells' ? 660 : 440 * Math.pow(2, (midi - 69) / 12);
+      const hz = 440 * Math.pow(2, (midi - 69) / 12);
       const data = new Float32Array(rate);
       for (let i = 0; i < rate; i++) {
         const env = sustained ? Math.min(1, i / 441) : Math.exp((-3 * i) / rate);

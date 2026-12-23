@@ -1,4 +1,5 @@
-// Voices: pads, bells/plucks, kick, shaker, droplets, crackles.
+// Voices: pads, hums, kick, shaker, droplets, crackles.
+import { MAX_HZ, MIN_ATTACK } from './soft';
 import { OnePole, Svf, TWO_PI, WhiteNoise, polyBlep } from './primitives';
 
 /** Slow evolving pad note: 3 detuned oscillators through a low-pass filter. */
@@ -9,6 +10,7 @@ export class PadVoice {
   private incs = [0, 0, 0];
   private env = 0;
   private attackRate = 0;
+  private maxRate = 1;
   private releaseRate = 0;
   private fL: Svf;
   private fR: Svf;
@@ -27,6 +29,7 @@ export class PadVoice {
   }
   start(freq: number, attackSec: number, releaseSec: number, detuneCents: number, pan: number, seedPhase: number): void {
     const d = Math.pow(2, detuneCents / 1200);
+    this.maxRate = MAX_HZ / (freq * Math.max(d, 1 / d));
     this.incs[0] = freq / this.sr;
     this.incs[1] = (freq * d) / this.sr;
     this.incs[2] = freq / d / this.sr;
@@ -34,7 +37,7 @@ export class PadVoice {
     this.phases[0] = seedPhase % 1;
     this.phases[1] = (seedPhase * 1.618) % 1;
     this.phases[2] = (seedPhase * 2.414) % 1;
-    this.attackRate = 1 / Math.max(0.01, attackSec * this.sr);
+    this.attackRate = 1 / (Math.max(MIN_ATTACK, attackSec) * this.sr);
     this.releaseRate = 1 / Math.max(0.01, releaseSec * this.sr);
     this.active = true;
     this.releasing = false;
@@ -72,6 +75,7 @@ export class PadVoice {
     } else if (this.env < 1) {
       this.env = Math.min(1, this.env + this.attackRate * (0.2 + this.env));
     }
+    rate = Math.min(this.maxRate, rate);
     let o0 = 0;
     let o1 = 0;
     let o2 = 0;
@@ -107,49 +111,35 @@ export class PadVoice {
   }
 }
 
-/** FM bell or pluck with exponential decay. */
-export class BellVoice {
+/** Rounded fundamental and a quiet octave while the recordings load. */
+export class HumVoice {
   active = false;
-  private cPhase = 0;
-  private mPhase = 0;
-  private cInc = 0;
-  private mInc = 0;
+  private phase = 0;
+  private increment = 0;
+  private maxRate = 1;
   private amp = 0;
   private decay = 0;
-  private index = 0;
-  private indexDecay = 0;
   private attack = 0;
-  private attackInc = 0;
-  pan = 0;
-  gain = 1;
-  constructor(private sr: number) {}
-  start(freq: number, ratio: number, index: number, decaySec: number, pan: number, gain: number): void {
-    this.cInc = (TWO_PI * freq) / this.sr;
-    this.mInc = (TWO_PI * freq * ratio) / this.sr;
-    this.cPhase = 0;
-    this.mPhase = 0;
-    this.amp = 1;
-    this.decay = Math.exp(-6.9 / (decaySec * this.sr)); // -60 dB over decaySec
-    this.index = index;
-    this.indexDecay = Math.exp(-6.9 / (decaySec * 0.35 * this.sr));
-    this.attack = 0;
-    this.attackInc = 1 / (0.004 * this.sr);
-    this.pan = pan;
-    this.gain = gain;
+  private readonly attackInc: number;
+  constructor(private sr: number) {
+    this.attackInc = 1 / Math.ceil(0.08 * sr);
+  }
+  start(freq: number, decaySec: number, gain: number): void {
+    this.increment = TWO_PI * freq / this.sr;
+    this.maxRate = MAX_HZ / freq;
+    this.phase = this.attack = 0;
+    this.amp = gain;
+    this.decay = Math.exp(-6.9 / (decaySec * this.sr));
     this.active = true;
   }
   tick(rate = 1): number {
     if (!this.active) return 0;
-    this.cPhase += this.cInc * rate;
-    this.mPhase += this.mInc * rate;
-    if (this.cPhase > TWO_PI) this.cPhase -= TWO_PI;
-    if (this.mPhase > TWO_PI) this.mPhase -= TWO_PI;
+    this.phase += this.increment * Math.min(rate, this.maxRate);
+    if (this.phase > TWO_PI) this.phase -= TWO_PI;
     if (this.attack < 1) this.attack = Math.min(1, this.attack + this.attackInc);
-    const s = Math.sin(this.cPhase + this.index * Math.sin(this.mPhase));
-    this.amp *= this.decay;
-    this.index *= this.indexDecay;
+    else this.amp *= this.decay;
     if (this.amp < 0.0003) this.active = false;
-    return s * this.amp * this.attack * this.gain;
+    return (0.9 * Math.sin(this.phase) + 0.1 * Math.sin(2 * this.phase)) * this.amp * this.attack;
   }
 }
 
@@ -172,7 +162,7 @@ export class KickVoice {
     this.t++;
     const f = 44 + 70 * Math.exp(-sec * 38);
     this.phase += (TWO_PI * f * rate) / this.sr;
-    const a = Math.exp(-sec * 9) * Math.min(1, sec * 600);
+    const a = Math.exp(-Math.max(0, sec - MIN_ATTACK) * 9) * Math.min(1, sec / MIN_ATTACK);
     if (sec > 0.6) this.active = false;
     return Math.sin(this.phase) * a * this.gain;
   }
@@ -183,6 +173,7 @@ export class BurstVoice {
   active = false;
   private amp = 0;
   private decay = 0;
+  private onset = 0;
   private filter: Svf;
   private noise: WhiteNoise;
   private mode: 0 | 1 | 2 = 1; // 0 lp, 1 bp, 2 hp
@@ -192,6 +183,7 @@ export class BurstVoice {
     this.noise = new WhiteNoise(seed);
   }
   trigger(freq: number, q: number, decaySec: number, gain: number, pan: number, mode: 0 | 1 | 2): void {
+    this.onset = 0;
     this.filter.reset();
     this.filter.set(freq, q);
     this.amp = gain;
@@ -204,9 +196,10 @@ export class BurstVoice {
     if (!this.active) return 0;
     this.filter.tick(this.noise.tick());
     const y = this.mode === 0 ? this.filter.lp : this.mode === 1 ? this.filter.bp : this.filter.hp;
-    this.amp *= this.decay;
+    if (this.onset < 1) this.onset = Math.min(1, this.onset + 1 / (MIN_ATTACK * this.sr2));
+    else this.amp *= this.decay;
     if (this.amp < 0.0002) this.active = false;
-    return y * this.amp;
+    return y * this.amp * this.onset;
   }
 }
 
@@ -223,7 +216,7 @@ export class DropVoice {
   trigger(freq: number, gain: number, pan: number): void {
     this.f0 = freq;
     this.t = 0;
-    this.len = Math.round(this.sr * 0.03);
+    this.len = Math.ceil(this.sr * MIN_ATTACK) * 2;
     this.phase = 0;
     this.gain = gain;
     this.pan = pan;
@@ -234,9 +227,9 @@ export class DropVoice {
     const x = this.t / this.len;
     this.t++;
     if (this.t >= this.len) this.active = false;
-    const f = this.f0 * (1 + 1.4 * x);
+    const f = Math.min(MAX_HZ, this.f0 * (1 + 0.45 * x));
     this.phase += (TWO_PI * f) / this.sr;
-    const env = Math.sin(Math.PI * Math.min(1, x * 6)) * Math.exp(-x * 5);
+    const env = Math.sin(Math.PI * x) ** 2;
     return Math.sin(this.phase) * env * this.gain;
   }
 }

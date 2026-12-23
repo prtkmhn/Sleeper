@@ -1,10 +1,10 @@
 // Round 5 contract: 4 worlds x 4 sounds. A stage is one sound: its own cast of animal players, its own music,
 // its own place. The stage id is the mode id. Data lives in shared/stages.json (owned by Claude; lanes read only).
 import data from '../../../shared/stages.json';
-import type { Part } from './types';
+import type { InstrumentId, Part } from './types';
 
 export type StageWorld = 'abyss' | 'kelp' | 'lagoon' | 'coral';
-export type StageInstrument = 'piano' | 'strings' | 'harp' | 'glock' | 'flute' | 'pizz' | 'marimba' | 'bells' | 'synth' | 'beat';
+export type StageInstrument = InstrumentId | 'synth' | 'beat';
 export type CastRole = 'hero' | 'section' | 'school' | 'garden' | 'scenery';
 
 export interface CastMember {

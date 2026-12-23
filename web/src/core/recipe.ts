@@ -22,7 +22,7 @@ export const RECIPE_SCALES: Record<string, number[]> = {
   'whole tone': [0, 2, 4, 6, 8, 10],
 };
 export const RECIPE_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-export const RECIPE_INSTRUMENTS: InstrumentId[] = ['piano', 'harp', 'glock', 'flute', 'marimba', 'bells', 'pizz', 'strings'];
+export const RECIPE_INSTRUMENTS: InstrumentId[] = ['piano', 'strings'];
 export const RECIPE_REALMS = ['lagoon', 'coral', 'kelp', 'drift', 'ember', 'abyss', 'whales', 'cambrian', 'ediacara'];
 /** Modes a recipe may grow from: the music and nature ones (not the tones). */
 export const RECIPE_BASES = MODES.filter((m) => m.group === 'music' || m.group === 'nature').map((m) => m.id);
@@ -87,7 +87,7 @@ export function recipeToMode(r: Partial<Recipe>): { mode: ModeSpec; realm: strin
     const v = r.layers?.[k];
     if (typeof v === 'number' && Number.isFinite(v)) layers[k] = clamp(v, 0, k === 'pulse' || k === 'arp' ? 0.35 : 0.6);
   }
-  const melody = pickOr(r.melody, RECIPE_INSTRUMENTS, base.orchestra.melody);
+  const melody = pickOr(r.melody, RECIPE_INSTRUMENTS, base.orchestra.melody === 'flute' ? 'strings' : base.orchestra.melody);
   const sparkle = pickOr(r.sparkle, [...RECIPE_INSTRUMENTS, 'none'] as const, base.orchestra.sparkle);
   const arp = pickOr(r.arp, RECIPE_INSTRUMENTS, base.orchestra.arp);
   const pad = pickOr(r.pad, ['strings', 'synth'] as const, base.orchestra.pad);
@@ -125,24 +125,24 @@ export function recipeToMode(r: Partial<Recipe>): { mode: ModeSpec; realm: strin
 interface Nudge { words: string[]; apply: (r: Recipe) => void }
 const add = (r: Recipe, k: LayerName, v: number) => { r.layers[k] = Math.max(r.layers[k] ?? 0, v); };
 const NUDGES: Nudge[] = [
-  { words: ['japan', 'japanese', 'kyoto', 'tokyo', 'zen', 'temple', 'koto', 'shrine', 'bamboo'], apply: (r) => { r.scale = 'in sen'; r.melody = 'harp'; r.sparkle = 'bells'; r.realm = 'kelp'; } },
-  { words: ['space', 'stars', 'star', 'cosmos', 'cosmic', 'galaxy', 'astronaut', 'orbit', 'nebula', 'planet'], apply: (r) => { r.scale = 'lydian'; r.melody = 'glock'; r.sparkle = 'bells'; r.realm = 'abyss'; r.chordSeconds += 6; r.palette = ['#05061A', '#3B2A8C', '#B9A8FF']; } },
+  { words: ['japan', 'japanese', 'kyoto', 'tokyo', 'zen', 'temple', 'koto', 'shrine', 'bamboo'], apply: (r) => { r.scale = 'in sen'; r.melody = 'piano'; r.sparkle = 'strings'; r.realm = 'kelp'; } },
+  { words: ['space', 'stars', 'star', 'cosmos', 'cosmic', 'galaxy', 'astronaut', 'orbit', 'nebula', 'planet'], apply: (r) => { r.scale = 'lydian'; r.melody = 'piano'; r.sparkle = 'strings'; r.realm = 'abyss'; r.chordSeconds += 6; r.palette = ['#05061A', '#3B2A8C', '#B9A8FF']; } },
   { words: ['dark', 'night', 'midnight', 'noir', '2am', '3am', 'lonely', 'sad', 'melancholy', 'blue', 'grief'], apply: (r) => { r.scale = r.scale === 'major pentatonic' ? 'minor pentatonic' : 'dorian'; r.brightness -= 0.15; r.tempo -= 6; r.palette = ['#070B1A', '#26355E', '#7C8DB8']; } },
   { words: ['happy', 'sunny', 'joy', 'bright', 'summer', 'morning', 'sunrise', 'cheerful', 'hopeful'], apply: (r) => { r.scale = 'major'; r.brightness += 0.15; r.tempo += 8; r.realm = 'coral'; r.palette = ['#3A1C05', '#F29E38', '#FFE7A3']; } },
-  { words: ['forest', 'woods', 'birds', 'spring', 'garden', 'meadow', 'jungle'], apply: (r) => { add(r, 'birds', 0.35); add(r, 'stream', 0.2); r.realm = 'kelp'; r.melody = 'flute'; } },
+  { words: ['forest', 'woods', 'birds', 'spring', 'garden', 'meadow', 'jungle'], apply: (r) => { add(r, 'birds', 0.35); add(r, 'stream', 0.2); r.realm = 'kelp'; r.melody = 'strings'; } },
   { words: ['rain', 'rainy', 'drizzle', 'storm', 'stormy', 'thunder', 'monsoon'], apply: (r) => { add(r, 'rain', 0.4); r.brightness -= 0.05; } },
   { words: ['storm', 'stormy', 'thunder', 'lightning'], apply: (r) => { add(r, 'thunder', 0.3); add(r, 'wind', 0.2); } },
   { words: ['fire', 'fireplace', 'cabin', 'cozy', 'cosy', 'hearth', 'campfire', 'winter', 'snow'], apply: (r) => { add(r, 'fire', 0.35); r.realm = 'ember'; r.pad = 'strings'; } },
-  { words: ['snow', 'ice', 'frozen', 'arctic', 'glacier', 'winter', 'cold'], apply: (r) => { add(r, 'wind', 0.25); r.realm = 'drift'; r.sparkle = 'glock'; r.palette = ['#06141F', '#3C7A9E', '#D9F3FF']; } },
+  { words: ['snow', 'ice', 'frozen', 'arctic', 'glacier', 'winter', 'cold'], apply: (r) => { add(r, 'wind', 0.25); r.realm = 'drift'; r.sparkle = 'strings'; r.palette = ['#06141F', '#3C7A9E', '#D9F3FF']; } },
   { words: ['ocean', 'sea', 'beach', 'waves', 'shore', 'island', 'tide'], apply: (r) => { add(r, 'waves', 0.4); r.realm = 'coral'; } },
   { words: ['cafe', 'coffee', 'jazz', 'lofi', 'lo', 'vinyl', 'record', 'bookstore', 'library'], apply: (r) => { add(r, 'vinyl', 0.3); r.melody = 'piano'; r.scale = 'dorian'; add(r, 'pulse', 0.18); } },
-  { words: ['dream', 'dreamy', 'float', 'floating', 'cloud', 'clouds', 'ambient', 'drift', 'ethereal'], apply: (r) => { r.melody = 'flute'; r.chordSeconds += 6; r.density -= 0.1; r.pad = 'synth'; } },
-  { words: ['desert', 'egypt', 'arabic', 'mystic', 'mystery', 'ancient', 'sahara'], apply: (r) => { r.scale = 'phrygian'; r.melody = 'flute'; r.realm = 'ember'; } },
-  { words: ['magic', 'fairy', 'wonder', 'whimsical', 'enchanted', 'mystical'], apply: (r) => { r.scale = 'whole tone'; r.melody = 'glock'; r.sparkle = 'harp'; } },
+  { words: ['dream', 'dreamy', 'float', 'floating', 'cloud', 'clouds', 'ambient', 'drift', 'ethereal'], apply: (r) => { r.melody = 'strings'; r.chordSeconds += 6; r.density -= 0.1; r.pad = 'synth'; } },
+  { words: ['desert', 'egypt', 'arabic', 'mystic', 'mystery', 'ancient', 'sahara'], apply: (r) => { r.scale = 'phrygian'; r.melody = 'strings'; r.realm = 'ember'; } },
+  { words: ['magic', 'fairy', 'wonder', 'whimsical', 'enchanted', 'mystical'], apply: (r) => { r.scale = 'whole tone'; r.melody = 'piano'; r.sparkle = 'strings'; } },
   { words: ['crickets', 'summer', 'evening', 'porch', 'countryside'], apply: (r) => add(r, 'crickets', 0.3) },
   { words: ['focus', 'work', 'study', 'code', 'coding', 'deep', 'write', 'writing'], apply: (r) => { r.density += 0.1; add(r, 'pulse', 0.15); } },
   { words: ['sleep', 'tired', 'calm', 'relax', 'unwind', 'rest', 'bed', 'peace', 'peaceful'], apply: (r) => { r.tempo -= 10; r.density -= 0.15; r.brightness -= 0.08; } },
-  { words: ['energy', 'run', 'running', 'workout', 'gym', 'dance', 'party', 'pump'], apply: (r) => { r.tempo += 30; add(r, 'pulse', 0.3); add(r, 'arp', 0.25); r.melody = 'marimba'; r.realm = 'lagoon'; } },
+  { words: ['energy', 'run', 'running', 'workout', 'gym', 'dance', 'party', 'pump'], apply: (r) => { r.tempo += 30; add(r, 'pulse', 0.3); add(r, 'arp', 0.25); r.melody = 'piano'; r.realm = 'lagoon'; } },
 ];
 
 /** A recipe from the words alone: no model needed. Deterministic, so the same words give the same soundscape. */
@@ -161,7 +161,7 @@ export function sketchRecipe(words: string): Recipe {
     chordSeconds: base.chordSeconds,
     brightness: base.brightness.base,
     density: base.density.base,
-    melody: base.orchestra.melody,
+    melody: base.orchestra.melody === 'flute' ? 'strings' : base.orchestra.melody,
     sparkle: base.orchestra.sparkle,
     arp: base.orchestra.arp,
     pad: base.orchestra.pad,
@@ -195,7 +195,7 @@ pace and textures that make the place or feeling they describe come alive. Name 
 and write a one-line tagline that speaks to them. Keep it gentle enough to live with for an hour.
 Fields: base (closest existing soundscape), key, scale, tempo (bpm 40-140; 50-64 calm, 70-90 focus, 100+ energy),
 chordSeconds (5-30: how long each chord lasts), brightness (0.1 dark to 0.9 bright), density (0.1 sparse to 0.9 busy),
-melody, sparkle (an occasional high answer, or none), arp, pad, layers (0 to 0.6 each; pulse and arp at most 0.35),
+melody and arp (piano or strings), sparkle (piano, strings or none), pad (strings or synth), layers (0 to 0.6 each; pulse and arp at most 0.35),
 realm (lagoon sunlit reef, coral sea surface, kelp kelp forest, drift ice cave, ember fire vents, abyss glowing deep),
 palette (three hex colours from deep to light).`;
 

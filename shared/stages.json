@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "Round 5 contract. 4 worlds x 4 sounds = 16 stages. A stage id is the mode id from modes.json. Each sound has its own cast: every animal group plays one part on one instrument, and you can see it play. The user is the conductor. Owned by Claude: lanes read it and never edit it. Missing data goes in your own files, keyed by stage id.",
-  "instruments": ["piano", "strings", "harp", "glock", "flute", "pizz", "marimba", "bells", "synth", "beat"],
+  "instruments": ["piano", "strings", "flute", "synth", "beat"],
   "instrumentNotes": {
     "synth": "the engine's own warm synth pad/drone (no samples)",
     "beat": "a soft, felt percussion pulse made in DSP (no drum kit samples, never harsh)",
@@ -30,23 +30,23 @@
     "sleep": {
       "world": "abyss", "name": "Sleep", "line": "A sperm whale glides through the dark while lanternfish twinkle around it.",
       "tempo": { "start": 52, "end": 44, "overMinutes": 45 }, "key": "A", "scale": "minor pentatonic",
-      "intro": { "seconds": 24, "order": ["bass", "arp", "bells"], "line": "Low strings first as the whale turns, then the lanternfish, then one bell from the anglerfish." },
+      "intro": { "seconds": 24, "order": ["bass", "arp", "bells"], "line": "Low strings first as the whale turns, then the lanternfish, then the anglerfish hums." },
       "cast": [
         { "species": "spermWhale", "role": "hero",    "part": "bass",  "instrument": "strings", "count": 1,  "plays": "a slow fluke sweep on every low string note; glides broadside between phrases" },
-        { "species": "lantern",    "role": "school",  "part": "arp",   "instrument": "harp",    "count": 20, "plays": "a wave of light runs through the school, one fish per harp note" },
-        { "species": "angler",     "role": "section", "part": "bells", "instrument": "bells",   "count": 1,  "plays": "its lure flares on each bell, then fades" }
+        { "species": "lantern",    "role": "school",  "part": "arp",   "instrument": "piano",    "count": 20, "plays": "a wave of light runs through the school, one fish per piano note" },
+        { "species": "angler",     "role": "section", "part": "bells", "instrument": "synth",   "count": 1,  "plays": "its lure flares on each note, then fades" }
       ],
       "ambience": { "deepHum": 0.5, "whaleClicks": 0.15 },
       "look": { "palette": ["#00020a", "#050b23", "#132758", "#7fd6ff"], "light": 0.08, "fog": "thick", "rays": 0, "particles": "marine snow, slow", "props": ["soft sediment floor far below", "a few glass sponges"], "camera": "low, looking up at the hanging whale" }
     },
     "lullaby": {
-      "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight and ring like a music box.",
+      "world": "abyss", "name": "Lullaby", "line": "Moon jellies drift up through faint moonlight to a quiet piano melody.",
       "tempo": { "start": 66 }, "key": "D", "scale": "major pentatonic",
-      "intro": { "seconds": 20, "order": ["bells", "pad", "arp"], "line": "Moon jellies ring, the calf hums, then the comb jelly chimes." },
+      "intro": { "seconds": 20, "order": ["bells", "pad", "arp"], "line": "Moon jellies play piano, the calf hums, then the comb jelly answers." },
       "cast": [
-        { "species": "jelly", "role": "hero", "part": "bells", "instrument": "bells",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
+        { "species": "jelly", "role": "hero", "part": "bells", "instrument": "piano",   "count": 7, "plays": "the bell contracts and glows on its note, then drifts up; a real 3D bell with trailing tentacles, never a sprite" },
         { "species": "babyHumpback", "role": "section", "part": "pad", "instrument": "strings", "count": 1, "plays": "the calf glides on warm strings" },
-        { "species": "combJelly", "role": "section", "part": "arp", "instrument": "glock", "count": 1, "plays": "eight shimmering comb rows pass a chime along the body" }
+        { "species": "combJelly", "role": "section", "part": "arp", "instrument": "synth", "count": 1, "plays": "eight shimmering comb rows pass a note along the body" }
       ],
       "ambience": { "softHush": 0.4 },
       "look": { "palette": ["#100824", "#44285d", "#d082bc", "#ffa6dc"], "light": 0.18, "fog": "medium", "rays": 0.15, "particles": "few motes", "props": ["no floor, open water column", "a moon glow far above"], "camera": "mid-water, looking slightly up" }
@@ -54,10 +54,10 @@
     "hibernation": {
       "world": "abyss", "name": "Hibernation", "line": "A long siphonophore glows like a string of lights in very deep, very still water.",
       "tempo": { "start": 44 }, "key": "C", "scale": "dorian",
-      "intro": { "seconds": 24, "order": ["pad", "bells"], "line": "The drone rises as light runs down the siphonophore, then a few faint lanternfish bells." },
+      "intro": { "seconds": 24, "order": ["pad", "bells"], "line": "The drone rises as light runs down the siphonophore, then a few quiet notes from the lanternfish." },
       "cast": [
         { "species": "siphonophore", "role": "hero",    "part": "pad",   "instrument": "synth", "count": 1, "plays": "light travels head to tail along its chain on each drone swell" },
-        { "species": "lantern",      "role": "section", "part": "bells", "instrument": "bells", "count": 6, "plays": "a single fish lights per note, far apart" }
+        { "species": "lantern",      "role": "section", "part": "bells", "instrument": "piano", "count": 6, "plays": "a single fish lights per note, far apart" }
       ],
       "ambience": { "deepHum": 0.7 },
       "look": { "palette": ["#000001", "#02030a", "#070a18", "#9a7cff"], "light": 0.04, "fog": "very thick", "rays": 0, "particles": "very slow marine snow", "props": ["dark seafloor with pale sediment ripples"], "camera": "still, almost no drift" }
@@ -69,8 +69,8 @@
       "spatial": "8D: every part pans around the listener with its animal's position; the whale's circle is the pad's circle",
       "cast": [
         { "species": "blueWhale",   "role": "hero",    "part": "pad",   "instrument": "synth",   "count": 1,  "plays": "circles the camera; the pad pans with it" },
-        { "species": "fireflySquid","role": "school",  "part": "arp",   "instrument": "marimba", "count": 20, "plays": "blue dots blink on each marimba note" },
-        { "species": "lantern",     "role": "section", "part": "bells", "instrument": "bells",   "count": 5,  "plays": "lights on each bell" }
+        { "species": "fireflySquid","role": "school",  "part": "arp",   "instrument": "strings", "count": 20, "plays": "blue dots blink on each string note" },
+        { "species": "lantern",     "role": "section", "part": "bells", "instrument": "piano",   "count": 5,  "plays": "lights on each piano note" }
       ],
       "ambience": { "deepHum": 0.3 },
       "look": { "palette": ["#03031a", "#111049", "#165894", "#4fd2ff"], "light": 0.12, "fog": "light (feels vast)", "rays": 0, "particles": "blue bioluminescent sparks", "props": ["no floor, vast void"], "camera": "slow orbit" }
@@ -78,11 +78,11 @@
     "study": {
       "world": "kelp", "name": "Study", "line": "A harbour seal plays lo-fi piano in warm afternoon kelp light while sardines keep the beat.",
       "tempo": { "start": 78 }, "key": "F", "scale": "major", "swing": 0.12,
-      "intro": { "seconds": 18, "order": ["bells", "pulse", "arp"], "line": "The sardines set the beat, the seal starts the piano, then the garibaldi pluck the harp." },
+      "intro": { "seconds": 18, "order": ["bells", "pulse", "arp"], "line": "The sardines set the beat, the seal starts the piano, then the garibaldi join on strings." },
       "cast": [
         { "species": "seal",      "role": "hero",    "part": "bells", "instrument": "piano", "count": 1,  "plays": "rolls and bobs its head on each phrase" },
         { "species": "sardine",   "role": "school",  "part": "pulse", "instrument": "beat",  "count": 22, "plays": "the school flashes silver and tightens on every beat" },
-        { "species": "garibaldi", "role": "section", "part": "arp",   "instrument": "harp",  "count": 3,  "plays": "bright orange fish dart a short hop on each pluck" }
+        { "species": "garibaldi", "role": "section", "part": "arp",   "instrument": "strings",  "count": 3,  "plays": "bright orange fish dart a short hop on each note" }
       ],
       "ambience": { "vinyl": 0.2, "waves": 0.1 },
       "look": { "palette": ["#061f20", "#235343", "#ffce60", "#ffb347"], "light": 0.75, "fog": "light", "rays": 1.0, "particles": "plankton in the light shafts", "props": ["tall kelp stalks", "rocky floor"], "camera": "eye level between stalks" }
@@ -94,7 +94,7 @@
       "cast": [
         { "species": "seaOtter", "role": "hero",    "part": "bells", "instrument": "piano",   "count": 1, "plays": "floats on its back at the canopy, paws tap on each note" },
         { "species": "batRay",   "role": "section", "part": "pad",   "instrument": "strings", "count": 2, "plays": "one slow wing beat per chord" },
-        { "species": "kelpStalks","role": "scenery","part": "arp",   "instrument": "harp",    "count": 0, "plays": "the nearest fronds sway on each harp note" }
+        { "species": "kelpStalks","role": "scenery","part": "arp",   "instrument": "synth",    "count": 0, "plays": "the nearest fronds sway on each soft chord" }
       ],
       "ambience": { "waves": 0.3 },
       "look": { "palette": ["#121339", "#4d5289", "#ffa796", "#f299e5"], "light": 0.6, "fog": "light", "rays": 0.8, "particles": "few", "props": ["kelp canopy at the surface", "sandy floor"], "camera": "looking up toward the canopy" }
@@ -104,7 +104,7 @@
       "tempo": { "start": 58 }, "key": "G", "scale": "minor",
       "intro": { "seconds": 22, "order": ["bells", "pad", "arp"], "line": "Rain starts on the surface, the kelp strings come in, then the first rockfish note." },
       "cast": [
-        { "species": "seal",       "role": "hero",    "part": "arp",   "instrument": "harp",    "count": 1, "plays": "rises to the rain rings on a soft harp reply" },
+        { "species": "seal",       "role": "hero",    "part": "arp",   "instrument": "synth",    "count": 1, "plays": "rises to the rain rings on a soft reply" },
         { "species": "rockfish",   "role": "section", "part": "bells", "instrument": "piano",   "count": 4, "plays": "each sits on its own rock and glows when its piano drop plays" },
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],
@@ -114,23 +114,23 @@
     "nature": {
       "world": "kelp", "name": "Nature Elements", "line": "Sea lions corkscrew near the bright surface; birds, a stream of current and far thunder.",
       "tempo": { "start": 72 }, "key": "D", "scale": "mixolydian",
-      "intro": { "seconds": 10, "order": ["arp", "bells"], "line": "The current and birds first, the silversides' harp, then the sea lion's flute." },
+      "intro": { "seconds": 10, "order": ["arp", "bells"], "line": "The current and birds first, the silversides' piano, then the sea lion's flute." },
       "cast": [
         { "species": "seaLion",    "role": "hero",   "part": "bells", "instrument": "flute", "count": 2,  "plays": "a corkscrew spin on each flute phrase (the only flute in the app)" },
-        { "species": "silverside", "role": "school", "part": "arp",   "instrument": "harp",  "count": 16, "plays": "the school turns together on each harp run" }
+        { "species": "silverside", "role": "school", "part": "arp",   "instrument": "piano",  "count": 16, "plays": "the school turns together on each piano run" }
       ],
       "ambience": { "birds": 0.5, "stream": 0.6, "thunder": 0.25, "waves": 0.3 },
       "look": { "palette": ["#032d36", "#00877e", "#bbe9bc", "#9fe6ff"], "light": 0.9, "fog": "light", "rays": 1.1, "particles": "bubbles", "props": ["surface visible with wind ripples", "kelp"], "camera": "shallow, near the surface" }
     },
     "focus": {
-      "world": "lagoon", "name": "Focus", "line": "A manta loops overhead on strings, parrotfish play piano on the coral, clownfish pluck from their anemone.",
+      "world": "lagoon", "name": "Focus", "line": "A manta loops overhead on strings, parrotfish play piano on the coral, clownfish answer from their anemone.",
       "tempo": { "start": 80 }, "key": "G", "scale": "major pentatonic",
-      "intro": { "seconds": 18, "order": ["arp", "bells", "pad"], "line": "The manta's strings, then the parrotfish piano, then the clownfish pizzicato." },
+      "intro": { "seconds": 18, "order": ["arp", "bells", "pad"], "line": "The manta's strings, then the parrotfish piano, then the clownfish pad." },
       "cast": [
         { "species": "manta",      "role": "hero",    "part": "pad",   "instrument": "strings", "count": 1, "plays": "one wing beat per chord, loops overhead" },
         { "species": "parrotfish", "role": "section", "part": "bells", "instrument": "piano",   "count": 2, "plays": "bites the coral on each note: a small puff of sand" },
-        { "species": "clownfish",  "role": "section", "part": "arp",   "instrument": "pizz",    "count": 4, "plays": "dart out of the anemone and back on each pluck" },
-        { "species": "anemone",    "role": "garden",  "part": "arp",   "instrument": "pizz",    "count": 1, "plays": "home of the clownfish; tentacles ripple with them" }
+        { "species": "clownfish",  "role": "section", "part": "arp",   "instrument": "synth",    "count": 4, "plays": "dart out of the anemone and back on each note" },
+        { "species": "anemone",    "role": "garden",  "part": "arp",   "instrument": "synth",    "count": 1, "plays": "home of the clownfish; tentacles ripple with them" }
       ],
       "ambience": { "reef": 0.3, "waves": 0.15 },
       "look": { "palette": ["#032d50", "#008ba7", "#86faff", "#ffd36b"], "light": 1.0, "fog": "clear", "rays": 1.3, "particles": "light plankton", "props": ["white sand", "a few big coral heads, not a wall of clutter"], "camera": "clear wide view" }
@@ -138,10 +138,10 @@
     "deeperfocus": {
       "world": "lagoon", "name": "Deeper Focus", "line": "A whale shark glides along a deep reef wall while blue tangs turn together to a steady reef pulse.",
       "tempo": { "start": 80, "end": 104, "overMinutes": 20 }, "key": "C", "scale": "dorian",
-      "intro": { "seconds": 20, "order": ["pad", "pulse", "arp"], "line": "The reef pulse first, then the whale shark's pad, then the tangs' marimba." },
+      "intro": { "seconds": 20, "order": ["pad", "pulse", "arp"], "line": "The reef pulse first, then the whale shark's pad, then the tangs' piano." },
       "cast": [
         { "species": "whaleShark", "role": "hero",    "part": "pad",   "instrument": "synth",   "count": 1,  "plays": "slow tail sweeps with the pad" },
-        { "species": "tang",       "role": "school",  "part": "arp",   "instrument": "marimba", "count": 18, "plays": "the school turns together on each marimba run" },
+        { "species": "tang",       "role": "school",  "part": "arp",   "instrument": "piano", "count": 18, "plays": "the school turns together on each piano run" },
         { "species": "reefPulse",  "role": "scenery", "part": "pulse", "instrument": "beat",    "count": 0,  "plays": "coral polyps on the wall glow in time with the beat" }
       ],
       "ambience": { "reef": 0.4 },
@@ -150,11 +150,11 @@
     "uplift": {
       "world": "lagoon", "name": "Uplift", "line": "A sea turtle swims up into bright water; butterflyfish flash in pairs.",
       "tempo": { "start": 100 }, "key": "A", "scale": "mixolydian",
-      "intro": { "seconds": 14, "order": ["pulse", "bells", "arp"], "line": "The wrasse pizzicato, the turtle's marimba, then the butterflyfish glock." },
+      "intro": { "seconds": 14, "order": ["pulse", "bells", "arp"], "line": "The wrasse keep time, then the turtle plays piano and the butterflyfish answer on strings." },
       "cast": [
-        { "species": "turtle",        "role": "hero",    "part": "bells", "instrument": "marimba", "count": 1, "plays": "one flipper stroke per melody note" },
-        { "species": "butterflyfish", "role": "section", "part": "arp",   "instrument": "glock",   "count": 6, "plays": "pairs flash yellow on each glock note" },
-        { "species": "wrasse",        "role": "section", "part": "pulse", "instrument": "pizz",    "count": 4, "plays": "quick zigzag hops on the beat" }
+        { "species": "turtle",        "role": "hero",    "part": "bells", "instrument": "piano", "count": 1, "plays": "one flipper stroke per melody note" },
+        { "species": "butterflyfish", "role": "section", "part": "arp",   "instrument": "strings",   "count": 6, "plays": "pairs flash yellow on each string note" },
+        { "species": "wrasse",        "role": "section", "part": "pulse", "instrument": "synth",    "count": 4, "plays": "quick zigzag hops on the beat" }
       ],
       "ambience": { "waves": 0.25, "reef": 0.2 },
       "look": { "palette": ["#034762", "#16adc2", "#fff2cc", "#ffcf4a"], "light": 1.0, "fog": "clear", "rays": 1.4, "particles": "sparkling caustics", "props": ["shallow bright reef top"], "camera": "rising slowly" }
@@ -162,10 +162,10 @@
     "recovery": {
       "world": "lagoon", "name": "Recovery", "line": "Eagle rays glide in a slow V while anemones open as you breathe in and close as you breathe out.",
       "tempo": { "start": 60 }, "key": "E", "scale": "major pentatonic", "breath": { "inSeconds": 4, "outSeconds": 6 },
-      "intro": { "seconds": 10, "order": ["pad", "bells"], "line": "The anemones' bells breathe first, then the eagle rays' harp." },
+      "intro": { "seconds": 10, "order": ["pad", "bells"], "line": "The anemones' strings breathe first, then the eagle rays' piano." },
       "cast": [
-        { "species": "eagleRay", "role": "hero",   "part": "bells", "instrument": "harp",  "count": 3, "plays": "glide in a V; the lead dips a wing on each note" },
-        { "species": "anemone",  "role": "garden", "part": "pad",   "instrument": "bells", "count": 5, "plays": "open on the in-breath, close on the out-breath" }
+        { "species": "eagleRay", "role": "hero",   "part": "bells", "instrument": "piano",  "count": 3, "plays": "glide in a V; the lead dips a wing on each note" },
+        { "species": "anemone",  "role": "garden", "part": "pad",   "instrument": "strings", "count": 5, "plays": "open on the in-breath, close on the out-breath" }
       ],
       "ambience": { "waves": 0.3 },
       "look": { "palette": ["#39335c", "#678fa6", "#ffccb1", "#ffb6c8"], "light": 0.8, "fog": "light", "rays": 0.9, "particles": "few", "props": ["sand flat", "anemone garden"], "camera": "calm, slow drift" }
@@ -173,11 +173,11 @@
     "move": {
       "world": "coral", "name": "Move", "line": "Dolphins leap through the surface while flying fish glide on the beat.",
       "tempo": { "start": 120, "min": 90, "max": 176, "follows": "steps" }, "key": "D", "scale": "major",
-      "intro": { "seconds": 10, "order": ["pulse", "arp", "bells"], "line": "Flying fish beat, sailfish arpeggio, then the dolphins' marimba." },
+      "intro": { "seconds": 10, "order": ["pulse", "arp", "bells"], "line": "Flying fish beat, sailfish arpeggio, then the dolphins' piano." },
       "cast": [
-        { "species": "dolphin",    "role": "hero",    "part": "bells", "instrument": "marimba", "count": 3, "plays": "leap and spin on each phrase" },
-        { "species": "sailfish",   "role": "section", "part": "arp",   "instrument": "pizz",    "count": 2, "plays": "the sail flares on each arpeggio" },
-        { "species": "flyingFish", "role": "section", "part": "pulse", "instrument": "glock",   "count": 6, "plays": "glide out of the water on the beat" }
+        { "species": "dolphin",    "role": "hero",    "part": "bells", "instrument": "piano", "count": 3, "plays": "leap and spin on each phrase" },
+        { "species": "sailfish",   "role": "section", "part": "arp",   "instrument": "strings",    "count": 2, "plays": "the sail flares on each arpeggio" },
+        { "species": "flyingFish", "role": "section", "part": "pulse", "instrument": "beat",   "count": 6, "plays": "glide out of the water on the beat" }
       ],
       "ambience": { "waves": 0.6 },
       "look": { "palette": ["#012c58", "#0888b0", "#c4faff", "#ffb36b"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "bubbles", "props": ["the surface overhead, sky through it"], "camera": "just under the surface" }
@@ -185,10 +185,10 @@
     "wake": {
       "world": "coral", "name": "Wake Up", "line": "Sunrise through the surface; a turtle comes up to breathe and gulls call above.",
       "tempo": { "start": 88 }, "key": "C", "scale": "major", "sunrise": true,
-      "intro": { "seconds": 30, "order": ["pad", "bells", "arp"], "line": "Dawn light and swell strings, the turtle's piano, then the silversides' glock." },
+      "intro": { "seconds": 30, "order": ["pad", "bells", "arp"], "line": "Dawn light and swell strings, the turtle's piano, then the silversides' strings." },
       "cast": [
         { "species": "turtle",     "role": "hero",   "part": "bells", "instrument": "piano", "count": 1,  "plays": "rises to breathe; one flipper stroke per note" },
-        { "species": "silverside", "role": "school", "part": "arp",   "instrument": "glock", "count": 14, "plays": "the school catches the light on each glock note" }
+        { "species": "silverside", "role": "school", "part": "arp",   "instrument": "strings", "count": 14, "plays": "the school catches the light on each string note" }
       ],
       "ambience": { "gulls": 0.5, "waves": 0.5 },
       "look": { "palette": ["#131f41", "#3d649b", "#ffb093", "#ff9a5a"], "light": 0.8, "fog": "light", "rays": 1.0, "particles": "few", "props": ["sunrise in the sky through the surface", "gull silhouettes above"], "camera": "looking up at the dawn surface" }
@@ -204,13 +204,13 @@
       "look": { "palette": ["#03122a", "#084279", "#ffc091", "#e8f4ff"], "light": 0.7, "fog": "medium", "rays": 0.9, "particles": "bubbles from breaking waves", "props": ["big rolling swells on the surface"], "camera": "open blue water" }
     },
     "skipping": {
-      "world": "coral", "name": "Skipping Stones", "line": "Flying fish skip across the surface like stones; ripples ring out in marimba.",
+      "world": "coral", "name": "Skipping Stones", "line": "Flying fish skip across the surface like stones, leaving ripples of warm strings.",
       "tempo": { "start": 102 }, "key": "G", "scale": "major pentatonic",
-      "intro": { "seconds": 10, "order": ["pulse", "bells", "arp"], "line": "Stones skip (pizzicato), flying fish glock, then the ripples' marimba." },
+      "intro": { "seconds": 10, "order": ["pulse", "bells", "arp"], "line": "Stones set the pulse, flying fish play piano, then strings follow the ripples." },
       "cast": [
-        { "species": "flyingFish", "role": "hero",    "part": "bells", "instrument": "glock",   "count": 6,  "plays": "skip across the surface, one skip per note" },
-        { "species": "sardine",    "role": "school",  "part": "arp",   "instrument": "marimba", "count": 16, "plays": "the bait ball flickers like ripples on each marimba note" },
-        { "species": "stones",     "role": "scenery", "part": "pulse", "instrument": "pizz",    "count": 0,  "plays": "a stone skips across the surface overhead on each beat, leaving ripple rings" }
+        { "species": "flyingFish", "role": "hero",    "part": "bells", "instrument": "piano",   "count": 6,  "plays": "skip across the surface, one skip per note" },
+        { "species": "sardine",    "role": "school",  "part": "arp",   "instrument": "strings", "count": 16, "plays": "the bait ball flickers like ripples on each string note" },
+        { "species": "stones",     "role": "scenery", "part": "pulse", "instrument": "synth",    "count": 0,  "plays": "a stone skips across the surface overhead on each beat, leaving ripple rings" }
       ],
       "ambience": { "waves": 0.4 },
       "look": { "palette": ["#00425b", "#089b9f", "#c7fff0", "#ffe08a"], "light": 1.0, "fog": "clear", "rays": 1.2, "particles": "ripple rings on the surface", "props": ["calm bright surface overhead"], "camera": "just under the surface looking up" }

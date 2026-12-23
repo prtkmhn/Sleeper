@@ -109,7 +109,7 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
         </div>
       ))}
       {page === 'intervals' && <>
-        <p className="hint">Work, then a short break with calmer sound. A soft chime marks each change.</p>
+        <p className="hint">Work, then a short break with calmer sound. Three soft notes mark each change.</p>
         {([['Work', 'focusWork', [15, 20, 25, 30, 45, 50, 60, 90]], ['Break', 'focusBreak', [3, 5, 10, 15, 20]]] as const).map(([word, key, options]) => (
           <div className="picker-guided" key={key} role="group" aria-label={word + ', minutes'}>
             <h3>{word}, minutes</h3>

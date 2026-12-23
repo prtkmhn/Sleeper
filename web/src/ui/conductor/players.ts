@@ -8,7 +8,7 @@ export type Ensemble = World & {
   dim?(i: number, amount: number): void;
 };
 
-const SAID: Record<string,string> = { pizz:'plucks', glock:'glockenspiel' };
+const SAID: Record<string,string> = { piano:'felt piano', synth:'soft pad', beat:'soft beat', bells:'melody' };
 
 export function musician(world: World, i: number) {
   const g = world.groups[i] as World['groups'][number] & {

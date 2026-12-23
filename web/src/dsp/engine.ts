@@ -1,4 +1,5 @@
 import { voiceLead } from './voice-leading';
+import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
 import { leanOf } from '../core/lean';
@@ -14,7 +15,7 @@ import { LAYER_NAMES } from '../core/types';
 import type { Lives, Parts, Voice } from '../core/voices';
 import { PARTS, VOICES } from '../core/voices';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
-import { BellVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
+import { HumVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
 import { Blip, Ocean, type OceanParams } from './ocean';
 
@@ -54,7 +55,7 @@ export interface EngineTelemetry {
   level: number;      // smoothed output level 0..1
   breath: number;     // 0..1 breathing swell, 0 if mode has none
   chord: number;      // current chord index
-  notes: number;      // count of bell/arp notes so far
+  notes: number;      // count of melody/arp notes so far
   beats: number;      // count of beats so far
   wave: number;       // 0..1 wave envelope
   key: number;        // semitones the music has moved from the mode's home key
@@ -96,10 +97,10 @@ export class LullEngine {
   // voices
   private pads: PadVoice[] = [];
   private padPan: Float64Array[] = [];
-  private bellBus = new Uint8Array(24);
+  private humBus = new Uint8Array(24);
   private stringsPlaying = false;
-  private bells: BellVoice[] = [];
-  private bellPan: Float64Array[] = [];
+  private hums: HumVoice[] = [];
+  private humPan: Float64Array[] = [];
   private kicks: KickVoice[] = [];
   private shakers: BurstVoice[] = [];
   private shakerPan: Float64Array[] = [];
@@ -206,8 +207,8 @@ export class LullEngine {
       this.padMidi.push(-1);
     }
     for (let i = 0; i < 24; i++) {
-      this.bells.push(new BellVoice(sr));
-      this.bellPan.push(new Float64Array(2));
+      this.hums.push(new HumVoice(sr));
+      this.humPan.push(new Float64Array(2));
     }
     for (let i = 0; i < 2; i++) this.kicks.push(new KickVoice(sr));
     for (let i = 0; i < 4; i++) {
@@ -260,7 +261,7 @@ export class LullEngine {
     this.rainSwell = new Drift(sr, Math.round(sr * 4), 0.15, r);
 
     this.reverb = new FdnReverb(sr);
-    this.reverb.setDamping(7000);
+    this.reverb.setDamping(2600);
 
     const ctlRate = sr / SUB;
     this.sm = {} as Record<LayerName, OnePole>;
@@ -434,7 +435,7 @@ export class LullEngine {
   }
 
   // The world supplies answering phrases. Keep each mode's own lead instrument
-  // (e.g. music box vs harp), even when they share a reef.
+  // (e.g. piano vs strings), even when they share a reef.
   private world: WorldMusic | null = null;
   private opened = '';
   private lead?: Part;
@@ -497,25 +498,25 @@ export class LullEngine {
       this.kicks[this.freeIn(this.kicks)].trigger(q.vel);
     } else if (k === 'bells' || k === 'arp' || k === 'pad' || k === 'bass') {
       const o = this.mode.orchestra;
-      const inst = k === 'arp' ? o.arp : k === 'bells' ? o.melody : 'strings';
+      const inst = this.legacyVoice(k === 'arp' ? o.arp : k === 'bells' ? o.melody : 'strings');
       const bus = k === 'arp' ? BUS_ARP : k === 'bells' ? BUS_MELODY : k === 'pad' ? BUS_PAD : BUS_BASS;
       const root = this.chord[q.midi] || this.mode.rootMidi + 12;
       const midi = root + (k === 'bass' ? -12 : k === 'arp' ? 12 : 0);
       const bank = this.bank[inst];
       if (bank && !(k === 'pad' && o.pad === 'synth')) {
-        this.playSample(inst, bank, midi, q.vel, inst === 'strings' ? 0.055 : 0.006, 0.38, 0.68, q.pan, 6, 0, bus);
+        this.playSample(inst, bank, midi, q.vel, inst === 'strings' ? 0.1 : 0.075, 0.38, 0.68, q.pan, 6, 0, bus);
         this.telemetry.notes++;
-      } else this.playBell(midi, k === 'bells' ? 2 : 1, k === 'bass' ? 0.25 : 0.65, 1.25, q.vel, q.pan, bus);
+      } else this.playHum(midi, 1.25, q.vel, q.pan, bus);
     } else if (k === 'sea') {
       // A tap can audition even when the sea master has stopped the ocean.
-      this.bubble.start(570 * 2 ** (q.midi / 4), 3, 0.2, 0.08 * q.vel, q.pan);
+      this.bubble.start(190 * 2 ** (q.midi / 4), 0.65, 0.4, 0.08 * q.vel, q.pan);
     } else if (k === 'rain') {
       const i = this.freeIn(this.drops);
-      this.drops[i].trigger((1900 + 480 * q.midi) * this.rate.rain, 0.085, q.pan);
+      this.drops[i].trigger((220 + 46 * q.midi) * this.rate.rain, 0.04, q.pan);
       panGains(q.pan, this.dropPan[i]);
     } else if (k === 'fire' || k === 'vinyl') {
       const i = this.freeIn(this.crackles);
-      this.crackles[i].trigger((k === 'fire' ? 1200 : 4700) * this.rate[k], 1, k === 'fire' ? 0.04 : 0.009, 0.22, q.pan, 1);
+      this.crackles[i].trigger(Math.min(1600, (k === 'fire' ? 730 : 1100) * this.rate[k]), 0.7, 0.08, 0.09, q.pan, 0);
       panGains(q.pan, this.cracklePan[i]);
     } else if (q.first) this.extras.accent(k);
   }
@@ -529,11 +530,11 @@ export class LullEngine {
     return 0;
   }
 
-  /** Three soft rising bells: marks a focus break, the end of a break, or a timer. */
+  /** Three soft notes mark a focus break, the end of a break, or a timer. */
   chime(): void {
-    if (this.band) return this.band.conduct({ kind: 'cue', part: this.band.score.order[0] });
+    if (this.band) return this.band.conduct({ kind: 'cue', part: this.band.seats.find(s => s.inst !== 'beat')?.part ?? this.band.score.order[0] });
     if (!this.mode) return;
-    const base = this.mode.rootMidi + this.keyShift + 24;
+    const base = phraseRoot(this.mode.rootMidi + this.keyShift + 12, 12);
     [0, 2, 4].forEach((step, i) => {
       this.enqueue({
         at: this.sampleClock + Math.round(i * 0.22 * this.sr), midi: scaleNote(base, this.mode.scale, step),
@@ -552,8 +553,8 @@ export class LullEngine {
   pluck(x: number, y: number): void {
     if (this.band) return this.band.conduct({ kind: 'accent', x, y }, true);
     if (!this.mode) return;
-    const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * 5);
-    const midi = this.fitToChord(scaleNote(this.mode.rootMidi + this.keyShift + 12, this.mode.scale, step));
+    const step = Math.round((Math.max(-1, Math.min(1, y)) + 1) * this.mode.scale.length);
+    const midi = scaleNote(phraseRoot(this.mode.rootMidi + this.keyShift), this.mode.scale, step);
     this.enqueue({ at: this.sampleClock, midi, vel: 0.45, pan: Math.max(-1, Math.min(1, x)) * 0.8, kind: 'pluck', first: false });
     this.composer.hear(step, [x, y]);
   }
@@ -653,11 +654,11 @@ export class LullEngine {
     const degree = m.progression[this.chordIndex];
     const notes = chordNotes(root + 12, m.scale, degree, 4);
     for (let i = 0; i < 4; i++) this.chord[i] = notes[i % notes.length];
-    this.voiced = voiceLead(this.voiced, notes, root + 5, root + 31);
+    this.voiced = voiceLead(this.voiced, notes, Math.min(root + 5, 52), Math.min(MAX_MIDI, root + 31));
     // a part led higher or lower plays its chord an octave up or down; a calm part fewer notes of it
     const pb = this.busy('pad');
     const voiced = pb < 1 ? this.voiced.slice(0, Math.max(1, Math.round(this.voiced.length * pb))) : this.voiced.slice();
-    if (pb > 1.3) voiced.push(voiced[voiced.length - 1] + 12);
+    if (pb > 1.3) voiced.push(songMidi(voiced[voiced.length - 1] + 12));
     // Notes the old and new chords share keep ringing; only the voices that move let go and come back in.
     const padKept: boolean[] = voiced.map(() => false);
     for (let j = 0; j < this.pads.length; j++) {
@@ -761,6 +762,7 @@ export class LullEngine {
     attack: number, hold: number, release: number, pan: number, widthMs: number, delay: number, bus: number,
   ): void {
     const i = this.freeSampler();
+    midi = songMidi(midi);
     this.samplers[i].start(inst, pickZone(zones, midi), midi, vel, attack, hold, release, pan, this.bright, widthMs, delay);
     this.samplerBus[i] = bus;
     this.samplerMidi[i] = midi;
@@ -855,7 +857,7 @@ export class LullEngine {
       if (n.chord) midi = this.chord[n.deg % 4] + 12 * Math.floor(n.deg / 4) + 12 * n.octave;
       else midi = scaleNote(m.rootMidi + this.keyShift + 12 * (1 + n.octave), m.scale, n.deg);
       if (n.fit) midi = this.fitToChord(midi);
-      while (midi > 100) midi -= 12;
+      midi = songMidi(midi);
       while (midi < 28) midi += 12;
       this.enqueue({ at: this.sampleClock + Math.round(n.at * this.sr), midi, vel: n.vel, pan: n.pan, kind: 'world', first: false, inst: n.inst, hold: n.hold, echo: n.echo, echoPoint: n.echoPoint });
     }
@@ -895,7 +897,7 @@ export class LullEngine {
         if (b > 1 && this.rng.chance(b - 1)) {
           let n = this.chord[this.rng.int(4)];
           while (n <= q.midi) n += 12;
-          if (n <= 100) this.enqueue({ ...q, at: this.sampleClock + Math.round(this.sr * this.rng.range(0.12, 0.3)), midi: n, vel: q.vel * 0.7, extra: true });
+          if (n <= MAX_MIDI) this.enqueue({ ...q, at: this.sampleClock + Math.round(this.sr * this.rng.range(0.12, 0.3)), midi: n, vel: q.vel * 0.7, extra: true });
         }
       }
       if (!this.mode.layers.bells || this.waiting.has('bells') || !this.trimsEnabled('bells')) return;
@@ -907,17 +909,10 @@ export class LullEngine {
     const o = m.orchestra;
     const density = this.params.density;
     const width = this.rng.range(4, 12);
-    if (q.kind === 'chime') {
-      const glock = this.bank.glock;
-      if (glock) {
-        this.playSample('glock', glock, q.midi, q.vel, 0.002, Infinity, 1.5, q.pan, width, 0, BUS_CHIME);
-        const bells = this.bank.bells;
-        if (q.first && bells) {
-          this.playSample('bells', bells, bells[0].midi, 0.6, 0.002, Infinity, 2, 0, width, 0, BUS_CHIME);
-        }
-      } else {
-        this.playBell(q.midi, 2, 0.9, 3.2, 0.9, q.pan, BUS_CHIME);
-      }
+    if (q.kind === 'chime' || q.kind === 'pluck') {
+      const piano = this.bank.piano;
+      if (piano?.length) this.playSample('piano', piano, q.midi, q.vel, 0.075, 0.75, 1.5, q.pan, width, 0, BUS_CHIME);
+      else this.playHum(q.midi, 1.9, q.vel, q.pan, BUS_CHIME);
       return;
     }
     if (q.kind === 'theme') {
@@ -927,47 +922,43 @@ export class LullEngine {
     }
     if (q.kind === 'world' || q.kind === 'theme') {
       const bus = q.kind === 'theme' ? BUS_THEME : q.echo !== undefined ? BUS_CHIME : BUS_WORLD;
-      const inst = q.inst ?? o.melody;
+      const inst = this.legacyVoice(q.inst ?? o.melody);
       const z = this.bank[inst];
       if (z) {
-        const sustained = inst === 'flute' || inst === 'strings';
-        this.playSample(inst, z, q.midi, q.vel, sustained ? 0.15 : 0.002, q.hold ?? 2, sustained ? 1.8 : 1.6, q.pan, width, 0, bus);
+        const sustained = inst === 'strings';
+        this.playSample(inst, z, q.midi, q.vel, sustained ? 0.15 : 0.075, q.hold ?? 2, sustained ? 1.8 : 1.6, q.pan, width, 0, bus);
       } else {
-        this.playBell(q.midi, 3.5, 0.5, 2.4, q.vel * 0.9, q.pan, bus);
+        this.playHum(q.midi, 2.4, q.vel * 0.9, q.pan, bus);
       }
       if (z) this.telemetry.notes++;
       return;
     }
-    if (q.kind === 'pluck') {
-      const name: InstrumentName = this.bank.glock ? 'glock' : o.sparkle !== 'none' ? o.sparkle : o.melody;
-      const z = this.bank[name];
-      if (z) this.playSample(name, z, q.midi, q.vel, 0.002, Infinity, 1.8, q.pan, width, 0, BUS_CHIME);
-      else this.playBell(q.midi, 3.5, 0.6, 2.6, q.vel, q.pan, BUS_CHIME);
-      return;
-    }
-    const inst = q.kind === 'sparkle' ? (o.sparkle === 'none' ? o.melody : o.sparkle) : o.melody;
+    const inst = this.legacyVoice(q.kind === 'sparkle' && o.sparkle !== 'none' ? o.sparkle : o.melody);
     const zones = this.bank[inst];
     const bus = BUS_MELODY;
     if (zones) {
-      const sustained = inst === 'flute' || inst === 'strings';
+      const sustained = inst === 'strings';
       const hold = sustained ? 1.2 + (1 - density) * 1.5 : 2.5 + (1 - density) * 3;
-      const attack = sustained ? 0.12 : 0.002;
+      const attack = sustained ? 0.12 : 0.075;
       const release = sustained ? 1.4 : 1.6;
       this.playSample(inst, zones, q.midi, q.vel, attack, hold, release, q.pan, width, 0, bus);
       this.telemetry.notes++;
     } else {
-      const ratio = m.swing > 0 ? 1 : m.reverb > 0.4 ? 3.5 : 2;
-      const index = 0.4 + this.bright * 1.3;
       const decay = 1.6 + (1 - density) * 3.6;
-      this.playBell(q.midi, ratio, index, decay, q.vel * 1.2, q.pan);
+      this.playHum(q.midi, decay, q.vel * 1.2, q.pan);
     }
   }
 
-  private playBell(midi: number, ratio: number, index: number, decay: number, gain: number, pan: number, bus = BUS_MELODY): void {
-    const i = this.freeIn(this.bells);
-    this.bellBus[i] = bus;
-    this.bells[i].start(midiToHz(midi), ratio, index, decay, pan, gain);
-    panGains(pan, this.bellPan[i]);
+  // Old saved worlds can request retired instruments. Only Nature's stage plays flute.
+  private legacyVoice(name: InstrumentName): 'strings' | 'piano' {
+    return name === 'strings' ? 'strings' : 'piano';
+  }
+
+  private playHum(midi: number, decay: number, gain: number, pan: number, bus = BUS_MELODY): void {
+    const i = this.freeIn(this.hums);
+    this.humBus[i] = bus;
+    this.hums[i].start(midiToHz(songMidi(midi)), decay, gain);
+    panGains(pan, this.humPan[i]);
     this.telemetry.notes++;
   }
 
@@ -986,17 +977,13 @@ export class LullEngine {
       this.hit('arp');
       this.arpIndex++;
       const pan = this.place('arp', Math.sin(this.arpIndex * 0.9) * 0.6);
-      const zones = this.bank[m.orchestra.arp];
+      const voice = this.legacyVoice(m.orchestra.arp);
+      const zones = this.bank[voice];
       if (zones) {
         const vel = t % 4 === 0 ? 0.75 : 0.55;
-        this.playSample(m.orchestra.arp, zones, n, vel, 0.002, 1.4, 0.7, pan, 5, 0, BUS_ARP);
-      } else {
-        const i = this.freeIn(this.bells);
-        this.bellBus[i] = BUS_ARP;
-        this.bells[i].start(midiToHz(n), 1, 0.5 + this.bright * 1.4, 0.32, pan, 0.6);
-        panGains(pan, this.bellPan[i]);
-      }
-      this.telemetry.notes++;
+        this.playSample(voice, zones, n, vel, 0.075, 1.4, 0.7, pan, 5, 0, BUS_ARP);
+        this.telemetry.notes++;
+      } else this.playHum(n, 0.48, 0.6, pan, BUS_ARP);
     }
 
     // Pulse
@@ -1016,8 +1003,8 @@ export class LullEngine {
         const i = this.freeIn(this.shakers);
         const pan = this.rng.range(-0.3, 0.3);
         this.shakers[i].trigger(
-          (everyBeat ? 7000 : 5200) * lift, 0.9, everyBeat ? 0.06 : 0.045,
-          everyBeat ? 0.9 : 0.45, pan, everyBeat ? 1 : 2,
+          Math.min(1750, 1200 * lift), 0.7, 0.085,
+          everyBeat ? 0.36 : 0.22, pan, 0,
         );
         panGains(pan, this.shakerPan[i]);
       }
@@ -1078,7 +1065,7 @@ export class LullEngine {
     const colour = 0.48 * (this.fullness - 0.5);
     const warmth = m.id === 'relax' ? 0.1 : 0;
     this.bright = this.smBright.tick(Math.min(1, Math.max(0.04, p.brightness - warmth + colour)));
-    this.cutoff = 220 * Math.pow(2, this.bright * 6.0);
+    this.cutoff = 220 * Math.pow(2, this.bright * 3.2);
     const intensity = this.smIntensity.tick(p.intensity);
     const gate = this.smGate.tick(this.gateTarget);
     const vol = this.smVolume.tick(this.volume);
@@ -1246,7 +1233,7 @@ export class LullEngine {
       // Bass: sine with soft harmonics so phones can hear it
       if (lv.bass > 0.0005) {
         this.bassFreq += (this.bassTarget - this.bassFreq) * 0.00004;
-        this.bassPhase += (TWO_PI * this.bassFreq * this.rate.bass) / sr;
+        this.bassPhase += (TWO_PI * Math.min(MAX_HZ, this.bassFreq * this.rate.bass)) / sr;
         if (this.bassPhase > TWO_PI) this.bassPhase -= TWO_PI;
         this.bassEnv += (1 - this.bassEnv) * 0.00002;
         const ph = this.bassPhase;
@@ -1256,15 +1243,15 @@ export class LullEngine {
         R += s;
       }
 
-      // Bells and arp
+      // Melody and arp
       {
         // Each synth note follows the same part as its recorded counterpart.
-        for (let i = 0; i < this.bells.length; i++) {
-          const v = this.bells[i];
+        for (let i = 0; i < this.hums.length; i++) {
+          const v = this.hums[i];
           if (!v.active) continue;
-          const s = v.tick(this.busRate[this.bellBus[i]]) * this.busGain[this.bellBus[i]] * 0.28;
-          L += s * this.bellPan[i][0];
-          R += s * this.bellPan[i][1];
+          const s = v.tick(this.busRate[this.humBus[i]]) * this.busGain[this.humBus[i]] * 0.28;
+          L += s * this.humPan[i][0];
+          R += s * this.humPan[i][1];
         }
       }
 
@@ -1321,7 +1308,7 @@ export class LullEngine {
           this.hit('rain');
           const i = this.freeIn(this.drops);
           const pan = this.rng.range(-0.95, 0.95);
-          this.drops[i].trigger(this.rng.range(1600, 4600) * this.rate.rain, this.rng.range(0.04, 0.16) * lv.rain, pan);
+          this.drops[i].trigger(this.rng.range(170, 390) * this.rate.rain, this.rng.range(0.008, 0.025) * lv.rain, pan);
           panGains(pan, this.dropPan[i]);
         }
         for (let i = 0; i < this.drops.length; i++) {

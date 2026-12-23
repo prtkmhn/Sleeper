@@ -4,6 +4,7 @@ import { openingMotif, type EchoPoint, type WorldMusic } from './composer';
 import type { LayerTrims, Part } from '../core/types';
 import { PARTS, type Lives, type Parts, type Voice } from '../core/voices';
 import { type Lean, NO_LEAN } from '../core/lean';
+import { phraseRoot, songMidi } from './soft';
 import { scaleNote } from '../core/music';
 import { voiceLead } from './voice-leading';
 import type { EngineTelemetry } from './engine';
@@ -14,7 +15,7 @@ import { Place, Rotation } from './rotation';
 import { breathAt, chance, fullness, motifs, scoreFor, songAt, subdivision, tempoAt } from './score';
 
 const levels: Record<StageInstrument, number> = {
-  piano: 1, harp: 1, bells: 1, glock: 0.58, pizz: 1, marimba: 1, strings: 0.42,
+  piano: 1, strings: 0.42,
   beat: 0.23, synth: 0.095, flute: 0.72,
 };
 /** How far apart the two sides of the reverb tail stand. */
@@ -33,7 +34,7 @@ const mix: Record<string, number> = {
 const trims: Record<string, LayerTrims> = {
   sleep: { bells: 0.7 }, lullaby: { bells: 0.65 }, hibernation: { bells: 0.4 }, odyssey: { bells: 0.48, arp: 1.14 },
   deeperfocus: { pad: 0.82, pulse: 0.84, arp: 1.24 }, recovery: { bells: 1.45 }, rain: { bells: 1.23 },
-  nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 2.1 }, move: { pulse: 2 }, uplift: { arp: 2.25 },
+  nature: { bells: 1.1 }, relax: { pad: 0.9, bells: 1.2 }, wake: { arp: 1.95 }, skipping: { bells: 1.1 }, move: { pulse: 1.15 }, uplift: { arp: 1.25 },
 };
 const block = 32;
 // Two bars of an improvised line, in eighth notes: say it, say it again, answer, come home.
@@ -143,6 +144,7 @@ export class StageBand {
       pan *= 0.85;
     }
     const inst = color??s.inst;
+    midi = songMidi(midi);
     const sampled = inst !== 'beat' && inst !== 'synth';
     const base = sampled && !this.bank[inst]?.length ? (sustain ? 0.11 : 0.25) : levels[inst];
     if (!sampled || this.bank[inst]?.length) vel *= trims[this.stage.id]?.[s.part] ?? 1;
@@ -211,9 +213,9 @@ export class StageBand {
         if (drum === 2 && slot % 4 === 3 && rise < 0.45) return;
         this.note(s, 36, [0.95, 1.25, 0.42 + 0.2 * rise][drum], drum === 2 ? 0.25 : 0, 0.3, drum);
       } else if (first || slot % 2 === 0 && slot !== 14 || busy > 1.5) {
-        this.note(s, pitch(degree + (slot % 4 ? 2 : 0)) + (s.inst === 'glock' ? 24 : 0), slot % 4 ? 0.38 : 0.68, -0.18, beat * 0.58);
+        this.note(s, pitch(degree + (slot % 4 ? 2 : 0)), slot % 4 ? 0.38 : 0.68, -0.18, beat * 0.58);
       } else if (this.stage.id === 'move' && slot === 15 && bar % 2) {
-        this.note(s, pitch(degree + 1) + 24, 0.36, 0.14, beat * 0.36);
+        this.note(s, pitch(degree + 1), 0.36, 0.14, beat * 0.36);
       }
       return;
     }
@@ -231,7 +233,7 @@ export class StageBand {
     // restating the high point. The section answers the changed ending.
     const turn = bar % 8 >= 4 && j >= 2;
     const d = turn ? degree + Math.max(0, contour - 2) : degree + contour + (bar % 4 === 2 && !reply ? 1 : 0);
-    const octave = s.inst === 'glock' ? 24 : s.inst === 'pizz' || s.inst === 'marimba' || reply ? 0 : 12;
+    const octave = reply || this.stage.world === 'abyss' ? 0 : 12;
     if (this.stage.id === 'wake' && !reply && (slot === 0 || slot === 8))
       this.note(s, pitch(degree + (slot ? 4 : 0)) - 12, 0.76, -0.28, beat * 3.7);
     const taper = this.stage.id === 'skipping' ? 0.13 : 0.055;
@@ -239,7 +241,7 @@ export class StageBand {
     this.note(s, pitch(d) + octave, vel, reply ? 0.27 : -0.09, length);
     // As the song fills, the line gains a second voice, and its downbeats a low octave.
     if (this.full > 0.64 && !passing && (slot % 4 === 0 || this.full > 0.85)) this.note(s, pitch(d + (scale.length === 5 ? 2 : 4)) + octave, vel * 0.5, reply ? 0.4 : 0.1, length);
-    if (this.full > 0.74 && slot === 0 && !reply && s.inst !== 'glock' && s.inst !== 'bells') this.note(s, pitch(degree) - 12, 0.7, -0.2, beat * 3);
+    if (this.full > 0.74 && slot === 0 && !reply) this.note(s, pitch(degree) - 12, 0.7, -0.2, beat * 3);
   }
 
   private density() {
@@ -286,7 +288,7 @@ export class StageBand {
     let rest = 1;
     while (rest < 8 && !riff[(slot + rest) % 8]) rest++;
     const held = s.part === 'pad' || s.part === 'bass';
-    const octave = s.inst === 'glock' ? 24 : s.part === 'bass' ? 0 : 12;
+    const octave = s.part === 'bass' ? 0 : 12;
     const midi = scaleNote(root, scale, step) + octave, vel = (slot % 4 ? 0.8 : 1) * (0.86 + 0.26 * arc);
     this.note(s, midi, held ? vel * 1.5 : vel, 0, beat * 0.5 * rest * (held ? 1.05 : 1.5), 0, held);
     if (!held && slot === 0 && bar % 2 === 0) this.note(s, scaleNote(root, scale, step - 2) + octave, vel * 0.4, 0.15, beat);
@@ -324,7 +326,7 @@ export class StageBand {
     this.meter.full = this.full;
     this.meter.section = song.section;
     // A dark room at low water, all the light at high water.
-    this.open = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1100 * Math.exp(4.2 * Math.max(0, this.full + this.lean.light))) / this.sr);
+    this.open = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 850 + 1850 * Math.max(0, Math.min(1, this.full + this.lean.light))) / this.sr);
     // Fast, shallow pulsing at sixteen a second (on the beat's own grid), once the song has settled in.
     if (this.stage.id === 'focus' || this.stage.id === 'deeperfocus')
       this.flutter = 0.16 * Math.min(1, t / 60) * (0.5 - 0.5 * Math.cos(2 * Math.PI * t * 12 * this.bpm / 60));
@@ -353,7 +355,7 @@ export class StageBand {
       if (!(this.tick % 2)) this.meter.beats++;
       if (this.feature) this.improvise();
       for (const s of this.seats) {
-        if (s.joined && this.clock - s.last > this.sr * (s.inst === 'bells' && this.stage.world === 'abyss' && !this.stage.spatial ? 0.8 : 0.15)) this.play(s, this.tick);
+        if (s.joined && this.clock - s.last > this.sr * (s.part === 'bells' && this.stage.world === 'abyss' && !this.stage.spatial ? 0.8 : 0.15)) this.play(s, this.tick);
       }
       this.remaining += subdivision(this.stage, this.tick++);
     }
@@ -361,7 +363,8 @@ export class StageBand {
     for (const s of this.seats) s.rotation?.aim(t, block);
     while (this.pending.length && this.pending[0].at <= this.clock) {
       const q = this.pending.shift()!;
-      this.note(q.seat, scaleNote(this.score.root + 12, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
+      const root = q.theme ? this.score.root : phraseRoot(this.score.root);
+      this.note(q.seat, scaleNote(root, this.score.scale, q.step), q.theme?.56:1, q.pan, q.theme?.85:.38, q.step % 3, false, !q.theme);
       if (q.echo !== undefined) {
         this.meter.echoes++;
         this.meter.echoAt = q.echo;
@@ -399,7 +402,7 @@ export class StageBand {
       if (!s || s.active > s.pool.length - 3) return;
       const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
       const octave = s.part === 'bass' ? -12 : 0;
-      this.note(s, scaleNote(this.score.root + octave, this.score.scale, step), .3 + .4 * Math.max(0, Math.min(1, cmd.strength)), Math.max(-1, Math.min(1, cmd.x)), s.part === 'pad' ? 1.6 : .5, step % 3, s.part === 'pad');
+      this.note(s, scaleNote(phraseRoot(this.score.root + octave), this.score.scale, step), .3 + .4 * Math.max(0, Math.min(1, cmd.strength)), Math.max(-1, Math.min(1, cmd.x)), s.part === 'pad' ? 1.6 : .5, step % 3, s.part === 'pad');
     }
     if (cmd.kind === 'accent' || cmd.kind === 'cue') {
       const s = cmd.kind === 'cue' ? this.seats.find(a => a.part === cmd.part) :
@@ -412,10 +415,10 @@ export class StageBand {
         const step = Math.round(Math.max(0, Math.min(2, 1 + cmd.y)) * this.score.scale.length);
         const pan = Math.max(-1, Math.min(1, cmd.x));
         if(cmd.material && cmd.material!=='water'){
-          const instruments={kelp:'synth',coral:'glock',anemone:'harp',sponge:'pizz',rock:'marimba',sand:'beat',crystal:'bells',surface:'piano'} as const;
-          const pitch=scaleNote(this.score.root,this.score.scale,step);
-          const pad=cmd.material==='kelp';
-          this.note(s,pitch+(cmd.material==='rock'?-12:pad?0:12),.36*Math.max(.2,Math.min(1,cmd.strength??1)),pan,pad?1.3:.23,2,pad,true,instruments[cmd.material]);
+          const instruments={kelp:'synth',coral:'piano',anemone:'strings',sponge:'synth',rock:'synth',sand:'beat',crystal:'piano',surface:'piano'} as const;
+          const pitch=scaleNote(phraseRoot(this.score.root),this.score.scale,step);
+          const pad=instruments[cmd.material]==='synth';
+          this.note(s,pitch+(cmd.material==='rock'?-12:0),.36*Math.max(.2,Math.min(1,cmd.strength??1)),pan,pad?1.3:.23,2,pad,true,instruments[cmd.material]);
           return;
         }
         this.pending.push({ at: this.clock, seat: s, step, pan });

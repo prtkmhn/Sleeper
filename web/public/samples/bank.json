@@ -7,7 +7,7 @@
    {
     "file": "piano-37.m4a",
     "midi": 37,
-    "tune": 0.0
+    "tune": 0
    },
    {
     "file": "piano-41.m4a",
@@ -53,38 +53,13 @@
     "file": "piano-73.m4a",
     "midi": 73,
     "tune": 0.098
-   },
-   {
-    "file": "piano-77.m4a",
-    "midi": 77,
-    "tune": 0.084
-   },
-   {
-    "file": "piano-81.m4a",
-    "midi": 81,
-    "tune": 0.076
-   },
-   {
-    "file": "piano-85.m4a",
-    "midi": 85,
-    "tune": 0.0
-   },
-   {
-    "file": "piano-89.m4a",
-    "midi": 89,
-    "tune": 0.0
-   },
-   {
-    "file": "piano-93.m4a",
-    "midi": 93,
-    "tune": 0.0
    }
   ],
   "strings": [
    {
     "file": "strings-36.m4a",
     "midi": 36,
-    "tune": 0.0,
+    "tune": 0,
     "loop": [
      3.68383,
      7.54308
@@ -93,7 +68,7 @@
    {
     "file": "strings-40.m4a",
     "midi": 40,
-    "tune": 0.0,
+    "tune": 0,
     "loop": [
      3.90546,
      7.99689
@@ -120,7 +95,7 @@
    {
     "file": "strings-48.m4a",
     "midi": 48,
-    "tune": 0.0,
+    "tune": 0,
     "loop": [
      4.17345,
      8.54567
@@ -138,7 +113,7 @@
    {
     "file": "strings-52.m4a",
     "midi": 52,
-    "tune": 0.0,
+    "tune": 0,
     "loop": [
      3.96113,
      8.11093
@@ -210,7 +185,7 @@
    {
     "file": "strings-65.m4a",
     "midi": 65,
-    "tune": 0.0,
+    "tune": 0,
     "loop": [
      3.92696,
      8.04091
@@ -278,162 +253,6 @@
      3.21245,
      6.57789
     ]
-   },
-   {
-    "file": "strings-77.m4a",
-    "midi": 77,
-    "tune": 0.042,
-    "loop": [
-     3.03079,
-     6.20592
-    ]
-   },
-   {
-    "file": "strings-79.m4a",
-    "midi": 79,
-    "tune": -0.008,
-    "loop": [
-     3.96052,
-     8.10964
-    ]
-   },
-   {
-    "file": "strings-83.m4a",
-    "midi": 83,
-    "tune": -0.058,
-    "loop": [
-     3.45762,
-     7.07991
-    ]
-   }
-  ],
-  "harp": [
-   {
-    "file": "harp-35.m4a",
-    "midi": 35,
-    "tune": 0.0
-   },
-   {
-    "file": "harp-38.m4a",
-    "midi": 38,
-    "tune": 0.0
-   },
-   {
-    "file": "harp-41.m4a",
-    "midi": 41,
-    "tune": -0.1
-   },
-   {
-    "file": "harp-45.m4a",
-    "midi": 45,
-    "tune": -0.05
-   },
-   {
-    "file": "harp-48.m4a",
-    "midi": 48,
-    "tune": -0.035
-   },
-   {
-    "file": "harp-52.m4a",
-    "midi": 52,
-    "tune": -0.066
-   },
-   {
-    "file": "harp-55.m4a",
-    "midi": 55,
-    "tune": -0.076
-   },
-   {
-    "file": "harp-59.m4a",
-    "midi": 59,
-    "tune": -0.117
-   },
-   {
-    "file": "harp-62.m4a",
-    "midi": 62,
-    "tune": -0.116
-   },
-   {
-    "file": "harp-65.m4a",
-    "midi": 65,
-    "tune": -0.016
-   },
-   {
-    "file": "harp-69.m4a",
-    "midi": 69,
-    "tune": -0.076
-   },
-   {
-    "file": "harp-72.m4a",
-    "midi": 72,
-    "tune": -0.091
-   },
-   {
-    "file": "harp-76.m4a",
-    "midi": 76,
-    "tune": -0.119
-   },
-   {
-    "file": "harp-79.m4a",
-    "midi": 79,
-    "tune": -0.053
-   },
-   {
-    "file": "harp-83.m4a",
-    "midi": 83,
-    "tune": -0.082
-   },
-   {
-    "file": "harp-86.m4a",
-    "midi": 86,
-    "tune": -0.041
-   },
-   {
-    "file": "harp-89.m4a",
-    "midi": 89,
-    "tune": -0.062
-   },
-   {
-    "file": "harp-93.m4a",
-    "midi": 93,
-    "tune": -0.19
-   },
-   {
-    "file": "harp-95.m4a",
-    "midi": 95,
-    "tune": 0.0
-   }
-  ],
-  "glock": [
-   {
-    "file": "glock-79.m4a",
-    "midi": 79,
-    "tune": 0.286
-   },
-   {
-    "file": "glock-84.m4a",
-    "midi": 84,
-    "tune": 0.148
-   },
-   {
-    "file": "glock-91.m4a",
-    "midi": 91,
-    "tune": 0.117
-   },
-   {
-    "file": "glock-96.m4a",
-    "midi": 96,
-    "tune": 0.153
-   },
-   {
-    "file": "glock-103.m4a",
-    "midi": 103,
-    "tune": 0.152
-   },
-   {
-    "file": "glock-108.m4a",
-    "midi": 108,
-    "tune": 0.0
    }
   ],
   "flute": [
@@ -481,177 +300,6 @@
      4.1051,
      8.40571
     ]
-   },
-   {
-    "file": "flute-81.m4a",
-    "midi": 81,
-    "tune": -0.01,
-    "loop": [
-     5.45964,
-     11.17925
-    ]
-   },
-   {
-    "file": "flute-84.m4a",
-    "midi": 84,
-    "tune": -0.002,
-    "loop": [
-     3.92367,
-     8.03417
-    ]
-   },
-   {
-    "file": "flute-88.m4a",
-    "midi": 88,
-    "tune": 0.001,
-    "loop": [
-     4.64082,
-     9.50261
-    ]
-   },
-   {
-    "file": "flute-93.m4a",
-    "midi": 93,
-    "tune": 0.0,
-    "loop": [
-     4.57605,
-     9.37
-    ]
-   },
-   {
-    "file": "flute-96.m4a",
-    "midi": 96,
-    "tune": 0.001,
-    "loop": [
-     2.56166,
-     5.24531
-    ]
-   }
-  ],
-  "pizz": [
-   {
-    "file": "pizz-36.m4a",
-    "midi": 36,
-    "tune": 0.0
-   },
-   {
-    "file": "pizz-40.m4a",
-    "midi": 40,
-    "tune": -0.066
-   },
-   {
-    "file": "pizz-43.m4a",
-    "midi": 43,
-    "tune": -0.016
-   },
-   {
-    "file": "pizz-47.m4a",
-    "midi": 47,
-    "tune": -0.046
-   },
-   {
-    "file": "pizz-50.m4a",
-    "midi": 50,
-    "tune": -0.016
-   },
-   {
-    "file": "pizz-53.m4a",
-    "midi": 53,
-    "tune": 0.067
-   },
-   {
-    "file": "pizz-57.m4a",
-    "midi": 57,
-    "tune": 0.03
-   },
-   {
-    "file": "pizz-60.m4a",
-    "midi": 60,
-    "tune": 0.009
-   },
-   {
-    "file": "pizz-64.m4a",
-    "midi": 64,
-    "tune": 0.076
-   }
-  ],
-  "marimba": [
-   {
-    "file": "marimba-41.m4a",
-    "midi": 41,
-    "tune": -0.033
-   },
-   {
-    "file": "marimba-48.m4a",
-    "midi": 48,
-    "tune": -0.125
-   },
-   {
-    "file": "marimba-55.m4a",
-    "midi": 55,
-    "tune": 0.014
-   },
-   {
-    "file": "marimba-59.m4a",
-    "midi": 59,
-    "tune": 0.025
-   },
-   {
-    "file": "marimba-65.m4a",
-    "midi": 65,
-    "tune": -0.016
-   },
-   {
-    "file": "marimba-72.m4a",
-    "midi": 72,
-    "tune": 0.042
-   },
-   {
-    "file": "marimba-79.m4a",
-    "midi": 79,
-    "tune": -0.031
-   },
-   {
-    "file": "marimba-83.m4a",
-    "midi": 83,
-    "tune": -0.011
-   },
-   {
-    "file": "marimba-89.m4a",
-    "midi": 89,
-    "tune": 0.0
-   }
-  ],
-  "bells": [
-   {
-    "file": "bells-0.m4a",
-    "midi": 0,
-    "tune": 0.0
-   },
-   {
-    "file": "bells-1.m4a",
-    "midi": 0,
-    "tune": 0.0
-   },
-   {
-    "file": "bells-2.m4a",
-    "midi": 0,
-    "tune": 0.0
-   },
-   {
-    "file": "bells-3.m4a",
-    "midi": 0,
-    "tune": 0.0
-   },
-   {
-    "file": "bells-4.m4a",
-    "midi": 0,
-    "tune": 0.0
-   },
-   {
-    "file": "bells-5.m4a",
-    "midi": 0,
-    "tune": 0.0
    }
   ]
  }

@@ -190,7 +190,7 @@ export class Composer {
     const soft = 0.75 + 0.5 * this.texture;
     switch (w.bedKind) {
       case 'ostinato': {
-        // root, fifth, octave, fifth: a soft marimba figure that keeps the reef moving
+        // root, fifth, octave, fifth: a soft repeating figure that keeps the reef moving
         const pat = [0, 2, 4, 2, 1, 2, 4, 3];
         for (let k = 0; k < 4; k++) this.out.push({ at: k * beat * 0.5, deg: pat[(s * 4 + k) % 8], chord: true, octave: 0, inst: w.bed, vel: (k === 0 ? 0.34 : 0.24) * soft, pan: -0.3 + k * 0.2, hold: 0.6, fit: false });
         break;
@@ -200,7 +200,7 @@ export class Composer {
         for (let k = 0; k < 3; k++) this.out.push({ at: k * 0.08, deg: k, chord: true, octave: 0, inst: w.bed, vel: 0.22 * soft, pan: -0.4 + k * 0.4, hold: beat * w.bedEvery * 0.8, fit: false });
         break;
       case 'roll':
-        // a rolled chord up the harp
+        // a rolled chord
         for (let k = 0; k < 6; k++) this.out.push({ at: k * 0.11, deg: k, chord: true, octave: 0, inst: w.bed, vel: (0.3 - k * 0.025) * soft, pan: -0.5 + k * 0.2, hold: 2.5, fit: false });
         break;
       case 'shimmer': {

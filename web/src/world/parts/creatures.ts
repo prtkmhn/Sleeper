@@ -2744,7 +2744,7 @@ export class Creatures {
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
     const density=realm==='abyss'?.54:realm==='kelp'?.82:realm==='coral'?.74:1;
     for(const species of visitors) players.push({
-      species,role:'school',part:'arp',instrument:'harp',plays:'',count:Math.round(24*density*habitat.schoolSize)
+      species,role:'school',part:'arp',instrument:'piano',plays:'',count:Math.round(24*density*habitat.schoolSize)
     });
     if(visitors.length){
       // Match the maximum round-4 six-school allocation at this quality
@@ -2767,7 +2767,8 @@ export class Creatures {
       if(!sp) continue;
       const n=c.count;
       const name=id.replace(/([A-Z])/g,m=>' '+m.toLowerCase());
-      const label=id==='babyHumpback'?'Humpback calf · warm strings':id==='combJelly'?'Comb jelly · chimes':id==='jelly'?'Moon jellies · music box':name[0].toUpperCase()+name.slice(1)+' · '+(c.part==='bass'?'low ':'')+c.instrument;
+      const title=id==='babyHumpback'?'Humpback calf':id==='combJelly'?'Comb jelly':id==='jelly'?'Moon jellies':name[0].toUpperCase()+name.slice(1);
+      const label=title+' · '+(c.part==='bass'?'low ':'')+c.instrument;
       this.cast.push({id,voice:c.part,visible:n,school,role:c.role,species:id,part:c.part,instrument:c.instrument,label});
       const form=new Formation(n);
       form.settle();this.formations.push(form);

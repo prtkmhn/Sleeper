@@ -515,13 +515,13 @@
     "lagoon": [
       {
         "name": "Parrotfish Morning",
-        "why": "Bright marimba for a clear head at the start of the day",
+        "why": "Felt piano for a clear head at the start of the day",
         "base": "wake",
         "key": "D",
         "scale": "major pentatonic",
         "tempo": 88,
-        "melody": "marimba",
-        "sparkle": "glock"
+        "melody": "piano",
+        "sparkle": "strings"
       },
       {
         "name": "Tide Pool",
@@ -530,7 +530,7 @@
         "key": "G",
         "scale": "major pentatonic",
         "tempo": 76,
-        "melody": "marimba",
+        "melody": "piano",
         "layers": {
           "pulse": 0.15
         }
@@ -542,8 +542,8 @@
         "key": "A",
         "scale": "mixolydian",
         "tempo": 96,
-        "melody": "marimba",
-        "sparkle": "glock",
+        "melody": "piano",
+        "sparkle": "strings",
         "layers": {
           "arp": 0.2
         }
@@ -555,7 +555,7 @@
         "key": "F",
         "scale": "lydian",
         "tempo": 80,
-        "melody": "glock",
+        "melody": "piano",
         "brightness": 0.75
       },
       {
@@ -577,7 +577,7 @@
         "key": "C",
         "scale": "major pentatonic",
         "tempo": 70,
-        "melody": "harp",
+        "melody": "piano",
         "layers": {
           "waves": 0.2
         }
@@ -589,7 +589,7 @@
         "key": "D",
         "scale": "mixolydian",
         "tempo": 104,
-        "melody": "marimba",
+        "melody": "piano",
         "layers": {
           "pulse": 0.25,
           "arp": 0.25
@@ -597,13 +597,13 @@
       },
       {
         "name": "Glass Bottom Boat",
-        "why": "Glockenspiel sparkles like light dancing on the sand",
+        "why": "Piano notes follow the light across the sand",
         "base": "uplift",
         "key": "A",
         "scale": "major",
         "tempo": 90,
-        "melody": "glock",
-        "sparkle": "bells"
+        "melody": "piano",
+        "sparkle": "strings"
       },
       {
         "name": "Snorkel Break",
@@ -612,7 +612,7 @@
         "key": "G",
         "scale": "major pentatonic",
         "tempo": 64,
-        "melody": "marimba",
+        "melody": "piano",
         "layers": {
           "waves": 0.15
         }
@@ -627,7 +627,7 @@
         "scale": "major",
         "tempo": 88,
         "melody": "piano",
-        "sparkle": "flute"
+        "sparkle": "strings"
       },
       {
         "name": "Sea Breeze",
@@ -636,7 +636,7 @@
         "key": "G",
         "scale": "mixolydian",
         "tempo": 84,
-        "melody": "flute",
+        "melody": "strings",
         "layers": {
           "wind": 0.18
         }
@@ -648,7 +648,7 @@
         "key": "D",
         "scale": "major pentatonic",
         "tempo": 108,
-        "melody": "marimba",
+        "melody": "piano",
         "layers": {
           "waves": 0.15,
           "pulse": 0.3
@@ -656,12 +656,12 @@
       },
       {
         "name": "Gull Light",
-        "why": "Bright flute calls over slow strings",
+        "why": "Warm strings rise and fall together",
         "base": "wake",
         "key": "A",
         "scale": "major pentatonic",
         "tempo": 86,
-        "melody": "flute",
+        "melody": "strings",
         "layers": {
           "birds": 0.15
         }
@@ -686,7 +686,7 @@
         "scale": "major",
         "tempo": 92,
         "melody": "piano",
-        "sparkle": "bells"
+        "sparkle": "strings"
       },
       {
         "name": "Long Paddle",
@@ -695,7 +695,7 @@
         "key": "A",
         "scale": "dorian",
         "tempo": 120,
-        "melody": "marimba",
+        "melody": "piano",
         "layers": {
           "pulse": 0.32,
           "arp": 0.25
@@ -709,7 +709,7 @@
         "scale": "lydian",
         "tempo": 66,
         "melody": "strings",
-        "sparkle": "flute"
+        "sparkle": "strings"
       },
       {
         "base": "uplift",
@@ -717,20 +717,20 @@
         "key": "D",
         "scale": "major",
         "tempo": 98,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "The water rises, so does your mood"
       }
     ],
     "kelp": [
       {
         "name": "Otter Raft",
-        "why": "Flute floating over harp, cosy and safe",
+        "why": "Strings floating over piano, cosy and safe",
         "base": "relax",
         "key": "G",
         "scale": "major pentatonic",
         "tempo": 62,
-        "melody": "flute",
-        "sparkle": "harp"
+        "melody": "strings",
+        "sparkle": "piano"
       },
       {
         "name": "Green Cathedral",
@@ -739,7 +739,7 @@
         "key": "D",
         "scale": "lydian",
         "tempo": 58,
-        "melody": "harp",
+        "melody": "piano",
         "chordSeconds": 18
       },
       {
@@ -749,7 +749,7 @@
         "key": "F",
         "scale": "dorian",
         "tempo": 72,
-        "melody": "flute",
+        "melody": "strings",
         "layers": {
           "stream": 0.15
         }
@@ -761,7 +761,7 @@
         "key": "A",
         "scale": "minor pentatonic",
         "tempo": 58,
-        "melody": "harp",
+        "melody": "piano",
         "layers": {
           "rain": 0.4
         }
@@ -773,7 +773,7 @@
         "key": "E",
         "scale": "major pentatonic",
         "tempo": 62,
-        "melody": "flute",
+        "melody": "strings",
         "layers": {
           "birds": 0.35,
           "stream": 0.3
@@ -794,13 +794,13 @@
       },
       {
         "name": "Bamboo Kelp",
-        "why": "A Japanese scale on flute: quiet, still, focused",
+        "why": "A quiet Japanese scale on strings",
         "base": "relax",
         "key": "D",
         "scale": "in sen",
         "tempo": 60,
-        "melody": "flute",
-        "sparkle": "harp",
+        "melody": "strings",
+        "sparkle": "piano",
         "layers": {
           "stream": 0.12
         }
@@ -811,7 +811,7 @@
         "key": "A",
         "scale": "major pentatonic",
         "tempo": 60,
-        "melody": "harp",
+        "melody": "piano",
         "why": "Wrapped in kelp, drifting off"
       },
       {
@@ -827,22 +827,22 @@
     "abyss": [
       {
         "name": "Lantern Fish",
-        "why": "Tiny bells of light in the dark, for falling asleep",
+        "why": "Faint strings in the dark, for falling asleep",
         "base": "sleep",
         "key": "A",
         "scale": "major pentatonic",
         "tempo": 50,
-        "melody": "bells",
-        "sparkle": "harp"
+        "melody": "strings",
+        "sparkle": "piano"
       },
       {
         "name": "Deep Hush",
-        "why": "Almost nothing: a drone and the odd harp note",
+        "why": "A low hum and the occasional piano note",
         "base": "hibernation",
         "key": "D",
         "scale": "major pentatonic",
         "tempo": 44,
-        "melody": "harp",
+        "melody": "piano",
         "density": 0.15
       },
       {
@@ -861,8 +861,8 @@
         "key": "C",
         "scale": "lydian",
         "tempo": 52,
-        "melody": "glock",
-        "sparkle": "bells",
+        "melody": "piano",
+        "sparkle": "strings",
         "brightness": 0.3
       },
       {
@@ -877,12 +877,12 @@
       },
       {
         "name": "Jelly Drift",
-        "why": "Floating whole-tone bells, slow as a jellyfish",
+        "why": "Floating whole-tone strings, slow as a jellyfish",
         "base": "sleep",
         "key": "E",
         "scale": "whole tone",
         "tempo": 48,
-        "melody": "bells"
+        "melody": "strings"
       },
       {
         "name": "Abyssal Rain",
@@ -891,7 +891,7 @@
         "key": "A",
         "scale": "minor pentatonic",
         "tempo": 50,
-        "melody": "harp",
+        "melody": "piano",
         "layers": {
           "rain": 0.25,
           "noise": 0.12
@@ -915,7 +915,7 @@
         "key": "F",
         "scale": "major pentatonic",
         "tempo": 52,
-        "melody": "harp",
+        "melody": "piano",
         "why": "Two voices, one close, one far, both slowing"
       },
       {
@@ -924,7 +924,7 @@
         "key": "A",
         "scale": "lydian",
         "tempo": 54,
-        "melody": "flute",
+        "melody": "strings",
         "why": "Open water with nothing in the way"
       },
       {
@@ -952,7 +952,7 @@
         "key": "G",
         "scale": "major pentatonic",
         "tempo": 58,
-        "melody": "flute",
+        "melody": "strings",
         "why": "Waves at six breaths a minute"
       },
       {
@@ -961,7 +961,7 @@
         "key": "E",
         "scale": "in sen",
         "tempo": 48,
-        "melody": "bells",
+        "melody": "strings",
         "why": "Sleep in the middle of the group, safe"
       },
       {
@@ -970,9 +970,9 @@
         "key": "B",
         "scale": "whole tone",
         "tempo": 56,
-        "melody": "glock",
+        "melody": "piano",
         "why": "Millions of tiny lights drifting past",
-        "sparkle": "bells"
+        "sparkle": "strings"
       },
       {
         "base": "relax",
@@ -980,7 +980,7 @@
         "key": "F",
         "scale": "dorian",
         "tempo": 62,
-        "melody": "harp",
+        "melody": "piano",
         "why": "The long road south, one easy stroke at a time"
       },
       {
@@ -998,7 +998,7 @@
         "key": "G#",
         "scale": "lydian",
         "tempo": 52,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "Clicks and calls drawing the shape of the sea"
       }
     ],
@@ -1009,7 +1009,7 @@
         "key": "E",
         "scale": "major pentatonic",
         "tempo": 82,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "The world just learned to see: bright and clear"
       },
       {
@@ -1027,9 +1027,9 @@
         "key": "G",
         "scale": "major",
         "tempo": 100,
-        "melody": "glock",
+        "melody": "piano",
         "why": "Life everywhere at once",
-        "sparkle": "bells"
+        "sparkle": "strings"
       },
       {
         "base": "focus",
@@ -1037,7 +1037,7 @@
         "key": "A",
         "scale": "mixolydian",
         "tempo": 88,
-        "melody": "pizz",
+        "melody": "piano",
         "why": "Many small legs, one steady path"
       },
       {
@@ -1046,7 +1046,7 @@
         "key": "C",
         "scale": "lydian",
         "tempo": 70,
-        "melody": "flute",
+        "melody": "strings",
         "why": "Crinoids sway in a soft current"
       },
       {
@@ -1055,7 +1055,7 @@
         "key": "F",
         "scale": "major",
         "tempo": 90,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "Morning light on the first reefs"
       },
       {
@@ -1064,7 +1064,7 @@
         "key": "B",
         "scale": "major pentatonic",
         "tempo": 72,
-        "melody": "harp",
+        "melody": "piano",
         "why": "Soft tentacles, quiet work"
       },
       {
@@ -1073,7 +1073,7 @@
         "key": "D",
         "scale": "mixolydian",
         "tempo": 120,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "The first big hunter on the move"
       },
       {
@@ -1091,7 +1091,7 @@
         "key": "E",
         "scale": "lydian",
         "tempo": 96,
-        "melody": "glock",
+        "melody": "piano",
         "why": "Tiny builders, a whole new world"
       },
       {
@@ -1100,7 +1100,7 @@
         "key": "G",
         "scale": "major pentatonic",
         "tempo": 66,
-        "melody": "flute",
+        "melody": "strings",
         "why": "Warm shallow sea, nothing to hurry"
       }
     ],
@@ -1111,7 +1111,7 @@
         "key": "C",
         "scale": "major pentatonic",
         "tempo": 56,
-        "melody": "harp",
+        "melody": "piano",
         "why": "Soft fronds brushing, very close"
       },
       {
@@ -1120,7 +1120,7 @@
         "key": "F",
         "scale": "lydian",
         "tempo": 60,
-        "melody": "flute",
+        "melody": "strings",
         "why": "A world with nothing to fear yet"
       },
       {
@@ -1138,7 +1138,7 @@
         "key": "A",
         "scale": "in sen",
         "tempo": 50,
-        "melody": "bells",
+        "melody": "strings",
         "why": "No fish, no rush, only stillness"
       },
       {
@@ -1147,7 +1147,7 @@
         "key": "E",
         "scale": "hirajoshi",
         "tempo": 54,
-        "melody": "pizz",
+        "melody": "piano",
         "why": "Tracks traced slowly in the sand"
       },
       {
@@ -1156,7 +1156,7 @@
         "key": "G",
         "scale": "major",
         "tempo": 62,
-        "melody": "harp",
+        "melody": "piano",
         "why": "Nothing hard, nothing sharp"
       },
       {
@@ -1165,7 +1165,7 @@
         "key": "B",
         "scale": "lydian",
         "tempo": 58,
-        "melody": "flute",
+        "melody": "strings",
         "why": "Gentle light, long out-breaths"
       },
       {
@@ -1184,7 +1184,7 @@
         "key": "F#",
         "scale": "major pentatonic",
         "tempo": 54,
-        "melody": "glock",
+        "melody": "piano",
         "why": "Tiny clicks and a low hum"
       },
       {
@@ -1193,7 +1193,7 @@
         "key": "C",
         "scale": "in sen",
         "tempo": 48,
-        "melody": "harp",
+        "melody": "piano",
         "why": "The oldest dark there is"
       },
       {
@@ -1202,16 +1202,16 @@
         "key": "A",
         "scale": "dorian",
         "tempo": 60,
-        "melody": "marimba",
+        "melody": "piano",
         "why": "Pale shapes waving in still water"
       }
     ]
   },
   "worldMusic": {
     "reef": {
-      "lead": "marimba",
-      "answer": "glock",
-      "bed": "marimba",
+      "lead": "piano",
+      "answer": "strings",
+      "bed": "piano",
       "register": 1,
       "pace": 1,
       "space": 3,
@@ -1246,7 +1246,7 @@
     },
     "surface": {
       "lead": "piano",
-      "answer": "flute",
+      "answer": "strings",
       "bed": "strings",
       "register": 1,
       "pace": 0.9,
@@ -1278,9 +1278,9 @@
       "sustain": 3.5
     },
     "kelp": {
-      "lead": "flute",
-      "answer": "harp",
-      "bed": "harp",
+      "lead": "strings",
+      "answer": "strings",
+      "bed": "piano",
       "register": 1,
       "pace": 0.8,
       "space": 5,
@@ -1309,9 +1309,9 @@
       "sustain": 2.6
     },
     "ice": {
-      "lead": "glock",
-      "answer": "harp",
-      "bed": "glock",
+      "lead": "piano",
+      "answer": "strings",
+      "bed": "piano",
       "register": 2,
       "pace": 0.7,
       "space": 7,
@@ -1341,8 +1341,8 @@
     },
     "vents": {
       "lead": "strings",
-      "answer": "marimba",
-      "bed": "pizz",
+      "answer": "strings",
+      "bed": "piano",
       "register": 0,
       "pace": 0.75,
       "space": 5,
@@ -1370,8 +1370,8 @@
       "sustain": 3
     },
     "abyss": {
-      "lead": "harp",
-      "answer": "bells",
+      "lead": "piano",
+      "answer": "strings",
       "bed": "strings",
       "register": 0,
       "pace": 0.5,
@@ -1400,9 +1400,9 @@
       "sustain": 5
     },
     "coral": {
-      "lead": "glock",
-      "answer": "marimba",
-      "bed": "harp",
+      "lead": "piano",
+      "answer": "strings",
+      "bed": "piano",
       "register": 1,
       "pace": 1.1,
       "space": 3,
@@ -1433,8 +1433,8 @@
       "sustain": 1.4
     },
     "dawn": {
-      "lead": "harp",
-      "answer": "bells",
+      "lead": "piano",
+      "answer": "strings",
       "bed": "strings",
       "register": 1,
       "pace": 0.6,
@@ -1464,8 +1464,8 @@
       "sustain": 4
     },
     "ediacara": {
-      "lead": "bells",
-      "answer": "glock",
+      "lead": "strings",
+      "answer": "strings",
       "bed": "strings",
       "register": 1,
       "pace": 0.45,
@@ -1487,14 +1487,14 @@
         ]
       ],
       "contour": "stars",
-      "bedKind": "drone",
+      "bedKind": "swell",
       "bedEvery": 16,
       "sustain": 6
     },
     "cambrian": {
-      "lead": "pizz",
-      "answer": "marimba",
-      "bed": "pizz",
+      "lead": "piano",
+      "answer": "strings",
+      "bed": "piano",
       "register": 1,
       "pace": 1.05,
       "space": 3,
@@ -1527,7 +1527,7 @@
     },
     "devonian": {
       "lead": "strings",
-      "answer": "harp",
+      "answer": "strings",
       "bed": "piano",
       "register": 0,
       "pace": 0.7,
@@ -1557,9 +1557,9 @@
       "sustain": 3.5
     },
     "mesozoic": {
-      "lead": "flute",
-      "answer": "pizz",
-      "bed": "marimba",
+      "lead": "strings",
+      "answer": "strings",
+      "bed": "piano",
       "register": 1,
       "pace": 0.85,
       "space": 4,
@@ -1590,8 +1590,8 @@
     },
     "whales": {
       "lead": "strings",
-      "answer": "flute",
-      "bed": "harp",
+      "answer": "strings",
+      "bed": "piano",
       "register": 0,
       "pace": 0.4,
       "space": 8,

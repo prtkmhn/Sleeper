@@ -1,8 +1,8 @@
 {
   "lagoon": {
-    "lead": "marimba",
-    "answer": "glock",
-    "bed": "marimba",
+    "lead": "piano",
+    "answer": "strings",
+    "bed": "piano",
     "register": 1,
     "pace": 1,
     "space": 3,
@@ -36,9 +36,9 @@
     "sustain": 1.6
   },
   "coral": {
-    "lead": "glock",
-    "answer": "marimba",
-    "bed": "harp",
+    "lead": "piano",
+    "answer": "strings",
+    "bed": "piano",
     "register": 1,
     "pace": 1.1,
     "space": 3,
@@ -69,9 +69,9 @@
     "sustain": 1.4
   },
   "kelp": {
-    "lead": "flute",
-    "answer": "harp",
-    "bed": "harp",
+    "lead": "strings",
+    "answer": "strings",
+    "bed": "piano",
     "register": 1,
     "pace": 0.8,
     "space": 5,
@@ -100,9 +100,9 @@
     "sustain": 2.6
   },
   "drift": {
-    "lead": "glock",
-    "answer": "harp",
-    "bed": "glock",
+    "lead": "piano",
+    "answer": "strings",
+    "bed": "piano",
     "register": 2,
     "pace": 0.7,
     "space": 7,
@@ -132,8 +132,8 @@
   },
   "ember": {
     "lead": "strings",
-    "answer": "marimba",
-    "bed": "pizz",
+    "answer": "strings",
+    "bed": "piano",
     "register": 0,
     "pace": 0.75,
     "space": 5,
@@ -161,8 +161,8 @@
     "sustain": 3
   },
   "abyss": {
-    "lead": "harp",
-    "answer": "bells",
+    "lead": "piano",
+    "answer": "strings",
     "bed": "strings",
     "register": 0,
     "pace": 0.5,
@@ -191,8 +191,8 @@
     "sustain": 5
   },
   "dawn": {
-    "lead": "harp",
-    "answer": "bells",
+    "lead": "piano",
+    "answer": "strings",
     "bed": "strings",
     "register": 1,
     "pace": 0.6,
@@ -222,8 +222,8 @@
     "sustain": 4
   },
   "ediacara": {
-    "lead": "bells",
-    "answer": "glock",
+    "lead": "strings",
+    "answer": "strings",
     "bed": "strings",
     "register": 1,
     "pace": 0.45,
@@ -245,14 +245,14 @@
       ]
     ],
     "contour": "stars",
-    "bedKind": "drone",
+    "bedKind": "swell",
     "bedEvery": 16,
     "sustain": 6
   },
   "cambrian": {
-    "lead": "pizz",
-    "answer": "marimba",
-    "bed": "pizz",
+    "lead": "piano",
+    "answer": "strings",
+    "bed": "piano",
     "register": 1,
     "pace": 1.05,
     "space": 3,
@@ -285,7 +285,7 @@
   },
   "devonian": {
     "lead": "strings",
-    "answer": "harp",
+    "answer": "strings",
     "bed": "piano",
     "register": 0,
     "pace": 0.7,
@@ -315,9 +315,9 @@
     "sustain": 3.5
   },
   "mesozoic": {
-    "lead": "flute",
-    "answer": "pizz",
-    "bed": "marimba",
+    "lead": "strings",
+    "answer": "strings",
+    "bed": "piano",
     "register": 1,
     "pace": 0.85,
     "space": 4,
@@ -348,8 +348,8 @@
   },
   "whales": {
     "lead": "strings",
-    "answer": "flute",
-    "bed": "harp",
+    "answer": "strings",
+    "bed": "piano",
     "register": 0,
     "pace": 0.4,
     "space": 8,
@@ -378,7 +378,7 @@
   },
   "surface": {
     "lead": "piano",
-    "answer": "flute",
+    "answer": "strings",
     "bed": "strings",
     "register": 1,
     "pace": 0.9,

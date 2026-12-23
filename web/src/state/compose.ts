@@ -50,13 +50,20 @@ export async function composeFromWords(words: string): Promise<Composed> {
   const sketch = sketchRecipe(words);
   const fromModel = await askModel(words);
   const recipe: Recipe = fromModel ? { ...sketch, ...fromModel, layers: { ...sketch.layers, ...(fromModel.layers ?? {}) } } : sketch;
-  return { ...keep(recipe), recipe, by: fromModel ? 'model' : 'sketch' };
+  const composition = keep(recipe);
+  return { ...composition, recipe: scoredRecipe(recipe), by: fromModel ? 'model' : 'sketch' };
+}
+
+// Keep the same palette in saved recipes, UI previews and actual playback.
+function scoredRecipe(recipe: Recipe): Recipe {
+  const { melody, arp, sparkle, pad } = recipeToMode(recipe).mode.orchestra;
+  return { ...recipe, melody, arp, sparkle, pad };
 }
 
 function keep(recipe: Recipe): ComposedMode {
   const c = recipeToMode(recipe);
   registerMode(c);
-  kept.set((s) => ({ recipes: [recipe, ...s.recipes.filter((r) => recipeToMode(r).mode.id !== c.mode.id)].slice(0, KEEP) }));
+  kept.set((s) => ({ recipes: [scoredRecipe(recipe), ...s.recipes.filter((r) => recipeToMode(r).mode.id !== c.mode.id)].slice(0, KEEP) }));
   return c;
 }
 
@@ -66,4 +73,4 @@ export function growInRealm(realm: string): ComposedMode | null {
   return r ? keep(r) : null;
 }
 
-export const composedRecipes = (): Recipe[] => kept.get().recipes;
+export const composedRecipes = (): Recipe[] => kept.get().recipes.map(scoredRecipe);
