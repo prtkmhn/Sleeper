@@ -32,7 +32,8 @@ export class TideMix {
     const k = this.started ? 1 - Math.exp(-dt * 38) : 1;
     this.started = true;
     const m = this.target;
-    this.fish += (Math.min(1, Math.max(0, (tide - .12) / .38)) - this.fish) * k;
+    // Rises fast at first, so the animals are heard as soon as the slider lets them in.
+    this.fish += (Math.min(1, Math.max(0, (tide - .12) / .38)) ** .3 - this.fish) * k;
     this.movement += (Math.max(0, 2 * tide - 1) - this.movement) * k;
     this.music += (m.music - this.music) * k;
     this.animals += (m.animals - this.animals) * k;

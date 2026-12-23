@@ -60,8 +60,9 @@ interface Sound {
 interface Say { card?: Card; unit?: number; centre?: number; shift?: number; gain?: number; pan?: number; after?: number }
 /** A line drawn by the finger, as heights 0..1 in time with the music. */
 type Tune = { at: number; height: number; length: number }[];
-/** Over a bed: how far the one in front rises and the others step back, and how fast, in dB a second. */
-const FRONT = 3, BACK = -3, STEP = 5, RETURN = 0.75;
+/** Over a bed: how far the one in front rises (more where the music is full) and everything else steps back, and how fast
+ * in dB a second: for a touch, for a turn of an animal's own, and on the way home. */
+const FRONT = 3, FULLER = 3, BACK = -4, STEP = 24, TURN = 5, RETURN = 0.75;
 /** Over a bed an answer to a touch is played this much stronger than a turn of the animal's own. */
 const ANSWER = 1.45;
 
@@ -309,7 +310,7 @@ export class StageBand {
       const when = from + at * unit * this.sr;
       end = Math.max(end, when + length * unit * this.sr);
       return { at: when, seat: s, voice: voice ?? card.voice, low: card.low, high: card.high, centre, step: step + (o.shift ?? 0),
-        hold: length * unit, vel: gain * (o.gain ?? this.answering), pan: o.pan ?? 0, bend };
+        hold: length * unit, vel: gain * (o.gain ?? this.answering * (this.bed && !at ? VOICES[voice ?? card.voice].first : 1)), pan: o.pan ?? 0, bend };
     }));
     return end;
   }
@@ -505,14 +506,14 @@ export class StageBand {
     const answer = !led || (n % 2 === 1), limit = LIMITS[id];
     const steps = !answer ? line : led && calf ? calf.phrase : s.card.phrase, many = s.tune?.length ?? steps.length;
     if (!bed.room(many, limit)) { this.free = this.clock + 2 * this.sr; return; }
-    const gain = .55 + .45 * bed.fish;
+    const gain = .8 + .2 * bed.fish;
     const end = this.phrase(s, steps, { card: led && answer ? calf : undefined, unit, centre, gain, pan: led ? 0 : pan });
     // Near full, somebody holds a long note under the one who sings.
     const under = bed.bass > .4 && others.find(a => a !== s && !VOICES[a.card.voice].decay);
     if (under && bed.room(many + 1, limit)) this.say(under, [[0, 0, 1, .5]], { unit: (end - this.clock) / this.sr, centre: .3, gain: 1, pan: -.3 });
     this.singing = end;
     // Half the time at the middle of the slider, nearly always at full. The songs for sleep leave more room.
-    const share = Math.min(.95, (.5 * bed.fish + .42 * bed.bass) * (.75 + .5 * Math.max(0, this.full)) * (limit === 8 ? .6 : 1));
+    const share = Math.min(.95, (.5 * Math.sqrt(bed.fish) + .42 * bed.bass) * (.75 + .5 * Math.max(0, this.full)) * (limit === 8 ? .6 : 1));
     const rest = Math.min(24 * this.sr, Math.max(.4 * this.sr, (end - this.clock) * (1 / Math.max(.05, share) - 1)));
     // The notes of a minute are spread over that minute, never spent at once with silence after them.
     this.free = Math.max(end + rest, this.clock + (many + (under ? 1 : 0)) * 60 / limit * this.sr);
@@ -544,6 +545,8 @@ export class StageBand {
     const backing = this.stage.id === 'rain' ? .15 + .52 * (1 - this.mixer.fish) : 1;
     return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * backing * 10 ** (this.bedLift / 20);
   }
+  /** The water steps back half as far as the music. */
+  get behind() { return this.bed ? 10 ** (this.bedLift / 40) : 1; }
   get pulsing() { return 1 - this.flutter; }
   get fill() { return Math.max(0, this.full); }
 
@@ -648,9 +651,10 @@ export class StageBand {
       this.entering = false;
     }
     if (bed) {
-      const dt = block / this.sr, way = (from: number, to: number) => from + Math.max(-dt * (to ? STEP : RETURN), Math.min(dt * (to ? STEP : RETURN), to - from));
-      this.bedLift = way(this.bedLift, this.features.length ? BACK : this.clock < this.singing ? BACK / 2 : 0);
-      for (const s of this.seats) s.front = 10 ** ((s.lift = way(s.lift, this.features.length ? this.front(s) ? FRONT : BACK : 0)) / 20);
+      const touched = this.features.length > 0 || this.seats.some(s => s.guide.held), top = FRONT + FULLER * bed.bass;
+      const dt = block / this.sr, way = (from: number, to: number) => { const most = dt * (!to ? RETURN : touched ? STEP : TURN); return from + Math.max(-most, Math.min(most, to - from)); };
+      this.bedLift = way(this.bedLift, touched ? BACK : this.clock < this.singing ? -1.5 : 0);
+      for (const s of this.seats) s.front = 10 ** ((s.lift = way(s.lift, touched ? this.front(s) ? top : s.guide.held ? FRONT : BACK : 0)) / 20);
     }
     const song = songAt(this.stage.id, t, this.seed), full = fullness(song.energy + this.lean.energy + (this.mixer.target.complexity - .5) * .65, this.tide);
     this.full = this.full < 0 ? full : this.full + (full - this.full) * Math.min(1, 3 * block / this.sr);
@@ -866,7 +870,7 @@ export class StageBand {
       const front = this.bed ? s.front : this.features.length && !this.solo ? this.front(s) ? 1.35 : 0.42 : 1;
       const held = guide.held || this.solo === s.part;
       const lift = held ? Math.max(front, 1) * 2 : front;
-      const target = trim * (held ? 1 : breath) * shape * this.tempoLift * this.level * lift * (0.72 + 0.56 * Math.max(0, this.full)) * (!this.bed && this.solo && s.part !== this.solo ? 0.2 : 1);
+      const target = trim * (held ? 1 : breath) * shape * this.tempoLift * this.level * lift * Math.max(this.bed && live ? 1 : 0, 0.72 + 0.56 * Math.max(0, this.full)) * (!this.bed && this.solo && s.part !== this.solo ? 0.2 : 1);
       s.gain += (target - s.gain) * 40 / this.sr;
       const rate = guide.placed ? 1 : (this.rates[s.part] ?? 1) * (s.inst === 'beat' ? this.tempoLift : 1);
       s.rate += (rate - s.rate) * 35 / this.sr;

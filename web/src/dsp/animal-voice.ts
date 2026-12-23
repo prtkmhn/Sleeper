@@ -15,6 +15,8 @@ export interface Tone {
   /** Slow swelling and sinking, 0..1 deep. */
   tremolo: readonly [hz: number, depth: number];
   attack: number;
+  /** How much stronger the first note of an answer is, for voices that open slowly. */
+  first: number;
   /** Seconds for a struck sound to die away; 0 = it holds. `floor` keeps a hum under the stroke. */
   decay: number; floor: number;
   release: number;
@@ -26,7 +28,7 @@ export interface Tone {
   group: readonly [count: number, gap: number, stretch: number];
 }
 const plain: Tone = {
-  partials: [1], breath: 0, bend: 0, slide: .05, vibrato: [5, 0], tremolo: [1, 0], attack: .08, decay: 0, floor: 0,
+  partials: [1], breath: 0, bend: 0, slide: .05, vibrato: [5, 0], tremolo: [1, 0], attack: .08, first: 1, decay: 0, floor: 0,
   release: .3, open: [1200, 1200, .1], detune: 0, group: [1, 0, 1],
 };
 export interface VoiceSpec extends Tone {
@@ -44,14 +46,14 @@ export const VOICES = {
   /** Soft low knocks in small groups over a hum. */
   knock: v({ level: 0.15, partials: [1, .2, .42, .1, .2], bend: 4, slide: .02, attack: .06, decay: .09, floor: .1, release: .5, open: [900, 650, .4], breath: .22, group: [4, .24, 1.08] }),
   whistle: v({ level: 0.075, partials: [1, .05], bend: -4, slide: .16, vibrato: [5.6, 30], attack: .07, release: .22, open: [1500, 1500, .1], breath: .1 }),
-  flute: v({ level: 0.083, recorded: 0.76, partials: [1, .28, .07], breath: .2, vibrato: [4.8, 12], attack: .08, release: .25, open: [1500, 1700, .2], sample: 'flute', skip: .1 }),
+  flute: v({ first: 1.35, level: 0.083, recorded: 0.76, partials: [1, .28, .07], breath: .2, vibrato: [4.8, 12], attack: .08, release: .25, open: [1500, 1700, .2], sample: 'flute', skip: .1 }),
   /** Closed mouth: almost only the ground note, with a small nose. */
   hum: v({ level: 0.116, partials: [1, .5, .08, .14], bend: -1.2, slide: .09, vibrato: [5.2, 16], attack: .1, release: .3, open: [330, 560, .25], breath: .02 }),
   /** Two stones on a shell. */
   tap: v({ level: 0.24, partials: [1, 0, .3], bend: 2, slide: .012, attack: .06, decay: .05, release: .1, open: [1700, 900, .1], breath: .5 }),
   clarinet: v({ level: 0.086, recorded: 0.5, partials: [1, .03, .6, .04, .34, .03, .16], attack: .09, release: .2, open: [900, 1500, .3], breath: .03, vibrato: [4.4, 5], sample: 'clarinet', skip: .12 }),
   /** One stroke for one wing beat: it swells and lets go. */
-  bow: v({ level: 0.112, recorded: 0.65, partials: [1, .55, .42, .3, .2, .16, .1], attack: .1, release: .55, open: [420, 1500, .8], vibrato: [5, 14], detune: 7, breath: .03, sample: 'strings', skip: .65 }),
+  bow: v({ first: 1.5, level: 0.112, recorded: 0.65, partials: [1, .55, .42, .3, .2, .16, .1], attack: .1, release: .55, open: [420, 1500, .8], vibrato: [5, 14], detune: 7, breath: .03, sample: 'strings', skip: .65 }),
   ripple: v({ level: 0.132, recorded: 0.92, partials: [1, .42, .2, .12, .05], attack: .06, decay: .5, release: .3, open: [1700, 700, .4], sample: 'piano' }),
   /** Soft sand: no pitch, only air. */
   brush: v({ level: 0.6, partials: [], breath: 1, attack: .06, decay: .16, release: .12, open: [2400, 1300, .15] }),
@@ -60,7 +62,7 @@ export const VOICES = {
   /** Two quick drops that fall. */
   chirp: v({ level: .18, partials: [1, .25, .1], bend: 7, slide: .03, attack: .06, decay: .05, release: .1, open: [1900, 1300, .1], group: [2, .15, 1] }),
   /** The tone grows as the light grows. */
-  glow: v({ level: 0.12, partials: [1, 0, .3, 0, .22, 0, .1], attack: .1, release: .9, open: [240, 1700, 1.3], tremolo: [.8, .3], detune: 11 }),
+  glow: v({ first: 1.5, level: 0.12, partials: [1, 0, .3, 0, .22, 0, .1], attack: .1, release: .9, open: [240, 1700, 1.3], tremolo: [.8, .3], detune: 11 }),
   /** A slow heartbeat, more felt than heard. */
   pulse: v({ level: 0.21, partials: [1, .7, .42, .24, .12], bend: 5, slide: .035, attack: .06, decay: .22, release: .25, open: [700, 260, .2] }),
   /** A long stalk, stroked. */

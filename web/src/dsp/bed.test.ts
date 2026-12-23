@@ -68,12 +68,29 @@ describe('animals over recorded music', () => {
     expect(notes[0].t).toBeGreaterThanOrEqual(19.9);
     expect(notes[0].t).toBeLessThan(20.02);
     const db = gains.map(g => g.map(x => 20 * Math.log10(x))), step = N / SR;
-    for (let i = 1; i < db.length; i++) db[i].forEach((x, k) => expect(Math.abs(x - db[i - 1][k])).toBeLessThan(6 * step));
     const when = (t: number) => db[Math.round(t / step)];
+    // Forward and back within a fifth of a second, never in one jump; home again slowly.
+    for (let i = 1; i < db.length; i++) db[i].forEach((x, k) => expect(Math.abs(x - db[i - 1][k])).toBeLessThan(25 * step));
+    expect(Math.abs(when(34).at(-1)! - when(33).at(-1)!)).toBeLessThan(1);
+    expect(Math.min(...db[Math.round(20.25 / step)])).toBeCloseTo(-4, 1);
     expect(Math.max(...when(23))).toBeGreaterThan(2.5);
-    expect(Math.min(...when(23))).toBeGreaterThan(-3.01);
-    expect(when(23).at(-1)).toBeCloseTo(-3, 1);
+    expect(Math.min(...when(23))).toBeGreaterThan(-4.01);
+    expect(when(23).at(-1)).toBeCloseTo(-4, 1);
     for (const x of when(59)) expect(x).toBeCloseTo(0, 1);
+  });
+
+  it('steps the music and the water back while a finger leads an animal, and brings them back after', () => {
+    const behind: number[] = [];
+    play('ocean', 30, 0.5, plan(30), (e, t) => {
+      const on = (s: number) => Math.abs(t - s) < N / SR / 2, band = e.band!;
+      if (on(5)) e.conduct({ kind: 'lead', part: band.score.order[0], x: 0, y: 0, strength: 1 });
+      if (on(9)) e.conduct({ kind: 'endLead', part: band.score.order[0] });
+      if (on(4.9) || on(5.3) || on(8) || on(20)) behind.push(20 * Math.log10(band.behind));
+    });
+    expect(behind[0]).toBeGreaterThan(-.8);
+    expect(behind[1]).toBeCloseTo(-2, 1);
+    expect(behind[2]).toBeCloseTo(-2, 1);
+    expect(behind[3]).toBeGreaterThan(-.8);
   });
 
   it('keeps two animals in front, and a held one until it is let go', () => {
