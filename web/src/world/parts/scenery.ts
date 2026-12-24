@@ -237,8 +237,8 @@ function brainCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
 
 /** Table coral: a thin wavy plate on a short foot. Its top and its underside each keep their own light. */
 function tableCoral(g: Geo, p: V3, size: number, c: V3): void {
-  const n = p[2] > 5 ? 20 : 12, turn = p[0] * 3.1 + p[2] * 1.7;
-  const rim = (a: number) => 1 + .07 * Math.sin(3 * a + turn) + .045 * Math.sin(7 * a - 2 * turn);
+  const n = p[2] > 5 ? 34 : 16, turn = p[0] * 3.1 + p[2] * 1.7;
+  const rim = (a: number) => 1 + .07 * Math.sin(3 * a + turn) + .045 * Math.sin(7 * a - 2 * turn) + (n > 20 ? .022 * Math.sin(12 * a + 3 * turn) : 0);
   const side = (rings: [radius: number, y: number, shade: V3][], up: boolean) => {
     const base = g.n, baseIdx = g.idx.length;
     for (const [radius, y, shade] of rings) for (let j = 0; j < n; j++) {
@@ -253,8 +253,13 @@ function tableCoral(g: Geo, p: V3, size: number, c: V3): void {
   };
   const h = .16 + .05 * size;
   // From the middle out: old dark skeleton, living tissue, pale growing edge.
-  side([[.01, h, scale(c, .8)], [size * .82, h + .035 * size, c], [size, h + .03 * size, mix3(c, [1, .9, .74], .6)]], true);
-  side([[size, h + .03 * size, mix3(c, [1, .9, .74], .45)], [.16, 0, scale(c, .45)]], false);
+  // Each season's growth leaves a faint darker ring, and the plate dips a little in the middle.
+  const pale = mix3(c, [1, .9, .74], .6);
+  side([[.01, h, scale(c, .7)], [size * .34, h + .004 * size, scale(c, .92)], [size * .56, h + .016 * size, scale(c, .8)],
+    [size * .74, h + .03 * size, c], [size * .86, h + .038 * size, scale(c, .93)], [size * .95, h + .04 * size, mix3(c, pale, .6)], [size, h + .028 * size, pale]], true);
+  // Underneath, a thin plate in its own shade that only thickens close to the foot.
+  side([[size, h + .028 * size, mix3(c, [1, .9, .74], .3)], [size * .9, h + .002 * size, scale(c, .62)],
+    [size * .46, h - .06 * size, scale(c, .42)], [.2 * size, h * .55 - .06 * size, scale(c, .36)], [.16, 0, scale(c, .34)]], false);
 }
 
 function fanCoral(g: Geo, r: Rand, p: V3, size: number, c: V3): void {
@@ -471,7 +476,7 @@ float fanMask(vec3 vWp,vec3 vN,float detail) {
       // Offset secondary forks along the midrib to avoid straight crossbars.
       q*=2.25;
       // Average fine tissue before individual openings become subpixel.
-      float blur=smoothstep(.60,2.35,max(length(dFdx(q)),length(dFdy(q))));
+      float blur=smoothstep(.45,1.8,max(length(dFdx(q)),length(dFdy(q))));
       float warp=sin(.83*q.y+sin(q.x*.45))+.46*sin(1.37*q.x+q.y);
       float stem=abs(sin(q.x+.5*warp));
       float fork=abs(sin(.83*q.x+.68*q.y+warp));
@@ -565,6 +570,14 @@ void relief(vec3 p,inout vec3 n,inout vec3 alb,inout float ao) {
       n=normalize(n-(grad-n*dot(n,grad)));
       alb*=.57+.49*pores.b+.18*pores.a;
       ao*=.48+.46*pores.b;
+      if(vMat==2 && uQuality<1.5) {
+        // The skin of polyps: small raised cups, each with a darker mouth.
+        vec4 cups=texture(uRelief,uv*2.7+.37);
+        slope=(cups.xy-.5)*.8;
+        grad+=vec3(slope,.43*slope.x-.72*slope.y);
+        n=normalize(n-(grad-n*dot(n,grad))*.55);
+        alb*=.66+.62*cups.b;
+      }
       return;
     }
     bool rock=vMat==0;
@@ -1050,6 +1063,21 @@ void main() {
       float ridge = 0.5 + 0.5 * sin(vT * 60.0 + vHue * 20.0 + abs(vAcross) * 3.0);
       float grain = vnoise(vec3(vAcross * 5.0, vT * 37.0, vHue * 16.0));
       n = normalize(n + uStageKelp * (grain - 0.5) * vec3(0.29, 0.16, 0.27));
+      if (uEngine > .5) {
+        // Real blades are corrugated: folds run out from the midrib towards the tip.
+        float a = abs(vAcross), fold = vT * 74.0 - a * 5.0 + vHue * 20.0;
+        float keep = smoothstep(.04, .4, a) * (1.0 - bulb) * (1.0 - smoothstep(.7, 2.0, fwidth(fold)));
+        float h = (.5 + .5 * sin(fold)) * keep;
+        // The slope comes from the leaf's own directions, so neighbouring pixels agree.
+        vec3 dx = dFdx(vWp), dy = dFdy(vWp), rx = cross(dy, n), ry = cross(n, dx);
+        float det = dot(dx, rx), wave = .5 * cos(fold) * keep;
+        vec3 along = rx * dFdx(vT) + ry * dFdy(vT), over = rx * dFdx(vAcross) + ry * dFdy(vAcross);
+        vec3 slope = along * 74.0 * wave
+                   + over * sign(vAcross) * (6.0 * (1.0 - smoothstep(.0, .2, a)) * (1.0 - bulb) - 5.0 * wave);
+        slope *= .035 * sign(det) / max(abs(det), 1e-7);
+        n = normalize(n - slope / (1.0 + length(slope)));
+        ridge = mix(ridge, h, .6);
+      }
       float vein = 1.0 - smoothstep(0.0, 0.1, abs(vAcross));
       alb = mix(ka, kb, 0.2 + 0.35 * vT + 0.25 * vHue) * (0.9 + 0.12 * ridge);
       alb = mix(alb, alb * 1.3 + vec3(0.05, 0.04, 0.0), smoothstep(0.65, 0.97, abs(vAcross)));
@@ -2079,7 +2107,7 @@ export class Scenery {
     ], idx);
     this.hasLilyArms = plants[2].some((v,i) => i % 4 === 2 && v === 4);
     if (plants[0].length) this.plants = new Crowd(this.gl, plants.map(d => new Float32Array(d)), 4, plantBalls(plants),
-      this.stageSediment && this.kelpFloor ? [strip(20, 4, 9), strip(10, 2, 22), strip(6, 2)] :
+      this.stageSediment && this.kelpFloor ? [strip(26, 4, 9), strip(17, 2, 22), strip(9, 2)] :
         g.enhanced && g.detail < .9 ? [strip(18, 1, 9), strip(9, 1, 20), strip(5)] : [strip(18)]);
   }
 

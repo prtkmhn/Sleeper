@@ -20,6 +20,43 @@ float bird(vec2 q,float phase) {
   float wing = .32*sin(a*3.) + .46*a*sin(phase);
   return (1.-smoothstep(.036,.12,abs(q.y-wing)))*(1.-smoothstep(.67,1.,a));
 }
+// Fair-weather clouds in three rows, small ones far off and big ones overhead. Each has a flat foot and a
+// domed top made of puffs: folding the noise leaves round lumps with creases between them.
+// Returns how thick the cloud is at p, and how high up in it we are.
+vec2 puff(vec2 p,float more,float t) {
+  float best = -9., high = 0.; vec2 at = vec2(0.);
+  for (int i=0;i<3;i++) {
+    float row = float(i), wide = .17+.115*row;
+    float cell = p.x/wide+t*(.011-.002*row)+row*4.37+.3, id = floor(cell);
+    float a = hash1(vec3(id,row,3.)), b = hash1(vec3(id,row,8.));
+    vec2 q = vec2((fract(cell)-.5)*wide,p.y-.038-.07*row-.028*row*b);
+    float half_ = wide*(.27+.2*a+.1*more), tall = wide*(.13+.2*b*a+.12*more);
+    float u = (q.x+wide*.05*(b-.5))/half_, v = q.y/tall;
+    float dome = 1.-u*u-(v > 0. ? v*v : 34.*v*v)-step(a,.2-more);
+    if (dome > best) { best = dome; high = v; at = q/wide+id*vec2(3.7,5.1)+row*9.; }
+  }
+  if (best < -.35) return vec2(-1.,0.);
+  // Each layer of lumps is turned against the last, so no grid shows through.
+  const mat2 turn = mat2(.79,.61,-.61,.79);
+  vec2 s = turn*at*6.5;
+  float n = .44*vnoise(vec3(s,t*.013));
+  s = turn*s*1.63+n; n += .28*abs(2.*vnoise(vec3(s,t*.017))-1.);
+  s = turn*s*2.2+n;  n += .17*abs(2.*vnoise(vec3(s,t*.024))-1.);
+  s = turn*s*2.2;    n += .10*abs(2.*vnoise(vec3(s,t*.035))-1.);
+  return vec2(best*.62+n*1.15-.62,high);
+}
+vec3 clouds(vec3 sky,vec2 p,vec2 sun,float more,vec3 bright,vec3 shade,float t) {
+  vec2 c = puff(p,more,t);
+  if (c.x < 0.) return sky;
+  // A puff is bright where it faces the sun, and the flat foot lies in shade.
+  vec2 way = normalize(sun-p+vec2(0.,.1));
+  float lean = c.x-puff(p+way*.007,more,t).x;
+  float lit = clamp(.26+.62*clamp(c.y,0.,1.)+lean*2.6,0.,1.);
+  vec3 face = mix(shade,bright,lit);
+  // Thin rims near the sun let it straight through.
+  face += bright*.6*exp(-c.x*16.)*exp(-length(sun-p)*8.);
+  return mix(sky,face,smoothstep(0.,.17,c.x)*.96);
+}
 float ridgeline(float x) { return .22*max(0.,.72-x)+.018*sin(23.*x)+.036*sin(9.*x); }
 // A wooded shore: three ridges covered in rows of conifers, paler with distance, with mist at their feet.
 vec3 headland(vec3 sky,vec2 q,float aspect) {
@@ -31,8 +68,8 @@ vec3 headland(vec3 sky,vec2 q,float aspect) {
     if (q.y > ground+tall*1.6) continue;
     vec3 tone = mix(vec3(.17,.34,.42),vec3(.016,.085,.05),near*(1.6-.6*near));
     vec3 warm = mix(vec3(.10,.10,.07),vec3(.17,.17,.035),near);
-    vec3 col = mix(sky,tone*.62,clamp((ground-q.y)/px+.5,0.,1.));
-    float gap = tall*.52, wide = tall*.44;
+    vec3 col = mix(sky,tone*.5,clamp((ground-q.y)/px+.5,0.,1.));
+    float gap = tall*.4, wide = tall*.44;
     float first = ceil((ground-q.y)/gap)-1.;
     for (int k=0;k<4;k++) {
       float row = first+float(k);
@@ -43,12 +80,18 @@ vec3 headland(vec3 sky,vec2 q,float aspect) {
       float foot = ridgeline((id+.5-row*.37-layer*5.)*wide/aspect)-row*gap;
       float y = (q.y-foot)/(tall*(.66+.72*seed));
       if (y < 0. || y > 1.) continue;
-      float side = fract(cell)-.5;
+      float lean = hash1(vec3(id,row,layer+7.));
+      float side = fract(cell)-.5+.3*(lean-.5);
       // Boughs hang in tiers, each one wider than the one above it.
-      float width = (1.-y)*(.34+.24*fract((1.-y)*(5.+2.*seed)+.6*abs(side)));
+      // The two sides grow their own boughs, and needles fray the edge.
+      float tier = fract((1.-y)*(5.+3.*lean)+.8*abs(side)+(side > 0. ? .45 : 0.)+seed);
+      float fray = sin(y*83.+side*61.+seed*40.)*sin(y*47.-side*97.);
+      float width = (1.-y)*(.27+.31*tier+.055*fray)*(.85+.4*seed);
       float leaf = clamp((width-abs(side))*wide/px+.5,0.,1.);
-      vec3 tree = tone*(.62+.7*seed)*(.55+.6*y)
-                + warm*smoothstep(-.1,.9,side/max(.05,width))*(.3+.7*y)*(.5+seed);
+      // Each bough shades the one below it and catches the light on its outer half.
+      float round_ = side/max(.05,width);
+      vec3 tree = tone*(.62+.7*seed)*(.45+.6*y)*(.42+.95*tier+.16*fray)
+                + warm*smoothstep(-.5,.9,round_)*tier*(.35+.75*y)*(.5+seed)*1.5;
       col = mix(col,tree,leaf);
     }
     float mist = exp(-max(0.,q.y)*mix(17.,46.,near))*mix(.62,.34,near);
@@ -208,13 +251,10 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   vec3 high = mix(vec3(.018,.24,.93),vec3(.082,.035,.22),warm);
   vec3 sky = mix(low, high, smoothstep(-.035,.245,y));
   if (wake) sky = mix(vec3(.035,.022,.127),sky,day);
-  // Two cloud decks with wind-dependent distortion and a sun-facing lip.
-  vec3 cloudPos = vec3(x*3.+t*.017, max(y,0.)*14.,2.5);
-  float weather = fbm(cloudPos+vec3(.8*fbm(cloudPos*1.6),0.,0.));
-  float coverage = smoothstep(.38,.63,weather)*smoothstep(.005,.085,y);
-  vec3 cloud = mix(vec3(.87,1.04,1.24),vec3(.45,.095,.18),warm);
-  cloud += vec3(1.,.5,.22)*warm*exp(-abs(weather-.48)*13.);
-  sky = mix(sky,cloud*(.24+day*1.18),coverage);
+  vec3 clear = sky;
+  if (y > 0.) sky = clouds(sky,vec2(x*aspect,y),vec2(sunX*aspect,sunY),0.,
+    mix(vec3(1.5,1.5,1.46),vec3(1.7,.62,.27),warm)*(.12+.88*day),
+    mix(vec3(.34,.55,.88),vec3(.27,.085,.22),warm)*(.24+.76*day),t);
   // Rotate the Round 4 sky toward the luminous headland.
   float az = -1.87 + 1.8*aspect*(x-.5);
   vec3 legacy = skyAbove(normalize(vec3(cos(az),max(y,0.)*2.45,sin(az))));
@@ -236,7 +276,7 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   float cityX = shallow ? .47 : wake || sunset ? .15 : .8;
   float dark = wake ? 1.-day : sunset ? .72 : 0.;
   vec2 town = vec2((x-cityX)*aspect,y);
-  sky = city(sky,town,px,sky,sunlight*day,dark,t);
+  sky = city(sky,town,px,clear,sunlight*day,dark,t);
   // A distant rocking skiff, seen side-on here and from below in withSky.
   vec2 boat = vec2(x-.77-.08*sin(t*.15), y-.006-.0014*sin(t*1.5));
   float hull = (1.-smoothstep(.033,.038,abs(boat.x)-boat.y))*(1.-smoothstep(.002,.004,abs(boat.y)));
@@ -277,14 +317,13 @@ vec4 shoreline(vec2 uv,vec3 d) {
   if (h < 0.) return under(around(uv.x),h,aspect,lens,t);
   vec2 q = vec2(around(uv.x),uv.y-uSplit);
   vec3 sky = mix(vec3(.65,1.,1.6),vec3(.016,.21,.78),smoothstep(.03,.27,q.y));
-  vec3 wind = vec3(q.x*3.+t*.017,q.y*10.,1.9);
-  float cloud = fbm(wind+.39*fbm(wind*3.));
+  // Rain clouds pile up on the right, and cover everything when the storm comes.
   float storm = smoothstep(.42,1.04,q.x)*smoothstep(.03,.15,q.y);
-  vec3 face = mix(vec3(1.45,1.52,1.47),vec3(.065,.11,.21),storm);
-  face += .33*exp(-abs(.49-cloud)*26.);
   sky = mix(sky,vec3(.2,.27,.36),.8*uStorm.x);
-  face = mix(face,vec3(.24,.3,.38),.75*uStorm.x)*(1.+2.4*uStorm.y);
-  sky = mix(sky,face*(.3+cloud),smoothstep(.44,.64,cloud+.19*storm+.2*uStorm.x));
+  float grey = max(.55*storm,.8*uStorm.x);
+  if (q.y > .03) sky = clouds(sky,vec2(q.x*aspect,q.y-.03),vec2(.62*aspect,.42),.25*storm+.75*uStorm.x,
+    mix(vec3(1.5,1.52,1.48),vec3(.42,.5,.62),grey)*(1.+2.4*uStorm.y),
+    mix(vec3(.36,.54,.8),vec3(.09,.13,.2),grey)*(1.+2.4*uStorm.y),t);
   sky = headland(sky,vec2(q.x,q.y-.051),aspect);
   for(int i=0;i<5;i++){
     float k = float(i);
