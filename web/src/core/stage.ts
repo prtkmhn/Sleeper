@@ -49,6 +49,9 @@ export interface Stage {
 type Raw = Omit<Stage, 'id'>;
 const RAW = data.stages as unknown as Record<string, Raw>;
 
+/** The Journey of Life is a song of its own, but not one of the sixteen: it has no place in the lists or on the map. */
+const JOURNEY: Stage = { id: 'journey', ...(data as unknown as { journey: Raw }).journey };
+
 export const STAGES: Record<string, Stage> = Object.fromEntries(Object.entries(RAW).map(([id, s]) => [id, { id, ...s }]));
 export const STAGE_IDS: string[] = Object.keys(STAGES);
 /** The four worlds, from the surface down as the map shows them. */
@@ -58,8 +61,8 @@ export const WORLD_NAME: Record<StageWorld, string> = Object.fromEntries(
 ) as Record<StageWorld, string>;
 /** The four sounds of a world, in order. */
 export const stagesIn = (w: string): string[] => (data.worlds as Record<string, { stages: string[] }>)[w]?.stages ?? [];
-/** The stage for a mode id, or null when the mode is not one of the 16 (a dropped mode or a Journey era). */
-export const stageFor = (modeId: string): Stage | null => STAGES[modeId] ?? null;
+/** The stage for a mode id, or null when the mode is not one of the 16 or the Journey's own song (a dropped mode, a picture of an era). */
+export const stageFor = (modeId: string): Stage | null => STAGES[modeId] ?? (modeId === JOURNEY.id ? JOURNEY : null);
 export const isStage = (modeId: string): boolean => modeId in STAGES;
 export const LIMITS = data.limits;
 

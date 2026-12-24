@@ -5,7 +5,7 @@ import legacyMusic from '../state/legacy-world-music.json';
 import { MODES, composedMode, composedModes, modeById, registerMode, replacementModeId } from './modes';
 import { RECIPE_KEYS, type Recipe, recipeToMode } from './recipe';
 import { STAGE_IDS, STAGE_WORLDS, WORLD_NAME, stageFor, stagesIn, type StageWorld } from './stage';
-import type { LayerName, WeatherCondition } from './types';
+import type { LayerName, LayerTrims, WeatherCondition } from './types';
 
 export type Band = 'shallow' | 'mid' | 'deep' | 'floor';
 export type Animal = 'blueWhale' | 'humpback' | 'babyHumpback' | 'orca' | 'beluga' | 'narwhal' | 'dolphin' | 'whaleShark' | 'manta' | 'turtle' | 'jelly' | 'combJelly' | 'freediver'
@@ -235,6 +235,18 @@ export interface Era {
   /** Ocean voices heard in this era (animal calls, and 'lighthouse' for the foghorn at the end). */
   voices: string[];
   when: string; line: string;
+  music: EraMusic;
+}
+/** What life can play by this era. All seven are one song: the same key, the same tunes, more players. */
+interface EraMusic {
+  /** The recordings underneath, from a song in the Journey's key. */
+  bed: string;
+  /** Times the pace of the recordings: a slow drift first, a heartbeat later, a calm walk at the end. */
+  pace: number;
+  /** Added to how full the music is. */
+  energy: number;
+  /** How far up each player and each sound of the sea is, 0..2. What is not named has not come to life yet. */
+  sings: LayerTrims;
 }
 
 /** From the first cells at a deep vent up to people on the shore, rising toward the light as time goes on. */
@@ -246,6 +258,17 @@ export function eraAt(p: number): { index: number; era: Era; within: number } {
   const x = Math.min(0.999999, Math.max(0, p)) * n;
   const index = Math.floor(x);
   return { index, era: JOURNEY[index], within: x - index };
+}
+
+/** The Journey's song at progress p. A new player comes up over the first third of its era. */
+export function journeyMusic(p: number): EraMusic {
+  const { index, era, within } = eraAt(p), before = JOURNEY[Math.max(0, index - 1)].music, now = era.music;
+  const u = Math.min(1, within * 3), way = (a = 0, b = 0) => a + (b - a) * u;
+  const names = [...new Set([...Object.keys(before.sings), ...Object.keys(now.sings)])] as (keyof LayerTrims)[];
+  return {
+    bed: now.bed, pace: way(before.pace, now.pace), energy: way(before.energy, now.energy),
+    sings: Object.fromEntries(names.map((k) => [k, way(before.sings[k], now.sings[k])])),
+  };
 }
 
 /** The garden for a moment of the journey. The last era's night turns to dawn as it ends. */

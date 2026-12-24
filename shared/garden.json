@@ -424,7 +424,7 @@
         "cell"
       ],
       "when": "3.8 billion years ago",
-      "line": "Warm water seeps from the sea floor. In its glow, the first cells begin to copy themselves."
+      "line": "Warm water seeps from the sea floor. In its glow, the first cells begin to copy themselves.", "music": {"bed": "hibernation", "pace": 0.9, "energy": -0.12, "sings": {"pad": 1, "deepHum": 1.5}}
     },
     {
       "realm": "ediacara",
@@ -435,7 +435,7 @@
       ],
       "voices": [],
       "when": "560 million years ago",
-      "line": "Soft, quilted lives lie still on the mud. Nothing hunts yet. The sea is a quiet garden."
+      "line": "Soft, quilted lives lie still on the mud. Nothing hunts yet. The sea is a quiet garden.", "music": {"bed": "hibernation", "pace": 1, "energy": -0.05, "sings": {"pad": 1, "arp": 0.55, "deepHum": 1.2}}
     },
     {
       "realm": "cambrian",
@@ -448,7 +448,7 @@
         "trilobite"
       ],
       "when": "520 million years ago",
-      "line": "Eyes, shells and legs appear almost at once. The first hunter glides over the reef."
+      "line": "Eyes, shells and legs appear almost at once. The first hunter glides over the reef.", "music": {"bed": "deeperfocus", "pace": 0.9, "energy": 0.02, "sings": {"pad": 0.8, "arp": 0.9, "pulse": 0.8, "reef": 1, "deepHum": 0.6}}
     },
     {
       "realm": "devonian",
@@ -461,7 +461,7 @@
       ],
       "voices": [],
       "when": "380 million years ago",
-      "line": "Fish grow jaws and armour. Lobe-finned fish grow wrists, and one of them is about to try the land."
+      "line": "Fish grow jaws and armour. Lobe-finned fish grow wrists, and one of them is about to try the land.", "music": {"bed": "deeperfocus", "pace": 0.95, "energy": 0.06, "sings": {"pad": 0.8, "arp": 1.1, "pulse": 1, "reef": 1.3}}
     },
     {
       "realm": "mesozoic",
@@ -477,7 +477,7 @@
         "plesiosaur"
       ],
       "when": "180 million years ago",
-      "line": "Reptiles return to the sea and rule it. Coiled ammonites drift through sunlit water."
+      "line": "Reptiles return to the sea and rule it. Coiled ammonites drift through sunlit water.", "music": {"bed": "deeperfocus", "pace": 1.05, "energy": 0.12, "sings": {"pad": 0.8, "arp": 1, "pulse": 1.1, "bells": 1.1, "reef": 1}}
     },
     {
       "realm": "whales",
@@ -492,7 +492,7 @@
         "dolphin"
       ],
       "when": "30 million years ago to today",
-      "line": "Mammals that once walked come home to the water, and the sea fills with song."
+      "line": "Mammals that once walked come home to the water, and the sea fills with song.", "music": {"bed": "wake", "pace": 1, "energy": 0.15, "sings": {"pad": 0.9, "arp": 0.9, "pulse": 0.7, "bells": 0.9, "bass": 1.2, "whaleSong": 1.1, "waves": 0.5}}
     },
     {
       "realm": "surface",
@@ -508,7 +508,7 @@
         "lighthouse"
       ],
       "when": "Now",
-      "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again."
+      "line": "Life climbed out, learned to walk, to make fire, to read the stars. Now it listens to the sea again.", "music": {"bed": "wake", "pace": 0.92, "energy": 0.0, "sings": {"pad": 1, "arp": 0.7, "pulse": 0.3, "bells": 1, "bass": 1, "whaleSong": 0.5, "waves": 1.3}}
     }
   ],
   "realmSongs": {

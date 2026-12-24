@@ -23,7 +23,7 @@ export const LIMITS: Record<string, number> = {
   sleep: 8, lullaby: 8, hibernation: 8, odyssey: 80,
   study: 80, relax: 80, rain: 80, nature: 80,
   focus: 80, deeperfocus: 80, uplift: 80, recovery: 80,
-  move: 80, wake: 80, ocean: 80, skipping: 80,
+  move: 80, wake: 80, ocean: 80, skipping: 80, journey: 80,
 };
 const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
