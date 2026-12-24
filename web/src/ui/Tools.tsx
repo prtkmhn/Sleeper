@@ -11,7 +11,7 @@ import { tiltSupported } from './tilt';
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 const draw = (d: string, more?: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><path d={d} />{more}</svg>;
 export const MixIcon = () => draw('M2 16c3.2 0 3.8-8.5 7-8.5S12.8 16 16 16s3-3.5 6-3.5M4.5 20h15', <circle cx="9" cy="3.8" r="1.7" fill="currentColor" stroke="none" />);
-export const ToolsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><circle cx="8.5" cy="14.5" r="5" /><circle cx="16.8" cy="8.8" r="3.2" /><circle cx="17.8" cy="17.8" r="1.9" /></svg>;
+export const ToolsIcon = () => <svg className="tools-icon" viewBox="0 0 24 24" aria-hidden="true" {...line}><circle className="tb1" cx="8" cy="8.2" r="4.4" fill="currentColor" fillOpacity=".2" /><circle className="tb2" cx="17.4" cy="6.6" r="2.5" fill="currentColor" fillOpacity=".2" /><circle className="tb3" cx="16" cy="15.8" r="4.8" fill="currentColor" fillOpacity=".2" /><circle className="tb4" cx="6.4" cy="18" r="2.2" fill="currentColor" stroke="none" /></svg>;
 
 export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'settings' | 'end';
 
