@@ -144,16 +144,30 @@ void main() {
   float meters = 42. / (420. - z * 419.9);
   // Up close the sea behind the players goes out of focus.
   float blur = uClose*smoothstep(12.,26.,meters);
+  float near = 0.;
+  if(uClose>.01) {
+    // How much of this pixel the animal covers, smoothly between the depth samples.
+    ivec2 last=textureSize(uDepth,0)-1;
+    vec2 at=uv*vec2(last+1)-.5, w=fract(at); ivec2 cell=ivec2(floor(at));
+    vec4 d=vec4(texelFetch(uDepth,clamp(cell,ivec2(0),last),0).r,texelFetch(uDepth,clamp(cell+ivec2(1,0),ivec2(0),last),0).r,
+      texelFetch(uDepth,clamp(cell+ivec2(0,1),ivec2(0),last),0).r,texelFetch(uDepth,clamp(cell+1,ivec2(0),last),0).r);
+    d=1.-step(.9918,d);
+    // Reach half a sample past the outline: that ring already holds the softened edge.
+    near=min(1.,2.*mix(mix(d.x,d.y,w.x),mix(d.z,d.w,w.x),w.y));
+    if(blur<=.01 && near<.99) blur=uClose;
+  }
   if(blur>.01) {
-    vec3 sum=col; float n=1.;
-    for(int i=0;i<10;i++) {
-      float a=float(i)*2.4;
-      vec2 at=uv+vec2(cos(a),sin(a))*sqrt(float(i)+.6)*1.7*blur/uCss;
+    vec3 own=col, sum=col*(1.-near); float n=1.-near+.001;
+    // Four turns of the pattern, one per pixel of a 2x2 block, so bright points spread into soft discs.
+    float turn=.6*mod(floor(gl_FragCoord.x)+2.*mod(floor(gl_FragCoord.y),2.),4.);
+    for(int i=0;i<12;i++) {
+      float a=float(i)*2.4+turn;
+      vec2 at=uv+vec2(cos(a),sin(a))*sqrt(float(i)+.6)*1.5*blur/uCss;
       // Leave the animal's own light out of the blur.
       float far=step(.9918,texture(uDepth,at).r);
       sum+=far*texture(uScene,at).rgb; n+=far;
     }
-    col=sum/n;
+    col=mix(sum/n,own,near);
   }
   if(uCrisp>0. && blur<.01) {
     // The picture is drawn smaller than the glass. Firm up its edges, never past the light that is already around them.

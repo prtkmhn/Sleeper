@@ -115,7 +115,7 @@ function eyeOf(sp: Species): [number, number, number, number] {
   }
   const positions: Record<string, [number, number, number]> = {
     turtle:[.058,.043,.013], dolphin: [.181, -.012, .013], humpback: [.208, -.025, .009], babyHumpback:[.19,0,.014],
-    blueWhale:[.188,-.012,.009], spermWhale: [.304, -.056, .008], beluga: [.209, -.024, .012],
+    blueWhale:[.188,-.012,.009], spermWhale: [.304, -.056, .008], beluga: [.209, -.024, .012], whaleShark: [.082, .002, .008],
     narwhal: [.16, -.011, .014], mola: [.133, .016, .015],
     octopus: [.228, .077, .021], shrimp: [.091, .116, .021],
   };
@@ -998,6 +998,7 @@ uniform highp int uPattern;
 uniform vec3 uHabit;
 uniform float uGlow;
 uniform float uShine;
+uniform float uMouth;   // height of the lips, in body lengths
 uniform vec4 uEye;   // u, height, radius, how far round the side (body lengths); radius 0 = draws its own or none
 uniform float uFish; // 1 for scaled bony fish: scales, rayed see-through fins, a rainbow sheen
 in vec3 vLp;
@@ -1275,7 +1276,7 @@ vec3 skin(vec3 lp, vec3 ln, float u, float part, out float emit, out float shine
     }
     shine=.13;
     float grooves = (1.0 - smoothstep(0.1, 0.35, abs(fract((lp.z + .18 * lp.y) * 53.0 + .25 * u) - 0.5))) * (1.-smoothstep(-.6,0.,up)) * step(u, 0.45);
-    c = mix(c, uTopC, grooves * 0.4);
+    c = mix(c, uTopC, grooves * 0.24);
   } else if (p == 20 || p == 22) {
     c = mix(vec3(0.76, 0.92, 1.0), mix(vec3(0.01, 0.36, 0.44), vec3(0.05, 0.15, 0.55), vVar), smoothstep(-0.056, 0.02, lp.y));
     float stripe = 1.0 - smoothstep(0.0, 0.015, abs(lp.y - 0.008));
@@ -1439,6 +1440,9 @@ void main() {
       albedo = mix(albedo, uBellyC, belly * .57);
       float gill = abs(vUv.x - 0.245 + 2.7 * vLp.y * vLp.y);
       albedo *= 1.0 - 0.44 * (1.0 - smoothstep(0.002, 0.012, gill)) * (1.0 - smoothstep(0.045, 0.095, abs(vLp.y)));
+      // the lips, from the tip of the snout back towards the eye
+      float lips = abs(vLp.y-uMouth+.22*vUv.x);
+      if (uPattern != 43) albedo *= 1.0-.7*(1.0-smoothstep(.0015,.0055,lips))*(1.0-smoothstep(uEye.x*.3,uEye.x*.5,vUv.x));
       // overlapping scales in staggered rows, each catching the light a little differently
       vec2 q = vec2(vUv.x * 46.0, vLp.y * 46.0 + sign(vLp.z) * 0.25);
       float row = floor(q.y);
@@ -1466,7 +1470,13 @@ void main() {
     float onHead = ray ? smoothstep(-0.24, 0.16, vLn.y) * (1.0 - step(0.5, vUv.y))
                  : foil ? 1.0 : smoothstep(uEye.w * 0.8, uEye.w, abs(vLp.z));
     eyeMask = (1.0 - smoothstep(0.87, 1.08, r)) * onHead;
-    vec3 ec = mix(vec3(.008,.014,.017), vec3(.076,.065,.049), smoothstep(.54,.91,r) * .52);
+    // Gold or silver in bony fish, amber in turtles, deep brown in whales and rays, finely rayed around the pupil.
+    vec3 iris = uFish > .5 ? mix(vec3(.78,.58,.2),uBellyC,.3) : uPattern == 8 ? vec3(.3,.17,.06) : vec3(.15,.095,.055);
+    iris *= .72+.28*vnoise(vec3(eyeP/max(r,.01)*7.,2.))+.3*smoothstep(-.2,-.8,eyeP.y);
+    float pupil = uFish > .5 ? .56 : .62;
+    vec3 ec = mix(vec3(.006,.01,.013), iris, smoothstep(pupil-.05,pupil+.05,r)*(1.-.85*smoothstep(.8,.96,r)));
+    // The socket is set into the head.
+    albedo *= 1.-.42*onHead*(1.-smoothstep(1.,1.6,r));
     albedo = mix(albedo, ec, eyeMask);
     n = normalize(mix(n, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eyeMask));
   }
@@ -1593,7 +1603,8 @@ void main() {
       col+=vec3(.28,.57,.64)*direct*max(0.,dot(n,uSunDir))*(.36*edge+.15*glint);
     }
     col+=film*uFish*direct*max(dot(n,uSunDir),0.)*(.026*fres+.22*spec);
-    col=mix(col,col*tint*1.75,abs(uMusic.x)*.58);
+    // Pitch warms or cools the animal without repainting it.
+    col=mix(col,col*tint*1.75,abs(uMusic.x)*.24);
     if(uDebug==3.) { outColor=vec4(.5+.5*n,1.); return; }
     if(uDebug==4.) { outColor=vec4(vec3(ao),1.); return; }
     if(uDebug==2.) { outColor=vec4(net(vWp,1.45)*.35,1.); return; }
@@ -1611,7 +1622,7 @@ void main() {
   float glint = 1.0 - smoothstep(0.08, 0.24, length(eyeP - vec2(-0.27, 0.29)));
   lit = mix(lit, albedo * 0.79 + vec3(.42,.48,.48) * glint, eyeMask);
   lit += uGhost * vec3(0.26, 0.74, 0.89) * (0.28 + rim);
-  lit = mix(lit, mix(uBellyC, uAccent, .64), .15 * nearWater * (1.0 - eyeMask) * finGlow);
+  lit = mix(lit, mix(uBellyC, uAccent, .64), (uEngine>.5 ? .02 : .15) * nearWater * (1.0 - eyeMask) * finGlow);
   if (uPattern == 10) {
     if (vUv.y == 3.0) {
       float rays = .5 + .5 * sin((vLp.x - vLp.y * vLp.y * .18) * 114.0);
@@ -1714,6 +1725,20 @@ void main() {
     // Broad matte diffuse response, with scattered light on the dorsal ridge.
     vec3 hide=albedo*(.29+.66*softKey)+vec3(.012,.045,.07)*softKey;
     lit=mix(lit,hide*(1.+pulse),uPattern==13?.36:.52);
+  }
+  if(uEngine>.5 && uPattern!=72 && uPattern!=73) {
+    // Light falls from above and wraps a round body: a bright back, a shaded belly, softly turning edges,
+    // and the bright surface mirrored along a wet flank.
+    float face=clamp(dot(n,v),0.,1.);
+    float close=1.-smoothstep(18.,60.,length(vWp-uCam));
+    float round=mix(.56,1.2,smoothstep(-.8,.75,n.y))*mix(.7,1.06,smoothstep(.02,.7,face));
+    lit*=mix(1.,round,close*(1.-eyeMask)*(finPart ? .45 : 1.));
+    vec3 mirror=reflect(-v,n);
+    float wet=(uPattern==40 || uPattern==74 ? .6 : uPattern==75 ? .22 : 1.)*(1.-eyeMask);
+    float lip=.03+.62*pow(1.-face,4.);
+    lit+=downLight(vWp)*uSunCol*vec3(.5,.8,.9)*smoothstep(.1,.95,mirror.y)*lip*wet*close*.55;
+    // Silver scales mirror the water around them.
+    lit+=water(mirror)*uFish*(finPart ? .04 : .13)*(1.-eyeMask);
   }
   if(material==24.) lit=vec3(.009,.013,.019)+vec3(.84)*pow(max(dot(normalize(vN),normalize(v+vec3(.4,.64,0.))),0.),36.);
   if(material==31.) lit=vec3(.012,.013,.014)*(.6+softKey)+vec3(.038)*pow(max(dot(n,h),0.),12.);
@@ -3994,6 +4019,7 @@ export class Creatures {
     gl.uniform1f(p.u.uShine, sp.pattern >= 20 ? 1.0 : 0.6);
     const e = [40,70,71,72,73,74,75,77].includes(sp.pattern)?[0,0,0,0]:eyeOf(sp);
     gl.uniform4f(p.u.uEye, e[0], e[1], e[2], e[3]);
+    gl.uniform1f(p.u.uMouth, station(sp, .02)[2]);
     gl.uniform1f(p.u.uFish, SCALED.has(sp.pattern) ? 1 : 0);
   }
 
