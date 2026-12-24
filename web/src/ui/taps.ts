@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
 
+/** On a button, or as near to it as its edge of water reaches. */
+export const within = (r: { left: number; right: number; top: number; bottom: number }, x: number, y: number) =>
+  x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12;
+
 /**
  * Browsers can synthesize a click after dragging out of a button and back,
  * or dispatch it on a shared ancestor (such as the sheet backdrop). Only
@@ -8,16 +12,18 @@ import { useEffect } from 'react';
  */
 export function useDeliberateTaps() {
   useEffect(() => {
-    let start: { x: number; y: number; id: number } | undefined;
+    let start: { x: number; y: number; id: number; drop?: DOMRect } | undefined;
     let moved = false;
     const down = (e: PointerEvent) => {
       if (!e.isPrimary) { moved = true; return; }
-      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      // A thumb rolls while it presses. On a round button the tap counts for as long as it stays on that button.
+      const drop = e.target instanceof Element ? e.target.closest('.drop')?.getBoundingClientRect() : undefined;
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId, drop };
       moved = false;
     };
     const track = (e: PointerEvent) => {
       if (start?.id !== e.pointerId) return;
-      if (e.type === 'pointercancel' || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) moved = true;
+      if (e.type === 'pointercancel' || (start.drop ? !within(start.drop, e.clientX, e.clientY) : Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12)) moved = true;
       if (e.type !== 'pointermove') start = undefined;
     };
     const click = (e: MouseEvent) => {

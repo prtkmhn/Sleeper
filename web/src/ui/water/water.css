@@ -37,6 +37,8 @@
 .berth i { font-style:normal; font-size:14px; line-height:1.1; color:#d3e8e6; font-variant-numeric:tabular-nums lining-nums; }
 .drop { pointer-events:auto; touch-action:manipulation; width:58px; height:58px; border-radius:50%; display:grid; place-items:center; color:var(--foam); position:relative; }
 .drop.big { width:78px; height:78px; }
+/* A thumb that slides a little must not start a page scroll: the phone would take the tap away. */
+.dock .drop { touch-action:none; }
 .drop::before { content:''; position:absolute; inset:-9px; border-radius:50%; }
 .drop svg, .drop .swimmer { filter:drop-shadow(0 1px 5px #02142099); transition:transform .5s cubic-bezier(.3,1.7,.5,1); pointer-events:none; }
 .drop svg { width:27px; height:27px; } .drop.big svg { width:38px; height:38px; }

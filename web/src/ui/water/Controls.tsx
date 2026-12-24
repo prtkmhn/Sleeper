@@ -3,6 +3,7 @@ import { Heart } from '../icons';
 import { Swimmer } from './Swimmer';
 import { MixIcon, ToolsIcon } from '../Tools';
 import { followers, push, surface, want } from './tide';
+import { within } from '../taps';
 
 /** Tells the water where a round button is, and dents it under a finger. */
 export function useDrop(i: number) {
@@ -61,7 +62,8 @@ export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, o
 }) {
   const hold = useRef(0), held = useRef(false), a = useDrop(0), b = useDrop(1), c = useDrop(2), mix = useDrop(3), tools = useDrop(4);
   const touch = useRef<{ id: number; x: number; y: number }>();
-  const fallback = useRef(0);
+  const fallback = useRef(0), lifted = useRef(-1e9);
+  const toggle = () => { push(want.drops[1].x, playing ? 260 : -420, 60); onToggle(); };
   useEffect(() => () => { clearTimeout(hold.current); clearTimeout(fallback.current); }, []);
   const drop = () => { clearTimeout(hold.current); touch.current = undefined; };
   return <nav className="dock" aria-label="Controls">
@@ -100,7 +102,13 @@ export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, o
       <Swimmer id={song} size={44} moving={playing} />
     </button><i aria-hidden="true">Sounds</i></span>
     <span className="berth"><button {...b} className="drop big" aria-label={playing ? 'Pause' : 'Play'}
-      onClick={() => { push(want.drops[1].x, playing ? 260 : -420, 60); onToggle(); }}><PlayGlyph playing={playing} /></button></span>
+      // A finger acts as it lifts off. The browser's own click comes late, or never after a small slide, so it is not waited for.
+      onPointerUp={e => {
+        b.onPointerUp();
+        if (e.pointerType !== 'touch' || !within(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) return;
+        lifted.current = performance.now(); toggle();
+      }}
+      onClick={e => { if (!e.detail || performance.now() - lifted.current > 700) toggle(); }}><PlayGlyph playing={playing} /></button></span>
     <span className="berth"><button {...c} className="drop" onClick={onTimer} aria-label={timerText ? 'Timer, ' + timerText : 'Timer'}><Moon lit={timerText ? timerLeft : .3} /></button>
       <i aria-hidden="true">{timerText || 'Timer'}</i></span>
     <span className="berth"><button {...tools} className="drop small" aria-label="Tools" onClick={onTools}><ToolsIcon /></button><i aria-hidden="true">Tools</i></span>

@@ -433,7 +433,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             settings.set({ tide }); did('tide');
           }} />
         </>}
-        <Dock song={base.id} playing={s.playing} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
+        <Dock song={base.id} playing={s.playing || s.starting} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
           onToggle={toggle} onSounds={() => onSheet('library')} onMix={() => onSheet('mix')} onTools={() => setMenu(true)} />
       </footer>
 
