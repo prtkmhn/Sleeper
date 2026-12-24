@@ -212,6 +212,31 @@ vec3 openWater(vec3 d) {
   }
   return c;
 }
+// The slope of the surface seen from below, and how much slope is lost inside one pixel.
+// Wind waves on many headings and lengths that never line up again, so no tile and no weave can show.
+vec3 surfaceFromBelow(vec2 p,vec2 dx,vec2 dy) {
+  vec3 sum = vec3(0.);
+  float k = .8;
+  // Gusts: some patches are ruffled, others lie smooth.
+  float gust = .55+.95*vnoise(vec3(p*.16+uTime*.03,uTime*.05));
+  // Wind never blows quite straight: it bends every crest a little, so short waves cannot line up in rows.
+  p += 1.5*vec2(vnoise(vec3(p*.62,uTime*.06)),vnoise(vec3(p*.62+31.,uTime*.06)));
+  p += .2*vec2(vnoise(vec3(p*2.3+11.,uTime*.13)),vnoise(vec3(p*2.3+57.,uTime*.13)));
+  for (int i=0;i<8;i++) {
+    float turn = .4+2.399*float(i);
+    vec2 way = vec2(sin(turn),cos(turn));
+    float a = k*dot(way,dx), b = k*dot(way,dy);
+    float seen = exp(-.5*(a*a+b*b));
+    float phase = k*dot(way,p)+uTime*sqrt(9.8*k)*.42+float(i)*1.7;
+    float steep = (i<3 ? .10 : .125*gust);
+    float slope = steep*cos(phase)*exp(sin(phase)-1.)*1.6;
+    sum += vec3(way*slope*seen,steep*steep*.34*(1.-seen));
+    // Small waves crowd onto the crests of the big ones.
+    p -= way*slope*.55/k;
+    k *= 1.55;
+  }
+  return sum;
+}
 ${COAST}
 in vec2 vUv; out vec4 o;
 void main() {
@@ -221,41 +246,27 @@ void main() {
   vec3 d = normalize(nearPoint.xyz - uCam * nearPoint.w);
   if(uEngine>.5) {
     vec3 sea = water(d);
-    if (d.y>.08) {
+    if (d.y>.08 && uCam.y>-58.) {
+      // How far a step of one pixel moves along the surface.
       vec2 hit = uCam.xz + d.xz*max(8.,-uCam.y)/d.y;
-      // The small ripples run at an angle to the big ones, so their tiles never line up into a weave.
-      const mat2 askew = mat2(.804,.595,-.595,.804);
-      float far = smoothstep(.02,.16,length(fwidth(hit)));
-      vec2 slope = (texture(uWaves,hit/8.).gb-.5)*1.03+askew*(texture(uWaves,hit*askew/2.9).gb-.5)*.63*(1.-.7*far);
-      vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
-      float cosI = dot(n,d);
-      float sparkle=pow(max(dot(reflect(d,n),normalize(vec3(uSunDir.x,-.6,-1.))),0.),32.);
-      float window = smoothstep(.647,.679,cosI);
-      vec3 sky = vec3(.41,.82,.93)*seaTint+vec3(2.,1.8,1.4)*pow(max(dot(d,uSunDir),0.),18.);
-      vec3 mirror = water(reflect(d,n))*.62+sea*(.65+.35*max(dot(n,d),0.));
-      float glimmer=pow(max(0.,dot(n,normalize(uSunDir+d))),18.);
-      float light=pow(max(dot(d,uSunDir),0.),6.);
-      vec3 crest=vec3(.5,.93,1.)*(glimmer*light*3.+sparkle*3.5*pow(max(dot(d,uSunDir),0.),3.));
-      mirror+=vec3(.008,.16,.14)*seaTint*smoothstep(.31,.57,d.y);
-      vec3 opening=normalize(vec3(uSunDir.x+.007,.478,-.88));
-      float source=max(0.,dot(d,opening));
-      float rim=pow(source,165.);
-      // Resolve short wavelets across the underside of larger swells.
-      vec2 capillary=(texture(uWaves,(hit*askew).yx*vec2(.41,.67)+uTime*.012).gb-.5)*(1.-.8*far);
-      float face=slope.x-.65*slope.y+.85*capillary.y;
-      float facet=smoothstep(-.095,.215,face);
-      // Retain broad reflections as small wavelets merge in the distance.
-      float detail = 1.-.72*far;
-      float glint=pow(facet,5.)*detail;
-      vec3 transmitted=mix(vec3(.002,.096,.205),vec3(.082,.75,.84),facet)*seaTint;
-      vec3 canopy=mix(mirror,transmitted,.84)+crest*.21;
-      float glints=smoothstep(.09,.21,slope.y+.52*slope.x+.7*capillary.x)*detail;
-      canopy+=vec3(.37,.94,1.)*seaTint*glints*(.67+rim*3.7);
-      canopy=mix(canopy,sky,.13*window);
-      float sunDisk=pow(source,860.)*smoothstep(-.055,.095,face+.8*capillary.x);
-      canopy+=vec3(.25,.96,1.)*seaTint*(.23*glint+rim*(.14+2.8*glint)+sunDisk*5.);
-      canopy+=vec3(.9,1.,1.)*sunDisk*glints*2.;
-      sea = mix(sea,canopy,smoothstep(.23,.51,d.y)*(1.-smoothstep(26.,58.,-uCam.y)));
+      vec3 swell = surfaceFromBelow(hit,dFdx(hit),dFdy(hit));
+      vec3 n = normalize(vec3(-swell.x,1.,-swell.y));
+      float cosI = dot(n,d), blur = sqrt(swell.z);
+      // Steep faces open to the sky. The others mirror the sea below, as water does past its critical angle.
+      float open = smoothstep(.36-blur,.66+blur,cosI);
+      vec3 below = mix(sea,water(reflect(d,n)),.55);
+      // Inside the bright part, faces that lean to the sun are light and the others keep the colour of the water.
+      float lean = .5+.5*clamp(dot(swell.xy,vec2(.35,-.94))*7.,-1.,1.);
+      vec3 sky = mix(vec3(.02,.33,.47),vec3(.40,.86,.95),open*(.2+.8*lean))*seaTint;
+      vec3 canopy = mix(below,sky,open*.86);
+      // The sun, bent out of place by every wave: one broken disk, and glints around it.
+      vec3 opening = normalize(vec3(uSunDir.x+.007,.478,-.88));
+      float source = max(0.,dot(d,opening));
+      float bent = max(0.,dot(normalize(d+vec3(swell.x,0.,swell.y)*1.3),opening));
+      float tight = 1./(1.+60.*swell.z);
+      canopy += vec3(.55,.97,1.)*seaTint*(pow(source,40.)*.10+pow(bent,60.)*.16+pow(bent,420.*tight)*1.5*tight);
+      canopy += vec3(.9,1.,1.)*pow(bent,2600.*tight)*5.*tight;
+      sea = mix(sea,canopy,smoothstep(.16,.50,d.y)*(1.-smoothstep(26.,58.,-uCam.y)));
     }
     if(uDebug>1. && uDebug<8. && uDebug!=5.) sea=vec3(0.);
     o = vec4(uDebug==1. ? vec3(1.) : sea,1.);
