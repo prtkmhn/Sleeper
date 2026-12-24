@@ -57,11 +57,11 @@ HoliznaCC0 released these recordings under [CC0 1.0](https://creativecommons.org
 
 AI-generated with ChatGPT for this app, then tuned, timed, softened and checked by measurement.
 
-- Rain · 9 pieces, made with ChatGPT
+- Rain · 8 pieces, made with ChatGPT
 - Recovery · 8 pieces, made with ChatGPT
-- Sleep · 9 pieces, made with ChatGPT
+- Sleep · 5 pieces, made with ChatGPT
 - Lullaby · 7 pieces, made with ChatGPT
-- Hibernation · 7 pieces, made with ChatGPT
+- Hibernation · 6 pieces, made with ChatGPT
 - Odyssey · 5 pieces, made with ChatGPT
 - Study · 5 pieces, made with ChatGPT
 - Relax · 6 pieces, made with ChatGPT

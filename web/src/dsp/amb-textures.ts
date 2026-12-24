@@ -8,6 +8,8 @@ export class Surf implements BedSource {
   private readonly body: Lowpass;
   private readonly bottom: Lowpass;
   private readonly foam: Lowpass;
+  /** A second slope: water far off, not hiss in the ear. */
+  private readonly soft: Lowpass;
   private readonly foamBottom: Lowpass;
   private readonly noise: WhiteNoise;
   private readonly current: Drift;
@@ -20,7 +22,8 @@ export class Surf implements BedSource {
     this.noise = new WhiteNoise(seed + 1);
     this.body = new Lowpass(620, sr);
     this.bottom = new Lowpass(48, sr);
-    this.foam = new Lowpass(7100, sr);
+    this.foam = new Lowpass(5200, sr);
+    this.soft = new Lowpass(4200, sr);
     this.foamBottom = new Lowpass(910, sr);
     this.current = new Drift(this.random, sr, 2, 8);
     this.newWave();
@@ -44,7 +47,7 @@ export class Surf implements BedSource {
     this.pan = (current - 0.5) * 0.38;
     const white = this.noise.tick();
     const body = this.body.tick(white) - this.bottom.tick(white);
-    const foam = this.foam.tick(white) - this.foamBottom.tick(white);
+    const foam = this.soft.tick(this.foam.tick(white) - this.foamBottom.tick(white));
     return body * (0.39 + this.size * envelope * 0.72)
       + foam * (0.036 + this.size * crest * crest * (0.18 + current * 0.08));
   }

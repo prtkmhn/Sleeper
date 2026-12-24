@@ -82,7 +82,7 @@ describe('realms', () => {
   it('uses the stage palette and ambient rain when assigning the garden look', () => {
     const rain = sceneFor('rain', { date: new Date(2026, 11, 18), daylight: 1 });
     expect(rain.tint).toEqual(waterTint(hexToRgb(STAGES.rain.look.palette[1])));
-    expect(rain.rain).toBeCloseTo(0.64);
+    expect(rain.rain).toBeCloseTo(0.52);
   });
 });
 

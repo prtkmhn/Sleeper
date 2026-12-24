@@ -661,8 +661,7 @@ export class StageBand {
   /** How loud the recording stands: behind an animal in front, with the hour and the breath, under a flat palm. */
   standing() {
     const breath = this.stage.breath ? 0.7 + 0.3 * this.meter.breath : 1;
-    const backing = this.stage.id === 'rain' ? .15 + .52 * (1 - this.mixer.fish) : 1;
-    return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * backing * 10 ** (this.bedLift / 20);
+    return (this.level < 0 ? this.lean.level : this.level) * this.master * breath * 10 ** (this.bedLift / 20);
   }
   /** The water steps back half as far as the music. */
   get behind() { return this.bed ? 10 ** (this.bedLift / 40) : 1; }

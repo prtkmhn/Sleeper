@@ -108,7 +108,7 @@
         { "species": "rockfish",   "role": "section", "part": "bells", "instrument": "piano",   "count": 4, "plays": "each sits on its own rock and glows when its piano drop plays" },
         { "species": "kelpStalks", "role": "scenery", "part": "pad",   "instrument": "strings", "count": 0, "plays": "the forest sways slowly with the low strings" }
       ],
-      "ambience": { "rain": 0.8, "thunder": 0.045 },
+      "ambience": { "rain": 0.65, "thunder": 0.045 },
       "look": { "palette": ["#041e27", "#165064", "#96c3cd", "#bfe8ff"], "light": 0.35, "fog": "medium", "rays": 0.2, "particles": "raindrops entering the water from the surface, rings on the surface", "props": ["rocks on the floor", "kelp"], "camera": "low, looking up at the rain-dimpled surface" }
     },
     "nature": {
@@ -200,7 +200,7 @@
       "cast": [
         { "species": "humpback", "role": "hero", "part": "pad", "instrument": "strings", "count": 2, "plays": "mother and calf; the mother's long pectoral fins sweep on each chord" }
       ],
-      "ambience": { "waves": 0.9, "whaleSong": 0.6 },
+      "ambience": { "waves": 0.55, "whaleSong": 0.6 },
       "look": { "palette": ["#03122a", "#084279", "#ffc091", "#e8f4ff"], "light": 0.7, "fog": "medium", "rays": 0.9, "particles": "bubbles from breaking waves", "props": ["big rolling swells on the surface"], "camera": "open blue water" }
     },
     "skipping": {
