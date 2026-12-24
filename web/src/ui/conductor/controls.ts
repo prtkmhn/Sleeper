@@ -167,14 +167,17 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(now.length>gathered.length) { labels?.show(i); light.flash('cue',0,i); }
     gathered=now;
   }
-  /** A thumb resting on open water calls everyone. The nearest comes first in line. */
-  function call(p:Sample) {
+  /** Everyone who plays, the nearest first. */
+  function nearest(p:Sample) {
     const [x,y]=norm(p), w=el.clientWidth, h=el.clientHeight;
-    const near=(world?.groups??[]).flatMap((_,i)=>{
+    return (world?.groups??[]).flatMap((_,i)=>{
       const g=muted.has(i)?null:world?.groupScreen?.(i);
       return g?[{i,d:Math.hypot((g.x-x)*w,(g.y-y)*h)}]:[];
-    }).sort((a,b)=>a.d-b.d);
-    gathered=world?.gather?.(near.map(n=>n.i),x,y)??[];
+    }).sort((a,b)=>a.d-b.d).map(n=>n.i);
+  }
+  /** A thumb that stays on open water calls everyone. The nearest comes first in line. */
+  function call(p:Sample) {
+    gathered=world?.gather?.(nearest(p),...norm(p))??[];
     if(!gathered.length) return;
     light.flash('cue',0,gathered[0]);
     command({kind:'gather'});
@@ -298,7 +301,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(hit>=0) partAction(hit,'solo');
       else {
         path.push({...p,t:p.t+300}); light.flash('accent',0,...norm(p)); cursor('crosshair');
-        if(!mouse) call(p);
+        // From here a line is a melody. Only a thumb that goes on resting calls the animals.
+        if(!mouse) timer=window.setTimeout(()=>call(p),350);
       }
     },hit>=0?HOLD_MS:mouse?420:300);
   }
@@ -396,7 +400,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       else if(kind==='choir'){command({kind,part});world.playPose?.('choir');echoesUntil=performance.now()+5000;}
       cancel();return;
     }
-    if(world?.close!==undefined && held && hit<0 && !pair && gathered.length)tune(gathered[0],false);
+    if(world?.close!==undefined && held && hit<0 && !pair && !mouse)tune(gathered[0]??nearest(a)[0],false);
     if(held && hit<0 && path.length===2 && mouse) actions.tools();
     // A fast sideways thumb stroke can start on a swimmer.
     const quick=!map && !held && !pair && !dragging && (!mouse && world?.close!==undefined || hit<0) && (mouse
