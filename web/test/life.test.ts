@@ -86,6 +86,9 @@ describe('living cast', () => {
       controlCount: 2, cast: [{ voice: 'pad' }, { voice: 'bells' }], flash: [], singUntil: [], formations: [new Formation(2), new Formation(2)],
     });
     expect(animals.call()).toBe('mola');
+    // A visitor without a part of its own, as in the Journey, still passes by.
+    animals.cast = []; animals.controlCount = 0;
+    expect(animals.call()).toBe('mola');
     expect(animals.passing).toBe(0);
     expect(animals.flashOf(0)).toBe(1);
     expect(animals.lastVisitor).toBe(0);

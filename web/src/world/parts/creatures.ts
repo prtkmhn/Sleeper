@@ -3602,7 +3602,9 @@ export class Creatures {
     this.sincePass = 0;
     this.nextPass = 20;
     this.atPass = false;
-    this.note(this.groups[index].voice);
+    // In the Journey some visitors have no part of their own.
+    const part = this.groups[index]?.voice;
+    if (part) this.note(part);
     return pod.sp.id;
   }
 
