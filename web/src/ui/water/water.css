@@ -18,16 +18,16 @@
 .heart[aria-pressed=true] { color:var(--warm); }
 .heart:active svg { transform:scale(.7); }
 
-/* the surface is the slider */
-.line { position:relative; width:100%; max-width:620px; height:60px; margin-top:-8px; pointer-events:auto; touch-action:none; cursor:grab; outline:none; }
+/* the surface is the slider, from one side of the glass to the other */
+.line { position:relative; width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)); height:60px; margin-top:-8px; pointer-events:auto; touch-action:none; cursor:grab; outline:none; }
 .line:active { cursor:grabbing; }
-.line span { position:absolute; left:26px; top:47px; font-size:14px; line-height:1; color:#d3e8e6; }
+.line span { position:absolute; left:16px; top:47px; font-size:14px; line-height:1; color:#d3e8e6; }
 .line .tide-readout {
   left:50%; transform:translateX(-50%); opacity:0; white-space:nowrap; pointer-events:none;
   font-variant-numeric:tabular-nums; color:var(--foam); text-shadow:0 1px 5px #021420;
 }
 .line:focus-visible .tide-readout, .line .tide-readout[data-dragging=true] { opacity:1; transition-duration:.08s; }
-.line span:last-child { left:auto; right:26px; }
+.line span:last-child { left:auto; right:16px; }
 .line:focus-visible::after { content:''; position:absolute; inset:4px 12px; border-radius:30px; border:1.5px dashed var(--warm); }
 
 /* three drops of clear sea */
