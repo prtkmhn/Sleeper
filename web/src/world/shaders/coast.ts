@@ -7,8 +7,9 @@ uniform vec2 uStorm; // how far the storm has come, and its lightning
 float waterline(float x, float t) {
   if (uSea == 3.) t *= .52;
   float amp = uSea == 3. ? 1.63 : uSea == 4. ? .42 : 1.;
-  return uSplit + amp*(.016*sin(5.6*x+t*.94) + .009*sin(12.*x-t*1.34)
-       + .003*sin(28.*x+t*2.1) + .0018*sin(64.*x-t*1.8));
+  // Long rounded swells. Short waves this tall made the line look drawn with a ruler.
+  return uSplit + amp*(.0165*sin(4.7*x+t*.86) + .0076*sin(10.3*x-t*1.21)
+       + .0021*sin(21.*x+t*1.7) + .0005*sin(47.*x-t*1.9));
 }
 `;
 
@@ -97,6 +98,11 @@ vec3 seaView(float x,float drop,float aspect,float px,float t,float gale,Air air
   }
   vec2 foot = vec2(z,z*z/EYE)*px;
   vec4 sea = windSea(vec2(side*z,z),t,gale,foot,9);
+  // Close by we also see the small ripples that ride on the waves.
+  vec2 fine = vec2(side*z,z)*3.4+vec2(t*.35,-t*.5);
+  float close = exp(-foot.y*9.);
+  sea.xy += close*gale*.3*(vec2(vnoise(vec3(fine,t*.7)),vnoise(vec3(fine+17.,t*.7)))-.5);
+  sea.xy += close*close*gale*.24*(vec2(vnoise(vec3(fine*2.7,t)),vnoise(vec3(fine*2.7+9.,t)))-.5);
   vec3 v = normalize(vec3(side,-drop,1.));
   vec3 n = normalize(vec3(-sea.x,1.,-sea.y));
   float rough = sqrt(sea.w), facing = max(dot(n,-v),.015);
@@ -124,11 +130,62 @@ vec3 seaView(float x,float drop,float aspect,float px,float t,float gale,Air air
   col += air.low*cap*.5*gale*exp(-foot.y*3.);
   return mix(col,air.low,.42*exp(-drop*95.));
 }
-// Water climbing the glass at the waterline: a thin bright lip, with a soft shade above it.
+// Water climbing the glass at the waterline: a soft dark fold of water, and light that catches it only here and there.
 vec3 lip(vec3 c,float x,float h,vec3 light,float t) {
-  float shade = (h-.0085)/.0052, line = (h-.0021)/.0015;
-  c *= 1.-.38*exp(-shade*shade);
-  return c+light*exp(-line*line)*(.22+.6*vnoise(vec3(x*13.,2.,t*.55)));
+  float catches = smoothstep(.42,.86,vnoise(vec3(x*7.,2.,t*.42))*.7+vnoise(vec3(x*23.,6.,t*.7))*.3);
+  float shade = (h-.0075)/.0078, line = (h-.0016)/mix(.0008,.0021,catches);
+  c *= 1.-.46*exp(-shade*shade);
+  c += light*exp(-line*line)*(.05+.95*catches);
+  // A little foam rides where the light catches.
+  float froth = .6*vnoise(vec3(x*37.+h*90.,h*150.,t*.5))+.4*vnoise(vec3(x*83.-h*210.,h*320.+4.,t*.8));
+  float foam = smoothstep(.5,.78,froth)*exp(-abs(h-.004)*260.);
+  return c+light*foam*.42*catches;
+}
+// The underside of the wave against the glass: daylight coming through its thin edge, broken by ripples.
+const float UNDER = .05;
+vec4 under(float x,float h,float aspect,vec3 light,float t) {
+  float deep = clamp(-h/UNDER,0.,1.);
+  vec2 q = vec2((x-.5)*aspect,.9)/(.42+deep);
+  q.y += .35*vnoise(vec3(q*vec2(4.,1.3)+7.,t*.3));
+  float facet = .62*vnoise(vec3(q*vec2(7.,3.1),t*.5))+.38*vnoise(vec3(q*vec2(15.,6.3)+3.,t*.8));
+  float bright = smoothstep(.44,.72,facet);
+  vec3 c = light*mix(vec3(.02,.25,.36),vec3(.5,.95,1.),bright);
+  return vec4(c,(1.-deep)*(1.-deep)*(.2+.62*bright));
+}
+// A city on the far shore: three rows of towers, hazy by day, with lit windows as the light goes.
+// p is in viewport heights from the middle of the city, at the horizon.
+vec3 city(vec3 sky,vec2 p,float px,vec3 haze,vec3 sunlight,float dark,float t) {
+  if (abs(p.x) > .27 || p.y < 0. || p.y > .1) return sky;
+  // The glow is gone before the box ends, so no edge shows in the sky.
+  sky += vec3(1.,.58,.28)*dark*.3*exp(-p.y*26.)*exp(-p.x*p.x*34.)*smoothstep(.27,.14,abs(p.x))*smoothstep(.1,.045,p.y);
+  for (int j=0;j<3;j++) {
+    float row = float(j), wide = mix(.0125,.0185,row*.5);
+    float cell = p.x/wide+row*3.7+31., id = floor(cell);
+    float seed = hash1(vec3(id,row,5.)), kind = hash1(vec3(id,row,9.));
+    float mid = (id+.5-row*3.7-31.)*wide;
+    float crowd = exp(-mid*mid*46.);
+    float tall = (.005+(.012+.062*seed*seed)*crowd)*(1.-.27*row)*(1.-smoothstep(.2,.25,abs(mid)));
+    float side = (fract(cell)-.5)*wide, half_ = wide*(.31+.17*kind), off = abs(side);
+    // Some towers step in near the top, some carry a mast.
+    float top = kind > .45 ? tall*(1.-.17*smoothstep(half_*.5-px,half_*.5+px,off)) : tall+side*.3*step(kind,.16);
+    float solid = clamp((half_-off)/px+.5,0.,1.)*clamp((top-p.y)/px+.5,0.,1.);
+    float mast = clamp((.0006-off)/px+.6,0.,1.)*step(.72,kind)*step(.35,seed)*clamp((tall*1.24-p.y)/px+.5,0.,1.);
+    float near = .34+.26*row;
+    vec3 wall = mix(haze,mix(vec3(.075,.16,.25),vec3(.018,.02,.05),dark),near);
+    // The side that faces the sun is lighter, and haze gathers at the foot.
+    wall += sunlight*.13*(1.-dark*.6)*smoothstep(-half_,half_,side)*near;
+    wall = mix(wall,haze,.45*exp(-p.y*70.)*(1.-.7*dark));
+    vec2 grid = vec2(side,p.y)/vec2(.0031,.0037);
+    vec2 pane = abs(fract(grid)-.5);
+    float shape = (1.-smoothstep(.2,.36,pane.x))*(1.-smoothstep(.2,.34,pane.y))*step(p.y,top-.003)*step(off,half_*.86);
+    float on = hash1(vec3(floor(grid)+id*17.,row+2.));
+    float lit = step(.52,on)*(.55+.45*sin(t*.11+on*90.));
+    wall += mix(vec3(.16,.2,.22)*step(.6,on),mix(vec3(1.5,.86,.36),vec3(.9,1.05,1.2),step(.9,on))*lit,dark)*shape*(.5+.5*near);
+    sky = mix(sky,wall,max(solid,mast));
+    // Aircraft lights on the masts.
+    sky += vec3(1.6,.12,.08)*dark*mast*smoothstep(.0022,0.,abs(p.y-tall*1.22))*smoothstep(.3,.9,sin(t*1.3+seed*40.));
+  }
+  return sky;
 }
 // The air and sea share a fixed, distant horizon. The nearby swell moves
 // independently. Screen y is measured in viewport heights, x in widths.
@@ -176,6 +233,10 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
       sky = mix(sky,vec3(.045,.026,.058),bird((vec2(x,y)-center)*vec2(19.,41.)*(1.+k*.27),t*2.7+k));
     }
   }
+  float cityX = shallow ? .47 : wake || sunset ? .15 : .8;
+  float dark = wake ? 1.-day : sunset ? .72 : 0.;
+  vec2 town = vec2((x-cityX)*aspect,y);
+  sky = city(sky,town,px,sky,sunlight*day,dark,t);
   // A distant rocking skiff, seen side-on here and from below in withSky.
   vec2 boat = vec2(x-.77-.08*sin(t*.15), y-.006-.0014*sin(t*1.5));
   float hull = (1.-smoothstep(.033,.038,abs(boat.x)-boat.y))*(1.-smoothstep(.002,.004,abs(boat.y)));
@@ -192,19 +253,28 @@ vec4 oceanView(vec2 uv, vec3 d, float h, float aspect, float px) {
   air.shore = 0.;
   float gale = sunset ? 1.25 : shallow ? .62 : wake ? .7 : .95;
   float roll = .0011*gale*(sin(x*aspect*31.+t*.8)+.6*sin(x*aspect*57.-t*1.1));
-  vec3 c = mix(seaView(x,roll-y,aspect,px,t*(sunset ? .7 : 1.),gale,air),sky,clamp((y-roll)/px+.5,0.,1.));
-  c = lip(c,x,h,mix(vec3(.75,.95,1.),sunlight,.4*warm)*(.2+.8*day),t);
-  return vec4(c,smoothstep(-.008,.0004,h));
+  vec3 lens = mix(vec3(.75,.95,1.),sunlight,.4*warm)*(.2+.8*day);
+  if (h < 0.) return under(x,h,aspect,lens,t);
+  float drop = max(0.,roll-y);
+  vec3 water = seaView(x,drop,aspect,px,t*(sunset ? .7 : 1.),gale,air);
+  // The city's lights stretch down the water in broken columns.
+  float column = vnoise(vec3(town.x*120.,3.,1.))*smoothstep(.3,.62,vnoise(vec3(town.x*60.,40.*log(drop+.004),t*.9)));
+  water += vec3(1.,.6,.27)*dark*column*exp(-town.x*town.x*46.)*exp(-drop*42.)*.8;
+  vec3 c = mix(water,sky,clamp((y-roll)/px+.5,0.,1.));
+  c = lip(c,x,h,lens,t);
+  return vec4(c,1.);
 }
 
 vec4 shoreline(vec2 uv,vec3 d) {
   float t = uTime;
   float h = uv.y - waterline(uv.x,t);
   float px = fwidth(uv.y), aspect = px/max(1e-6,fwidth(uv.x));
-  if (h < -.0085) discard;
+  if (h < -UNDER) discard;
   if (uSea > 0.) return oceanView(uv,d,h,aspect,px);
   // The trees and clouds live beyond the swell. Only their reflection
   // should travel with the wave against the lens.
+  vec3 lens = vec3(.8,1.,.95)*(1.-.45*uStorm.x);
+  if (h < 0.) return under(around(uv.x),h,aspect,lens,t);
   vec2 q = vec2(around(uv.x),uv.y-uSplit);
   vec3 sky = mix(vec3(.65,1.,1.6),vec3(.016,.21,.78),smoothstep(.03,.27,q.y));
   vec3 wind = vec3(q.x*3.+t*.017,q.y*10.,1.9);
@@ -225,6 +295,6 @@ vec4 shoreline(vec2 uv,vec3 d) {
   Air air = Air(vec3(.65,1.,1.6),vec3(.05,.3,.95),vec3(1.1,1.1,.95),vec2(.62,.2),vec3(0.),1.);
   vec3 c = mix(seaView(q.x,.051-q.y,aspect,px,t,.62,air),sky,clamp((q.y-.051)/px+.5,0.,1.));
   c *= mix(vec3(1.),vec3(.62,.68,.76),uStorm.x)*(1.+.8*uStorm.y);
-  return vec4(lip(c,q.x,h,vec3(.8,1.,.95)*(1.-.45*uStorm.x),t),smoothstep(-.008,.0004,h));
+  return vec4(lip(c,q.x,h,lens,t),1.);
 }
 `;

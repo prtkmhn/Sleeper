@@ -755,8 +755,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       gl.uniform1f(backdrop.u.uSplit, split);
       const across = 2 * Math.atan(shotLens * aspect);
       gl.uniform2f(backdrop.u.uPan, ly / across, 2 * Math.PI / across);
-      // Maximum swell is 1.63 * .0298 plus the .0085 transition in shoreline().
-      const bottom = Math.max(0, Math.floor(ch * (split - .06)));
+      // Maximum swell is 1.63 * .0267 plus the .05 underside of the wave in shoreline().
+      const bottom = Math.max(0, Math.floor(ch * (split - .095)));
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, bottom, cw, ch - bottom);
       gl.bindVertexArray(emptyVao);
