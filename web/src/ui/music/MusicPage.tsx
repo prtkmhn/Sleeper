@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { loadBank } from '../../audio/bank';
 import { player } from '../../audio/player';
-import { feedbackJson, readFeedback, STORAGE, withReview, type Vote } from '../../core/auditions';
+import { feedbackJson, keepFeedback, readFeedback, VOTES, withReview, type Vote } from '../../core/auditions';
 import { STAGES } from '../../core/stage';
 import type { SampleBank } from '../../dsp/sampler';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/store';
-import { Close, Heart, Pause, Play } from '../icons';
+import { Close, FACE, Pause, Play } from '../icons';
 import { Slide } from '../water/Slide';
 import { clock, minutes, pick, SOLO_SECONDS, songs, type Filter, type Item, type Song } from './pieces';
 import { wav } from './solo';
@@ -154,8 +154,10 @@ export function MusicPage({ onClose }: { onClose?(): void }) {
   useEffect(() => { if (status === 'playing' && item) setVotes(v => withReview(v, item.id)); }, [status, item]);
   useEffect(() => {
     if (!votes.size) return;
-    try { localStorage.setItem(STORAGE, JSON.stringify(Object.fromEntries(votes))); } catch { setUnsaved(true); }
+    if (!keepFeedback(votes)) setUnsaved(true);
   }, [votes]);
+  // The app's own music follows your votes, once you are back in it.
+  useEffect(() => () => player.beds.judge(), []);
 
   const shown = useMemo(() => all && pick(all, filter, votes), [all, filter, votes]);
   const every = useMemo(() => all?.flatMap(s => [...s.pieces, ...s.animals.flatMap(a => a.items)]) ?? [], [all]);
@@ -173,9 +175,9 @@ export function MusicPage({ onClose }: { onClose?(): void }) {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   };
 
-  const hearts = (of: Item) => <>{(['Love', 'Pass'] as const).map(v => {
-    const on = votes.get(of.id)?.vote === v;
-    return <button key={v} className={'music-vote' + (on ? ' on' : '')} aria-label={`${v} ${of.title}`} aria-pressed={on} onClick={() => vote(of, v)}>{v === 'Love' ? <Heart on={on} /> : 'Pass'}</button>;
+  const hearts = (of: Item) => <>{VOTES.map(([v, word]) => {
+    const on = votes.get(of.id)?.vote === v, Icon = FACE[v];
+    return <button key={v} className={'music-vote' + (on ? ' on' : '')} aria-label={`${word} ${of.title}`} aria-pressed={on} title={word} onClick={() => vote(of, v)}><Icon on={on} /></button>;
   })}</>;
 
   return <dialog ref={root} className="music" aria-label="All the music" onCancel={e => { e.preventDefault(); onClose?.(); }}

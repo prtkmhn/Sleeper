@@ -2,7 +2,7 @@ import type { Part } from '../../core/types';
 import { STAGES, stagesIn, STAGE_WORLDS, WORLD_NAME } from '../../core/stage';
 import { CELL } from '../../core/voices';
 import { animalName } from '../fish';
-import type { Feedback } from '../../core/auditions';
+import { bedId, type Feedback } from '../../core/auditions';
 
 export type Maker = 'person' | 'chatgpt' | 'animal';
 /** One thing to listen to: a recording from beds.json, or one animal playing alone (made on the spot). */
@@ -24,7 +24,7 @@ export function songs(beds: { songs: Record<string, { pieces: Bed[] }> }): Song[
     const { name, world, cast } = STAGES[id];
     const pieces = [...(beds.songs[id]?.pieces ?? [])].sort((a, b) => number(a.file) - number(b.file)).map((p): Item => {
       const n = number(p.file), ai = n >= 21;
-      return { id: 'bed:' + p.file.replace(/\.\w+$/, ''), song: id, title: `${name} ${n}`, maker: ai ? 'chatgpt' : 'person', seconds: p.seconds,
+      return { id: bedId(p.file), song: id, title: `${name} ${n}`, maker: ai ? 'chatgpt' : 'person', seconds: p.seconds,
         by: ai ? 'ChatGPT' : p.from.split(/, (?=\d+-\d+ s)/)[0].replace(/^HoliznaCC0, (.*)$/, '$1 by HoliznaCC0').replace(/Â·/g, '·'),
         url: import.meta.env.BASE_URL + 'beds/' + p.file };
     });

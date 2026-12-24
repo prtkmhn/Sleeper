@@ -17,6 +17,7 @@ import { useDeliberateTaps } from './taps';
 import { Start } from './water/Start';
 import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
+const FeedbackSheet = lazy(() => import('./Feedback').then((m) => ({ default: m.FeedbackSheet })));
 const MusicPage = lazy(() => import('./music/MusicPage').then((m) => ({ default: m.MusicPage })));
 
 export const OPEN_SOUND_MOOD = 'lull:open-sound-mood';
@@ -97,6 +98,7 @@ export function App() {
       {(sheet === 'mix' || sheet === 'noise') && (stageFor(soundingModeId())
         ? <Mixer noiseFirst={sheet === 'noise'} onClose={close} /> : <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />)}
       {sheet === 'music' && <Suspense fallback={null}><MusicPage onClose={close} /></Suspense>}
+      {sheet === 'feel' && <Suspense fallback={null}><FeedbackSheet song={soundingModeId()} onClose={close} /></Suspense>}
       {sheet === 'sensors' && <SensorsSheet onClose={close} />}
       {sheet === 'settings' && (
         <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />

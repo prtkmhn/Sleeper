@@ -16,3 +16,9 @@ export const Spark = () => <svg viewBox="0 0 24 24" width="20" height="20" {...s
 export const Headphones = () => <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M4 15v-3a8 8 0 0116 0v3" /><rect x="3.5" y="14" width="4" height="6" rx="1.5" /><rect x="16.5" y="14" width="4" height="6" rx="1.5" /></svg>;
 export const Chart = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
 export const Undo = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M8.5 4.5 4.5 8.5l4 4M5 8.5h9a5.5 5.5 0 0 1 0 11H8" /></svg>;
+/** A drop that smiles, and one with its mouth turned down. */
+const Drop = ({ on, mouth }: { on: boolean; mouth: string }) => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M12 3.2c3 3.500 6.800 6.600 6.800 11a6.800 6.800 0 01-13.600 0c0-4.400 3.800-7.500 6.800-11z" fill={on ? 'currentColor' : 'none'} /><g stroke={on ? '#0a2b3a' : 'currentColor'}><path d={mouth} /><path d="M9.600 12.400v.1M14.400 12.400v.1" strokeWidth={2.200} /></g></svg>;
+export const Smile = ({ on = false }: { on?: boolean }) => <Drop on={on} mouth="M9.300 15.600c1.500 1.700 3.900 1.700 5.400 0" />;
+export const Frown = ({ on = false }: { on?: boolean }) => <Drop on={on} mouth="M9.300 17c1.500-1.700 3.900-1.700 5.400 0" />;
+export const FACE = { Love: Heart, Like: Smile, Pass: Frown };
+export const SendIcon = () => <svg viewBox="0 0 24 24" width="24" height="24" {...s}><path d="M12 15V4m0 0L8 8m4-4l4 4M5 13v5.500c0 .800.700 1.500 1.500 1.500h11c.800 0 1.500-.700 1.500-1.500V13" /></svg>;

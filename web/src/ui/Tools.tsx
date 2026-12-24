@@ -3,7 +3,7 @@ import { mixFor } from '../core/mix';
 import { soundingModeId, useSession } from '../state/session';
 import { useSettings } from '../state/store';
 import { tempLabel } from './format';
-import { Gear, Globe, Headphones, Heart, Sensors } from './icons';
+import { Gear, Globe, Headphones, Heart, Sensors, Smile } from './icons';
 import { NOISE_ICON, PIECE_ICON } from './mixer/sounds';
 import { Sheet } from './Sheet';
 import { tiltSupported } from './tilt';
@@ -19,11 +19,11 @@ export const ToolsIcon = () => <svg className="octo" viewBox="0 0 48 48" aria-hi
   <g className="eyes" fill="#0a2b3a" stroke="none"><ellipse cx="19" cy="20.500" rx="2.300" ry="2.900" /><ellipse cx="29" cy="20.500" rx="2.300" ry="2.900" /></g>
 </svg>;
 
-export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'settings' | 'end';
+export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'feel' | 'settings' | 'end';
 
 /** The names, for the page that explains them. */
 export const TOOL_NAMES: Record<ToolId, string> = { mix: 'Mix', noise: 'Noise', mood: 'Mood', favorite: 'Favorite', day: 'Body and weather', tilt: 'Tilt to look', output: 'Audio output',
-  map: 'Ocean map', journey: 'Journey of life', music: 'All the music', help: 'How to play', settings: 'Settings', end: 'End session' };
+  map: 'Ocean map', journey: 'Journey of life', music: 'All the music', feel: 'How is it?', help: 'How to play', settings: 'Settings', end: 'End session' };
 
 /** Every tool as a bubble that already says how it stands. */
 export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
@@ -44,6 +44,7 @@ export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
     ...(map ? [['map', 'Ocean map', 'four worlds', <Globe />] as [ToolId, string, string, ReactNode]] : []),
     ...(journey ? [['journey', 'Journey of life', 'the long story', draw('M12 12c0-1 1.5-1 1.5.500 0 2-3.5 2-3.5-1 0-3.5 6-3.5 6 1 0 5.5-8.5 5-8.5-1.5C7.5 4.5 18.5 4 19 12c.3 5-4 8.5-9 8')] as [ToolId, string, string, ReactNode]] : []),
     ['music', 'All the music', 'every piece', PIECE_ICON],
+    ['feel', 'How is it?', 'love, like, hate', <Smile />],
     ['help', 'How to play', 'every gesture', draw('M9 12V5.5a1.6 1.6 0 0 1 3.2 0V11m0-1a1.6 1.6 0 0 1 3.2 0v1.5m0-.5a1.5 1.5 0 0 1 3 0V15c0 3.5-2.2 6-5.7 6-2.7 0-4-1-5.3-3.2L5 13.8c-.7-1.4 1.2-2.5 2.2-1.3L9 14.5')],
     ['settings', 'Settings', 'and your week', <Gear />],
     ...(inSession ? [['end', 'End session', 'back to the song', draw('M7 7h10v10H7z')] as [ToolId, string, string, ReactNode]] : []),

@@ -33,3 +33,19 @@
 
 /* What the music is following right now. */
 .now-line { display:block; margin:-4px auto 0; min-height:36px; padding:4px 16px; pointer-events:auto; font:400 15px/1.3 var(--hand); color:#d5ebea; text-shadow:0 0 3px #021420,0 1px 8px #021420; }
+
+/* How is it? Three drops for each thing you can have an opinion on. */
+.feel { list-style:none; margin:4px 0 6px; padding:0; display:grid; gap:10px; }
+.feel li { display:grid; grid-template-columns:1fr repeat(3,54px); align-items:center; gap:4px; font-family:var(--hand); color:var(--foam); }
+.feel li > span b { display:block; font-weight:400; font-size:19px; line-height:1.15; } .feel li > span i, .feel-notes i { display:block; font-style:normal; font-size:14px; line-height:1.25; color:#bfd9d8; }
+.feel-drop { display:grid; justify-items:center; min-height:64px; color:var(--foam); font-family:var(--hand); }
+.feel-drop span { display:grid; place-items:center; width:44px; height:44px; border-radius:51% 49% 48% 52%/49% 52% 48% 51%; transition:transform .45s cubic-bezier(.3,1.7,.5,1);
+  background:radial-gradient(circle at 34% 24%,#ffffff70 0 3%,#fff0 13%),radial-gradient(circle at 50% 112%,#8fe0e24d,#8fe0e200 56%); box-shadow:inset 0 0 0 1.2px #cdf3f580,inset 0 -5px 11px #a5e8ea2b; }
+.feel-drop small { font-size:14px; line-height:1.3; color:#cfe5e3; } .feel-drop:active span { transform:scale(.84); }
+.feel-drop[aria-pressed=true] { color:var(--warm); } .feel-drop[aria-pressed=true] small { color:var(--warm); }
+.feel-drop[aria-pressed=true] span { transform:scale(1.08); box-shadow:inset 0 0 0 1.2px #ffe6b0b0,0 0 16px #ffe6b02e; }
+.feel-drop.Pass[aria-pressed=true], .feel-drop.Pass[aria-pressed=true] small { color:#a9c9ff; } .feel-drop.Pass[aria-pressed=true] span { box-shadow:inset 0 0 0 1.2px #a9c9ffb0,0 0 16px #a9c9ff2e; }
+.feel-words { width:100%; box-sizing:border-box; padding:12px 16px; border:0; border-radius:26px 22px 28px 20px; background:#06283a73; box-shadow:inset 0 0 0 1.2px #cdf3f54d; color:var(--foam); font:400 17px/1.4 var(--hand); resize:none; }
+.feel-words::placeholder { color:#b9d6d6; }
+.feel-notes { list-style:none; margin:10px 0 0; padding:0; } .feel-notes li { display:grid; grid-template-columns:1fr 44px; align-items:center; font:400 17px/1.35 var(--hand); color:var(--foam); overflow-wrap:anywhere; }
+.feel-notes button { width:44px; height:44px; font-size:22px; color:#b9d6d6; }

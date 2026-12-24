@@ -39,7 +39,9 @@ export function imported(file: File): Track {
     source: 'My files', category: 'Private', file };
 }
 
-export type Vote = 'Love' | 'Pass';
+/** Love plays more often, Pass is what the screen calls Hate: it never plays again. */
+export type Vote = 'Love' | 'Like' | 'Pass';
+export const VOTES: [Vote, string][] = [['Love', 'Love'], ['Like', 'Like'], ['Pass', 'Hate']];
 export type Review = { heard: boolean; vote?: Vote };
 export type Feedback = Map<string, Review>;
 export const STORAGE = 'lull.listening.v1';
@@ -51,7 +53,7 @@ export function readFeedback(): Feedback {
     for (const [id, value] of Object.entries(entries as Record<string, Review>)) {
       if (!value || typeof value.heard !== 'boolean') continue;
       const { heard, vote } = value;
-      saved.set(id, { heard, vote: vote === 'Love' || vote === 'Pass' ? vote : undefined });
+      saved.set(id, { heard, vote: VOTES.some(([v]) => v === vote) ? vote : undefined });
     }
   } catch { /* Storage may be unavailable. The current round still works. */ }
   return saved;
@@ -63,6 +65,39 @@ export function withReview(feedback: Feedback, id: string, vote?: Vote): Feedbac
   const next = new Map(feedback);
   next.set(id, vote ? { ...current, vote: current.vote === vote ? undefined : vote } : { ...current, heard: true });
   return next;
+}
+
+export function keepFeedback(feedback: Feedback): boolean {
+  try { localStorage.setItem(STORAGE, JSON.stringify(Object.fromEntries(feedback))); return true; } catch { return false; }
+}
+/** The id of a recording, from its file. */
+export const bedId = (file: string) => 'bed:' + file.replace(/\.\w+$/, '');
+
+/** Your own words, with what was playing when you wrote them. */
+export interface Note { at: number; about: string; text: string }
+const NOTES = 'lull.notes.v1';
+export function readNotes(): Note[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(NOTES) ?? '[]');
+    return Array.isArray(list) ? list.filter(n => typeof n?.text === 'string' && typeof n.about === 'string' && Number.isFinite(n.at)) : [];
+  } catch { return []; }
+}
+export function keepNotes(notes: Note[]): boolean {
+  try { localStorage.setItem(NOTES, JSON.stringify(notes)); return true; } catch { return false; }
+}
+
+const ABOUT: Record<string, string> = { engine: 'all of it', animals: 'the animals', look: 'the picture' };
+/** "bed:focus-22" is Focus 22, "look:focus" is Focus, the picture. */
+export function nameOf(id: string): string {
+  const [kind, rest = '', ...more] = id.split(':'), [, song, n] = /^(.*?)(?:-(\d+))?$/.exec(rest)!;
+  return [(STAGES[song]?.name ?? rest) + (n ? ' ' + n : ''), ABOUT[kind], ...more].filter(Boolean).join(', ');
+}
+/** Everything you said, as plain words to send to someone. */
+export function feedbackText(feedback: Feedback, notes: Note[]): string {
+  const said = [...feedback].filter(([, r]) => r.vote);
+  const lists = VOTES.map(([v, word]) => [word, said.filter(([, r]) => r.vote === v).map(([id]) => '- ' + nameOf(id))] as const);
+  return ['What I think of Lull', ...lists.filter(([, l]) => l.length).map(([word, l]) => word + '\n' + l.join('\n')),
+    ...(notes.length ? ['In my words\n' + notes.map(n => `- ${new Date(n.at).toLocaleString()}, ${n.about}: ${n.text}`).join('\n')] : [])].join('\n\n');
 }
 
 export function feedbackJson(feedback: Feedback, tracks: Track[]) {

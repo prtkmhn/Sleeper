@@ -32,7 +32,7 @@ import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
-export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe' | 'music';
+export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe' | 'music' | 'feel';
 
 const getTelemetry = () => player.telemetry;
 
@@ -398,7 +398,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     else if (id === 'help') setHelp(true);
     else if (id === 'journey') { openMap(false); void startSession('journey'); }
     else if (id === 'end') endSession();
-    else if (id === 'music') onSheet('music');
+    else if (id === 'music' || id === 'feel') onSheet(id);
   };
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
@@ -461,7 +461,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {tool !== 'listen' && <button className="water-action dive-back" onClick={() => openMap(false)}>Dive back</button>}
         {!mapOn && !closingJourney && <>
           <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
-            onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} />
+            onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} onFeel={() => onSheet('feel')} />
           <Line value={st.tide} onPreview={value => player.setTide(value)} onChange={(tide) => {
             settings.set({ tide }); did('tide');
           }} />
@@ -477,7 +477,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {help && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
-        tools={['mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','settings']} />}
+        tools={['mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
         <Tools onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}

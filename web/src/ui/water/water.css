@@ -13,7 +13,10 @@
 .names { position:relative; width:calc(100% - 48px); max-width:520px; height:46px; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; }
 .name { position:absolute; left:0; bottom:0; padding:0; white-space:nowrap; font-size:36px; line-height:46px; letter-spacing:-.012em; color:var(--foam); transform-origin:0 82%; text-shadow:0 0 24px #021420b0,0 1px 4px #0214208c; will-change:transform; }
 .name::after { content:''; position:absolute; inset:-14px -10px; }
-.heart { position:absolute; left:0; bottom:1px; width:44px; height:44px; display:grid; place-items:center; color:var(--foam); }
+.hearts { position:absolute; left:0; bottom:1px; width:44px; height:44px; }
+.heart { position:absolute; inset:0; display:grid; place-items:center; color:var(--foam); }
+/* A small bubble that rose from the heart: what do you think of it? */
+.heart.feel-open { inset:-44px 0 44px; }
 .heart svg { width:19px; height:19px; overflow:visible; transition:transform .35s cubic-bezier(.3,1.9,.5,1); }
 .heart[aria-pressed=true] { color:var(--warm); }
 .heart:active svg { transform:scale(.7); }
@@ -53,7 +56,7 @@
 
 /* left alone, the water sinks and only the sea is there */
 .garden .g-foot { transition:none; }
-.names, .name, .heart, .line span, .berth i { transition:opacity .6s; }
+.names, .name, .hearts, .heart, .line span, .berth i { transition:opacity .6s; }
 .garden[data-still] .g-foot { opacity:1; }
 .garden[data-still] :is(.line span, .berth i) { opacity:0; transition-duration:1.6s; }
 .drop > * { transition:opacity .6s; }

@@ -4,6 +4,7 @@
 // same piece again, so a slow or lost download is never heard as silence.
 import { keys } from '../dsp/score';
 import type { BedPlan } from '../dsp/bed';
+import { bedId, readFeedback, type Vote } from '../core/auditions';
 
 export interface BedPiece {
   file: string;
@@ -27,6 +28,8 @@ export interface BedHost {
   fetch(piece: BedPiece, signal: AbortSignal): Promise<ArrayBuffer>;
   decode(data: ArrayBuffer, rate: number): Promise<AudioBuffer>;
 }
+
+const said = (file: string) => readFeedback().get(bedId(file))?.vote;
 
 const base = `${import.meta.env?.BASE_URL ?? '/'}beds/`;
 /** Changes whenever the entry of a piece does, so an old recording is never played with new notes. */
@@ -123,7 +126,7 @@ export class Beds {
   /** Fetching or decoding: one thing at a time, also across songs, so a quick swipe never piles up decoded music. */
   private busy = false;
 
-  constructor(private tell: (plan: BedPlan) => void, private host: BedHost = web, private random: () => number = Math.random) {}
+  constructor(private tell: (plan: BedPlan) => void, private host: BedHost = web, private random: () => number = Math.random, private vote: (file: string) => Vote | undefined = said) {}
 
   /** Read the list of songs that have recorded music. Without it every song plays as it is written. */
   load(): Promise<void> {
@@ -159,11 +162,33 @@ export class Beds {
         this.leaving.push({ song: old, until: now + LEAVE + 0.1 });
       } else this.silence(old);
     }
-    const all = this.songs?.[id], loose = this.stepped ? all?.pieces.filter(p => !p.beat) : undefined;
-    const spec = all && loose?.length ? { ...all, pieces: loose } : all;
-    this.song = spec?.pieces?.length && keys[spec.key] !== undefined
-      ? { spec, order: new Shuffle(spec.pieces.length, this.random, (a, b) => !spec.pieces[a].avoid?.includes(spec.pieces[b].file)), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
+    const spec = this.wanted(id);
+    this.song = spec?.pieces.length && keys[spec.key] !== undefined
+      ? { spec, order: this.deal(spec), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
     this.report(PATIENCE);
+  }
+
+  /** The pieces of a song as you want them: what you hate is out, what you love comes twice a round. */
+  private wanted(id: string): BedSong | undefined {
+    const all = this.songs?.[id];
+    if (!all?.pieces) return undefined;
+    const votes = new Map(all.pieces.map(p => [p, this.vote(p.file)])), kept = all.pieces.filter(p => votes.get(p) !== 'Pass');
+    const some = kept.length ? kept : all.pieces, loose = this.stepped ? some.filter(p => !p.beat) : [];
+    const pieces = loose.length ? loose : some;
+    return { ...all, pieces: pieces.length > 2 ? [...pieces, ...pieces.filter(p => votes.get(p) === 'Love')] : pieces };
+  }
+  private deal({ pieces }: BedSong): Shuffle {
+    return new Shuffle(pieces.length, this.random, (a, b) => pieces[a] !== pieces[b] && !pieces[a].avoid?.includes(pieces[b].file));
+  }
+  /** What is playing now, as the id you vote on. */
+  get current(): string | undefined { return this.song?.voices.length ? bedId(this.song.voices[0].piece.file) : undefined; }
+  /** You voted. A piece you hate goes out over three seconds and another comes in; anything else counts from the next piece on. */
+  judge(): void {
+    const s = this.song, id = this.id, spec = this.wanted(id);
+    if (!s || !spec) return;
+    if ([...s.voices, s.ready, s.data].every(v => !v || spec.pieces.includes(v.piece))) { s.spec = spec; s.order = this.deal(spec); return; }
+    this.id = '';
+    this.choose(id);
   }
 
   /** Your steps set the pace of the band: from here on only recordings without a beat of their own. */
@@ -266,14 +291,16 @@ export class Beds {
     void this.host.fetch(piece, s.stop.signal).catch(() => { /* asked again when its turn comes */ }).finally(() => { this.busy = false; });
   }
   private async fetch(s: Playing): Promise<void> {
-    const piece = s.spec.pieces[s.order.next()];
+    let piece = s.spec.pieces[s.order.next()];
+    // A piece you love lies in the round twice: never right after itself.
+    if (piece === s.voices.at(-1)?.piece) piece = s.spec.pieces[s.order.next()];
     s.asked.add(piece);
     const bytes = await this.host.fetch(piece, s.stop.signal);
-    if (s === this.song) s.data = { piece, bytes };
+    if (s === this.song && s.spec.pieces.includes(piece)) s.data = { piece, bytes };
   }
   private async decode(s: Playing): Promise<void> {
     const { piece, bytes } = s.data!, buffer = await this.host.decode(bytes, piece.rate ?? 48000);
-    if (s !== this.song) return;
+    if (s !== this.song || !s.spec.pieces.includes(piece)) return;
     s.ready = { piece, buffer };
     s.data = undefined;
   }

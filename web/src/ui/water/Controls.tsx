@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Heart } from '../icons';
+import { Heart, Smile } from '../icons';
 import { Swimmer } from './Swimmer';
 import { MixIcon, ToolsIcon } from '../Tools';
 import { followers, push, surface, want } from './tide';
@@ -199,11 +199,11 @@ const SMALL = .5, ease = (k: number) => k * k * (3 - 2 * k), clamp = (v: number)
  * The songs of a world float past on the water. The one that plays is large at the left; the next one waits small at
  * the right, and grows as you pull it over.
  */
-export function Names({ songs, current, favorite, onPick, onStep, onFavorite }: {
+export function Names({ songs, current, favorite, onPick, onStep, onFavorite, onFeel }: {
   songs: { id: string; name: string }[]; current: string; favorite: boolean;
-  onPick(id: string): void; onStep(dir: 1 | -1): void; onFavorite(): void;
+  onPick(id: string): void; onStep(dir: 1 | -1): void; onFavorite(): void; onFeel(): void;
 }) {
-  const root = useRef<HTMLDivElement>(null), heart = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null), heart = useRef<HTMLSpanElement>(null);
   const n = songs.length, index = Math.max(0, songs.findIndex((s) => s.id === current));
   // `at` runs on without wrapping, so going round from the last song to the first is one step like any other.
   const at = useRef(index), goal = useRef(index), drag = useRef<{ x: number; from: number; moved: boolean; t: number } | null>(null), speed = useRef(0);
@@ -275,7 +275,10 @@ export function Names({ songs, current, favorite, onPick, onStep, onFavorite }: 
     onClickCapture={(e) => { if (Math.abs(at.current - goal.current) > .08) e.stopPropagation(); }}>
     {songs.map((s) => <button key={s.id} type="button" className="name" aria-current={s.id === current} aria-label={s.name}
       tabIndex={s.id === current ? -1 : 0} onClick={() => { if (s.id !== current) onPick(s.id); }}>{s.name}</button>)}
-    <button ref={heart} type="button" className="heart" aria-pressed={favorite} aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFavorite}><Heart on={favorite} /></button>
+    <span ref={heart} className="hearts">
+      <button type="button" className="heart" aria-pressed={favorite} aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFavorite}><Heart on={favorite} /></button>
+      <button type="button" className="heart feel-open" aria-label="Love, like or hate it" title="How is it?" onClick={onFeel}><Smile /></button>
+    </span>
   </div>;
 }
 

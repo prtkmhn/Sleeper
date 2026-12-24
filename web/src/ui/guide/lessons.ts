@@ -56,6 +56,7 @@ export const BUTTONS: Point[] = [
   { at: '.dock .drop[aria-label="Mix"]', title: 'Mix', text: 'Make any animal louder or softer. Add rain, waves or noise.' },
   { at: '.dock .drop[aria-label="Tools"]', title: 'Tools', text: 'Everything else. “How to play” in there shows every move again.' },
   { at: '.heart', title: 'The heart', text: 'Keeps this song in Favorites.' },
+  { at: '.feel-open', title: 'The little face', text: 'Love, like or hate it. What you hate never plays again.' },
   { at: '.world-name', title: 'The name of the sea', text: 'Opens the ocean map: four seas, four songs in each.' },
   { at: '.now-line', title: 'What the music follows', text: 'The hour, and if you like the weather, your pulse or your steps.' },
 ];
@@ -71,6 +72,7 @@ export const TOOL_ABOUT: Record<ToolId, string> = {
   map: 'All four seas at once. Tap one to dive in.',
   journey: 'The story of life, told by one long piece of music.',
   music: 'Every piece of music in Lull, one by one.',
+  feel: 'Love, like or hate what you hear and see. It changes what plays.',
   help: 'This page.',
   settings: 'Breathing guide, audio output and your week of listening.',
   end: 'Leaves the session and goes back to the song.',
