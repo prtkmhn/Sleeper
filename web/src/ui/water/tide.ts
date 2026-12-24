@@ -46,6 +46,8 @@ export const want = {
   ebb: false,
   /** The simple look: the line lies almost flat, and at rest all of it sinks away, the drops too. */
   easy: false,
+  /** Something is happening in the sea itself: the controls are under water, whatever else is going on. */
+  away: false,
   /** An open menu lifts the water to this height; null when none is open. */
   menu: null as number | null,
   /** A menu being pulled down, in pixels. */
@@ -106,8 +108,8 @@ function frame(ms: number): void {
   const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)), t = still.matches ? 0 : ms / 1000;
   last = ms;
   if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; }
-  const menu = want.menu !== null;
-  const goal = menu ? want.menu! + want.pull : want.ebb ? H + (want.easy ? 60 : -20) : want.line;
+  const menu = want.menu !== null, ebb = want.ebb || want.away, gone = ebb && want.easy || want.away;
+  const goal = menu ? want.menu! + want.pull : ebb ? H + (gone ? 60 : -20) : want.line;
   if (!awake) { tide.x = H + 40; awake = true; }
   if (still.matches) { tide.x = goal; tide.v = 0; }
   // Under a finger it follows at once; let go and it is water again.
@@ -120,7 +122,7 @@ function frame(ms: number): void {
   held.to(want.holding || lamp ? 1 : 0, dt);
   if (want.holding) push(beadX, 190 * dt + Math.abs(bead.x - was) * span * 2.4, 20);
   for (let left = dt; left > 1e-4; left -= 1 / 120) settle(Math.min(left, 1 / 120));
-  swell.to((want.playing ? 1 : .22) * (menu ? .5 : want.ebb ? .55 : 1) * (want.easy ? .3 : 1), dt);
+  swell.to((want.playing ? 1 : .22) * (menu ? .5 : ebb ? .55 : 1) * (want.easy ? .3 : 1), dt);
   const v = bead.x, tall = (1.5 + 10 * v ** 1.25) * swell.x;
   let stir = 0;
   for (let i = 0; i < TIDE_N; i++) {
@@ -133,15 +135,15 @@ function frame(ms: number): void {
     look.heights[i] = tide.x + offset[i] + wave * grow + lead;
     stir = Math.max(stir, Math.abs(speed[i]));
   }
-  look.solid = solid.to(menu ? .95 : want.ebb ? .74 : .88, dt);
+  look.solid = solid.to(menu ? .95 : ebb ? .74 : .88, dt);
   look.reach = reach.to(menu ? Math.max(260, (H - want.menu!) * .82) : 150, dt);
   look.light = light.to(want.playing ? 1 : .3, dt);
-  look.glass = glass.to(want.ebb && !menu ? .5 : 1, dt);
-  beadSize.to(lamp ? 3.4 : want.map || menu || want.ebb ? 0 : 6.6, dt);
+  look.glass = glass.to(ebb && !menu ? .5 : 1, dt);
+  beadSize.to(lamp ? 3.4 : want.map || menu || ebb ? 0 : 6.6, dt);
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
   let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
-    const r = menu && i > 2 || !menu && want.easy && want.ebb ? 0 : d.r; // a menu brings three drops of its own
+    const r = menu && i > 2 || !menu && gone ? 0 : d.r; // a menu brings three drops of its own
     press[i].to(d.down ? 1 : 0, dt); size[i].to(r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
     springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(r, .3);

@@ -46,6 +46,10 @@ export interface Settings {
   easy: boolean;
   /** In the simple look, whisper a new move now and then. */
   tips: boolean;
+  /** Animals you drew, up to three, as lines of the finger. They live in your sea and nowhere else. */
+  drawn: number[][][];
+  /** With a timer the sea falls asleep with you: it darkens as the time runs, and the stars of the deep come out. */
+  dive: boolean;
   /** Tilt the phone to look around the water. */
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
@@ -96,6 +100,8 @@ const DEFAULTS: Settings = {
   touch: 1,
   easy: true,
   tips: false,
+  drawn: [],
+  dive: true,
   tilt: true,
   texture: 0.5,
   tide: 0.5,
@@ -149,6 +155,7 @@ export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved)
   mixes: saved.mixes && typeof saved.mixes === 'object' ? saved.mixes : {},
   kept: saved.kept && typeof saved.kept === 'object' ? saved.kept : {},
   lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',
+  drawn: Array.isArray(saved.drawn) ? saved.drawn.filter((a) => Array.isArray(a) && a.every(Array.isArray)).slice(-3) : [],
   favorites: migratedEntries(saved.favorites),
   recents: migratedEntries(saved.recents),
 }));

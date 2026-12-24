@@ -89,6 +89,8 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
           })}
         </div>}
         <p className="hint">{about}</p>
+        <label className="toggle"><span>The sea falls asleep with you</span>
+          <input type="checkbox" aria-label="The sea falls asleep with you" checked={st.dive} onChange={(e) => settings.set({ dive: e.target.checked })} /></label>
         <div className="chips">
           {s.timerKind !== 'none' && !st.easy && <button className="chip" onClick={() => setTimer('none')}>No timer</button>}
           <button className={`chip ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setPage('intervals')}>Focus intervals</button>

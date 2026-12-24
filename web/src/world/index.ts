@@ -21,7 +21,7 @@ import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
 import { BACKDROP_FS, setBackdrop } from './shaders/backdrop';
-import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
+import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, project, scale, smooth, sub } from './math';
 import type { Rows } from './parts/places';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
@@ -31,6 +31,8 @@ import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Splashes } from './parts/splash';
+import { Lights } from './parts/lights';
+import type { Stroke } from '../core/shapes';
 import { Post } from './post';
 import { MAP_LAYOUT, OceanMap } from './map';
 
@@ -82,6 +84,8 @@ export interface World {
   readonly roaming?: boolean;
   start(): void;
   stop(): void;
+  /** Living light: words, drawings and a breath, made of small lights in the water. u and v: -1..1 across the glass, up is plus. */
+  readonly lights?: WorldLights;
   /** The most frames a second while the water is still: 60 (the default), 30 to save battery, 20 when asleep.
    * A touch, a dive or the map always runs at full speed for a few seconds. */
   setMaxFps(fps: number): void;
@@ -171,6 +175,25 @@ export interface World {
   /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
   setMix(layers: LayerTrims, trims: LayerTrims, parts?: Parts): void;
   destroy(): void;
+}
+
+export interface WorldLights {
+  /** One light where the finger is, or `wait` seconds from now. Lights of one group leave together. */
+  put(u: number, v: number, group: number, wait?: number): void;
+  wipe(): void;
+  /** Every group becomes a shoal and swims away. `told` as each one leaves, and with -1 when all are far. */
+  letGo(told?: (group: number, u: number, v: number) => void): void;
+  /** A drawing comes alive, out of the water where it was drawn, or already at home there. */
+  wake(strokes: readonly Stroke[], born: boolean): boolean;
+  /** Drawn animals leave for the open sea. */
+  free(): void;
+  readonly drawn: number;
+  /** A finger at a screen point: a drawn animal there bursts into light and is whole again. */
+  touch(nx: number, ny: number): boolean;
+  /** The great jellyfish, 0 breathed out .. 1 breathed in; null lets it go. */
+  breathe(b: number | null): void;
+  /** How far the sea has sunk into sleep, 0..1, and the animals its stars may show. */
+  sink(deep: number, outlines?: () => number[][]): void;
 }
 
 /** A realm as written in shared/garden.json. The journey's eras add ancient plants and, at the top, the sky. */
@@ -314,7 +337,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   // Swimming: the eye leaves its seat, and `walk` carries it back smoothly.
   let roam = false, roamK = 0, eye: V3 = [0, 0, 0], swimming: V3 = [0, 0, 0], walk: V3 = [0, 0, 0];
   let thrust: V3 = [0, 0, 0], goal: V3 | null = null, startPitch = 0, startElevation = 0;
-  const splash = new Splashes(gl);
+  const splash = new Splashes(gl), lights = new Lights(gl);
+  // What the living light does to the sea around it: the hush while you write or breathe, the breath itself, and how deep asleep it is.
+  let hushTo = 0, hush = 0, air = .4, airOn = 0, sunkTo = 0, sunk = 0, outlines: () => number[][] = () => [];
   let cam: V3 = [0, scene.depth, 0];
   const dive = { t: -1, from: 0, to: 0, dir: 0, swapped: true, dur: 1.85, sideways: false };
   let flash = 0, veilNow = 0;
@@ -449,7 +474,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!reefOnly) raf = requestAnimationFrame(frame);
     // Ignore tiny sensor corrections while the water is at rest.
     if (Math.hypot(gyro.ty - gyro.yaw, gyro.tp - gyro.pitch) > .012) lastTouch = time;
-    const busy = gripped || handDepth > 0 || roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 ||
+    const busy = gripped || !!lights.writing || handDepth > 0 || roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 ||
       // Version 2 stays up close for as long as you like, so once nobody touches it, it rests like the wide sea.
       focused >= 0 && (!lively || time - contactAt < 20) || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > .002 || Math.abs(reached - reachTo) > .002 ||
       map.zoom > 0 || time - lastTouch < 3 || !!controls.look?.moving;
@@ -622,7 +647,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const ly = straight + (turned - 2 * Math.PI * Math.round(turned / (2 * Math.PI))) * (1 - roamK) + gyro.yaw, lp = clamp(pitch + gyro.pitch, -1.35, 1.35);
     const fwd: V3 = norm([Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)]);
     const right = norm(cross(fwd, [0, 1, 0]));
-    const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25, Math.cos(time * 0.057) * 0.8];
+    const bob: V3 = [Math.sin(time * 0.071) * 0.8, Math.sin(time * 0.13) * 0.4 + breath * 0.25 + (air - .4) * airOn * 1.5, Math.cos(time * 0.057) * 0.8];
     // the parallax: the camera also slides with the tilt, so near things move more than far ones
     const par = add(scale(right, gyro.yaw * 4), [0, -gyro.pitch * 2.5, 0]);
     cam = add(add(add(add(base, walk), [0, offY, 0]), scale(bob, dolly.sway)), par);
@@ -806,6 +831,16 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       splash.render(f);
     }
     creatures?.splashes.splice(0);
+    hushTo = lights.jelly ? 1 : lights.writing ? lights.writing.free ? 1 : .94 : 0;
+    hush = damp(hush, hushTo, 1.6, dt); airOn = damp(airOn, lights.jelly ? 1 : 0, 1.2, dt); air = lights.jelly?.b ?? damp(air, .4, 1, dt);
+    sunk = Math.abs(sunkTo - sunk) < .02 ? sunkTo : damp(sunk, sunkTo, .7, dt);
+    // The sea goes dark around the lights, and they stay as bright as they were.
+    const dim = mix(1, .1, sunk ** 1.4) * (1 - .86 * hush) * (1 + .3 * (air - .4) * airOn);
+    if (!reefOnly) {
+      lights.sink(sunk, 1 - .8 * hush, level, outlines);
+      lights.step(dt, { eye: cam, ahead: fwd, right, up: cross(right, fwd), wide: shotLens * aspect, middle: [0, shown.depth - (split ? 4 : 0), 0], time });
+      lights.render(f, Math.min(7, .92 / dim));
+    }
     const deepWater = activeStage?.world === 'abyss';
     fullness = damp(fullness, full, .8, dt);
     const star = focused>=0 ? focused : creatures.soloist, at = star < 0 ? null : creatures.screenOf(viewProj, star);
@@ -815,7 +850,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     lamp = damp(lamp, at ? 1 : 0, 1.4, dt);
     // Quiet water is dimmer water. The middle of the range is the stage as it was painted.
-    const lift = activeStage ? mix(.6, 1.26, fullness) * (1 - .5 * dusk) * (activeStage.id === 'nature' ? 1 - .12 * storm : 1 + .22 * bolt) : 1;
+    const lift = dim * (activeStage ? mix(.6, 1.26, fullness) * (1 - .5 * dusk) * (activeStage.id === 'nature' ? 1 - .12 * storm : 1 + .22 * bolt) : 1);
     if (import.meta.env.DEV) post.raw = canvas.hasAttribute('data-raw') || f.debug===8 ||
       (debug>0 && debug!==5);
     post.msaa?.resolve();
@@ -969,6 +1004,26 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       dragYaw = dragPitch = 0;
     },
     get roaming() { return roam || Math.abs(Math.sin(dragYaw / 2)) > .35; },
+    lights: {
+      put(u, v, group, wait) { lastTouch = time; world.focus(-1); lights.pen(level).put(u, v, group, wait); },
+      wipe() { lights.wipe(); },
+      letGo(told) { lastTouch = time; lights.writing?.letGo(told); },
+      wake(strokes, born) { lastTouch = time; return lights.wake(strokes, level, born); },
+      free() { lights.free(); },
+      get drawn() { return lights.drawn.length; },
+      touch(nx, ny) {
+        if (!lastFrame || map.zoom > .1) return false;
+        for (const d of lights.drawn) {
+          const [x, y, w] = project(lastFrame.viewProj, d.place), r = d.reach / Math.max(1, w), P = lastFrame.proj;
+          if (w < 1 || Math.hypot((nx - x) / (r * P[0]), (ny - y) / (r * P[5])) > 1) continue;
+          lastTouch = time; d.touch(); remember(disturb, { p: [...d.place], t: time, s: .8 });
+          return true;
+        }
+        return false;
+      },
+      breathe(b) { if (b !== null && !lights.jelly) { world.focus(-1); lastTouch = time; } lights.breathe(b, level); },
+      sink(deep, shapes) { sunkTo = clamp(deep); if (shapes) outlines = shapes; },
+    },
     look(y, p) { gyro.ty = clamp(y, -0.9, 0.9); gyro.tp = clamp(p, -0.6, 0.6); },
     setMaxFps(fps) { maxFps = clamp(Math.round(fps), 10, 60); },
     start() { if (running || lost) return; running = true; last = 0; pace.restart(); raf = requestAnimationFrame(frame); },
@@ -1094,7 +1149,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       world.stop();
       canvas.removeAttribute('data-reef-light');
       waveTile?.destroy(); relief?.destroy(); shafts?.destroy(); shadows.destroy(); creatures.freeDepth(); timer?.destroy();
-      bait.destroy(); scenery.destroy(); creatures.clear(); splash.destroy(); fx.destroy(); post.destroy(); map.destroy();
+      bait.destroy(); scenery.destroy(); creatures.clear(); splash.destroy(); lights.destroy(); fx.destroy(); post.destroy(); map.destroy();
       gl.deleteProgram(reliefProgram.prog);
       gl.deleteProgram(waveProgram.prog);
       gl.deleteTexture(noise);

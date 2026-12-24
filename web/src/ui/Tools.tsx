@@ -19,14 +19,15 @@ export const ToolsIcon = () => <svg className="octo" viewBox="0 0 48 48" aria-hi
   <g className="eyes" fill="#0a2b3a" stroke="none"><ellipse cx="19" cy="20.500" rx="2.300" ry="2.900" /><ellipse cx="29" cy="20.500" rx="2.300" ry="2.900" /></g>
 </svg>;
 
-export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'feel' | 'settings' | 'end';
+export type ToolId = 'breathe' | 'letgo' | 'draw' | 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'feel' | 'settings' | 'end';
 
 /** The names, for the page that explains them. */
-export const TOOL_NAMES: Record<ToolId, string> = { mix: 'Mix', noise: 'Noise', mood: 'Mood', favorite: 'Favorite', day: 'Body and weather', tilt: 'Tilt to look', output: 'Audio output',
+export const TOOL_NAMES: Record<ToolId, string> = { breathe: 'Breathe', letgo: 'Let go', draw: 'Draw', mix: 'Mix', noise: 'Noise', mood: 'Mood', favorite: 'Favorite', day: 'Body and weather', tilt: 'Tilt to look', output: 'Audio output',
   map: 'Ocean map', journey: 'Journey of life', music: 'All the music', feel: 'How is it?', help: 'How to play', settings: 'Settings', end: 'End session' };
 
 /** The simple look: three shelves, every tool on one of them. */
 export const TOOL_GROUPS: [string, ToolId[]][] = [
+  ['Magic', ['breathe', 'letgo', 'draw']],
   ['Sound', ['mix', 'noise', 'music', 'output', 'favorite', 'feel', 'end']],
   ['Sea', ['map', 'journey', 'tilt']],
   ['You', ['mood', 'day', 'help', 'settings']],
@@ -41,6 +42,11 @@ export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
   const changed = Object.values(st.trims[id] ?? {}).some((v) => v !== 1) || (Object.keys(now) as (keyof typeof now)[]).some((k) => now[k] !== written[k]);
   const day = [s.heartRate && `${s.heartRate} bpm`, s.weather && tempLabel(s.weather.temperatureC), s.stepsOn && 'steps'].filter(Boolean).join(' · ');
   const list: [ToolId, string, string, ReactNode, boolean?][] = [
+    ...(map ? [
+      ['breathe', 'Breathe', 'with the sea', draw('M3.5 13C3.5 7.500 7.200 4 12 4s8.500 3.500 8.500 9c-2 1.300-3.600 1.300-5.600 0-2 1.300-3.800 1.300-5.800 0-2 1.300-3.600 1.300-5.600 0ZM8 16.500c-.8 1.500.6 2.500-.2 4M12 16.500c-.8 1.500.6 2.500-.2 4M16 16.500c-.8 1.500.6 2.500-.2 4')],
+      ['letgo', 'Let go', 'of a worry', draw('M3 9.500c3-3.800 7-3.800 10 0l3-2.300v4.600l-3-2.300c-3 3.800-7 3.800-10 0ZM11 18c1.800-2.200 4.200-2.200 6 0l2-1.500v3L17 18c-1.800 2.200-4.200 2.200-6 0Z')],
+      ['draw', 'Draw', st.drawn.length ? st.drawn.length + ' of yours' : 'an animal', draw('m4 20 1.200-4.500L16.500 4.200a1.800 1.800 0 0 1 2.600 0l.7.7a1.800 1.800 0 0 1 0 2.600L8.500 18.800 4 20ZM14.500 6.200l3.300 3.300'), st.drawn.length > 0],
+    ] as [ToolId, string, string, ReactNode, boolean?][] : []),
     ['mix', 'Mix', changed ? 'yours' : 'as written', <MixIcon />, changed],
     ['noise', 'Noise', st.hush > 0 ? st.hushColor : 'off', NOISE_ICON, st.hush > 0],
     ['mood', 'Mood', 'say how you feel', draw('M4 11.5c0-4 3.6-7 8-7s8 3 8 7-3.6 7-8 7c-1 0-2-.2-3-.5L4.5 20l1-3.6C4.5 15 4 13.4 4 11.5ZM8.8 12.5c1.9 2 4.5 2 6.4 0')],

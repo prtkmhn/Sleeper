@@ -29,6 +29,9 @@ import { EXTRA, isNew, isPoint, touching, tour, type Stop } from './guide/lesson
 import './guide/guide.css';
 import './tools.css';
 import './easy.css';
+import { Wonder, type WonderId } from './wonder/Wonder';
+import { ANIMALS, OUTLINE } from './water/animals';
+import { along } from '../core/shapes';
 import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
@@ -136,6 +139,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [showGuide, setShowGuide] = useState(false);
   const closeGuide = useCallback(() => setShowGuide(false), []);
   const [help, setHelp] = useState(false);
+  const [wonder, setWonder] = useState<WonderId | null>(null);
   const [lesson, setLesson] = useState<Stop[] | null>(null);
   // Fallen asleep over the tour: it comes back on another visit, not in this one.
   const dozed = useRef(false);
@@ -275,6 +279,23 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(()=>api?.lively?.(st.touch===2),[api,st.touch]);
   useEffect(()=>api?.quiet?.(st.easy),[api,st.easy]);
 
+  // The animals you drew are at home here, in every song.
+  useEffect(()=>{ if(api?.lights && !api.lights.drawn) for(const d of settings.get().drawn) api.lights.wake(d,false); },[api]);
+  // The timer runs, and the sea goes to sleep: darker and darker, until its stars come out in the shapes of its animals.
+  const slept=useRef(false);
+  useEffect(()=>{
+    if(!api?.lights) return;
+    const run=s.timerKind==='fixed' && s.timerMinutes ? 1-(s.timerEndsAt-now)/(s.timerMinutes*60000) : 0;
+    const on=st.dive && s.playing && !!s.timerEndsAt || !!s.endingAt && slept.current;
+    if(on) { slept.current=run>.9 || slept.current; api.lights.sink(s.endingAt?1:Math.max(0,Math.min(1,run*1.12)),skyAnimals); }
+    // It stays asleep after the music has gone, until somebody touches it.
+    else if(!slept.current || s.playing) { slept.current=false; api.lights.sink(0); }
+  },[api,now,st.dive,s.playing,s.timerEndsAt,s.endingAt]);
+  useEffect(()=>{
+    const wake=()=>{ if(slept.current && !getSession().playing) { slept.current=false; api?.lights?.sink(0); } };
+    window.addEventListener('pointerdown',wake); return ()=>window.removeEventListener('pointerdown',wake);
+  },[api]);
+
   // The first visit: once the sea is there and playing, it shows itself.
   const fresh = !st.easy && isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
   useEffect(()=>{
@@ -318,7 +339,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       clearTimeout(timer);
       if(s.playing && !mapOn && !coaching) timer=window.setTimeout(()=>{
         // Never over an open page, nor over something that waits for an answer.
-        if(st.easy && document.querySelector('dialog[open], .needs-you')) { wake(); return; }
+        if(st.easy && document.querySelector('dialog[open], .needs-you, .wonder')) { wake(); return; }
         root.dataset.still=''; want.ebb=true;
         if(st.easy && !settings.get().tried.includes('rest')) { settings.set((n)=>({tried:[...n.tried,'rest']})); say('Tap anywhere for the buttons'); }
       },st.easy?7000:learning.current?14000:6000);
@@ -403,6 +424,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       settings.set({ tilt: !st.tilt }); return;
     }
     setMenu(false);
+    if (id === 'breathe' || id === 'letgo' || id === 'draw') { openMap(false); setWonder(id); }
     if (id === 'mix' || id === 'noise' || id === 'settings') onSheet(id);
     else if (id === 'day') onSheet('sensors');
     else if (id === 'mood') { openMap(false); mood(); }
@@ -443,6 +465,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
 
+      {st.easy && api?.lights && !mapOn && !era && !closingJourney && !near && !coaching && <nav className="g-head wonders" aria-label="In the sea">
+        {(['breathe','letgo','draw'] as const).map((id)=><button type="button" key={id} onClick={()=>setWonder(id)}>{id==='breathe'?'Breathe':id==='letgo'?'Let go':'Draw'}</button>)}
+      </nav>}
       <div className="g-centre" aria-live="polite">
         {status.state === 'loading' && !reefVisible && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p key={toast} className="g-toast">{toast}</p>}
@@ -489,9 +514,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </aside>}
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
+      {wonder && api?.lights && <Wonder id={wonder} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {help && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
-        tools={['mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
+        tools={[...(api?.lights?['breathe' as const,'letgo' as const,'draw' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
         <Tools onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
@@ -499,6 +525,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       )}
     </main>
   );
+}
+
+let shown = 0;
+/** The outline of the next animal, for the stars of the deep: x along with the head at +.5, y up. */
+function skyAnimals(): number[][] {
+  const mine = STAGES[getSession().modeId]?.cast.map((c) => OUTLINE[c.species] ?? c.species).filter((id) => ANIMALS[id]) ?? [], all = [...new Set([...mine, 'odyssey', 'uplift', 'study', 'deeperfocus'])];
+  const loop = ANIMALS[all[shown++ % all.length]].body.split('|')[0].split(' ').map((v, i) => i % 2 ? .5 - +v / 1000 : +v / 1000 - .5);
+  return along([[...loop, loop[0], loop[1]]], 90);
 }
 
 /** The era of the Journey of Life that is showing, or null outside it. */

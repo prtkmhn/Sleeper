@@ -57,7 +57,7 @@ describe('nothing goes missing', () => {
   it('keeps every tool, each on exactly one shelf', () => {
     const shelved = TOOL_GROUPS.flatMap(([, ids]) => ids);
     expect([...shelved].sort()).toEqual(Object.keys(TOOL_NAMES).sort());
-    expect(shelved).toHaveLength(14);
+    expect(shelved).toHaveLength(17);
   });
   it('keeps the ready mixes, the alarm, guided sessions and focus intervals', () => {
     const mix = controls('Mix', true).join('\n');
