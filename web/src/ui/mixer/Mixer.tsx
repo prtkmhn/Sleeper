@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { modeById, NOISE_COLORS } from '../../core/modes';
 import { mixFor, NATURE_NAMES, natureLevel, READY, readyMix, songMix, type Mixed, type MixKey } from '../../core/mix';
-import { STAGES } from '../../core/stage';
+import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
 import { BUSY_MAX, BUSY_MIN, busyWord, CELL, cellOf } from '../../core/voices';
@@ -28,7 +28,7 @@ const same = (a: Mixed, b: Mixed) => JSON.stringify([songMix(a.mix), a.trims]) =
 /** The mixing station of a song: everything that sounds in it, and every sound of nature that could. */
 export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: boolean }) {
   useSession();
-  const st = useSettings(), id = soundingModeId(), stage = STAGES[id], mode = modeById(id);
+  const st = useSettings(), id = soundingModeId(), stage = stageFor(id)!, mode = modeById(id);
   const mix = mixFor(id, st), trims = st.trims[id] ?? {}, kept = st.kept[id];
   const written = mixFor(id, { ...st, mixes: {} });
   const [group, setGroup] = useState<Group>(noiseFirst ? 'Nature' : 'Players');

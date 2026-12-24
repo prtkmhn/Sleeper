@@ -3,7 +3,9 @@ import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
-import { eraAt } from '../core/garden';
+import { journeyMusic } from '../core/garden';
+import { stageFor } from '../core/stage';
+import { VOICES } from '../core/voices';
 import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
@@ -125,9 +127,8 @@ export function soundingModeId(): string {
   if (state.onBreak) return 'relax';
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (sp?.outroMode && (state.sessionPhase === 'outro' || state.sessionPhase === 'done')) return sp.outroMode;
-  // the Journey of Life: each era of life has its own music, crossfading as the sea rises through time
-  // A paused Journey keeps its era, so resuming does not jump back to the starting sound.
-  if (sp?.journey && state.sessionPhase) return eraAt(state.sessionProgress).era.mode;
+  // The Journey of Life is one song of its own that grows as life does (journeyMusic). A paused Journey keeps its place.
+  if (sp?.journey && state.sessionPhase) return 'journey';
   return state.modeId;
 }
 
@@ -147,7 +148,13 @@ function shapeParams(base: SoundParams, modeId: string): { params: SoundParams; 
   const sp = state.sessionId ? sessionById(state.sessionId) : undefined;
   if (!sp || !state.playing || sp.intervals) return { params: p, phase: null, progress: 0 };
   const sh = sessionShape(sp, (Date.now() - state.sessionStartedAt) / 1000, state.sessionMinutes * 60);
-  return { params: applyShape(p, sh), phase: sh.phase, progress: sh.progress };
+  const params = applyShape(p, sh);
+  if (sp.journey) {
+    const { pace, energy } = journeyMusic(sh.progress);
+    params.tempo *= pace;
+    params.density += energy;
+  }
+  return { params, phase: sh.phase, progress: sh.progress };
 }
 
 function contextInputs(): ContextInputs {
@@ -178,12 +185,13 @@ function recompute(sendMode = false): void {
   if (sendMode || player.modeId !== now) {
     player.setMode(mode, params);
     const st = settings.get();
-    // The sounding stage's own controls: a Journey era or a focus break brings its saved mix.
-    player.setTrims(st.trims[now] ?? {}, mixFor(now, st));
+    // The sounding stage's own controls: the Journey or a focus break brings its saved mix.
+    sendMix(now);
     player.setParts(st.parts[now] ?? {});
     player.setHush(st.hush, st.hushColor);
   } else {
     player.setParams(params);
+    if (now === 'journey') sendMix(now);
   }
 }
 
@@ -512,7 +520,13 @@ export function setOceanLevel(v: number): void { settings.set({ ocean: Math.max(
 export function setVolume(v: number): void { settings.set({ volume: v }, true); player.setVolume(v); }
 function sendMix(id: string) {
   const st = settings.get();
-  player.setTrims(st.trims[id] ?? {}, mixFor(id, st));
+  const own = st.trims[id] ?? {};
+  if (id !== 'journey') return player.setTrims(own, mixFor(id, st));
+  // Your faders work on top of what is alive by now. A sound you added yourself is always there.
+  const { bed, sings } = journeyMusic(state.sessionProgress), now = { ...own };
+  for (const k of [...VOICES, ...Object.keys(stageFor(id)!.ambience)] as (keyof typeof own)[]) now[k] = (own[k] ?? 1) * (sings[k] ?? 0);
+  player.setBed(bed);
+  player.setTrims(now, mixFor(id, st));
 }
 
 export function setMixLevel(k: MixKey, v: number): void {

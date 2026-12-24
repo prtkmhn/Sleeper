@@ -207,9 +207,12 @@ export class LullPlayer {
     if (!this.ready) return;
     this.send({ type: 'mode', mode, params });
     this.configuredMode = mode.id;
-    this.beds.choose(mode.id);
+    // The Journey is told which recordings to use as it goes (setBed).
+    if (mode.id !== 'journey') this.beds.choose(mode.id);
     this.steps(params);
   }
+  /** The recordings of another song under this one. */
+  setBed(id: string): void { if (this.ready) this.beds.choose(id); }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); this.steps(params); }
   /** Move is the only song that walks with you. */
   private steps(params: SoundParams): void { if (params.leading === 'steps' && this.configuredMode === 'move') this.beds.step(); }

@@ -16,7 +16,8 @@
   },
   "limits": { "maxAnimalsOnScreen": 240, "maxSchools": 5, "maxGroups": 5 },
   "worlds": {
-    "abyss":  { "name": "Glowing Abyss", "stages": ["sleep", "lullaby", "hibernation", "odyssey"] },
+    "abyss":  { "name": "Glowing Abyss", "journey": {"world": "abyss", "name": "Journey of Life", "line": "One song that grows as life does: a glow, a shoal, a heartbeat, a reed, then the whale.", "tempo": {"start": 60}, "key": "C", "scale": "suspended", "intro": {"seconds": 12, "order": ["pad"], "line": "The glow of the first cells, alone."}, "cast": [{"species": "jelly", "role": "section", "part": "pad", "instrument": "strings", "count": 1, "plays": "a slow glow, there from the first cell to the last wave"}, {"species": "silverside", "role": "school", "part": "arp", "instrument": "piano", "count": 1, "plays": "small ripples, as many lives begin"}, {"species": "whaleShark", "role": "section", "part": "pulse", "instrument": "beat", "count": 1, "plays": "the first heartbeat, when animals begin to hunt"}, {"species": "turtle", "role": "section", "part": "bells", "instrument": "clarinet", "count": 1, "plays": "the reptiles' long reed"}, {"species": "humpback", "role": "hero", "part": "bass", "instrument": "strings", "count": 1, "plays": "the whale's song, last to arrive"}], "ambience": {"deepHum": 0.4, "reef": 0.35, "whaleSong": 0.45, "waves": 0.45}, "look": {"palette": ["#000001", "#02030a", "#070a18", "#9a7cff"], "light": 0.04, "fog": "very thick", "rays": 0, "particles": "very slow marine snow", "props": ["dark seafloor with pale sediment ripples"], "camera": "still, almost no drift"}},
+  "stages": ["sleep", "lullaby", "hibernation", "odyssey"] },
     "kelp":   { "name": "Kelp Forest",   "stages": ["study", "relax", "rain", "nature"] },
     "lagoon": { "name": "Sunlit Reef",   "stages": ["focus", "deeperfocus", "uplift", "recovery"] },
     "coral":  { "name": "The Surface",   "stages": ["move", "wake", "ocean", "skipping"] }

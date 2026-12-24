@@ -5,6 +5,8 @@ export const keys: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9
 const scales: Record<string, number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10],
   'major pentatonic': [0, 2, 4, 7, 9], 'minor pentatonic': [0, 3, 5, 7, 10],
+  // No third, so it sits as well over a dark recording as over a bright one.
+  suspended: [0, 2, 5, 7, 9],
   dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 
@@ -53,6 +55,7 @@ export const motifs: Record<string, [number[], number[], number[], number[]]> = 
   wake:        [[0, 4, 6, 8], [0, 1, 2, 4],       [14],        [0, 3, 5, 4]],
   ocean:       [[8],          [0, 2, 1, 0],       [],          [0, 2, 3, 0]],
   skipping:    [[3, 5],       [0, 3, 4, 2],       [11],        [0, 2, 3, 1]],
+  journey:     [[0, 6],       [0, 1, 3, 2, 4],    [10, 13],    [0, 3, 2, 0]],
 };
 
 interface Arrangement {
@@ -85,6 +88,8 @@ export const arrangements: Record<string, Arrangement> = {
   wake:        { span: 16, sustain: 2, octave:  1, length: 2.8,  pulse: [] },
   ocean:       { span: 16, sustain: 2, octave:  0, length: 3.5,  pulse: [] },
   skipping:    { span: 16, sustain: 3, octave:  1, length: 0.7,  pulse: [0, 6] },
+  // A heart: two beats close together, then a rest.
+  journey:     { span: 16, sustain: 2, octave:  0, length: 2.6,  pulse: [0, 2, 8, 10] },
 };
 
 export type SongSection = 'start' | 'grow' | 'big' | 'settle';
@@ -124,6 +129,8 @@ export const songs: Record<string, SongShape> = {
   ocean: { keys: [[0, 0.3, 'start'], [24, 0.5, 'grow'], [46, 0.8, 'big'], [72, 0.36, 'settle'], [96, 0.5, 'grow']], loop: 1 },
   // A burst, then calm water.
   skipping: { keys: [[0, 0.45, 'start'], [12, 0.6, 'grow'], [26, 1, 'big'], [44, 0.34, 'settle'], [62, 0.6, 'grow']], loop: 1 },
+  // The eras shape it (shared/garden.json); this only lets it breathe.
+  journey: { keys: [[0, 0.4, 'start'], [30, 0.55, 'grow'], [75, 0.72, 'big'], [120, 0.48, 'settle'], [160, 0.55, 'grow']], loop: 1 },
 };
 
 /** The weather of a song, part by part: 0 clear, 1 the middle of it. The sound and the picture both read this. */

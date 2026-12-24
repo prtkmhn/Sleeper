@@ -54,20 +54,25 @@ it('keeps manual controls with the sounding song during a break and resets only 
   expect(audio.setTrims).toHaveBeenLastCalledWith({ bells: .3 }, expect.objectContaining({ music: .58 }));
 });
 
-it('a Journey era takes its own mix', async () => {
+it('the Journey is one song with one mix, and life joins it era by era', async () => {
   setup();
   const session = await import('./session');
   const { settings } = await import('./store');
   session.boot();
   await session.startSession('journey', 35);
-  const first = session.soundingModeId();
+  expect(session.soundingModeId()).toBe('journey');
   session.setMixLevel('rhythm', .35);
-  vi.advanceTimersByTime(session.getSession().sessionMinutes * 12_000);
-  const second = session.soundingModeId();
-  expect(second).not.toBe(first);
-  session.setMixLevel('rhythm', 1.45);
-  expect(settings.get().mixes[first].rhythm).toBe(.35);
-  expect(settings.get().mixes[second].rhythm).toBe(1.45);
+  session.setTrim('bass', .5);
+  expect(audio.setTrims.mock.lastCall![0]).toMatchObject({ pad: 1, arp: 0, pulse: 0, bells: 0, bass: 0 });
+  expect(audio.setBed).toHaveBeenLastCalledWith('hibernation');
+  const minutes = session.getSession().sessionMinutes;
+  vi.advanceTimersByTime(minutes * 60_000 * .8);
+  expect(session.soundingModeId()).toBe('journey');
+  // The whale is there now, at half her level because her fader says so.
+  expect(audio.setTrims.mock.lastCall![0]).toMatchObject({ bass: .6 });
+  expect(audio.setTrims.mock.lastCall![0].pulse).toBeGreaterThan(.5);
+  expect(audio.setBed).toHaveBeenLastCalledWith('wake');
+  expect(settings.get().mixes.journey.rhythm).toBe(.35);
 });
 
 it('updates the live snapshot throughout a drag and stores the final value once', async () => {
