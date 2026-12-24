@@ -12,6 +12,8 @@ export interface BedPiece {
   rate?: number;
   beat?: { bpm: number; first: number } | null;
   notes: number[][];
+  /** Files that rub against the end of this one, so they never come next. */
+  avoid?: string[];
 }
 export interface BedSong { key: string; tempo: number; pieces: BedPiece[] }
 export interface BedFile { version: number; songs: Record<string, BedSong> }
@@ -44,21 +46,39 @@ const web: BedHost = {
   decode: (data, rate) => new OfflineAudioContext(2, 1, rate).decodeAudioData(data),
 };
 
-/** Every piece once, in a new order each round, and never the same one twice in a row. */
+/**
+ * Every piece once, in a new order each round. What closed one round never opens the next: a third of the pieces lie
+ * between. Two pieces that rub where they join are kept apart, as long as any order allows it.
+ */
 export class Shuffle {
   private bag: number[] = [];
-  private last = -1;
-  constructor(private count: number, private random: () => number = Math.random) {}
+  private late: number[] = [];
+  constructor(private count: number, private random: () => number = Math.random, private fits: (a: number, b: number) => boolean = () => true) {}
   next(): number {
     if (!this.bag.length) {
-      this.bag = Array.from({ length: this.count }, (_, i) => i);
-      for (let i = this.count - 1; i > 0; i--) {
-        const k = Math.floor(this.random() * (i + 1));
-        [this.bag[i], this.bag[k]] = [this.bag[k], this.bag[i]];
+      let best = Infinity;
+      for (let i = 0; i < 60 && best; i++) {
+        const { order, rubs } = this.deal();
+        if (rubs < best) { best = rubs; this.bag = order; }
       }
-      if (this.count > 1 && this.bag[this.count - 1] === this.last) this.bag.reverse();
+      this.bag.reverse();
     }
-    return this.last = this.bag.pop()!;
+    const now = this.bag.pop()!;
+    this.late = [...this.late, now].slice(-this.apart || this.count);
+    return now;
+  }
+  private get apart() { return Math.min(this.count - 1, Math.ceil(this.count / 3)); }
+  private deal() {
+    const all = Array.from({ length: this.count }, (_, i) => i), order: number[] = [];
+    let before = this.late.at(-1), rubs = 0;
+    while (all.length) {
+      const fresh = order.length < this.apart ? all.filter(i => !this.late.slice(order.length).includes(i)) : all;
+      const good = before === undefined ? fresh : fresh.filter(i => this.fits(before!, i)), from = good.length ? good : fresh;
+      if (!good.length) rubs++;
+      order.push(before = from[Math.floor(this.random() * from.length)]);
+      all.splice(all.indexOf(before), 1);
+    }
+    return { order, rubs };
   }
 }
 
@@ -95,6 +115,7 @@ export class Beds {
   private ctx?: BaseAudioContext;
   private out?: AudioNode;
   private id = '';
+  private stepped = false;
   private song?: Playing;
   private leaving: { song: Playing; until: number }[] = [];
   private playing = false;
@@ -138,10 +159,21 @@ export class Beds {
         this.leaving.push({ song: old, until: now + LEAVE + 0.1 });
       } else this.silence(old);
     }
-    const spec = this.songs?.[id];
+    const all = this.songs?.[id], loose = this.stepped ? all?.pieces.filter(p => !p.beat) : undefined;
+    const spec = all && loose?.length ? { ...all, pieces: loose } : all;
     this.song = spec?.pieces?.length && keys[spec.key] !== undefined
-      ? { spec, order: new Shuffle(spec.pieces.length, this.random), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
+      ? { spec, order: new Shuffle(spec.pieces.length, this.random, (a, b) => !spec.pieces[a].avoid?.includes(spec.pieces[b].file)), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
     this.report(PATIENCE);
+  }
+
+  /** Your steps set the pace of the band: from here on only recordings without a beat of their own. */
+  step(): void {
+    if (this.stepped) return;
+    this.stepped = true;
+    const id = this.id;
+    if (!this.song?.spec.pieces.some(p => p.beat)) return;
+    this.id = '';
+    this.choose(id);
   }
 
   /** The music starts, or goes on where it was held. */

@@ -53,6 +53,27 @@ HoliznaCC0 released these recordings under [CC0 1.0](https://creativecommons.org
 - Skipping · [HoliznaCC0, Autumn, 4-164 s (-3 semitones, speed x0.85, drums held back)](https://opengameart.org/content/chill-beats-collection)
 - Skipping · [HoliznaCC0, 20 Minute Meditation 6, 942-1002 s (-5 semitones, speed x1.15)](https://archive.org/details/holizna-cc-0-20-minute-meditation-2)
 
+### Made for Lull with ChatGPT
+
+AI-generated with ChatGPT for this app, then tuned, timed, softened and checked by measurement.
+
+- Rain · 9 pieces, made with ChatGPT
+- Recovery · 8 pieces, made with ChatGPT
+- Sleep · 9 pieces, made with ChatGPT
+- Lullaby · 7 pieces, made with ChatGPT
+- Hibernation · 7 pieces, made with ChatGPT
+- Odyssey · 5 pieces, made with ChatGPT
+- Study · 5 pieces, made with ChatGPT
+- Relax · 6 pieces, made with ChatGPT
+- Nature · 6 pieces, made with ChatGPT
+- Focus · 6 pieces, made with ChatGPT
+- Deeperfocus · 5 pieces, made with ChatGPT
+- Uplift · 7 pieces, made with ChatGPT
+- Move · 5 pieces, made with ChatGPT
+- Wake · 9 pieces, made with ChatGPT
+- Ocean · 7 pieces, made with ChatGPT
+- Skipping · 5 pieces, made with ChatGPT
+
 ## Listening library
 
 These 45-second previews are separate from the sea arrangements.

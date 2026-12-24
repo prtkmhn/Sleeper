@@ -208,8 +208,11 @@ export class LullPlayer {
     this.send({ type: 'mode', mode, params });
     this.configuredMode = mode.id;
     this.beds.choose(mode.id);
+    this.steps(params);
   }
-  setParams(params: SoundParams): void { this.send({ type: 'params', params }); }
+  setParams(params: SoundParams): void { this.send({ type: 'params', params }); this.steps(params); }
+  /** Move is the only song that walks with you. */
+  private steps(params: SoundParams): void { if (params.leading === 'steps' && this.configuredMode === 'move') this.beds.step(); }
   setTrims(trims: LayerTrims, mix?: import('../core/mix').SongMix): void { this.send({ type: 'trims', trims, mix }); }
   setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BedPlan } from '../dsp/bed';
 import { Beds, JOIN, meet, Shuffle, type BedHost, type BedPiece } from './beds';
@@ -54,10 +55,10 @@ function setup(pieces: BedPiece[], change: Partial<BedHost> = {}) {
   let most = 0;
   return {
     clock, plans, beds, most: () => most,
-    async start() { await beds.load(); beds.attach(clock as unknown as BaseAudioContext, {} as AudioNode); beds.choose('focus'); beds.play(); },
-    async run(seconds: number) {
+    async start(id = 'focus') { await beds.load(); beds.attach(clock as unknown as BaseAudioContext, {} as AudioNode); beds.choose(id); beds.play(); },
+    async run(seconds: number, step = 0.25) {
       const end = clock.currentTime + seconds;
-      for (; clock.currentTime < end; clock.currentTime += 0.25) { beds.tick(); await settle(); most = Math.max(most, beds.status.decoded); }
+      for (; clock.currentTime < end; clock.currentTime += step) { beds.tick(); await settle(); most = Math.max(most, beds.status.decoded); }
     },
     /** How loud the recordings are together, as power. */
     power: (t: number) => clock.played.filter(p => t >= p.at && t < p.until).reduce((sum, p) => sum + p.gain.at(t) ** 2, 0),
@@ -70,6 +71,48 @@ describe('recorded music without end', () => {
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
     for (let i = 0; i < seen.length; i += 4) expect(new Set(seen.slice(i, i + 4)).size).toBe(4);
   });
+
+  it('keeps what closed a round out of the opening of the next one', () => {
+    for (const count of [2, 3, 7, 12]) {
+      const order = new Shuffle(count), seen = Array.from({ length: count * 60 }, () => order.next()), apart = Math.min(count - 1, Math.ceil(count / 3));
+      for (let i = 0; i < seen.length; i++) expect(seen.slice(Math.max(0, i - apart), i)).not.toContain(seen[i]);
+      for (let i = 0; i < seen.length; i += count) expect(new Set(seen.slice(i, i + count)).size).toBe(count);
+    }
+  });
+
+  it('leaves recordings with their own beat as soon as your steps set the pace', async () => {
+    const beat = { bpm: 120, first: 1 }, s = setup([piece('a', { beat }), piece('b', { beat }), piece('c'), piece('d')]);
+    await s.start();
+    await s.run(200);
+    const from = s.clock.currentTime;
+    s.beds.step();
+    await s.run(400);
+    const late = s.clock.played.filter(p => p.until > p.at && p.until > from + 4);
+    expect(new Set(late.map(p => p.file))).toEqual(new Set(['c', 'd']));
+    for (let t = from + 5; t < from + 390; t += 0.37) expect(Math.abs(10 * Math.log10(s.power(t)))).toBeLessThan(0.3);
+  });
+
+  it('plays the real list of every song for ten hours without a hole and without a near repeat', async () => {
+    const file = JSON.parse(readFileSync('public/beds/beds.json', 'utf8')) as ReturnType<typeof list>;
+    for (const [id, song] of Object.entries(file.songs)) {
+      const s = setup([], { list: async () => file as never, decode: async (f, rate) => ({ file: f, length: 60 * rate, numberOfChannels: 2 }) as unknown as AudioBuffer });
+      await s.start(id);
+      await s.run(36000, 1);
+      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.min(song.pieces.length - 1, Math.ceil(song.pieces.length / 3));
+      let end = played[0].until, i = 0;
+      expect(played.at(-1)!.until).toBeGreaterThan(35990);
+      for (const p of played.slice(1)) {
+        i++;
+        expect(p.at, `${id} hole`).toBeLessThanOrEqual(end - JOIN + 0.2);
+        expect(p.at, `${id} three at once`).toBeGreaterThan(played[i - 1].at + JOIN);
+        end = p.until;
+        expect(song.pieces.find(q => q.file === played[i - 1].file)!.avoid ?? [], `${id} rubs`).not.toContain(p.file);
+        expect(played.slice(Math.max(0, i - apart), i).map(q => q.file), `${id} near repeat`).not.toContain(p.file);
+      }
+      expect(s.most()).toBeLessThanOrEqual(2);
+      expect(new Set(played.map(p => p.file)).size).toBe(song.pieces.length);
+    }
+  }, 60_000);
 
   it('joins pieces over ten seconds at the same loudness, with at most two decoded', async () => {
     const s = setup([piece('a'), piece('b'), piece('c')]);
