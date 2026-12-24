@@ -231,7 +231,7 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
   const st = useSettings();
   const hrOk = heartRateSupported();
   return (
-    <Sheet title="What shapes the sound" onClose={onClose}>
+    <Sheet title="What shapes the sound" onClose={onClose} about="Lull can listen to your day. Turn on only what you like; it all plays without them.">
       <div className="sensor">
         <div>
           <b>Heart rate</b>
@@ -280,6 +280,7 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
           <span>Breathing guide in calm modes</span>
           <input type="checkbox" checked={st.breathGuide} onChange={(e) => settings.set({ breathGuide: e.target.checked })} />
         </label>
+        <button type="button" className="wide-btn" onClick={() => sink(() => { onClose(); window.dispatchEvent(new Event('lull-help')); })}>How to play</button>
         {onOutput && <button type="button" className="wide-btn" onClick={onOutput}>Audio output</button>}
       </div>
       {sessions.length > 0 ? <>

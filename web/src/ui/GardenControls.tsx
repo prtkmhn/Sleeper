@@ -17,6 +17,8 @@ export const MORE_STEPS = [
   {id:'hush',text:'Press two fingers to calm the sea'},
   {id:'free',text:'Lead it off the side to set it free'},
   {id:'waterLine',text:'Rest, then draw'},
+  {id:'map',text:'Spread two fingers for the ocean map'},
+  {id:'swim',text:'Tap the water twice to swim there'},
 ] as const;
 export const CLOSE_STEPS = [
   {id:'feature',text:'Tap for a phrase'},

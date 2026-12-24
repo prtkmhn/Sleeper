@@ -37,6 +37,8 @@ export interface Settings {
   recents: string[];
   /** The Deep Garden gesture hints were seen. */
   gardenHints: boolean;
+  /** The first tour of the sea is behind them. */
+  guided: boolean;
   /** Tilt the phone to look around the water. */
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
@@ -81,6 +83,7 @@ const DEFAULTS: Settings = {
   favorites: [],
   recents: [],
   gardenHints: false,
+  guided: false,
   tilt: true,
   texture: 0.5,
   tide: 0.5,

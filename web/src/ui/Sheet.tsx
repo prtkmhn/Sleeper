@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Back, Down } from './icons';
 import { useDrop } from './water/Controls';
+import { settings } from '../state/store';
 import { followers, level, surface, want } from './water/tide';
 
 /** One of the three drops at the bottom of a menu. */
@@ -23,6 +24,8 @@ interface Props {
   heading?: string;
   /** What hangs above the water, in the open. */
   sky?: ReactNode;
+  /** One plain sentence for the first time someone opens this. */
+  about?: string;
 }
 
 /** The words go first; the water then sinks by itself, and the screen changes under it. */
@@ -98,7 +101,9 @@ function Berth({ i, drop }: { i: 0 | 1 | 2; drop?: FootDrop }) {
 }
 
 /** A menu is the same water, risen as high as its words need. It drains when you leave. */
-export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back', left, main, right, heading, sky }: Props) {
+export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back', left, main, right, heading, sky, about }: Props) {
+  const [first] = useState(() => !!about && !settings.get().tried.includes('about ' + title));
+  useEffect(() => { if (first) settings.set((s) => ({ tried: [...s.tried, 'about ' + title] })); }, [first, title]);
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => sink(onClose);
   usePullToClose(ref, onClose);
@@ -145,7 +150,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
       {sky}
       <div className="sheet">
         <h2 className="sheet-head">{heading ?? title}</h2>
-        <div className="sheet-body"><div className="sheet-flow">{children}</div></div>
+        <div className="sheet-body"><div className="sheet-flow">{first && <p className="hint first-word">{about}</p>}{children}</div></div>
       </div>
       <div className="sheet-foot"><nav className="dock" aria-label="Menu">
         <Berth i={0} drop={onBack ? { label: 'Back', name: backLabel, icon: <Back />, onClick: onBack } : left} />

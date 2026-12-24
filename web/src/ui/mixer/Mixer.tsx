@@ -90,6 +90,7 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
   const shape = (part && st.parts[id]?.[part]) || {}, cell = cellOf(shape);
   return (
     <Sheet title="Mix" heading={stage.name + ' mix'} onClose={onClose}
+      about="Each light is one sound. Slide it up for louder, down for softer. You hear it right away."
       left={{ label: 'Start over', name: 'Reset mix', icon: <Undo />, onClick: () => { listen(); resetTrims(); setHush(0); } }}
       right={{ label: isKept ? 'Kept' : 'Keep', name: 'Keep this mix', pressed: isKept, icon: <Heart on={isKept} />, onClick: keepMix }}>
       <div className="mix-groups" role="tablist">

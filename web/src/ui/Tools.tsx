@@ -21,6 +21,10 @@ export const ToolsIcon = () => <svg className="octo" viewBox="0 0 48 48" aria-hi
 
 export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'settings' | 'end';
 
+/** The names, for the page that explains them. */
+export const TOOL_NAMES: Record<ToolId, string> = { mix: 'Mix', noise: 'Noise', mood: 'Mood', favorite: 'Favorite', day: 'Body and weather', tilt: 'Tilt to look', output: 'Audio output',
+  map: 'Ocean map', journey: 'Journey of life', music: 'All the music', help: 'How to play', settings: 'Settings', end: 'End session' };
+
 /** Every tool as a bubble that already says how it stands. */
 export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
   onPick(id: ToolId): void; onClose(): void; favorite: boolean; map: boolean; journey: boolean; inSession: boolean;
@@ -44,7 +48,7 @@ export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
     ['settings', 'Settings', 'and your week', <Gear />],
     ...(inSession ? [['end', 'End session', 'back to the song', draw('M7 7h10v10H7z')] as [ToolId, string, string, ReactNode]] : []),
   ];
-  return <Sheet title="Tools" onClose={onClose}>
+  return <Sheet title="Tools" onClose={onClose} about="Tap one to open it. The small word says how it is set now.">
     <div className="tools">
       {list.map(([tool, name, state, icon, on]) => <button key={tool} className={on ? 'tool on' : 'tool'} onClick={() => onPick(tool)}>
         <span className="tool-drop">{icon}</span><b>{name}</b><i>{state}</i>

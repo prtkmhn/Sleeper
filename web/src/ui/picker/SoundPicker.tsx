@@ -35,7 +35,8 @@ export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focu
   const [mood, setMood] = useState('');
   const leave = (to: string) => sink(() => { onClose(); window.dispatchEvent(new Event(to)); });
   return (
-    <Sheet title="Sounds" onClose={onClose} variant="library" initialFocus={focusMood ? '#sound-mood' : undefined}
+    <Sheet title="Sounds" onClose={onClose} variant="library"
+      about="Every animal here is a song. Scroll down to go deeper, and tap one to hear it." initialFocus={focusMood ? '#sound-mood' : undefined}
       left={{ label: 'Ocean map', icon: <Globe />, onClick: () => leave('lull-map') }}
       right={{ label: 'Tools', icon: <Sliders />, onClick: () => leave('lull-tools') }}>
       <form className="sound-mood" onSubmit={(event) => {

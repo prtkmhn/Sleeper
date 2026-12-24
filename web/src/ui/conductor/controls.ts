@@ -349,7 +349,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       } else if(pinched) {
         const z=clamp((map?1:0)+(g.span-pair.span)/140,-.6,1);
         world?.zoom?.(z);
-        if(z>=.94){cancel();actions.map();}
+        if(z>=.94){cancel();actions.did?.('map');actions.map();}
         else if(map && z<.35){cancel();actions.back?.();}
       }
       return;
@@ -473,7 +473,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     } else if(kind==='accent') {
       const again=tapped && p.t-tapped.t<360 && Math.hypot(tapped.x-p.x,tapped.y-p.y)<26;
       tapped=again?undefined:p;
-      if(again) world?.swimTo?.(...norm(p));
+      if(again) { world?.swimTo?.(...norm(p)); actions.did?.('swim'); }
       // A second tap on an animal is for the animal too.
       else if(accent(...norm(p))) tapped=undefined;
     }
