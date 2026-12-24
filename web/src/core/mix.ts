@@ -27,6 +27,11 @@ export const NATURE = {
 export type NatureName = keyof typeof NATURE;
 export const NATURE_NAMES = Object.keys(NATURE) as NatureName[];
 
+/** Where every sound of nature starts: behind the music, never over it. */
+export const SOFT = .4;
+/** A level someone saved before nature was turned down, brought back to at most half. */
+export const LOUDEST_SAVED = .5;
+
 /** What a nature fader does above its middle: at the top a sound stands about 14 dB forward, so it can lead. */
 export const lift = (v: number) => (v <= 1 ? v : v ** 2.3);
 
@@ -62,20 +67,32 @@ export const READY: Record<string, Recipe> = {
   'As written': {},
   'Only music': { only: true },
   'No animals': { animals: 0 },
-  'Animals in front': { recording: .5, animals: 1.6 },
-  'Only the sea': { music: 0, only: true, nature: { waves: 1.4, deepHum: .6 } },
-  'Rainy night': { music: .8, nature: { rain: 1.4, thunder: 1.2 } },
-  'By the fire': { music: .75, nature: { fire: 1.3, crickets: 1 } },
-  'Deep and dark': { warmth: 1, complexity: .25, bass: 1.35, melody: .6, nature: { deepHum: 1.2 } },
-  'Old record': { warmth: .8, nature: { vinyl: 1.3 } },
+  'Animals in front': { recording: .4, animals: 1 },
+  'Only the sea': { music: 0, only: true, nature: { waves: .5, deepHum: .3 } },
+  'Rainy night': { music: .8, nature: { rain: .5, thunder: .3 } },
+  'By the fire': { music: .75, nature: { fire: .5, crickets: .3 } },
+  'Deep and dark': { warmth: 1, complexity: .25, bass: 1, melody: .5, nature: { deepHum: .5 } },
+  'Old record': { warmth: .8, nature: { vinyl: .5 } },
 };
 export function readyMix(id: string, name: string): Mixed {
   const { nature = {}, only, ...mix } = READY[name] ?? {};
   if (!only && !Object.keys(nature).length) return { mix, trims: {} };
-  const plain = unfold(id, {}, songMix(), {});
+  const plain = unfold(id, {}, songMix({ sea: SOFT, weather: SOFT }), {});
   const trims: Record<string, number> = {};
   for (const [k, v] of Object.entries(plain.trims)) trims[k] = only || !Object.keys(stageFor(id)?.ambience ?? {}).includes(k) ? 0 : v!;
   return { mix: { ...mix, sea: 1, weather: 1 }, trims: { ...trims, ...nature } as LayerTrims };
+}
+
+/** Turns saved nature levels down to half, once. Music and animals stay where they were put. */
+export function soften<T extends Partial<Mixed>>(saved: T): T {
+  const cap = (o: Record<string, unknown> | undefined, keys: readonly string[]) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && typeof v === 'number' ? Math.min(LOUDEST_SAVED, v) : v]));
+  const out = { ...saved };
+  // Once a mix is unfolded its families stand at 1 and each sound has its own level: only one of the two is turned down.
+  const own = Object.keys(saved.trims ?? {}).some((k) => k in NATURE);
+  if (saved.trims) out.trims = cap(saved.trims as Record<string, number>, NATURE_NAMES) as LayerTrims;
+  if (saved.mix && !own) out.mix = cap(saved.mix, ['sea', 'weather']) as Partial<SongMix>;
+  if (out.mix && (out.mix.ambience ?? 0) > 1) out.mix = { ...out.mix, ambience: 1 };
+  return out;
 }
 
 /** Missing families can be added by the listener, but stay silent by default. */
@@ -86,8 +103,8 @@ export function mixFor(id: string, st: {
   const names = Object.keys(stage?.ambience ?? {});
   return songMix({
     ambience: st.ambience * 4,
-    sea: !stage || names.some(isSea) ? st.ocean * 2 : 0,
-    weather: !stage || names.some(k => !isSea(k)) ? 1 : 0,
+    sea: !stage || names.some(isSea) ? st.ocean * 2 * SOFT : 0,
+    weather: !stage || names.some(k => !isSea(k)) ? SOFT : 0,
     ...st.mixes[id],
   });
 }

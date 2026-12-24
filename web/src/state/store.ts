@@ -1,6 +1,7 @@
 // Tiny persisted store (localStorage) with a React hook.
 import { useSyncExternalStore } from 'react';
 import { replacementModeId } from '../core/modes';
+import { soften } from '../core/mix';
 import type { Taste } from '../core/taste';
 import type { LayerTrims, NoiseColor } from '../core/types';
 
@@ -45,6 +46,8 @@ export interface Settings {
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
   tiltV?: number;
+  /** Nature sounds saved before they were turned down have been brought back to half. */
+  softV?: number;
   /** How full the world's voice plays, 0 sparse .. 1 full: two fingers turning on the water. */
   texture: number;
   /** The Tide: 0 calm .. 1 full. Animals, light, speed and richness of the music together. */
@@ -144,6 +147,16 @@ export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved)
   recents: migratedEntries(saved.recents),
 }));
 if (settings.get().tiltV !== 4) settings.set({ tilt: true, tiltV: 4 });
+if (settings.get().softV !== 1) settings.set((s) => {
+  const mixes = { ...s.mixes }, trims = { ...s.trims }, kept = { ...s.kept };
+  for (const id of new Set([...Object.keys(mixes), ...Object.keys(trims)])) {
+    const quiet = soften({ mix: mixes[id], trims: trims[id] });
+    if (quiet.mix) mixes[id] = quiet.mix;
+    if (quiet.trims) trims[id] = quiet.trims;
+  }
+  for (const id of Object.keys(kept)) kept[id] = soften(kept[id]);
+  return { mixes, trims, kept, ocean: Math.min(.5, s.ocean), softV: 1 };
+});
 if (typeof document !== 'undefined') {
   for (const name of ['pointerup', 'pointercancel', 'pagehide', 'visibilitychange'])
     window.addEventListener(name, settings.flush);

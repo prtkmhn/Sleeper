@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { modeById, NOISE_COLORS } from '../../core/modes';
-import { mixFor, NATURE_NAMES, natureLevel, READY, readyMix, songMix, type Mixed, type MixKey } from '../../core/mix';
+import { mixFor, NATURE_NAMES, natureLevel, READY, readyMix, SOFT, songMix, type Mixed, type MixKey } from '../../core/mix';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
@@ -50,7 +50,7 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
     ],
     Nature: [
       ...[...NATURE_NAMES].sort((a, b) => +(b in stage.ambience) - +(a in stage.ambience)).map((n): Fader => ({
-        id: n, name: NATURE_LOOK[n].name, icon: NATURE_LOOK[n].icon, value: natureLevel(id, n, mix, trims), max: 2, rest: 1, set: (v) => setNature(n, v),
+        id: n, name: NATURE_LOOK[n].name, icon: NATURE_LOOK[n].icon, value: natureLevel(id, n, mix, trims), max: 1, rest: SOFT, set: (v) => setNature(n, v),
       })),
       { id: 'noise', name: cap(st.hushColor) + ' noise', icon: NOISE_ICON, value: st.hush, max: 1, rest: 0, set: (v) => setHush(v) },
     ],
