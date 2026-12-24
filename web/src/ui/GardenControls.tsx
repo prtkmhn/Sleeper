@@ -3,9 +3,19 @@ import { useEffect, useState } from 'react';
 /** The whole instrument, in the order it is taught. The water suggests the first one you have not used yet. */
 export const STEPS = [
   { id:'tap', cls:'tap', text:'Tap an animal' },
-  { id:'lead', cls:'draw', text:'Drag to play' },
+  { id:'lead', cls:'draw', text:'Lead it to a light' },
   { id:'tide', cls:'side', text:'Slide the tide' },
   { id:'swipe', cls:'flick', text:'Swipe to change songs' },
+] as const;
+/** What else the water can do, whispered one at a time once the basics are known. */
+export const MORE_STEPS = [
+  {id:'gather',text:'Hold the water to call everyone'},
+  {id:'trick',text:'Flick an animal up'},
+  {id:'pair',text:'Lead one animal to another'},
+  {id:'scatter',text:'Swipe down through a shoal'},
+  {id:'hush',text:'Press two fingers to calm the sea'},
+  {id:'free',text:'Lead it off the side to set it free'},
+  {id:'waterLine',text:'Rest, then draw'},
 ] as const;
 export const CLOSE_STEPS = [
   {id:'feature',text:'Tap for a phrase'},
@@ -18,7 +28,7 @@ export const CLOSE_STEPS = [
   {id:'next',text:'Swipe between animals'},
   {id:'back',text:'Pinch to return'},
 ] as const;
-export type Step = (typeof STEPS | typeof CLOSE_STEPS)[number]['id'] | 'waterLine';
+export type Step = (typeof STEPS | typeof MORE_STEPS | typeof CLOSE_STEPS)[number]['id'];
 
 export function GhostGuide({ onDone }: { onDone: () => void }) {
   const steps = STEPS;

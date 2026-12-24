@@ -533,6 +533,13 @@ export function setPart(voice: import('../core/types').Part, shape: import('../c
   settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: { ...(s.parts[id]?.[voice] ?? {}), ...shape } } } }), true);
   player.setParts(settings.get().parts[id] ?? {});
 }
+/** Lets a part's animals swim where they like again. How busy they play stays. */
+export function freePart(voice: import('../core/types').Part): void {
+  const id = soundingModeId(), { pitch, pan, ...rest } = settings.get().parts[id]?.[voice] ?? {};
+  if (pitch === undefined && pan === undefined) return;
+  settings.set((s) => ({ parts: { ...s.parts, [id]: { ...(s.parts[id] ?? {}), [voice]: rest } } }), true);
+  player.setParts(settings.get().parts[id] ?? {});
+}
 export function resetTrims(): void {
   const id = soundingModeId();
   settings.set(s => {

@@ -2,10 +2,24 @@ import { type GL, draw, freeMesh, mesh, program } from '../gl';
 import { applyCommon, type Frame } from '../frame';
 import { COMMON } from '../shaders/common';
 
+export const POKED = `
+// How strongly a tap on the glass reaches something drawn at this point.
+float poked(vec4 at) {
+  vec2 d = (at.xy/max(at.w,.1) - uPoke.xy)*vec2(uPoke.w,1.);
+  float age = uTime-uPoke.z;
+  return at.w<.5 || age<0. ? 0. : exp(-dot(d,d)*22.)*smoothstep(0.,.3,age)*exp(-age*.8);
+}
+// It slips away from the finger, across the glass.
+vec2 slip(vec4 at, float k) {
+  vec2 d = (at.xy/max(at.w,.1) - uPoke.xy)*vec2(uPoke.w,1.);
+  return normalize(d+vec2(1e-3,2e-3))*vec2(1./uPoke.w,1.)*k*.13*at.w;
+}`;
+
 // Distant baitfish are scenery. Stream four shoals on staggered tracks
 // beyond the ensemble, with a travelling bend along each spine.
 const vertex = `#version 300 es
 ${COMMON}
+${POKED}
 layout(location=0) in vec3 body;
 uniform mat4 uViewProj;
 uniform float uBand;
@@ -20,7 +34,7 @@ void main() {
   float path = fract(.39 + school*.317 + t*(.041+.005*school));
   float x = dir*(path-.5)*94. + (seed.x-.5)*22.;
   float phase = x*.19 + dir*t*.63 + school*2.;
-  float y = uBand - 3.5 + school*4.1 + sin(phase)*(1.56+.36*uBreath) + (seed.y-.5)*4.7;
+  float y = uBand - 3.5 + school*4.1 + sin(phase)*(1.56+.36*uBreath) + (seed.y-.5)*4.7 + uRise*1.8;
   float z = -6.-school*5. + 6.*sin(.6*phase+school) + seed.z*6.;
   if(uEngine>.5) z-=12.;
   vec3 local = body*(1.1+seed.y*.86);
@@ -30,17 +44,19 @@ void main() {
   local.xz *= dir;
   vec3 p = vec3(x,y,z)+local;
   gl_Position = uViewProj*vec4(p,1.);
+  float k = poked(gl_Position);
+  gl_Position.xy += slip(gl_Position,k*(.7+.6*seed.z));
   float flash = pow(max(0.,cos(phase+seed.z*6.+t)),14.);
   vec3 back = mix(vec3(.018,.14,.24),vec3(.95,.49,.085),step(1.5,school));
   vec3 flank = mix(back,vec3(.82,.97,1.),1.-smoothstep(-.09,.05,body.y));
   wp=p;
   normal=vec3(.03,body.y*5.,body.z*12.+.01);
   if (uEngine>.5) {
-    tint=flank*(1.+flash*.8);
+    tint=flank*(1.+flash*.8+1.4*k);
     return;
   }
   tint = fogged((flank*(.62+.13*uBeat+.38*flash))*(.09+.88*uLight)
-      + uNight*vec3(.09,.41,.65)*(.45+flash),p);
+      + uNight*vec3(.09,.41,.65)*(.45+flash),p)*(1.+1.4*k);
 }`;
 const fragment = `#version 300 es
 ${COMMON}

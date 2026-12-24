@@ -22,6 +22,7 @@ import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
 import { BACKDROP_FS, setBackdrop } from './shaders/backdrop';
 import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
+import type { Rows } from './parts/places';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
 import { type SongSection, weatherAt } from '../dsp/score';
@@ -121,6 +122,15 @@ export interface World {
   gather?(groups: number[], nx: number, ny: number): number[];
   /** Opens the hand. */
   release?(linger?: boolean): void;
+  /** The rows of the nine places on the glass, high to low, and whether group i lives at one. */
+  readonly rows?: Rows;
+  placed?(i: number): boolean;
+  /** Two groups swim together for a while. */
+  pair?(a: number, b: number): void;
+  /** Group i darts apart. */
+  scatter?(i: number): void;
+  /** Everyone sinks and slows for a while. */
+  settle?(): void;
   /** Silence group i's glow and send it off, or bring it back. */
   mute?(i: number, on: boolean, way?: readonly [number, number]): void;
   /** Brightness of group i, 0..2, following its volume. */
@@ -133,7 +143,7 @@ export interface World {
   cues(joining?: Part, waiting?: Part[]): void;
   note(voice: Part): void;
   /** How full the song is, 0..1, and which part of its story it is in: the sea fills, brightens and moves with it. */
-  song?(full: number, section?: SongSection): void;
+  song?(full: number, section?: SongSection, rise?: number, peaks?: number): void;
   /** Group i swims to the middle and is lit while it plays a solo; -1 lets it flow on. */
   hero?(i: number): void;
   /** You are pointing here (-1..1, y up): animals come over, look and follow for a while. */
@@ -301,6 +311,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let look: Look = lookFor(scene);
   let shownLook: Look = look;
   const disturb: Disturbance[] = [];
+  let poke: readonly [number, number, number] = [0, 0, -99], rise = 0;
   // Both the school simulation and the water shader read only the newest
   // four events. Bound at insertion even if rendering pauses during input.
   function remember<T>(events: T[], event: T) {
@@ -639,7 +650,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       shore: shoreline ? { eye: [Math.sin(orbit) * R, seat, Math.cos(orbit) * R], ahead: [-Math.sin(orbit), 0, -Math.cos(orbit)], slope } : undefined,
       sunDir: engine ? norm([sea.way, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
-      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath,
+      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath, poke, rise,
       width: cw, height: ch, pixelRatio: dpr * sc, close: zoom,
     };
     if (import.meta.env.DEV && f.proof) {
@@ -865,6 +876,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         remember(fx.stirs, { p, t: time }); remember(disturb, { p, t: time, s: 1.2 });
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
+        poke = [nx, ny, time];
+        const small = lastViewProj && creatures.poke(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight);
+        if (small) { remember(disturb, { p: small, t: time, s: 1.2 }); return { kind: 'crystal', x: nx, y: ny, strength: .55 }; }
       } else if (phase === 'move') {
         if (fx.stirs.length === 0 || time - fx.stirs[fx.stirs.length - 1].t > 0.12) remember(fx.stirs, { p, t: time });
         remember(disturb, { p, t: time, s: 0.6 });
@@ -963,7 +977,17 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     hover(i) { creatures.hover = i; contactAt=time; if(i>=0)lastTouch=time; },
     cues(joining, waiting) { creatures.cues(joining, waiting); },
     note(v) { if (v === 'thunder') boltAt = time; creatures.note(v); scenery.note?.(v); },
-    song(level, part) { full = clamp(level); section = part; creatures.song(full, part); },
+    song(level, part, up = 0, peaks = 0) { full = clamp(level); section = part; rise += (up - rise) * .02; creatures.song(full, part, up, peaks); },
+    get rows() { return creatures.rows; },
+    placed(i) { return creatures.placed(i); },
+    pair(a, b) { lastTouch = time; creatures.pair(a, b); },
+    scatter(i) {
+      lastTouch = time;
+      const p = creatures.groupPos(i);
+      if (p) remember(disturb, { p: [...p], t: time, s: 1.6 });
+      creatures.scatter(i);
+    },
+    settle() { lastTouch = time; creatures.settle(); },
     hero(i) { lastTouch = time; creatures.feature(i); },
     attend(nx, ny) {
       if (map.zoom > .1) return;

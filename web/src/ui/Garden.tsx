@@ -18,7 +18,7 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { GhostGuide, STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
+import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
@@ -345,7 +345,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
   const tips=near ? CLOSE_STEPS.filter(({id})=>!['duet','next'].includes(id) || (api?.groups.length??0)>1)
-    : [...STEPS,{id:'waterLine',text:'Rest, then draw'}];
+    : [...STEPS,...MORE_STEPS];
   const next = !hint && !mapOn && !morning && !era && !showGuide && s.playing ? tips.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
@@ -447,8 +447,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
           </div>
           <p className="hint">{matchMedia('(pointer:coarse)').matches
-            ? 'Tap an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Swipe open water to change songs, hold to draw a melody or spread two fingers for the map.'
-            : 'Click an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Hold the water and draw a melody. Double-click to swim there.'}</p>
+            ? 'Tap an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it. Flick it up for a leap, lead it onto another for a duet. Swipe open water to change songs, hold it to call everyone and draw them a melody, press two fingers to settle them, spread two fingers for the map.'
+            : 'Click an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it, or onto another for a duet. Swipe through a group to scatter it. Hold the water and draw a melody. Double-click to swim there.'}</p>
           <p className="hint">Slide from Calm to Full to bring in the animals, then bass and movement. Open Sounds and choose Mix to adjust this song.</p>
         </Sheet>
       )}

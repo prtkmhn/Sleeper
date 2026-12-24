@@ -3,13 +3,16 @@ import { feedback } from './light';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
-import { PARTS } from '../../core/voices';
-import { ENDING_MS, getSession, play, setPart, setVolume } from '../../state/session';
+import { PARTS, toCell } from '../../core/voices';
+import { aim, rowsUnder } from '../../world/parts/places';
+import { ENDING_MS, freePart, getSession, play, setPart, setVolume } from '../../state/session';
 import type { Step } from '../GardenControls';
 import { noteFishParts } from '../fish';
-import { closeStroke, conductGesture, fingertip, flick, HOLD_MS, REACH, thumbSwipe, type Sample } from '../gestures';
+import { closeStroke, conductGesture, fingertip, flick, flickUp, HOLD_MS, REACH, slash, thumbSwipe, type Sample } from '../gestures';
 import { musician, tags, type Ensemble } from './players';
 
+/** Past here, at either side of the glass, a led animal swims free. */
+const FREE=.88;
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
   tools():void; step(dir:1|-1):void; map():void; back?():void; peek?(id:string):void; dive(id:string):void;
@@ -137,13 +140,26 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const leads=(p:Sample)=>{
     const far=Math.hypot(path[0].x-p.x,path[0].y-p.y), dt=p.t-path[0].t;
     if(mouse || held) return far>=7;
+    // A quick stroke straight up may still become a flick. It leads only once it is clear that it is not.
+    const up=path[0].y-p.y;
+    if(hit>=0 && dt<390 && up>dt*.45 && up>1.45*Math.abs(p.x-path[0].x)) return false;
     if(hit>=0) return far>=18 && (world?.close===undefined || !(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.3*dt,1.3*Math.abs(p.y-path[0].y))));
     // Do not pick up a passing fish in the middle of a song swipe.
     if(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.27*dt,Math.abs(p.y-path[0].y))) return false;
     const a=path.find(q=>p.t-q.t<=80)??path[0];
     return far>=12 && (dt>520 || dt>160 && Math.hypot(p.x-a.x,p.y-a.y)<.6*Math.max(16,p.t-a.t));
   };
-  let pair:{span:number;y:number}|undefined;
+  let pair:{span:number;y:number;done?:boolean}|undefined;
+  /** Two fingers resting on the water, or pressing it down: everyone settles. */
+  function calm() {
+    if(!pair || pair.done || map) return;
+    pair.done=true;
+    const [a,b]=contacts.values(), [x,y]=norm({x:(a.x+b.x)/2,y:(a.y+b.y)/2,t:0});
+    command({kind:'hush'});
+    world?.settle?.();
+    light.flash('accent',0,x,y);
+    actions.did?.('hush');
+  }
   // The groups in hand.
   let gathered:number[]=[];
   function collect(i:number,p:Sample) {
@@ -151,16 +167,48 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(now.length>gathered.length) { labels?.show(i); light.flash('cue',0,i); }
     gathered=now;
   }
-  /** A thumb resting on open water calls the nearest animal that can come. */
+  /** A thumb resting on open water calls everyone. The nearest comes first in line. */
   function call(p:Sample) {
     const [x,y]=norm(p), w=el.clientWidth, h=el.clientHeight;
     const near=(world?.groups??[]).flatMap((_,i)=>{
       const g=muted.has(i)?null:world?.groupScreen?.(i);
       return g?[{i,d:Math.hypot((g.x-x)*w,(g.y-y)*h)}]:[];
     }).sort((a,b)=>a.d-b.d);
-    for(const {i} of near) { collect(i,p); if(gathered.length) return; }
+    gathered=world?.gather?.(near.map(n=>n.i),x,y)??[];
+    if(!gathered.length) return;
+    light.flash('cue',0,gathered[0]);
+    command({kind:'gather'});
+    actions.did?.('gather');
   }
-  let leading:{part:Part;x:number;y:number}|undefined;
+  /** The animal right under the light, other than the one you lead. */
+  function onto(p:Sample) {
+    if(close>=0) return -1;
+    const [x,y]=norm(tip(p));
+    let best=-1, near=46;
+    world?.groups.forEach((_,i)=>{
+      if(i===hit || muted.has(i)) return;
+      const g=world.groupScreen?.(i), d=g?Math.hypot((g.x-x)*el.clientWidth/2,(g.y-y)*el.clientHeight/2):near;
+      if(d<near){near=d;best=i;}
+    });
+    return best;
+  }
+  /** A quick stroke through open water: every group it crosses darts apart. */
+  function scatter() {
+    const a=path[0], b=path[path.length-1], dx=b.x-a.x, dy=b.y-a.y, w=el.clientWidth, h=el.clientHeight;
+    let any=false;
+    world?.groups.forEach((_,i)=>{
+      const g=muted.has(i)?null:world.groupScreen?.(i);
+      if(!g) return;
+      const x=(1+g.x)*w/2-a.x, y=(1-g.y)*h/2-a.y, u=clamp((x*dx+y*dy)/(dx*dx+dy*dy));
+      if(Math.hypot(x-u*dx,y-u*dy)>Math.max(40,Math.min(90,g.r*w/2))) return;
+      any=true;
+      world.scatter?.(i);
+      command({kind:'scatter',part:musician(world,i).part});
+    });
+    if(any) { navigator.vibrate?.(10); actions.did?.('scatter'); }
+    return any;
+  }
+  let leading:{part:Part;x:number;y:number;free:boolean}|undefined, mate=-1;
   function lead(p:Sample) {
     if(!world?.groups[hit]) return;
     if(!dragging) {
@@ -171,25 +219,26 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     }
     if(close<0)collect(hit,tip(p));
     const part=leading?.part??musician(world,hit).part;
-    const [nx,ny]=norm(p);
-    const x=clamp(nx/.86,-1,1),y=clamp(ny/.78,-1,1);
+    const [nx,ny]=norm(tip(p)), {x,y}=aim(nx,ny,world.rows??rowsUnder(.44)), free=Math.abs(norm(p)[0])>FREE;
     if(close>=0)world.guide?.(x,y);
-    if(leading?.x===x && leading.y===y) return;
-    leading={part,x,y};
+    const other=onto(p);
+    if(other!==mate) { mate=other; if(mate>=0) { labels?.show(mate); light.flash('cue',0,mate); } }
+    if(leading?.x===x && leading.y===y && leading.free===free) return;
+    leading={part,x,y,free};
     command({kind:'lead',part,x,y,strength:1});
   }
   function letGo(save=false) {
     if(leading) {
-      const {part,x,y}=leading;
+      const {part,x,y,free}=leading;
       leading=undefined;
       if(save && getSession().modeId===mode) {
-        setPart(part,{pitch:y,pan:x});
-        actions.did?.('lead');
+        if(free) freePart(part); else setPart(part,toCell(x,y));
+        actions.did?.(free?'free':'lead');
       }
       command({kind:'endLead',part});
     }
     if(gathered.length) world?.release?.(save);
-    gathered=[];
+    gathered=[]; mate=-1;
   }
   /** Hover and open-water movement only draw the animals' attention. */
   function attend(p:Sample) {
@@ -224,6 +273,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       held=dragging=false;
       world?.hover?.(-1);
       pair=geometry();
+      timer=window.setTimeout(calm,420);
       return;
     }
     distance=0;
@@ -271,7 +321,10 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     contacts.set(e.pointerId,p);
     if(map && !pair){preview(p);return;}
     if(pair) {
-      const g=geometry();
+      const g=geometry(), squeezed=Math.abs(g.span-pair.span), down=g.y-pair.y;
+      if(squeezed>14 || Math.abs(down)>14) clearTimeout(timer);
+      if(down>48 && squeezed<30) calm();
+      if(pair.done) return;
       if(close>=0){if(pair.span-g.span>38){cancel();wide();}return;}
       if(conductGesture({target:'pair',spread:g.span-pair.span,travel:pair.y-g.y,zoomable:true})==='map') {
         const z=clamp((map?1:0)+(g.span-pair.span)/140,-.6,1);
@@ -350,6 +403,14 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       ? p.t-a.t<520 && Math.abs(p.x-a.x)>1.6*Math.abs(p.y-a.y) && conductGesture({target:'water',path:[...path,p]})==='sweep'
       : thumbSwipe([...path,p]));
     if(quick) { cancel(); actions.step(a.x>p.x?1:-1); return; }
+    if(!map && !held && !pair) {
+      if(!mouse && hit>=0 && flickUp([...path,p])) {
+        const i=hit;
+        cancel(); command({kind:'trick',part:musician(world!,i).part}); world!.perform?.(i); actions.did?.('trick');
+        return;
+      }
+      if(hit<0 && slash([...path,p])) { path.push(p); scatter(); cancel(); return; }
+    }
     // A thumb rolls a little as it taps.
     if(!mouse && !map && !held && !pair && !dragging && hit>=0 && p.t-a.t<HOLD_MS && Math.hypot(p.x-a.x,p.y-a.y)<22) {
       const i=hit;
@@ -368,7 +429,16 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
         for(const i of thrown) partAction(i,'mute',0,way);
       }
     }
-    if(dragging && leading && !pair) { lead(p); letGo(true); }
+    if(dragging && leading && !pair) {
+      lead(p);
+      const other=leading.free?-1:mate, i=hit;
+      letGo(true);
+      if(other>=0 && world) {
+        command({kind:'duet',part:musician(world,i).part,other:musician(world,other).part});
+        world.pair?.(i,other);
+        actions.did?.('pair');
+      }
+    }
     if(held || pair || dragging) { cancel(); return; }
     path.push(p);
     const kind=conductGesture({target:hit>=0?'player':'water',path});
@@ -450,7 +520,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(last && close>=0)world?.hover?.(hit);
     root.classList.toggle('harmony',t<echoesUntil && (world?.close??-1)>=0);
     light.draw(t,pair?[]:playingLine && !last?replay:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered,
-      !pair && last && hit>=0 ? {i:hit, height:leading?.y, pan:leading?.x} : undefined);
+      !pair && last && hit>=0 ? {i:hit, aim:leading && {...leading,rows:world?.rows??rowsUnder(.44)}} : undefined);
     if(!world) return;
     // The light keeps rising over a resting thumb, and the animals with it.
     if(!mouse && !dragging && gathered.length && last) world.gather?.(gathered,...norm(tip(last,t)));
@@ -468,7 +538,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(joining) labels?.joining(joining);
     }
     // The sea fills, brightens and moves with the song.
-    world.song?.(playing?tel.full??.5:.3,playing?tel.section:undefined);
+    world.song?.(playing?tel.full??.5:.3,playing?tel.section:undefined,playing?tel.rise??0:0,tel.peaks??0);
     if(star>=0 && solo<0) {
       const on=tel.featured===musician(world,star).part;
       heard||=on;

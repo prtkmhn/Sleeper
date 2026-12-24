@@ -115,9 +115,15 @@ export function Line({ value: saved, onChange, onPreview }: {
   const [draft, show] = useState<number>();
   const value = draft ?? saved;
   want.value = value;
+  const [, turned] = useState(0);
+  useEffect(() => {
+    const on = () => turned((n) => n + 1);
+    addEventListener('resize', on);
+    return () => removeEventListener('resize', on);
+  }, []);
   useLayoutEffect(() => {
     const r = root.current!.getBoundingClientRect();
-    want.line = r.top + r.height / 2; want.left = r.left + 26; want.right = r.right - 26;
+    want.line = r.top + r.height / 2; want.left = r.left + 16; want.right = r.right - 16;
   });
   const set = (v: number) => {
     const to = Math.max(0, Math.min(1, v));

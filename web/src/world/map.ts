@@ -24,6 +24,8 @@ type RGB = [number, number, number];
 const rgb = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const lift = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const HAND = 'Optima, Candara, "Segoe UI", sans-serif';
 
@@ -78,7 +80,11 @@ export class OceanMap {
 
   /** Where an island sits, and how big, at full zoom-out. */
   private place(isl: MapIsland, W: number, H: number): { x: number; y: number; r: number } {
-    if (W > H) return { x: W * (.125 + .25 * this.islands.indexOf(isl)), y: H * .4, r: Math.min(W * .085, H * .16) };
+    if (W > H) {
+      // Down a slope from the bright shallows on the left to the dark on the right, each with its words beneath it.
+      const i = this.islands.indexOf(isl), r = Math.min(W * .085, H * .15), from = Math.max(96, H * .13) + r, to = Math.max(from, (this.floor || H - 190) - r - 112);
+      return { x: W * (.125 + .25 * i), y: from + (to - from) * i / 3, r };
+    }
     // Four rows between the heading and the water of the controls, a bubble at one side and its words at the other.
     const top = Math.min(112, H * .15), row = ((this.floor || H - 190) - top - 14) / 4, r = Math.min(W * .155, row * .42, 84);
     return { x: isl.x < .5 ? r + 22 : W - r - 22, y: top + row * (this.islands.indexOf(isl) + .5), r };
@@ -149,6 +155,9 @@ export class OceanMap {
     }
     ctx.restore();
 
+    this.land(ctx, W, H);
+    this.life(ctx, W, H);
+
     // One thread of light joins the worlds from the bright water down to the dark.
     const at = this.islands.map((isl) => this.place(isl, W, H)), thread = new Path2D();
     at.forEach((p, i) => {
@@ -181,6 +190,92 @@ export class OceanMap {
       for (let i = 0; i < 6; i++) { ctx.strokeStyle = `rgba(0,0,0,${.13 + i * .03})`; ctx.lineWidth = 40 - i * 7; ctx.stroke(); }
       ctx.restore();
     }
+  }
+
+  /** The bottom of the sea: a slope on a wide screen, a ledge under every world on a tall one, each with what grows there. */
+  private land(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+    const at = this.islands.map((isl) => this.place(isl, W, H)), t = this.t, wide = W > H;
+    ctx.save();
+    // The top of the water, seen from below.
+    ctx.lineCap = 'round';
+    for (let j = 0; j < 3; j++) {
+      ctx.strokeStyle = `rgba(214,244,255,${.34 - j * .1})`; ctx.lineWidth = 2.4 - j * .7;
+      ctx.beginPath();
+      for (let x = -20; x <= W + 20; x += 13) ctx.lineTo(x, 7 + j * 8 + (3 + j) * Math.sin(x * (.021 - j * .003) + t * (.5 + j * .13) + j * 2));
+      ctx.stroke();
+    }
+    if (wide) {
+      const ground = ctx.createLinearGradient(0, at[0].y, 0, H);
+      ground.addColorStop(0, 'rgba(22,74,96,.95)'); ground.addColorStop(.45, 'rgba(7,30,52,.97)'); ground.addColorStop(1, 'rgba(2,5,16,1)');
+      ctx.fillStyle = ground;
+      ctx.beginPath(); ctx.moveTo(-40, H + 40);
+      for (let x = -40; x <= W + 40; x += 16) ctx.lineTo(x, this.slope(x, W, at));
+      ctx.lineTo(W + 40, H + 40); ctx.fill();
+    }
+    this.islands.forEach((isl, i) => {
+      const p = at[i], side = p.x < W / 2 ? -1 : 1, edge = side < 0 ? -30 : W + 30, acc = rgb(isl.accent), mid = rgb(isl.mid), deep = rgb(isl.deep);
+      const top = (x: number) => wide ? this.slope(x, W, at) : p.y + p.r * (1.2 - .42 * clamp01((x - (p.x - side * p.r * 1.7)) / (edge - (p.x - side * p.r * 1.7)))) + 4 * Math.sin(x * .07 + i * 2);
+      const tip = p.x - side * p.r * 1.7, reach = wide ? p.r * 1.3 : Math.abs(edge - tip);
+      if (!wide) {
+        const rock = ctx.createLinearGradient(0, p.y + p.r * .7, 0, p.y + p.r * 2.1);
+        rock.addColorStop(0, css(mix(mid, deep, .45), .95)); rock.addColorStop(1, css(deep, 0));
+        ctx.fillStyle = rock; ctx.beginPath();
+        for (let k = 0; k <= 14; k++) { const x = tip + (edge - tip) * k / 14; ctx.lineTo(x, top(x)); }
+        ctx.lineTo(edge, p.y + p.r * 2.1); ctx.quadraticCurveTo(p.x, p.y + p.r * 2, tip, top(tip)); ctx.fill();
+        ctx.strokeStyle = css(lift(acc, .3), .3); ctx.lineWidth = 1.2; ctx.beginPath();
+        for (let k = 0; k <= 14; k++) { const x = tip + (edge - tip) * k / 14; ctx.lineTo(x, top(x)); }
+        ctx.stroke();
+      }
+      // What grows there: sea grass under the surface, coral in the light, tall kelp below it, small lamps in the dark.
+      for (let n = 0; n < 9; n++) {
+        const u = (n + .5 + .3 * Math.sin(n * 7 + i)) / 9, x = wide ? p.x + (u - .5) * 2 * reach : tip + (edge - tip) * u, y = top(x) + 2;
+        const h = p.r * (.18 + .2 * Math.abs(Math.sin(n * 2.3 + i))), sway = Math.sin(t * .7 + n) * 3;
+        ctx.strokeStyle = css(n % 2 ? acc : mix(mid, acc, .5), .6); ctx.lineWidth = Math.max(1.6, p.r * .035);
+        ctx.beginPath(); ctx.moveTo(x, y);
+        if (isl.id === 'abyss') {
+          ctx.lineWidth = 1; ctx.quadraticCurveTo(x + 4, y - h * .6, x + sway, y - h); ctx.stroke();
+          const a = .5 + .4 * Math.sin(t * .9 + n * 1.7);
+          ctx.fillStyle = css(acc, a * .3); ctx.beginPath(); ctx.arc(x + sway, y - h, 7, 0, 6.283); ctx.fill();
+          ctx.fillStyle = css(lift(acc, .7), a); ctx.beginPath(); ctx.arc(x + sway, y - h, 2.1, 0, 6.283); ctx.fill();
+        } else if (isl.id === 'kelp') {
+          const tall = h * 2.6;
+          ctx.bezierCurveTo(x - 7, y - tall * .35, x + 7, y - tall * .7, x + sway * 2, y - tall); ctx.stroke();
+        } else if (isl.id === 'coral') {
+          for (const lean of [-.5, 0, .55]) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + lean * h * .3, y - h * .5, x + lean * h + sway, y - h * (.8 - Math.abs(lean) * .4)); }
+          ctx.stroke();
+        } else {
+          ctx.lineTo(x, y - h); ctx.moveTo(x, y - h * .4); ctx.quadraticCurveTo(x - h * .3, y - h * .5, x - h * .34, y - h * .85);
+          ctx.moveTo(x, y - h * .55); ctx.quadraticCurveTo(x + h * .3, y - h * .6, x + h * .34, y - h); ctx.stroke();
+        }
+      }
+    });
+    ctx.restore();
+  }
+
+  /** The sea floor of the wide map: it falls away from world to world. */
+  private slope(x: number, W: number, at: { x: number; y: number; r: number }[]): number {
+    const u = Math.max(0, Math.min(at.length - 1.001, (x / W - .125) * 4)), i = Math.floor(u), k = ease(u - i);
+    return at[i].y + (at[i + 1].y - at[i].y) * k + at[0].r * 1.12 + 5 * Math.sin(x * .02) + 3 * Math.sin(x * .053);
+  }
+
+  /** Each world's own animals pass through the open water at its depth. */
+  private life(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+    const t = this.t;
+    this.islands.forEach((isl, i) => {
+      const p = this.place(isl, W, H), acc = lift(rgb(isl.accent), .35);
+      isl.songs?.forEach((id, n) => {
+        const swim = swimmer(id);
+        if (!swim) return;
+        const way = (i + n) % 2 ? -1 : 1, size = p.r * (.62 - n * .07), wide = W > H;
+        const f = (t * (.011 + n * .002) + n * .27 + i * .17) % 1, span = wide ? W * .3 : W + 2 * size, middle = wide ? p.x : W / 2;
+        const x = middle + (f - .5) * span * way, y = p.y + p.r * (wide ? -1.5 + n * .22 : -1.12 + n * .1) + 6 * Math.sin(t * .6 + n * 2);
+        ctx.save();
+        ctx.globalAlpha = .42 * Math.min(1, 6 * f, 6 * (1 - f));
+        ctx.translate(x, y); ctx.scale(way * size / 1000, size / 1000); ctx.rotate(Math.sin(t * .8 + n * 2) * .07); ctx.translate(-500, -500);
+        ctx.fillStyle = css(acc); ctx.fill(swim.body);
+        ctx.restore();
+      });
+    });
   }
 
   /** A drop of the world itself: its water, its floor and its four animals, held in one bubble. */

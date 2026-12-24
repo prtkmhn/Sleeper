@@ -1,6 +1,7 @@
 // Everything that glows or drifts in the water around you: marine snow, plankton, bubbles and embers that answer
 // your touch, jellyfish pulsing past, strings of glowing siphonophores in the deep, and small bubbles.
 // All of it is placed by the GPU from fixed random seeds, and wraps around the camera so the water never runs out.
+import { POKED } from './env-shoal';
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program } from '../gl';
 import { applyCommon, type Frame } from '../frame';
 import { COMMON } from '../shaders/common';
@@ -191,6 +192,7 @@ void main() {
 
 const JELLY_VS = `#version 300 es
 ${COMMON}
+${POKED}
 ${WRAP}
 layout(location = 0) in vec3 aPos;      // bell: unit dome; tentacle: x across, y along
 layout(location = 4) in vec4 iSeed;     // xyz in 0..1, size
@@ -201,7 +203,7 @@ uniform float uIceChannel;
 uniform float uNursery;
 uniform float uTouchT;
 uniform vec3 uTouchP;
-out vec3 vWp; out vec3 vN; out vec2 vUv; out float vHue; out float vPart;
+out vec3 vWp; out vec3 vN; out vec2 vUv; out float vHue; out float vPart; out float vPoke;
 void main() {
   float ph = iMore.x, size = iSeed.w, sp = iMore.w;
   float t = uTime * sp + ph;
@@ -228,6 +230,10 @@ void main() {
   // a touch nearby makes them pulse away
   float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
   c += normalize(c - uTouchP + 1e-4) * near * 3.0;
+  c.y += uRise * 1.6;
+  vec4 centre = uViewProj * vec4(c, 1.0);
+  vPoke = poked(centre);
+  pulse = mix(pulse, 1.0, vPoke * .8);
   vec3 p;
   if (iMore.z < 0.0) {
     vec3 q = aPos;
@@ -255,6 +261,7 @@ void main() {
   vHue = iMore.y;
   vWp = p;
   gl_Position = uViewProj * vec4(p, 1.0);
+  gl_Position.xy += slip(centre, vPoke);
 }`;
 
 const JELLY_FS = `#version 300 es
@@ -262,7 +269,7 @@ ${COMMON}
 uniform float uBellLight;
 uniform vec3 uJellyA; uniform vec3 uJellyB;
 uniform float uGlow;
-in vec3 vWp; in vec3 vN; in vec2 vUv; in float vHue; in float vPart;
+in vec3 vWp; in vec3 vN; in vec2 vUv; in float vHue; in float vPart; in float vPoke;
 out vec4 outColor;
 void main() {
   vec3 v = normalize(uCam - vWp);
@@ -277,11 +284,11 @@ void main() {
     float gonads = (1.0 - smoothstep(0.06, 0.22, abs(vUv.y - 0.55))) * (0.5 + 0.5 * cos(atan(n.z, n.x) * 4.0)) * 0.6;
     float edge = 1.0 - smoothstep(0.0, 0.1, vUv.y);
     vec3 c = tint * (.16 + rim * 1.45 + canals * 0.68 + gonads * 1.3 + edge * 1.0) * (0.35 + 0.5 * uGlow + 0.35 * uBeat);
-    outColor = vec4(c * k * near, 0.0);
+    outColor = vec4(c * k * near * (1.0 + 1.6 * vPoke), 0.0);
   } else {
     // Edge samples can lie just outside the strand, where this would turn negative and paint it black.
     float a = max(0.0, 1.0 - abs(vUv.x)) * max(0.0, 1.0 - vUv.y) * 1.2;
-    outColor = vec4(tint * a * (0.35 + 0.6 * uGlow) * k * near, 0.0);
+    outColor = vec4(tint * a * (0.35 + 0.6 * uGlow) * k * near * (1.0 + 1.6 * vPoke), 0.0);
   }
 }`;
 
@@ -289,6 +296,7 @@ void main() {
 
 const BEAD_VS = `#version 300 es
 ${COMMON}
+${POKED}
 ${WRAP}
 layout(location = 0) in vec4 aBead;     // chain seed xyz (0..1), bead index
 layout(location = 1) in vec4 aChain;    // heading, phase, length, hue
@@ -304,9 +312,11 @@ void main() {
   vec3 side = normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
   vec3 p = head - dir * i * 0.32 + side * sin(i * 0.25 - uTime * 1.3 + aChain.y) * 0.6 + vec3(0.0, cos(i * 0.18 - uTime) * 0.35, 0.0);
   vec4 clip = uViewProj * vec4(p, 1.0);
+  float k = poked(clip);
   gl_Position = clip;
-  gl_PointSize = clamp(0.16 * uViewport.y / max(clip.w, 0.1), 1.0, 8.0);
-  vA = (1.0 - i / aChain.z) * smoothstep(11.0, 22.0, clip.w) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, clip.w));
+  gl_Position.xy += slip(clip, k * (.6 + .5 * sin(i)));
+  gl_PointSize = (1.0 + k) * clamp(0.16 * uViewport.y / max(clip.w, 0.1), 1.0, 8.0);
+  vA = (1.0 - i / aChain.z) * smoothstep(11.0, 22.0, clip.w) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, clip.w)) * (1.0 + 2.0 * k);
   vHue = aChain.w; vI = i;
 }`;
 
