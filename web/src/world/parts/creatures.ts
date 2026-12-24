@@ -3182,14 +3182,14 @@ export class Creatures {
   enhanced=false;
   private controlCount = 0;
 
-  setMix(layers: LayerTrims, trims: LayerTrims, parts: Parts): void {
+  setMix(layers: LayerTrims, trims: LayerTrims, parts: Parts, keep = false): void {
     this.trims = trims;
     this.shapes = parts;
     this.settlePlaces();
     const active = PARTS.filter(v => (layers[v] ?? 0) > 0);
     if (active.join() === this.active.join()) return;
     this.active = active;
-    if (this.population) this.populate(...this.population);
+    if (this.population && !keep) this.populate(...this.population);
   }
 
   private leaderOf(i: number): Swimmer | null {

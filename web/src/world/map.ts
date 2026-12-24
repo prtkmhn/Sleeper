@@ -86,7 +86,7 @@ export class OceanMap {
       return { x: W * (.125 + .25 * i), y: from + (to - from) * i / 3, r };
     }
     // Four rows between the heading and the water of the controls, a bubble at one side and its words at the other.
-    const top = Math.min(112, H * .15), row = ((this.floor || H - 190) - top - 14) / 4, r = Math.min(W * .155, row * .42, 84);
+    const top = Math.min(112, H * .15), row = ((this.floor || H - 190) - top - 14) / 4, r = Math.max(1, Math.min(W * .155, row * .42, 84));
     return { x: isl.x < .5 ? r + 22 : W - r - 22, y: top + row * (this.islands.indexOf(isl) + .5), r };
   }
 
@@ -336,8 +336,10 @@ export class OceanMap {
     ctx.stroke(skin);
 
     // its name, and the songs that live there
-    ctx.globalAlpha = Math.max(0, (k - .75) / .25);
-    const wide = W > H, side = p.x < W / 2 ? 1 : -1;
+    const wide = W > H, room = wide ? ((this.floor || H - 190) - p.y - r - 60) / 30 : (p.r - 16) / 7;
+    // With a menu drawn up over the map there is no room to read them, so they fade.
+    ctx.globalAlpha = Math.max(0, Math.min((k - .75) / .25, room));
+    const side = p.x < W / 2 ? 1 : -1;
     const x = wide ? cx : cx + side * (r + 18), size = Math.max(17, Math.min(24, p.r * .42));
     const songs = isl.sounds ?? [], rows = [songs.slice(0, 2).join(', '), songs.slice(2, 4).join(', ')];
     const line = size * .92, y = wide ? cy + r + 34 : p.y - line * .55;
@@ -346,8 +348,8 @@ export class OceanMap {
     ctx.fillStyle = on ? '#ffe6b0' : hover ? '#ffffff' : '#eaf6f2';
     ctx.font = `400 ${size}px ${HAND}`; ctx.fillText(isl.name, x, y);
     ctx.fillStyle = 'rgba(214,234,238,.92)'; ctx.font = `400 ${Math.max(14, size * .64)}px ${HAND}`;
-    const room = wide ? W * .23 : W - r * 2 - 22 - 18 - 18;
-    rows.forEach((words, i) => ctx.fillText(words, x, y + line * (1.12 + i * .98), room));
+    const width = wide ? W * .23 : W - r * 2 - 22 - 18 - 18;
+    rows.forEach((words, i) => ctx.fillText(words, x, y + line * (1.12 + i * .98), width));
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   }
 

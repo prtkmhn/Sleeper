@@ -195,8 +195,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         else if(!control.directDim && level!==0) trims[voice]=Math.min(2,(trims[voice]??1)*(1+level));
       });
     }
-    api?.setMix?.({ ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision]);
+    // In the Journey only the players that are alive by now have an animal.
+    const alive = era && Object.fromEntries(VOICES.filter(v => era.music.sings[v]).map(v => [v, 1]));
+    api?.setMix?.(alive ?? { ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
+  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -232,6 +234,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     api?.zoom?.(on ? 1 : 0);
     setTool(on ? 'map' : 'listen');
   };
+  // Opened while the sea was still loading: show it as soon as there is one.
+  useEffect(()=>{ if(mapOn) api?.zoom?.(1); },[api]);
   useEffect(()=>{
     const map=()=>openMap(true), tools=()=>setMenu(true);
     window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools);

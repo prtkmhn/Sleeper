@@ -16,7 +16,8 @@ export function musician(world: World, i: number) {
   };
   const part = g.part ?? g.voice;
   const species = g.species ?? g.id;
-  const cast = stageFor(world.stage)?.cast.find(c => c.species === species && c.part === part);
+  // Every era of the Journey has its own animals for the same players.
+  const cast = world.stage ? stageFor(world.stage)?.cast.find(c => c.species === species && c.part === part) : stageFor('journey')?.cast.find(c => c.part === part);
   const name = animalName(species);
   const instrument = g.instrument ?? cast?.instrument ?? part;
   const sound = instrument === 'strings' && part === 'bass' ? 'low strings' : SAID[instrument] ?? instrument;
@@ -50,6 +51,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
       }
       const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
+      const zone=root.parentElement?.querySelector('.zone.era'), line=zone && +getComputedStyle(zone).opacity>.04 && zone.querySelector('blockquote')?.getBoundingClientRect();
       const groups=world.groups, tip=!!document.querySelector('.g-foot > :is(.g-hint:not(:empty),.water-action)');
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
         const visible = groups[i] && !muted.has(i) && (close<0 || i===close || i===(close+1)%groups.length);
@@ -76,7 +78,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
         const desired=Math.min(bottom,Math.max(top,(1-p.y)*h/2+(i===touched && close<0 || close>=0 && i!==close?-gap-32:gap)));
         const candidates=[desired,...rows.flatMap(r=>[r.y+34,r.y-34])];
         const slot=candidates.sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired))
-          .find(v=>v>=top && v<=bottom && !rows.some(r=>Math.abs(v-r.y)<33 && x<r.x+r.width+6 && x+width+6>r.x));
+          .find(v=>v>=top && v<=bottom && !(line && v>line.top-24 && v<line.bottom+4) && !rows.some(r=>Math.abs(v-r.y)<33 && x<r.x+r.width+6 && x+width+6>r.x));
         const y=slot??(i===touched?desired:undefined);
         if(y===undefined) { el.style.opacity='0'; continue; }
         rows.push({x,y,width});

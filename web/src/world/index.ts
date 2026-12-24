@@ -207,7 +207,7 @@ const WATER: Record<string, [deep: string, middle: string, top: string, sunX: nu
   ember:    ['#160c1e', '#471726', '#cb6336', -0.42],
   abyss:    ['#04061b', '#211354', '#5341a8',  0.23],
   dawn:     ['#120d13', '#063338', '#29827d', -0.06],
-  ediacara: ['#112030', '#365558', '#b5cd9b', -0.41],
+  ediacara: ['#1d404c', '#6a9f95', '#dcf0c0', -0.41],
   cambrian: ['#082133', '#115b63', '#98e3c2',  0.38],
   devonian: ['#0e2533', '#42695d', '#ffd993', -0.28],
   mesozoic: ['#0b1835', '#295082', '#a5caff',  0.18],
@@ -345,7 +345,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const stage = resolveStage(s.mode, s.realm);
     if (stage) return lighting(stage);
     const R = REALMS[s.realm] ?? REALMS.lagoon;
-    const bandIdx = s.depth > -12 ? 0 : s.depth > -30 ? 1 : s.depth > -60 ? 2 : 3;
+    const bandIdx = s.depth > -12 ? 0 : s.depth > -30 ? 1 : s.depth > -70 ? 2 : 3;
     const light = [1, 0.62, 0.3, 0.12][bandIdx] * (1 - s.night * 0.65);
     const tint: V3 = [s.tint[0] ?? 0.2, s.tint[1] ?? 0.6, s.tint[2] ?? 0.9].map((v) => Math.pow(v, 2.2)) as V3;
     const k = s.tintAmt * 0.3;
@@ -401,7 +401,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       creatures.enhanced = scenery.enhanced;
       syncMix = stock(creatures, activeStage, origin, seed, q.detail, mixState);
     } else {
-      syncMix = m => creatures.setMix(m.layers, m.trims, m.parts);
+      // An era keeps its animals until the next one is in view, new players do not restock it.
+      syncMix = m => creatures.setMix(m.layers, m.trims, m.parts, true);
       syncMix(mixState);
       creatures.populate(scene.species.filter((s) => s !== 'jelly'), R.school, Math.round(q.fish * R.schoolSize), origin, seed, q.detail);
     }
