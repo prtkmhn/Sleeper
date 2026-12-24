@@ -163,7 +163,7 @@ export class LullPlayer {
     this.send({ type: 'texture', t: this.lastTexture });
     this.send({ type: 'ambience', a: this.lastAmbience });
     this.setTide(this.lastTide);
-    loadBank(ctx, (bank, buffers) => {
+    loadBank((bank, buffers) => {
       if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
       else if (this.node instanceof AudioWorkletNode) this.node.port.postMessage({ type: 'bank', bank } satisfies ToEngine, buffers);

@@ -17,7 +17,7 @@ let bank: Promise<SampleBank> | undefined;
 /** The app's own instruments; without them the engine plays its built-in ones. */
 const samples = () => bank ??= (async () => {
   const all: SampleBank = {};
-  try { await loadBank(new OfflineAudioContext(1, 1, RATE), part => Object.assign(all, part)); } catch { bank = undefined; }
+  try { await loadBank(part => Object.assign(all, part)); } catch { bank = undefined; }
   return all;
 })();
 

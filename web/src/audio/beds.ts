@@ -180,13 +180,28 @@ export class Beds {
   private deal({ pieces }: BedSong): Shuffle {
     return new Shuffle(pieces.length, this.random, (a, b) => pieces[a] !== pieces[b] && !pieces[a].avoid?.includes(pieces[b].file));
   }
+  /** Nothing is left that you do not hate. A song never goes silent, so then all of it plays. */
+  get allHated(): boolean { return !!this.songs?.[this.id]?.pieces.every(p => this.vote(p.file) === 'Pass'); }
   /** What is playing now, as the id you vote on. */
   get current(): string | undefined { return this.song?.voices.length ? bedId(this.song.voices[0].piece.file) : undefined; }
-  /** You voted. A piece you hate goes out over three seconds and another comes in; anything else counts from the next piece on. */
+  /** You voted. A piece you hate goes out over three seconds and another comes in. One that only waits its turn is dropped unheard. */
   judge(): void {
     const s = this.song, id = this.id, spec = this.wanted(id);
     if (!s || !spec) return;
-    if ([...s.voices, s.ready, s.data].every(v => !v || spec.pieces.includes(v.piece))) { s.spec = spec; s.order = this.deal(spec); return; }
+    const fine = (v?: { piece: BedPiece }) => !v || spec.pieces.includes(v.piece), [head, heir] = s.voices;
+    // The one after this can still be changed while it is a while away.
+    const swap = !fine(heir) && this.playing && heir.in[0] > this.ctx!.currentTime + 4;
+    if (fine(head) && (fine(heir) || swap)) {
+      s.spec = spec;
+      s.order = this.deal(spec);
+      if (!fine(s.data)) s.data = undefined;
+      if (!fine(s.ready)) s.ready = undefined;
+      if (swap) {
+        this.end(s.voices.pop()!);
+        this.follow(s, s.ready?.piece ?? head.piece, s.ready?.buffer ?? head.buffer, !s.ready);
+      }
+      return;
+    }
     this.id = '';
     this.choose(id);
   }

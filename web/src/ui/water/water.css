@@ -10,13 +10,13 @@
 .g-foot > .g-hint, .g-foot > .water-action, .g-foot > .g-morning { margin-bottom:14px; text-shadow:0 1px 10px #021420,0 0 3px #021420; }
 
 /* the songs of this world, floating on the surface */
-.names { position:relative; width:calc(100% - 48px); max-width:520px; height:46px; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; }
+.names { position:relative; margin-top:34px; /* the little face stands above the row: hints keep clear of it */ width:calc(100% - 48px); max-width:520px; height:46px; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; }
 .name { position:absolute; left:0; bottom:0; padding:0; white-space:nowrap; font-size:36px; line-height:46px; letter-spacing:-.012em; color:var(--foam); transform-origin:0 82%; text-shadow:0 0 24px #021420b0,0 1px 4px #0214208c; will-change:transform; }
 .name::after { content:''; position:absolute; inset:-14px -10px; }
 .hearts { position:absolute; left:0; bottom:1px; width:44px; height:44px; }
 .heart { position:absolute; inset:0; display:grid; place-items:center; color:var(--foam); }
 /* A small bubble that rose from the heart: what do you think of it? */
-.heart.feel-open { inset:-44px 0 44px; }
+.heart.feel-open { inset:-44px 0 44px; } .heart.feel-open svg { width:22px; height:22px; filter:drop-shadow(0 0 3px #021420); }
 .heart svg { width:19px; height:19px; overflow:visible; transition:transform .35s cubic-bezier(.3,1.9,.5,1); }
 .heart[aria-pressed=true] { color:var(--warm); }
 .heart:active svg { transform:scale(.7); }

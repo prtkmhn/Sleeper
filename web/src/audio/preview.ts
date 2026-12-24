@@ -19,7 +19,7 @@ function decode(ctx: AudioContext, data: ArrayBuffer, signal: AbortSignal) {
 async function samples(): Promise<SampleBank> {
   const bank: SampleBank = {};
   try {
-    await loadBank(new OfflineAudioContext(1, 1, RATE), part => Object.assign(bank, part));
+    await loadBank(part => Object.assign(bank, part));
   } catch { /* The engine has the same synth fallback as the live player. */ }
   return bank;
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { Vote } from '../core/auditions';
 import type { BedPlan } from '../dsp/bed';
 import { Beds, JOIN, meet, Shuffle, type BedHost, type BedPiece } from './beds';
 
@@ -43,7 +44,7 @@ class Param {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-function setup(pieces: BedPiece[], change: Partial<BedHost> = {}) {
+function setup(pieces: BedPiece[], change: Partial<BedHost> = {}, votes: Record<string, Vote | undefined> = {}) {
   const clock = new Clock(), plans: BedPlan[] = [];
   const host: BedHost = {
     list: async () => list(pieces),
@@ -51,7 +52,7 @@ function setup(pieces: BedPiece[], change: Partial<BedHost> = {}) {
     decode: async (file, rate) => ({ file, length: 60 * rate, numberOfChannels: 2 }) as unknown as AudioBuffer,
     ...change,
   };
-  const beds = new Beds((p) => plans.push(p), host);
+  const beds = new Beds((p) => plans.push(p), host, Math.random, (file) => votes[file]);
   let most = 0;
   return {
     clock, plans, beds, most: () => most,
@@ -191,4 +192,74 @@ describe('recorded music without end', () => {
     expect(none.clock.played).toEqual([]);
     expect(none.plans.every(p => !p.cues.length && !p.wait)).toBe(true);
   });
+});
+
+describe('your votes steer the music', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'].map(f => piece(f));
+  // What is only planned at the end of a run may be a stand-in that is still replaced.
+  const heard = (s: ReturnType<typeof setup>) => s.clock.played.filter(p => p.until > p.at + 1 && p.at < s.clock.currentTime).sort((a, b) => a.at - b.at).map(p => p.file);
+
+  it('never plays what you hate, and plays what you love twice a round but never twice in a row', async () => {
+    const s = setup(five, {}, { a: 'Pass', b: 'Love', c: 'Like' });
+    await s.start();
+    await s.run(10000, 1);
+    const all = heard(s), count = (f: string) => all.filter(x => x === f).length;
+    expect(count('a')).toBe(0);
+    for (const f of ['c', 'd', 'e']) expect(count('b') / count(f), f).toBeCloseTo(2, 0);
+    for (let i = 1; i < all.length; i++) expect(all[i]).not.toBe(all[i - 1]);
+    expect(s.most()).toBeLessThanOrEqual(2);
+  });
+
+  it('takes the piece you hate away at once, over three seconds, and brings another', async () => {
+    const votes: Record<string, Vote> = {}, s = setup(five, {}, votes);
+    await s.start();
+    await s.run(20);
+    const file = s.beds.current!.slice('bed:'.length), at = s.clock.currentTime;
+    votes[file] = 'Pass';
+    s.beds.judge();
+    await s.run(300);
+    expect(s.clock.played.filter(p => p.file === file && p.until > at + 3.5)).toEqual([]);
+    expect(s.beds.current).not.toBe('bed:' + file);
+    for (let t = at + 5; t < at + 290; t += 0.37) expect(Math.abs(10 * Math.log10(s.power(t)))).toBeLessThan(0.3);
+  });
+
+  it('lets what you hear play on when you love it or hate another, also the one that comes next', async () => {
+    for (let round = 0; round < 12; round++) for (const at of [20, 40]) {
+      const votes: Record<string, Vote> = {}, s = setup(five, {}, votes);
+      await s.start();
+      await s.run(at);
+      const now = s.beds.status.piece!, next = s.beds.status.next;
+      const hate = next && next !== now ? next : 'abcde'.split('').filter(f => f !== now)[round % 4];
+      votes[now] = 'Love';
+      votes[hate] = 'Pass';
+      s.beds.judge();
+      await s.run(1);
+      expect(s.beds.status.piece).toBe(now);
+      await s.run(300);
+      expect(heard(s)).not.toContain(hate);
+      for (let t = 6; t < at + 290; t += 0.37) expect(Math.abs(10 * Math.log10(s.power(t)))).toBeLessThan(0.3);
+    }
+  });
+
+  it('is never silent, also when you hate all of it', async () => {
+    const s = setup([piece('a'), piece('b')], {}, { a: 'Pass', b: 'Pass' });
+    await s.start();
+    await s.run(300);
+    expect(s.beds.allHated).toBe(true);
+    expect(new Set(heard(s))).toEqual(new Set(['a', 'b']));
+    expect(setup(five, {}, { a: 'Pass' }).beds.allHated).toBe(false);
+  });
+
+  it('plays the real songs for hours with votes, without a hole', async () => {
+    const file = JSON.parse(readFileSync('public/beds/beds.json', 'utf8')) as ReturnType<typeof list>;
+    for (const [id, song] of Object.entries(file.songs)) {
+      const [hate, love] = song.pieces, s = setup([], { list: async () => file as never }, { [hate.file]: 'Pass', [love.file]: 'Love' });
+      await s.start(id);
+      await s.run(9000, 1);
+      const all = heard(s);
+      expect(all, id).not.toContain(hate.file);
+      for (let t = 6; t < 8900; t += 5) expect(s.power(t), `${id} at ${t}`).toBeGreaterThan(0.3);
+      for (let i = 1; i < all.length; i++) expect(all[i], id).not.toBe(all[i - 1]);
+    }
+  }, 60_000);
 });

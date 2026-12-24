@@ -45,7 +45,7 @@ export function FeedbackSheet({ song, onClose }: { song: string; onClose(): void
     setVotes(next);
     const kept = keepFeedback(next);
     if (id === piece) player.beds.judge();
-    setTold(!kept ? 'This browser cannot keep your votes.' : !on ? 'Taken back.' : id === piece ? MEANS[v] : 'Noted.');
+    setTold(!kept ? 'This browser cannot keep your votes.' : !on ? 'Taken back.' : id !== piece ? 'Noted.' : v === 'Pass' && player.beds.allHated ? 'You hate every piece of this song, so they all stay. Try another song.' : MEANS[v]);
   };
   const send = async () => {
     const words = feedbackText(votes, keep()), how = await hand(words);
@@ -69,7 +69,7 @@ export function FeedbackSheet({ song, onClose }: { song: string; onClose(): void
         })}
       </li>)}
     </ul>
-    <p className="hint feel-told" role="status">{told || 'What you hate stops playing. What you love comes back more.'}</p>
+    <p className="hint feel-told" role="status">{told || 'Music you hate stops playing. Music you love comes back more.'}</p>
     <textarea className="feel-words" aria-label="In your own words" placeholder="In your own words…" rows={2} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} />
     {text.trim() && <button type="button" className="water-action" onClick={keep}>Keep this note</button>}
     {plain && <textarea className="feel-words" aria-label="Everything you said" readOnly rows={6} value={plain} onFocus={(e) => e.target.select()} />}
