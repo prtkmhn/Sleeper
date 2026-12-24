@@ -2097,6 +2097,8 @@ export class Creatures {
   }
   /** True while group i lives at a place you gave it. */
   placed(i:number):boolean { return !!this.places[i]; }
+  /** How far back the camera sits, 1 for the closest seat. The animals stay on the reef instead of following it out. */
+  back=1;
   /** How far out a place lies: far enough to see the whole animal beside the edge of the window, but in front of the sand and the rocks. */
   private seat(i:number,own:number,dt:number,f:Frame):void {
     const b=this.places[i]!, at=spotOf(b.pan,b.pitch,this.rows), 
@@ -2104,8 +2106,6 @@ export class Creatures {
       near=Math.max(15,own*Math.max(f.proj[0]*1.04,b.pitch<0?f.proj[5]*.95:0));
     // Under the waves a big back needs water over it: further out that is a smaller step down.
     const wet=this.surfaceStage && b.pitch>=0?(.9+.115*own)*f.proj[5]/(.13+this.rows[0]-at.y)+(b.pitch?0:clamp(own*.4,1.3,5.5)):0;
-  /** How far back the camera sits, 1 for the closest seat. The animals stay on the reef instead of following it out. */
-  back=1;
     const least=Math.max(10,own*f.proj[0]*.8,wet);
     const x=at.x/f.proj[0], y=at.y/f.proj[5];
     const way:V3=[f.fwd[0]+f.view[0]*x+f.view[1]*y,f.fwd[1]+f.view[4]*x+f.view[5]*y,f.fwd[2]+f.view[8]*x+f.view[9]*y];
