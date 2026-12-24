@@ -9,7 +9,7 @@
 .tool b { font-weight:400; font-size:17px; line-height:1.15; } .tool i { font-style:normal; font-size:14px; color:#bfd9d8; }
 .tool.on .tool-drop { color:var(--warm); box-shadow:inset 0 0 0 1.2px #ffe6b0b0,inset 0 -8px 16px #ffe6b03d,0 0 18px #ffe6b02e; } .tool.on i { color:var(--warm); }
 .tool:active { opacity:1; } .tool:active .tool-drop { transform:scale(.87); transition-duration:.08s; }
-.sheet-backdrop .tool:focus-visible, .sheet-backdrop [tabindex="-1"]:focus-visible { outline:none; } .tool:focus-visible .tool-drop { outline:2px solid var(--warm); outline-offset:3px; }
+.sheet-backdrop .tool:focus-visible, .sheet-backdrop :is([tabindex="-1"],.sheet-body):focus-visible { outline:none; } .tool:focus-visible .tool-drop { outline:2px solid var(--warm); outline-offset:3px; }
 @media (hover:hover) { .tool:hover .tool-drop { transform:translateY(-3px); } }
 
 @media (min-width:600px) { .tools { grid-template-columns:repeat(4,1fr); } }

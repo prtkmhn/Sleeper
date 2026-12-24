@@ -28,7 +28,7 @@ import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
-export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe';
+export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe' | 'music';
 
 const getTelemetry = () => player.telemetry;
 
@@ -362,7 +362,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     else if (id === 'help') setShowGuide(true);
     else if (id === 'journey') { openMap(false); void startSession('journey'); }
     else if (id === 'end') endSession();
-    else if (id === 'music') location.search = '?music';
+    else if (id === 'music') onSheet('music');
   };
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.

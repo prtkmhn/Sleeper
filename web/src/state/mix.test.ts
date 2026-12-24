@@ -86,3 +86,24 @@ it('updates the live snapshot throughout a drag and stores the final value once'
   expect(localStorage.setItem).toHaveBeenCalledTimes(1);
   expect(localStorage.setItem).toHaveBeenCalledWith('mix-test', JSON.stringify({ tide: 1 }));
 });
+
+it('hearing one sound alone saves nothing and gives the mix back; a kept mix survives starting over', async () => {
+  setup();
+  const session = await import('./session');
+  const { settings } = await import('./store');
+  session.boot();
+  await session.play('sleep');
+  session.setNature('rain', 1.4);
+  session.setTrim('bass', .5);
+  const mine = structuredClone([settings.get().mixes.sleep, settings.get().trims.sleep]);
+  session.keepMix();
+  session.hearOnly({ mix: { music: 0 }, trims: { rain: 1 } });
+  expect(audio.setTrims).toHaveBeenLastCalledWith({ rain: 1 }, expect.objectContaining({ music: 0 }));
+  expect([settings.get().mixes.sleep, settings.get().trims.sleep]).toEqual(mine);
+  session.hearOnly(null);
+  expect(audio.setTrims).toHaveBeenLastCalledWith(expect.objectContaining({ rain: 1.4, bass: .5 }), expect.anything());
+  session.resetTrims();
+  expect(settings.get().trims.sleep).toBeUndefined();
+  session.chooseMix(settings.get().kept.sleep!);
+  expect([settings.get().mixes.sleep, settings.get().trims.sleep]).toEqual(mine);
+});

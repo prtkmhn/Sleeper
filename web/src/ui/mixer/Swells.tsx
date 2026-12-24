@@ -15,6 +15,8 @@ export interface Fader {
   max: number; rest: number;
   /** The part whose notes lift this swell; 'all' follows the whole sound. */
   hears?: Part | 'all';
+  /** Let go after a drag. */
+  done?(): void;
   set(v: number): void;
 }
 
@@ -127,7 +129,7 @@ function Swell({ f, on, onSelect }: { f: Fader; on: boolean; onSelect(): void })
       if (!d.moved && Math.abs(e.clientY - d.y) > 5) { d.moved = true; d.y = e.clientY; onSelect(); }
       if (d.moved) set(d.from + (d.y - e.clientY) / TALL * f.max);
     }}
-    onPointerUp={() => { if (drag.current && !drag.current.moved) onSelect(); drag.current = undefined; }}
+    onPointerUp={() => { if (drag.current?.moved) { if (f.value) f.done?.(); } else if (drag.current) onSelect(); drag.current = undefined; }}
     onPointerCancel={() => { drag.current = undefined; }}>
     <input type="range" min={0} max={f.max} step={.05} value={f.value} aria-label={f.name} aria-valuetext={percent} aria-orientation="vertical"
       onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onSelect(); }} onChange={(e) => set(+e.target.value)} />

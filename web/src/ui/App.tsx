@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { player } from '../audio/player';
 import { boot, getSession, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
@@ -15,6 +15,8 @@ import { publicStage, stageFromSearch } from './sounds';
 import { useDeliberateTaps } from './taps';
 import { Start } from './water/Start';
 import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
+
+const MusicPage = lazy(() => import('./music/MusicPage').then((m) => ({ default: m.MusicPage })));
 
 export const OPEN_SOUND_MOOD = 'lull:open-sound-mood';
 
@@ -93,6 +95,7 @@ export function App() {
       {sheet === 'timer' && <TimerSheet onClose={close} onSession={(session) => setSheet({ session })} />}
       {(sheet === 'mix' || sheet === 'noise') && (publicStage(soundingModeId())
         ? <Mixer noiseFirst={sheet === 'noise'} onClose={close} /> : <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />)}
+      {sheet === 'music' && <Suspense fallback={null}><MusicPage onClose={close} /></Suspense>}
       {sheet === 'sensors' && <SensorsSheet onClose={close} />}
       {sheet === 'settings' && (
         <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />

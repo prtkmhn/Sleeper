@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { modeById, NOISE_COLORS } from '../../core/modes';
 import { mixFor, NATURE_NAMES, natureLevel, READY, readyMix, songMix, type Mixed, type MixKey } from '../../core/mix';
 import { STAGES } from '../../core/stage';
+import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
 import { BUSY_MAX, BUSY_MIN, busyWord, CELL, cellOf } from '../../core/voices';
 import {
@@ -42,6 +43,8 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
       { id: 'recording', name: 'Recording', icon: PIECE_ICON, value: mix.recording, max: 2, rest: 1, hears: 'all', set: (v) => setMixLevel('recording', v) },
       ...parts.map((part, i): Fader => ({
         id: part, name: cap(nameOf(players[i][0].species)), icon: SCENERY[players[i][0].species]?.icon ?? players[i][0].species, value: trims[part] ?? 1, max: 2, rest: 1, hears: part, set: (v) => setTrim(part, v),
+        // It sings a phrase at its new level, so nobody waits for its next turn.
+        done: () => { if (!alone) player.conduct({ kind: 'feature', part }); },
       })),
       { id: 'rhythm', name: 'Beat', icon: BEAT_ICON, value: mix.rhythm, max: 2, rest: 1, set: (v) => setMixLevel('rhythm', v) },
     ],
@@ -66,10 +69,18 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
     if (what === 'noise') return { mix: { music: 0 }, trims: none, hush: own(st.hush) };
     if (what in NATURE_LOOK) return { mix: { music: 0, sea: 1, weather: 1 }, trims: { ...none, [what]: own(natureLevel(id, what as never, mix, trims)) } };
     const quiet = { ...none, ...Object.fromEntries(parts.map((p) => [p, p === what ? own(trims[p] ?? 1) : 0])) };
-    return { mix: { ...st.mixes[id], music: own(mix.music), recording: what === 'recording' ? own(mix.recording) : 0, animals: own(mix.animals), rhythm: what === 'rhythm' ? own(mix.rhythm) : what === 'recording' ? 0 : 1 }, trims: quiet };
+    // An animal in front of everyone sings much louder than in the song; alone it should be as loud as the song was.
+    return { mix: { ...st.mixes[id], music: own(mix.music), recording: what === 'recording' ? own(mix.recording) : 0, animals: own(mix.animals) * ALONE, rhythm: what === 'rhythm' ? own(mix.rhythm) : what === 'recording' ? 0 : 1 }, trims: quiet };
   };
   useEffect(() => { if (alone) hearOnly(aloneMix(alone)); }, [alone, id, st.mixes, st.trims, st.hush, st.hushColor]);
   useEffect(() => () => hearOnly(null), []);
+  const lead = parts.find((p) => p === alone);
+  // Alone it keeps playing: no rests while the others would have had their turn.
+  useEffect(() => {
+    if (!lead) return;
+    player.conduct({ kind: 'solo', part: lead });
+    return () => player.conduct({ kind: 'solo', part: null });
+  }, [lead]);
   const listen = (what?: string) => { setAlone(what); if (!what) hearOnly(null); };
   const select = (what: string) => { choose({ ...chosen, [group]: what }); if (alone && alone !== what) listen(); };
 
@@ -128,6 +139,7 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
   );
 }
 
+const ALONE = .45;
 const ABOUT: Record<string, string> = {
   recording: 'The recorded piece underneath everything.', rhythm: 'The low pulse and the beat.', volume: 'How loud Lull is.',
   music: 'The recording and the animals together.', animals: 'Every animal at once.', ambience: 'All the sea and weather.',
