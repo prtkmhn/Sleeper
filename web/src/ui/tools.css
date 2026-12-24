@@ -10,13 +10,17 @@
 .tool.on .tool-drop { color:var(--warm); box-shadow:inset 0 0 0 1.2px #ffe6b0b0,inset 0 -8px 16px #ffe6b03d,0 0 18px #ffe6b02e; } .tool.on i { color:var(--warm); }
 .tool:active { opacity:1; } .tool:active .tool-drop { transform:scale(.87); transition-duration:.08s; }
 .sheet-backdrop .tool:focus-visible, .sheet-backdrop :is([tabindex="-1"],.sheet-body):focus-visible { outline:none; } .tool:focus-visible .tool-drop { outline:2px solid var(--warm); outline-offset:3px; }
-.tools-icon circle { transform-box:fill-box; transform-origin:center; animation:tb 5s ease-in-out infinite; } .tools-icon .tb2 { animation-delay:-1.3s; } .tools-icon .tb3 { animation-delay:-2.6s; } .tools-icon .tb4 { animation-delay:-3.8s; }
-@keyframes tb { 50% { transform:translateY(-1.2px) scale(1.07); } }
-.drop:active .tools-icon circle { animation-play-state:paused; }
+.drop.small svg.octo { width:47px; height:47px; margin-top:5px; overflow:visible; }
+.octo path, .octo g { transform-box:view-box; transform-origin:24px 27px; } .octo .arm { animation:octo-arm 5.6s ease-in-out infinite alternate; }
+.octo .arm:nth-child(2n) { --lean:-7deg; animation-duration:6.8s; animation-delay:-2.4s; } .octo .arm:nth-child(5) { animation-duration:4.9s; animation-delay:-1.2s; }
+.octo .eyes { transform-origin:24px 20.5px; animation:octo-blink 7.3s infinite; }
+@keyframes octo-arm { from { transform:rotate(calc(var(--lean,7deg)*-.6)); } to { transform:rotate(var(--lean,7deg)); } }
+@keyframes octo-blink { 0%,95%,100% { transform:none; } 97.5% { transform:scaleY(.08); } }
+@media (hover:hover) { .drop:hover .octo .arm { animation-duration:1.5s; } }
 .tools .tool { animation:tool-rise .5s both cubic-bezier(.3,1.4,.5,1); } .tools .tool:nth-child(2n) { animation-delay:.05s; } .tools .tool:nth-child(3n) { animation-delay:.1s; }
 @keyframes tool-rise { from { opacity:0; transform:translateY(14px) scale(.9); } }
 .tool.on .tool-drop { background:radial-gradient(circle at 34% 24%,#ffffff80 0 3%,#fff0 13%),radial-gradient(circle at 50% 112%,#ffd98a66,#ffd98a00 62%),radial-gradient(circle,#ffe6b014 40%,#ffe6b03a 96%); }
-@media (prefers-reduced-motion:reduce) { .tools-icon circle, .tools .tool { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .octo .arm, .octo .eyes, .tools .tool { animation:none; } }
 @media (hover:hover) { .tool:hover .tool-drop { transform:translateY(-3px); } }
 
 @media (min-width:600px) { .tools { grid-template-columns:repeat(4,1fr); } }
