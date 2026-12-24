@@ -10,6 +10,7 @@ export const STEPS = [
 /** What else the water can do, whispered one at a time once the basics are known. */
 export const MORE_STEPS = [
   {id:'gather',text:'Hold the water to call everyone'},
+  {id:'wide',text:'Pinch to see more of the sea'},
   {id:'trick',text:'Flick an animal up'},
   {id:'pair',text:'Lead one animal to another'},
   {id:'scatter',text:'Swipe down through a shoal'},

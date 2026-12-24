@@ -23,6 +23,8 @@ const shots: Record<string, [number, number, number, number]> = {
 export class Dolly {
   height = 8; bearing = 0; lens = 82; sway = 1;
   private initialized = false;
+  /** The next shot starts in place: nobody sees the change behind the veil. */
+  cut() { this.initialized = false; }
   step(camera: string, time: number, dt: number) {
     let [height, bearing, lens, sway] = shots[camera] ?? [8,0,82,1];
     if (camera === 'slow orbit') bearing += .65 * Math.sin(time*.048);

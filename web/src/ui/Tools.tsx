@@ -11,7 +11,13 @@ import { tiltSupported } from './tilt';
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 const draw = (d: string, more?: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><path d={d} />{more}</svg>;
 export const MixIcon = () => draw('M2 16c3.2 0 3.8-8.5 7-8.5S12.8 16 16 16s3-3.5 6-3.5M4.5 20h15', <circle cx="9" cy="3.8" r="1.7" fill="currentColor" stroke="none" />);
-export const ToolsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><circle cx="8.5" cy="14.5" r="5" /><circle cx="16.8" cy="8.8" r="3.2" /><circle cx="17.8" cy="17.8" r="1.9" /></svg>;
+/** The keeper of the tools: an octopus, an arm for everything, sitting on its drop with the tips over the rim. */
+export const ToolsIcon = () => <svg className="octo" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.7" strokeLinecap="round">
+  <path className="arm" d="M16 27C15 33.5 10 36 6.2 33.4 3.6 31.500 4.800 27.800 7.800 28.600" /><path className="arm" d="M32 27C33 33.500 38 36 41.800 33.400 44.400 31.500 43.200 27.800 40.200 28.600" />
+  <path className="arm" d="M19.500 28C19.500 35.500 17 39.500 12.500 41.500" /><path className="arm" d="M28.500 28C28.500 35.500 31 39.500 35.500 41.500" /><path className="arm" d="M24 28C24 35 25.200 38.500 23 44" />
+  <path d="M24 4.500C15.500 4.500 10.600 10.600 10.600 17.600 10.600 22.600 13.300 25 14.300 29.500H33.700C34.700 25 37.400 22.600 37.400 17.600 37.400 10.600 32.500 4.500 24 4.500Z" fill="currentColor" stroke="none" />
+  <g className="eyes" fill="#0a2b3a" stroke="none"><ellipse cx="19" cy="20.500" rx="2.300" ry="2.900" /><ellipse cx="29" cy="20.500" rx="2.300" ry="2.900" /></g>
+</svg>;
 
 export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'settings' | 'end';
 

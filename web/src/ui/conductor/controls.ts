@@ -159,7 +159,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const a=path.find(q=>p.t-q.t<=80)??path[0];
     return far>=12 && (dt>520 || dt>160 && Math.hypot(p.x-a.x,p.y-a.y)<.6*Math.max(16,p.t-a.t));
   };
-  let pair:{span:number;y:number;done?:boolean}|undefined;
+  let pair:{span:number;y:number;done?:boolean;last?:number;zooms?:boolean}|undefined;
   /** Two fingers resting on the water, or pressing it down: everyone settles. */
   function calm() {
     if(!pair || pair.done || map) return;
@@ -340,7 +340,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(down>48 && squeezed<30) calm();
       if(pair.done) return;
       if(close>=0){if(pair.span-g.span>38){cancel();wide();}return;}
-      if(conductGesture({target:'pair',spread:g.span-pair.span,travel:pair.y-g.y,zoomable:true})==='map') {
+      const spread=g.span-pair.span, pinched=conductGesture({target:'pair',spread,travel:pair.y-g.y,zoomable:true})==='map';
+      // Fingers together: more of the reef. Apart: back in. From the seat, apart opens the map.
+      if(!map && world?.reach && (pair.zooms || pinched && (spread<0 || world.reach()>0))) {
+        if(!pair.zooms) { pair.zooms=true; pair.last=g.span; actions.did?.('wide'); }
+        world.reach(world.reach()+(pair.last!-g.span)/(.42*Math.min(el.clientWidth,el.clientHeight)));
+        pair.last=g.span;
+      } else if(pinched) {
         const z=clamp((map?1:0)+(g.span-pair.span)/140,-.6,1);
         world?.zoom?.(z);
         if(z>=.94){cancel();actions.map();}
@@ -476,8 +482,17 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const leave=()=>{ world?.hover?.(-1); if(mouse) world?.look?.(0,0); };
   const lost=(e:PointerEvent)=>{ if(contacts.has(e.pointerId)) cancel(); };
   const wheel=(e:WheelEvent)=>{
-    if(map || e.ctrlKey || !e.deltaY) return;
+    if(map || !e.deltaY) return;
     e.preventDefault();
+    const by=e.deltaY*(e.deltaMode?16:1), at=world?.reach?.()??0;
+    // A trackpad pinch and the wheel both zoom. From the seat the wheel still swims in, and back again once you have swum.
+    if((world?.close??-1)>=0) { if(by>0) { wide(); return; } }
+    else if(world?.reach && (e.ctrlKey || at>0 || by>0 && !world.roaming)) {
+      world.reach(at+clamp(by*(e.ctrlKey?6:1),-160,160)/900);
+      actions.did?.('wide');
+      return;
+    }
+    if(e.ctrlKey) return;
     world?.stroke?.(-4*clamp(e.deltaY*(e.deltaMode?16:1)/1200,-.1,.1));
   };
   el.addEventListener('wheel',wheel,{passive:false});

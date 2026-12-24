@@ -2104,11 +2104,13 @@ export class Creatures {
       near=Math.max(15,own*Math.max(f.proj[0]*1.04,b.pitch<0?f.proj[5]*.95:0));
     // Under the waves a big back needs water over it: further out that is a smaller step down.
     const wet=this.surfaceStage && b.pitch>=0?(.9+.115*own)*f.proj[5]/(.13+this.rows[0]-at.y)+(b.pitch?0:clamp(own*.4,1.3,5.5)):0;
+  /** How far back the camera sits, 1 for the closest seat. The animals stay on the reef instead of following it out. */
+  back=1;
     const least=Math.max(10,own*f.proj[0]*.8,wet);
     const x=at.x/f.proj[0], y=at.y/f.proj[5];
     const way:V3=[f.fwd[0]+f.view[0]*x+f.view[1]*y,f.fwd[1]+f.view[4]*x+f.view[5]*y,f.fwd[2]+f.view[8]*x+f.view[9]*y];
-    let far=clamp(dot(sub(this.home(i),f.cam),f.fwd),near,Math.max(near,50));
-    far=clamp(wet,far,Math.max(far,46));
+    let far=clamp(dot(sub(this.home(i),f.cam),f.fwd),near,Math.max(near,50*this.back));
+    far=clamp(wet,far,Math.max(far,46*this.back));
     if(way[1]<0) far=clamp((this.bed(f.cam[0]+far*way[0],f.cam[2]+far*way[2])+3.4+own*.3-f.cam[1])/way[1]-2,Math.min(far,least),far);
     const w2=dot(way,way);
     for(const rock of this.rocks){
@@ -2756,7 +2758,7 @@ export class Creatures {
    */
   private channel(p:V3,length:number,i:number,f:Frame):V3{
     const r:V3=[f.view[0],f.view[4],f.view[8]], u:V3=[f.view[1],f.view[5],f.view[9]];
-    const d=sub(p,f.cam), z=clamp(dot(d,f.fwd),Math.max(18,length*f.proj[0]*.69),52);
+    const d=sub(p,f.cam), z=clamp(dot(d,f.fwd),Math.max(18,length*f.proj[0]*.69),52*this.back);
     const width=z/f.proj[0], height=z/f.proj[5];
     const room=Math.max(width*.31,width*.75-length*.38);
     const x=room*Math.tanh(dot(d,r)/room);
