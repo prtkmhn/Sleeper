@@ -82,9 +82,15 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
       right={page === 'guided' ? undefined : { label: 'Guided', icon: <Breath />, onClick: () => setPage('guided') }}
       sky={<MoonSky minutes={fixed ? left : s.timerKind === 'intervals' ? st.focusWork : 0} text={heading} page={page} onChange={(m) => { if (m) setTimer('fixed', m); else setTimer('none'); }} />}>
       {!page && <>
+        {st.easy && <div className="easy-times" role="group" aria-label="Stop after">
+          {([[15, '15 min'], [30, '30 min'], [60, '1 hour'], [0, 'No timer']] as const).map(([m, name]) => {
+            const on = m ? fixed && s.timerMinutes === m : s.timerKind === 'none';
+            return <button key={m} type="button" className="easy-time" aria-pressed={on} onClick={() => { if (m) setTimer('fixed', m); else setTimer('none'); }}>{name}</button>;
+          })}
+        </div>}
         <p className="hint">{about}</p>
         <div className="chips">
-          {s.timerKind !== 'none' && <button className="chip" onClick={() => setTimer('none')}>No timer</button>}
+          {s.timerKind !== 'none' && !st.easy && <button className="chip" onClick={() => setTimer('none')}>No timer</button>}
           <button className={`chip ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setPage('intervals')}>Focus intervals</button>
           {sp && <button className="chip" onClick={() => { endSession(); onClose(); }}>End {sp.name}, keep playing</button>}
         </div>
@@ -275,6 +281,15 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
   const max = Math.max(1, ...Object.values(week));
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <h3>How Lull looks</h3>
+      <div className="chips" role="group" aria-label="How Lull looks">
+        {([[true, 'Simple'], [false, 'Classic']] as const).map(([on, name]) => <button key={name} type="button" className={`chip ${st.easy === on ? 'on' : ''}`} aria-pressed={st.easy === on} onClick={() => settings.set({ easy: on })}>{name}</button>)}
+      </div>
+      <p className="hint">{st.easy ? 'Big words, and the easy choices first. Everything else is further down each page.' : 'The look from before, with everything in sight.'}</p>
+      {st.easy && <label className="toggle">
+        <span>Show me new moves, one at a time</span>
+        <input type="checkbox" checked={st.tips} onChange={(e) => settings.set({ tips: e.target.checked })} />
+      </label>}
       <h3>Touching the sea</h3>
       <div className="chips" role="group" aria-label="Touching the sea">
         {([1, 2] as const).map((v) => <button key={v} type="button" className={`chip ${st.touch === v ? 'on' : ''}`} aria-pressed={st.touch === v} onClick={() => settings.set({ touch: v })}>Version {v}</button>)}

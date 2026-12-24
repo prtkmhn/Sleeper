@@ -28,6 +28,7 @@ import { HowTo } from './guide/HowTo';
 import { EXTRA, isNew, isPoint, touching, tour, type Stop } from './guide/lessons';
 import './guide/guide.css';
 import './tools.css';
+import './easy.css';
 import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
@@ -167,7 +168,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => pour(), []);
   const look = stage?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
   useEffect(() => { palette(look[0], look[1], look[3]); push(innerWidth / 2, -260, 70); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [look.join()]);
-  want.playing = s.playing; want.map = mapOn;
+  want.playing = s.playing; want.map = mapOn; want.easy = st.easy;
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
@@ -272,9 +273,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   },[api,s.modeId,eraIdx]);
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
   useEffect(()=>api?.lively?.(st.touch===2),[api,st.touch]);
+  useEffect(()=>api?.quiet?.(st.easy),[api,st.easy]);
 
   // The first visit: once the sea is there and playing, it shows itself.
-  const fresh = isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
+  const fresh = !st.easy && isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
   useEffect(()=>{
     if(!fresh) return;
     const t=window.setInterval(()=>{ if(!dozed.current && !document.querySelector('dialog[open]')) setLesson(tour(touching())); },2600);
@@ -300,22 +302,32 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   learning.current = STEPS.some(s=>!st.tried.includes(s.id));
   useEffect(()=>{
     const root=overlay.current!.parentElement!;
-    let timer=0;
+    let timer=0, woke=-1e9;
+    const blind=(e:Event)=>{ if(performance.now()-woke<900 && (e.target as Element).closest?.('.g-foot')) { e.stopPropagation(); e.preventDefault(); } woke=-1e9; };
+    window.addEventListener('click',blind,true);
     // A mouse among the animals leaves the words asleep; reaching for the title or the buttons wakes them.
     const wake=(e?:Event)=>{
-      if(e instanceof PointerEvent && e.pointerType==='mouse' && root.dataset.still!==undefined) {
+      // In the simple look nothing is left to aim at, so a click anywhere wakes it.
+      if(e instanceof PointerEvent && e.pointerType==='mouse' && root.dataset.still!==undefined && !(st.easy && e.type==='pointerdown')) {
         const y=e.clientY/innerHeight;
         if(y>.2 && y<.78) return;
       }
+      // The touch that wakes the screen presses nothing: its click would land on a button nobody could see.
+      if(st.easy && e?.type==='pointerdown' && root.dataset.still!==undefined) woke=performance.now();
       delete root.dataset.still; want.ebb=false;
       clearTimeout(timer);
-      if(s.playing && !mapOn && !coaching) timer=window.setTimeout(()=>{ root.dataset.still=''; want.ebb=true; },learning.current?14000:6000);
+      if(s.playing && !mapOn && !coaching) timer=window.setTimeout(()=>{
+        // Never over an open page, nor over something that waits for an answer.
+        if(st.easy && document.querySelector('dialog[open], .needs-you')) { wake(); return; }
+        root.dataset.still=''; want.ebb=true;
+        if(st.easy && !settings.get().tried.includes('rest')) { settings.set((n)=>({tried:[...n.tried,'rest']})); say('Tap anywhere for the buttons'); }
+      },st.easy?7000:learning.current?14000:6000);
     };
     wake();
     const on=['pointermove','pointerdown','keydown','focusin'] as const;
     on.forEach(n=>window.addEventListener(n,wake));
-    return ()=>{ clearTimeout(timer); delete root.dataset.still; want.ebb=false; on.forEach(n=>window.removeEventListener(n,wake)); };
-  },[s.playing,mapOn,coaching]);
+    return ()=>{ window.removeEventListener('click',blind,true); clearTimeout(timer); delete root.dataset.still; want.ebb=false; on.forEach(n=>window.removeEventListener(n,wake)); };
+  },[s.playing,mapOn,coaching,st.easy]);
 
   // Swim with the keys: W A S D or the arrows, E up, Q down.
   const swim = useRef(new Set<string>());
@@ -406,7 +418,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const newer=st.touch===2;
   const tips=near ? CLOSE_STEPS.filter(({id})=>(!['duet','next'].includes(id) || (api?.groups.length??0)>1) && !(newer && EXTRA.includes(id)))
     : [...STEPS,...MORE_STEPS.flatMap((step):{id:Step;text:string}[]=>newer && step.id==='map'?[]:newer && step.id==='wide'?[ZOOM_STEP,step]:[step])];
-  const next = !hint && !mapOn && !morning && !era && !showGuide && !lesson && s.playing ? tips.find(({ id }) => !st.tried.includes(id)) : undefined;
+  const next = !hint && !mapOn && !morning && !era && !showGuide && !lesson && s.playing ? (st.easy && !st.tips ? near ? [] : tips.slice(0, 1) : tips).find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
@@ -424,9 +436,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           </button>)}
       </aside>
       <header className="g-head">
-        <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
+        <p className="g-eyebrow">{st.easy && !mapOn && !era && !closingJourney ? null : !mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
-        {!mapOn && !era && !closingJourney && <button className="now-line" aria-label={follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
+        {!mapOn && !era && !closingJourney && !st.easy && <button className="now-line" aria-label={follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
         {mapOn && <p className="g-sub">Tap a world to dive</p>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
@@ -449,11 +461,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </nav>}
 
       <footer className="g-foot">
-        {interrupted ? <button className="water-action" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
-          : !st.volume ? <button className="water-action" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
+        {interrupted ? <button className="water-action needs-you" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
+          : !st.volume ? <button className="water-action needs-you" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
           : coaching ? <Coach api={api} near={near} stops={lesson!} onEnd={endLesson} />
           : !closingJourney && <p key={next?.id} className={next ? 'g-hint next' : 'g-hint'} role="status">{next?.text ?? hint}</p>}
-        {morning && <div className="g-morning" role="group" aria-label="How did you sleep?">
+        {morning && <div className="g-morning needs-you" role="group" aria-label="How did you sleep?">
           <span>How did you sleep?</span>
           {(['Rough', 'Okay', 'Rested'] as const).map((word, i) => (
             <button className="water-action" key={word} onClick={() => { rateNight(i - 1); say('Thanks. Tonight learns from that'); }}>{word}</button>

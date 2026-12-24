@@ -76,6 +76,13 @@ export const BUTTONS: Point[] = [
   { at: '.now-line', title: 'What the music follows', text: 'The hour, and if you like the weather, your pulse or your steps.' },
 ];
 
+/** The simple look keeps two of them in Tools, so that is where they are shown. */
+const IN_TOOLS: Record<string, Point> = {
+  '.world-name': { at: '.dock .drop[aria-label="Tools"]', title: 'Ocean map', text: 'It is in Tools: four seas, four songs in each.' },
+  '.now-line': { at: '.dock .drop[aria-label="Tools"]', title: 'What the music follows', text: 'It is in Tools, under Body and weather: the hour, the weather, your pulse or your steps.' },
+};
+export const buttons = (easy: boolean): Point[] => easy ? BUTTONS.map((b) => IN_TOOLS[b.at] ?? b) : BUTTONS;
+
 export const TOOL_ABOUT: Record<ToolId, string> = {
   mix: 'Make each animal and sound louder, softer or silent.',
   noise: 'Steady noise that covers the sounds around you.',

@@ -9,6 +9,8 @@ vec3 ceilingWave(vec2 p, float t, float swell) {
              + t * vec4(-0.79, -1.09, -1.35, 1.72);
   vec4 slope = cos(phase) * vec4(0.072 + 0.15 * swell, 0.051,
                                0.035 + uStageMood.x * 0.041, 0.019 + uStageMood.x * 0.035);
+  // On a quiet sea the short ripples go first; the long slow swell stays.
+  slope *= 1.0 - uCalm.x * vec4(0.45, 0.5, 0.8, 0.85);
   vec2 gradient = vec2(0.86, 0.51) * slope.x + vec2(-0.31, 0.95) * slope.y
                 + vec2(0.86, 0.50) * slope.z + vec2(0.20, -0.98) * slope.w;
   return vec3(gradient, sin(phase.x));
@@ -22,7 +24,7 @@ vec3 stageAir(vec3 d) {
   vec2 skyPlane = d.xz / (elevation + 0.32);
   float cloud = sin(skyPlane.x * 5.7 + sin(skyPlane.y * 4.6))
               + 0.53 * sin(skyPlane.y * 8.9 + 2.1 * sin(skyPlane.x * 3.2));
-  sky += uStagePalette[2] * smoothstep(0.58, 1.48, cloud) * (0.46 - 0.28 * elevation);
+  sky += uStagePalette[2] * smoothstep(0.58, 1.48, cloud) * (0.46 - 0.28 * elevation) * (1.0 - 0.75 * uCalm.x);
   vec3 sunDir = normalize(vec3(uSunDir.x, 0.52, -0.86));
   float sun = max(dot(d, sunDir), 0.0);
   sky += (pow(sun, 16.0) * 0.22 + pow(sun, 280.0) * 1.7)
@@ -40,7 +42,7 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   float depth = clamp(uSurf, 3.0, 28.0);
   float path = depth / max(up, 0.12);
   vec2 p = (uCam.xz + d.xz * path) * 0.64;
-  vec3 wave = ceilingWave(p, uTime, uStageSurface.z);
+  vec3 wave = ceilingWave(p, uCalm.y, uStageSurface.z);
   float overhead = smoothstep(0.025, 0.19, up);
   float detail = smoothstep(0.085, 0.30, up);
   vec4 rain = vec4(0.0);
@@ -64,11 +66,12 @@ vec3 stageCeiling(vec3 waterColor, vec3 d) {
   float footprint = length(fwidth(causticPlane));
   float lace = 0.0;
   if (discriminant < 0.19 && uStageSurface.y < 0.5) {
-    lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uTime, footprint);
+    lace = stageCaustics(vec3(causticPlane.x, 0.0, causticPlane.y), uCalm.y, footprint);
+    lace *= 1.0 - 0.72 * uCalm.x;
     lace *= 1.0 - smoothstep(0.035, 0.19, discriminant);
   }
-  float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uTime));
-  reflection += uStagePalette[2] * (0.026 + glints * 0.19 + lace * (0.23 + 0.20 * uStageMood.w)
+  float swellLight = 0.5 + 0.5 * (wave.z + 0.13 * sin(p.y * 1.7 - uCalm.y));
+  reflection += uStagePalette[2] * (0.026 + glints * 0.19 * (1.0 - 0.45 * uCalm.x) + lace * (0.23 + 0.20 * uStageMood.w)
                 * smoothstep(0.06, 0.81, swellLight)
                 + rain.z * 2.4) * uStageLight.x * detail;
   reflection += uStagePalette[3] * rain.w * detail * 1.4;

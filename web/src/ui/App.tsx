@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { player } from '../audio/player';
 import { boot, getSession, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
@@ -52,7 +52,8 @@ export function App() {
   }, []);
   useDeliberateTaps();
 
-  const { onboarded } = useSettings();
+  const { onboarded, easy } = useSettings();
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-easy', easy); }, [easy]);
   const [sheet, setSheet] = useState<SheetName>(null);
 
   useEffect(() => {

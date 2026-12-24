@@ -7,6 +7,11 @@ import { followers, level, surface, want } from './water/tide';
 /** One of the three drops at the bottom of a menu. */
 export interface FootDrop { label: string; icon: ReactNode; onClick(): void; name?: string; pressed?: boolean }
 
+/** The way down to everything else on a page. It lifts the water and brings the rest into sight. */
+export function More({ children }: { children: ReactNode }) {
+  return <button type="button" className="easy-more">{children}<Down /></button>;
+}
+
 interface Props {
   title: string;
   onClose: () => void;
@@ -96,7 +101,7 @@ function Berth({ i, drop }: { i: 0 | 1 | 2; drop?: FootDrop }) {
   const d = useDrop(i);
   return <span className="berth">{drop && <>
     <button {...d} type="button" className={i === 1 ? 'drop big' : 'drop'} aria-label={drop.name ?? drop.label} aria-pressed={drop.pressed} onClick={drop.onClick}>{drop.icon}</button>
-    {i !== 1 && <i aria-hidden="true">{drop.label}</i>}
+    <i className={i === 1 ? 'play-word' : undefined} aria-hidden="true">{drop.label}</i>
   </>}</span>;
 }
 
@@ -107,6 +112,8 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => sink(onClose);
   usePullToClose(ref, onClose);
+  const risen = useRef(false), relay = useRef(() => {});
+  const rise = () => { if (!risen.current) { risen.current = true; relay.current(); } };
   const [, laidOut] = useState(0);
   useLayoutEffect(() => {
     const dialog = ref.current!, root = document.documentElement;
@@ -116,7 +123,10 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
     let top = 0;
     const lay = () => {
       const roof = parseFloat(getComputedStyle(dialog).paddingTop) + Math.max(66, innerHeight * .1);
-      top = variant ? roof : Math.round(Math.max(roof, Math.min(innerHeight * .74, innerHeight - foot.offsetHeight - flow.scrollHeight - 26)));
+      // A page that starts easy rises only as high as its first part, until someone wants the rest.
+      const first = risen.current ? null : flow.querySelector<HTMLElement>('.easy-first');
+      const tall = first ? first.offsetTop - flow.offsetTop + first.offsetHeight + 34 : flow.scrollHeight;
+      top = variant ? roof : Math.round(Math.max(roof, Math.min(innerHeight * .74, innerHeight - foot.offsetHeight - tall - 26)));
       dialog.style.setProperty('--top', top + 'px');
       if (!dialog.classList.contains('gone')) want.menu = top;
       laidOut((n) => n + 1);
@@ -127,6 +137,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
       const x = head.offsetLeft + panel.offsetLeft, a = surface(x + 20), b = surface(x + 110);
       head.style.transform = `translateY(${((a + b) / 2 - level()).toFixed(2)}px) rotate(${(Math.atan2(b - a, 90) * .5).toFixed(4)}rad)`;
     };
+    relay.current = lay;
     lay(); ride();
     const watch = new ResizeObserver(lay);
     watch.observe(flow);
@@ -150,7 +161,12 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
       {sky}
       <div className="sheet">
         <h2 className="sheet-head">{heading ?? title}</h2>
-        <div className="sheet-body"><div className="sheet-flow">{first && <p className="hint first-word">{about}</p>}{children}</div></div>
+        <div className="sheet-body" onScroll={(e) => { if (e.currentTarget.scrollTop > 6) rise(); }}><div className="sheet-flow" onClick={(e) => {
+          const on = e.target as Element, more = on.closest('.easy-more');
+          if (more || !on.closest('.easy-first, .first-word')) rise();
+          if (!more) return;
+          requestAnimationFrame(() => more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+        }}>{first && <p className="hint first-word">{about}</p>}{children}</div></div>
       </div>
       <div className="sheet-foot"><nav className="dock" aria-label="Menu">
         <Berth i={0} drop={onBack ? { label: 'Back', name: backLabel, icon: <Back />, onClick: onBack } : left} />

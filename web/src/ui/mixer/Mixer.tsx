@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { modeById, NOISE_COLORS } from '../../core/modes';
-import { mixFor, NATURE_NAMES, natureLevel, READY, readyMix, SOFT, songMix, type Mixed, type MixKey } from '../../core/mix';
+import { mixFor, mixLimit, NATURE_NAMES, natureLevel, READY, readyMix, SOFT, songMix, type Mixed, type MixKey } from '../../core/mix';
 import { stageFor } from '../../core/stage';
 import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
@@ -11,7 +11,8 @@ import {
 import { useSettings } from '../../state/store';
 import { animalName } from '../fish';
 import { Heart, Undo } from '../icons';
-import { Sheet } from '../Sheet';
+import { More, Sheet } from '../Sheet';
+import { Swimmer } from '../water/Swimmer';
 import { Slide } from '../water/Slide';
 import { BEAT_ICON, KELP_ICON, NATURE_LOOK, NOISE_ICON, PIECE_ICON, REEF_ICON, STONES_ICON } from './sounds';
 import { Swells, type Fader } from './Swells';
@@ -90,9 +91,14 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
   const shape = (part && st.parts[id]?.[part]) || {}, cell = cellOf(shape);
   return (
     <Sheet title="Mix" heading={stage.name + ' mix'} onClose={onClose}
-      about="Each light is one sound. Slide it up for louder, down for softer. You hear it right away."
+      about={st.easy && !noiseFirst ? 'Slide right for louder, left for softer.' : 'Each light is one sound. Slide it up for louder, down for softer. You hear it right away.'}
       left={{ label: 'Start over', name: 'Reset mix', icon: <Undo />, onClick: () => { listen(); resetTrims(); setHush(0); } }}
       right={{ label: isKept ? 'Kept' : 'Keep', name: 'Keep this mix', pressed: isKept, icon: <Heart on={isKept} />, onClick: keepMix }}>
+      {st.easy && !noiseFirst && <div className="easy-first">
+        {([['music', 'Music', PIECE_ICON], ['animals', 'Animals', <Swimmer id={id} size={44} moving={false} />], ['ambience', 'Nature', NATURE_LOOK.waves.icon]] as [MixKey, string, ReactNode][]).map(([key, name, sign]) =>
+          <Slide key={key} big={sign} label={name} name={name + ' loudness'} max={mixLimit(key)} value={mix[key]} onChange={(v) => { listen(); setMixLevel(key, v); }} />)}
+        <More>Every sound</More>
+      </div>}
       <div className="mix-groups" role="tablist">
         {GROUPS.map((g) => <button key={g} role="tab" aria-selected={g === group} className={g === group ? 'word on' : 'word'} onClick={() => { listen(); setGroup(g); }}>{g}</button>)}
       </div>

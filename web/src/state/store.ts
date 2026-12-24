@@ -42,6 +42,10 @@ export interface Settings {
   guided: boolean;
   /** How the sea answers your hands: 1 as it always was, 2 zooms like a phone and the animals follow at once. */
   touch: 1 | 2;
+  /** The simple look: big words, the easy choices first, and a screen that rests. Off is the look before it. */
+  easy: boolean;
+  /** In the simple look, whisper a new move now and then. */
+  tips: boolean;
   /** Tilt the phone to look around the water. */
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
@@ -90,6 +94,8 @@ const DEFAULTS: Settings = {
   gardenHints: false,
   guided: false,
   touch: 1,
+  easy: true,
+  tips: false,
   tilt: true,
   texture: 0.5,
   tide: 0.5,

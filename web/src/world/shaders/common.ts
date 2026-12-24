@@ -14,6 +14,7 @@ uniform float uEngine;
 uniform float uQuality;
 ${import.meta.env.DEV ? 'uniform float uDebug;' : 'const float uDebug = 0.0;'}
 uniform float uTime;
+uniform vec2 uCalm;   // 0 as lively as ever .. 1 a quiet sea, and the slower time its waves keep
 uniform vec3 uCam;
 uniform vec3 uSunDir;
 uniform vec3 uDeep;

@@ -25,6 +25,13 @@ export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'o
 export const TOOL_NAMES: Record<ToolId, string> = { mix: 'Mix', noise: 'Noise', mood: 'Mood', favorite: 'Favorite', day: 'Body and weather', tilt: 'Tilt to look', output: 'Audio output',
   map: 'Ocean map', journey: 'Journey of life', music: 'All the music', feel: 'How is it?', help: 'How to play', settings: 'Settings', end: 'End session' };
 
+/** The simple look: three shelves, every tool on one of them. */
+export const TOOL_GROUPS: [string, ToolId[]][] = [
+  ['Sound', ['mix', 'noise', 'music', 'output', 'favorite', 'feel', 'end']],
+  ['Sea', ['map', 'journey', 'tilt']],
+  ['You', ['mood', 'day', 'help', 'settings']],
+];
+
 /** Every tool as a bubble that already says how it stands. */
 export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
   onPick(id: ToolId): void; onClose(): void; favorite: boolean; map: boolean; journey: boolean; inSession: boolean;
@@ -49,11 +56,13 @@ export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
     ['settings', 'Settings', 'and your week', <Gear />],
     ...(inSession ? [['end', 'End session', 'back to the song', draw('M7 7h10v10H7z')] as [ToolId, string, string, ReactNode]] : []),
   ];
+  const bubble = ([tool, name, state, icon, on]: (typeof list)[number]) => <button key={tool} className={on ? 'tool on' : 'tool'} onClick={() => onPick(tool)}>
+    <span className="tool-drop">{icon}</span><b>{name}</b><i>{state}</i>
+  </button>;
   return <Sheet title="Tools" onClose={onClose} about="Tap one to open it. The small word says how it is set now.">
-    <div className="tools">
-      {list.map(([tool, name, state, icon, on]) => <button key={tool} className={on ? 'tool on' : 'tool'} onClick={() => onPick(tool)}>
-        <span className="tool-drop">{icon}</span><b>{name}</b><i>{state}</i>
-      </button>)}
-    </div>
+    {st.easy ? TOOL_GROUPS.map(([group, ids]) => <section key={group} aria-label={group}>
+      <h3>{group}</h3>
+      <div className="tools">{list.filter(([tool]) => ids.includes(tool)).map(bubble)}</div>
+    </section>) : <div className="tools">{list.map(bubble)}</div>}
   </Sheet>;
 }

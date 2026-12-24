@@ -1,7 +1,7 @@
-import { STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
+import { STAGE_IDS, STAGES, STAGE_WORLDS, stagesIn, WORLD_NAME, type Stage } from '../../core/stage';
 import { autoPick, useSession } from '../../state/session';
 import { useSettings } from '../../state/store';
-import { Sheet, sink } from '../Sheet';
+import { More, Sheet, sink } from '../Sheet';
 import { useState, type CSSProperties } from 'react';
 import { Globe, Sliders } from '../icons';
 import { publicStage } from '../sounds';
@@ -15,6 +15,9 @@ function tempoLabel({ start, end }: Stage['tempo']): string {
 const LIT: Record<string, [string, string]> = {
   coral: ['#7fc4d2', '#fbfffb'], lagoon: ['#63aec6', '#e6fbfa'], kelp: ['#4a94a8', '#c6ebe6'], abyss: ['#2f6f92', '#8fd6ee'],
 };
+
+/** What someone comes for, in one word each. */
+export const EASY_SOUNDS: [string, string, string][] = [['sleep', 'Sleep', 'slow and dark'], ['relax', 'Relax', 'soft and warm'], ['focus', 'Focus', 'clear and steady'], ['wake', 'Wake up', 'bright and light']];
 
 interface Props {
   onChoose: (id: string) => void;
@@ -30,15 +33,22 @@ interface Props {
 /** The whole ocean, seen from the side: from the surface down to the abyss, every song an animal at its own depth. */
 export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focusMood = false }: Props) {
   const session = useSession(), { modeId } = session;
-  const { auto, favorites } = useSettings();
+  const { auto, favorites, easy } = useSettings();
   const pick = autoPick(session);
   const [mood, setMood] = useState('');
   const leave = (to: string) => sink(() => { onClose(); window.dispatchEvent(new Event(to)); });
   return (
     <Sheet title="Sounds" onClose={onClose} variant="library"
-      about="Every animal here is a song. Scroll down to go deeper, and tap one to hear it." initialFocus={focusMood ? '#sound-mood' : undefined}
+      about={easy ? 'Tap one to hear it.' : 'Every animal here is a song. Scroll down to go deeper, and tap one to hear it.'} initialFocus={focusMood ? '#sound-mood' : undefined}
       left={{ label: 'Ocean map', icon: <Globe />, onClick: () => leave('lull-map') }}
       right={{ label: 'Tools', icon: <Sliders />, onClick: () => leave('lull-tools') }}>
+      {easy && !focusMood && <div className="easy-first">
+        {EASY_SOUNDS.map(([id, name, line]) => <button type="button" key={id} className="easy-sound" aria-pressed={modeId === id} onClick={() => sink(() => onChoose(id))}>
+          <Swimmer id={id} size={76} moving={modeId === id} body={modeId === id ? '#ffd684' : '#8fd0e4'} back={modeId === id ? '#fff8e2' : '#fbfffb'} />
+          <span><b>{name}</b><i>{line}</i></span>
+        </button>)}
+        <More>All {STAGE_IDS.length} songs</More>
+      </div>}
       <form className="sound-mood" onSubmit={(event) => {
         event.preventDefault();
         if (mood.trim()) sink(() => onAsk(mood));

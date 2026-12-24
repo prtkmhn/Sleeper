@@ -29,6 +29,8 @@ export interface Frame {
   rays: number; stars: number; vent: number; fog: number;
   surf: number;       // metres up to the surface
   beat: number; breath: number;
+  /** 0 as lively as ever .. 1 a quiet sea, and the time its waves keep. */
+  calm?: number; seaTime?: number;
   /** Your last tap on the glass (-1..1) and its time, and where the music is going, -1..1: what the small life of the background answers to. */
   poke?: readonly [number, number, number]; rise?: number;
   width: number; height: number;  // render target size in pixels
@@ -51,6 +53,7 @@ export function applyCommon(gl: GL, p: Program, f: Frame): void {
   if (u.uQuality) gl.uniform1f(u.uQuality, f.level);
   if (import.meta.env.DEV && u.uDebug) gl.uniform1f(u.uDebug, f.debug);
   if (u.uTime) gl.uniform1f(u.uTime, f.time);
+  if (u.uCalm) gl.uniform2f(u.uCalm, f.calm ?? 0, f.seaTime ?? f.time);
   if (u.uCam) gl.uniform3fv(u.uCam, f.cam);
   if (u.uSunDir) gl.uniform3fv(u.uSunDir, f.sunDir);
   if (u.uDeep) gl.uniform3fv(u.uDeep, f.deep);

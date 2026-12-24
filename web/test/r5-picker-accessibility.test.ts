@@ -6,6 +6,7 @@ import { SoundPicker } from '../src/ui/picker/SoundPicker';
 
 vi.mock('../src/state/session', () => ({ useSession: () => ({ modeId: 'sleep' }), autoPick: () => ({ mode: 'relax', why: 'Evening' }) }));
 vi.mock('../src/ui/Sheet', () => ({
+  More: ({ children }: { children: ReactNode }) => createElement('button', null, children),
   Sheet: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 

@@ -18,6 +18,7 @@ import { FIGURES, Intent, Trail, arc, drift, present, dwell, storyOf, styleOf, s
 import { type Rows, placeOf, rowsUnder, spotOf } from './places';
 import { Shy, buildOf } from './shy';
 import { Pet } from './pet';
+import { beside, Frolic, haste, HELLO, pick, type Guest, type Together } from './company';
 
 // ---------------------------------------------------------------- geometry
 
@@ -1949,6 +1950,8 @@ export class Formation {
   intent?: Intent;
   /** The figure this shoal draws in its song, and how far it has formed, 0..1. */
   draws?: 'ring'|'rows';
+  /** One of the family, playing round its leader. */
+  frolic?: Frolic;
   figure = 0;
   /** How many of a playing shoal are out in the light, as a slow number. */
   out = 0;
@@ -2175,47 +2178,58 @@ export class Creatures {
     return at?norm(sub(at,p)):undefined;
   }
 
-  // ---- company. Two of them meet, circle one another or swim one behind the other, and part again.
-  private bond?:{a:number;b:number;until:number;k:number;turn:number;follow:boolean;p:V3};
-  private nextMeet=14;
-  /** Two groups swim together for a while. */
-  pair(a:number,b:number,seconds=16,follow=false):void {
-    const p=this.leaderOf(a)?.pos, q=this.leaderOf(b)?.pos;
-    if(a===b || !p || !q || a>=this.controlCount || b>=this.controlCount) return;
-    this.bond={a,b,until:this.elapsed+seconds,k:0,turn:0,follow,p:scale(add(p,q),.5)};
+  // ---- company. Two of them meet, greet, do something together and part again.
+  private bond?:{a:number;b:number;from:number;until:number;k:number;turn:number;kind:Together;side:number;p:V3};
+  private nextMeet=8;
+  private lastKind?:Together;
+  /** How long an animal is, or how wide its shoal. */
+  private lengthOf(i:number):number { const pod=this.pods[i]; return pod?pod.leader.size*pod.sp.length+(this.flits(i)?3.5:0):6; }
+  private flits(i:number):boolean { return !this.pods[i] || this.formations[i].intent?.style.kind==='flit'; }
+  private guest(i:number):Guest { const L=this.leaderOf(i)!; return {pos:L.pos,heading:this.formations[i].heading,speed:L.speed,own:this.lengthOf(i),cloud:this.flits(i)}; }
+  /** It lives on one spot of the sea floor: the others come to it. */
+  private sits(i:number):boolean { return this.cast[i].id==='rockfish'||this.cast[i].id==='anemone'; }
+  /** Two groups swim together for a while. The bigger one leads. */
+  pair(a:number,b:number,seconds=20,kind?:Together):void {
+    if(a===b || a>=this.controlCount || b>=this.controlCount || !this.leaderOf(a) || !this.leaderOf(b)) return;
+    if(this.sits(b) || !this.sits(a) && this.lengthOf(b)>this.lengthOf(a)) [a,b]=[b,a];
+    if(this.sits(a)) kind='circle';
+    const p=this.leaderOf(a)!.pos, q=this.leaderOf(b)!.pos, style=(i:number)=>this.formations[i].intent?.style;
+    kind??=pick(this.lengthOf(a)/this.lengthOf(b),(style(a)?.turn??0)>.45 && (style(b)?.turn??0)>.45,style(a)?.kind==='drift'||style(b)?.kind==='drift',this.gentle,this.lastKind,this.rnd.next());
+    this.lastKind=kind;
+    this.bond={a,b,from:this.elapsed,until:this.elapsed+seconds,k:0,turn:0,kind,side:0,p:scale(add(p,q),.5)};
   }
   private meet(dt:number,f:Frame):void {
     const b=this.bond;
     if(b){
-      const over=this.elapsed>b.until || this.muted.has(b.a) || this.muted.has(b.b);
+      const over=this.elapsed>b.until || this.muted.has(b.a) || this.muted.has(b.b), age=this.elapsed-b.from;
+      b.side||=dot(sub(this.leaderOf(b.a)!.pos,this.leaderOf(b.b)!.pos),[f.view[0],f.view[4],f.view[8]])<0?-1:1;
+      // Face to face they perk up. Their light stays with the notes they play.
+      if(age-dt<HELLO*.7 && age>=HELLO*.7 && !over) for(const i of [b.a,b.b]) this.formations[i].intent?.notice();
       b.k+=((over?0:1)-b.k)*(1-Math.exp(-dt*(over?.8:.6)));
       b.turn+=dt*(this.gentle?.22:.36);
-      if(over && b.k<.03){ this.bond=undefined; this.nextMeet=this.elapsed+18+14*Math.abs(drift(this.castSeed,this.elapsed)); return; }
+      if(over && b.k<.03){ this.bond=undefined; this.nextMeet=this.elapsed+(this.gentle?12:6)+8*Math.abs(drift(this.castSeed,this.elapsed)); return; }
       // They meet where one of them lives, or halfway, and that spot comes slowly to the middle of the water.
-      const live=this.places[b.a]?b.a:this.places[b.b]?b.b:-1;
+      const live=this.places[b.a]||this.sits(b.a)?b.a:this.places[b.b]?b.b:-1;
       const to=live>=0?this.leaderOf(live)!.pos:add(f.cam,scale(f.fwd,clamp(dot(sub(b.p,f.cam),f.fwd),20,40)));
       b.p=add(b.p,scale(sub(to,b.p),1-Math.exp(-dt*(live>=0?1:.12))));
       return;
     }
     if(this.elapsed<this.nextMeet || this.hand || this.star) return;
     const free:number[]=[];
-    for(let i=0;i<this.controlCount;i++) if(!this.places[i] && !this.muted.has(i) && this.cast[i].role!=='garden' && this.cast[i].id!=='rockfish' && this.cast[i].id!=='clownfish' && !this.waiting.includes(this.cast[i].voice)) free.push(i);
-    this.nextMeet=this.elapsed+20;
-    if(free.length<2) return;
-    const a=free[Math.floor(this.rnd.next()*free.length)], b2=free.filter(i=>i!==a)[Math.floor(this.rnd.next()*(free.length-1))];
-    this.pair(a,b2,this.gentle?16:12,this.rnd.next()<.5);
+    for(let i=0;i<this.controlCount;i++) if(!this.places[i] && !this.muted.has(i) && (this.sits(i) || this.cast[i].role!=='garden') && this.cast[i].id!=='clownfish' && !this.waiting.includes(this.cast[i].voice)) free.push(i);
+    this.nextMeet=this.elapsed+8;
+    // The swimmers seek each other out first; whoever has nobody visits those on the rocks.
+    const swims=free.filter(i=>!this.sits(i)), others=swims.length>1?swims:free;
+    if(!swims.length || others.length<2) return;
+    const a=swims[Math.floor(this.rnd.next()*swims.length)], b2=others.filter(i=>i!==a)[Math.floor(this.rnd.next()*(others.length-1))];
+    this.pair(a,b2,this.gentle?26:22);
   }
-  /** Where the bond draws a leader. */
-  private beside(i:number,goal:V3,own:number,f:Frame):V3 {
-    const b=this.bond!, mate=this.leaderOf(i===b.a?b.b:b.a)!;
-    if(b.follow){
-      if(i===b.a) return goal;
-      const way=this.formations[b.a].heading;
-      return add(goal,scale(sub(add(mate.pos,add(scale(way,-(own*.7+2.5)),[0,-.12*own-.4,0])),goal),b.k*.85));
-    }
-    const R=clamp(own*.45+1.4,2,7/Math.max(1,f.proj[0]*.45)), a=b.turn+(i===b.a?0:Math.PI);
-    const to=add(b.p,add(scale(f.fwd,Math.sin(a)*R),[f.view[0]*Math.cos(a)*R,.5*Math.sin(a*.8),f.view[8]*Math.cos(a)*R]));
-    return add(goal,scale(sub(to,goal),b.k*.85));
+  /** Where company draws a leader, and how much it hurries there. */
+  private beside(i:number,goal:V3,f:Frame):{to:V3;haste:number} {
+    const b=this.bond!, lead=i===b.a, age=this.elapsed-b.from;
+    const to=beside(b.kind,lead,b.side||1,age,b.turn,this.guest(i),this.guest(lead?b.b:b.a),b.p,
+      {right:[f.view[0],f.view[4],f.view[8]],up:[0,1,0],fwd:f.fwd,room:7/Math.max(1,f.proj[0]*.45)});
+    return to ? {to:add(goal,scale(sub(to,goal),b.k*.9)),haste:b.k*haste(b.kind,age)*(this.gentle?.5:1)} : {to:goal,haste:0};
   }
 
   /** A ring forms as the song grows and drifts apart when it settles. Rows form with the beat. A hand breaks both. */
@@ -2579,7 +2593,7 @@ export class Creatures {
     if(place || this.selected!==i && (!school || !this.trail || this.elapsed>this.trail.until)) L.target=null;
     const rate=intent.rate(reach);
     const carrot=intent.route(C,reach,rate*1.7);
-    let goal=carrot, chase=0;
+    let goal=carrot, chase=0, drawnTo:V3|undefined;
     if(!form.settled){
       form.settled=true;
       const from=lives?this.berth(i,0,1+(pod?.members.length??0),length,0,f):outside?add(C,[(i%2?1:-1)*(reach*2+(style.kind==='flit'?12:26)),0,0]):this.wet(intent.route(C,reach),length);
@@ -2610,15 +2624,21 @@ export class Creatures {
       goal=add(goal,this.drawn(goal,length,f));
       const lean=this.listening(goal,i,f);
       goal=add(goal,lean);
-      if(this.bond && (this.bond.a===i || this.bond.b===i)) goal=this.beside(i,goal,length,f);
-      gap=Math.max(0,gap-len(lean)); // leaning over is not falling behind
+      if(this.bond && (this.bond.a===i || this.bond.b===i)){
+        const company=this.beside(i,goal,f);
+        drawnTo=sub(company.to,goal); goal=company.to; chase=company.haste;
+      }
+      gap=Math.max(0,gap-len(lean)-(drawnTo?1.3*len(drawnTo):0)); // leaning over, or being with someone, is not falling behind
       intent.angle+=rate*intent.pace*sdt*clamp(1.7-gap/(style.speed*3.4+length*.45));
-      chase=.8*clamp((gap-style.speed*3-length*.3)/9);
+      chase=Math.max(chase,.8*clamp((gap-style.speed*3-length*.3)/9));
       if(this.lively) chase=Math.max(chase,.5*this.lure.k*clamp(len(sub(goal,L.pos))/14));
     }
     const free=!muted&&(!outside||inHand);
     if(free && !L.target && this.surfaceStage) intent.launch();
     const bodies=pod?[L,...pod.members.map(m=>m.sw)]:[L];
+    const family=style.kind!=='flit' && style.kind!=='drift' && free && !held && !lives && !L.target && form.figure<.02 && !this.still;
+    form.frolic??=new Frolic(this.castSeed+i*7);
+    form.frolic.step(form.time,Math.min(bodies.length,form.visible)-1,family,this.gentle,()=>this.rnd.next());
     const flat=norm([L.dir[0],0,L.dir[2]]);
     form.heading=norm(add(form.heading,scale(sub(flat,form.heading),1-Math.exp(-sdt*1.1))));
     for(let j=0;j<bodies.length;j++){
@@ -2650,11 +2670,15 @@ export class Creatures {
         to=this.spot(i,j,intent,C,reach,form.time);
         to=add(to,this.drawn(to,own,f));
         to=add(to,this.listening(to,i,f));
+        // Little fish keep their own threads, and the whole cloud of them goes along.
+        // At a stroll: nobody sprints to a friend.
+        if(drawnTo){ to=add(to,scale(drawnTo,.85)); hurry=Math.min(hurry,.12); pace=Math.min(pace,style.speed*1.4); }
         // Small fish dart, then coast.
         pace*=.5+1.25*Math.max(0,drift(j*7+i,form.time*.7))+.5*intent.energy;
         arrive=1.1;
       } else if(m){
         to=add(L.pos,this.place(form.heading,j,length,style.kind,m,form.time));
+        if(form.frolic.k && form.frolic.who===j) to=add(scale(to,1-form.frolic.k),scale(form.frolic.spot({pos:L.pos,heading:form.heading,speed:0,own:length},own),form.frolic.k));
         const lag=len(sub(to,sw.pos));
         // Aim past the slot, so a companion swims alongside instead of stopping on it.
         to=add(to,scale(form.heading,L.speed*1.2));
@@ -2702,6 +2726,11 @@ export class Creatures {
       if(channel && free && !held && !L.target && !j) {
         to=this.channel(to,own,i,f);
         pace=Math.min(pace,Math.max(1.6,style.speed));
+      }
+      if(free && !held && !L.target && intent.leap<0 && !habit?.weight){
+        // Left to themselves nobody races, however far behind: `most` is the speed that pace and hurry come to together.
+        const most=Math.max(this.gentle?4.5:8,style.speed*(this.gentle?1.5:2));
+        pace=Math.min(pace,most/1.7); hurry=Math.min(hurry,Math.max(0,(most/pace-1.7)/4.2));
       }
       if(style.kind==='drift') this.floatBody(sw,to,j,own,form,hurry,sdt,id);
       else swim(sw,to,pace,style.turn*(j?1.15:1),own,sdt,hurry,arrive,
@@ -3749,7 +3778,10 @@ export class Creatures {
         if(pod && this.cast[i].role!=='garden'){
           for(let j=0;j<form.visible;j++){
             const sw=j?pod.members[j-1].sw:pod.leader;
-            this.reserve(form.positions[j],sw.size*pod.sp.length*.16);
+            const at=form.positions[j], [x,y,z]=at;
+            this.reserve(at,sw.size*pod.sp.length*.16);
+            // Its own path gives way too. Left inside a rock it would be whipped round it.
+            if(at!==sw.pos){ const k=1-Math.exp(-dt*6); sw.pos=[sw.pos[0]+(at[0]-x)*k,sw.pos[1]+(at[1]-y)*k,sw.pos[2]+(at[2]-z)*k]; }
           }
         }
         form.age+=dt;
@@ -4164,7 +4196,7 @@ export class Creatures {
     }
     this.muted.clear(); this.away.clear(); this.attenuation.clear(); this.splashes=[];
     this.trail=undefined; this.hand=undefined; this.settling.clear();
-    this.bond=undefined; this.joins=[]; this.places=[]; this.nextMeet=this.elapsed+14;
+    this.bond=undefined; this.joins=[]; this.places=[]; this.nextMeet=this.elapsed+8;
     this.staged=false;
     this.pods = []; this.schools = []; this.cast = []; this.formations = [];
   }

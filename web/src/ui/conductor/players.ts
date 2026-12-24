@@ -32,6 +32,7 @@ export function tags(root: HTMLElement, world: World, start: number) {
   return {
     show(i:number) { until.set(i,performance.now()+3200); },
     joining(part:Part) {
+      if(document.documentElement.hasAttribute('data-easy')) return;
       world.groups.forEach((_,i)=>{
         if(musician(world,i).part===part) until.set(i,performance.now()+3200);
       });
@@ -49,13 +50,15 @@ export function tags(root: HTMLElement, world: World, start: number) {
         ring.style.width=2*rx+'px';ring.style.height=2*ry+'px';
         ring.style.transform='translate3d('+(x-rx)+'px,'+(y-ry)+'px,0) rotate('+angle+'rad)';
       }
-      const rest = root.parentElement?.dataset.still!==undefined ? '0' : '.5';
+      // In the simple look a name shows only when its animal is touched or sings alone.
+      const quiet = document.documentElement.hasAttribute('data-easy');
+      const rest = quiet || root.parentElement?.dataset.still!==undefined ? '0' : '.5';
       const rows:{x:number;y:number;width:number}[] = [];
       const zone=root.parentElement?.querySelector('.zone.era'), line=zone && +getComputedStyle(zone).opacity>.04 && zone.querySelector('blockquote')?.getBoundingClientRect();
       const groups=world.groups, tip=!!document.querySelector('.g-foot > :is(.g-hint:not(:empty),.water-action)');
       for (let i=0; i<Math.max(nodes.length,groups.length); i++) {
         const visible = groups[i] && !muted.has(i) && (close<0 || i===close || i===(close+1)%groups.length);
-        const bright = i===solo || i===close || i===touched || t-start<8000 || (until.get(i) ?? 0)>t;
+        const bright = i===solo || i===close || i===touched || !quiet && t-start<8000 || (until.get(i) ?? 0)>t;
         const p = visible && body && marked===i ? {x:2*body.x/w-1,y:1-2*body.y/h,r:body.ry/w} : visible && world.groupScreen?.(i);
         let el = nodes[i];
         if (!p || Math.abs(p.x)>1 || Math.abs(p.y)>1 || musician(world,i).scenery) {

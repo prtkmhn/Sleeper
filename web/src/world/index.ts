@@ -96,6 +96,8 @@ export interface World {
   guide?(x:number,y:number):void;
   /** Version 2 of the touch: the animals answer at once, and the close view stays until you leave it. */
   lively?(on:boolean):void;
+  /** A quiet sea: softer, slower waves and less drifting about. The animals keep their own pace. */
+  quiet?(on:boolean):void;
   /** A finger on group i. `tap`: it was a tap, so it turns to you. */
   greet?(i:number,tap:boolean):void;
   /** Up close: calls the animal right up to you, 0..1. */
@@ -438,6 +440,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   })));
   let zoomTo = 0, distance = 0;
   let reachTo = 0, reached = 0, lively = false;
+  // Eased, so the sea settles instead of switching.
+  let quietTo = 0, quiet: number | undefined, seaTime = 0;
 
   // ---------------------------------------------------------------- the frame
   function frame(nowMs: number, reefOnly = false): void {
@@ -462,7 +466,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     const dt = Math.min(0.05, realDt);
     last = nowMs;
     time += dt;
-    if (import.meta.env.DEV && frozen !== null) { time = frozen; beat = beatS = 0; breath = .3; }
+    quiet = quiet === undefined ? quietTo : damp(quiet, quietTo, .8, dt);
+    seaTime += dt * (1 - .5 * quiet);
+    if (import.meta.env.DEV && frozen !== null) { time = seaTime = frozen; beat = beatS = 0; breath = .3; }
     scenery.touch[3] *= Math.exp(-dt * 2.4);
     const led = creatures.handAt, open = scenery.hand[3];
     if (led) scenery.hand = [led[0], led[1], led[2], open + (1 - open) * (1 - Math.exp(-dt * 2.2))];
@@ -671,7 +677,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       time, dt, cam, fwd, view, proj, viewProj, invViewProj: invert(viewProj),
       shore: shoreline ? { eye: [Math.sin(orbit) * R, seat, Math.cos(orbit) * R], ahead: [-Math.sin(orbit), 0, -Math.cos(orbit)], slope } : undefined,
       sunDir: engine ? norm([sea.way, .89, -.28]) : norm([L.sunX, 0.73, -0.86]), deep: L.deep, mid: L.mid, top: L.top, accent: L.accent,
-      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath, poke, rise,
+      light: L.light, rays: L.rays, stars: L.stars, vent: L.vent, fog: L.fog, surf: Math.max(3, -shown.depth - offY), beat: beatS, breath, poke, rise, calm: quiet, seaTime,
       width: cw, height: ch, pixelRatio: dpr * sc, close: zoom,
     };
     if (import.meta.env.DEV && f.proof) {
@@ -719,7 +725,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         waveSize=size;
         waveTile=tile(gl,size,units.uWaves,waveProgram);
       }
-      waveTile.paint(time);
+      waveTile.paint(seaTime);
       shadows.render(f,stage, depth => scenery.cast(depth), depth => {
         if (!reefOnly) creatures.render(depth, scene.glow, true);
       });
@@ -750,7 +756,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.depthMask(true); gl.depthRange(0, 1);
     timer?.begin('creatures');
     if (!reefOnly && activeStage)
-      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.1 + 1.9 * fullness)));
+      bait.render(f, shown.depth, shown.realm === 'abyss', Math.round(180 * QUALITY[level].detail * (.1 + 1.9 * fullness) * (1 - .5 * quiet)));
     if (!reefOnly) {
       // Translate the live swimmers in clip space. No second crowd during a handoff.
       if (slide) {
@@ -1025,6 +1031,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     release(linger) { handDepth = 0; creatures.release(linger); },
     guide(x,y){lastTouch=time;creatures.guide(x,y);},
     lively(on) { lively = on; creatures.setLively(on); if (!on) reachTo = Math.max(0, reachTo); },
+    quiet(on) { quietTo = +on; },
     greet(i, tap) { lastTouch = time; creatures.greet(i, tap); },
     nearer(k) { lastTouch = time; creatures.nearer = clamp(k); },
     playPose(kind){lastTouch=time;creatures.playPose(kind);},

@@ -44,6 +44,8 @@ export const want = {
   value: .5, holding: false, playing: false,
   /** Nobody has touched the screen for a while: the water sinks out of the picture. */
   ebb: false,
+  /** The simple look: the line lies almost flat, and at rest all of it sinks away, the drops too. */
+  easy: false,
   /** An open menu lifts the water to this height; null when none is open. */
   menu: null as number | null,
   /** A menu being pulled down, in pixels. */
@@ -70,6 +72,7 @@ export const level = () => tide.x;
 /** A push on the water at x: down when positive. It runs off to both sides. */
 export function push(x: number, force: number, width = 26): void {
   if (still.matches) return;
+  if (want.easy) force *= .3;
   for (let i = 0; i < TIDE_N; i++) speed[i] += force * Math.exp(-(((i / (TIDE_N - 1) * W - x) / width) ** 2));
 }
 
@@ -78,7 +81,7 @@ export function sweep(dir: 1 | -1): void {
   if (still.matches) return;
   for (let i = 0; i < TIDE_N; i++) {
     const x = i / (TIDE_N - 1) * W, from = dir > 0 ? W * .92 : W * .08;
-    speed[i] -= 330 * Math.exp(-(((x - from) / 34) ** 2));
+    speed[i] -= (want.easy ? 120 : 330) * Math.exp(-(((x - from) / 34) ** 2));
   }
 }
 
@@ -104,7 +107,7 @@ function frame(ms: number): void {
   last = ms;
   if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; }
   const menu = want.menu !== null;
-  const goal = menu ? want.menu! + want.pull : want.ebb ? H - 20 : want.line;
+  const goal = menu ? want.menu! + want.pull : want.ebb ? H + (want.easy ? 60 : -20) : want.line;
   if (!awake) { tide.x = H + 40; awake = true; }
   if (still.matches) { tide.x = goal; tide.v = 0; }
   // Under a finger it follows at once; let go and it is water again.
@@ -117,7 +120,7 @@ function frame(ms: number): void {
   held.to(want.holding || lamp ? 1 : 0, dt);
   if (want.holding) push(beadX, 190 * dt + Math.abs(bead.x - was) * span * 2.4, 20);
   for (let left = dt; left > 1e-4; left -= 1 / 120) settle(Math.min(left, 1 / 120));
-  swell.to((want.playing ? 1 : .22) * (menu ? .5 : want.ebb ? .55 : 1), dt);
+  swell.to((want.playing ? 1 : .22) * (menu ? .5 : want.ebb ? .55 : 1) * (want.easy ? .3 : 1), dt);
   const v = bead.x, tall = (1.5 + 10 * v ** 1.25) * swell.x;
   let stir = 0;
   for (let i = 0; i < TIDE_N; i++) {
@@ -138,7 +141,7 @@ function frame(ms: number): void {
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
   let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
-    const r = menu && i > 2 ? 0 : d.r; // a menu brings three drops of its own
+    const r = menu && i > 2 || !menu && want.easy && want.ebb ? 0 : d.r; // a menu brings three drops of its own
     press[i].to(d.down ? 1 : 0, dt); size[i].to(r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
     springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(r, .3);

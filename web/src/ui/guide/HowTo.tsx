@@ -4,7 +4,7 @@ import { Sheet, sink } from '../Sheet';
 import { tiltSupported } from '../tilt';
 import type { ToolId } from '../Tools';
 import { TOOL_NAMES } from '../Tools';
-import { BUTTONS, closeMoves, EXTRA, inHand, seaMoves, stroke, TOOL_ABOUT, touching, tour, type Lesson, type Move, type Stop } from './lessons';
+import { buttons, closeMoves, EXTRA, inHand, seaMoves, stroke, TOOL_ABOUT, touching, tour, type Lesson, type Move, type Stop } from './lessons';
 
 const FROM: Partial<Record<Move, [number, number, number, number]>> = {
   drag: [12, 32, 32, 14], meet: [9, 26, 35, 18], off: [14, 22, 41, 22], side: [8, 22, 36, 22], swipe: [37, 22, 7, 22], down: [22, 6, 22, 38], flick: [22, 35, 22, 8], draw: [6, 22, 0, 0],
@@ -35,7 +35,7 @@ function Glyph({ move }: { move: Move }) {
 const PAGES = ['The sea', 'Up close', 'Buttons', 'Tools'] as const;
 /** Everything Lull can do, in plain words. Every line shows itself: a move on the real sea, a button where it is, a tool by opening it. */
 export function HowTo({ onClose, onShow, onTool, tools }: { onClose(): void; onShow(stops: Stop[]): void; onTool(id: ToolId): void; tools: ToolId[] }) {
-  const { tried, touch: version } = useSettings(), touch = touching();
+  const { tried, touch: version, easy } = useSettings(), touch = touching();
   const [page, setPage] = useState<(typeof PAGES)[number]>('The sea');
   const show = (stops: Stop[]) => sink(() => onShow(stops));
   const moves = (page === 'Up close' ? closeMoves(version) : seaMoves(version)).flatMap((l) => inHand(l, touch) ?? []);
@@ -54,7 +54,7 @@ export function HowTo({ onClose, onShow, onTool, tools }: { onClose(): void; onS
       {page === 'Tools' && <p className="hint">Tap a line to open it.</p>}
       {(page === 'The sea' || page === 'Up close') && moves.filter((l) => !later(l)).map(row)}
       {page === 'Up close' && moves.some(later) && <><h3>More, if you like</h3>{moves.filter(later).map(row)}</>}
-      {page === 'Buttons' && BUTTONS.map((b) => <button type="button" className="how" key={b.at} onClick={() => show([b])}><span><b>{b.title}</b><em>{b.text}</em></span><i>show me</i></button>)}
+      {page === 'Buttons' && buttons(easy).map((b) => <button type="button" className="how" key={b.title} onClick={() => show([b])}><span><b>{b.title}</b><em>{b.text}</em></span><i>show me</i></button>)}
       {page === 'Tools' && tools.filter((t) => t !== 'help' && t !== 'favorite' && (t !== 'tilt' || tiltSupported())).map((t) => <button type="button" className="how" key={t} onClick={() => onTool(t)}><span><b>{TOOL_NAMES[t]}</b><em>{TOOL_ABOUT[t]}</em></span><i>open</i></button>)}
       {page === 'The sea' && <button type="button" className="word how-tour" onClick={() => show(tour(touch))}>Take the tour again</button>}
     </div>

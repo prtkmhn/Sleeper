@@ -161,6 +161,7 @@ it.each(Object.keys(STAGES))('brings a singing animal closer and lets the others
     const stage=STAGES[id], c=ensemble();
     stock(c,stage,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
     const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+    (c as unknown as {nextMeet:number}).nextMeet=Infinity; // the leaning alone: meeting someone moves an animal more
     const n=c.groups.length, voice=stage.cast.find(a=>a.role==='hero')!.part, star=c.groups.findIndex(g=>g.voice===voice);
     let near=0, apart=0, fastest=0, last:number[][]=[];
     for(let k=0;k<600+watched;k++){
@@ -213,3 +214,26 @@ it.each(Object.keys(STAGES))('answers a tap anywhere on the small life of %s, wi
   expect(tapped).toBeGreaterThan(1);
   c.clear();
 });
+
+it.each(Object.keys(STAGES).filter(id=>id!=='ocean'))('gives the animals of %s company: they meet, come close, and never tear along',id=>{
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]), proj=perspective(1.3,.46,.1,200), c=ensemble();
+  stock(c,STAGES[id],[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+  const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  type P={pos:number[]}; const inner=c as unknown as {bond?:{a:number;b:number};leaderOf(i:number):P;lengthOf(i:number):number};
+  const far=(p:number[],q:number[])=>Math.hypot(...p.map((v,a)=>v-q[a]));
+  let met=0, close=0, fastest=0, bond:unknown, last:number[][]=[];
+  for(let k=0;k<100*30;k++){
+    frame.time+=1/30; c.update(1/30,frame,[]);
+    const at=c.groups.map((_,i)=>[...inner.leaderOf(i).pos]), b=inner.bond;
+    if(b){
+      if(b!==bond){ met++; bond=b; }
+      if(far(at[b.a],at[b.b])<(inner.lengthOf(b.a)+inner.lengthOf(b.b))*.75+3) close++;
+    }
+    if(k>300) at.forEach((p,i)=>{ fastest=Math.max(fastest,30*far(p,last[i])); });
+    last=at;
+  }
+  c.clear();
+  expect(met,id).toBeGreaterThanOrEqual(STAGES[id].world==='abyss'?2:3); // bedtime songs take their time
+  expect(close/30,id).toBeGreaterThan(10);
+  expect(fastest,id).toBeLessThan(16);
+},60_000);

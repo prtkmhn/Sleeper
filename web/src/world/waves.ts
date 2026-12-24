@@ -38,11 +38,13 @@ export const PROJECT = `
 uniform highp sampler2D uWaves;
 float focusedLight(vec2 uv,float lod) {
   float average=textureLod(uWaves,vec2(.5),10.).r;
-  vec2 q=mat2(.72,.49,-.49,.72)*uv+uTime*vec2(-.008,.005);
+  vec2 q=mat2(.72,.49,-.49,.72)*uv+uCalm.y*vec2(-.008,.005);
   float a=textureLod(uWaves,uv,lod).r;
-  if(uQuality>1.5) return a/max(.01,average);
+  // A quiet sea keeps its net of light, only softer.
+  float soft=1.-.42*uCalm.x;
+  if(uQuality>1.5) return mix(1.,a/max(.01,average),soft);
   float b=textureLod(uWaves,q,lod+.48).r;
-  return (.77*a+.23*b)/max(.01,average);
+  return mix(1.,(.77*a+.23*b)/max(.01,average),soft);
 }
 vec3 net(vec3 wp,float blur) {
   vec2 uv=(wp.xz-wp.y*uSunDir.xz/uSunDir.y)/8.;

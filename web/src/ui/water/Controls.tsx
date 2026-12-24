@@ -109,7 +109,7 @@ export function Dock({ song, playing, timerText, timerLeft, onToggle, onTimer, o
         if (e.pointerType !== 'touch' || !within(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) return;
         lifted.current = performance.now(); toggle();
       }}
-      onClick={e => { if (!e.detail || performance.now() - lifted.current > 700) toggle(); }}><PlayGlyph playing={playing} /></button></span>
+      onClick={e => { if (!e.detail || performance.now() - lifted.current > 700) toggle(); }}><PlayGlyph playing={playing} /></button><i className="play-word" aria-hidden="true">{playing ? 'Pause' : 'Play'}</i></span>
     <span className="berth"><button {...c} className="drop" onClick={onTimer} aria-label={timerText ? 'Timer, ' + timerText : 'Timer'}><Moon lit={timerText ? timerLeft : .3} /></button>
       <i aria-hidden="true">{timerText || 'Timer'}</i></span>
     <span className="berth"><button {...tools} className="drop small" aria-label="Tools" onClick={onTools}><ToolsIcon /></button><i aria-hidden="true">Tools</i></span>

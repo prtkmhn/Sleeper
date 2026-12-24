@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 const WIDE = 300, MID = 20;
 /** Waves up to the light, and flat water after it: the more there is, the higher they go. */
@@ -12,8 +12,8 @@ function waves(k: number): string {
 }
 
 /** A line of water you push a light along. The range input under it speaks for the keyboard and for screen readers. */
-export function Slide({ label, name, ends, percent, min = 0, max = 1, step = .01, value, onChange }: {
-  label?: string; name?: string; percent?: boolean; ends?: [string, string]; min?: number; max?: number; step?: number; value: number; onChange(v: number): void;
+export function Slide({ label, name, big, ends, percent, min = 0, max = 1, step = .01, value, onChange }: {
+  label?: string; name?: string; big?: ReactNode; percent?: boolean; ends?: [string, string]; min?: number; max?: number; step?: number; value: number; onChange(v: number): void;
 }) {
   const id = useId(), line = useRef<HTMLDivElement>(null), thumb = useRef<{ x: number; from: number; moved: boolean; mouse: boolean }>();
   const k = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -22,7 +22,8 @@ export function Slide({ label, name, ends, percent, min = 0, max = 1, step = .01
     if (v !== value) onChange(v);
   };
   const jump = (x: number) => { const r = line.current!.getBoundingClientRect(); set((x - r.left) / r.width); };
-  return <div className="slide">
+  return <div className={big ? 'slide big-slide' : 'slide'}>
+    {big && <span className="big-sign" aria-hidden="true">{big}</span>}
     {ends && <span className="slide-ends" aria-hidden="true"><em>{ends[0]}</em><em>{ends[1]}</em></span>}
     {percent && <span className="mix-value" aria-hidden="true">{Math.round(value * 100)}%</span>}
     {label && <span className="slide-name" id={id}>{label.split(' · ').map((part, i) => i ? <small key={i}> {part}</small> : part)}</span>}
