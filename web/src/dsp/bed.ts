@@ -43,6 +43,11 @@ export class Bed {
   private cues: BedCue[] = [];
   private wait = 0;
   private played: number[] = [];
+  /** How loud the recording itself is now against its own last ten seconds: 0 as usual, above 0 a swell, below 0 a lull. */
+  swell = 0;
+  private sum = 0;
+  private near = 0;
+  private far = 0;
   private stand = -1;
   private gain = 0;
   private pole = 1;
@@ -61,6 +66,8 @@ export class Bed {
   }
 
   private at(t: number): BedCue[] { return this.cues.filter(c => t >= c.from && t < c.to); }
+  /** Which piece is in front, by when it began. A new number is a new piece of music. */
+  get piece(): number { return this.front?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
   private get front(): BedCue | undefined {
     for (let i = this.cues.length - 1; i >= 0; i--) if (this.time >= this.cues[i].from && this.time < this.cues[i].to) return this.cues[i];
@@ -117,6 +124,11 @@ export class Bed {
     this.fish = ramp(this.tide, 0.12, 0.5);
     this.bass = ramp(this.tide, 0.5, 1);
     this.beat = this.bass;
+    // Only the recording is measured, before the slider and the hand change it.
+    this.near += (this.sum / (dt * this.sr) - this.near) * Math.min(1, dt / .7);
+    this.far += (this.near - this.far) * Math.min(1, dt / 10);
+    this.sum = 0;
+    this.swell = this.far > .003 ? Math.max(-1, Math.min(1, this.near / this.far - 1)) : 0;
     const goal = band.standing();
     this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);
     this.gain = LEVEL * this.stand * band.pulsing;
@@ -128,6 +140,7 @@ export class Bed {
   private now = 0;
   tick(l: number, r: number) {
     this.now += (this.gain - this.now) * 250 / this.sr;
+    this.sum += Math.abs(l) + Math.abs(r);
     l = this.lp[0] += this.pole * (l * this.now - this.lp[0]);
     r = this.lp[1] += this.pole * (r * this.now - this.lp[1]);
     if (this.turn > 0.001) {

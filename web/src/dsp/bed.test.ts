@@ -4,6 +4,10 @@ import { modeById } from '../core/modes';
 import { Bed, LIMITS, TOP, type BedPlan } from './bed';
 import { LullEngine } from './engine';
 import { StageNote } from './stage-note';
+import { scoreFor } from './score';
+import { STAGE_IDS, stageFor } from '../core/stage';
+import type { Parts } from '../core/voices';
+import type { Part } from '../core/types';
 
 const SR = 16000, N = 128, chords = [[7, 11, 2], [4, 7, 11]];
 const plan = (seconds: number): BedPlan => ({ tempo: 80, wait: 0, cues: [{ zero: 0, from: 0, to: seconds, beat: null, notes: Array.from({ length: seconds / 2 }, (_, i) => chords[(i >> 2) % 2]) }] });
@@ -27,9 +31,9 @@ function play(id: string, seconds: number, tide: number, bed: BedPlan | null, ea
 }
 /** Every note the animals start, with its time and softest attack. */
 function listen<T>(run: (now: (t: number) => void) => T) {
-  const notes: { t: number; inst: string; midi: number; soft: number }[] = [], start = StageNote.prototype.start;
+  const notes: { t: number; inst: string; midi: number; soft: number; hold: number }[] = [], start = StageNote.prototype.start;
   let at = 0;
-  StageNote.prototype.start = function (this: StageNote, ...a: Parameters<typeof start>) { notes.push({ t: at, inst: a[1], midi: a[2], soft: a[9] ?? 0 }); return start.apply(this, a); };
+  StageNote.prototype.start = function (this: StageNote, ...a: Parameters<typeof start>) { notes.push({ t: at, inst: a[1], midi: a[2], soft: a[9] ?? 0, hold: a[6] }); return start.apply(this, a); };
   try { return { result: run((t) => { at = t; }), notes }; } finally { StageNote.prototype.start = start; }
 }
 
@@ -41,9 +45,14 @@ describe('animals over recorded music', () => {
       for (const n of tune) {
         expect(n.midi).toBeLessThanOrEqual(TOP);
         expect(n.soft).toBeGreaterThanOrEqual(0.06);
-        expect(chords[(Math.floor(n.t / 2) >> 2) % 2]).toContain(n.midi % 12);
+        // Only a short passing note may leave the chord, and even that one stays in the song's own scale.
+        const { root, scale } = scoreFor(stageFor(id)!), fits = chords[(Math.floor(n.t / 2) >> 2) % 2];
+        if (n.hold > .7) expect(fits).toContain(n.midi % 12);
+        else expect([...fits, ...scale.map(d => (root + d) % 12)]).toContain(n.midi % 12);
         expect(tune.filter(o => o.t >= n.t && o.t < n.t + 60).length).toBeLessThanOrEqual(LIMITS[id]);
       }
+      const passing = tune.filter(n => !chords[(Math.floor(n.t / 2) >> 2) % 2].includes(n.midi % 12));
+      expect(passing.length).toBeLessThan(tune.length * .2);
     }
   });
 
@@ -122,5 +131,93 @@ describe('animals over recorded music', () => {
     expect(bed.fit()).toEqual([7, 11]);
     expect(bed.snap(74) % 12).toBe(11);
     expect(bed.snap(99)).toBeLessThanOrEqual(TOP);
+  });
+});
+
+describe('the nine places', () => {
+  /** Who sings when, with some animals left at a place. */
+  function round(id: string, parts: Parts, seconds: number, tide: number) {
+    const heard: { t: number; part: Part; midi: number; hold: number }[] = [];
+    let now = 0;
+    const { e } = play(id, .1, tide, plan(seconds + 20));
+    // The places are there when the song opens, as they are after a reload.
+    e.setParts(parts);
+    const inner = e.band! as unknown as { sounds: unknown[]; free: number; turnCount: number; seats: { turns: number }[] };
+    inner.sounds = []; inner.free = inner.turnCount = 0; inner.seats.forEach(s => { s.turns = 0; });
+    const band = e.band! as unknown as { voiced(s: { part: Part }, ...a: unknown[]): void }, voiced = band.voiced;
+    band.voiced = function (s, ...a) { heard.push({ t: now, part: s.part, midi: a[1] as number, hold: a[4] as number }); return voiced.call(this, s, ...a); };
+    const l = new Float32Array(N), r = new Float32Array(N), bed = new Float32Array(N).fill(.05);
+    for (let i = 0; i < seconds * SR / N; i++) { now = e.bed.time = i * N / SR; e.process(l, r, N, bed, bed); }
+    return heard;
+  }
+  const at = (pan: number, pitch: number) => ({ pan, pitch });
+  const first = (h: { t: number; part: Part }[], part: Part) => h.find(n => n.part === part)!.t;
+
+  it('lets the left lead, the middle play along and the right answer', () => {
+    const h = round('focus', { bells: at(-.7, 0), pad: at(0, 0), arp: at(.7, 0) }, 40, .5);
+    expect(first(h, 'bells')).toBeLessThan(first(h, 'arp') - 1);
+    expect(first(h, 'pad')).toBeLessThan(first(h, 'arp'));
+    expect(Math.abs(first(h, 'pad') - first(h, 'bells'))).toBeLessThan(.1);
+    const swapped = round('focus', { bells: at(.7, 0), pad: at(0, 0), arp: at(-.7, 0) }, 40, .5);
+    expect(first(swapped, 'arp')).toBeLessThan(first(swapped, 'bells') - 1);
+  });
+
+  it('sings the tune of a new place at once', () => {
+    const { notes } = listen(now => play('focus', 14, .1, plan(14), (e, t) => {
+      now(t);
+      if (Math.abs(t - 6) < N / SR / 2) e.setParts({ bells: at(.7, .7) });
+      if (Math.abs(t - 10) < N / SR / 2) e.setParts({ bells: at(.7, -.7) });
+    }));
+    const high = notes.filter(n => n.t > 5.9 && n.t < 9.5), low = notes.filter(n => n.t > 9.9);
+    expect(high[0].t).toBeLessThan(6.05);
+    expect(low[0].t).toBeLessThan(10.05);
+    expect(Math.min(...high.map(n => n.midi))).toBeGreaterThan(Math.min(...low.map(n => n.midi)));
+  });
+
+  it('sings higher at the top, deeper at the bottom, in every song', () => {
+    for (const id of STAGE_IDS) {
+      const { order } = scoreFor(stageFor(id)!), part = order.find(p => p !== 'pulse')!;
+      const mean = (pitch: number) => { const h = round(id, { [part]: at(-.7, pitch) }, 60, .5).filter(n => n.part === part); expect(h.length, `${id} ${pitch}`).toBeGreaterThan(0); return h.reduce((s, n) => s + n.midi, 0) / h.length; };
+      const high = mean(.7), middle = mean(0), low = mean(-.7);
+      expect(high - middle, id).toBeGreaterThan(1.5);
+      expect(middle - low, id).toBeGreaterThan(1.5);
+    }
+  }, 60000);
+
+  it('keeps a placed animal singing even when the song is calm', () => {
+    for (const id of ['sleep', 'focus', 'ocean']) {
+      const part = scoreFor(stageFor(id)!).order[0];
+      expect(round(id, { [part]: at(0, 0) }, 100, 0).filter(n => n.part === part).length).toBeGreaterThan(3);
+    }
+  });
+
+  it('gives everyone in every song a turn while nobody is placed', () => {
+    for (const id of STAGE_IDS) {
+      const h = round(id, {}, 150, .7), stage = stageFor(id)!;
+      for (const c of stage.cast) if (c.role !== 'scenery' && c.role !== 'garden' && c.part) expect(h.some(n => n.part === c.part), `${id} ${c.part}`).toBe(true);
+    }
+  }, 60000);
+
+  it('sings a gathered chord and a scatter at once', () => {
+    for (const cmd of [{ kind: 'gather' } as const, { kind: 'scatter', part: 'bells' as Part } as const]) {
+      const { notes } = listen(now => play('focus', 12, .1, plan(12), (e, t) => { now(t); if (Math.abs(t - 5) < N / SR / 2) e.conduct(cmd); }));
+      const now = notes.filter(n => n.t >= 4.99 && n.t < 6);
+      expect(now[0].t).toBeLessThan(5.02);
+      expect(now.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('counts a big moment when the slider goes to full, not for every small push', () => {
+    const seen: number[] = [], rise: number[] = [];
+    play('focus', 30, .3, plan(30), (e, t) => {
+      if (Math.abs(t - 10) < N / SR / 2) e.conduct({ kind: 'tide', amount: 1 });
+      if (Math.abs(t - 20) < N / SR / 2) e.conduct({ kind: 'tide', amount: .1 });
+      seen.push(e.telemetry.peaks ?? 0); rise.push(e.telemetry.rise ?? 0);
+    });
+    const i = (t: number) => Math.round(t * SR / N);
+    expect(seen[i(11)] - seen[i(9)]).toBe(1);
+    expect(seen[i(29)] - seen[i(12)]).toBe(0);
+    expect(rise[i(12)]).toBeGreaterThan(.4);
+    expect(rise[i(22)]).toBeLessThan(-.4);
   });
 });

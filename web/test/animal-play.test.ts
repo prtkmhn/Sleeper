@@ -4,6 +4,7 @@ import { modeById } from '../src/core/modes';
 import { STAGES, STAGE_IDS, type ConductCmd } from '../src/core/stage';
 import type { Part } from '../src/core/types';
 import { LullEngine } from '../src/dsp/engine';
+import { scoreFor } from '../src/dsp/score';
 import { StageNote } from '../src/dsp/stage-note';
 import { testBank } from '../src/dsp/testbank';
 
@@ -44,7 +45,8 @@ const answers = (part: Part, other: Part): ConductCmd[] => [
   { kind: 'duet', part, other }, { kind: 'tune', part, line, keep: true }, { kind: 'tune', part, line, keep: false }, { kind: 'cue', part },
 ];
 
-it.each(STAGE_IDS)('%s: every touch of every animal sounds at once and only on notes that fit the music', id => {
+it.each(STAGE_IDS)('%s: every touch of every animal sounds at once and only on notes that fit the music, or a short passing note of its scale', id => {
+  const { root, scale } = scoreFor(STAGES[id]), notes = scale.map(d => (root + d) % 12);
   for (const { part } of STAGES[id].cast) {
     const s = stage(id), others = STAGES[id].cast.filter(c => c.part !== part);
     s.run(1);
@@ -56,7 +58,8 @@ it.each(STAGE_IDS)('%s: every touch of every animal sounds at once and only on n
       const own = s.starts.filter(n => n.inst !== 'beat');
       expect(own[0].t - at, `${part} ${cmd.kind}`).toBeLessThan(.02);
       for (const n of own) {
-        expect(chords[Math.floor(n.t / 4) % 4], `${part} ${cmd.kind}`).toContain(n.midi % 12);
+        const fits = chords[Math.floor(n.t / 4) % 4];
+        expect(n.hold > .7 || n === own[0] ? fits : [...fits, ...notes], `${part} ${cmd.kind}`).toContain(n.midi % 12);
         expect(n.midi).toBeLessThanOrEqual(76);
       }
       s.e.conduct({ kind: 'solo', part: null });
