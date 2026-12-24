@@ -1019,8 +1019,8 @@ export class StageBand {
       if (!playing && guide.held) guide.release(this.parts[s.part]);
       guide.tick();
       const preview = this.clock < s.auditionUntil;
-      // Only the explicit legacy three-note audition can preview a muted part.
-      const trim = this.clock < s.cueUntil ? 1 : this.trims[s.part] ?? 1;
+      // Only the explicit three-note audition can preview a part that is off; a quiet one keeps its level.
+      const level = this.trims[s.part] ?? 1, trim = level === 0 && this.clock < s.cueUntil ? 1 : level;
       const mix = this.mixer, own = mix.animals * this.even;
       const live = preview || guide.held || this.solo === s.part;
       const fish = mix.animals * (live ? 1 : mix.fish);
