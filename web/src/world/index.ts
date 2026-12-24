@@ -94,6 +94,12 @@ export interface World {
   /** Round 5: the camera follows group i (the real "find an animal"); -1 lets go. */
   focus(i: number): void;
   guide?(x:number,y:number):void;
+  /** Version 2 of the touch: the animals answer at once, and the close view stays until you leave it. */
+  lively?(on:boolean):void;
+  /** A finger on group i. `tap`: it was a tap, so it turns to you. */
+  greet?(i:number,tap:boolean):void;
+  /** Up close: calls the animal right up to you, 0..1. */
+  nearer?(k:number):void;
   playPose?(kind:'choir'|'duet'):void;
   readonly close?: number;
   /** Round 5: the stage (mode id) on screen now. */
@@ -102,7 +108,7 @@ export interface World {
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
-  /** How far back you sit, 0 (the seat) to 1 (the whole reef). Eases there and stays until you change it. */
+  /** How far back you sit, 0 (the seat) to 1 (the whole reef), and down to -1 (right in among them) in version 2. Eases there and stays until you change it. */
   reach?(to?: number, now?: boolean): number;
   /** How dark the dive veil is right now, 0 (clear) .. ~0.9 (mid-dive). */
   readonly veiled: number;
@@ -187,7 +193,7 @@ export { canRunWorld } from './support';
 const REEF_SCALE = [.94,.68,.54,.45];
 /** The songs that end in the dark. */
 /** How far the camera sits from the reef, times the closest seat that fits it: at rest, and all the way out. */
-const REST = 1.2, FAR = 1.8;
+const REST = 1.2, FAR = 1.8, NEAR = .78;
 const bedtime = new Set(['sleep', 'lullaby', 'hibernation']);
 const QUALITY = [
   { scale: 1.0, particles: 4200, fish: 128, bloom: 5, detail: 1 },
@@ -431,7 +437,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     deep: REALMS[id].deep, mid: REALMS[id].mid, top: REALMS[id].top, accent: REALMS[id].accent,
   })));
   let zoomTo = 0, distance = 0;
-  let reachTo = 0, reached = 0;
+  let reachTo = 0, reached = 0, lively = false;
 
   // ---------------------------------------------------------------- the frame
   function frame(nowMs: number, reefOnly = false): void {
@@ -440,7 +446,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     // Ignore tiny sensor corrections while the water is at rest.
     if (Math.hypot(gyro.ty - gyro.yaw, gyro.tp - gyro.pitch) > .012) lastTouch = time;
     const busy = gripped || handDepth > 0 || roam && Math.hypot(...swimming) > .05 || Math.abs(spin) > .02 ||
-      focused >= 0 || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > .002 || Math.abs(reached - reachTo) > .002 ||
+      // Version 2 stays up close for as long as you like, so once nobody touches it, it rests like the wide sea.
+      focused >= 0 && (!lively || time - contactAt < 20) || time - focusStart < 1.5 || dive.t >= 0 || Math.abs(distance - zoomTo) > .002 || Math.abs(reached - reachTo) > .002 ||
       map.zoom > 0 || time - lastTouch < 3 || !!controls.look?.moving;
     if (!reefOnly) {
       // A dive owns its geometry until the handoff. Changing detail midway
@@ -533,9 +540,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     dolly.step(activeStage?.look.camera ?? '', time, frozen === null ? dt : 20);
     const seatLens = Math.tan((dolly.lens - 20 * smooth(.46, 1, aspect)) * Math.PI / 360);
     // Zooming out moves the seat back and opens the lens a little, so the far reef never sinks into the haze.
-    const fov = 2 * Math.atan(seatLens * (1 + reached * .3));
+    const fov = 2 * Math.atan(seatLens * (1 + reached * (reached < 0 ? .36 : .3)));
     lastFov = fov * 180 / Math.PI;
-    const back = mix(REST, FAR, reached);
+    const back = reached < 0 ? mix(REST, NEAR, -reached) : mix(REST, FAR, reached);
     const R = Math.max(36, 17.7 / (seatLens * aspect)) * back * (1 + distance * 0.55);
     gyro.yaw = damp(gyro.yaw, gyro.ty, 6, dt); gyro.pitch = damp(gyro.pitch, gyro.tp, 6, dt);
     // Follow the accumulating target, so releasing a drag coasts to a stop.
@@ -548,8 +555,8 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       pulledX = pulledY = 0;
     } else if (gripped) spin *= Math.exp(-dt * 16);
     else { dragYaw += spin * dt; spin *= Math.exp(-dt * 1.7); }
-    if (focused >= 0 && time - contactAt > 10) world.focus(-1);
-    const phase=clamp((time-focusStart)/(still?.32:1.08));
+    if (!lively && focused >= 0 && time - contactAt > 10) world.focus(-1);
+    const phase=clamp((time-focusStart)/(still?.32:lively?.6:1.08));
     const glide=still ? Number(phase>=.5) : smooth(0,1,phase);
     if(still && phase<1) veil=Math.max(veil,Math.sin(phase*Math.PI)**2);
     zoom=mix(fromZoom,focused>=0?1:0,glide);
@@ -977,7 +984,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     reach(to, now) {
       if (to !== undefined) {
         lastTouch = time;
-        reachTo = clamp(to);
+        reachTo = clamp(to, lively ? -1 : 0);
         if (now) reached = reachTo;
       }
       return reachTo;
@@ -998,7 +1005,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     mute(i, on, way) { creatures.mute(i, on, way); },
     dim(i, amount) { creatures.dim(i, amount); },
     outline(i) { return lastViewProj ? creatures.outline(lastViewProj,i,canvas.clientWidth,canvas.clientHeight) : null; },
-    groupAt(nx, ny, reach) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight, reach && reach * (1 + .3 * reached)) : -1; },
+    groupAt(nx, ny, reach) { return lastViewProj && map.zoom < 0.1 ? creatures.groupAt(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight, reach && reach * (1 + .3 * Math.max(0, reached))) : -1; },
     lead(i, nx, ny) {
       lastTouch = time;
       const g = creatures.groupPos(i);
@@ -1017,6 +1024,9 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     },
     release(linger) { handDepth = 0; creatures.release(linger); },
     guide(x,y){lastTouch=time;creatures.guide(x,y);},
+    lively(on) { lively = on; creatures.setLively(on); if (!on) reachTo = Math.max(0, reachTo); },
+    greet(i, tap) { lastTouch = time; creatures.greet(i, tap); },
+    nearer(k) { lastTouch = time; creatures.nearer = clamp(k); },
     playPose(kind){lastTouch=time;creatures.playPose(kind);},
     perform(i) { lastTouch = time; creatures.perform(i); },
     hover(i) { creatures.hover = i; contactAt=time; if(i>=0)lastTouch=time; },
@@ -1063,6 +1073,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if (focused !== i) {
         contactAt=time;fromZoom=zoom;focusStart=time;
         still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        creatures.still=still; creatures.nearer=0;
       }
       focused = i >= 0 && creatures.groupPos(i) ? i : -1;
       lastTouch = time;

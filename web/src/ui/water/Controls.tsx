@@ -4,6 +4,7 @@ import { Swimmer } from './Swimmer';
 import { MixIcon, ToolsIcon } from '../Tools';
 import { followers, push, surface, want } from './tide';
 import { within } from '../taps';
+import { settings } from '../../state/store';
 
 /** Tells the water where a round button is, and dents it under a finger. */
 export function useDrop(i: number) {
@@ -257,6 +258,12 @@ export function Names({ songs, current, favorite, onPick, onStep, onFavorite, on
     void document.fonts?.ready.then(measure);
     return () => { followers.delete(draw); removeEventListener('resize', measure); };
   }, [songs.map((s) => s.name).join('|'), index]);
+  // Version 2: a finger of a pinch that lands on the names never changes the song.
+  useEffect(() => {
+    const pinch = () => { drag.current = null; };
+    addEventListener('lull-pinch', pinch);
+    return () => removeEventListener('lull-pinch', pinch);
+  }, []);
   const release = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null;
     if (!d?.moved) return;
@@ -264,7 +271,7 @@ export function Names({ songs, current, favorite, onPick, onStep, onFavorite, on
     if (gone < -.22 || fast < -.45) onStep(1); else if (gone > .22 || fast > .45) onStep(-1);
   };
   return <div ref={root} className="names" role="group" aria-label="Sounds in this world"
-    onPointerDown={(e) => { if (n > 1) drag.current = { x: e.clientX, from: at.current, moved: false, t: e.timeStamp }; }}
+    onPointerDown={(e) => { if (!e.isPrimary && settings.get().touch === 2) { drag.current = null; return; } if (n > 1) drag.current = { x: e.clientX, from: at.current, moved: false, t: e.timeStamp }; }}
     onPointerMove={(e) => {
       const d = drag.current;
       if (!d) return;

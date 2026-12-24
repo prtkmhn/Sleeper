@@ -47,6 +47,21 @@ export const CLOSE: Lesson[] = [
   { id: 'back', move: 'pinch', near: true, title: 'Pinch in', text: 'Back to the whole sea. The arrow at the side does the same.' },
 ];
 
+/** Version 2 of the touch: two fingers zoom, and the map opens from its button only. */
+const ZOOM: Lesson[] = [
+  { id: 'closer', move: 'spread', near: false, title: 'Spread two fingers', text: 'Go closer. Do it on an animal and it swims up to you.', mouse: null },
+  { id: 'wide', move: 'pinch', near: false, title: 'Pinch in', text: 'See more of the sea.', mouse: { title: 'Scroll', text: 'See more of the sea, or less.' } },
+];
+/** Still there up close in version 2, but not what you need to know first. */
+export const EXTRA = ['choir', 'duet', 'tune'];
+const NEWER: Partial<Record<Step, string>> = {
+  feature: 'It turns to you and plays a phrase.', solo: 'It comes right up to you and plays alone.', lead: 'It swims with your finger and plays along.',
+  trick: 'It does its own trick. Every animal has another one.', back: 'Back to the whole sea. It stays close until you do this, or tap the arrow.',
+};
+export const seaMoves = (touch: 1 | 2): Lesson[] => touch === 2 ? SEA.flatMap((l) => l.id === 'wide' ? ZOOM : l.id === 'map' ? [] : [l]) : SEA;
+export const closeMoves = (touch: 1 | 2): Lesson[] => touch !== 2 ? CLOSE
+  : [...CLOSE].sort((a, b) => +EXTRA.includes(a.id) - +EXTRA.includes(b.id)).map((l) => NEWER[l.id] ? { ...l, text: NEWER[l.id]! } : l);
+
 /** The real buttons, shown where they are. `at` finds one on the screen. */
 export interface Point { at: string; title: string; text: string }
 export const BUTTONS: Point[] = [

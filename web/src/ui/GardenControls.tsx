@@ -20,6 +20,8 @@ export const MORE_STEPS = [
   {id:'map',text:'Spread two fingers for the ocean map'},
   {id:'swim',text:'Tap the water twice to swim there'},
 ] as const;
+/** Version 2: the fingers zoom, and the map has its own button. */
+export const ZOOM_STEP = {id:'closer',text:'Spread to go closer'} as const;
 export const CLOSE_STEPS = [
   {id:'feature',text:'Tap for a phrase'},
   {id:'solo',text:'Hold to solo'},
@@ -31,7 +33,7 @@ export const CLOSE_STEPS = [
   {id:'next',text:'Swipe between animals'},
   {id:'back',text:'Pinch to return'},
 ] as const;
-export type Step = (typeof STEPS | typeof MORE_STEPS | typeof CLOSE_STEPS)[number]['id'];
+export type Step = (typeof STEPS | typeof MORE_STEPS | typeof CLOSE_STEPS)[number]['id'] | typeof ZOOM_STEP.id;
 
 export function GhostGuide({ onDone }: { onDone: () => void }) {
   const steps = STEPS;

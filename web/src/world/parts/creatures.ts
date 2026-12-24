@@ -17,6 +17,7 @@ import type { SongSection } from '../../dsp/score';
 import { FIGURES, Intent, Trail, arc, drift, present, dwell, storyOf, styleOf, swim } from './motion';
 import { type Rows, placeOf, rowsUnder, spotOf } from './places';
 import { Shy, buildOf } from './shy';
+import { Pet } from './pet';
 
 // ---------------------------------------------------------------- geometry
 
@@ -1784,7 +1785,7 @@ const CROSSING_START = 3;
 const CROSSING_END = 9;
 const apparentLength = (sp: Species) => sp.id === 'mola' ? .88 : sp.id === 'manta' ? 1.35 : sp.id === 'narwhal' ? 1.32 : sp.id === 'octopus' ? 1.62 : 1.05;
 
-interface Portrait { dir:V3; size:number; weight:number; bank:number }
+interface Portrait { dir:V3; size:number; weight:number; bank:number; loop?:number }
 
 class Swimmer {
   bend = 0; roll = 0;
@@ -1847,8 +1848,9 @@ class Swimmer {
     }
     let up = norm(sub([0, 1, 0], scale(f, f[1])));
     let side = cross(f, up);
-    if(this.loop){
-      const c=Math.cos(this.loop*natural), s=Math.sin(this.loop*natural);
+    const loop=this.loop*natural+(pose?.loop??0);
+    if(loop){
+      const c=Math.cos(loop), s=Math.sin(loop);
       const nose=add(scale(f,c),scale(up,s));
       up=add(scale(up,c),scale(f,-s));
       f=nose;
@@ -2262,6 +2264,16 @@ export class Creatures {
     if(l.k<.02) l.ray=ray;
     l.until=this.elapsed+4;
   }
+  /** Version 2 of the touch: they notice the finger at once, and up close they are a pet, not a portrait. */
+  private lively=false;
+  still=false;
+  setLively(on:boolean):void { this.lively=on; if(!on) { this.pets.clear(); this.nearer=0; } }
+  /** Touched: it lights up and wakes. After a tap up close it also turns to you. */
+  greet(i:number,tap:boolean):void {
+    if(!this.cast[i]) return;
+    this.flash[i]=1; this.formations[i]?.intent?.notice();
+    if(tap) this.pets.get(i)?.greet();
+  }
   /** How far a spot is pulled over toward the pointer. Whoever is near comes; whoever is far only leans. */
   private drawn(p:V3,own:number,f:Frame):V3 {
     const l=this.lure;
@@ -2542,7 +2554,7 @@ export class Creatures {
     const guided=this.hand?.groups.includes(i)?this.hand:place?undefined:this.settling.get(i)?.hand;
     if(g.role==='garden'||id==='rockfish' && this.soloist!==i && !guided && !place) return this.rooted(i,form,dt);
     const pod=this.pods[i], L=(pod??school).leader, intent=form.intent!, style=intent.style;
-    const sdt=dt*this.tempoScale*(this.hover===i && !guided ? .15 : 1), sp=(pod??school).sp;
+    const sdt=dt*this.tempoScale*(this.hover===i && !guided ? this.lively?.5:.15 : 1), sp=(pod??school).sp;
     const length=school?3:L.size*sp.length;
     // The home range follows the shape of the window, never the camera, so looking around moves you, not them.
     const reach=clamp(25/f.proj[0],5.5,18);
@@ -2602,6 +2614,7 @@ export class Creatures {
       gap=Math.max(0,gap-len(lean)); // leaning over is not falling behind
       intent.angle+=rate*intent.pace*sdt*clamp(1.7-gap/(style.speed*3.4+length*.45));
       chase=.8*clamp((gap-style.speed*3-length*.3)/9);
+      if(this.lively) chase=Math.max(chase,.5*this.lure.k*clamp(len(sub(goal,L.pos))/14));
     }
     const free=!muted&&(!outside||inHand);
     if(free && !L.target && this.surfaceStage) intent.launch();
@@ -2613,6 +2626,8 @@ export class Creatures {
       if(lives){
         const n=bodies.length;
         let loop=this.berth(i,j,n,own,0,f);
+        // It keeps its place, but leans well out of it toward the finger.
+        if(this.lively) loop=add(loop,scale(this.drawn(loop,own,f),.45));
         if(style.kind==='drift') this.floatBody(sw,loop,j,own,form,.12,sdt,id);
         else {
           const along=scale(sub(this.berth(i,j,n,own,.06,f),loop),wheel/.06);
@@ -2923,7 +2938,7 @@ export class Creatures {
   private tow(h:Hand,d:V3,own:number,dt:number):V3 {
     const gap=len(d), behind=gap-.45-own*.065;
     if(behind<=0) return [0,0,0];
-    return scale(d,Math.min(behind*8/(1+own*.07),42)*smooth(0,.34,h.turn)*dt/gap);
+    return scale(d,Math.min(behind*(this.lively?12:8)/(1+own*.07),this.lively?60:42)*smooth(0,this.lively?.1:.34,h.turn)*dt/gap);
   }
   /** Where body j of a gathered group wants to be. */
   private around(h:Hand,i:number,j:number,n:number,length:number,speed:number,f:Frame):V3 {
@@ -3373,6 +3388,9 @@ export class Creatures {
     else this.choirAt=this.elapsed;
   }
   private closeLight=0;
+  private pets=new Map<number,Pet>();
+  /** 0..1: called right up to the glass. */
+  nearer=0;
   private portraits=new Map<number,Portrait>();
   private facing:number[]=[];
   /** How far each player is into the close view, as lead and as partner. */
@@ -3385,7 +3403,7 @@ export class Creatures {
   framePlayers(f:Frame,current:number,t:number,zoom:number){
     this.closeLight=zoom;
     this.portraits.clear();
-    if(!zoom){this.facing.length=this.near.length=0;this.nearest=-1;return;}
+    if(!zoom){this.pets.clear();this.facing.length=this.near.length=0;this.nearest=-1;return;}
     // A new choice may come mid glide, so each glide starts from where the last one is.
     if(current!==this.nearest){this.nearFrom=this.near.map(n=>[...n]);this.nearest=current;}
     const right:V3=[f.view[0],f.view[4],f.view[8]], up:V3=[f.view[1],f.view[5],f.view[9]];
@@ -3402,12 +3420,23 @@ export class Creatures {
       const partner=mix(from[1],+(current>=0 && i!==current && i===(current+1)%this.controlCount),t);
       this.near[i]=[lead,partner];
       const weight=lead+partner;
-      if(!weight)continue;
+      if(!weight){this.pets.delete(i);continue;}
       const side=partner/weight;
       const pod=this.pods[i], school=this.schools[i-this.pods.length], form=this.formations[i];
       const sp=(pod??school).sp, wing=sp.swim==='wing';
       const count=Math.min(form.visible,school?5:choir && !side?3:1);
       const sizes:number[]=[];
+      let pet:Pet|undefined;
+      if(this.lively){
+        const L=(pod??school).leader;
+        pet=this.pets.get(i);
+        if(!pet){ this.pets.set(i,pet=new Pet(sp.swim,dot(L.dir,right),i)); if(i===current) pet.greet(); }
+        const mine=i===current;
+        pet.step(f.dt,{hand:mine && hand?[this.handX,this.handY]:undefined,aspect:f.proj[5]/f.proj[0],top:f.shore?Math.max(.08,this.top-.12):.7,near:mine?this.nearer:0,still:this.still});
+        // It really swims: the strokes come faster as it does, and its back bends into the turn.
+        form.stroke+=f.dt*1.5*pet.effort*weight;
+        if(pod){ L.bend=mix(L.bend,pet.bend,weight); L.effort=mix(L.effort,.8+.7*pet.effort,weight); }
+      }
       for(let j=0;j<count;j++){
         const w=weight*(j?(pod?choir:1-side):1);
         const k=j*4, sw=pod && (j?pod.members[j-1].sw:pod.leader), size=sw?.size??school.bufPos[k+3];
@@ -3417,19 +3446,34 @@ export class Creatures {
         const drift=Math.sin(f.time*.54+i);
         const show=trick*(1-side);
         // By the shore the partner sits low, so the second mate moves in.
-        const x=j ? (j%2?-.49:j===2 && f.shore?.08:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
+        let x=j ? (j%2?-.49:j===2 && f.shore?.08:.49) : mix(.026*drift+this.offsetX-.15*duet,.66-.49*duet,side);
         const partnerY=f.shore?.17:.32;
-        const y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
+        let y=j ? (j>2?-.19:f.shore?.12:.21)+.015*drift :
           mix(.014*drift+(f.shore?Math.min(.06,this.offsetY+.13*show):this.offsetY+.13*show)*(1-duet)-.17*duet,mix(partnerY,this.surfaceStage?.13:.19,duet),side);
-        const width=j ? .17 : mix(wing?.52:sp.id==='angler'?.5:['jelly','combJelly','anemone'].includes(sp.id)?.57:.66,.205+.23*duet,side);
+        let width=j ? .17 : mix(wing?.52:sp.id==='angler'?.5:['jelly','combJelly','anemone'].includes(sp.id)?.57:.66,.205+.23*duet,side);
+        if(pet){
+          const px=pet.x-.15*duet, py=pet.y*(1-duet)-.17*duet, big=wing?.52:sp.id==='angler'?.5:['jelly','combJelly','anemone'].includes(sp.id)?.57:.66;
+          if(!j){ x=mix(px,.66-.49*duet,side); y=mix(py,mix(partnerY,this.surfaceStage?.13:.19,duet),side); width=mix(big*pet.grow,.205+.23*duet,side); }
+          else {
+            // The others swim along with it, a little behind, and burst apart when it plays its trick.
+            const out=1+.7*pet.burst, lag=j*.05;
+            x=px*(.9-lag)-pet.vx*lag+(j%2?-.36:.36)*out+.02*Math.sin(f.time*.9+j*2);
+            y=py*(.9-lag)-pet.vy*lag+(j>2?-.15:.15)*out+.02*Math.sin(f.time*1.1+j);
+            if(f.shore) y=Math.min(y,Math.max(.12,this.top-.08));
+            width*=mix(1,pet.grow,.6);
+          }
+        }
         const z=1/mix(1/depth,1/(j?10:side*2+7),w);
         const px=mix(dot(delta,right)/depth,x/f.proj[0],w);
         const py=mix(dot(delta,up)/depth,y/f.proj[5],w);
         const p=add(f.cam,scale(add(f.fwd,add(scale(right,px),scale(up,py))),z));
         form.positions[j]=p;
-        const heading=norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift+.55*show*Math.cos(age*3)))));
-        const pose={dir:norm(add(scale(dir,1-w),scale(heading,w))),weight:w,
+        const heading=pet?norm(add(add(scale(right,Math.cos(pet.yaw)),scale(f.fwd,-Math.sin(pet.yaw))),scale(up,Math.tan(clamp(pet.pitch,-1.1,1.1))+.05*drift)))
+          :norm(add(scale(right,sign),add(scale(f.fwd,-.19),scale(up,.09*drift+.55*show*Math.cos(age*3)))));
+        const pose:Portrait={dir:norm(add(scale(dir,1-w),scale(heading,w))),weight:w,
           size:z*mix(size/depth,2*width/(sp.length*f.proj[0]),w),bank:w*((wing?.85:.06)+show*(wing?.48:sp.swim==='vertical'?.18:1.1))*sign};
+        // Which side is up follows the way it faces, so a turn has no snap in it.
+        if(pet){ pose.bank=w*((wing?.85:.06)*Math.cos(pet.yaw)+pet.bank); pose.loop=w*pet.loop; }
         if(sw || !j)this.portraits.set(i+j*100,pose);
         if(!sw) {
           school.bufPos.set(p,k);school.bufPos[k+3]=pose.size;school.bufDir.set(pose.dir,k);
@@ -3574,7 +3618,7 @@ export class Creatures {
     this.flash[who]=1;
     return {at:this.formations[who].positions[member],part:this.cast[who].voice as Part};
   }
-  perform(i:number):void { this.trickAt=this.elapsed; this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
+  perform(i:number):void { this.trickAt=this.elapsed; this.pets.get(i)?.trick(); this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }
 
   /** Leads group i toward a point: it follows your finger, then swims back to its route when you let go. */
@@ -3685,8 +3729,8 @@ export class Creatures {
       if(this.top!==this.rows[0]) this.rows=rowsUnder(this.top);
       this.meet(dt,f);
       const lure=this.lure;
-      lure.ray=norm(add(lure.ray,scale(sub(lure.to,lure.ray),1-Math.exp(-dt*3.2))));
-      lure.k+=((this.elapsed<lure.until && !this.hand?1:0)-lure.k)*(1-Math.exp(-dt*(this.elapsed<lure.until?1.1:.5)));
+      lure.ray=norm(add(lure.ray,scale(sub(lure.to,lure.ray),1-Math.exp(-dt*(this.lively?9:3.2)))));
+      lure.k+=((this.elapsed<lure.until && !this.hand?1:0)-lure.k)*(1-Math.exp(-dt*(this.elapsed<lure.until?this.lively?4:1.1:.5)));
       this.formations.forEach((form,i)=>{
         form.time+=dt*this.tempoScale;
         if(form.intent) form.intent.rise=this.rise;

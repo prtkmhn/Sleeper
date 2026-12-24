@@ -94,6 +94,7 @@ dialog.sheet-backdrop::backdrop { background:none; }
 .sheet-backdrop .hint { margin:6px 0; font-size:16px; line-height:1.45; color:#cfe5e3; }
 .sheet-backdrop .chips { display:flex; flex-wrap:wrap; gap:0 22px; margin:0; }
 .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.text-btn,.water-options button) { position:relative; display:inline-block; width:auto; height:auto; min-height:46px; margin:0; padding:9px 0 11px; border:0; border-radius:6px; background:none; box-shadow:none; color:var(--foam); font:400 19px/1.35 var(--hand); letter-spacing:0; text-align:left; text-decoration:none; transition:color .2s,opacity .2s,transform .35s cubic-bezier(.3,1.8,.5,1); }
+.sheet-backdrop .picker-settings-controls .wide-btn { margin-right:26px; }
 .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.text-btn,.water-options button):active { transform:translateY(3px); opacity:.75; transition-duration:.06s; }
 .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.water-options button)::after { content:''; position:absolute; left:50%; bottom:3px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:var(--warm); box-shadow:0 0 10px 3px #ffe6b066; transform:translateY(9px) scale(0); transition:transform .45s cubic-bezier(.3,1.9,.5,1); }
 .sheet-backdrop :is(.chip.on,.word.on,.pill.on,.wide-btn.on,.water-options button[aria-pressed=true]) { color:var(--warm); background:none; }

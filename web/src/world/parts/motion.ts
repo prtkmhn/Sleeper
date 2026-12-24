@@ -182,6 +182,9 @@ export class Intent {
     if (this.strokeAge > 5) this.strokeAge = 0;
   }
 
+  /** A finger on it: it wakes up at once. */
+  notice(): void { this.drive = 1; this.energy = Math.max(this.energy, .7); }
+
   /** The music reached a big moment. Those that can leap do, the rest come alive and turn. */
   celebrate(leaps = true): void {
     if (this.style.leap && this.rested < this.style.leap.rest * .6) { this.drive = 1; return; }

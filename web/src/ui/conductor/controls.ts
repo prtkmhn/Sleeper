@@ -33,6 +33,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     else world?.mapHover?.(id);
   }
   const cursor=(name:string)=>{ if(el.style.cursor!==name) el.style.cursor=name; };
+  /** Version 2 of the touch, chosen in Settings. */
+  const lively=()=>settings.get().touch===2;
   const labels=world && tags(root,world,performance.now());
   const muted=new Set<number>(), levels=new Map<number,number>();
   let solo=-1, scale=1, timer=0;
@@ -159,7 +161,12 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const a=path.find(q=>p.t-q.t<=80)??path[0];
     return far>=12 && (dt>520 || dt>160 && Math.hypot(p.x-a.x,p.y-a.y)<.6*Math.max(16,p.t-a.t));
   };
-  let pair:{span:number;y:number;done?:boolean;last?:number;zooms?:boolean}|undefined;
+  /** Up close. Version 2 draws a tune only after a real hold, so a slow start is still a swim. */
+  const reading=(finished:boolean)=>{
+    const slow=lively() && !held && path.find(q=>Math.hypot(q.x-path[0].x,q.y-path[0].y)>=16);
+    return slow && slow.t-path[0].t>=300 ? 'lead' : closeStroke(path,partner>=0,finished);
+  };
+  let pair:{span:number;y:number;done?:boolean;last?:number;zooms?:boolean;on?:number;from?:number}|undefined;
   /** Two fingers resting on the water, or pressing it down: everyone settles. */
   function calm() {
     if(!pair || pair.done || map) return;
@@ -233,7 +240,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(close<0)collect(hit,tip(p));
     const part=leading?.part??musician(world,hit).part;
     const [nx,ny]=norm(tip(p)), {x,y}=aim(nx,ny,world.rows??rowsUnder(.44)), free=Math.abs(norm(p)[0])>FREE;
-    if(close>=0)world.guide?.(x,y);
+    if(close>=0 && !lively())world.guide?.(x,y);
     const other=onto(p);
     if(other!==mate) { mate=other; if(mate>=0) { labels?.show(mate); light.flash('cue',0,mate); } }
     if(leading?.x===x && leading.y===y && leading.free===free) return;
@@ -266,7 +273,41 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const [a,b]=contacts.values();
     return {span:Math.hypot(a.x-b.x,a.y-b.y),y:(a.y+b.y)/2};
   }
+  const middle=()=>{ const [a,b]=contacts.values(); return norm({x:(a.x+b.x)/2,y:(a.y+b.y)/2,t:0}); };
+  /** Two fingers as on any phone: apart is closer, together is wider. Never the map by accident. */
+  function zoomBy(g:{span:number;y:number}) {
+    if(!pair) return;
+    const spread=g.span-pair.span;
+    if(map) {
+      if(spread<64) return;
+      const id=world?.mapHit?.(...middle());
+      cancel();
+      if(id) actions.dive(id); else actions.back?.();
+      return;
+    }
+    if(close>=0) {
+      if(spread<-52 && g.span<pair.span*.74) { cancel(); wide(); }
+      else world?.nearer?.(clamp((spread-20)/150));
+      return;
+    }
+    if(!pair.zooms) {
+      if(Math.abs(spread)<16 || Math.abs(spread)<Math.abs(g.y-pair.y)*1.2) return;
+      pair.zooms=true; pair.last=g.span;
+    }
+    // On an animal it is the animal you want closer.
+    const i=pair.on??-1;
+    if(spread>96 && i>=0 && !muted.has(i) && world?.close!==undefined) {
+      world.reach?.(pair.from??0);
+      cancel(); actions.did?.('closer'); partAction(i,'cue'); world.focus(i);
+      return;
+    }
+    if(!world?.reach) return;
+    if(Math.abs(spread)>30) actions.did?.(spread>0?'closer':'wide');
+    world.reach(world.reach()+(pair.last!-g.span)/(.42*Math.min(el.clientWidth,el.clientHeight)));
+    pair.last=g.span;
+  }
   function cancel() {
+    if(close>=0) world?.nearer?.(0);
     clearTimeout(timer);
     if(held && solo>=0) partAction(solo,'solo');
     letGo();
@@ -276,6 +317,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   function down(e:PointerEvent) {
     if(contacts.size>=2 || e.button!==0) return;
+    // The other finger of a pinch is on the song names: neither a drag here nor a new song there.
+    if(lively() && !contacts.size && e.isPrimary===false) { window.dispatchEvent(new Event('lull-pinch')); return; }
     const p=point(e);
     el.setPointerCapture(e.pointerId);
     contacts.set(e.pointerId,p);
@@ -286,6 +329,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       held=dragging=false;
       world?.hover?.(-1);
       pair=geometry();
+      if(lively() && !map && close<0) { pair.on=world?.groupAt?.(...middle(),REACH.thumb)??-1; pair.from=world?.reach?.()??0; }
       timer=window.setTimeout(calm,420);
       return;
     }
@@ -304,11 +348,13 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     if(muted.has(hit)) hit=-1;
     // It waits under the thumb, so there is time to take it.
     if(hit>=0 && (!mouse || close>=0)) { world?.hover?.(hit); labels?.show(hit); }
+    // It lights up under the finger, and open water draws them over, before anyone knows what the finger will do.
+    if(lively()) { if(hit>=0) world?.greet?.(hit,false); else if(!mouse) attend(p); }
     const s=getSession();
     if(!s.playing && !s.starting) void play(mode,true);
     timer=window.setTimeout(()=>{
       held=true;
-      if(hit>=0) partAction(hit,'solo');
+      if(hit>=0) { partAction(hit,'solo'); if(close>=0 && lively()) world?.nearer?.(1); }
       else {
         path.push({...p,t:p.t+300}); light.flash('accent',0,...norm(p)); cursor('crosshair');
         // From here a line is a melody. Only a thumb that goes on resting calls the animals.
@@ -338,6 +384,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const g=geometry(), squeezed=Math.abs(g.span-pair.span), down=g.y-pair.y;
       if(squeezed>14 || Math.abs(down)>14) clearTimeout(timer);
       if(down>48 && squeezed<30) calm();
+      // Two fingers that rested first may still zoom.
+      if(lively()) { zoomBy(g); return; }
       if(pair.done) return;
       if(close>=0){if(pair.span-g.span>38){cancel();wide();}return;}
       const spread=g.span-pair.span, pinched=conductGesture({target:'pair',spread,travel:pair.y-g.y,zoomable:true})==='map';
@@ -360,7 +408,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     path.push(p);
     if(close>=0){
       if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=16)clearTimeout(timer);
-      if(!held && (dragging || closeStroke(path,partner>=0,false)==='lead'))lead(p);
+      if(!held && (dragging || reading(false)==='lead'))lead(p);
       return;
     }
     // A thumb that slides over open water takes the first animal it comes to.
@@ -386,19 +434,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       }
     }
     if(Math.hypot(path[0].x-p.x,path[0].y-p.y)>=(hit>=0&&!mouse?18:12)) clearTimeout(timer);
+    // The body follows at once. Its note waits until this is surely no swipe or flick.
+    if(hit>=0 && !mouse && !dragging && !held && lively() && Math.hypot(path[0].x-p.x,path[0].y-p.y)>=8) collect(hit,tip(p));
     if(hit>=0 && (dragging || leads(p))) lead(p);
   }
   function up(e:PointerEvent) {
     if(!contacts.has(e.pointerId)) return;
     const p=point(e), a=path[0];
-    if(pair && close<0)world?.zoom?.(map?1:0);
+    if(pair && close<0 && !lively())world?.zoom?.(map?1:0);
     if(close>=0 && world && !map){
       path.push(p);
       // A finger that rested into the solo and then drew has drawn a tune.
       const drew=path.some(q=>Math.hypot(q.x-a.x,q.y-a.y)>=24);
       if(pair || held && !drew){cancel();return;}
       if(solo>=0)partAction(solo,'solo');
-      const i=close, part=musician(world,i).part, read=held?'tune':closeStroke(path,partner>=0,true);
+      const i=close, part=musician(world,i).part, read=held?'tune':reading(true);
       // A slow circle looks like a lead until it closes.
       const kind=dragging && read!=='choir'?'lead':read;
       if(dragging && kind==='choir')letGo();
@@ -406,7 +456,7 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       if(kind==='feature'){
         // The first tap already sounds. A second one right after it goes back.
         if(tapped && p.t-tapped.t<320 && Math.hypot(p.x-tapped.x,p.y-tapped.y)<36)wide();
-        else {tapped=p;partAction(i,'cue');}
+        else {tapped=p;partAction(i,'cue');if(lively())world.greet?.(i,true);}
       }else if(kind==='lead'){lead(p);letGo(true);}
       else if(kind==='tune')tune(i,true);
       else if(kind==='next')world.focus((i+(a.x>p.x?1:-1)+world.groups.length)%world.groups.length);
@@ -481,14 +531,21 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   }
   const leave=()=>{ world?.hover?.(-1); if(mouse) world?.look?.(0,0); };
   const lost=(e:PointerEvent)=>{ if(contacts.has(e.pointerId)) cancel(); };
+  let out=0, outAt=0;
   const wheel=(e:WheelEvent)=>{
     if(map || !e.deltaY) return;
     e.preventDefault();
     const by=e.deltaY*(e.deltaMode?16:1), at=world?.reach?.()??0;
     // A trackpad pinch and the wheel both zoom. From the seat the wheel still swims in, and back again once you have swum.
-    if((world?.close??-1)>=0) { if(by>0) { wide(); return; } }
+    if((world?.close??-1)>=0) {
+      // One stray notch does not end the visit.
+      out=by<0 || e.timeStamp-outAt>400?Math.max(0,by):out+by; outAt=e.timeStamp;
+      if(by>0) { if(!lively() || out*(e.ctrlKey?6:1)>=140) { out=0; wide(); } return; }
+    }
     else if(world?.reach && (e.ctrlKey || at>0 || by>0 && !world.roaming)) {
-      world.reach(at+clamp(by*(e.ctrlKey?6:1),-160,160)/900);
+      const to=at+clamp(by*(e.ctrlKey?6:1),-160,160)/900;
+      // The plain wheel stops at the seat: from there it swims in.
+      world.reach(e.ctrlKey || at<0 ? to : Math.max(0,to));
       actions.did?.('wide');
       return;
     }
@@ -548,6 +605,11 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     const hideBack=map || (world?.close??-1)<0;
     if(back && back.hidden!==hideBack){back.hidden=hideBack;actions.proximity?.(!hideBack);}
     if(last && close>=0)world?.hover?.(hit);
+    if(last && close>=0 && !pair && !map && lively()){
+      // Just above the thumb, so you see what you lead.
+      const rise=mouse?0:clamp((t-path[0].t)/260);
+      world?.guide?.(...norm({...last,y:Math.max(.08*el.clientHeight,last.y-62*rise)}));
+    }
     root.classList.toggle('harmony',t<echoesUntil && (world?.close??-1)>=0);
     light.draw(t,pair?[]:playingLine && !last?replay:mouse?path:path.slice(-90).map(p=>tip(p,p===last?t:p.t)),gathered,
       !pair && last && hit>=0 ? {i:hit, aim:leading && {...leading,rows:world?.rows??rowsUnder(.44)}} : undefined);

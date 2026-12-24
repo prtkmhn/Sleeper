@@ -18,14 +18,14 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
-import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
+import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZOOM_STEP, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
 import { Tools, type ToolId } from './Tools';
 import { Coach, DID } from './guide/Coach';
 import { HowTo } from './guide/HowTo';
-import { isNew, isPoint, touching, tour, type Stop } from './guide/lessons';
+import { EXTRA, isNew, isPoint, touching, tour, type Stop } from './guide/lessons';
 import './guide/guide.css';
 import './tools.css';
 import { Output } from './Output';
@@ -271,6 +271,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     return ()=>c.dispose();
   },[api,s.modeId,eraIdx]);
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
+  useEffect(()=>api?.lively?.(st.touch===2),[api,st.touch]);
 
   // The first visit: once the sea is there and playing, it shows itself.
   const fresh = isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
@@ -402,8 +403,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
-  const tips=near ? CLOSE_STEPS.filter(({id})=>!['duet','next'].includes(id) || (api?.groups.length??0)>1)
-    : [...STEPS,...MORE_STEPS];
+  const newer=st.touch===2;
+  const tips=near ? CLOSE_STEPS.filter(({id})=>(!['duet','next'].includes(id) || (api?.groups.length??0)>1) && !(newer && EXTRA.includes(id)))
+    : [...STEPS,...MORE_STEPS.flatMap((step):{id:Step;text:string}[]=>newer && step.id==='map'?[]:newer && step.id==='wide'?[ZOOM_STEP,step]:[step])];
   const next = !hint && !mapOn && !morning && !era && !showGuide && !lesson && s.playing ? tips.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>

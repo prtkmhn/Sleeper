@@ -39,6 +39,8 @@ export interface Settings {
   gardenHints: boolean;
   /** The first tour of the sea is behind them. */
   guided: boolean;
+  /** How the sea answers your hands: 1 as it always was, 2 zooms like a phone and the animals follow at once. */
+  touch: 1 | 2;
   /** Tilt the phone to look around the water. */
   tilt: boolean;
   /** Settings version for tilt: older builds switched tilt off when Safari refused an early ask. */
@@ -84,6 +86,7 @@ const DEFAULTS: Settings = {
   recents: [],
   gardenHints: false,
   guided: false,
+  touch: 1,
   tilt: true,
   texture: 0.5,
   tide: 0.5,

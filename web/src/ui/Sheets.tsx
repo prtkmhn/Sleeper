@@ -275,6 +275,11 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
   const max = Math.max(1, ...Object.values(week));
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <h3>Touching the sea</h3>
+      <div className="chips" role="group" aria-label="Touching the sea">
+        {([1, 2] as const).map((v) => <button key={v} type="button" className={`chip ${st.touch === v ? 'on' : ''}`} aria-pressed={st.touch === v} onClick={() => settings.set({ touch: v })}>Version {v}</button>)}
+      </div>
+      <p className="hint" role="status">{st.touch === 2 ? 'New: spread to go closer, pinch to see more. Animals follow your finger at once.' : 'As it always was. Version 2 is new: try it and switch back any time.'}</p>
       <div className="picker-settings-controls">
         <label className="toggle">
           <span>Breathing guide in calm modes</span>
