@@ -447,8 +447,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
           </div>
           <p className="hint">{matchMedia('(pointer:coarse)').matches
-            ? 'Tap an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Swipe open water to change songs, hold to draw a melody or spread two fingers for the map.'
-            : 'Click an animal for a short solo. Drag up for higher, brighter notes or down for lower, darker ones. Move sideways to pan. Hold the water and draw a melody. Double-click to swim there.'}</p>
+            ? 'Tap an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it. Flick it up for a leap, lead it onto another for a duet. Swipe open water to change songs, hold it to call everyone and draw them a melody, press two fingers to settle them, spread two fingers for the map.'
+            : 'Click an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it, or onto another for a duet. Swipe through a group to scatter it. Hold the water and draw a melody. Double-click to swim there.'}</p>
           <p className="hint">Slide from Calm to Full to bring in the animals, then bass and movement. Open Sounds and choose Mix to adjust this song.</p>
         </Sheet>
       )}

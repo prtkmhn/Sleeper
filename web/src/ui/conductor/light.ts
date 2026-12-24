@@ -37,9 +37,12 @@ export function feedback(canvas:HTMLCanvasElement, world:Ensemble|null) {
       const pan=(n%3-1)*CELL, pitch=(1-Math.floor(n/3))*CELL, near=!a.free && pan===to.pan && pitch===to.pitch;
       swell[n]+=((near?1:0)-swell[n])*(1-Math.exp(-dt*8));
       const p=spotOf(pan,pitch,a.rows), bob=reduced.matches?0:Math.sin(t*.0011+n*1.9)*2.5;
-      const x=(1+p.x)*w/2, y=(1-p.y)*h/2+bob, r=15+30*swell[n];
-      ctx.globalAlpha=lit*(.4+.55*swell[n])*(a.free?.4:1);
+      const x=(1+p.x)*w/2, y=(1-p.y)*h/2+bob, r=24+26*swell[n];
+      ctx.globalAlpha=lit*(.72+.28*swell[n])*(a.free?.4:1);
       ctx.drawImage(lamp,x-r,y-r,2*r,2*r);
+      // A thin skin round each light, so it reads as a bubble on bright water too.
+      ctx.globalAlpha*=.6; ctx.lineWidth=1.1; ctx.shadowBlur=0;
+      ctx.beginPath(); ctx.arc(x,y,9+13*swell[n],0,Math.PI*2); ctx.stroke();
     }
     // The open sides: past them it swims free.
     const out=Math.max(0,Math.min(1,(Math.abs(a.x)-.8)/.2));

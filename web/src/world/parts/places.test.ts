@@ -54,3 +54,39 @@ it.each(SONGS)('%s: every placed animal stays in its place for a minute, whateve
   }
   expect(seen.filter(s => s.includes("% worst"))).toEqual([]);
 });
+
+it.each(SONGS)('%s: nobody leaps for three minutes of ordinary notes, a big moment is answered', id => {
+  const { c, tick } = sea(id, {}), forms = c['formations'].slice(0, c['controlCount']), leaping = () => forms.filter(f => f.intent && f.intent.leap >= 0).length;
+  let t = 0, leaps = 0, up = 0;
+  c.song(.7, 'grow', 0, 0);
+  tick(180, () => {
+    t += 1 / 30;
+    c.song(.7, (['start', 'grow', 'big', 'settle'] as const)[Math.floor(t / 45)], Math.sin(t / 7), 0);
+    if (Math.round(t * 30) % 12 === 0) c.note(STAGES[id].cast[Math.round(t * 2.5) % STAGES[id].cast.length].part);
+    leaps += leaping();
+  });
+  expect(leaps).toBe(0);
+  const answered = new Set<number>();
+  const could = forms.filter(f => f.intent?.style.leap).length;
+  c.song(.7, 'big', 1, 1);
+  tick(8, () => { c.song(.7, 'big', 1, 1); if (leaping()) up++; forms.forEach((f, i) => { if (f.intent && f.intent.energy > .3) answered.add(i); }); });
+  expect(answered.size).toBeGreaterThan(0);
+  if (could) expect(up).toBeGreaterThan(0);
+  c.clear();
+});
+
+it.each(SONGS)('%s: two animals left at one place swim beside each other', id => {
+  const first = sea(id, spread(id, 0)), voices = first.c.groups.filter((_, i) => first.c.placed(i)).slice(0, 2).map(g => g.voice);
+  first.c.clear();
+  if (voices.length < 2) return;
+  const { c, tick } = sea(id, Object.fromEntries(voices.map(v => [v, { pan: 0, pitch: 0 }])));
+  const two = voices.map(v => c.groups.findIndex(g => g.voice === v));
+  tick(12);
+  let touching = 0, n = 0;
+  tick(40, () => {
+    const [p, q] = two.map(i => c['formations'][i].positions[0]);
+    n++; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < .8) touching++;
+  });
+  c.clear();
+  expect(touching / n).toBeLessThan(.02);
+});

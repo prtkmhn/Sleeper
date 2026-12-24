@@ -140,6 +140,9 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
   const leads=(p:Sample)=>{
     const far=Math.hypot(path[0].x-p.x,path[0].y-p.y), dt=p.t-path[0].t;
     if(mouse || held) return far>=7;
+    // A quick stroke straight up may still become a flick. It leads only once it is clear that it is not.
+    const up=path[0].y-p.y;
+    if(hit>=0 && dt<390 && up>dt*.45 && up>1.45*Math.abs(p.x-path[0].x)) return false;
     if(hit>=0) return far>=18 && (world?.close===undefined || !(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.3*dt,1.3*Math.abs(p.y-path[0].y))));
     // Do not pick up a passing fish in the middle of a song swipe.
     if(dt<520 && Math.abs(p.x-path[0].x)>Math.max(.27*dt,Math.abs(p.y-path[0].y))) return false;

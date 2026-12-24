@@ -149,12 +149,12 @@ export function flickUp(path:Sample[]):boolean {
   return dt<390 && y< -55 && -y>1.45*Math.abs(x) && -y>dt*.45;
 }
 
-/** A quick, straight stroke through the water, long enough to swim through a whole shoal. */
+/** A quick, straight stroke up or down through a shoal. A sideways one always belongs to the next song. */
 export function slash(path:Sample[]):boolean {
   const a=path[0],b=path[path.length-1],far=Math.hypot(b.x-a.x,b.y-a.y);
   let length=0;
   for(let i=1;i<path.length;i++)length+=Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y);
-  return b.t-a.t<450 && far>90 && far>(b.t-a.t)*.4 && length<far*1.25;
+  return b.t-a.t<450 && far>90 && Math.abs(b.y-a.y)>Math.abs(b.x-a.x) && far>(b.t-a.t)*.4 && length<far*1.25;
 }
 
 /** Decide before emitting a note. An unfinished arc stays uncommitted. */
