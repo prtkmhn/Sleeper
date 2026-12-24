@@ -55,7 +55,7 @@ it('caps player groups but allows two untrimmed schools',()=>{
   expect(c.groups.length).toBe(5);
 });
 
-it('keeps anemones fixed, breaches the waterline and changes pace',()=>{
+it('keeps anemones fixed, breaches the waterline when asked or at a big moment, never on a note, and changes pace',()=>{
   const c=animals();
   const view=lookAt([0,0,45],[0,0,0],[0,1,0]);
   const proj=perspective(1.3,.46,.1,200);
@@ -70,8 +70,13 @@ it('keeps anemones fixed, breaches the waterline and changes pace',()=>{
   for(const stage of [STAGES.move,STAGES.skipping]){
     c.configureStage(stage);c.populateCast(stage.cast,[0,-2,0],4,.5);
     step(1);expect(c.groupPos(0)![1]).toBeLessThan(0);
-    c.note('bells');step(64);expect(c.groupPos(0)![1]).toBeGreaterThan(0);
-    step(180);expect(c.groupPos(0)![1]).toBeLessThan(0);
+    const highest=(n:number)=>{let top=-99;while(n--){step(1);top=Math.max(top,c.groupPos(0)![1]);}return top;};
+    c.song(.5,'grow',0,0);
+    c.note('bells');expect(highest(120)).toBeLessThan(0);
+    c.perform(0);expect(highest(120)).toBeGreaterThan(0);
+    // It rests between leaps, then the next big moment brings it up again.
+    step(3600);expect(c.groupPos(0)![1]).toBeLessThan(0);
+    c.song(.9,'big',1,1);expect(highest(360)).toBeGreaterThan(0);
   }
   const swim=(speed:number,n:number)=>{
     c.populateCast(STAGES.study.cast,[0,-22,0],2,.5);

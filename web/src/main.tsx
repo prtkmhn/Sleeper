@@ -1,10 +1,12 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
 import './ui/styles.css';
 import './ui/water/water.css';
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+// ?music in the address: only the page to hear every piece, without the sea.
+const Page = new URLSearchParams(location.search).has('music') ? lazy(() => import('./ui/music/MusicPage').then(m => ({ default: m.MusicPage }))) : App;
+createRoot(document.getElementById('root')!).render(<StrictMode><Suspense><Page /></Suspense></StrictMode>);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js'); });

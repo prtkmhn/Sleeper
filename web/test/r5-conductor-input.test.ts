@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { attach } from '../src/ui/conductor/controls';
+import { CELL } from '../src/core/voices';
 import type { Ensemble } from '../src/ui/conductor/players';
 
-const { conduct, volume, flash, setPart, pluck } = vi.hoisted(()=>({ conduct:vi.fn(), volume:vi.fn(), flash:vi.fn(), setPart:vi.fn(), pluck:vi.fn() }));
+const { conduct, volume, flash, setPart, pluck, freePart } = vi.hoisted(()=>({ conduct:vi.fn(), volume:vi.fn(), flash:vi.fn(), setPart:vi.fn(), pluck:vi.fn(), freePart:vi.fn() }));
 vi.mock('../src/audio/player',()=>({player:{conduct,pluck,telemetry:{hits:[]}}}));
-vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),setPart,setVolume:volume}));
+vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),setPart,freePart,setVolume:volume}));
 vi.mock('../src/state/store',()=>({settings:{get:()=>({volume:.5})}}));
 vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash,clear:vi.fn()})}));
 
@@ -76,7 +77,7 @@ it('calls animals over with a slow hand and leaves the music alone',()=>{
 });
 it.each(['touch','mouse'])('keeps a quick %s drag on its fish and permits song swipes from water',(kind)=>{
   const {send,world,actions,control}=setup();
-  send('pointerdown',90,400,1,0,1000,kind);send('pointermove',180,402,1,0,1060,kind);send('pointerup',290,404,1,0,1140,kind);
+  send('pointerdown',90,400,1,0,1000,kind);send('pointermove',180,402,1,0,1060,kind);send('pointerup',240,404,1,0,1140,kind);
   expect(actions.step).not.toHaveBeenCalled();
   expect(conduct).toHaveBeenCalledWith(expect.objectContaining({kind:'lead',part:'bass'}));
   expect(conduct).toHaveBeenLastCalledWith({kind:'endLead',part:'bass'});
@@ -109,18 +110,18 @@ it('ignores the right button',()=>{
 it('a dragged group plays from the first move, saves once and lingers on release',()=>{
   const {send,control,world}=setup();
   send('pointerdown',90,400,1,0,1000);send('pointermove',90,340,1,0,1300);send('pointermove',220,276,1,0,1700);send('pointerup',220,276,1,0,2100);
-  // The halo clears the thumb, the pitch follows the raw contact.
+  // The light clears the thumb, and the animal lives at the place nearest to that light.
   expect(world.gather).toHaveBeenLastCalledWith([0],2*220/390-1,1-2*(276-46)/844);
   expect(world.release).toHaveBeenCalledWith(true);
   expect(conduct.mock.calls.map(([c])=>c.kind)).toEqual(['lead','lead','endLead']);
   expect(setPart).toHaveBeenCalledTimes(1);
-  expect(setPart).toHaveBeenCalledWith('bass',{pitch:(1-2*276/844)/.78,pan:(2*220/390-1)/.86});
+  expect(setPart).toHaveBeenCalledWith('bass',{pitch:CELL,pan:0});
   expect(world.mute).not.toHaveBeenCalled();
   control.dispose();
 });
 it('never silences an animal by a thumb that slips',()=>{
   const {send,control,world,actions}=setup();
-  send('pointerdown',90,400,1,0,1000);send('pointermove',92,330,1,0,1050);send('pointerup',94,220,1,0,1110);
+  send('pointerdown',90,400,1,0,1000);send('pointermove',92,470,1,0,1050);send('pointerup',94,580,1,0,1110);
   send('pointerdown',90,400,1,0,2000);send('pointermove',120,440,1,0,2700);send('pointermove',160,560,1,0,2760);send('pointerup',190,680,1,0,2800);
   expect(world.mute).not.toHaveBeenCalled();
   expect(conduct.mock.calls.every(([c])=>['lead','endLead'].includes(c.kind))).toBe(true);
@@ -138,10 +139,11 @@ it('takes a tap that rolls, and holds the animal still from the first touch',()=
   expect(world.hover).toHaveBeenLastCalledWith(-1);
   control.dispose();
 });
-it('brings the nearest animal to a thumb that rests on open water, and opens nothing',()=>{
+it('calls everyone to a thumb that rests on open water, the nearest first, and opens nothing',()=>{
   const {send,control,world,actions}=setup();
   send('pointerdown',300,500,1,0,1000);vi.advanceTimersByTime(700);
-  expect(world.gather.mock.calls[0][0]).toEqual([1]);
+  expect(world.gather.mock.calls[0][0]).toEqual([1,0]);
+  expect(conduct.mock.calls.map(([c])=>c.kind)).toEqual(['gather']);
   send('pointerup',300,500,1,0,2600);
   expect(world.release).toHaveBeenCalledTimes(1);
   expect(actions.tools).not.toHaveBeenCalled();
@@ -202,9 +204,9 @@ it('still takes the animal the mouse pointed at when it has just swum on', () =>
 
 it('locks to the first group through a crossing and a return to the start',()=>{
   const {send,control,world}=setup();
-  send('pointerdown',90,400);
+  send('pointerdown',90,400,1,0,1000);
   world.groupAt.mockReturnValue(1);
-  send('pointermove',90,350); send('pointermove',240,140); send('pointermove',91,401); send('pointerup',91,401);
+  send('pointermove',90,350,1,0,1300); send('pointermove',240,140,1,0,1600); send('pointermove',91,401,1,0,2000); send('pointerup',91,401,1,0,2100);
   expect(world.gather.mock.calls.every(([groups])=>groups.length===1 && groups[0]===0)).toBe(true);
   expect(conduct.mock.calls.every(([c])=>c.part==='bass' && c.kind!=='feature')).toBe(true);
   expect(setPart).toHaveBeenCalledTimes(1);
@@ -212,7 +214,7 @@ it('locks to the first group through a crossing and a return to the start',()=>{
 });
 it.each(['lostpointercapture','pointercancel','second finger','blur','map','dispose'])('ends a lead on %s without saving it',(why)=>{
   const {send,control,world}=setup();
-  send('pointerdown');send('pointermove',90,255);
+  send('pointerdown',90,400,1,0,1000);send('pointermove',90,255,1,0,1500);
   expect(conduct).toHaveBeenCalledWith(expect.objectContaining({kind:'lead'}));
   if(why==='second finger')send('pointerdown',200,400,2);
   else if(why==='blur')window.dispatchEvent(new Event('blur'));
@@ -240,6 +242,65 @@ it('keeps open water drawing independent of the gathered fish',()=>{
   expect(pluck).toHaveBeenCalledTimes(2);
   expect(conduct).not.toHaveBeenCalled();
   expect(setPart).not.toHaveBeenCalled();
+  control.dispose();
+});
+
+it('a quick flick up on an animal is a leap: no lead, no new place',()=>{
+  const {send,control,world}=setup(), perform=vi.fn();Object.assign(world,{perform});
+  send('pointerdown',90,400,1,0,1000);send('pointermove',91,370,1,0,1030);send('pointermove',92,320,1,0,1070);send('pointerup',93,280,1,0,1100);
+  expect(conduct.mock.calls).toEqual([[{kind:'trick',part:'bass'}]]);
+  expect(perform).toHaveBeenCalledWith(0);
+  expect(world.gather).not.toHaveBeenCalled();
+  expect(setPart).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('an animal left on another one plays a duet with it',()=>{
+  const {send,control,world}=setup(), pair=vi.fn();Object.assign(world,{pair});
+  world.groupAt.mockImplementation(x=>x<0?0:1);
+  send('pointerdown',90,400,1,0,1000);
+  for(let i=1;i<=10;i++)send('pointermove',90+20.2*i,400+6.8*i,1,0,1000+i*100);
+  send('pointerup',292,468,1,0,2100);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'duet',part:'bass',other:'bells'});
+  expect(pair).toHaveBeenCalledWith(0,1);
+  control.dispose();
+});
+it('an animal led off the side swims free again',()=>{
+  const {send,control}=setup();
+  send('pointerdown',90,400,1,0,1000);send('pointermove',50,402,1,0,1700);send('pointermove',6,404,1,0,2100);send('pointerup',4,404,1,0,2300);
+  expect(freePart).toHaveBeenCalledWith('bass');
+  expect(setPart).not.toHaveBeenCalled();
+  expect(conduct).toHaveBeenLastCalledWith({kind:'endLead',part:'bass'});
+  control.dispose();
+});
+it('a quick stroke down through a group scatters it, a mostly sideways one is the next song',()=>{
+  const {send,control,world,actions}=setup(), scatter=vi.fn();Object.assign(world,{scatter});
+  send('pointerdown',285,330,1,0,1000);send('pointermove',290,420,1,0,1060);send('pointerup',295,520,1,0,1130);
+  expect(scatter.mock.calls).toEqual([[1]]);
+  expect(conduct.mock.calls).toEqual([[{kind:'scatter',part:'bells'}]]);
+  expect(actions.step).not.toHaveBeenCalled();
+  conduct.mockClear();
+  send('pointerdown',340,330,1,0,2000);send('pointermove',290,360,1,0,2060);send('pointerup',220,410,1,0,2130);
+  expect(actions.step).toHaveBeenCalledWith(1);
+  expect(conduct).not.toHaveBeenCalled();
+  control.dispose();
+});
+it.each(['rest','press down'])('two fingers that %s settle everyone, once',(how)=>{
+  const {send,control,world,actions}=setup(), settle=vi.fn();Object.assign(world,{settle});
+  send('pointerdown',150,400,1,0,1000);send('pointerdown',250,400,2,0,1010);
+  if(how==='rest')vi.advanceTimersByTime(500);
+  else for(let i=1;i<=6;i++){send('pointermove',150,400+i*14,1,0,1010+i*30);send('pointermove',250,400+i*14,2,0,1015+i*30);}
+  send('pointerup',150,484,1,0,1600);send('pointerup',250,484,2,0,1610);
+  expect(conduct.mock.calls).toEqual([[{kind:'hush'}]]);
+  expect(settle).toHaveBeenCalledTimes(1);
+  expect(actions.map).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('a line drawn after a short hold calls nobody and is played by the nearest',()=>{
+  const {send,control,world}=setup();Object.assign(world,{close:-1});
+  send('pointerdown',330,400,1,0,0);vi.advanceTimersByTime(350);
+  send('pointermove',320,310,1,0,380);send('pointermove',300,240,1,0,460);vi.advanceTimersByTime(600);send('pointerup',300,240,1,0,1100);
+  expect(world.gather).not.toHaveBeenCalled();
+  expect(conduct.mock.calls.map(([c])=>[c.kind,c.part])).toEqual([['tune','bells']]);
   control.dispose();
 });
 
