@@ -6,7 +6,7 @@ const audio = vi.hoisted(() => ({
   ready: true, modeId: '',
   start: vi.fn(async () => {}),
   setMode: vi.fn(), setWorld: vi.fn(), setParams: vi.fn(),
-  setVolume: vi.fn(), setTrims: vi.fn(), setParts: vi.fn(), setHush: vi.fn(), setNoiseColor: vi.fn(),
+  setVolume: vi.fn(), setTrims: vi.fn(), setBed: vi.fn(), setParts: vi.fn(), setHush: vi.fn(), setNoiseColor: vi.fn(),
   play: vi.fn(), pause: vi.fn(), chime: vi.fn(),
 }));
 vi.mock('../src/audio/player', () => ({ player: audio }));
@@ -46,18 +46,18 @@ describe('guided playback', () => {
     session.boot();
     await session.startSession('journey', 7);
     const scene = () => journeyScene(session.getSession().sessionProgress, { date: new Date(), daylight: 1 });
-    expect(session.soundingModeId()).toBe('hibernation');
+    expect(session.soundingModeId()).toBe('journey');
     expect(scene()).toMatchObject({ realm: 'dawn', species: ['cell'] });
     vi.advanceTimersByTime(65_000);
-    expect(session.soundingModeId()).toBe('recovery');
+    expect(session.soundingModeId()).toBe('journey');
     expect(scene()).toMatchObject({ realm: 'ediacara', species: ['jelly'] });
     const progress = session.getSession().sessionProgress;
     session.pause();
     vi.advanceTimersByTime(25_000);
     expect(session.getSession().sessionProgress).toBe(progress);
-    expect(session.soundingModeId()).toBe('recovery');
+    expect(session.soundingModeId()).toBe('journey');
     await session.play(session.getSession().modeId, true);
-    expect(session.soundingModeId()).toBe('recovery');
+    expect(session.soundingModeId()).toBe('journey');
     expect(session.getSession().sessionProgress).toBeCloseTo(progress, 5);
   });
 
@@ -97,19 +97,27 @@ describe('guided playback', () => {
     expect(stats.get().sessions).toMatchObject([{ mode: 'deeperfocus', session: 'gamma40', minutes: 2 }]);
   });
 
-  it('applies the sounding stage controls when the Journey enters another era', async () => {
+  it('keeps your own Journey levels on top of what each era has alive', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
     browserState({
-      trims: { hibernation: { pad: 0.4 }, recovery: { pad: 0.75 } },
-      mixes: { hibernation: { bass: 0.6 }, recovery: { bass: 1.1 } },
+      trims: { journey: { pad: 0.4 }, recovery: { pad: 0.75 } },
+      mixes: { journey: { bass: 0.6 }, recovery: { bass: 1.1 } },
     });
     const session = await import('../src/state/session');
     session.boot();
+    const { journeyMusic } = await import('../src/core/garden');
+    const heard = () => {
+      const { bed, sings } = journeyMusic(session.getSession().sessionProgress), [trims, mix] = audio.setTrims.mock.lastCall as unknown as [Record<string, number>, object];
+      expect(audio.setBed).toHaveBeenLastCalledWith(bed);
+      expect(trims.pad).toBeCloseTo(.4 * (sings.pad ?? 0), 1);
+      expect(mix).toMatchObject({ bass: 0.6 });
+      return trims;
+    };
     await session.startSession('journey', 7);
-    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.4 }, expect.objectContaining({ bass: 0.6 }));
-    vi.advanceTimersByTime(65_000);
-    expect(audio.setTrims).toHaveBeenLastCalledWith({ pad: 0.75 }, expect.objectContaining({ bass: 1.1 }));
+    const first = heard();
+    vi.advanceTimersByTime(95_000);
+    expect(heard()).not.toEqual(first);
   });
 
   it('returns to the earlier sound in both live and saved state when the Journey ends', async () => {

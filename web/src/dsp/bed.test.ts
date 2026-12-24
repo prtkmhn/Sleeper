@@ -174,14 +174,12 @@ describe('the nine places', () => {
     expect(Math.min(...high.map(n => n.midi))).toBeGreaterThan(Math.min(...low.map(n => n.midi)));
   });
 
-  it('sings higher at the top, deeper at the bottom, in every song', () => {
-    for (const id of STAGE_IDS) {
-      const { order } = scoreFor(stageFor(id)!), part = order.find(p => p !== 'pulse')!;
-      const mean = (pitch: number) => { const h = round(id, { [part]: at(-.7, pitch) }, 60, .5).filter(n => n.part === part); expect(h.length, `${id} ${pitch}`).toBeGreaterThan(0); return h.reduce((s, n) => s + n.midi, 0) / h.length; };
-      const high = mean(.7), middle = mean(0), low = mean(-.7);
-      expect(high - middle, id).toBeGreaterThan(1.5);
-      expect(middle - low, id).toBeGreaterThan(1.5);
-    }
+  it.each(STAGE_IDS)('sings higher at the top, deeper at the bottom, in %s', id => {
+    const { order } = scoreFor(stageFor(id)!), part = order.find(p => p !== 'pulse')!;
+    const mean = (pitch: number) => { const h = round(id, { [part]: at(-.7, pitch) }, 60, .5).filter(n => n.part === part); expect(h.length, `${id} ${pitch}`).toBeGreaterThan(0); return h.reduce((s, n) => s + n.midi, 0) / h.length; };
+    const high = mean(.7), middle = mean(0), low = mean(-.7);
+    expect(high - middle, id).toBeGreaterThan(1.5);
+    expect(middle - low, id).toBeGreaterThan(1.5);
   }, 60000);
 
   it('keeps a placed animal singing even when the song is calm', () => {
@@ -191,11 +189,9 @@ describe('the nine places', () => {
     }
   });
 
-  it('gives everyone in every song a turn while nobody is placed', () => {
-    for (const id of STAGE_IDS) {
-      const h = round(id, {}, 150, .7), stage = stageFor(id)!;
-      for (const c of stage.cast) if (c.role !== 'scenery' && c.role !== 'garden' && c.part) expect(h.some(n => n.part === c.part), `${id} ${c.part}`).toBe(true);
-    }
+  it.each(STAGE_IDS)('gives everyone in %s a turn while nobody is placed', id => {
+    const h = round(id, {}, 150, .7), stage = stageFor(id)!;
+    for (const c of stage.cast) if (c.role !== 'scenery' && c.role !== 'garden' && c.part) expect(h.some(n => n.part === c.part), `${id} ${c.part}`).toBe(true);
   }, 60000);
 
   it('sings a gathered chord and a scatter at once', () => {

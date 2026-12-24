@@ -26,5 +26,5 @@ export default defineConfig({
   server: { fs: { allow: ['..'] } },
   build: { target: 'es2020', sourcemap: true },
   // the sound tests render many seconds of audio; shared CI machines can be slow
-  test: { testTimeout: 60000, hookTimeout: 60000, pool: 'forks', fileParallelism: false },
+  test: { testTimeout: 60000, hookTimeout: 60000, pool: 'forks', fileParallelism: false, setupFiles: ['src/test-setup.ts'] },
 });

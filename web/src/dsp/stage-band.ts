@@ -71,7 +71,9 @@ const FRONT = 3, FULLER = 3, BACK = -4, STEP = 24, TURN = 5, RETURN = 0.75;
 const ANSWER = 1.45;
 
 /** Where many players together begin to be held back: -20 dB. */
-const CEILING = .01;
+const CEILING = .0056;
+/** Songs whose recording is quieter than most, or whose animals hold very long notes, need a lower one. */
+const lower: Record<string, number> = { odyssey: .42, recovery: .8 };
 const limitTo = (n: number) => Math.max(-1, Math.min(1, n));
 
 class Seat {
@@ -1067,7 +1069,7 @@ export class StageBand {
       s.energy += (a * a + b * b) * 0.5 * this.master * this.master;
     }
     // Many quick touches add up. All players together stay under one soft ceiling, so a flurry never turns loud.
-    const now = (l * l + r * r) * .5, top = CEILING * (this.even * Math.max(1, this.mixer.animals)) ** 2;
+    const now = (l * l + r * r) * .5, top = CEILING * (lower[this.stage.id] ?? 1) * (this.even * Math.max(1, this.mixer.animals)) ** 2;
     this.crowd += (now - this.crowd) * (now > this.crowd ? this.crowdUp : this.crowdDown);
     if (this.crowd > top) { const ease = (top / this.crowd) ** .42; l *= ease; r *= ease; }
     l = this.lpL += this.open * (l - this.lpL);

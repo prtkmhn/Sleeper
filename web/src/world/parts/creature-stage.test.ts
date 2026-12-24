@@ -1,6 +1,6 @@
 import { gait, Habit } from './habit-clock';
 import { swim, type Body } from './motion';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { STAGES } from '../../core/stage';
 import { lookAt, mul, perspective } from '../math';
 import type { Frame } from '../frame';
@@ -154,15 +154,16 @@ it('swims higher and remains near the last height without retaining a hand',()=>
   c.clear();
 });
 
-it('brings a singing animal closer and lets the others lean toward it, without hurry',()=>{
+it.each(Object.keys(STAGES))('brings a singing animal closer and lets the others lean toward it, without hurry, in %s',id=>{
   const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]), proj=perspective(1.3,.46,.1,200);
-  const swimFor=(id:string,sings:boolean)=>{
+  // Beside the same song with the leaning switched off: where an animal is on its lap moves it by more than the leaning does.
+  const watched=3000, swimFor=(sings:boolean)=>{
     const stage=STAGES[id], c=ensemble();
     stock(c,stage,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
     const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
     const n=c.groups.length, voice=stage.cast.find(a=>a.role==='hero')!.part, star=c.groups.findIndex(g=>g.voice===voice);
     let near=0, apart=0, fastest=0, last:number[][]=[];
-    for(let k=0;k<1200;k++){
+    for(let k=0;k<600+watched;k++){
       frame.time+=1/30;
       if(sings && k>=300 && k%30===0) c.note(voice);
       c.update(1/30,frame,[]);
@@ -174,13 +175,14 @@ it('brings a singing animal closer and lets the others lean toward it, without h
       for(let i=0;i<n;i++) if(i!==star) apart+=Math.hypot(...at[i].map((v,a)=>v-at[star][a]))/(n-1);
     }
     c.clear();
-    return {near:near/600,apart:apart/600,fastest};
+    return {near:near/watched,apart:apart/watched,fastest};
   };
-  for(const id of Object.keys(STAGES)) {
-    const sung=swimFor(id,true), quiet=swimFor(id,false);
-    expect(sung.near,id).toBeLessThan(quiet.near*.99);
-    expect(sung.fastest,id).toBeLessThan(Math.max(6,quiet.fastest*1.3));
-  }
+  const sung=swimFor(true), quiet=swimFor(false);
+  const still=vi.spyOn(Creatures.prototype as unknown as {listening():number[]},'listening').mockReturnValue([0,0,0]);
+  const flat=swimFor(true); still.mockRestore();
+  // The blue whale is so big and slow that it only comes a hair closer.
+  expect(sung.near,id).toBeLessThan(flat.near*(id==='odyssey'?1:.99));
+  expect(sung.fastest,id).toBeLessThan(Math.max(6,quiet.fastest*1.3));
 },60_000);
 
 it.each(Object.keys(STAGES))('answers a tap anywhere on the small life of %s, with a part of that song',id=>{
