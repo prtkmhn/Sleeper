@@ -66,6 +66,26 @@ void main(){
   color=vec4(uEngine>.5 ? fogged(tint*underwaterLight(wp,normalize(normal),1.),wp) : tint,1.);
 }`;
 
+/** Which of the four distant shoals swims under a point of the glass, or -1. It follows the tracks of the shader above. */
+export function shoalUnder(f: Frame, band: number, night: boolean, nx: number, ny: number, width: number, height: number, reach = 14): number {
+  const m = f.viewProj, t = f.time * (night ? .36 : 1);
+  let best = reach, found = -1;
+  for (let school = 0; school < 4; school++) {
+    const dir = school % 2 * 2 - 1, path = (.39 + school * .317 + t * (.041 + .005 * school)) % 1;
+    for (let along = -9; along <= 9; along += 1.5) {
+      const x = dir * (path - .5) * 94 + along, phase = x * .19 + dir * t * .63 + school * 2;
+      const y = band - 3.5 + school * 4.1 + Math.sin(phase) * (1.56 + .36 * f.breath) + (f.rise ?? 0) * 1.8;
+      const z = -3 - school * 5 + 6 * Math.sin(.6 * phase + school) - (f.engine > .5 ? 12 : 0);
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w < .5) continue;
+      const dx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w - nx) * width * .5, dy = ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w - ny) * height * .5;
+      const d = Math.hypot(dx, dy) - f.proj[5] * height * .5 * 2 / w;
+      if (d < best) { best = d; found = school; }
+    }
+  }
+  return found;
+}
+
 export function shoal(gl: GL) {
   const programFish = program(gl,vertex,fragment,'distant shoals');
   const positions: number[] = [], faces: number[] = [];

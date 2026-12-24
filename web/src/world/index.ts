@@ -1,6 +1,6 @@
 import { controls, everyFrame, FramePace } from './pace';
 import './reef.css';
-import { shoal } from './parts/env-shoal';
+import { shoal, shoalUnder } from './parts/env-shoal';
 import type { SceneryHit } from './parts/env-ray';
 export type { SceneryHit } from './parts/env-ray';
 // Tide: Lull's own 3D water world, written for this app in WebGL2 so it runs on any iPhone from iOS 15 and in every
@@ -658,6 +658,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       if(view==='mask') f.debug=8;
       if(view==='peak') f.debug=9;
     }
+    lastFrame = f;
     current = [Math.sin(time * 0.05) * 0.6, 0, Math.cos(time * 0.04) * 0.5];
     // update
     while (disturb.length && time - disturb[0].t > 3) disturb.shift();
@@ -818,7 +819,24 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
   }
   let current: V3 = [0.5, 0, 0.3];
-  let lastViewProj: Float32Array | null = null;
+  let lastViewProj: Float32Array | null = null, lastFrame: Frame | null = null;
+  /** Background life under a point of the glass: it lights up. The part it sings, and where the ripple starts. */
+  function smallLife(nx: number, ny: number, open: boolean): { part?: Part; at?: V3; x: number; y: number } | undefined {
+    if (!lastViewProj || !lastFrame) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight, near = creatures.poke(lastViewProj, nx, ny, w, h);
+    if (near) return { ...near, x: nx, y: ny };
+    // Drawn life sings with its own kind, or shares out the parts of this song.
+    const all = creatures.groups, sings = (n: number, id = '') => (all.find(g => g.id === id) ?? all[n % (all.length || 1)])?.voice as Part | undefined;
+    const drawn = fx.under(lastFrame, nx, ny, w, h);
+    if (drawn) {
+      // The light spreads from the animal itself, a little to the side of the finger, so it always slips away from the touch.
+      const dx = (nx - drawn.x) * w, dy = (ny - drawn.y) * h, k = Math.min(1, .06 * h / (Math.hypot(dx, dy) || 1));
+      return { part: sings(drawn.n, drawn.kind), x: drawn.x + (nx - drawn.x) * k, y: drawn.y + (ny - drawn.y) * k };
+    }
+    // In dim water the distant shoals are barely there: a tap is for the water, they only swerve.
+    const far = open && activeStage && lastFrame.light >= .7 ? shoalUnder(lastFrame, shown.depth, shown.realm === 'abyss', nx, ny, w, h) : -1;
+    return far < 0 ? undefined : { part: sings(far), x: nx, y: ny };
+  }
 
   function veilColor(L: Look): V3 { return [0, 1, 2].map((i) => Math.pow(Math.min(1, L.mid[i] * 1.4 + L.deep[i] * 0.4), 1 / 2.2)) as V3; }
 
@@ -876,9 +894,12 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
         remember(fx.stirs, { p, t: time }); remember(disturb, { p, t: time, s: 1.2 });
         scenery.touch = [p[0], p[1], p[2], 1];
         flash = 1;
-        poke = [nx, ny, time];
-        const small = lastViewProj && creatures.poke(lastViewProj, nx, ny, canvas.clientWidth, canvas.clientHeight);
-        if (small) { remember(disturb, { p: small, t: time, s: 1.2 }); return { kind: 'crystal', x: nx, y: ny, strength: .55 }; }
+        const small = smallLife(nx, ny, kind === 'water');
+        poke = [small?.x ?? nx, small?.y ?? ny, time];
+        if (small) {
+          if (small.at) remember(disturb, { p: small.at, t: time, s: 1.2 });
+          return { kind: 'crystal', x: nx, y: ny, strength: .55, part: small.part };
+        }
       } else if (phase === 'move') {
         if (fx.stirs.length === 0 || time - fx.stirs[fx.stirs.length - 1].t > 0.12) remember(fx.stirs, { p, t: time });
         remember(disturb, { p, t: time, s: 0.6 });

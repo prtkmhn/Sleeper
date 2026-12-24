@@ -228,7 +228,8 @@ void main() {
       -23.0 + fract(iSeed.z * 3.71) * 52.0 + cos(t * 0.19) * 2.5);
   }
   // a touch nearby makes them pulse away
-  float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * exp(-max(uTime - uTouchT, 0.0) * 0.7);
+  float since = max(uTime - uTouchT, 0.0);
+  float near = exp(-pow(length(c - uTouchP), 2.0) / 30.0) * smoothstep(0.0, 0.6, since) * exp(-since * 0.7);
   c += normalize(c - uTouchP + 1e-4) * near * 3.0;
   c.y += uRise * 1.6;
   vec4 centre = uViewProj * vec4(c, 1.0);
@@ -390,6 +391,9 @@ export class Fx {
   private bell: Mesh; private strand: Mesh;
   private bells: Mesh | null = null; private strands: Mesh | null = null; private jellyN = 0;
   private beads: Mesh | null = null;
+  /** What the shaders draw from, kept to find the drawn animal under a finger. */
+  private jellySeeds: { s: number[]; ph: number; sp: number }[] = [];
+  private chains: { s: number[]; head: number; ph: number; L: number }[] = [];
   private look: FxLook = { snow: 0.5, plankton: 0.3, bubbles: 0.3, sparks: 0, jellies: 0, siphon: 0 };
   private jellyCols: [V3, V3] = [[0.6, 0.8, 1], [1, 0.6, 0.9]];
   stirs: Stir[] = [];
@@ -412,6 +416,7 @@ export class Fx {
   build(look: FxLook, jellyA: V3, jellyB: V3, seed: number, detail: number): void {
     this.free();
     this.look = look; this.jellyCols = [jellyA, jellyB];
+    this.jellySeeds = []; this.chains = [];
     const r = new Rand(seed + 5), gl = this.gl;
     this.jellyN = Math.ceil(Math.pow((look.jellies ?? 0), 0.68) * (6 + 9 * detail));
     if (look.realm === 'drift') this.jellyN = Math.min(this.jellyN, 11);
@@ -420,6 +425,7 @@ export class Fx {
       for (let i = 0; i < this.jellyN; i++) {
         const seedV = [r.next(), r.next(), r.next(), r.range(1.04, 1.86)], ph = r.range(0, 30), hue = r.next(), spd = r.range(0.38, 0.7);
         if (i < (look.mode === 'lullaby' ? 3 : 1) && (look.jellies ?? 0) >= 2) seedV[0] = -1-i;
+        this.jellySeeds.push({ s: seedV, ph, sp: spd });
         bs[0].push(...seedV); bs[1].push(ph, hue, -1, spd);
         for (let k = 0; k < 8; k++) { ts[0].push(...seedV); ts[1].push(ph, hue, k, spd); }
       }
@@ -431,10 +437,60 @@ export class Fx {
       const a: number[] = [], b: number[] = [];
       for (let c = 0; c < chains; c++) {
         const s = [r.next(), r.next(), r.next()], L = Math.round(r.range(40, 90)), head = r.range(0, 6.28), ph = r.range(0, 40), hue = r.next();
+        this.chains.push({ s, head, ph, L });
         for (let i = 0; i < L; i++) { a.push(s[0], s[1], s[2], i); b.push(head, ph, L, hue); }
       }
       this.beads = mesh(gl, [{ loc: 0, size: 4, data: new Float32Array(a) }, { loc: 1, size: 4, data: new Float32Array(b) }]);
     }
+  }
+
+  private bellLight(f: Frame): number {
+    const mode = this.look.mode;
+    return (mode === 'lullaby' ? 1.51 : mode === 'hibernation' ? .008 : mode === 'sleep' ? 1.58 : 1) * (1 - .88 * (f.close ?? 0));
+  }
+
+  /** The moon jelly or glowing chain drawn under a point of the glass, with its place there. It moves as the shaders above move it. */
+  under(f: Frame, nx: number, ny: number, width: number, height: number, reach = 34): { kind: 'jelly' | 'siphonophore'; n: number; x: number; y: number } | undefined {
+    const { cam, time } = f, { sin, cos } = Math, m = f.viewProj, focal = f.proj[5] * height * .5;
+    const wrap = (p: number, c: number, box: number) => c + ((p - c + .5 * box) % box + box) % box - .5 * box;
+    const project = (x: number, y: number, z: number) => {
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      return { x: (m[0] * x + m[4] * y + m[8] * z + m[12]) / w, y: (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, w };
+    };
+    let best = reach, found: { kind: 'jelly' | 'siphonophore'; n: number; x: number; y: number } | undefined;
+    const step = (a: number, b: number, v: number) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    this.jellySeeds.forEach(({ s, ph, sp }, n) => {
+      const t = time * sp + ph, pulse = Math.pow(.5 + .5 * sin(t * 1.6), 3);
+      let size = s[3], c: V3;
+      if (this.look.realm === 'drift') c = [(s[1] - .5) * 21 + sin(t * .21) * 2.2, -f.surf + 4.1 + (s[2] - .48) * 18 + sin(t * .29) * 1.8, -23 + (s[2] * 3.71 % 1) * 52 + cos(t * .19) * 2.5];
+      else if (s[0] < 0 && this.look.mode === 'lullaby') {
+        const j = -1 - s[0];
+        c = [-11 + 9 * j + 1.7 * sin(t * .37), -f.surf + 8 - j * 5 + 1.7 * cos(t * .4), 17 - 3 * j];
+      } else if (s[0] < 0) c = [7 + 2 * sin(t * .17), -f.surf + 3 + 2.8 * sin(t * .11) - pulse * .2, 29 + 3 * cos(t * .13)];
+      else c = [wrap(s[0] * 100 + sin(t * .13) * 3, cam[0], 100), wrap(s[1] * 100 + t * .35 - pulse * .2, cam[1], 100), wrap(s[2] * 100 + cos(t * .11) * 3, cam[2], 100)];
+      if (s[0] < 0 && this.look.mode === 'lullaby') size *= 1.95 - .31 * (-1 - s[0]);
+      const y = c[1] + (f.rise ?? 0) * 1.6, far = Math.hypot(c[0] - cam[0], y - cam[1], c[2] - cam[2]);
+      // Above the water, too deep in the haze, or too close to the glass: not to be seen.
+      if (y > -1 || Math.exp(-far * f.fog * .62) * this.bellLight(f) * step(9, 21, far) * (1 - step(47, 62, far)) < .08) return;
+      const at = project(c[0], y, c[2]);
+      if (at.w < .5) return;
+      const body = focal * size / at.w, dx = (nx - at.x) * width * .5, dy = (ny - at.y) * height * .5;
+      // The bell, and the arms that hang under it.
+      const d = Math.hypot(dx, dy - Math.max(-2.5 * body, Math.min(0, dy))) - body;
+      if (d < best) { best = d; found = { kind: 'jelly', n, x: at.x, y: at.y }; }
+    });
+    this.chains.forEach(({ s, head, ph, L }, n) => {
+      const t = time * .25 + ph, turn = head + sin(t * .2) * .5, d0 = [cos(turn), sin(t * .13) * .25, sin(turn)], len = Math.hypot(...d0);
+      const d = d0.map(v => v / len), h = [0, 1, 2].map(k => wrap(s[k] * 70 + d[k] * t * 2, cam[k], 70)), flat = Math.hypot(d[0], d[2]);
+      for (let i = 0; i < L; i += 3) {
+        const sway = sin(i * .25 - time * 1.3 + ph) * .6;
+        const at = project(h[0] - d[0] * i * .32 - d[2] / flat * sway, h[1] - d[1] * i * .32 + cos(i * .18 - time) * .35, h[2] - d[2] * i * .32 + d[0] / flat * sway);
+        if (at.w < 14 || at.w > 32) continue;
+        const off = Math.hypot((nx - at.x) * width * .5, (ny - at.y) * height * .5);
+        if (off < best) { best = off; found = { kind: 'siphonophore', n, x: at.x, y: at.y }; }
+      }
+    });
+    return found;
   }
 
   /** `full` is how full the song is: it decides how many small lights are out. `wet` is how hard it rains. */
@@ -443,12 +499,12 @@ export class Fx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
-    const mode = this.look.mode, nursery = mode === 'lullaby', still = mode === 'hibernation';
+    const mode = this.look.mode, nursery = mode === 'lullaby';
     if (this.bells) {
       const p = this.jelly; p.use(); applyCommon(gl, p, f);
       gl.uniform1f(p.u.uBox, 100);
       gl.uniform1f(p.u.uNursery, Number(nursery));
-      gl.uniform1f(p.u.uBellLight, (nursery ? 1.51 : still ? .008 : mode === 'sleep' ? 1.58 : 1) * (1 - .88 * (f.close ?? 0)));
+      gl.uniform1f(p.u.uBellLight, this.bellLight(f));
       gl.uniform1f(p.u.uIceChannel, this.look.realm === 'drift' ? 1 : 0);
       gl.uniform3fv(p.u.uJellyA, this.jellyCols[0]); gl.uniform3fv(p.u.uJellyB, this.jellyCols[1]);
       gl.uniform1f(p.u.uGlow, glow);
@@ -496,7 +552,7 @@ export class Fx {
       const start = offset % Math.max(1, this.maxParticles - n);
       offset += n;
       gl.uniform1f(p.u.uKind, kind); gl.uniform1f(p.u.uBox, box); gl.uniform1f(p.u.uSize, size);
-      gl.uniform1f(p.u.uAmount, still && kind < 6 ? .028 : kind === 0 && water === 6 ? .65 : 1);
+      gl.uniform1f(p.u.uAmount, mode === 'hibernation' && kind < 6 ? .028 : kind === 0 && water === 6 ? .65 : 1);
       gl.bindVertexArray(this.seeds.vao);
       gl.drawArrays(gl.POINTS, start, Math.min(n, this.maxParticles - start));
     }

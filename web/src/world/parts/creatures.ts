@@ -2964,6 +2964,8 @@ export class Creatures {
     }
     const habitat=gardenData.realms[realm as keyof typeof gardenData.realms];
     const controls=players.length;
+    // The small life around the players sings with them, each group with one of this song's own parts.
+    const parts=players.map(c=>c.part);
     const visitors=habitat ? habitatShoals(habitat.school,6) : [];
     const density=realm==='abyss'?.54:realm==='kelp'?.82:realm==='coral'?.74:1;
     for(const species of visitors) players.push({
@@ -2981,6 +2983,7 @@ export class Creatures {
         const count=Math.floor((j+1)*(capacity-front)/packs)-Math.floor(j*(capacity-front)/packs);
         players.push({...players[controls],species:native[(6+j)%native.length],count});
       }
+      players.slice(controls).forEach((c,j)=>{ c.part=parts[j%parts.length]; });
     }
     this.elapsed=this.arrivals=0;
     for(const [index,c] of players.entries()){
@@ -3387,6 +3390,26 @@ export class Creatures {
   /** Compare visible bodies in CSS pixels. A direct body hit beats a nearby
    * thumb target. At an overlap, prefer the nearer swimmer. */
   groupAt(m: Float32Array, nx: number, ny: number, width: number, height: number, reach = 18): number {
+    const found=this.bodyUnder(m,nx,ny,width,height,reach,i=>i<this.controlCount && !this.muted.has(i));
+    let best=found.who, score=found.score;
+    // Only bridge a miss, never steal a present body hit. Cap extrapolation
+    // in screen space so even a fast crossing leaves open water.
+    if(best<0 && reach>=32) this.history.forEach((trail,i)=>{
+      if(this.muted.has(i)||!trail.length)return;
+      const a=trail[0], b=trail[trail.length-1], dt=b.t-a.t;
+      if(dt<=0 || this.elapsed-b.t>.25)return;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const x=(nx-b.x)*width*.5,y=(ny-b.y)*height*.5;
+      const u=clamp((x*dx*width*.5+y*dy*height*.5)/((dx*width*.5)**2+(dy*height*.5)**2||1),-1,.25/dt);
+      const d=Math.hypot(x-u*dx*width*.5,y-u*dy*height*.5);
+      if(Math.hypot(x,y)<85 && d<reach && d<score){score=d;best=i;}
+    });
+    this.picked=best;this.member=found.member;
+    return best;
+  }
+
+  /** The closest body among some of the groups, and which of its members. */
+  private bodyUnder(m:Float32Array,nx:number,ny:number,width:number,height:number,reach:number,among:(i:number)=>boolean) {
     let best=-1, member=0, candidate=0, score=Infinity;
     const focal=Math.hypot(m[1],m[5],m[9])*height*.5;
     const project=(p:V3)=>{
@@ -3409,7 +3432,7 @@ export class Creatures {
       if(cost<score){score=cost;best=i;member=candidate;}
     };
     this.pods.forEach((pod,i)=>{
-      if(i>=this.controlCount || this.muted.has(i)) return;
+      if(!among(i)) return;
       const form=this.formations[i];
       for(let j=0;j<form.visible;j++){
         if(form.alpha[j]<.2) continue;
@@ -3436,27 +3459,14 @@ export class Creatures {
     });
     this.schools.forEach((school,j)=>{
       const i=this.pods.length+j, form=this.formations[i];
-      if(i>=this.controlCount || this.muted.has(i) || school.hidden) return;
+      if(!among(i) || school.hidden) return;
       for(let k=0;k<form.visible;k++) if(form.alpha[k]>=.2){
         candidate=k;
         const p=project(form.positions[k]);
         hit(i,p,p,school.sp.length*school.bufPos[k*4+3]*.15);
       }
     });
-    // Only bridge a miss, never steal a present body hit. Cap extrapolation
-    // in screen space so even a fast crossing leaves open water.
-    if(best<0 && reach>=32) this.history.forEach((trail,i)=>{
-      if(this.muted.has(i)||!trail.length)return;
-      const a=trail[0], b=trail[trail.length-1], dt=b.t-a.t;
-      if(dt<=0 || this.elapsed-b.t>.25)return;
-      const dx=b.x-a.x,dy=b.y-a.y;
-      const x=(nx-b.x)*width*.5,y=(ny-b.y)*height*.5;
-      const u=clamp((x*dx*width*.5+y*dy*height*.5)/((dx*width*.5)**2+(dy*height*.5)**2||1),-1,.25/dt);
-      const d=Math.hypot(x-u*dx*width*.5,y-u*dy*height*.5);
-      if(Math.hypot(x,y)<85 && d<reach && d<score){score=d;best=i;}
-    });
-    this.picked=best;this.member=member;
-    return best;
+    return {who:best,member,score};
   }
 
   rememberBodies(m:Float32Array) {
@@ -3472,22 +3482,13 @@ export class Creatures {
       this.formations[i].intent?.note(); } }); }
   /** Group i starts and darts apart, then finds its place again. */
   scatter(i:number):void { this.flash[i]=1; this.formations[i]?.intent?.perform(false); }
-  /** The background animal under a screen point lights up. Its spot, or undefined over open water. */
-  poke(m:Float32Array,nx:number,ny:number,width:number,height:number,reach=34):V3|undefined {
-    let best=reach, at:V3|undefined, who=-1;
-    for(let i=this.controlCount;i<this.cast.length;i++){
-      if(this.schools[i-this.pods.length]?.hidden) continue;
-      const form=this.formations[i];
-      for(let k=0;k<form.visible;k++){
-        if(form.alpha[k]<.2) continue;
-        const [x,y,z]=form.positions[k], w=m[3]*x+m[7]*y+m[11]*z+m[15];
-        if(w<.5) continue;
-        const d=Math.hypot(((m[0]*x+m[4]*y+m[8]*z+m[12])/w-nx)*width*.5,((m[1]*x+m[5]*y+m[9]*z+m[13])/w-ny)*height*.5);
-        if(d<best){best=d;at=[x,y,z];who=i;}
-      }
-    }
-    if(who>=0) this.flash[who]=1;
-    return at;
+  /** The background animal under a screen point lights up: any part of its body, or a thumb's width beside it.
+   * Where it is and the part it sings, or undefined over open water. */
+  poke(m:Float32Array,nx:number,ny:number,width:number,height:number,reach=34):{at:V3;part:Part}|undefined {
+    const {who,member}=this.bodyUnder(m,nx,ny,width,height,reach,i=>i>=this.controlCount);
+    if(who<0) return;
+    this.flash[who]=1;
+    return {at:this.formations[who].positions[member],part:this.cast[who].voice as Part};
   }
   perform(i:number):void { this.trickAt=this.elapsed; this.formations[i]?.intent?.perform(); if(this.cast[i]) this.flash[i]=1; }
   flashOf(i: number): number { return this.flash[i] ?? 0; }

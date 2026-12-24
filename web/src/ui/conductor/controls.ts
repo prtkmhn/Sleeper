@@ -5,7 +5,8 @@ import { player } from '../../audio/player';
 import type { Part } from '../../core/types';
 import { PARTS, toCell } from '../../core/voices';
 import { aim, rowsUnder } from '../../world/parts/places';
-import { ENDING_MS, freePart, getSession, play, setPart, setVolume } from '../../state/session';
+import { ENDING_MS, freePart, getSession, play, setPart, setVolume, soundingModeId } from '../../state/session';
+import { settings } from '../../state/store';
 import type { Step } from '../GardenControls';
 import { noteFishParts } from '../fish';
 import { closeStroke, conductGesture, fingertip, flick, flickUp, HOLD_MS, REACH, slash, thumbSwipe, type Sample } from '../gestures';
@@ -13,6 +14,8 @@ import { musician, tags, type Ensemble } from './players';
 
 /** Past here, at either side of the glass, a led animal swims free. */
 const FREE=.88;
+/** The small life sings one phrase at a time. */
+const PHRASE_MS=1500;
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 interface Actions {
   tools():void; step(dir:1|-1):void; map():void; back?():void; peek?(id:string):void; dive(id:string):void;
@@ -47,13 +50,20 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     actions.update();
     light.flash('tempo',Math.round((stageFor(mode)?.tempo.start ?? getSession().params.tempo)*scale));
   }
+  let sang=-Infinity;
+  const silent=(part:Part)=>settings.get().trims?.[soundingModeId()]?.[part]===0 || [...muted].some(i=>world?.groups[i]?.voice===part);
+  /** A tap on the water and what lives in it. True if an animal answered: it sings a few notes of its own part. */
   const accent=(x=0,y=0)=>{
     command({kind:'accent',x,y});
     light.flash('accent',0,x,y);
     world?.stir?.(x,y,.75);
-    const hit=world?.touch?.(x,y,'tap') as unknown as {kind:Extract<Parameters<typeof player.conduct>[0],{kind:'accent'}>['material'];strength:number}|null;
-    if(hit && hit.kind!=='water') command({kind:'accent',x,y,material:hit.kind,strength:hit.strength});
+    const hit=world?.touch?.(x,y,'tap') as unknown as {kind:Extract<Parameters<typeof player.conduct>[0],{kind:'accent'}>['material'];strength:number;part?:Part}|null;
+    // A part that was sent away or turned off keeps quiet, and quick taps never pile phrases on each other: the animal still lights up.
+    const part=hit?.part, now=performance.now();
+    if(part && now-sang>=PHRASE_MS && !silent(part)) { sang=now; command({kind:'cue',part}); }
+    else if(hit && hit.kind!=='water') command({kind:'accent',x,y,material:hit.kind,strength:hit.strength});
     world?.touch?.(x,y,'release');
+    return Boolean(hit?.part);
   };
   /** One animal swims to the middle into a soft light. -1 lets it flow on. */
   function feature(i:number) {
@@ -458,7 +468,8 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
       const again=tapped && p.t-tapped.t<360 && Math.hypot(tapped.x-p.x,tapped.y-p.y)<26;
       tapped=again?undefined:p;
       if(again) world?.swimTo?.(...norm(p));
-      else accent(...norm(p));
+      // A second tap on an animal is for the animal too.
+      else if(accent(...norm(p))) tapped=undefined;
     }
     cancel();
   }

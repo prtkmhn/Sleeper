@@ -182,3 +182,32 @@ it('brings a singing animal closer and lets the others lean toward it, without h
     expect(sung.fastest,id).toBeLessThan(Math.max(6,quiet.fastest*1.3));
   }
 },60_000);
+
+it.each(Object.keys(STAGES))('answers a tap anywhere on the small life of %s, with a part of that song',id=>{
+  const stage=STAGES[id],c=ensemble();
+  stock(c,stage,[0,-8,0],5,.35,{layers:{},trims:{},parts:{}});
+  const view=lookAt([0,-8,45],[0,-8,0],[0,1,0]),proj=perspective(1.3,.46,.1,200),vp=mul(proj,view);
+  const frame={time:0,cam:[0,-8,45],fwd:[0,0,-1],beat:0,view,proj} as Frame;
+  for(let j=0;j<60;j++){ frame.time+=1/30; c.update(1/30,frame,[]); }
+  const own=stage.cast.map(a=>a.part), inside=c as unknown as {controlCount:number;cast:{voice:string}[];formations:{visible:number;alpha:number[];positions:[number,number,number][]}[];flash:number[]};
+  let tapped=0;
+  inside.formations.forEach((form,i)=>{
+    if(i<inside.controlCount) return;
+    expect(own).toContain(inside.cast[i].voice);
+    for(let k=0;k<form.visible;k++){
+      if(form.alpha[k]<.2) continue;
+      const [x,y,z]=form.positions[k],w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
+      const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w;
+      if(w<1 || Math.abs(nx)>1 || Math.abs(ny)>1) continue;
+      inside.flash.fill(0);
+      const hit=c.poke(vp,nx+16/195,ny-16/422,390,844);
+      if(!hit) continue; // A hidden pack is not drawn.
+      tapped++;
+      expect(own).toContain(hit.part);
+      expect(Math.max(...inside.flash.slice(inside.controlCount))).toBe(1);
+      return;
+    }
+  });
+  expect(tapped).toBeGreaterThan(1);
+  c.clear();
+});
