@@ -15,3 +15,4 @@ export const Heart = ({ on = false }: { on?: boolean }) => <svg viewBox="0 0 24 
 export const Spark = () => <svg viewBox="0 0 24 24" width="20" height="20" {...s}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></svg>;
 export const Headphones = () => <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M4 15v-3a8 8 0 0116 0v3" /><rect x="3.5" y="14" width="4" height="6" rx="1.5" /><rect x="16.5" y="14" width="4" height="6" rx="1.5" /></svg>;
 export const Chart = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
+export const Undo = () => <svg viewBox="0 0 24 24" width="22" height="22" {...s}><path d="M8.5 4.5 4.5 8.5l4 4M5 8.5h9a5.5 5.5 0 0 1 0 11H8" /></svg>;

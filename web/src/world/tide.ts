@@ -4,7 +4,7 @@ import type { V3 } from './math';
 /** How many points the water line of the controls is made of. */
 export const TIDE_N = 128;
 /** How many drops of clear sea can sit in it: one per button. */
-export const TIDE_DROPS = 3;
+export const TIDE_DROPS = 5;
 
 /**
  * The controls are a second, denser water that lies in the bottom of the picture (sailors and cave

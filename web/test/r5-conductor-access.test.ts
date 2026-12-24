@@ -14,8 +14,8 @@ it('exposes all player commands and four world destinations',()=>{
   for(const word of ['Cue','Solo','Mute','Softer','Louder']) expect(html.split('>'+word+'<')).toHaveLength(3);
   for(const word of ['Volume up','Volume down','Play a note','Describe a mood','Faster','Slower']) expect(html).toContain(word);
 });
-it('keeps three labelled transport buttons',()=>{
-  const html=renderToStaticMarkup(createElement(Dock,{song:'focus',timerLeft:1,playing:true,timerText:'',onTimer:noop,onToggle:noop,onTools:noop,onSounds:noop}));
-  expect(html.match(/<button/g)).toHaveLength(3);
-  for(const label of ['Sounds','Pause','Timer']) expect(html).toContain('aria-label="'+label+'"');
+it('keeps three labelled transport buttons, with Mix and Tools in sight beside them',()=>{
+  const html=renderToStaticMarkup(createElement(Dock,{song:'focus',timerLeft:1,playing:true,timerText:'',onTimer:noop,onToggle:noop,onTools:noop,onMix:noop,onSounds:noop}));
+  expect(html.match(/<button/g)).toHaveLength(5);
+  for(const label of ['Mix','Tools','Sounds','Pause','Timer']) expect(html).toContain('aria-label="'+label+'"');
 });

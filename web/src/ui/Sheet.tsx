@@ -44,7 +44,7 @@ function usePullToClose(ref: RefObject<HTMLElement>, onClose: () => void) {
     const down = (e: TouchEvent) => {
       const on = e.target as Element, body = sheet.querySelector('.sheet-body');
       start = undefined;
-      if (e.touches.length !== 1 || on.closest('input, select, textarea, .slide-line, .sky')) return;
+      if (e.touches.length !== 1 || on.closest('input, select, textarea, .slide-line, .swell, .places, .sky')) return;
       if (body?.contains(on) && body.scrollTop > 0) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp };
       pull = 0;

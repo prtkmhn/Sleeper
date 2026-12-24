@@ -9,6 +9,8 @@ export interface Settings {
   volume: number;
   mixes: Record<string, Partial<import('../core/mix').SongMix>>;
   trims: Record<string, LayerTrims>;
+  /** The mix someone kept for a song. */
+  kept: Record<string, import('../core/mix').Mixed & { hush: number; hushColor: NoiseColor }>;
   /** Per soundscape, each part's pitch and busyness, from leading its animals. */
   parts: Record<string, import('../core/voices').Parts>;
   /** Gestures you have used once: the hint line stops suggesting them. */
@@ -61,6 +63,7 @@ const DEFAULTS: Settings = {
   volume: 0.8,
   mixes: {},
   trims: {},
+  kept: {},
   parts: {},
   tried: [],
   hush: 0,
@@ -129,6 +132,7 @@ function migratedEntries(saved: unknown): string[] {
 export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved) => ({
   ...saved,
   mixes: saved.mixes && typeof saved.mixes === 'object' ? saved.mixes : {},
+  kept: saved.kept && typeof saved.kept === 'object' ? saved.kept : {},
   lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',
   favorites: migratedEntries(saved.favorites),
   recents: migratedEntries(saved.recents),

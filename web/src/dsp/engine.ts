@@ -3,7 +3,7 @@ import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { Bed, type BedPlan } from './bed';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
-import { DEFAULT_MIX, type SongMix } from '../core/mix';
+import { DEFAULT_MIX, lift, NATURE, type SongMix } from '../core/mix';
 import { leanOf } from '../core/lean';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
@@ -1132,10 +1132,8 @@ export class LullEngine {
     b.mixer.target = this.songMix;
     const bed = this.bed;
     const nature = b.stage.id === 'nature';
-    const weather = nature ? this.songMix.weather : 0;
-    const wind = (this.trims.wind ?? 0) * weather;
-    const fire = (this.trims.fire ?? 0) * weather;
-    const night = (this.trims.crickets ?? 0) * weather;
+    const put = (k: 'wind' | 'fire' | 'crickets') => lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
+    const wind = put('wind'), fire = put('fire'), night = put('crickets');
     b.bed = bed.on ? bed : undefined;
     b.tide = this.tide;
     if (!bedL) bed.rest();
@@ -1181,8 +1179,8 @@ export class LullEngine {
       if (bedL) {
         // The page fades old and new recordings itself, so they stay outside the glide above.
         bed.tick(bedL[i], bedR![i]);
-        a += bed.left;
-        c += bed.right;
+        a += bed.left * b.mixer.recording;
+        c += bed.right * b.mixer.recording;
       }
       // Apply the same tonal balance to a recorded passage and its live
       // accompaniment. Keep timer and noise levels outside the music faders.

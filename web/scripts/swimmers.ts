@@ -12,6 +12,14 @@ const HEROES: Record<string, { sp: string; roll?: number; yaw?: number; way?: Wa
   focus: { sp: 'manta', roll: 46, yaw: 24, way: 'flap', lit: .44 }, deeperfocus: { sp: 'whaleShark', roll: 20, yaw: 12 }, uplift: { sp: 'turtle', roll: 42, yaw: 14, way: 'flap', lit: .5 }, recovery: { sp: 'eagleRay', roll: 42, yaw: -20, way: 'flap', lit: .44 },
   move: { sp: 'dolphin', roll: 18, yaw: 16 }, wake: { sp: 'turtle', roll: -20, way: 'flap' }, ocean: { sp: 'humpback', roll: 22, yaw: 16 }, skipping: { sp: 'flyingFish', roll: 40, yaw: 18 },
 };
+// The other players of the sixteen songs, under their own names, for the mixing station.
+const CAST: typeof HEROES = {
+  angler: { sp: 'angler' }, lantern: { sp: 'lantern' }, babyHumpback: { sp: 'babyHumpback', roll: 22, yaw: 16 }, combJelly: { sp: 'combJelly', way: 'pulse' },
+  fireflySquid: { sp: 'fireflySquid' }, garibaldi: { sp: 'garibaldi' }, sardine: { sp: 'sardine' }, batRay: { sp: 'batRay', roll: 46, yaw: 22, way: 'flap', lit: .44 },
+  rockfish: { sp: 'rockfish' }, silverside: { sp: 'silverside' }, parrotfish: { sp: 'parrotfish' }, clownfish: { sp: 'clownfish' }, tang: { sp: 'tang' },
+  anemone: { sp: 'anemone', way: 'pulse' }, butterflyfish: { sp: 'butterflyfish' }, wrasse: { sp: 'wrasse' }, sailfish: { sp: 'sailfish', roll: 8, yaw: 8 },
+};
+Object.assign(HEROES, CAST);
 const S = 480;
 const got: { pos?: Float32Array; idx?: Uint32Array } = {};
 const gl = new Proxy({}, { get: (_t, k) => k === 'bufferData'
@@ -105,11 +113,18 @@ function thin(p: P[], e: number): P[] {
 }
 
 const out: Record<string, ReturnType<typeof shape>> = {};
-for (const id of Object.keys(HEROES)) { out[id] = shape(id); console.log(id, HEROES[id].sp, out[id].body.map((l) => l.length).join('+'), '|', out[id].top.map((l) => l.length).join('+')); }
+for (const id of Object.keys(HEROES)) {
+  const h = HEROES[id];
+  if (!SPECIES[h.sp] && !SCHOOLS[h.sp]) { console.log('no body for', h.sp); continue; }
+  out[id] = shape(id); console.log(id, HEROES[id].sp, out[id].body.map((l) => l.length).join('+'), '|', out[id].top.map((l) => l.length).join('+')); }
 const pack = (loops: P[][]) => loops.map((l) => l.map(([x, y]) => `${Math.round(x / S * 1000)} ${Math.round(y / S * 1000)}`).join(' ')).join('|');
 writeFileSync('src/ui/water/animals.ts', `// Made by scripts/swimmers.ts from the sea's own animals. Do not edit by hand.
 /** Outline and lit back of each song's animal, head to the right, in thousandths of a square: "x y x y|next loop". */
 export const ANIMALS: Record<string, { way: 'wave' | 'flap' | 'pulse'; body: string; top: string }> = {
 ${Object.entries(out).map(([id, s]) => `  ${id}: { way: '${s.way}', body: '${pack(s.body)}', top: '${pack(s.top)}' },`).join('\n')}
+};
+/** Which outline shows a kind of animal. */
+export const OUTLINE: Record<string, string> = {
+${[...new Map(Object.keys(out).reverse().map((id) => [HEROES[id].sp, id]))].map(([sp, id]) => `  ${sp}: '${id}',`).join('\n')}
 };
 `);

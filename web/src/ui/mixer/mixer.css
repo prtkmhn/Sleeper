@@ -1,0 +1,30 @@
+/* The mixing station: a stretch of sea, and everything that sounds floats on it. */
+dialog[aria-label="Mix"] .sheet { width:min(100%,680px); }
+.sheet-backdrop :is(.mix-groups,.mix-ready,.mix-does) { display:flex; gap:0 26px; }
+.mix-ready { margin:0 -24px; padding:0 24px; overflow-x:auto; scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg,#0000,#000 24px,#000 calc(100% - 40px),#0000); mask-image:linear-gradient(90deg,#0000,#000 24px,#000 calc(100% - 40px),#0000); }
+.mix-ready::-webkit-scrollbar, .swells::-webkit-scrollbar { display:none; }
+.sheet-backdrop .mix-ready .word { flex:none; white-space:nowrap; font-size:18px; }
+
+.swells { position:relative; display:flex; margin:0 -24px; padding:0 8px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.swells > canvas { position:absolute; left:0; top:0; height:196px; pointer-events:none; }
+.swell { position:relative; flex:1 0 66px; height:236px; touch-action:pan-x; cursor:grab; }
+.swell:active { cursor:grabbing; }
+.swell input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
+.swell:has(input:focus-visible)::after { content:''; position:absolute; inset:4px 3px; border-radius:20px; border:1.5px dashed var(--warm); }
+.floats { position:absolute; left:50%; top:0; display:grid; place-items:center; width:46px; height:46px; color:var(--foam); filter:drop-shadow(0 2px 6px #021420cc); transition:opacity .3s; will-change:transform; }
+.floats > svg { width:32px; height:32px; }
+.swell[data-on] .floats { color:var(--warm); }
+.swell[data-asleep] .floats { opacity:.55; }
+.swell-name { position:absolute; left:1px; right:1px; top:176px; font-size:14px; line-height:1.15; text-align:center; text-shadow:0 1px 5px #021420; color:var(--foam); }
+.swell-name b { display:block; margin-top:3px; font-weight:400; font-size:14px; color:#cfe5e3; font-variant-numeric:tabular-nums lining-nums; }
+.swell[data-on] .swell-name, .swell[data-on] .swell-name b { color:var(--warm); }
+
+.mix-one { min-height:196px; }
+.sheet-backdrop .mix-one > .hint { margin:2px 0 0; }
+.mix-place { display:grid; grid-template-columns:132px 1fr; gap:22px; align-items:center; }
+.places { display:grid; grid-template-columns:repeat(3,44px); grid-auto-rows:34px; margin-left:-10px; }
+.places button { position:relative; }
+.places button::before { content:''; position:absolute; left:50%; top:50%; width:9px; height:9px; margin:-4.5px; border-radius:50%; background:#cfe9ea; opacity:.6; transition:transform .4s cubic-bezier(.3,1.9,.5,1),background .2s,box-shadow .2s,opacity .2s; }
+.places button[aria-pressed=true]::before { transform:scale(1.9); opacity:1; background:radial-gradient(circle at 38% 34%,#fffef6,var(--warm) 70%); box-shadow:0 0 9px 3px #ffe6b070; }
+.place-says { display:block; font-size:15px; line-height:1.3; min-height:2.6em; color:#d4edec; }
+@media (min-width:700px) { .swells { -webkit-mask-image:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000); mask-image:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000); } .swells { justify-content:center; } .swell { flex:0 1 92px; min-width:66px; } .swells:has(.swell:nth-child(10)) { justify-content:flex-start; -webkit-mask-image:linear-gradient(90deg,#000 91%,#0000); mask-image:linear-gradient(90deg,#000 91%,#0000); } .swells:has(.swell:nth-child(10)) .swell { flex-shrink:0; flex-basis:72px; } }

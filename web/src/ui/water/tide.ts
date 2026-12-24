@@ -138,9 +138,10 @@ function frame(ms: number): void {
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
   let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
-    press[i].to(d.down ? 1 : 0, dt); size[i].to(d.r, dt);
+    const r = menu && i > 2 ? 0 : d.r; // a menu brings three drops of its own
+    press[i].to(d.down ? 1 : 0, dt); size[i].to(r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
-    springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(d.r, .3);
+    springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(r, .3);
   });
   const k = 1 - Math.exp(-dt * 2.4);
   look.shallow = blend(look.shallow, goalShallow, k); look.deep = blend(look.deep, goalDeep, k); look.glow = blend(look.glow, goalGlow, k);

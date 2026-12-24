@@ -1,4 +1,4 @@
-import { isSea, type SongMix } from '../core/mix';
+import { isSea, lift, type SongMix } from '../core/mix';
 import type { LayerTrims } from '../core/types';
 import type { StageWorld } from '../core/stage';
 import { Calls, WhaleClicks } from './amb-calls';
@@ -33,6 +33,9 @@ const WORLD_CUTOFF: Record<StageWorld, number> = {
   coral: 18500, lagoon: 5150, kelp: 3500, abyss: 1850,
 };
 
+/** A sound the listener has asked for is heard clearly, however deep the song is. */
+const ADDED_CUTOFF = 5200;
+
 /** Above-water voices lose extra presence through the interface in submerged scenes. */
 export function bedCutoff(world: StageWorld, depth: number, name: BedName): number {
   if (world === 'coral') return WORLD_CUTOFF.coral;
@@ -64,6 +67,7 @@ export class AmbienceMix {
   private activeSlots: Slot[] = [];
   private world: StageWorld | null = null;
   private depth = 0;
+  private written: Readonly<Record<string, number>> = {};
   private position = 0;
   private started = false;
   private legacyFrom = 1;
@@ -81,13 +85,16 @@ export class AmbienceMix {
   }
 
   /** Keep manual levels separate from the slow authored weather transitions. */
-  setMix(mix: SongMix, trims: LayerTrims) {
+  setMix(mix: SongMix, trims: LayerTrims, written: Readonly<Record<string, number>> = {}) {
+    this.written = written;
     for (const slot of this.slots) {
       const family = isSea(slot.name) ? mix.sea : mix.weather;
-      const level = trims[slot.name as keyof LayerTrims] ?? 1;
-      slot.levelTarget = family * level;
+      const own = trims[slot.name as keyof LayerTrims];
+      // A sound the song is not written with stands on its own fader, outside the family.
+      slot.levelTarget = lift(own === undefined ? family : slot.name in written ? family * own : own);
       if (!this.started) slot.level = slot.levelTarget;
     }
+    this.thunder.ask((trims.thunder ?? 0) > 0);
   }
 
   get levels(): Partial<Record<BedName, number>> {
@@ -115,7 +122,7 @@ export class AmbienceMix {
       slot.target = levels[slot.name] ?? 0;
       slot.filterFrom = slot.filter;
       // Preserve the departing source's perspective until it is inaudible.
-      slot.filterTarget = world && slot.target > 0 ? pole(bedCutoff(world, depth, slot.name), this.sr) : slot.filter;
+      slot.filterTarget = world && slot.target > 0 ? pole(slot.name in this.written ? bedCutoff(world, depth, slot.name) : Math.max(ADDED_CUTOFF, bedCutoff(world, depth, slot.name)), this.sr) : slot.filter;
       if (!this.started) slot.gain = slot.target;
       // A previously silent source starts in the destination perspective.
       if (slot.from === 0) slot.filter = slot.filterFrom = slot.filterTarget;

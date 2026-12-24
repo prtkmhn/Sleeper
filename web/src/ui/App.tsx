@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { player } from '../audio/player';
-import { boot, getSession, play, selectMode, startAuto, startPrompt } from '../state/session';
+import { boot, getSession, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
 import { EnergyCard } from './Energy';
 import { GardenScreen, type GardenSheet } from './Garden';
 import { Output } from './Output';
 import { Sheet } from './Sheet';
 import { MixerSheet, SensorsSheet, SessionSheet, SettingsSheet, TimerSheet } from './Sheets';
+import { Mixer } from './mixer/Mixer';
 import { Favorites } from './picker/Favorites';
 import { ListeningLibrary } from './picker/ListeningLibrary';
 import { SoundPicker } from './picker/SoundPicker';
@@ -90,7 +91,8 @@ export function App() {
       {sheet === 'listen' && <ListeningLibrary onClose={close} onBack={openLibrary} />}
       {sheet === 'energy' && <EnergySheet onClose={close} onBack={openLibrary} onChoose={chooseSound} />}
       {sheet === 'timer' && <TimerSheet onClose={close} onSession={(session) => setSheet({ session })} />}
-      {(sheet === 'mix' || sheet === 'noise') && <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />}
+      {(sheet === 'mix' || sheet === 'noise') && (publicStage(soundingModeId())
+        ? <Mixer noiseFirst={sheet === 'noise'} onClose={close} /> : <MixerSheet noiseFirst={sheet === 'noise'} onClose={close} />)}
       {sheet === 'sensors' && <SensorsSheet onClose={close} />}
       {sheet === 'settings' && (
         <SettingsSheet onClose={close} onOutput={() => setSheet('output')} />

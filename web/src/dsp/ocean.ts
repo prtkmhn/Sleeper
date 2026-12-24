@@ -3,12 +3,12 @@
 // (about four minutes a swell) lifts and lowers the whole layer and the music's brightness with it.
 // The Swift port (ios/LullCore/Sources/LullCore/Ocean.swift) follows the same structure and numbers.
 
-import { isSea, type SongMix } from '../core/mix';
+import { isSea, NATURE, type SongMix } from '../core/mix';
 import type { LayerTrims } from '../core/types';
 import { MAX_HZ, MIN_ATTACK } from './soft';
 import { Rng } from '../core/rng';
 import { type Stage, stageFor, type StageWorld } from '../core/stage';
-import { AmbienceMix } from './amb-mix';
+import { AmbienceMix, BED_NAMES } from './amb-mix';
 import { ColoredNoise, Svf, TWO_PI } from './primitives';
 import { type SongSection, weatherBed } from './score';
 
@@ -105,6 +105,9 @@ export class Blip {
 
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
+/** These two songs are played far forward (see tick), so a sound put into them starts lower. */
+const LIFT: Record<string, number> = { rain: .09, ocean: .2 };
+
 export class Ocean {
   private rng: Rng;
   private readonly stageBed: AmbienceMix;
@@ -173,6 +176,7 @@ export class Ocean {
     const stage = p.stage ? stageFor(p.stage) ?? null : null;
     if (stage?.id !== this.stage?.id) this.section = 'start';
     this.stage = stage;
+    if (this.mix) this.stageBed.setMix(this.mix, this.trims, stage?.ambience);
     this.setBedMix(stage ? this.bed(stage) : {}, stage?.world ?? null);
   }
 
@@ -192,26 +196,33 @@ export class Ocean {
   }
   private rain = 0;
   private mix?: SongMix;
-  private manualRain = false;
+  private added = '';
+  private trims: LayerTrims = {};
   setMix(mix: SongMix, trims: LayerTrims) {
     const previous = this.mix;
     this.mix = mix;
-    const changed = this.manualRain !== (trims.rain !== undefined);
-    this.manualRain = trims.rain !== undefined;
-    this.stageBed.setMix(mix, trims);
+    this.trims = trims;
+    const added = BED_NAMES.filter((name) => trims[name as keyof LayerTrims]).join();
+    const changed = this.added !== added;
+    this.added = added;
+    this.stageBed.setMix(mix, trims, this.stage?.ambience);
     if (this.stage && (changed || !!previous?.sea !== !!mix.sea || !!previous?.weather !== !!mix.weather))
       this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, .12);
   }
   private bed(stage: Stage): Readonly<Record<string, number>> {
+    const lift = LIFT[stage.id] ?? 1;
     let bed = weatherBed(stage.id, stage.ambience, this.section);
     // A song with no weather or sea starts with that fader down. Raising
     // it brings in actual rain or surf without replacing the authored bed.
     if (this.mix) {
       const names = Object.keys(stage.ambience);
-      if (this.mix.sea && !names.some(isSea)) bed = { ...bed, waves: .35 };
-      if (this.mix.weather && names.every(isSea)) bed = { ...bed, rain: .28 };
+      if (this.mix.sea && !names.some(isSea)) bed = { ...bed, waves: NATURE.waves * lift };
+      if (this.mix.weather && names.every(isSea)) bed = { ...bed, rain: NATURE.rain * lift };
     }
-    if (stage.id === 'nature' && this.manualRain) return { ...bed, rain: .52 };
+    // Any other sound the listener has put in.
+    const added = BED_NAMES.filter((name) => !(name in bed) && this.trims[name as keyof LayerTrims]);
+    if (added.length) bed = { ...bed, ...Object.fromEntries(added.map((name) => [name, NATURE[name] * lift])) };
+    if (stage.id === 'nature' && this.trims.rain !== undefined) return { ...bed, rain: .52 };
     return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
   get strikes(): number { return this.stageBed.strikes; }

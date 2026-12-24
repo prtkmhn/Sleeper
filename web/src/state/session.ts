@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
-import { adaptSound, mixFor, type MixKey } from '../core/mix';
+import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
 import { eraAt } from '../core/garden';
 import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
@@ -526,6 +526,29 @@ export function setTrim(layer: string, v: number): void {
   const id = soundingModeId();
   settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }), true);
   sendMix(id);
+}
+/** One sound of nature up or down, whatever family it belongs to. */
+export function setNature(name: NatureName, v: number): void {
+  const id = soundingModeId(), st = settings.get();
+  const { mix, trims } = unfold(id, st.mixes[id] ?? {}, mixFor(id, st), st.trims[id] ?? {});
+  chooseMix({ mix, trims: { ...trims, [name]: v } });
+}
+/** Every fader of the song at once: a ready mix, or the one you kept. Where the animals live stays. */
+export function chooseMix({ mix, trims }: Mixed): void {
+  const id = soundingModeId();
+  settings.set((s) => ({ mixes: { ...s.mixes, [id]: mix }, trims: { ...s.trims, [id]: trims } }), true);
+  sendMix(id);
+}
+/** Lets someone hear one sound alone. Nothing is saved; null goes back to the mix. */
+export function hearOnly(alone: (Mixed & { hush?: number }) | null): void {
+  const st = settings.get();
+  if (alone) player.setTrims(alone.trims, songMix(alone.mix)); else sendMix(soundingModeId());
+  player.setHush(alone ? alone.hush ?? 0 : st.hush, st.hushColor);
+}
+/** Keeps the mix of this song as it is now, to come back to. */
+export function keepMix(): void {
+  const id = soundingModeId();
+  settings.set((s) => ({ kept: { ...s.kept, [id]: { mix: s.mixes[id] ?? {}, trims: s.trims[id] ?? {}, hush: s.hush, hushColor: s.hushColor } } }));
 }
 /** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
 export function setPart(voice: import('../core/types').Part, shape: import('../core/voices').PartShape): void {

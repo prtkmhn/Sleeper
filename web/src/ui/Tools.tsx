@@ -1,0 +1,48 @@
+import type { ReactNode } from 'react';
+import { mixFor } from '../core/mix';
+import { soundingModeId, useSession } from '../state/session';
+import { useSettings } from '../state/store';
+import { tempLabel } from './format';
+import { Gear, Globe, Headphones, Heart, Sensors } from './icons';
+import { NOISE_ICON, PIECE_ICON } from './mixer/sounds';
+import { Sheet } from './Sheet';
+import { tiltSupported } from './tilt';
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+const draw = (d: string, more?: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><path d={d} />{more}</svg>;
+export const MixIcon = () => draw('M2 16c3.2 0 3.8-8.5 7-8.5S12.8 16 16 16s3-3.5 6-3.5M4.5 20h15', <circle cx="9" cy="3.8" r="1.7" fill="currentColor" stroke="none" />);
+export const ToolsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true" {...line}><circle cx="8.5" cy="14.5" r="5" /><circle cx="16.8" cy="8.8" r="3.2" /><circle cx="17.8" cy="17.8" r="1.9" /></svg>;
+
+export type ToolId = 'mix' | 'noise' | 'mood' | 'favorite' | 'day' | 'tilt' | 'output' | 'map' | 'help' | 'journey' | 'music' | 'settings' | 'end';
+
+/** Every tool as a bubble that already says how it stands. */
+export function Tools({ onPick, onClose, favorite, map, journey, inSession }: {
+  onPick(id: ToolId): void; onClose(): void; favorite: boolean; map: boolean; journey: boolean; inSession: boolean;
+}) {
+  const s = useSession(), st = useSettings(), id = soundingModeId();
+  const written = mixFor(id, { ...st, mixes: {} }), now = mixFor(id, st);
+  const changed = Object.values(st.trims[id] ?? {}).some((v) => v !== 1) || (Object.keys(now) as (keyof typeof now)[]).some((k) => now[k] !== written[k]);
+  const day = [s.heartRate && `${s.heartRate} bpm`, s.weather && tempLabel(s.weather.temperatureC), s.stepsOn && 'steps'].filter(Boolean).join(' · ');
+  const list: [ToolId, string, string, ReactNode, boolean?][] = [
+    ['mix', 'Mix', changed ? 'yours' : 'as written', <MixIcon />, changed],
+    ['noise', 'Noise', st.hush > 0 ? st.hushColor : 'off', NOISE_ICON, st.hush > 0],
+    ['mood', 'Mood', 'say how you feel', draw('M4 11.5c0-4 3.6-7 8-7s8 3 8 7-3.6 7-8 7c-1 0-2-.2-3-.5L4.5 20l1-3.6C4.5 15 4 13.4 4 11.5ZM8.8 12.5c1.9 2 4.5 2 6.4 0')],
+    ['favorite', 'Favorite', favorite ? 'kept' : 'add', <Heart on={favorite} />, favorite],
+    ['day', 'Body and weather', day || 'off', <Sensors />, !!day],
+    ...(tiltSupported() ? [['tilt', 'Tilt to look', st.tilt ? 'on' : 'off', draw('M8.2 4.2 15 2.4a1.5 1.5 0 0 1 1.8 1.1l3.6 13.3a1.5 1.5 0 0 1-1 1.8L12.6 20.5a1.5 1.5 0 0 1-1.9-1L7.1 6a1.5 1.5 0 0 1 1.1-1.8ZM4 9.5C2.5 13 3 17 5.5 20'), st.tilt] as [ToolId, string, string, ReactNode, boolean]] : []),
+    ['output', 'Audio output', 'where it plays', <Headphones />],
+    ...(map ? [['map', 'Ocean map', 'four worlds', <Globe />] as [ToolId, string, string, ReactNode]] : []),
+    ...(journey ? [['journey', 'Journey of life', 'the long story', draw('M12 12c0-1 1.5-1 1.5.500 0 2-3.5 2-3.5-1 0-3.5 6-3.5 6 1 0 5.5-8.5 5-8.5-1.5C7.5 4.5 18.5 4 19 12c.3 5-4 8.5-9 8')] as [ToolId, string, string, ReactNode]] : []),
+    ['music', 'All the music', 'every piece', PIECE_ICON],
+    ['help', 'How to play', 'every gesture', draw('M9 12V5.5a1.6 1.6 0 0 1 3.2 0V11m0-1a1.6 1.6 0 0 1 3.2 0v1.5m0-.5a1.5 1.5 0 0 1 3 0V15c0 3.5-2.2 6-5.7 6-2.7 0-4-1-5.3-3.2L5 13.8c-.7-1.4 1.2-2.5 2.2-1.3L9 14.5')],
+    ['settings', 'Settings', 'and your week', <Gear />],
+    ...(inSession ? [['end', 'End session', 'back to the song', draw('M7 7h10v10H7z')] as [ToolId, string, string, ReactNode]] : []),
+  ];
+  return <Sheet title="Tools" onClose={onClose}>
+    <div className="tools">
+      {list.map(([tool, name, state, icon, on]) => <button key={tool} className={on ? 'tool on' : 'tool'} onClick={() => onPick(tool)}>
+        <span className="tool-drop">{icon}</span><b>{name}</b><i>{state}</i>
+      </button>)}
+    </div>
+  </Sheet>;
+}

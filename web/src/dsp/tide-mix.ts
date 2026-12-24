@@ -9,6 +9,7 @@ export class TideMix {
   movement = 0;
   ambience = 1;
   music = 1;
+  recording = 1;
   animals = 1;
   melody = 1;
   bass = 1;
@@ -36,6 +37,7 @@ export class TideMix {
     this.fish += (Math.min(1, Math.max(0, (tide - .12) / .38)) ** .3 - this.fish) * k;
     this.movement += (Math.max(0, 2 * tide - 1) - this.movement) * k;
     this.music += (m.music - this.music) * k;
+    this.recording += (m.recording - this.recording) * k;
     this.animals += (m.animals - this.animals) * k;
     this.melody += (m.melody - this.melody) * k;
     this.bass += (m.bass - this.bass) * k;

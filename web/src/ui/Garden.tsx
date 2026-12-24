@@ -16,13 +16,14 @@ import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
 import { conductGesture } from './gestures';
-import { countdown } from './format';
+import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
 import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
-import { Sheet } from './Sheet';
+import { Tools, type ToolId } from './Tools';
+import './tools.css';
 import { Output } from './Output';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
@@ -342,6 +343,27 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]
     : list.map((id) => ({ id, name: id === base.id ? title : STAGES[id]?.name ?? modeById(id).name }));
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
+  const hour = date.getHours();
+  const follows = [hour < 5 ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : hour < 21 ? 'Evening' : 'Night',
+    s.weather && `${tempLabel(s.weather.temperatureC)} ${condLabel(s.weather.condition).toLowerCase()}`, s.heartRate && `${s.heartRate} bpm`,
+    s.stepsOn && s.cadence > 0 && `${Math.round(s.cadence)} steps a minute`, !s.weather && !s.heartRate && 'add weather or pulse'].filter(Boolean).join(' · ');
+  const useTool = async (id: ToolId) => {
+    if (id === 'favorite') { toggleFavorite(favKey); return; }
+    if (id === 'tilt') {
+      if (!st.tilt && tiltNeedsAsk() && await askTilt() !== 'granted') { setMenu(false); say('Motion access is off for this site'); return; }
+      settings.set({ tilt: !st.tilt }); return;
+    }
+    setMenu(false);
+    if (id === 'mix' || id === 'noise' || id === 'settings') onSheet(id);
+    else if (id === 'day') onSheet('sensors');
+    else if (id === 'mood') { openMap(false); mood(); }
+    else if (id === 'output') setOutput(true);
+    else if (id === 'map') openMap(!mapOn);
+    else if (id === 'help') setShowGuide(true);
+    else if (id === 'journey') { openMap(false); void startSession('journey'); }
+    else if (id === 'end') endSession();
+    else if (id === 'music') location.search = '?music';
+  };
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
   const tips=near ? CLOSE_STEPS.filter(({id})=>!['duet','next'].includes(id) || (api?.groups.length??0)>1)
@@ -366,6 +388,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <header className="g-head">
         <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
+        {!mapOn && !era && !closingJourney && <button className="now-line" aria-label={'The music follows: ' + follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
         {mapOn && <p className="g-sub">Tap a world to dive</p>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
@@ -407,50 +430,19 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           }} />
         </>}
         <Dock song={base.id} playing={s.playing} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
-          onToggle={toggle} onSounds={() => onSheet('library')} onTools={() => setMenu(true)} />
+          onToggle={toggle} onSounds={() => onSheet('library')} onMix={() => onSheet('mix')} onTools={() => setMenu(true)} />
       </footer>
 
-      {!mapOn && !closingJourney && <aside className="desk" aria-label="Help and tools">
+      {!mapOn && !closingJourney && <aside className="desk" aria-label="Help">
         <button onClick={()=>setShowGuide(true)}>How to play</button>
-        <button onClick={()=>setMenu(true)}>Tools</button>
       </aside>}
       <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
-        <Sheet title="Tools" onClose={() => setMenu(false)}>
-          <h3>This song</h3>
-          <div className="water-options">
-            <button onClick={() => { setMenu(false); onSheet('mix'); }}>Mix</button>
-            <button aria-pressed={st.favorites.includes(favKey)} onClick={() => toggleFavorite(favKey)}>{st.favorites.includes(favKey) ? 'Favorite ♥' : 'Add to favorites'}</button>
-            <button onClick={() => { setMenu(false); openMap(false); mood(); }}>Describe a mood</button>
-            <button onClick={() => { setMenu(false); onSheet('noise'); }}>Noise colors</button>
-            {sp && <button onClick={() => { setMenu(false); endSession(); }}>End session</button>}
-          </div>
-          <h3>Your body and phone</h3>
-          <div className="water-options">
-            <button className="tool-inputs" onClick={() => { setMenu(false); onSheet('sensors'); }}>Heart rate, steps and weather</button>
-            {tiltSupported() && <button onClick={async () => {
-              if (!st.tilt && tiltNeedsAsk() && await askTilt() !== 'granted') {
-                setMenu(false); say('Motion access is off for this site'); return;
-              }
-              settings.set({ tilt: !st.tilt });
-            }}>{st.tilt ? 'Turn off tilt' : 'Tilt to look around'}</button>}
-            <button onClick={() => { setMenu(false); setOutput(true); }}>Audio output</button>
-          </div>
-          <h3>Help and more</h3>
-          <div className="water-options">
-            {status.state === 'ready' && <button onClick={() => { setMenu(false); openMap(!mapOn); }}>{mapOn ? 'Close map' : 'Ocean map'}</button>}
-            <button onClick={() => { setMenu(false); setShowGuide(true); }}>How to play</button>
-            {!era && <button onClick={() => { setMenu(false); openMap(false); void startSession('journey'); }}>Journey of life</button>}
-            <button onClick={() => { setMenu(false); onSheet('settings'); }}>Settings</button>
-          </div>
-          <p className="hint">{matchMedia('(pointer:coarse)').matches
-            ? 'Tap an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it. Flick it up for a leap, lead it onto another for a duet. Swipe open water to change songs, hold it to call everyone and draw them a melody, press two fingers to settle them, spread two fingers for the map.'
-            : 'Click an animal for a short solo. Lead it to one of the nine lights and it lives there: up plays high and quick, down low and long. Lead it off the side to free it, or onto another for a duet. Swipe through a group to scatter it. Hold the water and draw a melody. Double-click to swim there.'}</p>
-          <p className="hint">Slide from Calm to Full to bring in the animals, then bass and movement. Open Sounds and choose Mix to adjust this song.</p>
-        </Sheet>
+        <Tools onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
+          map={status.state === 'ready'} journey={!era} inSession={!!sp} />
       )}
     </main>
   );
