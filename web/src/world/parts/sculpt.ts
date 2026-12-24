@@ -1,0 +1,338 @@
+// The sculptor. Each animal is modelled like clay: rounded masses (skull, muscle, belly) melt into one another,
+// folds and sockets are pressed in, and the result is wrapped in one continuous skin of small triangles.
+// Fins are thin foils that grow out of the flesh. Nothing is loaded from a model file.
+// Lengths are in body lengths: x runs from the nose (+.5) to the tail (-.5), y is up, z is the animal's side.
+import { type V3, add, clamp, cross, mix, norm, scale, smooth } from '../math';
+
+/** How far a point is from the animal's skin, roughly: below zero inside. Only asked for z >= 0, the other side mirrors it. */
+export type Field = (x: number, y: number, z: number) => number;
+
+export const melt = (a: number, b: number, k: number): number => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+/** Keeps only what is inside both. */
+export const carve = (a: number, b: number, k: number): number => -melt(-a, -b, k);
+
+/** An egg, turned by `turn` in the side view. */
+export function egg(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, turn = 0): Field {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  return (x, y, z) => {
+    const X = x - cx, Y = y - cy, a = (X * c + Y * s) / rx, b = (Y * c - X * s) / ry, d = (z - cz) / rz;
+    const k = Math.sqrt(a * a + b * b + d * d);
+    if (k < 1e-4) return -Math.min(rx, ry, rz);
+    const e = Math.sqrt(a * a / (rx * rx) + b * b / (ry * ry) + d * d / (rz * rz));
+    return k * (k - 1) / e;
+  };
+}
+
+/** A limb between two points, thick at one end and thin at the other. */
+export function limb(a: V3, b: V3, ra: number, rb: number, flat = 1): Field {
+  const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], q = 1 / (X * X + Y * Y + Z * Z);
+  return (x, y, z) => {
+    const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * X + py * Y + pz * Z) * q);
+    return Math.hypot(px - X * t, (py - Y * t) / flat, pz - Z * t) - (ra + (rb - ra) * t);
+  };
+}
+
+/** A smooth line through [at, value, value ...] rows, ready to be read many times. */
+export function curve(rows: number[][], n = 256): (at: number, k: number) => number {
+  const wide = rows[0].length - 1, out = new Float32Array((n + 1) * wide), from = rows[0][0], span = rows[rows.length - 1][0] - from;
+  let i = 0;
+  for (let j = 0; j <= n; j++) {
+    const u = from + span * j / n;
+    while (i < rows.length - 2 && rows[i + 1][0] < u) i++;
+    const a = rows[Math.max(0, i - 1)], b = rows[i], c = rows[i + 1], d = rows[Math.min(rows.length - 1, i + 2)], h = c[0] - b[0] || 1, t = clamp((u - b[0]) / h);
+    for (let k = 1; k <= wide; k++) {
+      // Monotone slopes: a smooth line that never bulges past its own points.
+      const s = (c[k] - b[k]) / h, l = i > 0 ? (b[k] - a[k]) / (b[0] - a[0]) : s, r = i < rows.length - 2 ? (d[k] - c[k]) / (d[0] - c[0]) : s;
+      const m0 = l * s <= 0 ? 0 : 2 * l * s / (l + s), m1 = r * s <= 0 ? 0 : 2 * r * s / (r + s), t2 = t * t, t3 = t2 * t;
+      out[j * wide + k - 1] = (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * h * m0 + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * h * m1;
+    }
+  }
+  return (at, k) => {
+    const s = clamp((at - from) / span) * n, j = Math.min(n - 1, Math.floor(s)), f = s - j;
+    return out[j * wide + k] * (1 - f) + out[(j + 1) * wide + k] * f;
+  };
+}
+
+/** The trunk: rows of [along 0 nose .. 1 tail, half width, height above the middle line, depth below it, middle line, squareness]. */
+export function trunk(rows: number[][]): Field {
+  const c = curve(rows.map(r => r.length > 5 ? r : [...r, 2]));
+  const from = rows[0][0], to = rows[rows.length - 1][0];
+  return (x, y, z) => {
+    const u = .5 - x, k = u < from ? from : u > to ? to : u, w = Math.max(.0012, c(k, 0)), dy = y - c(k, 3), h = Math.max(.0012, dy > 0 ? c(k, 1) : c(k, 2)), p = c(k, 4);
+    const a = Math.abs(z) / w, b = Math.abs(dy) / h, over = u < from ? from - u : u > to ? u - to : 0;
+    const r = p === 2 ? Math.sqrt(a * a + b * b) : (a ** p + b ** p) ** (1 / p);
+    // Distance across the oval, eased by its steepest side.
+    const e = r < 1e-4 ? 1 / Math.min(w, h) : Math.sqrt((a / w) ** 2 + (b / h) ** 2) / Math.sqrt(a * a + b * b);
+    const d = (r - 1) / e;
+    return over ? Math.hypot(Math.max(0, d), over) + Math.min(0, d) * .2 : d;
+  };
+}
+
+/** A fin: rows of [along the span 0..1, front edge, back edge], both measured backwards from the root. */
+export interface Blade {
+  /** 1 tail, 2 at the side (made twice), 3 on the middle line. */
+  part: 1 | 2 | 3;
+  root: V3; span: V3; long: number; edge: number[][];
+  chord?: V3;
+  /** Half its thickness against its width, how it curls (up or down, in span lengths), how thick the root is. */
+  thick?: number; curl?: number; root2?: number;
+  /** Bumps along the front edge, and notches at the back between the rays. */
+  knobs?: number; notch?: number;
+  ribs?: number;
+  /** Both lobes of a fluke: a side fin that belongs to the tail. */
+  pair?: boolean;
+  /** A thin sheet standing on the body, as on fish: the span runs along its foot and the chord out to its free edge. */
+  fan?: boolean;
+  /** Bends with the body along its whole width, like a ray's wing. */
+  flow?: boolean;
+  /** Too small to be worth drawing far away. */
+  small?: boolean;
+}
+
+/** A fin's outline as rows, read from a drawn line of points: `along` picks the direction that is walked. */
+export function outline(points: [number, number][], along: 0 | 1, rows = 24, closed = true): number[][] {
+  const n = points.length, line: number[][] = [], other = 1 - along;
+  for (let i = 0; i < (closed ? n : n - 1); i++) for (let k = 0; k < 6; k++) {
+    const g = (j: number) => points[closed ? (j + n) % n : Math.max(0, Math.min(n - 1, j))], [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)], t = k / 6;
+    line.push([0, 1].map(m => b[m] + .5 * t * (c[m] - a[m] + t * (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m] + t * (3 * (b[m] - c[m]) + d[m] - a[m])))));
+  }
+  if (!closed) line.push([...points[n - 1]]);
+  const lo = Math.min(...line.map(p => p[along])), hi = Math.max(...line.map(p => p[along])), out: number[][] = [];
+  for (let i = 0; i <= rows; i++) {
+    const at = lo + (hi - lo) * Math.min(.998, Math.max(.002, i / rows)); let a = Infinity, b = -Infinity;
+    for (let j = 0; j < line.length - (closed ? 0 : 1); j++) {
+      const p = line[j], q = line[(j + 1) % line.length];
+      if ((p[along] - at) * (q[along] - at) > 0 || p[along] === q[along]) continue;
+      const v = p[other] + (q[other] - p[other]) * (at - p[along]) / (q[along] - p[along]);
+      a = Math.min(a, v); b = Math.max(b, v);
+    }
+    if (a <= b) out.push([i / rows, a, b]);
+  }
+  out[0][0] = 0; out[out.length - 1][0] = 1;
+  return Object.assign(out, { from: lo, to: hi });
+}
+
+export interface Eye { at: V3; r: number; look: V3 }
+
+export interface Form {
+  /** The box round the flesh: x from, x to, y from, y to, z to. */
+  box: [number, number, number, number, number];
+  field: Field;
+  blades: Blade[];
+  eye?: Eye;
+  /** Triangles per body length at full detail. */
+  fine: number;
+  /** GLSL: void paint(Spot s, inout Coat c). */
+  skin: string;
+  /** Extra geometry in body lengths, painted as the given part. */
+  more?: (tube: (points: V3[], radius: (t: number) => number, part: number, sides?: number) => void) => void;
+  iris?: V3;
+  /** Carries the eight loose squares that become bubbles, sand or a meal. */
+  props?: boolean;
+  /** The trunk's own rows. A far-off copy is drawn straight from them, with very few triangles. */
+  rows?: number[][];
+  /** Numbers the painter needs, by name. */
+  inks?: Record<string, number[]>;
+}
+
+export interface Cast {
+  pos: Float32Array; nrm: Float32Array; uv: Float32Array; skin: Float32Array; idx: Uint32Array;
+  /** Only for the painter: across and along the fin, and how open the skin is to the water. */
+  fin: Float32Array; ao: Float32Array;
+  /** Width over height of the painted sheet, and how many body lengths it is wide. */
+  sheet: { w: number; h: number };
+  /** From the middle to the furthest tip. */
+  reach: number;
+}
+
+const EDGE = .012;
+
+/** Wraps the flesh in triangles: one half, then its mirror. */
+function wrap(form: Form, cells: number) {
+  const { field, box } = form, h = 1 / cells, [x0, x1, y0, y1, z1] = box;
+  const nx = Math.ceil((x1 - x0) / h) + 3, ny = Math.ceil((y1 - y0) / h) + 3, nz = Math.ceil(z1 / h) + 3, B = 4;
+  const X = (i: number) => x0 + (i - 1) * h, Y = (j: number) => y0 + (j - 1) * h, Z = (k: number) => (k - .5) * h;
+  const at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
+  const v = new Float32Array(nx * ny * nz).fill(1), reach = h * B * 1.35;
+  // Only the water close to the skin is looked at in full.
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+    const near = field(X(i + B / 2), Y(j + B / 2), Math.abs(Z(k + B / 2)));
+    const ke = Math.min(nz, k + B), je = Math.min(ny, j + B), ie = Math.min(nx, i + B);
+    for (let c = k; c < ke; c++) for (let b = j; b < je; b++) for (let a = i; a < ie; a++)
+      v[at(a, b, c)] = Math.abs(near) > reach ? near : field(X(a), Y(b), Math.abs(Z(c)));
+  }
+  const id = new Int32Array(nx * ny * nz).fill(-1), pos: number[] = [], quads: number[] = [];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let mask = 0, n = 0, sx = 0, sy = 0, sz = 0;
+    const o = at(i, j, k);
+    for (let c = 0; c < 8; c++) if (v[o + (c & 1) + (c >> 1 & 1) * nx + (c >> 2) * nx * ny] < 0) mask |= 1 << c;
+    if (mask === 0 || mask === 255) continue;
+    for (let c = 0; c < 8; c++) for (const bit of [1, 2, 4]) {
+      if (c & bit) continue;
+      const e = c | bit;
+      if (!(mask >> c & 1) === !(mask >> e & 1)) continue;
+      const a = v[o + (c & 1) + (c >> 1 & 1) * nx + (c >> 2) * nx * ny], b = v[o + (e & 1) + (e >> 1 & 1) * nx + (e >> 2) * nx * ny], t = a / (a - b);
+      sx += (c & 1) + (bit === 1 ? t : 0); sy += (c >> 1 & 1) + (bit === 2 ? t : 0); sz += (c >> 2) + (bit === 4 ? t : 0); n++;
+    }
+    id[o] = pos.length / 3;
+    pos.push(X(i) + sx / n * h, Y(j) + sy / n * h, k === 0 ? 0 : Z(k) + sz / n * h);
+  }
+  const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) quads.push(a, c, b, a, d, c); else quads.push(a, b, c, a, c, d); };
+  for (let k = 0; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const o = at(i, j, k), s = v[o] < 0;
+    if (k > 0 && s !== v[o + 1] < 0) quad(id[o - nx - nx * ny], id[o - nx * ny], id[o], id[o - nx], !s);
+    if (k > 0 && s !== v[o + nx] < 0) quad(id[o - 1 - nx * ny], id[o - 1], id[o], id[o - nx * ny], !s);
+    if (s !== v[o + nx * ny] < 0) quad(id[o - 1 - nx], id[o - nx], id[o], id[o - 1], !s);
+  }
+  return { pos, quads, h };
+}
+
+/** A plain tube along the trunk, for a fish a finger's width long. */
+function loft(rows: number[][], rings: number, half: number) {
+  const c = curve(rows), from = rows[0][0], to = rows[rows.length - 1][0], pos: number[] = [], quads: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings, u = from + (to - from) * t ** 1.35, end = i === 0 ? .25 : 1;
+    for (let j = 0; j <= half; j++) {
+      const a = -Math.PI / 2 + Math.PI * j / half, s = Math.sin(a);
+      pos.push(.5 - u, c(u, 3) + (s > 0 ? c(u, 1) : c(u, 2)) * s * end, j === 0 || j === half ? 0 : c(u, 0) * Math.cos(a) * end);
+      if (i && j) { const k = i * (half + 1) + j; quads.push(k - half - 2, k - half - 1, k, k - half - 2, k, k - 1); }
+    }
+  }
+  return { pos, quads, h: .03 };
+}
+
+export function slope(field: Field, x: number, y: number, z: number, e: number): V3 {
+  const f = (a: number, b: number, c: number) => field(a, b, Math.abs(c));
+  return [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)];
+}
+
+/** How open a point of skin is to the water around it: folds and armpits are dark. */
+function open(field: Field, p: V3, n: V3): number {
+  let shut = 0, sum = 0;
+  for (const [s, w] of [[.008, 1], [.02, .9], [.045, .7], [.09, .5]]) { const d = field(p[0] + n[0] * s, p[1] + n[1] * s, Math.abs(p[2] + n[2] * s)); shut += w * clamp(1 - d / s); sum += w; }
+  return 1 - .85 * shut / sum;
+}
+
+/** Builds the whole animal. `detail` 1 is the closest look, .12 a far one; the painted sheet fits them all. */
+export function sculpt(form: Form, detail: number): Cast {
+  const { field, box: [x0, x1, y0, y1, z1] } = form;
+  const P: number[] = [], N: number[] = [], U: number[] = [], S: number[] = [], F: number[] = [], A: number[] = [], I: number[] = [];
+  // The sheet: the flank, the back and the belly under each other, then every fin.
+  const W = x1 - x0, G = EDGE, side = y1 - y0, plan = 2 * z1;
+  const tiles: { x: number; y: number; w: number; h: number }[] = [];
+  let shelf = 2 * side + 2 * plan + 5 * G, row = 0, x = G;
+  for (const b of form.blades) for (let f = 0; f < (b.part === 2 || b.pair ? 2 : 1); f++) {
+    const lo = Math.min(...b.edge.map(e => e[1])), hi = Math.max(...b.edge.map(e => e[2])), w = b.long, h = hi - lo;
+    if (x + w + G > W + 2 * G) { shelf += row + G; row = 0; x = G; }
+    tiles.push({ x, y: shelf, w, h }); x += w + G; row = Math.max(row, h);
+  }
+  const sheet = { w: Math.max(W + 2 * G, ...tiles.map(t => t.x + t.w + G)), h: shelf + row + G };
+  const put = (p: V3, n: V3, u: number, part: number, s: number, t: number, flip: number, c: number, along: number, ao: number) => {
+    P.push(...p); N.push(...n); U.push(u, part); S.push(s / sheet.w, t / sheet.h, flip); F.push(c, along); A.push(ao); return P.length / 3 - 1;
+  };
+
+  const far = detail < .4 && form.rows;
+  const { pos, quads, h } = far ? loft(far, Math.round(7 + 38 * detail), detail < .2 ? 4 : 6) : wrap(form, Math.max(26, form.fine * Math.min(1, .2 + .8 * detail)));
+  const count = pos.length / 3, nrm: V3[] = [], ao: number[] = [];
+  for (let i = 0; i < count; i++) {
+    let p: V3 = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+    const mid = p[2] === 0;
+    // Settle every corner onto the skin itself.
+    if (!far) for (let k = 0; k < 2; k++) {
+      const e = h * .3, g = slope(field, ...p, e), q = (g[0] ** 2 + g[1] ** 2 + g[2] ** 2) / (4 * e * e), d = field(p[0], p[1], Math.abs(p[2]));
+      const s = clamp(d / Math.max(.05, q), -h, h) / (2 * e);
+      // A tip finer than one cell could be thrown off the paint.
+      p = [clamp(p[0] - g[0] * s, x0, x1), clamp(p[1] - g[1] * s, y0, y1), mid ? 0 : clamp(p[2] - g[2] * s, 0, z1)];
+    }
+    pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2];
+    const g = slope(field, ...p, far ? .012 : h * .55); if (mid) g[2] = 0;
+    const n = norm(g); nrm.push(n); ao.push(open(field, p, n));
+  }
+  const known = new Map<number, number>();
+  const corner = (i: number, chart: number, mirror: number) => {
+    if (chart === 0 && mirror < 0) chart = 3;
+    const key = (i * 4 + chart) * 2 + (mirror < 0 ? 1 : 0), had = known.get(key);
+    if (had !== undefined) return had;
+    const p: V3 = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2] * mirror], n: V3 = [nrm[i][0], nrm[i][1], nrm[i][2] * mirror];
+    const s = G + p[0] - x0, t = chart === 0 ? G + p[1] - y0 : chart === 3 ? side + 2 * plan + 4 * G + p[1] - y0 : side + 2 * G + (chart - 1) * (plan + G) + z1 + p[2];
+    const v = put(p, n, clamp(.5 - p[0]), 0, s, t, 1, 0, 0, ao[i]);
+    known.set(key, v); return v;
+  };
+  for (let q = 0; q < quads.length; q += 3) {
+    const a = quads[q], b = quads[q + 1], c = quads[q + 2];
+    const up = nrm[a][1] + nrm[b][1] + nrm[c][1], out = nrm[a][2] + nrm[b][2] + nrm[c][2];
+    const chart = Math.abs(up) > out * 1.15 ? up > 0 ? 1 : 2 : 0;
+    I.push(corner(a, chart, 1), corner(b, chart, 1), corner(c, chart, 1), corner(a, chart, -1), corner(c, chart, -1), corner(b, chart, -1));
+  }
+
+  let tile = 0;
+  for (const b of form.blades) {
+    const both = b.part === 2 || b.pair;
+    if (b.small && detail < .2) { tile += both ? 2 : 1; continue; }
+    const tiny = far && detail < .2, ribs = tiny ? b.part === 2 ? 3 : 5 : Math.max(5, Math.round((b.ribs ?? 26) * Math.min(1, .3 + detail))), n = tiny ? 2 : b.fan ? Math.max(3, Math.round(6 * Math.min(1, .3 + detail))) : Math.max(4, Math.round(12 * Math.min(1, .3 + detail)));
+    const span = norm(b.span), back0 = b.chord ?? [-1, 0, 0], k = back0[0] * span[0] + back0[1] * span[1] + back0[2] * span[2];
+    const chord = norm(add(back0, scale(span, -k))), face = both ? norm(cross(span, chord)) : [0, 0, 1] as V3;
+    if (both && face[1] < 0) for (let i = 0; i < 3; i++) face[i] *= -1;
+    const edge = curve(b.edge), lo = Math.min(...b.edge.map(e => e[1])), rootWide = edge(0, 1) - edge(0, 0);
+    for (const mirror of both ? [1, -1] : [1]) for (const top of [1, -1]) {
+      const spot = tiles[both && top < 0 ? tile + 1 : tile], base = P.length / 3;
+      for (let i = 0; i <= ribs; i++) {
+        const t = i / ribs, s = b.fan ? t : 1 - (1 - t) ** 1.25;
+        let fore = edge(s, 0), aft = edge(s, 1);
+        if (b.knobs) fore -= b.knobs * Math.max(0, Math.sin(s * 47 + 1)) ** 2 * Math.sin(Math.PI * Math.min(1, s * 1.05));
+        if (b.notch) aft -= b.notch * (.5 + .5 * Math.cos(s * 40)) * smooth(0, .3, s);
+        const wide = Math.max(.0004, aft - fore);
+        for (let j = 0; j <= n; j++) {
+          const c = .5 - .5 * Math.cos(j / n * Math.PI), body = 2.9 * (.2969 * Math.sqrt(c) - .126 * c - .3516 * c * c + .2843 * c ** 3 - .1036 * c ** 4);
+          const slim = (1 - .45 * s) * Math.sqrt(Math.max(0, 1 - s ** 6)), root = (b.root2 ?? .5) * rootWide * Math.max(0, 1 - s / .22) ** 2.4 * Math.sin(Math.PI * clamp(c, .04, .96)) ** .6;
+          const lift = b.fan ? (b.thick ?? .005) * (1 - .8 * c) * Math.sqrt(Math.min(1, wide * 40)) : (b.thick ?? .1) * wide * body * slim + root * .34, curl = (b.curl ?? 0) * b.long * s * s;
+          const off = top * lift + curl;
+          let p = add(b.root, add(scale(span, s * b.long), add(scale(chord, fore + wide * c), scale(face, off))));
+          // Roundness across the foil.
+          const lean = top * (j === 0 ? 0 : 1);
+          let q = b.fan ? scale(face, top) : norm(add(scale(face, lean * (.35 + .65 * Math.min(1, 3.2 * c)) + (j === n ? top * .3 : 0)), scale(chord, (c < .5 ? -1 : .35) * (1 - Math.min(1, 3.4 * Math.min(c, 1 - c + .12))) * .9)));
+          const d = field(p[0], p[1], Math.abs(p[2])), near = 1 - smooth(-.004, b.fan ? .016 : .055, d);
+          if (near > 0) q = norm(add(scale(q, 1 - .85 * near), scale(norm(slope(field, ...p, .006)), .85 * near)));
+          const shade = 1 - .4 * near * (1 - near) * 4 * .5;
+          if (mirror < 0) { p = [p[0], p[1], -p[2]]; q = [q[0], q[1], -q[2]]; }
+          put(p, q, clamp(b.part === 2 && !b.flow ? .5 - b.root[0] : b.part === 1 ? 1 : .5 - p[0]), b.part + .02 + .95 * (b.fan ? c : s), spot.x + s * b.long, spot.y + fore - lo + wide * c, both ? mirror : top, b.fan ? s : c, b.fan ? c : s, shade);
+        }
+      }
+      for (let i = 0; i < ribs; i++) for (let j = 0; j < n; j++) {
+        const a = base + i * (n + 1) + j, q = [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1];
+        if (top * mirror < 0) q.reverse();
+        I.push(...q);
+      }
+    }
+    tile += both ? 2 : 1;
+  }
+
+  if (form.eye) for (const mirror of [1, -1]) {
+    const { at, r } = form.eye, n = detail > .4 ? 14 : detail < .2 ? 4 : 7, base = P.length / 3;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const a = i / n * Math.PI, b = j / n * Math.PI * 2, q: V3 = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)];
+      put([at[0] + q[0] * r, at[1] + q[1] * r, (at[2] + q[2] * r) * mirror], [q[0], q[1], q[2] * mirror], .5 - at[0], 24, 0, 0, 1, 0, 0, 1);
+      if (i && j) { const k = base + i * (n + 1) + j; I.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1); }
+    }
+  }
+  form.more?.((points, radius, part, sides = 5) => {
+    const base = P.length / 3;
+    points.forEach((p, i) => {
+      const d = norm(add(points[Math.min(points.length - 1, i + 1)], scale(points[Math.max(0, i - 1)], -1))), a = norm(cross(d, Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1])), b = cross(d, a), r = radius(i / (points.length - 1));
+      for (let j = 0; j < sides; j++) {
+        const w = j / sides * Math.PI * 2, n = add(scale(a, Math.cos(w)), scale(b, Math.sin(w)));
+        put(add(p, scale(n, r)), n, clamp(.5 - p[0]), part, 0, 0, 1, 0, i / (points.length - 1), 1);
+        if (i) { const k = base + i * sides + j, l = base + i * sides + (j + 1) % sides; I.push(k - sides, k, l - sides, l - sides, k, l); }
+      }
+    });
+  });
+  if (form.props) for (let i = 0; i < 8; i++) {
+    const base = P.length / 3;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put([a * .01, b * .01, i * .01], [0, 0, 1], .5, 35, 0, 0, 1, 0, 0, 1);
+    I.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  let reach = 0; for (let i = 0; i < P.length; i += 3) reach = Math.max(reach, Math.hypot(P[i], P[i + 1], P[i + 2]));
+  return { reach, pos: new Float32Array(P), nrm: new Float32Array(N), uv: new Float32Array(U), skin: new Float32Array(S), idx: new Uint32Array(I), fin: new Float32Array(F), ao: new Float32Array(A), sheet };
+}
+
+export { mix };

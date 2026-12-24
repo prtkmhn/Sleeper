@@ -301,7 +301,7 @@ export class Breather implements Figure {
 export class Stars implements Figure {
   done = false; deep = 0; bright = 1; private t = 0; private seed: Float32Array; private field: number; private shape: number[][] = []; private next: number[][] | null = null; private k = 0; private show = 0;
   constructor(readonly count: number, r: Rand, private outlines: () => number[][]) {
-    this.seed = Float32Array.from({ length: count * 4 }, () => r.next()); this.field = Math.floor(count * .55);
+    this.seed = Float32Array.from({ length: count * 4 }, () => r.next()); this.field = Math.floor(count * .4);
   }
   step(dt: number, g: Glass, out: Float32Array, at: number): void {
     const t = this.t += dt, S = this.seed, on = smooth(.25, .75, this.deep) * this.bright, FAR = 60;
@@ -317,7 +317,7 @@ export class Stars implements Figure {
       if (star) {
         const p = this.shape[Math.floor((i - this.field) * this.shape.length / (this.count - this.field))], back = .5 - p[0], k = this.show;
         const x = p[0] * wide * 1.5 + .05 * Math.sin(t * .04), y = .34 / Math.min(1, g.wide * 1.35) + (p[1] + .05 * back * back * 2 * Math.sin(3.4 * back - t * .5)) * wide * 1.5;
-        u = mix(u, x, k); v = mix(v, y, k); far = mix(far, FAR, k); light = mix(light, .4 + .75 * c * c, k) * Math.max(on, k * .9); size = mix(size, .045 + .11 * c ** 3, k);
+        u = mix(u, x, k); v = mix(v, y, k); far = mix(far, FAR, k); light = mix(light, .6 + .75 * c * c, k) * Math.max(on, k * .9); size = mix(size, .045 + .11 * c ** 3, k);
       }
       const p = onGlass(g, u, v, far);
       out[o] = p[0]; out[o + 1] = p[1]; out[o + 2] = p[2]; out[o + 3] = size * far / 34; out[o + 4] = out[o + 5] = out[o + 6] = 0;

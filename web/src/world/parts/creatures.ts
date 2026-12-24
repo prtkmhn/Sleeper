@@ -1,3 +1,5 @@
+import { canSculpt, coatOf, dress, FLESH_FS, freeCoat, model, wear } from './flesh';
+import { formOf } from './forms';
 import { gait, Habit } from './habit-clock';
 import { environmentFor } from './env-layout';
 import type { Stage } from '../../core/stage';
@@ -655,12 +657,17 @@ export function buildCreature(gl: GL, sp: Species, detail: number): Mesh {
 
 // ---------------------------------------------------------------- shaders
 
-const VS = (school: boolean) => `#version 300 es
+export const VS = (school: boolean, skin = false) => `#version 300 es
 ${school ? '#define SCHOOL' : ''}
+${skin ? '#define FLESH' : ''}
 ${COMMON}
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 layout(location = 2) in vec2 aUv;
+#ifdef FLESH
+layout(location = 3) in vec3 aSkin;
+out vec3 vSkin; out vec3 vAhead, vAbove, vAside;
+#endif
 #ifdef SCHOOL
 layout(location = 4) in vec4 iPos;
 layout(location = 5) in vec4 iDir;
@@ -943,12 +950,23 @@ void main() {
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) - f * f.y);
   vec3 side = cross(f, up);
   // A lone muted glint must still be legible as a finger target.
+  // A fish that is not out takes no room, and casts no shadow.
   float s = iPos.w * (1.0 + 1.35 * uGhost);
+#ifdef FLESH
+  // It comes from far away, small and whole: a see-through one would leave a dark hole in the haze.
+  s *= smoothstep(.02, .7, iCol.w);
+#else
+  s *= step(.02, iCol.w);
+#endif
   vec3 lp = swim(aPos, clamp(0.5 - aPos.x / uLen, 0.0, 1.0), part, uClock * iCol.z + iDir.w, iCol.y);
   vec3 wp = iPos.xyz + (f * lp.x + up * lp.y + side * lp.z) * s;
   vN = normalize(f * localN.x + up * localN.y + side * localN.z);
   vVar = iCol.x;
   vMember = vec2(iCol.w, float(gl_InstanceID));
+#ifdef FLESH
+  vMember.x = 1.;
+  vAhead=f; vAbove=up; vAside=side;
+#endif
 #else
   vec3 lp = swim(aPos, u, part, uClock + uPhase, uBend);
   if(part==35.){
@@ -982,6 +1000,12 @@ void main() {
   vN = normalize(mat3(uModel) * localN);
   vVar = 0.0;
   vMember = uMember;
+#ifdef FLESH
+  vAhead=normalize(uModel[0].xyz); vAbove=normalize(uModel[1].xyz); vAside=normalize(uModel[2].xyz);
+#endif
+#endif
+#ifdef FLESH
+  vSkin=aSkin;
 #endif
   vLp = aPos / uLen;
   vLn = aNrm;
@@ -1924,7 +1948,7 @@ function formation(leader: Swimmer, offset: V3, wave: number): V3 {
   return add(leader.pos, add(scale(leader.dir, offset[0]), add([0, offset[1] + wave, 0], scale(side, offset[2]))));
 }
 
-interface Pod { coarse?:Mesh; sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
+interface Pod { coarse?:Mesh; fresh?: number; sp: Species; mesh: Mesh; leader: Swimmer; members: { sw: Swimmer; offset: V3; phase: number }[]; role: Voice; mind: Mind; route: Route }
 
 /** One group in the water and the part of the music it plays. */
 export interface Group { id: string; voice: Part; school: boolean; visible: number;
@@ -2025,7 +2049,7 @@ export class Formation {
 }
 
 interface School {
-  hidden?: boolean;
+  hidden?: boolean; fresh?: number;
   sp: Species; mesh: Mesh; leader: Swimmer; n: number; mind: Mind; route: Route;
   pos: Float32Array; vel: Float32Array; off: Float32Array; phase: Float32Array; inst: Mesh;
   bufPos: Float32Array; bufDir: Float32Array; bufCol: Float32Array;
@@ -2318,7 +2342,13 @@ export class Creatures {
   hover = -1;
   /** Each group's light from its last note, 1 on the note and fading. */
   private flash: number[] = [];
+  private fleshHero: Program; private fleshFish: Program;
+  /** Modelled animals waiting for their coat: one a frame, so the picture never stops. */
+  private arriving: (() => void)[] = [];
+  private wave = 0;
   constructor(private gl: GL) {
+    this.fleshHero = program(gl, VS(false, true), FLESH_FS, 'animal');
+    this.fleshFish = program(gl, VS(true, true), FLESH_FS, 'shoal');
     const depth = '#version 300 es\nprecision highp float; void main() {}';
     this.depthHero = program(gl, VS(false), depth, 'swimmer shadow');
     this.depthFish = program(gl, VS(true), depth, 'school shadow');
@@ -3138,7 +3168,7 @@ export class Creatures {
       const scaleFactor=this.enhanced ? (id==='manta'?1.14:id==='clownfish'?1.24:id==='parrotfish'?1.12:1) : 1;
       const leader=new Swimmer(centre,[1,0,0],length*scaleFactor/sp.length);
       const mind=newMind(()=>r.next());
-      const mesh=buildCreature(this.gl,sp,school?.22:detail);
+      const real=this.real(sp), mesh=real?this.bare():buildCreature(this.gl,sp,school?.22:detail);
       for(let j=0;j<n;j++) form.positions[j]=[...centre];
       if(school){
         const pos=new Float32Array(n*3),vel=pos.slice(),off=pos.slice(),phase=new Float32Array(n);
@@ -3151,15 +3181,17 @@ export class Creatures {
           bufCol.set([r.next(),0,r.range(.86,1.14),1],4*j);
         }
         const inst=this.instanceMesh(mesh,bufPos,bufDir,bufCol);
-        this.schools.push({sp,mesh,leader,mind,route,n,pos,vel,off,phase,bufPos,bufDir,bufCol,inst,trail:new Trail()});
+        const s:School={sp,mesh,leader,mind,route,n,pos,vel,off,phase,bufPos,bufDir,bufCol,inst,trail:new Trail()};
+        this.schools.push(s); if(real) this.sculptSchool(s,background?.06:n>16?.2:.32,background?176:detail>.7?448:320);
       } else {
         const members:Pod['members']=[];
         for(let j=1;j<n;j++){
           const offset:V3=id==='jelly'?[Math.cos(j*2.4)*Math.sqrt(j)*4,Math.sin(j*2.4)*Math.sqrt(j)*3,-j*.68]:[(j%2?1:-1)*Math.ceil(j/2)*length*.81,(j%2?1:-1)*length*.36,-j];
           members.push({sw:new Swimmer(add(centre,offset),leader.dir,leader.size*(id==='humpback'?.57:r.range(.58,.81))),offset,phase:r.next()*6});
         }
-        const coarse=detail>.45?buildCreature(this.gl,sp,.12):undefined;
-        this.pods.push({sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)});
+        const coarse=!real&&detail>.45?buildCreature(this.gl,sp,.12):undefined;
+        const pod:Pod={sp,mesh,coarse,leader,mind,route,members,role:roleOf(sp,hero,false)};
+        this.pods.push(pod); if(real) this.sculptPod(pod,detail);
       }
     }
     this.controlCount=this.cast.length-(players.length-controls);
@@ -3186,7 +3218,7 @@ export class Creatures {
     animals.forEach((id, si) => {
       const sp = SPECIES[id];
       if (!sp) return;
-      const m = buildCreature(this.gl, sp, detail);
+      const real = this.real(sp), m = real ? this.bare() : buildCreature(this.gl, sp, detail);
       const slot = si % 3;
       const route = groupRoute(origin, slot, slot === 0 ? voices.length > animals.length : animals.length > 2, sp.speed);
       if (si === 0) {
@@ -3215,7 +3247,8 @@ export class Creatures {
       }
       this.cast.push({ id, voice: voices[si], school: false, visible: 0 });
       this.formations.push(new Formation(n));
-      this.pods.push({ sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), route });
+      const pod: Pod = { sp, mesh: m, leader, members, role: roleOf(sp, si === 0, false), mind: newMind(() => r.next()), route };
+      this.pods.push(pod); if (real) this.sculptPod(pod, detail);
     });
     this.foreground = this.preferredVisitor();
     // Bring the first large animal into the foreground before the first visit.
@@ -3265,7 +3298,7 @@ export class Creatures {
         pos.set(formation(leader, offset, 0), i * 3);
         phase[i] = r.range(0, 20);
       }
-      const fm = buildCreature(this.gl, ssp, detail * 0.32);
+      const real = this.real(ssp), fm = real ? this.bare() : buildCreature(this.gl, ssp, detail * 0.32);
       const bufPos = new Float32Array(n * 4), bufDir = new Float32Array(n * 4), bufCol = new Float32Array(n * 4);
       const silhouette = Math.max(...ssp.body.map(([,w,h])=>Math.max(w,h)));
       const residentScale = si >= controls ? 1.22 + .28 * clamp((.11-silhouette)/.075) : 1;
@@ -3274,8 +3307,40 @@ export class Creatures {
         bufPos[i * 4 + 3] = ssp.pattern === 47 ? r.range(3.4, 4.6) : ssp.pattern === 24 ? r.range(2.4, 3.5) : r.range(2.25, 3.9) * residentScale;
       }
       const inst = this.instanceMesh(fm, bufPos, bufDir, bufCol);
-      this.schools.push({ sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol });
+      const s: School = { sp: ssp, mesh: fm, leader, n, mind: newMind(() => r.next()), route, pos, vel, off, phase, inst, bufPos, bufDir, bufCol };
+      this.schools.push(s); if (real) this.sculptSchool(s, .06, 176);
     }
+  }
+
+  /** Does this animal have a modelled body, and is there someone to model it? */
+  private real(sp: Species): boolean { return canSculpt() && !!formOf(sp.id); }
+  /** Nothing yet: what stands in for an animal while it is being modelled. */
+  private bare(): Mesh { return mesh(this.gl, [{ loc: 0, size: 3, data: new Float32Array(9) }, { loc: 1, size: 3, data: new Float32Array(9) }, { loc: 2, size: 2, data: new Float32Array(6) }], new Uint32Array([0, 0, 0])); }
+
+  private sculptPod(pod: Pod, detail: number): void {
+    pod.fresh = 0;
+    const wave = this.wave, form = formOf(pod.sp.id)!;
+    model(pod.sp.id, [.08 + .5 * detail, .08], ([near, far]) => this.arriving.push(() => {
+      if (wave !== this.wave) return;
+      const m = dress(this.gl, form, near, pod.sp.length, detail > .9 ? 640 : detail > .7 ? 512 : 384);
+      meshRadius.set(m, near.reach * pod.sp.length * 1.05);
+      freeMesh(this.gl, pod.mesh);
+      pod.mesh = m; pod.coarse = dress(this.gl, form, far, pod.sp.length, 0, m); pod.fresh = .001;
+    }));
+  }
+
+  private sculptSchool(s: School, detail: number, wide: number): void {
+    s.fresh = 0;
+    const wave = this.wave, form = formOf(s.sp.id)!;
+    model(s.sp.id, [detail], ([body]) => this.arriving.push(() => {
+      if (wave !== this.wave) return;
+      const gl = this.gl, m = dress(gl, form, body, s.sp.length, wide), old = s.inst;
+      freeMesh(gl, s.mesh); s.mesh = m;
+      s.inst = this.instanceMesh(m, s.bufPos, s.bufDir, s.bufCol);
+      for (const loc of [4, 5, 6]) gl.deleteBuffer(old.buffers[loc]);
+      gl.deleteVertexArray(old.vao);
+      s.fresh = .001;
+    }));
   }
 
   /** A second vertex array over the fish mesh's buffers, with per-fish data added. */
@@ -3283,7 +3348,8 @@ export class Creatures {
     const gl = this.gl;
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
-    for (const loc of [0, 1, 2]) {
+    for (const loc of [0, 1, 2, 3]) {
+      if (!base.buffers[loc]) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, base.buffers[loc]);
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, loc === 2 ? 2 : 3, gl.FLOAT, false, 0, 0);
@@ -3723,6 +3789,8 @@ export class Creatures {
   get routeTime(): number { return this.born < 0 ? 0 : this.clock - this.born; }
 
   update(dt: number, f: Frame, disturb: Disturbance[]): void {
+    this.arriving.shift()?.();
+    for (const g of [...this.pods, ...this.schools]) if (g.fresh) g.fresh = Math.min(1, g.fresh + dt * 1.1);
     if (this.born < 0) this.born = f.time;
     this.clock = f.time; this.lastCam = f.cam;
     if(this.staged){
@@ -4074,7 +4142,7 @@ export class Creatures {
       const drawn=form.place(i,s.pos,i3,f,L.dir);
       if(playing && i<out) this.reserve(drawn,s.sp.length*s.bufPos[i*4+3]*.15);
       s.bufPos.set(drawn,i*4);
-      s.bufCol[i * 4 + 3] = form.alpha[i] * clamp(out - i);
+      s.bufCol[i * 4 + 3] = form.alpha[i] * clamp(out - i) * (s.fresh ?? 1);
       s.bufDir[i * 4] = dx; s.bufDir[i * 4 + 1] = dy; s.bufDir[i * 4 + 2] = dz; s.bufDir[i * 4 + 3] = s.phase[i];
       s.bufCol[i * 4 + 1] = L.bend * 0.5 + beat * .43 * Math.sin(s.phase[i]);
     }
@@ -4131,7 +4199,9 @@ export class Creatures {
       gl.uniform3f(p.u.uMusic, form.pitch,pulse,slot);
       return form;
     };
-    p.use(); applyCommon(gl, p, f);
+    const ready = new Set<Program>();
+    const take = (q: Program) => { p = q; p.use(); if (!ready.has(p)) { ready.add(p); applyCommon(gl, p, f); } };
+    take(p);
     const glowOf = (i: number) => {
       if (import.meta.env.DEV && f.proof) return glow + (f.debug===9 ? .28 : 0);
       const lv = this.levelOf(i);
@@ -4144,7 +4214,11 @@ export class Creatures {
     const up = (sw: Swimmer) => sw.lift > 0 && sw.pos[1]+sw.lift > this.surfaceAt(sw.pos)-sw.size*2;
     for (const [pi, pod] of this.pods.entries()) {
       if (aloft && ![pod.leader,...pod.members.map(m=>m.sw)].some(up)) continue;
+      if (pod.fresh === 0) continue;
+      const coat = shadow ? undefined : coatOf(pod.mesh);
+      take(shadow ? this.depthHero : coat ? this.fleshHero : this.hero);
       this.setSpecies(p, pod.sp, glowOf(pi));
+      if (coat) wear(gl, p, coat);
       const form = music(pi);
       const glass=[70,71,77].includes(pod.sp.pattern);
       const order=Array.from({length:form.visible},(_,j)=>j);
@@ -4157,7 +4231,7 @@ export class Creatures {
         if (aloft && !up(sw)) continue;
         const pose=this.portraits.get(pi+j*100);
         // Up close, everyone but the players recedes into the water.
-        const alpha=form.alpha[j]*clamp(1-this.closeLight+(pose?.weight??0));
+        const alpha=form.alpha[j]*clamp(1-this.closeLight+(pose?.weight??0))*(pod.fresh??1);
         if(alpha<.01) continue;
         gl.uniform2f(p.u.uMember, alpha, j);
         gl.uniformMatrix4fv(p.u.uModel, false, sw.model(form.positions[j],pose));
@@ -4167,16 +4241,18 @@ export class Creatures {
         if(this.staged) gl.uniform4f(p.u.uSwim, STYLE[pod.sp.swim], pod.sp.freq*.64, pod.sp.amp*(form.habit ? form.habit.swim[1]*form.habit.drive : 1)*clamp(.5+.62*sw.effort,.6,1.5), pod.sp.wave);
         const depth=dot(sub(form.positions[j],f.cam),f.fwd);
         const pixels=f.height*f.proj[5]*sw.size*pod.sp.length/(2*Math.max(.1,depth));
-        if(depth+sw.size*pod.sp.length>0)draw(gl,pixels<112 && pod.coarse?pod.coarse:pod.mesh,gl.TRIANGLES);
+        if(depth+sw.size*pod.sp.length>0)draw(gl,pixels<(coat?170:112) && pod.coarse?pod.coarse:pod.mesh,gl.TRIANGLES);
       }
       if(glass){gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
     }
     if (aloft) { gl.disable(gl.BLEND); return; }
-    p = shadow ? this.depthFish : this.fish;
-    p.use(); applyCommon(gl, p, f);
+    take(shadow ? this.depthFish : this.fish);
     for (const [si, s] of this.schools.entries()) {
-      if(s.hidden)continue;
+      if(s.hidden || s.fresh===0)continue;
+      const coat = shadow ? undefined : coatOf(s.mesh);
+      take(shadow ? this.depthFish : coat ? this.fleshFish : this.fish);
       this.setSpecies(p, s.sp, glowOf(this.pods.length + si) );
+      if (coat) wear(gl, p, coat);
       const form = music(this.pods.length + si);
       if (form.visible) draw(gl, s.inst, gl.TRIANGLES, form.visible);
     }
@@ -4188,11 +4264,12 @@ export class Creatures {
 
   clear(): void {
     const gl = this.gl;
-    for (const p of this.pods) { freeMesh(gl, p.mesh); if(p.coarse) freeMesh(gl,p.coarse); }
+    this.wave++; this.arriving.length = 0;
+    for (const p of this.pods) { freeCoat(gl, p.mesh); freeMesh(gl, p.mesh); if(p.coarse) freeMesh(gl,p.coarse); }
     for (const s of this.schools) {
       for (const loc of [4, 5, 6]) gl.deleteBuffer(s.inst.buffers[loc]);
       gl.deleteVertexArray(s.inst.vao);
-      freeMesh(gl, s.mesh);
+      freeCoat(gl, s.mesh); freeMesh(gl, s.mesh);
     }
     this.muted.clear(); this.away.clear(); this.attenuation.clear(); this.splashes=[];
     this.trail=undefined; this.hand=undefined; this.settling.clear();
