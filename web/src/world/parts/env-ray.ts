@@ -1,8 +1,11 @@
+import type { Part } from '../../core/types';
 import { type V3, add, clamp, cross, dot, norm, scale, sub } from '../math';
 
 export type SceneryHit = {
   kind: 'kelp' | 'coral' | 'anemone' | 'sponge' | 'rock' | 'sand' | 'crystal' | 'surface' | 'water';
   x: number; y: number; strength: number;
+  /** It was an animal: the part it sings. */
+  part?: Part;
 };
 type Kind = SceneryHit['kind'];
 const materials: Kind[] = ['rock', 'sand', 'coral', 'crystal', 'rock', 'coral', 'sponge'];

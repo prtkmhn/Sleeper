@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { settings } from '../src/state/store';
 import { attach } from '../src/ui/conductor/controls';
 import { CELL } from '../src/core/voices';
 import type { Ensemble } from '../src/ui/conductor/players';
 
 const { conduct, volume, flash, setPart, pluck, freePart } = vi.hoisted(()=>({ conduct:vi.fn(), volume:vi.fn(), flash:vi.fn(), setPart:vi.fn(), pluck:vi.fn(), freePart:vi.fn() }));
 vi.mock('../src/audio/player',()=>({player:{conduct,pluck,telemetry:{hits:[]}}}));
-vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),setPart,freePart,setVolume:volume}));
+vi.mock('../src/state/session',()=>({getSession:()=>({modeId:'sleep',playing:true}),soundingModeId:()=>'sleep',setPart,freePart,setVolume:volume}));
 vi.mock('../src/state/store',()=>({settings:{get:()=>({volume:.5})}}));
 vi.mock('../src/ui/conductor/light',()=>({feedback:()=>({flash,clear:vi.fn()})}));
 
@@ -339,5 +340,25 @@ it('up close, a slow circle calls the choir and saves no lead',()=>{
   send('pointerup',260,400,1,0,3810);
   expect(kinds().at(-1)).toBe('choir');
   expect(setPart).not.toHaveBeenCalled();
+  control.dispose();
+});
+it('lets the small life in the water sing its own part, one phrase at a time, and stay quiet if sent away or turned off',()=>{
+  const {send,world,control}=setup();
+  const swimTo=vi.fn();Object.assign(world,{swimTo});
+  world.touch.mockReturnValue({kind:'crystal',x:.5,y:0,strength:.55,part:'bells'});
+  send('pointerdown',300,400,1,0,1000);send('pointerup',300,400,1,0,1060);
+  expect(conduct).toHaveBeenLastCalledWith({kind:'cue',part:'bells'});
+  conduct.mockClear();
+  send('pointerdown',300,400,1,0,1200);send('pointerup',300,400,1,0,1260);
+  expect(swimTo).not.toHaveBeenCalled();
+  const kinds=()=>conduct.mock.calls.map(([c])=>c.kind), again=()=>{vi.advanceTimersByTime(1600);conduct.mockClear();send('pointerdown',300,400);send('pointerup',300,400);};
+  expect(kinds()).toEqual(['accent','accent']);
+  again();expect(kinds()).toEqual(['accent','cue']);
+  const get=vi.spyOn(settings,'get').mockReturnValue({volume:.5,trims:{sleep:{bells:0}}} as never);
+  again();expect(kinds()).toEqual(['accent','accent']);
+  get.mockRestore();
+  again();expect(kinds()).toEqual(['accent','cue']);
+  control.partAction(1,'mute');
+  again();expect(kinds()).toEqual(['accent','accent']);
   control.dispose();
 });
