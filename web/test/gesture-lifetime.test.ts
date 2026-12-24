@@ -40,3 +40,17 @@ it('the composer keeps positions paired with the last eight scale steps', () => 
     expect(echoPoint).toEqual([deg / 10, -deg / 10]);
   });
 });
+
+it('quick taps on the animals stay close to the level of slow ones', () => {
+  const sr = 12000;
+  const level = (id: string, gap: number, taps: number) => {
+    const stage = STAGES[id], band = new StageBand(stage, sr, new LullEngine(sr).telemetry);
+    let sum = 0, n = 0;
+    for (let i = 0; i < taps; i++) {
+      band.conduct({ kind: 'feature', part: stage.cast[i % stage.cast.length].part }, true);
+      for (let k = 0; k < gap * sr; k++, n++) { band.tickAudio(true); sum += (band.left ** 2 + band.right ** 2) / 2; }
+    }
+    return 10 * Math.log10(sum / n);
+  };
+  for (const id of ['relax', 'sleep', 'hibernation']) expect(level(id, .06, 40) - level(id, 1.2, 4)).toBeLessThan(4);
+});

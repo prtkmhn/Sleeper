@@ -70,6 +70,8 @@ const FRONT = 3, FULLER = 3, BACK = -4, STEP = 24, TURN = 5, RETURN = 0.75;
 /** Over a bed an answer to a touch is played this much stronger than a turn of the animal's own. */
 const ANSWER = 1.45;
 
+/** Where many players together begin to be held back: -20 dB. */
+const CEILING = .01;
 const limitTo = (n: number) => Math.max(-1, Math.min(1, n));
 
 class Seat {
@@ -131,6 +133,10 @@ export class StageBand {
   private room: FdnReverb;
   private wet = new Float64Array(2);
   private send = 0;
+  /** Loudness of all players together, quick to notice and slow to forget. */
+  private crowd = 0;
+  private readonly crowdUp;
+  private readonly crowdDown;
   private sounds: Sound[] = [];
   private readonly cast;
   private readonly calf?: Record<Row, Sung>;
@@ -202,6 +208,8 @@ export class StageBand {
     const score = this.score = scoreFor(stage);
     this.bpm = score.bpm;
     this.mixer = new TideMix(sr);
+    this.crowdUp = 1 / (.04 * sr);
+    this.crowdDown = 1 / (.7 * sr);
     this.arrangement = arrangements[stage.id];
     this.cast = castOf(stage);
     if (this.cast.calf) this.calf = tunesFor(stage, this.cast.lead, this.cast.calf, true);
@@ -1058,6 +1066,10 @@ export class StageBand {
       l += a; r += b;
       s.energy += (a * a + b * b) * 0.5 * this.master * this.master;
     }
+    // Many quick touches add up. All players together stay under one soft ceiling, so a flurry never turns loud.
+    const now = (l * l + r * r) * .5, top = CEILING * (this.even * Math.max(1, this.mixer.animals)) ** 2;
+    this.crowd += (now - this.crowd) * (now > this.crowd ? this.crowdUp : this.crowdDown);
+    if (this.crowd > top) { const ease = (top / this.crowd) ** .42; l *= ease; r *= ease; }
     l = this.lpL += this.open * (l - this.lpL);
     r = this.lpR += this.open * (r - this.lpR);
     // Decimate the diffuse return only. Average pairs before entering the tank.
