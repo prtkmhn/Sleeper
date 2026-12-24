@@ -379,7 +379,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     : list.map((id) => ({ id, name: id === base.id ? title : STAGES[id]?.name ?? modeById(id).name }));
   const interrupted = !s.starting && (s.audioError || (s.playing && (player.state !== 'running' || player.stalled)));
   const hour = date.getHours();
-  const follows = [hour < 5 ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : hour < 21 ? 'Evening' : 'Night',
+  // Your own hour, not the sky's: Move keeps its blue day at midnight.
+  const follows = ['Follows your ' + (hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night'),
     s.weather && `${tempLabel(s.weather.temperatureC)} ${condLabel(s.weather.condition).toLowerCase()}`, s.heartRate && `${s.heartRate} bpm`,
     s.stepsOn && s.cadence > 0 && `${Math.round(s.cadence)} steps a minute`, !s.weather && !s.heartRate && 'add weather or pulse'].filter(Boolean).join(' · ');
   const useTool = async (id: ToolId) => {
@@ -423,7 +424,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <header className="g-head">
         <p className="g-eyebrow">{!mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
-        {!mapOn && !era && !closingJourney && <button className="now-line" aria-label={'The music follows: ' + follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
+        {!mapOn && !era && !closingJourney && <button className="now-line" aria-label={follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
         {mapOn && <p className="g-sub">Tap a world to dive</p>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
       </header>
