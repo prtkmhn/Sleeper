@@ -20,6 +20,10 @@ final class LullWeb: NSObject {
     private(set) lazy var view = makeView()
     private var ready = false
     private var playing = false
+    /// A sound was asked for and has not begun yet.
+    private var starting = false
+    /// What plays, since when, and when its timer ends: enough to go on after iOS has dropped the page.
+    private var now: (id: String, since: Date, stops: Date?)?
     /// What Siri or a link asked for before the page was up.
     private var waiting: [String] = []
 
@@ -36,9 +40,22 @@ final class LullWeb: NSObject {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
         // A call or an alarm stops every sound. When it is over, go on.
-        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+        let phone = NotificationCenter.default
+        phone.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
             guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue else { return }
             Task { @MainActor in LullWeb.shared.carryOn() }
+        }
+        // Headphones pulled out or switched off: pause, never play on out loud.
+        phone.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { note in
+            guard note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            Task { @MainActor in LullWeb.shared.unplugged() }
+        }
+        // The phone's sound system restarted, and every player made before that is dead.
+        phone.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                LullWeb.shared.silence = nil
+                LullWeb.shared.carryOn()
+            }
         }
     }
 
@@ -46,6 +63,10 @@ final class LullWeb: NSObject {
         guard playing else { return }
         stayAwake(true)
         ask("carryOn")
+    }
+
+    private func unplugged() {
+        if playing { ask("pause") }
     }
 
     private func makeView() -> WKWebView {
@@ -88,7 +109,20 @@ final class LullWeb: NSObject {
     // MARK: Asking the page
 
     /// Runs one of the page's `lullApp` calls, now or as soon as the page is up.
-    func ask(_ call: String, _ arguments: Any...) {
+    func ask(_ call: String, _ arguments: Any...) { send(call, arguments) }
+
+    /// The same for a call that starts a sound. Siri and the Lock Screen can wake the app with the screen off; iOS
+    /// puts it back to sleep unless it makes sound of its own, so it does until the page's music has begun.
+    func start(_ call: String, _ arguments: Any...) async {
+        starting = true
+        stayAwake(true)
+        send(call, arguments)
+        for _ in 0..<40 where !playing { try? await Task.sleep(for: .milliseconds(250)) }
+        starting = false
+        stayAwake(playing)
+    }
+
+    private func send(_ call: String, _ arguments: [Any]) {
         let data = try? JSONSerialization.data(withJSONObject: arguments)
         let list = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         let js = "lullApp.\(call)(...\(list))"
@@ -96,9 +130,13 @@ final class LullWeb: NSObject {
     }
 
     /// Lock Screen, Control Center and Siri buttons.
-    func remote(_ action: String) {
-        guard ["toggle", "stop", "sleep"].contains(action) else { return }
-        ask(action)
+    func remote(_ action: String) async {
+        switch action {
+        case "sleep": await start(action)
+        case "toggle" where !playing: await start(action)
+        case "toggle", "stop": ask(action)
+        default: break
+        }
     }
 
     func open(_ url: URL) {
@@ -156,7 +194,9 @@ final class LullWeb: NSObject {
         case "state":
             NSLog("Lull: %@ %@", body["id"] as? String ?? "", body["playing"] as? Bool == true ? "playing" : "quiet")
             playing = body["playing"] as? Bool == true
-            stayAwake(playing)
+            let stops = (body["stopsAt"] as? Double).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
+            now = playing ? (body["id"] as? String ?? "", now?.since ?? .now, stops) : nil
+            stayAwake(playing || starting)
             showCard(body)
         default: break
         }
@@ -223,12 +263,17 @@ extension LullWeb: WKNavigationDelegate, WKUIDelegate {
         decisionHandler(.cancel)
     }
 
-    /// iOS may drop a page that has been away for long; bring it back.
+    /// iOS may drop a page that has been away for long; bring it back, and its music with it. A page that falls over
+    /// within a minute of starting stays quiet, or it could go round and round all night.
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+        let was = now
         ready = false
         playing = false
-        stayAwake(false)
+        now = nil
         web.load(URLRequest(url: Self.home))
+        let left = was?.stops?.timeIntervalSinceNow
+        guard let was, was.since.timeIntervalSinceNow < -60, left ?? 1 > 0 else { return stayAwake(false) }
+        Task { await start("play", was.id, left.map { Int(($0 / 60).rounded(.up)) } ?? 0) }
     }
 
     /// The system still asks once for Motion; the page's own second question adds nothing.

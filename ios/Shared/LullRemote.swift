@@ -5,7 +5,7 @@ import Foundation
 
 public enum LullRemote {
     /// "toggle", "stop" or "sleep". Set by the app at launch.
-    @MainActor public static var handle: ((String) -> Void)?
+    @MainActor public static var handle: ((String) async -> Void)?
 }
 
 public struct LullToggleIntent: LiveActivityIntent {
@@ -13,7 +13,7 @@ public struct LullToggleIntent: LiveActivityIntent {
     public static var description = IntentDescription("Pauses Lull, or plays it again.")
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
-        LullRemote.handle?("toggle")
+        await LullRemote.handle?("toggle")
         return .result()
     }
 }
@@ -22,7 +22,7 @@ public struct LullStopIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Stop Lull"
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
-        LullRemote.handle?("stop")
+        await LullRemote.handle?("stop")
         return .result()
     }
 }
@@ -33,7 +33,7 @@ public struct LullSleepIntent: LiveActivityIntent {
     public static var description = IntentDescription("Plays Sleep and fades out after 90 minutes.")
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
-        LullRemote.handle?("sleep")
+        await LullRemote.handle?("sleep")
         return .result()
     }
 }

@@ -647,6 +647,7 @@ function meetPhone(): void {
     say: (words: string) => void startPrompt(words),
     sleep: () => withTimer('sleep', 90),
     toggle,
+    pause,
     stop: () => { pause(); setTimer('none'); },
     carryOn: () => player.carryOn(),
     heart: (bpm: number) => { if (stopHeart) { set({ heartRate: bpm }); recompute(); } },
@@ -655,7 +656,7 @@ function meetPhone(): void {
   const share = () => {
     const m = modeById(state.modeId);
     const now = { id: m.id, name: state.label ?? m.name, line: m.tagline, palette: m.palette, playing: state.playing,
-      phase: state.onBreak ? 'Break' : undefined, endsAt: state.timerEndsAt || state.phaseEndsAt };
+      phase: state.onBreak ? 'Break' : undefined, endsAt: state.timerEndsAt || state.phaseEndsAt, stopsAt: state.timerEndsAt };
     // Siri or a widget can start the music before anyone has pressed Start.
     if (state.playing && !settings.get().onboarded) settings.set({ onboarded: true, gardenHints: true });
     const key = JSON.stringify(now);

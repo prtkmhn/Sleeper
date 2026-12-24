@@ -3,30 +3,28 @@ import AppIntents
 import LullCore
 
 enum LullModeOption: String, AppEnum {
-    case focus, relax, sleep, move, study, recovery, uplift, rain, fireside, ocean, noise
-    case hibernation, nature, solfeggio, odyssey, orbit, winddown, lullaby, deeperfocus, tinnitus, binaural, wake, asmr
+    case sleep, lullaby, hibernation, odyssey, study, relax, rain, nature
+    case focus, deeperfocus, uplift, recovery, move, wake, ocean, skipping
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Mode"
     static var caseDisplayRepresentations: [LullModeOption: DisplayRepresentation] = [
-        .focus: "Focus", .relax: "Relax", .sleep: "Sleep", .move: "Move", .study: "Study",
-        .recovery: "Recovery", .uplift: "Uplift", .rain: "Rainy Outside", .fireside: "Fireside",
-        .ocean: "Ocean", .noise: "Colored Noise",
-        .hibernation: "Hibernation", .nature: "Nature Elements", .solfeggio: "Solfeggio", .odyssey: "8D Odyssey",
-        .orbit: "Spatial Orbit", .winddown: "Wind Down", .lullaby: "Lullaby", .deeperfocus: "Deeper Focus",
-        .tinnitus: "Tinnitus Relief", .binaural: "40 Hz Binaural", .wake: "Wake Up", .asmr: "ASMR",
+        .sleep: "Sleep", .lullaby: "Lullaby", .hibernation: "Hibernation", .odyssey: "8D Odyssey",
+        .study: "Study", .relax: "Relax", .rain: "Rainy Outside", .nature: "Nature Elements",
+        .focus: "Focus", .deeperfocus: "Deeper Focus", .uplift: "Uplift", .recovery: "Recovery",
+        .move: "Move", .wake: "Wake Up", .ocean: "Ocean", .skipping: "Skipping Stones",
     ]
 }
 
 enum LullSessionOption: String, AppEnum {
     case deepwork, focustimer, quicktask, read, create, chores, gamma40
-    case powernap, wakeup, babysleep, meditate, selfcare, anxiety, tinnitus, brainmassage, asmr
+    case powernap, wakeup, babysleep, meditate, selfcare, anxiety, tinnitus, brainmassage, asmr, journey
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Session"
     static var caseDisplayRepresentations: [LullSessionOption: DisplayRepresentation] = [
         .deepwork: "Deep Work", .focustimer: "Focus Timer", .quicktask: "Quick Task", .read: "Read", .create: "Create",
-        .chores: "Chores", .gamma40: "40 Hz Focus", .powernap: "Power Nap", .wakeup: "Wake Up", .babysleep: "Baby Sleep",
-        .meditate: "Meditate", .selfcare: "Self-Care", .anxiety: "Ease Anxiety", .tinnitus: "Tinnitus Relief",
-        .brainmassage: "Brain Massage", .asmr: "ASMR",
+        .chores: "Chores", .gamma40: "Steady Focus", .powernap: "Power Nap", .wakeup: "Wake Up", .babysleep: "Baby Sleep",
+        .meditate: "Meditate", .selfcare: "Self Care", .anxiety: "Anxiety Relief", .tinnitus: "Ocean Swell",
+        .brainmassage: "Brain Massage", .asmr: "Kelp Canopy", .journey: "Journey of Life",
     ]
 }
 
@@ -44,7 +42,7 @@ struct StartSessionIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        LullWeb.shared.ask("session", session.rawValue, minutes ?? 0)
+        await LullWeb.shared.start("session", session.rawValue, minutes ?? 0)
         return .result()
     }
 }
@@ -64,7 +62,7 @@ struct PlayModeIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        LullWeb.shared.ask("play", mode.rawValue, minutes ?? 0)
+        await LullWeb.shared.start("play", mode.rawValue, minutes ?? 0)
         return .result()
     }
 }
@@ -90,7 +88,7 @@ struct ComposeSoundscapeIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        LullWeb.shared.ask("say", words)
+        await LullWeb.shared.start("say", words)
         return .result(dialog: "Playing it now.")
     }
 }
@@ -113,7 +111,7 @@ struct LullFocusFilter: SetFocusFilterIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let bedtime = mode == .sleep || mode == .hibernation || mode == .lullaby
-        if autoplay { LullWeb.shared.ask("play", mode.rawValue, bedtime ? 90 : 0) }
+        if autoplay { await LullWeb.shared.start("play", mode.rawValue, bedtime ? 90 : 0) }
         else { LullWeb.shared.ask("pick", mode.rawValue) }
         return .result()
     }
