@@ -143,6 +143,20 @@ export function flick(path: Sample[]): readonly [number, number] | undefined {
   return [dx / far, -dy / far];
 }
 
+/** A quick stroke straight up: a leap. */
+export function flickUp(path:Sample[]):boolean {
+  const a=path[0],b=path[path.length-1],dt=b.t-a.t,x=b.x-a.x,y=b.y-a.y;
+  return dt<390 && y< -55 && -y>1.45*Math.abs(x) && -y>dt*.45;
+}
+
+/** A quick, straight stroke through the water, long enough to swim through a whole shoal. */
+export function slash(path:Sample[]):boolean {
+  const a=path[0],b=path[path.length-1],far=Math.hypot(b.x-a.x,b.y-a.y);
+  let length=0;
+  for(let i=1;i<path.length;i++)length+=Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y);
+  return b.t-a.t<450 && far>90 && far>(b.t-a.t)*.4 && length<far*1.25;
+}
+
 /** Decide before emitting a note. An unfinished arc stays uncommitted. */
 export function closeStroke(path:Sample[], partner:boolean, finished:boolean) {
   const a=path[0],b=path[path.length-1],dt=b.t-a.t;
@@ -154,7 +168,7 @@ export function closeStroke(path:Sample[], partner:boolean, finished:boolean) {
   const g=conductGesture({target:'water',path});
   if(g==='tempo')return finished?'choir':'wait';
   if(thumbSwipe(path))return finished?'next':'wait';
-  if(dt<390 && y< -55 && -y>1.45*Math.abs(x) && -y>dt*.45)return finished?'trick':'wait';
+  if(flickUp(path))return finished?'trick':'wait';
   if(finished)return 'lead';
   const straight=path.every(q=>Math.abs((q.x-a.x)*y-(q.y-a.y)*x)<d*6);
   return dt>310 && straight && d>25 && (y>=0 || dt>=390)?'lead':'wait';

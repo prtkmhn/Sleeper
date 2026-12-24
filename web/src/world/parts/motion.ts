@@ -155,6 +155,8 @@ export class Intent {
   private section?: SongSection;
   /** How full the song is, 0..1. A quiet song is a slow one. */
   full = .5;
+  /** Where the music is going, -1 sinking to 1 climbing, already eased. Everyone swims a little with it. */
+  rise = 0;
   shape: Shape = { ...SHAPES.cruise };
 
   constructor(readonly style: Style, readonly seed: number, private readonly story: Partial<Record<SongSection, Act[]>> = {}) {
@@ -178,16 +180,18 @@ export class Intent {
   note(): void {
     this.drive = Math.min(1, this.drive + .12);
     if (this.strokeAge > 5) this.strokeAge = 0;
-    const jump = this.style.leap;
-    // Leaps belong to the rise and the top of a song. The rest of it is calm water.
-    const calm = this.section === 'start' || this.section === 'settle';
-    if (jump && !calm && this.leap < 0 && this.rested >= jump.rest * (this.section === 'big' ? .7 : 1)) this.wantLeap = true;
   }
 
-  /** Asked by hand: a leap where there is air above, otherwise a slow roll or a new line. */
-  perform(): void {
+  /** The music reached a big moment. Those that can leap do, the rest come alive and turn. */
+  celebrate(leaps = true): void {
+    if (this.style.leap && this.rested < this.style.leap.rest * .6) { this.drive = 1; return; }
+    this.perform(leaps);
+  }
+
+  /** Asked by hand, or by a big moment: a leap where there is air above, otherwise a slow roll or a new line. */
+  perform(leaps = true): void {
     this.drive = 1;
-    if (this.style.leap && this.leap < 0) { this.wantLeap = true; return; }
+    if (leaps && this.style.leap && this.leap < 0) { this.wantLeap = true; return; }
     if (this.style.kind !== 'drift' && this.style.kind !== 'flit' && this.roll >= 1) this.roll = 0;
     else this.next();
   }
@@ -216,7 +220,7 @@ export class Intent {
     }
   }
 
-  get pace(): number { return this.shape.pace * (.62 + .5 * this.full + .3 * this.energy) * (1 + .1 * drift(this.seed + 9, this.angle * 1.3)); }
+  get pace(): number { return this.shape.pace * (.62 + .5 * this.full + .3 * this.energy + .24 * this.rise) * (1 + .1 * drift(this.seed + 9, this.angle * 1.3)); }
 
   /** Whether a leap asked for by the music begins now. */
   launch(): boolean {
@@ -228,12 +232,13 @@ export class Intent {
   /** A point `ahead` radians further along a loop that keeps changing its own outline. */
   route(centre: V3, reach: number, ahead = 0): V3 {
     const { range, kind } = this.style, s = this.shape, a = this.angle + ahead, n = this.seed;
-    const rx = (kind === 'flit' && range[0] > 1.5 ? range[0] : range[0] * reach) * s.tight, rz = range[2] * (.45 + .55 * s.tight);
+    // Climbing, they draw together and go up; sinking, they spread and go down.
+    const rx = (kind === 'flit' && range[0] > 1.5 ? range[0] : range[0] * reach) * s.tight * (1 - .22 * this.rise), rz = range[2] * (.45 + .55 * s.tight);
     // Slide between an open loop and a figure of eight as the route goes on.
     const eight = smooth(-.25, .55, drift(n + 2, a * .13));
     const x = Math.sin(a) + .2 * drift(n + 3, a * .43);
     const z = Math.cos(a) * (1 - eight) + Math.sin(2 * a) * eight * .8 + .24 * drift(n + 4, a * .37);
-    const y = .7 * Math.sin(a * .63 + n) + .75 * drift(n + 6, a * .31) + s.lift;
+    const y = .7 * Math.sin(a * .63 + n) + .75 * drift(n + 6, a * .31) + s.lift + .85 * this.rise;
     // The view narrows toward the viewer, so a close pass is also a more central one.
     const depth = rz * z + s.reach, near = clamp(1 - depth / 40, .45, 1.35);
     return [centre[0] + rx * x * near, centre[1] + range[1] * y * Math.min(1, near), centre[2] + depth];
@@ -288,6 +293,28 @@ export function swim(b: Body, goal: V3, speed: number, turn: number, length: num
   b.bend += (curve - b.bend) * (1 - Math.exp(-dt * 2.4));
   const bank = clamp(b.yawRate * (.5 + b.speed * .16), -.75, .75);
   b.roll += (bank - b.roll) * (1 - Math.exp(-dt * 1.9));
+}
+
+/**
+ * Keeps `b` on the small loop of its own place. `loop` is the point on the loop and `along` how that point moves.
+ * It glides there from anywhere and never overshoots; only then does it turn along the loop.
+ */
+export function dwell(b: Body & { vel?: V3 }, loop: V3, along: V3, most: number, turn: number, length: number, dt: number): void {
+  const to = sub(loop, b.pos), d = len(to), v = b.vel ?? scale(b.dir, b.speed);
+  const pull = scale(to, Math.min(.95, most / Math.max(d, 1e-3)));
+  const want = add(pull, along), next = b.vel = add(v, scale(sub(want, v), 1 - Math.exp(-dt * 2.6)));
+  b.pos = add(b.pos, scale(next, dt));
+  const speed = len(next), away = smooth(.4, 2.5, d), way = add(scale(next, away), scale(along, 1 - away));
+  const flat = Math.hypot(way[0], way[2]), yaw = Math.atan2(b.dir[2], b.dir[0]);
+  const error = flat > .02 ? wrap(Math.atan2(way[2], way[0]) - yaw) : 0, limit = Math.max(.32, turn);
+  b.yawRate += (clamp(error * 1.3, -limit, limit) - b.yawRate) * (1 - Math.exp(-dt * 2.4));
+  const pitch = Math.asin(clamp(b.dir[1], -1, 1)), rise = clamp(Math.atan2(way[1], Math.max(flat, .5)), -.6, .6);
+  const slope = pitch + (rise - pitch) * (1 - Math.exp(-dt * 1.4)), heading = yaw + b.yawRate * dt;
+  b.dir = [Math.cos(heading) * Math.cos(slope), Math.sin(slope), Math.sin(heading) * Math.cos(slope)];
+  b.pitchRate = 0; b.speed = speed;
+  b.effort += (clamp(.5 + .12 * speed, .5, 1.3) - b.effort) * (1 - Math.exp(-dt * 1.4));
+  b.bend += (clamp(b.yawRate * length / (2 * Math.max(1.5, speed)), -.3, .3) - b.bend) * (1 - Math.exp(-dt * 2.4));
+  b.roll += (clamp(b.yawRate * .6, -.5, .5) - b.roll) * (1 - Math.exp(-dt * 1.9));
 }
 
 /** Tilts a flat animal so its back or belly, not its edge, turns to the viewer. */

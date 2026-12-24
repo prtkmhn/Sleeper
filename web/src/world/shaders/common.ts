@@ -28,6 +28,8 @@ uniform float uFog;
 uniform float uSurf;
 uniform float uBeat;
 uniform float uBreath;
+uniform vec4 uPoke;   // your last tap: x, y on the glass, its time, the window's shape
+uniform float uRise;  // where the music is going, -1..1
 // The water and sun of the shown sound, for the full lighting path.
 uniform vec3 uSeaDeep, uSeaMid, uSeaTop, uSeaGlow, uSunCol, uMurk;
 #define seaTint (uSeaGlow/vec3(.43,.78,.73))

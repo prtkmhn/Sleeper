@@ -29,6 +29,8 @@ export interface Frame {
   rays: number; stars: number; vent: number; fog: number;
   surf: number;       // metres up to the surface
   beat: number; breath: number;
+  /** Your last tap on the glass (-1..1) and its time, and where the music is going, -1..1: what the small life of the background answers to. */
+  poke?: readonly [number, number, number]; rise?: number;
   width: number; height: number;  // render target size in pixels
   pixelRatio: number;
   /** 0 in the wide view, 1 beside one animal. */
@@ -63,6 +65,8 @@ export function applyCommon(gl: GL, p: Program, f: Frame): void {
   if (u.uSurf) gl.uniform1f(u.uSurf, f.surf);
   if (u.uBeat) gl.uniform1f(u.uBeat, f.beat);
   if (u.uBreath) gl.uniform1f(u.uBreath, f.breath);
+  if (u.uPoke) gl.uniform4f(u.uPoke, f.poke?.[0] ?? 0, f.poke?.[1] ?? 0, f.poke?.[2] ?? -99, f.proj[5] / f.proj[0]);
+  if (u.uRise) gl.uniform1f(u.uRise, f.rise ?? 0);
   if (u.uViewProj) gl.uniformMatrix4fv(u.uViewProj, false, f.viewProj);
   if (u.uView) gl.uniformMatrix4fv(u.uView, false, f.view);
   if (u.uInvViewProj) gl.uniformMatrix4fv(u.uInvViewProj, false, f.invViewProj);

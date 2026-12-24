@@ -18,7 +18,7 @@ import type { World } from '../world';
 import { conductGesture } from './gestures';
 import { countdown } from './format';
 import { Visual } from './Visual';
-import { GhostGuide, STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
+import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
 import { Down } from './icons';
@@ -345,7 +345,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const hint = s.starting ? 'Connecting audio…' : !s.playing && !mapOn ? 'Press Play to listen' : '';
   // One thing to try at a time, until you have done it.
   const tips=near ? CLOSE_STEPS.filter(({id})=>!['duet','next'].includes(id) || (api?.groups.length??0)>1)
-    : [...STEPS,{id:'waterLine',text:'Rest, then draw'}];
+    : [...STEPS,...MORE_STEPS];
   const next = !hint && !mapOn && !morning && !era && !showGuide && s.playing ? tips.find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-asking={morning || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
