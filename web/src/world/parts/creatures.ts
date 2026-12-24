@@ -16,6 +16,7 @@ import { type Mind, newMind, think } from './mind';
 import type { SongSection } from '../../dsp/score';
 import { FIGURES, Intent, Trail, arc, drift, present, dwell, storyOf, styleOf, swim } from './motion';
 import { type Rows, placeOf, rowsUnder, spotOf } from './places';
+import { Shy, buildOf } from './shy';
 
 // ---------------------------------------------------------------- geometry
 
@@ -1750,6 +1751,9 @@ const STYLE = { vertical: 0, lateral: 1, wing: 2, paddle: 3, drift: 4 } as const
 const CLOSE_VISITORS = ['mola', 'whaleShark', 'humpback', 'spermWhale', 'manta', 'hammerhead', 'beluga', 'dolphin'];
 const PASS_LENGTH = 12;
 /** The part of a narrow screen the animals keep to, in half widths and half heights, and how much of it they cross in a second. */
+/** Those the small ones keep well clear of. */
+const HUNTERS = new Set(['sailfish', 'seal', 'seaLion', 'dolphin', 'spermWhale', 'angler', 'hammerhead']);
+const BUILDS = { vertical: buildOf('vertical'), lateral: buildOf('lateral'), wing: buildOf('wing'), paddle: buildOf('paddle'), drift: buildOf('drift') };
 const FRAME = { side:.6, low:.48, high:.44, fast:.55 };
 const CROSSING_START = 3;
 const CROSSING_END = 9;
@@ -1768,6 +1772,8 @@ class Swimmer {
   lift = 0; tilt = 0; twist = 0; loop = 0;
   /** How it drifts while it lives at a place. Gone as soon as it swims on. */
   vel?: V3;
+  /** Its number among those giving way, -1 when it is not one of them. */
+  shy = -1;
   constructor(public pos: V3, public dir: V3, public size = 1) {}
 
   follow(r: Route, t: number, dt: number, held: boolean, rng: Rand, mood: string, social?: V3, passing = false): void {
@@ -2098,14 +2104,14 @@ export class Creatures {
   /** True while group i lives at a place you gave it. */
   placed(i:number):boolean { return !!this.places[i]; }
   /** How far out a place lies: far enough to see the whole animal beside the edge of the window, but in front of the sand and the rocks. */
+  /** How far back the camera sits, 1 for the closest seat. The animals stay on the reef instead of following it out. */
+  back=1;
   private seat(i:number,own:number,dt:number,f:Frame):void {
     const b=this.places[i]!, at=spotOf(b.pan,b.pitch,this.rows), 
       // On a wide window it is the height that a big body fills: low down it would hang behind the buttons.
       near=Math.max(15,own*Math.max(f.proj[0]*1.04,b.pitch<0?f.proj[5]*.95:0));
     // Under the waves a big back needs water over it: further out that is a smaller step down.
     const wet=this.surfaceStage && b.pitch>=0?(.9+.115*own)*f.proj[5]/(.13+this.rows[0]-at.y)+(b.pitch?0:clamp(own*.4,1.3,5.5)):0;
-  /** How far back the camera sits, 1 for the closest seat. The animals stay on the reef instead of following it out. */
-  back=1;
     const least=Math.max(10,own*f.proj[0]*.8,wet);
     const x=at.x/f.proj[0], y=at.y/f.proj[5];
     const way:V3=[f.fwd[0]+f.view[0]*x+f.view[1]*y,f.fwd[1]+f.view[4]*x+f.view[5]*y,f.fwd[2]+f.view[8]*x+f.view[9]*y];
@@ -2285,6 +2291,51 @@ export class Creatures {
   /** Where a leaping animal broke the surface since the last frame. */
   splashes:{p:V3;s:number}[]=[];
   private crowd:{i:number;j:number;p:V3;r:number}[]=[];
+  /** Everyone's sideways speed for keeping out of each other's way. */
+  private shy=new Shy();
+  private nudge=[0,0,0];
+  private readonly kin=(a:number,b:number)=>a>>6===b>>6;
+  /** A cleaner may touch the one it cleans, and two in the same hand keep the places the hand gives them. */
+  private readonly touching=(a:number,b:number)=>{
+    const p=this.cast[a>>6]?.id, q=this.cast[b>>6]?.id;
+    return p==='wrasse' && q==='turtle' || p==='turtle' && q==='wrasse';
+  };
+  /** Moves every body a little aside, as drawn and as it swims on. Its own route brings it back. */
+  private giveWay(dt:number):void {
+    const shy=this.shy;
+    shy.begin();
+    for(let i=0;i<this.pods.length;i++){
+      const pod=this.pods[i], form=this.formations[i], g=this.cast[i];
+      if(!form || g.role==='garden' || this.muted.has(i)) continue;
+      const build=BUILDS[pod.sp.swim], hunts=HUNTERS.has(g.id);
+      const firm=!!this.hand?.groups.includes(i) || i===this.soloist || i===this.selected;
+      for(let j=0;j<form.visible;j++){
+        const sw=j?pod.members[j-1]?.sw:pod.leader;
+        if(!sw) break;
+        sw.shy=shy.add(i<<6|j,form.positions[j],sw.dir,sw.size*pod.sp.length,build,firm,hunts,dt);
+      }
+    }
+    shy.solve(dt,this.kin,this.touching);
+    for(let i=0;i<this.pods.length;i++){
+      const pod=this.pods[i], form=this.formations[i], g=this.cast[i];
+      if(!form || g.role==='garden' || this.muted.has(i)) continue;
+      const own=pod.leader.size*pod.sp.length;
+      for(let j=0;j<form.visible;j++){
+        const sw=j?pod.members[j-1]?.sw:pod.leader, at=form.positions[j];
+        if(!sw) break;
+        if(sw.shy<0) continue;
+        const k=sw.shy*3, slip=shy.slip;
+        // Never into the sand, nor out through the waves.
+        const down=slip[k+1]<0 && this.floor && at[1]<this.bed(at[0],at[2])+1+own*.2;
+        const out=slip[k+1]>0 && this.surfaceStage && at[1]>this.surfaceAt(at)-.9-.19*own;
+        for(let c=0;c<3;c++){
+          if(c===1 && (down||out)) continue;
+          sw.pos[c]+=slip[k+c]*dt;
+          if(at!==sw.pos) at[c]+=slip[k+c]*dt;
+        }
+      }
+    }
+  }
   private shore?:Frame['shore'];
   /** Height of the surface over a point, as it is drawn on screen. */
   private surfaceAt(p:V3):number {
@@ -2579,6 +2630,12 @@ export class Creatures {
       const habit=free && !held && !L.target && intent.leap<0 ? form.habit : undefined;
       if(!habit) form.habit?.end();
       if(habit && habit.weight>0) to=this.habitGoal(id,j,sw,to,own,habit);
+      // Startled by something bigger it darts, and it noses into the way it is slipping.
+      if(free && !held && sw.shy>=0){
+        const fear=this.shy.fear[sw.shy], k=sw.shy*3;
+        pace*=1+.8*fear; hurry=Math.max(hurry,.3*fear);
+        to=add(to,scale([this.shy.slip[k],this.shy.slip[k+1],this.shy.slip[k+2]],.9));
+      }
       // A gathered group already has its own places, a push would only knock them out of it.
       if(free && !held) to=add(to,this.yielding(i,j,sw.pos,own));
       if(free && style.kind!=='cruise' && style.kind!=='drift') to=add(to,this.startle(sw.pos,own,disturb,f));
@@ -3636,6 +3693,7 @@ export class Creatures {
         }
         if(school) { if(!school.hidden)this.stepSchool(school,this.hover===i ? dt*.15 : dt,f,disturb,form); }
       });
+      this.giveWay(dt);
       return;
     }
     const fade = Math.exp(-dt * 2.6);
@@ -3867,7 +3925,11 @@ export class Creatures {
         vy+=dy*repulse+(s.vel[k3+1]-vy)*dt*.24;
         vz+=dz*repulse+(s.vel[k3+2]-vz)*dt*.24;
       }
-      for (const b of big) {
+      if(this.staged && !led) {
+        const n=this.nudge;
+        this.shy.part(s.pos[i3],s.pos[i3+1],s.pos[i3+2],n);
+        vx+=n[0]*dt; vy+=n[1]*dt; vz+=n[2]*dt;
+      } else for (const b of big) {
         const dx = s.pos[i3] - b.p[0], dy = s.pos[i3 + 1] - b.p[1], dz = s.pos[i3 + 2] - b.p[2];
         const dd = Math.hypot(dx, dy, dz);
         if (dd < b.R && dd > 1e-3) {
