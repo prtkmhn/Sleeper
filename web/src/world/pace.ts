@@ -19,15 +19,19 @@ export class FramePace {
   private retryAt = 0;
   private backoff = 45_000;
   private halfRate = false;
+  /** Extra sharpness steps this screen has shown it can carry. A step that ever cost a frame is not tried again. */
+  crisp = 0;
+  private trial = 0;
 
-  constructor(private readonly best: number, private readonly fixed: boolean) {
+  constructor(private readonly best: number, private readonly fixed: boolean, private most = 0) {
     this.tier = best;
   }
 
   restart() { this.fps = 0; }
 
   due(now: number, active: boolean, idle: number, loading = false): boolean {
-    const requested = active ? 60 : idle;
+    // A new step has to hold 60 on its own before a finger ever meets it.
+    const requested = active || now < this.trial ? 60 : idle;
     const fps = this.halfRate ? Math.min(30, requested) : requested;
     const budget = 1000 / fps;
     const elapsed = now - this.last;
@@ -57,6 +61,12 @@ export class FramePace {
     if (this.frameMs > budget * 1.12) {
       this.steady = 0;
       this.slow += elapsed;
+      if (this.crisp && this.slow >= 450) {
+        this.most = --this.crisp;
+        this.trial = 0;
+        this.reset(budget);
+        return;
+      }
       if (this.slow < 1400) return;
       // Spend resolution before dropping motion to 30. Never reduce idle
       // cadence just because a listening session has been open a long time.
@@ -75,6 +85,7 @@ export class FramePace {
     // a quiet phone must never promote to the desktop pixel budget.
     if (this.halfRate) this.halfRate = false;
     else if (this.tier > this.best) this.tier--;
+    else if (this.crisp < this.most) { this.crisp++; this.trial = now + 2500; }
     else if (this.steady >= 60_000) this.backoff = 45_000;
     else return;
     this.steady = 0;

@@ -98,7 +98,7 @@ export interface World {
   readonly close?: number;
   /** Round 5: the stage (mode id) on screen now. */
   readonly stage: string;
-  stats(): { level: number; frameMs: number; width: number; height: number; fps: number; animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
+  stats(): { level: number; crisp: number; frameMs: number; width: number; height: number; fps: number; animals: number; maxAnimals: number; groups: number; medianMs: number; gpuMs?: Partial<Record<string, number>>; medianCpuMs: number };
   /** How far out you've pinched, -1 (close) through 0 (reef) to 1 (the whole ocean map). Eases there unless `now`. */
   zoom(z: number, now?: boolean): void;
   readonly zoomed: number;
@@ -248,7 +248,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
   let level = override === 'medium' ? 2 : override === 'low' ? 3 : override === 'high' ? 0 : host.level ?? guessLevel(gl);
   level = clamp(Math.round(level), 0, 3);
   const phone = phoneScreen();
-  const pace = new FramePace(level, host.level != null || override === 'medium' || override === 'low' || override === 'high');
+  const pace = new FramePace(level, host.level != null || override === 'medium' || override === 'low' || override === 'high', phone && level === 1 ? 2 : 0);
   say('Filling the water…', 0.1);
   await frameNow();
   const noise = noiseLattice(gl);
@@ -627,17 +627,19 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     // Avoid undersampling 1x displays any further. Put the savings on
     // dense phones into frame time and keep two samples on silhouettes.
-    const sc = engine && phone && level === 1 && dpr === 2 ? .62
-      : engine ? REEF_SCALE[level] : QUALITY[level].scale;
+    // A phone that keeps up gets sharper, one step at a time.
+    const crisp = level === 1 && dpr === 2 ? Number(dev?.get('crisp') ?? pace.crisp) : 0;
+    const sc = (engine && phone && level === 1 && dpr === 2 ? .62
+      : engine ? REEF_SCALE[level] : QUALITY[level].scale) + crisp * .12;
     const cw = Math.max(1, Math.round(W * dpr * sc)), ch = Math.max(1, Math.round(H * dpr * sc));
     // The final colour pass used to shade over twice as many pixels as the
     // scene on phones. Keep a small margin for the fine water ribbon. Text,
     // icons and touch effects are separate overlays at their own pixel ratio.
-    const out = phone && level > 0 ? Math.min(dpr, 1.5) : dpr;
+    const out = phone && level > 0 ? Math.min(dpr, 1.5 + crisp * .25) : dpr;
     const outW = Math.round(W * out), outH = Math.round(H * out);
     if (canvas.width !== outW || canvas.height !== outH) { canvas.width = outW; canvas.height = outH; }
     drawnWidth = cw; drawnHeight = ch;
-    post.resize(cw, ch, QUALITY[level].bloom,engine && level>0 ? level+1 : level);
+    post.resize(cw, ch, QUALITY[level].bloom,engine && level>0 && !crisp ? level+1 : level);
     // Steer swimmers relative to the wide shot. Otherwise the foreground
     // swimmer chases our close-up camera, causing runaway feedback.
     const wideCam = cam;
@@ -1066,7 +1068,7 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       lastTouch = time;
     },
     stats: () => ({
-      level: pace.tier, frameMs: pace.frameMs, width: drawnWidth, height: drawnHeight, fps: pace.fps,
+      level: pace.tier, crisp: pace.crisp, frameMs: pace.frameMs, width: drawnWidth, height: drawnHeight, fps: pace.fps,
       gpuMs: timer?.ms, samples: post.msaa?.count ?? 0, scenery: { ...scenery.counts(), ...fx.counts(), baitfish: activeStage ? Math.round(180 * QUALITY[level].detail) : 0 }, animals, maxAnimals, groups: creatures.groups.length, medianMs: median(intervals), medianCpuMs: median(costs) }),
     get stage() { return activeStage?.id ?? ''; },
     inspect(kind, y) { dragYaw = y ?? 0; dragPitch = 0; zoomTo = 0; world.focus(kind === 'none' ? -1 : 0); },

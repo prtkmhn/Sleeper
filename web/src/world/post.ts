@@ -65,6 +65,7 @@ uniform vec3 uMist;
 uniform float uClose;
 uniform float uEngine;
 uniform float uSmooth;
+uniform float uCrisp;
 uniform float uDensity;
 uniform float uShaftMode;
 uniform highp sampler2D uShafts;
@@ -153,6 +154,13 @@ void main() {
       sum+=far*texture(uScene,at).rgb; n+=far;
     }
     col=sum/n;
+  }
+  if(uCrisp>0. && blur<.01) {
+    // The picture is drawn smaller than the glass. Firm up its edges, never past the light that is already around them.
+    vec2 px=1./vec2(textureSize(uScene,0));
+    vec3 n=texture(uScene,uv+vec2(0.,px.y)).rgb, s=texture(uScene,uv-vec2(0.,px.y)).rgb;
+    vec3 e=texture(uScene,uv+vec2(px.x,0.)).rgb, w=texture(uScene,uv-vec2(px.x,0.)).rgb;
+    col=clamp(col+(col-(n+s+e+w)*.25)*uCrisp,min(min(min(n,s),min(e,w)),col),max(max(max(n,s),max(e,w)),col));
   }
   if(uShadowLift>.5) {
     // Meter warm fur or cool skin in the foreground depth range. Lift
@@ -245,6 +253,8 @@ export interface PostSettings {
 
 export class Post {
   raw = false;
+  /** How much the edges are firmed up on their way to the glass. */
+  firm = .8;
   msaa?: ReturnType<typeof multisample>;
   private level = -1;
   hdr: boolean;
@@ -333,6 +343,7 @@ export class Post {
     gl.uniform1f(p.u.uShaftMode,s.shafts ?? 0);
     gl.uniform1f(p.u.uEngine,s.engine ?? 0);
     gl.uniform1f(p.u.uSmooth,this.msaa ? 0 : 1);
+    gl.uniform1f(p.u.uCrisp, this.msaa ? this.firm : 0);
     gl.uniform1f(p.u.uClose, s.close ?? 0);
     gl.uniform1f(p.u.uDensity, s.density ?? 0);
     gl.uniform1f(p.u.uRaw, import.meta.env.DEV && this.raw ? 1 : 0);

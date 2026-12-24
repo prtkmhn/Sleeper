@@ -77,4 +77,29 @@ describe('frame pacing', () => {
     expect([pace.tier, pace.fps]).toEqual([0, 60]);
     expect(pace.frameMs).toBeCloseTo(50);
   });
+
+  it('gets sharper on a phone that keeps up, and proves each step at 60 before a finger meets it', () => {
+    const pace = new FramePace(1, false, 2);
+    let now = 0, trials = 0;
+    const run = (seconds: number, active = false) => { for (let i = 0; i < 120 * seconds; i++) if (pace.due(now += 1000 / 120, active, 30) && !active && pace.fps === 60) trials++; };
+    run(9);
+    expect(pace.crisp).toBe(1);
+    run(30);
+    expect([pace.crisp, pace.tier, pace.fps]).toEqual([2, 1, 30]);
+    expect(trials).toBeGreaterThan(200);
+    expect(trials).toBeLessThan(360);
+    run(60);
+    expect(pace.crisp).toBe(2);
+  });
+
+  it('gives a step back within half a second when it costs frames, and leaves it alone after that', () => {
+    const pace = new FramePace(1, false, 2);
+    let now = 0;
+    // This screen carries one step. The second one takes 25 ms a frame.
+    const run = (seconds: number) => { for (const end = now + seconds * 1000; now < end;) pace.due(now += pace.crisp > 1 ? 25 : 1000 / 60, false, 30); };
+    run(300);
+    expect([pace.crisp, pace.tier]).toEqual([1, 1]);
+    const at = now;
+    while (now < at + 600_000) { pace.due(now += 1000 / 60, false, 30); expect(pace.crisp).toBe(1); }
+  });
 });
