@@ -90,6 +90,10 @@ export type ConductCmd =
   | { kind: 'lead'; part: Part; x: number; y: number; strength: number }
   /** Palm down (two fingers pressing down): everyone plays softer for a while. */
   | { kind: 'hush' }
+  /** Everyone comes together: all parts sing one held chord, one after the other. */
+  | { kind: 'gather' }
+  /** A swipe through a group: it bursts apart in a quick run and finds its way back. */
+  | { kind: 'scatter'; part: Part }
   | { kind: 'endLead'; part: Part }
   /** A tap on open water: a soft accent on the next beat. */
   | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

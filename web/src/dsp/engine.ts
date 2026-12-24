@@ -66,6 +66,8 @@ export interface EngineTelemetry {
   echoPoint?: EchoPoint;
   full?: number;      // 0..1 how full the song is now (its own shape with the Tide)
   section?: import('./score').SongSection;
+  rise?: number;      // where the music is going: -1 sinking, 0 level, 1 climbing
+  peaks?: number;     // count of the song's big moments so far: the only cue for leaps nobody asked for
   featured?: Part;    // the part improvising in front, while it does
   layers?: string;    // over a recorded bed: what the calm-to-full slider lets in, e.g. 'bed water fish bass'
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them

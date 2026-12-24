@@ -54,6 +54,25 @@ export const VOICES: Voice[] = ['bells', 'bass', 'pad', 'pulse', 'arp'];
 export interface PartShape { pitch?: number; busy?: number; pan?: number }
 export type Parts = Partial<Record<Part, PartShape>>;
 
+/** The nine places an animal can be left at. The row is how it plays: high = a light quick melody, middle = the main tune,
+ * low = long deep notes. The column is when: left = it leads, centre = it plays along, right = it answers. The picture and
+ * the music both read a saved PartShape through these two, so they can never disagree. */
+export type Row = 'high' | 'middle' | 'low';
+export type Column = 'left' | 'centre' | 'right';
+export interface Cell { row: Row; column: Column }
+/** How far from the middle (-1..1) the outer rows and columns lie. */
+export const CELL = 0.7;
+const third = (v: number) => (v > CELL / 2 ? CELL : v < -CELL / 2 ? -CELL : 0);
+/** The nearest of the nine places to a point, x and y from -1 to 1. */
+export const toCell = (x: number, y: number) => ({ pan: third(x), pitch: third(y) });
+/** Where a part has been left, or nothing while its animal is free. */
+export function cellOf(shape?: PartShape): Cell | undefined {
+  if (shape?.pan === undefined || !Number.isFinite(shape.pan) || !Number.isFinite(shape.pitch)) return undefined;
+  const { pan, pitch } = toCell(shape.pan, shape.pitch!);
+  return { row: pitch > 0 ? 'high' : pitch < 0 ? 'low' : 'middle', column: pan < 0 ? 'left' : pan > 0 ? 'right' : 'centre' };
+}
+
+
 // Keep the original five telemetry indices stable.
 export const PARTS: Part[] = [...VOICES, ...LAYER_NAMES.filter(k => !VOICES.includes(k as Voice)), 'tone', 'sea'];
 
