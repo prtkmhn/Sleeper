@@ -138,7 +138,7 @@ function Write({ lights, onClose, sky }: Props) {
   return <div className="wonder-pad pen" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
     <div className="wonder-top" data-off={stage === 'some' || undefined}>
       <p className="wonder-word" key={says} role="status">{says}</p>
-      {stage === 'empty' && <p className="wonder-hint">{`Write it on the ${sky ? 'sky' : 'water'} with your finger. Nobody sees it, and it is not kept.`}</p>}
+      {stage === 'empty' && <p className="wonder-hint">{sky ? 'Write it with your finger, right on the picture. Nobody sees it, and it is not kept.' : 'Write it on the water with your finger. Nobody sees it, and it is not kept.'}</p>}
     </div>
     <div className="wonder-low">
       {(stage === 'empty' || stage === 'some') && <>

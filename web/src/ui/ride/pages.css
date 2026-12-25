@@ -1,12 +1,12 @@
 /* Every page, on the ride: no water rises. The picture goes on behind the words, dark and soft where they stand and clear above them.
    One colour says "this one": the gold of your lantern. */
 :root[data-ride] { --foam:#fff8ec; --warm:#ffd88c; --line:rgba(255,246,226,.30); --lift:rgba(255,246,226,.10); }
-[data-ride] dialog.sheet-backdrop { background:linear-gradient(rgba(10,10,28,.20),rgba(10,10,28,.30)); }
+[data-ride] dialog.sheet-backdrop { background:linear-gradient(rgba(10,10,28,.10),rgba(10,10,28,.14)); }
 [data-ride] dialog.sheet-backdrop.gone { background:none; animation:none; }
 [data-ride] dialog.sheet-backdrop::before { content:''; position:absolute; z-index:-1; inset:0; pointer-events:none; animation:words .35s both; background:rgba(12,14,32,.84);
   -webkit-mask-image:linear-gradient(#0000 calc(var(--top,30%) - 170px),#000 calc(var(--top,30%) - 50px)); mask-image:linear-gradient(#0000 calc(var(--top,30%) - 170px),#000 calc(var(--top,30%) - 50px)); }
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) {
-  [data-ride] dialog.sheet-backdrop::before { background:rgba(12,14,32,.42); -webkit-backdrop-filter:blur(16px) brightness(.44) saturate(1.25); backdrop-filter:blur(16px) brightness(.44) saturate(1.25); }
+  [data-ride] dialog.sheet-backdrop::before { background:rgba(12,14,32,.18); -webkit-backdrop-filter:blur(14px) brightness(.58) saturate(1.3); backdrop-filter:blur(14px) brightness(.58) saturate(1.3); }
 }
 [data-ride] dialog.sheet-backdrop.gone::before { opacity:0; transition:opacity .17s; }
 [data-ride] dialog[aria-label=Mix]::backdrop { background:none; animation:none; }
@@ -48,13 +48,18 @@
 .crew b { grid-column:2; font-weight:400; font-size:23px; line-height:1.2; } .crew i { grid-column:2; font-style:normal; font-size:17px; color:#f1e9dc; } .crew .word { grid-column:3; grid-row:1 / 3; }
 
 /* Timer: the moon rises out of the dusk */
-[data-ride] .sky { clip-path:none; background:linear-gradient(rgba(6,8,26,.62),rgba(6,8,26,.30) 70%,#0000); -webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000 calc(100% + 6px)); mask-image:linear-gradient(#000 calc(100% - 30px),#0000 calc(100% + 6px)); }
+[data-ride] .sky { clip-path:none; background:linear-gradient(rgba(6,8,26,.62),rgba(6,8,26,.30) 70%,#0000); -webkit-mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); }
 [data-ride] dialog[aria-label=Timer]::before { -webkit-mask-image:linear-gradient(#0000 calc(var(--top,30%) - 74px),#000 calc(var(--top,30%) - 14px)); mask-image:linear-gradient(#0000 calc(var(--top,30%) - 74px),#000 calc(var(--top,30%) - 14px)); }
 [data-ride] .moon-path em { font-size:16px; color:#fff8ec; text-shadow:0 0 6px rgba(0,0,10,.9); } [data-ride] .moon-path i::before { width:5px; height:5px; margin:-2.5px; background:#fff8ec; opacity:.8; }
 
+[data-ride] .moon-path i:last-child em { bottom:24px; right:2px; }
+
+/* the animals on the pages are light, as the words are; only the chosen one is gold */
+[data-ride] .sheet-backdrop :is(.easy-sound,.sound-tile):not([aria-pressed=true]) .swimmer, [data-ride] .big-sign .swimmer, [data-ride] .feel .swimmer { filter:grayscale(.8) sepia(.12) brightness(1.22); }
+
 /* All the music: the same air, over the whole screen */
 [data-ride] .music { background:rgba(12,14,32,.86); }
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) { [data-ride] .music { background:rgba(12,14,32,.50); -webkit-backdrop-filter:blur(20px) brightness(.40) saturate(1.25); backdrop-filter:blur(20px) brightness(.40) saturate(1.25); } }
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) { [data-ride] .music { background:rgba(12,14,32,.30); -webkit-backdrop-filter:blur(16px) brightness(.55) saturate(1.25); backdrop-filter:blur(16px) brightness(.55) saturate(1.25); } }
 [data-ride] .music .music-scroll { background:none; }
 [data-ride] .music nav { background:linear-gradient(rgba(16,18,38,.96) 78%,rgba(16,18,38,0)); }
 [data-ride] .music footer { background:rgba(30,30,52,.92); }
@@ -67,7 +72,7 @@
 .breath-ring > * { position:absolute; left:calc(var(--r) * -1); top:calc(var(--r) * -1); width:calc(var(--r) * 2); height:calc(var(--r) * 2); border-radius:50%; }
 .breath-ring > i { border:1.5px solid rgba(255,248,236,.42); box-sizing:border-box; }
 .breath-ring > b { transform:scale(calc(.42 + .58 * var(--b))); opacity:calc(.55 + .45 * var(--b)); will-change:transform;
-  background:radial-gradient(closest-side,rgba(255,216,140,0) 62%,rgba(255,216,140,.12) 78%,rgba(255,222,156,.42) 91%,rgba(255,246,220,.95) 96.5%,rgba(255,222,156,.35) 98.5%,rgba(255,216,140,0)); }
+  background:radial-gradient(closest-side,rgba(255,216,140,0) 48%,rgba(255,216,140,.13) 72%,rgba(255,218,144,.50) 89%,rgba(255,242,206,1) 95.5%,rgba(255,222,156,.55) 97.5%,rgba(255,216,140,0)); }
 [data-ride] .wonder { --shade:0 1px 14px rgba(0,0,10,.8),0 0 4px rgba(0,0,10,.65); }
 [data-ride] .wonder :is(.wonder-word,.wonder-hint) { color:#fff8ec; text-shadow:var(--shade); }
 [data-ride] .wonder-word { font-size:clamp(36px,10.5vw,50px); } [data-ride] .wonder-hint { font-size:20px; }
@@ -82,3 +87,4 @@
 @media (max-width:350px) { [data-ride] .sheet-backdrop .sheet-head { font-size:32px; } }
 @media (max-height:480px) { .breath-ring { --r:min(38vw,40vh); } [data-ride] .wonder-word { font-size:32px; } .ride-back { min-height:50px; } }
 @media (prefers-reduced-motion:reduce) { [data-ride] dialog.sheet-backdrop::before { animation:none; } }
+[data-ride] .toggle input:not(:checked)::after { border-color:#fff8ec; background:rgba(12,14,32,.6); } [data-ride] .toggle input:not(:checked)::before { background:linear-gradient(#fff8ecb0,#fff8ecb0) 0 50%/100% 1.6px no-repeat; }

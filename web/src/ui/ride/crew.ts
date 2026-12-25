@@ -31,5 +31,6 @@ export function goodbye(mate: Mate): void {
 }
 export function useCrew(): Mate[] {
   useEffect(look, []);
-  return useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => mates);
+  const now = () => mates;
+  return useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, now, now);
 }

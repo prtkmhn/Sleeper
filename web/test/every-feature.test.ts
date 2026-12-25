@@ -47,6 +47,11 @@ describe('nothing goes missing', () => {
     expect(classic.length).toBeGreaterThan(3);
     for (const name of classic) expect(simple, `${name} is gone from ${page}`).toContain(name);
   });
+  it.each(Object.keys(pages).filter((p) => p !== 'Timer'))('%s: on the ride it has every control it has in the sea', (page) => {
+    const sea = controls(page, true); settings.set({ look: 'ride' });
+    const ride = controls(page, true); settings.set({ look: 'sea' });
+    for (const name of sea) expect(ride, `${name} is gone from ${page}`).toContain(name);
+  });
   it('keeps all 16 songs, and four of them one tap away', () => {
     expect(STAGE_IDS).toHaveLength(16);
     const simple = controls('Sounds', true).join('\n');
@@ -57,7 +62,7 @@ describe('nothing goes missing', () => {
   it('keeps every tool, each on exactly one shelf', () => {
     const shelved = TOOL_GROUPS.flatMap(([, ids]) => ids);
     expect([...shelved].sort()).toEqual(Object.keys(TOOL_NAMES).sort());
-    expect(shelved).toHaveLength(17);
+    expect(shelved).toHaveLength(16); // Draw went because the owner asked for it
   });
   it('keeps the ready mixes, the alarm, guided sessions and focus intervals', () => {
     const mix = controls('Mix', true).join('\n');
