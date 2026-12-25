@@ -47,6 +47,8 @@ export interface Prop {
   turn?: number; sink?: number; sway?: number;
   /** How many pixels its paint is wide, 420 unless it is large and close. */
   paint?: number;
+  /** How far away it is still drawn, in metres, when it is large and few: a mountain. */
+  sight?: number;
 }
 /** Many small ones together, flying by themselves. */
 export interface Shoal { id: string; count: number; size: number; /** Beside your way and how high; `at[2]` metres ahead at the start. Then you overtake them. */ at: V3; spread: V3; speed: number; swim: readonly [number, number, number, number]; side?: number }
@@ -65,6 +67,8 @@ export interface Place {
   look: readonly [number, number, number, number];
   /** Colours for this song only, instead of the realm's. */
   stops?: [number, Palette][];
+  /** What stands here in this song only, instead of the realm's. */
+  props?: Prop[];
 }
 
 /** Everything that stands where it stands in this one picture. */
@@ -96,7 +100,7 @@ export interface Realm {
   /** Solid ground. `land`: `float land(vec2 q)`, its height; q = x and z along your way, repeating within 1000; it runs for every corner, so textureLod only.
    *  `floor`: `vec3 floor_(vec3 w, vec2 q, inout vec3 g, float far)`, its colour before the light; g is its normal, which it may bend. */
   land?: string; floor?: string;
-  /** What stands on it. */
+  /** What stands on it. A soft place has things too: then `land` without a `floor` is only how high their feet are, and `air` hides them. */
   props?: Prop[];
   /** How soft the lens is close by and far away, how much light spills, and how dark the corners are. */
   lens?: { near: number; far: number; glow: number; shade: number };
@@ -122,6 +126,7 @@ vec4 nb(vec2 u){u=u*256.-.5;vec2 i=floor(u),f=u-i,a=1.-f,w0=a*a*a/6.,w1=(4.-6.*f
  return (textureLod(N,h0,0.)*g0.x+textureLod(N,vec2(h1.x,h0.y),0.)*g1.x)*g0.y+(textureLod(N,vec2(h0.x,h1.y),0.)*g0.x+textureLod(N,h1,0.)*g1.x)*g1.y;}`;
 /** T: seconds. go: how far you have flown (it starts again at 1000, so any pattern must repeat within a whole 1000). sun: towards the light.
  * top, hor, sunc, lit, shade: the palette. song: x, z, radius, strength of the ring a touch sends out. lamp: your lantern.
+ * A shader that declares `uniform sampler3D N3` gets the grain of the skins too: 128 cells each way, then it repeats.
  * look: the four numbers of the place. snd: the four parts of the music now, deep to bright. N: noise that repeats, r and b soft, g finer, a white. */
 export const COMMON = `uniform float T,go,night;uniform vec3 sun,top,hor,sunc,lit,shade,lamp,wind;uniform vec4 song,look,snd;${NOISE}`;
 /** The way winds: far ahead everything leans to where it leads. Everything solid that stands or swims away from you goes through this. */

@@ -79,6 +79,6 @@ export const shadersOf = (r: Realm): Record<string, [string, string]> => {
   const skin = body(r.air);
   return {
     sky: [BEHIND, r.sky], body: [BODY_VS, skin], shoal: [SHOAL_VS, skin], ...(r.ground && { ground: [FULL, r.ground] }),
-    ...(r.land && { prop: [propShader(r.land), skin], floor: floorShaders(r.land, r.floor!, r.air) }), ...r.more,
+    ...(r.land && { prop: [propShader(r.land), skin] }), ...(r.land && r.floor && { floor: floorShaders(r.land, r.floor, r.air) }), ...r.more,
   } as Record<string, [string, string]>;
 };
