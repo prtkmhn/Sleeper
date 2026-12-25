@@ -141,7 +141,7 @@ const whips = (): Form => ({
       for (let k = 0; k <= steps; k++) { const t = k / steps; line.push([x + Math.cos(a) * out * t ** 1.8 - .07 * Math.sin(t * 3), t * high, z + Math.sin(a) * out * t ** 1.8]); }
       tube(line, (t) => .0085 - .0035 * t, 21, far ? 3 : 4);
       const e = line[steps], d = line[steps - 1], up: V3 = [e[0] - d[0], e[1] - d[1], e[2] - d[2]], l = Math.hypot(...up);
-      tube([0, .012, .030, .048, .056].map((h) => [e[0] + up[0] / l * h, e[1] + up[1] / l * h, e[2] + up[2] / l * h] as V3), (t) => .003 + .012 * Math.sin(Math.PI * Math.min(1, .12 + t * .86)), 4, far ? 3 : 6);
+      tube([0, .007, .018, .030, .036].map((h) => [e[0] + up[0] / l * h, e[1] + up[1] / l * h, e[2] + up[2] / l * h] as V3), (t) => .002 + .0088 * Math.sin(Math.PI * Math.min(1, .12 + t * .86)), 4, far ? 3 : 6);
     }
   },
 });
