@@ -340,7 +340,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     const flame = of(FLAME), lamp = glass(flame), at = glass(of([0, .55, 0]));
     const com: Record<string, Value> = { asp, F, V, cam, T: time, go, night, sun, ...P, song: ring, lamp: flame, look, snd: music, N: noise, wind };
     const lift = glow.map((v, i) => Math.min(1.5, v + .30 * music[i] * (.4 + .6 * night))), pals = company.pals.map(poseOf);
-    const f: Frame = { gl, use: (q, vals) => use(gl, q, vals), paint, com, none, time, dt: 0, song: here.song, place, asp, night, light, body, pals, speed: swim.speed, fast: swim.fast, lift, music, near, away, rest, under, toGlass: glass, add, over };
+    const f: Frame = { gl, use: (q, vals) => use(gl, q, vals), paint, com, none, tier: pace.tier, time, dt: 0, song: here.song, place, asp, night, light, body, pals, speed: swim.speed, fast: swim.fast, lift, music, near, away, rest, under, toGlass: glass, add, over };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     if (realm.ground && veiled) { gl.bindFramebuffer(gl.FRAMEBUFFER, veiled.fb); gl.viewport(0, 0, veiled.w, veiled.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); draw(paint.ground, com); }
     lens.begin(w, h, pace.tier);
