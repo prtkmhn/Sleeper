@@ -4,7 +4,8 @@ import { LAYER_NAMES, type LayerTrims, type ModeSpec, type SoundParams } from '.
 
 /** Levels are multipliers. Warmth, complexity and adaptation are fractions. */
 export const DEFAULT_MIX = {
-  music: 1, animals: 1, melody: 1, bass: 1, rhythm: 1,
+  /** The animals start at half: they play with the recording, never over it. */
+  music: 1, animals: .5, melody: 1, bass: 1, rhythm: 1,
   ambience: 1, sea: 1, weather: 1, warmth: .5, complexity: .5, adaptation: 1,
   /** Only the recorded piece; `music` holds the recording and the live animals together. */
   recording: 1,

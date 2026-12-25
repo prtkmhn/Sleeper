@@ -5,6 +5,8 @@ import { DEFAULT_MIX, type SongMix } from '../core/mix';
  * original waveform. The low pulse follows the transport, never the animation. */
 export class TideMix {
   target: SongMix = DEFAULT_MIX;
+  /** No recording plays yet: the animals are all of the music, so their half is not taken from them. */
+  alone = true;
   fish = 1;
   movement = 0;
   ambience = 1;
@@ -38,7 +40,7 @@ export class TideMix {
     this.movement += (Math.max(0, 2 * tide - 1) - this.movement) * k;
     this.music += (m.music - this.music) * k;
     this.recording += (m.recording - this.recording) * k;
-    this.animals += (m.animals - this.animals) * k;
+    this.animals += ((this.alone ? Math.max(m.animals, Math.min(1, m.animals * 2)) : m.animals) - this.animals) * k;
     this.melody += (m.melody - this.melody) * k;
     this.bass += (m.bass - this.bass) * k;
     this.rhythm += (m.rhythm - this.rhythm) * k;

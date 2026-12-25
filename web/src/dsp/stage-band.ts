@@ -793,6 +793,7 @@ export class StageBand {
   private advance() {
     const t = this.clock / this.sr, bed = this.bed;
     if (bed !== this.hadBed) this.changeover();
+    this.mixer.alone = !this.bed;
     this.mixer.advance(block / this.sr, this.tide, this.bpm);
     this.floorGain = 1 + (this.support - 1) * (1 - this.mixer.fish);
     this.answerTide();
