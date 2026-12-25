@@ -6,23 +6,26 @@ import type { RideView, Touched } from '../../world/ride';
 import { flickUp, HOLD_MS, slash, thumbSwipe, type Sample } from '../gestures';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-/** Everything a finger can do here, in the order it is offered. `text`: the hint. `does`: for the page that explains it. */
+/** Everything a finger can do here, in the order it is offered. `text`: the hint. `does`: for the page that explains it.
+ *  {animal}: the one you ride. {ground}: what lies below you. */
 export const MOVES = [
-  { id: 'ride-touch', text: 'Touch the whale', move: 'Touch the whale', does: 'That part of the music rises. Head: deep. Tail: bright.' },
-  { id: 'ride-lift', text: 'Lift her up, or push her down', move: 'Lift or lower the whale', does: 'High is full and bright. Down in the clouds is calm.' },
-  { id: 'ride-cloud', text: 'Touch the clouds', move: 'Touch the clouds', does: 'A dolphin jumps out, and the melody swells.' },
+  { id: 'ride-touch', text: 'Touch the {animal}', move: 'Touch the {animal}', does: 'That part of the music rises. Head: deep. Tail: bright.' },
+  { id: 'ride-calf', text: 'Touch an animal that swims by', move: 'Touch an animal that swims by', does: 'It joins you and adds its note. Three make a chord. Touch it again to say goodbye.' },
+  { id: 'ride-lift', text: 'Lift the {animal} up, or push it down', move: 'Lift or lower the {animal}', does: 'High is full and bright. Down low is calm.' },
   { id: 'ride-sun', text: 'Pull the sun down', night: 'Lift the moon', move: 'Pull the sun or moon', does: 'The timer. When it sets, the music ends. Tap it for alarm and more.' },
   { id: 'ride-menu', text: 'Touch your lantern', move: 'Touch your lantern', does: 'Everything else: music, mix, breathe, let go, tools.' },
-  { id: 'ride-swipe', text: 'Swipe for the next song', move: 'Swipe left or right', does: 'The next song. The whale leans into the turn.' },
-  { id: 'ride-hold', text: 'Hold a finger on the whale', move: 'Hold the whale', does: 'That part plays alone until you let go.' },
-  { id: 'ride-draw', text: 'Draw slowly on the sky', move: 'Draw on the sky', does: 'The music follows your finger: low is deep, high is bright.' },
-  { id: 'ride-leap', text: 'Flick the whale up', move: 'Flick the whale up', does: 'She leaps out of the clouds with you.' },
-  { id: 'ride-gather', text: 'Rest a finger on the sky', move: 'Hold the sky', does: 'The calf and the dolphins come close. The whole song swells.' },
-  { id: 'ride-calf', text: 'Touch the little one', move: 'Touch the calf', does: 'It rolls over.' },
-  { id: 'ride-scatter', text: 'Swipe down through the clouds', move: 'Swipe down', does: 'They dart away, and come back.' },
+  { id: 'ride-cloud', text: 'Touch {ground}', move: 'Touch {ground}', does: 'Somebody shoots out, and the melody swells.' },
+  { id: 'ride-swipe', text: 'Swipe for the next song', move: 'Swipe left or right', does: 'The next song. You lean into the turn.' },
+  { id: 'ride-hold', text: 'Hold a finger on the {animal}', move: 'Hold the {animal}', does: 'That part plays alone until you let go.' },
+  { id: 'ride-draw', text: 'Draw slowly above you', move: 'Draw above you', does: 'The music follows your finger: low is deep, high is bright.' },
+  { id: 'ride-leap', text: 'Flick the {animal} up', move: 'Flick the {animal} up', does: 'One long leap, with you on its back.' },
+  { id: 'ride-gather', text: 'Rest a finger above you', move: 'Hold a finger above you', does: 'Everybody comes close. The whole song swells.' },
+  { id: 'ride-scatter', text: 'Swipe down past the {animal}', move: 'Swipe down', does: 'They dart away, and come back.' },
   { id: 'ride-zoom', text: 'Two fingers: closer or further', move: 'Two fingers apart or together', does: 'Closer, or further away.' },
   { id: 'ride-calm', text: 'Rest two fingers', move: 'Rest two fingers', does: 'Everything settles and gets softer.' },
 ] as const;
+/** A move in the words of the place you are in. */
+export const say = (text: string, at: { name: string; ground: string }) => text.replace('{animal}', at.name).replace('{ground}', at.ground);
 export type Move = (typeof MOVES)[number]['id'];
 
 interface Acts { step(dir: 1 | -1): void; did(move: Move): void; height(v: number | null): void; /** The touch on the lantern was a move, so it is no press of the button. */ dragged(yes: boolean): void }

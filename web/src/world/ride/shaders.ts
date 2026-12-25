@@ -1,6 +1,7 @@
 import { TIDE_GLSL } from '../tide';
 import { floorShaders, propShader } from './earth';
 import { LENS_SHADERS } from './lens';
+import { SPRAY } from './spray';
 import { BEND, COMMON, FULL, type Realm } from './realm';
 
 // What every part of the world shares: the animals in their painted skins, you, the words of light, the water of the pages.
@@ -71,7 +72,7 @@ const DUST = `in vec2 q;in float len,v;out vec4 o;uniform vec3 c;void main(){flo
 
 /** Drawn the same everywhere. */
 export const SHARED: Record<string, [string, string]> = {
-  soft: [FULL, SOFT], glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL], dust: [DUST_VS, DUST], ...LENS_SHADERS,
+  soft: [FULL, SOFT], glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL], dust: [DUST_VS, DUST], spray: SPRAY, ...LENS_SHADERS,
 };
 /** Behind everything that has a depth. */
 const BEHIND = FULL.replace('0,1);}', '1,1);}');

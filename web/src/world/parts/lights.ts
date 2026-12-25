@@ -1,9 +1,8 @@
-// Living light. A few hundred small lights that can be a word, a shoal, an animal you drew, a great breathing jellyfish
+// Living light. A few hundred small lights that can be a word, a shoal, a great breathing jellyfish
 // or the stars of the sleeping deep. Everything is worked out here and drawn in one call.
 import { type GL, type Mesh, type Program, draw, freeMesh, mesh, program, update } from '../gl';
 import { applyCommon, type Frame } from '../frame';
-import { type V3, Rand, add, clamp, cross, mix, norm, scale, smooth, sub } from '../math';
-import { inflate, type Body, type Stroke } from '../../core/shapes';
+import { type V3, Rand, clamp, mix, smooth } from '../math';
 
 /** Numbers for each light: place, size | the way it is stretched, how bright | gold 0, sea 1, violet 2 | mote 0, fish 1. */
 export const STRIDE = 10;
@@ -143,81 +142,6 @@ export class Writing implements Figure {
   }
 }
 
-/** Something you drew, alive: it wakes where you drew it, swims out into the sea and lives there. */
-export class Drawn implements Figure {
-  readonly count: number; done = false;
-  /** Where it is, for a finger that wants to touch it. */
-  readonly place: V3 = [0, 0, 0]; reach = 3;
-  private t = 0; private off: Float32Array; private kick: Float32Array; private seed: Float32Array;
-  private x: V3 = [1, 0, 0]; private glow = 0; private fade = -1; private long: number; private phase: number; private gap: number;
-  constructor(readonly body: Body, r: Rand, private wakes: boolean, private which: number) {
-    this.count = body.count; this.off = new Float32Array(body.count * 3); this.kick = new Float32Array(body.count * 3);
-    this.seed = Float32Array.from({ length: body.count }, () => r.next());
-    this.long = body.upright ? 11 : 13.5; this.phase = which * 2.1 + 1.2;
-    // Each light on a line reaches to the next, so the line is whole.
-    const q = body.points; let step = 0, n = 0;
-    for (let i = 1; i < body.count && !q[i * 6 + 5]; i++) { const d = Math.hypot(q[i * 6] - q[i * 6 - 6], q[i * 6 + 1] - q[i * 6 - 5]); if (d < .1) { step += d; n++; } }
-    this.gap = Math.min(.08, 1.08 * step / Math.max(1, n));
-  }
-  /** Your finger: it flies apart in a burst of light, and is whole again a moment later. */
-  touch(): void {
-    this.glow = 1;
-    for (let i = 0; i < this.count; i++) {
-      const a = this.seed[i] * 6.283, b = this.seed[(i * 7 + 3) % this.count] * 2 - 1, f = 5 + 9 * this.seed[(i * 3 + 1) % this.count];
-      this.kick[i * 3] += Math.cos(a) * f; this.kick[i * 3 + 1] += b * f; this.kick[i * 3 + 2] += Math.sin(a) * f;
-    }
-  }
-  leave(): void { if (this.fade < 0) this.fade = this.t; }
-  private route(t: number, g: Glass): V3 {
-    const s = t * .085 + this.phase, tall = this.body.upright;
-    return [g.middle[0] + 8.5 * Math.sin(s * (tall ? .6 : 1)), g.middle[1] + 2.6 + (this.which % 3 - 1) * 2.6 + 1.7 * Math.sin(s * 1.7 + 1), g.middle[2] + 13 + 6 * Math.cos(s * .74)];
-  }
-  step(dt: number, g: Glass, out: Float32Array, at: number): void {
-    const t = this.t += dt, B = this.body, q = B.points, wake = this.wakes ? smooth(.9, 6, t) : 1;
-    const here = this.route(t, g), soon = this.route(t + .4, g);
-    // It stands on the glass exactly as it was drawn, then becomes its own size out in the water.
-    const drawnAt = onGlass(g, B.at[0], B.at[1], NEAR), drawnLong = B.size * g.wide * NEAR;
-    const p: V3 = [0, 1, 2].map((c) => mix(drawnAt[c], here[c], wake)) as V3, long = mix(drawnLong, this.long, wake);
-    const swim = norm(sub(soon, here)), flat = scale(g.right, B.head);
-    let to = B.upright ? flat : norm(add(scale(flat, 1 - wake), scale(swim, wake)));
-    // Swum straight at the eye it would be a thin line, so it always shows some of its side.
-    const facing = Math.abs(to[0] * g.ahead[0] + to[2] * g.ahead[2]);
-    if (facing > .75) to = norm(add(to, scale(g.right, (to[0] * g.right[0] + to[2] * g.right[2] < 0 ? -1 : 1) * (facing - .75) * 2.4)));
-    this.x = this.t <= dt * 1.5 ? to : norm(add(scale(this.x, Math.exp(-dt * 1.6)), scale(to, 1 - Math.exp(-dt * 1.6))));
-    const X = this.x, Y = norm(add(scale([0, 1, 0], wake), scale(g.up, 1.001 - wake))), Z = norm(cross(X, Y));
-    this.glow *= Math.exp(-dt * .9);
-    for (let c = 0; c < 3; c++) this.place[c] = p[c];
-    this.reach = long * .5;
-    const alive = this.fade >= 0 ? 1 - smooth(0, 2.5, t - this.fade) : this.wakes ? 1 : smooth(0, 4, t);
-    this.done = alive <= 0;
-    const beat = B.upright ? 1.5 : 3.1, first = this.wakes ? 1 + 1.6 * Math.exp(-(((t - 1) / .35) ** 2)) : 1;
-    for (let i = 0; i < this.count; i++) {
-      const o = at + i * STRIDE, k = i * 6, j = i * 3, s = this.seed[i];
-      let a = q[k], b = q[k + 1], z = q[k + 2] * (.25 + .75 * wake);
-      if (B.upright) {
-        // A bell: it draws itself together from the top down, and what hangs below follows late.
-        const pulse = Math.sin(t * beat - (.5 - b) * 2.4), low = clamp(.4 - b);
-        a *= 1 + wake * .13 * pulse; z = z * (1 + .13 * pulse) + wake * .05 * low * Math.sin(t * 1.3 - b * 5);
-        a += wake * .05 * low * Math.sin(t * 1.1 - b * 6); b += wake * .02 * Math.sin(t * beat);
-      } else {
-        const tail = clamp(.5 - a), bend = wake * (.012 + .15 * tail * tail);
-        z += bend * Math.sin(3.6 * tail - t * beat); b += wake * .012 * Math.sin(t * .9 + a * 2);
-      }
-      for (let c = 0; c < 3; c++) {
-        this.kick[j + c] += (-this.off[j + c] * 9 - this.kick[j + c] * 3.4) * dt; this.off[j + c] += this.kick[j + c] * dt;
-        out[o + c] = p[c] + (X[c] * a + Y[c] * b + Z[c] * z) * long + this.off[j + c];
-      }
-      const inside = q[k + 5], near = 1 - inside, tx = q[k + 3], ty = q[k + 4], stroke = this.gap * long * near;
-      out[o + 3] = long * (inside ? i % 9 === 0 ? .055 : .0055 + .005 * s : .0072);
-      for (let c = 0; c < 3; c++) out[o + 4 + c] = (X[c] * tx + Y[c] * ty) * stroke;
-      // A wave of light runs from the head to the tail, like the lights of a comb jelly.
-      const run = Math.exp(-((((a + .5 + t * .23 + this.phase) % 1) - .5) ** 2) * 60);
-      out[o + 7] = alive * first * (inside ? i % 9 === 0 ? .075 : .6 + .45 * Math.sin(t * 1.3 + s * 6.283) : .5 + .35 * wake) * (1 + 1.2 * run + 1.8 * this.glow);
-      out[o + 8] = wake * clamp(1.75 * (.5 - q[k]) + (inside ? .25 * s : 0), 0, 2); out[o + 9] = 0;
-    }
-  }
-}
-
 const RIBS = 26, THREADS = 18;
 /** A jellyfish as big as the view, spun from threads of light. It breathes, and you breathe with it. */
 export class Breather implements Figure {
@@ -330,7 +254,7 @@ export class Stars implements Figure {
 export const LIGHTS = [{ word: 1500, line: 240, fill: 220, jelly: 1700, stars: 460 }, { word: 1200, line: 190, fill: 180, jelly: 1400, stars: 360 }, { word: 900, line: 150, fill: 140, jelly: 1100, stars: 280 }, { word: 700, line: 120, fill: 110, jelly: 900, stars: 220 }];
 
 export class Lights {
-  writing?: Writing; jelly?: Breather; stars?: Stars; drawn: Drawn[] = [];
+  writing?: Writing; jelly?: Breather; stars?: Stars;
   private fading: Figure[] = []; private p?: Program; private m?: Mesh; private data = new Float32Array(0); private live = 0; private r = new Rand(4711);
   constructor(private gl: GL) {}
   /** Whether anything here moves for a person who is watching it. */
@@ -338,16 +262,7 @@ export class Lights {
   get count(): number { return this.live; }
 
   pen(level: number): Writing { return this.writing && !this.writing.free ? this.writing : this.writing = new Writing(LIGHTS[level].word, this.r); }
-  wake(strokes: readonly Stroke[], level: number, wakes: boolean): boolean {
-    const n = LIGHTS[level], body = inflate(strokes, n.line, n.fill, () => this.r.next());
-    if (!body) return false;
-    if (this.writing) { this.writing.leave(); this.fading.push(this.writing); this.writing = undefined; }
-    this.drawn.push(new Drawn(body, this.r, wakes, this.drawn.length));
-    if (this.drawn.length > 3) this.retire(this.drawn.shift()!);
-    return true;
-  }
-  private retire(f: Drawn | Breather | Writing): void { f.leave(); this.fading.push(f); }
-  free(): void { this.drawn.splice(0).forEach((d) => this.retire(d)); }
+  private retire(f: Breather | Writing): void { f.leave(); this.fading.push(f); }
   wipe(): void { if (this.writing && !this.writing.free) this.retire(this.writing); this.writing = undefined; }
   breathe(b: number | null, level: number): void {
     if (b === null) { if (this.jelly) this.retire(this.jelly); this.jelly = undefined; return; }
@@ -361,7 +276,7 @@ export class Lights {
   step(dt: number, g: Glass): void {
     if (this.writing?.done) this.writing = undefined;
     this.fading = this.fading.filter((f) => !f.done);
-    const all: Figure[] = [this.stars, this.jelly, ...this.drawn, ...this.fading, this.writing].filter(Boolean) as Figure[];
+    const all: Figure[] = [this.stars, this.jelly, ...this.fading, this.writing].filter(Boolean) as Figure[];
     const need = all.reduce((n, f) => n + (f instanceof Writing ? f.most : f.count), 0);
     if (this.data.length < need * STRIDE) this.data = new Float32Array(need * STRIDE);
     let at = 0;

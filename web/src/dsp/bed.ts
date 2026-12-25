@@ -123,6 +123,11 @@ export class Bed {
     const beats = (this.time - c.zero - c.beat.first) * c.beat.bpm / 60, whole = Math.floor(beats);
     return whole * 2 + (beats - whole >= 0.5 + swing ? 1 : 0);
   }
+  /** Beats since its first bar line, with their fraction. */
+  get beats(): number | undefined {
+    const c = this.front;
+    return c?.beat ? (this.time - c.zero - c.beat.first) * c.beat.bpm / 60 : undefined;
+  }
   get bpm(): number | undefined { return this.front?.beat?.bpm; }
 
   /** Once every few samples: move everything slowly towards where it should be. */
