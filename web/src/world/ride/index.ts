@@ -146,12 +146,12 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     bodies.set(id, undefined);
     model(id, details, (casts) => { if (!lost && bodies.has(id)) bodies.set(id, wear(id, casts, wide)); });
   };
-  const crewOf = ({ realm, place: p }: Stage) => ['rider', ...(p.carrier.own ? [] : [p.carrier.id]), ...p.friends.filter((f) => !f.own).map((f) => f.id), p.guest.id, ...(p.shoals ?? []).map((x) => x.id), ...(realm.props ?? []).map((x) => x.id)];
+  const crewOf = ({ realm, place: p }: Stage) => ['rider', ...(p.carrier.own ? [] : [p.carrier.id]), ...p.friends.filter((f) => !f.own).map((f) => f.id), p.guest.id, ...(p.shoals ?? []).map((x) => x.id), ...(p.props ?? realm.props ?? []).map((x) => x.id)];
   const invite = ({ realm, place: p }: Stage) => {
     const paint = best > 1 ? .6 : 1;
     if (!p.carrier.own) call(p.carrier.id, [.2], 1000 * paint);
     call('rider', [.5], 420 * paint);
-    for (const x of realm.props ?? []) call(x.id, [x.near, x.far], (x.paint ?? 420) * paint);
+    for (const x of p.props ?? realm.props ?? []) call(x.id, [x.near, x.far], (x.paint ?? 420) * paint);
     for (const f of p.friends) if (!f.own) call(f.id, [.16], 560 * paint);
     for (const x of p.shoals ?? []) call(x.id, [.05], 160);
     call(p.guest.id, [.12], 360 * paint);
@@ -360,7 +360,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     const [dpr, short, crowd, sight] = TIERS[pace.tier], px = Math.min(dpr, devicePixelRatio || 1), w = Math.max(2, Math.round(canvas.clientWidth * px)), h = Math.max(2, Math.round(canvas.clientHeight * px));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     asp = w / h;
-    const k = Math.min(1, short / Math.min(w, h)), size_ = w * 1e5 + h + pace.tier, solid = !!here.realm.land;
+    const k = Math.min(1, short / Math.min(w, h)), size_ = w * 1e5 + h + pace.tier, solid = !!here.realm.floor;
     clear = !solid;
     if (here.realm.ground && (!veiled || drawn !== size_)) { if (veiled) { gl.deleteTexture(veiled.tex); gl.deleteFramebuffer(veiled.fb); } veiled = target(gl, w * k, h * k, half); drawn = size_; }
     const { place, realm, paint } = here, me = place.carrier, coat = bodies.get(me.id), stops = place.stops ?? realm.stops;
@@ -372,7 +372,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     const seat = apply(body.M, [me.seat * body.S, (backOf(me) - .012 + (me.side ? 0 : .02) * Math.sin(stroke)) * body.S, 0]).map((v, i) => v + body.C[i]);
     const sit = turn(Math.PI / 2 - lean * .5 - wind[0] * 20 + .05 * Math.sin(time * .31), -.04 - .10 * swim.fast + .02 * Math.sin(time * .9), -lean * .3 + roll * 1.3), of = (p: readonly number[]) => apply(sit, p.map((v) => v * YOU)).map((v, i) => v + seat[i]);
     const flame = of(FLAME), lamp = glass(flame), at = glass(of([0, .55, 0]));
-    const com: Record<string, Value> = { asp, F, V, cam, T: time, go, night, sun, ...P, song: ring, lamp: flame, look, snd: music, N: noise, wind };
+    const com: Record<string, Value> = { asp, F, V, cam, T: time, go, night, sun, ...P, song: ring, lamp: flame, look, snd: music, N: noise, N3: units.uNoise, wind };
     const lift = glow.map((v, i) => Math.min(1.5, v + .30 * music[i] * (.4 + .6 * night))), pals = company.pals.map(poseOf);
     const f: Frame = { gl, use: (q, vals) => use(gl, q, vals), paint, com, none, time, dt: 0, song: here.song, place, asp, night, light, body, pals, speed: swim.speed, fast: swim.fast, lift, music, near, away, rest, under, toGlass: glass, add, over };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -389,13 +389,17 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       const p = company.pals[i], k = q.who.swim, shine_ = p.going === 'with' ? Math.min(1.4, .10 + p.glow + 1.1 * notes[p.slot]) : p.glow;
       if (!q.who.own) animal(bodies.get(q.who.id), { K: beatK(k), side: q.who.side ?? 0, ph: p.swim * k[2] + p.seed * 6, M: q.M, C: q.C, S: q.S, lift: [shine_, shine_, shine_, shine_].map((v) => v * .6), A: 1 }, com);
     });
-    if (solid) {
-      for (const x of realm.props ?? []) {
-        const b = bodies.get(x.id); if (!b) continue;
-        const n = countOf(x, sight), grown = ease((time - b.born) / 2.5);
+    for (const x of place.props ?? realm.props ?? []) {
+      const b = bodies.get(x.id); if (!b) continue;
+      const n = countOf(x, x.sight ?? sight), grown = ease((time - b.born) / 2.5);
+      // In a soft place their feet fade into it: depth first, as with the animals.
+      for (const deep of clear ? [true, false] : [false]) {
+        gl.colorMask(!deep, !deep, !deep, !deep);
         use(gl, paint.prop, { ...com, ...wearing(b), lift: PLAIN4, A: 1, every: x.every, first: 0, salt: saltOf(x.id), sink: x.sink ?? .05, sway: x.sway ?? 0, tip: x.turn ?? .1, face: x.face ?? 6.2832, grown, size: x.size, span: [x.from, x.to] });
         for (const [m, first_, count_] of [[b.mesh, 0, n.near], [b.low ?? b.mesh, n.near, n.all - n.near]] as const) if (count_ > 0) { gl.uniform1f(paint.prop.u.first[0], first_); gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.indexType, 0, count_); }
       }
+    }
+    if (solid) {
       gl.bindVertexArray(none);
       ROWS.forEach((r, i) => { use(gl, paint.floor, { ...com, step_: r.step, z0: r.from }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, CORNERS, i ? Math.ceil((sight - 12) / r.step) : r.rows); });
       gl.depthMask(false); draw(paint.sky, com); gl.depthMask(true);
@@ -403,7 +407,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     (place.shoals ?? []).forEach((x, i) => {
       const b = bodies.get(x.id), n = Math.max(3, Math.round(x.count * crowd / 2));
       if (!b) return;
-      use(gl, paint.shoal, { ...com, ...wearing(b), K: x.swim, side: x.side ?? 1, ph: time, speed: x.speed * (.7 + swim.fast), box: x.spread, S: x.size, away, near, lift: [0, 0, music[2] * .3, music[3] * .3], A: 1 });
+      use(gl, paint.shoal, { ...com, ...wearing(b), K: x.swim, side: x.side ?? 1, one: x.one ?? 0, ph: time, speed: x.speed * (.7 + swim.fast), box: x.spread, S: x.size, away, near, lift: [0, 0, music[2] * .3, music[3] * .3], A: 1 });
       gl.bindVertexArray(b.mesh.vao);
       for (const k of [0, 1]) { const q = flocks[i * 2 + k]; if (!q) continue; gl.uniform3f(paint.shoal.u.C[0], q.side * x.at[0] + lean * .4, q.y - 2.6 * ease(under), q.z); gl.drawElementsInstanced(gl.TRIANGLES, b.mesh.count, b.mesh.indexType, 0, n); }
     });

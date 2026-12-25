@@ -16,23 +16,24 @@ const BODY_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layou
 uniform mat3 M,V;uniform vec3 C,cam;uniform float S,asp,ph,F,side;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
 void main(){q=P;vec3 a=swim(P,K,ph,side);float z=P.z<0.?-.01:.01;vec3 u=swim(P+vec3(0,0,z),K,ph,side),nn=Q;nn.z-=nn.y*(u.y-a.y)/z*.8;
  w=M*(a*S)+C;n=M*nn;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
-/** Many small ones: each goes its own slow round through the box, and turns where it goes. `away`: they burst apart. */
+/** Many small ones: each goes its own slow round through the box, and turns where it goes. `away`: they burst apart.
+ * `one`: how much they fly as one flock. Then a turn runs through them from first to last, and they lean into it. */
 const SHOAL_VS = `uniform vec3 wind;${BEND}layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}
-uniform mat3 V;uniform vec3 C,cam,box;uniform float S,asp,ph,F,side,speed,away,near;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
+uniform mat3 V;uniform vec3 C,cam,box;uniform float S,asp,ph,F,side,speed,away,near,one;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
 float h(float x){return fract(sin(x*127.1)*43758.5453);}
 vec3 lead(float t){return vec3(sin(t*1.3)+.55*sin(t*2.3+1.),.5*sin(t*1.6+2.),.5*sin(t*.9));}
 // One school, not a cloud of flies: everyone keeps its place, and a turn runs through them from the first to the last.
 vec3 way(float i,float t){float a=h(i)*6.283,b=h(i+31.)*2.-1.,r=pow(h(i+7.),.4),s=sqrt(1.-b*b);vec3 p=vec3(cos(a)*s,b,sin(a)*s)*r;
  vec3 c=p*(.92+.10*sin(t*1.2+i))+lead(t-p.z*.55-p.x*.2)*vec3(.55,.5,.35)+.05*vec3(sin(t*4.1+i*2.),sin(t*3.3+i*5.),sin(t*2.9+i*3.));
  return c*box*(1.+away*2.4-near*.35)+vec3(0.,away*.5*(h(i+5.)-.3),-away*1.6);}
-void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c;d.y*=.6;d=normalize(d+vec3(0.,0.,-.075*(1.-.6*min(1.,away))));vec3 s=normalize(cross(d,vec3(0,1,0))),u=cross(s,d);ax=mat3(d,u,s);
+void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c,e=way(i,t+.12)-c-2.*d;d.y*=.6;d=normalize(d+vec3(0.,0.,-.075*(1.-.6*min(1.,away))));vec3 s=normalize(cross(d,vec3(0,1,0))),u=normalize(cross(s,d)+s*clamp(dot(e,s)*160.,-1.1,1.1)*(.35+.65*one));s=cross(d,u);ax=mat3(d,u,s);
  q=P;vec3 a=swim(P,K,(ph*(1.+away)+i*1.7)*K.z,side);w=bend(ax*(a*S*(.8+.45*h(i+21.)))+C+c);n=ax*Q;su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep. */
 const body = (air: string) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps;uniform sampler2D skin,bump;${COMMON}
 ${air}
 void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.;
  if(part==24.){vec3 d=normalize(q-vec3(eye.xy,eye.z*sign(q.z))),l=normalize(look3*vec3(1.,1.,sign(q.z)));float r=acos(clamp(dot(d,l),-1.,1.));al=mix(vec3(.02),sqrt(iris),smoothstep(.45,.56,r));wet=1.;}
- else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):vec3(.14,.13,.12);
+ else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):part==29.?vec3(.045,.080,.050):vec3(.14,.13,.12);
  else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb;ao=b.a;vec3 d=(b.rgb-.5)/.42;d.z*=sx.z;g=normalize(g+ax*d);}
  vec3 c=al*day(w,g,ao);
  float fr=pow(1.-max(0.,dot(g,e)),3.2);c+=mix(hor,sunc,.6)*fr*(.35+.65*max(0.,dot(-e,sun)))*.8;vec3 hv=normalize(e+sun);c+=sunc*pow(max(0.,dot(g,hv)),26.)*(.12+wet);
@@ -83,6 +84,6 @@ export const shadersOf = (r: Realm): Record<string, [string, string]> => {
   const skin = body(r.air);
   return {
     sky: [BEHIND, r.sky], body: [BODY_VS, skin], shoal: [SHOAL_VS, skin], ...(r.ground && { ground: [FULL, r.ground] }),
-    ...(r.land && { prop: [propShader(r.land), skin], floor: floorShaders(r.land, r.floor!, r.air) }), ...r.more,
+    ...(r.land && { prop: [propShader(r.land), skin] }), ...(r.land && r.floor && { floor: floorShaders(r.land, r.floor, r.air) }), ...r.more,
   } as Record<string, [string, string]>;
 };

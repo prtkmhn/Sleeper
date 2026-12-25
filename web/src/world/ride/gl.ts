@@ -6,7 +6,7 @@ export type Value = number | readonly number[] | Float32Array | WebGLTexture;
 export interface Paint { p: WebGLProgram; u: Record<string, [WebGLUniformLocation | null, number]> }
 export interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 
-const HEAD = '#version 300 es\nprecision highp float;precision highp sampler2D;\n';
+const HEAD = '#version 300 es\nprecision highp float;precision highp sampler2D;precision highp sampler3D;\n';
 export const nextFrame = () => new Promise<void>((r) => { requestAnimationFrame(() => r()); });
 
 /** Hands every shader to the driver at once and waits without holding up the page, where the browser allows it. */
@@ -38,6 +38,7 @@ export function use(gl: GL, q: Paint, vals: Record<string, Value>): void {
     if (!u) continue;
     const [at, type] = u;
     if (type === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v as WebGLTexture); gl.uniform1i(at, unit++); }
+    else if (type === gl.SAMPLER_3D) gl.uniform1i(at, v as number);
     else if (type === gl.FLOAT) gl.uniform1f(at, v as number);
     else if (type === gl.FLOAT_VEC2) gl.uniform2fv(at, v as number[]);
     else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, v as number[]);
