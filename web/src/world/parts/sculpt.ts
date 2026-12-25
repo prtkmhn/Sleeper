@@ -126,8 +126,8 @@ export interface Form {
   least?: number;
   /** GLSL: void paint(Spot s, inout Coat c). */
   skin: string;
-  /** Extra geometry in body lengths, painted as the given part. */
-  more?: (tube: (points: V3[], radius: (t: number) => number, part: number, sides?: number) => void) => void;
+  /** Extra geometry in body lengths, painted as the given part. Part 0 wears the paint of the skin it grows from. `detail`: how close it is looked at. */
+  more?: (tube: (points: V3[], radius: (t: number) => number, part: number, sides?: number) => void, detail: number) => void;
   iris?: V3;
   /** Carries the eight loose squares that become bubbles, sand or a meal. */
   props?: boolean;
@@ -270,7 +270,7 @@ export function sculpt(form: Form, detail: number): Cast {
     I.push(corner(a, chart, 1), corner(b, chart, 1), corner(c, chart, 1), corner(a, chart, -1), corner(c, chart, -1), corner(b, chart, -1));
   }
 
-  let tile = 0;
+  const flesh = P.length / 3; let tile = 0;
   for (const b of form.blades) {
     const both = b.part === 2 || b.pair;
     if (b.small && detail < .2) { tile += both ? 2 : 1; continue; }
@@ -321,16 +321,18 @@ export function sculpt(form: Form, detail: number): Cast {
     }
   }
   form.more?.((points, radius, part, sides = 5) => {
-    const base = P.length / 3;
+    const base = P.length / 3; let s = 0, t = 0, best = 9;
+    // It wears the paint of the nearest piece of skin.
+    if (!part) for (let i = 0; i < flesh * 3; i += 3) { const d = Math.hypot(P[i] - points[0][0], P[i + 1] - points[0][1], P[i + 2] - points[0][2]); if (d < best) { best = d; s = S[i] * sheet.w; t = S[i + 1] * sheet.h; } }
     points.forEach((p, i) => {
       const d = norm(add(points[Math.min(points.length - 1, i + 1)], scale(points[Math.max(0, i - 1)], -1))), a = norm(cross(d, Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1])), b = cross(d, a), r = radius(i / (points.length - 1));
       for (let j = 0; j < sides; j++) {
         const w = j / sides * Math.PI * 2, n = add(scale(a, Math.cos(w)), scale(b, Math.sin(w)));
-        put(add(p, scale(n, r)), n, clamp(.5 - p[0]), part, 0, 0, 1, 0, i / (points.length - 1), 1);
+        put(add(p, scale(n, r)), n, clamp(.5 - p[0]), part, s, t, 1, 0, i / (points.length - 1), 1);
         if (i) { const k = base + i * sides + j, l = base + i * sides + (j + 1) % sides; I.push(k - sides, k, l - sides, l - sides, k, l); }
       }
     });
-  });
+  }, detail);
   if (form.props) for (let i = 0; i < 8; i++) {
     const base = P.length / 3;
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put([a * .01, b * .01, i * .01], [0, 0, 1], .5, 35, 0, 0, 1, 0, 0, 1);
