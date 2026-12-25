@@ -342,4 +342,60 @@ export function sculpt(form: Form, detail: number): Cast {
   return { reach, pos: new Float32Array(P), nrm: new Float32Array(N), uv: new Float32Array(U), skin: new Float32Array(S), idx: new Uint32Array(I), fin: new Float32Array(F), ao: new Float32Array(A), sheet };
 }
 
+/** One piece of somebody dressed: its own flesh or cloth, seen from all six sides, so nothing it wears is smeared or mirrored. */
+export interface Piece { box: [number, number, number, number, number, number]; field: Field; fine: number; /** Read as `s.c` by the paint. */ id: number }
+export function pieces(list: Piece[], detail: number): { tube(points: V3[], radius: (t: number) => number, part: number, sides?: number): void; done(): Cast } {
+  const P: number[] = [], N: number[] = [], U: number[] = [], S: number[] = [], F: number[] = [], A: number[] = [], I: number[] = [], G = EDGE, wide = 1.9;
+  const near = (p: V3) => { let d = 9; for (const l of list) if (p[0] > l.box[0] - .1 && p[0] < l.box[1] + .1 && p[1] > l.box[2] - .1 && p[1] < l.box[3] + .1 && p[2] > l.box[4] - .1 && p[2] < l.box[5] + .1) d = Math.min(d, l.field(...p)); return d; };
+  let x = G, y = G, row = 0;
+  const room = (w: number, h: number) => { if (x + w + G > wide) { x = G; y += row + G; row = 0; } const t = { x, y }; x += w + G; row = Math.max(row, h); return t; };
+  for (const l of list) {
+    const [x0, x1, y0, y1, z0, z1] = l.box, h = 1 / Math.max(24, l.fine * Math.min(1, .2 + .8 * detail)), nx = Math.ceil((x1 - x0) / h) + 3, ny = Math.ceil((y1 - y0) / h) + 3, nz = Math.ceil((z1 - z0) / h) + 3, B = 4, reach = h * B * 1.6;
+    const X = (i: number) => x0 + (i - 1) * h, Y = (j: number) => y0 + (j - 1) * h, Z = (k: number) => z0 + (k - 1) * h, at = (i: number, j: number, k: number) => (k * ny + j) * nx + i, v = new Float32Array(nx * ny * nz).fill(1);
+    for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+      const d = l.field(X(i + B / 2), Y(j + B / 2), Z(k + B / 2)), ke = Math.min(nz, k + B), je = Math.min(ny, j + B), ie = Math.min(nx, i + B);
+      for (let c = k; c < ke; c++) for (let b = j; b < je; b++) for (let a = i; a < ie; a++) v[at(a, b, c)] = Math.abs(d) > reach ? d : l.field(X(a), Y(b), Z(c));
+    }
+    const id = new Int32Array(nx * ny * nz).fill(-1), pos: V3[] = [], nrm: V3[] = [], ao: number[] = [], e = h * .6;
+    const up = (p: V3): V3 => [l.field(p[0] + e, p[1], p[2]) - l.field(p[0] - e, p[1], p[2]), l.field(p[0], p[1] + e, p[2]) - l.field(p[0], p[1] - e, p[2]), l.field(p[0], p[1], p[2] + e) - l.field(p[0], p[1], p[2] - e)];
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let mask = 0, n = 0, sx = 0, sy = 0, sz = 0; const o = at(i, j, k);
+      for (let c = 0; c < 8; c++) if (v[o + (c & 1) + (c >> 1 & 1) * nx + (c >> 2) * nx * ny] < 0) mask |= 1 << c;
+      if (mask === 0 || mask === 255) continue;
+      for (let c = 0; c < 8; c++) for (const bit of [1, 2, 4]) {
+        if (c & bit) continue; const f = c | bit; if (!(mask >> c & 1) === !(mask >> f & 1)) continue;
+        const a = v[o + (c & 1) + (c >> 1 & 1) * nx + (c >> 2) * nx * ny], b = v[o + (f & 1) + (f >> 1 & 1) * nx + (f >> 2) * nx * ny], t = a / (a - b);
+        sx += (c & 1) + (bit === 1 ? t : 0); sy += (c >> 1 & 1) + (bit === 2 ? t : 0); sz += (c >> 2) + (bit === 4 ? t : 0); n++;
+      }
+      const p: V3 = [clamp(X(i) + sx / n * h, x0, x1), clamp(Y(j) + sy / n * h, y0, y1), clamp(Z(k) + sz / n * h, z0, z1)], q = norm(up(p));
+      id[o] = pos.length; pos.push(p); nrm.push(q);
+      let shut = 0, sum = 0; for (const [s, w] of [[.010, 1], [.025, .9], [.055, .7], [.10, .5]]) { shut += w * clamp(1 - near([p[0] + q[0] * s, p[1] + q[1] * s, p[2] + q[2] * s]) / s); sum += w; }
+      ao.push(1 - .85 * shut / sum);
+    }
+    const W = x1 - x0, H = y1 - y0, D = z1 - z0, tile = [room(D, H), room(D, H), room(W, D), room(W, D), room(W, H), room(W, H)], known = new Map<number, number>();
+    const corner = (i: number, c: number) => {
+      const key = i * 6 + c, had = known.get(key); if (had !== undefined) return had;
+      const p = pos[i], a = c < 2 ? p[2] - z0 : p[0] - x0, b = c === 2 || c === 3 ? p[2] - z0 : p[1] - y0;
+      P.push(...p); N.push(...nrm[i]); U.push(clamp(.5 - p[0]), 0); S.push(tile[c].x + a, tile[c].y + b, 1); F.push(l.id, 0); A.push(ao[i]); known.set(key, P.length / 3 - 1); return P.length / 3 - 1;
+    };
+    const tri = (a: number, b: number, c: number) => { const n = [0, 1, 2].map((k) => nrm[a][k] + nrm[b][k] + nrm[c][k]), m = n.map(Math.abs), k = m[0] >= m[1] && m[0] >= m[2] ? 0 : m[1] >= m[2] ? 1 : 2, t = k * 2 + (n[k] > 0 ? 1 : 0); I.push(corner(a, t), corner(b, t), corner(c, t)); };
+    const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) { tri(a, c, b); tri(a, d, c); } else { tri(a, b, c); tri(a, c, d); } };
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const o = at(i, j, k), s = v[o] < 0;
+      if (s !== v[o + 1] < 0) quad(id[o - nx - nx * ny], id[o - nx * ny], id[o], id[o - nx], !s);
+      if (s !== v[o + nx] < 0) quad(id[o - 1 - nx * ny], id[o - 1], id[o], id[o - nx * ny], !s);
+      if (s !== v[o + nx * ny] < 0) quad(id[o - 1 - nx], id[o - nx], id[o], id[o - 1], !s);
+    }
+  }
+  const tube = (points: V3[], radius: (t: number) => number, part: number, sides = 6) => {
+    const base = P.length / 3;
+    points.forEach((p, i) => {
+      const d = norm(add(points[Math.min(points.length - 1, i + 1)], scale(points[Math.max(0, i - 1)], -1))), a = norm(cross(d, Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1])), b = cross(d, a), r = radius(i / (points.length - 1));
+      for (let j = 0; j < sides; j++) { const w = j / sides * Math.PI * 2, n = add(scale(a, Math.cos(w)), scale(b, Math.sin(w))); P.push(...add(p, scale(n, r))); N.push(...n); U.push(clamp(.5 - p[0]), part); S.push(0, 0, 1); F.push(0, 0); A.push(1); if (i) { const k = base + i * sides + j, l = base + i * sides + (j + 1) % sides; I.push(k - sides, k, l - sides, l - sides, k, l); } }
+    });
+  };
+  const sheet = { w: wide, h: y + row + G }; for (let i = 0; i < S.length; i += 3) { S[i] /= sheet.w; S[i + 1] /= sheet.h; }
+  return { tube, done: () => { let reach = 0; for (let i = 0; i < P.length; i += 3) reach = Math.max(reach, Math.hypot(P[i], P[i + 1], P[i + 2])); return { reach, pos: new Float32Array(P), nrm: new Float32Array(N), uv: new Float32Array(U), skin: new Float32Array(S), idx: new Uint32Array(I), fin: new Float32Array(F), ao: new Float32Array(A), sheet }; } };
+}
+
 export { mix };

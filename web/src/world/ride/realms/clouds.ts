@@ -62,7 +62,7 @@ const FOOT = 'float land(vec2 q){return look.w;}';
 /** How much of a far point is seen past the clouds in between. */
 const SEEN = `float seen(vec3 cam,vec3 w){float s=1.;lod=1.;for(int i=0;i<6;i++){float f=1.-.018*exp2(float(i)*.95);if(w.y<-2.3&&i<3)f=(-2.1+.45*float(i)-cam.y)/(w.y-cam.y);vec3 a=un(mix(cam,w,f));float k=min(land(a.xz-vec2(0.,go))-a.y,(a.y+2.3)*1.6)-(1.-cov)*.7;s*=1.-.9*smoothstep(-.35,.45,k);}return s;}`;
 const air = `${LAND}${SEEN}
-vec3 day(vec3 w,vec3 g,float ao){float df=max(0.,dot(g,sun)*.75+.25),up=.5+.5*g.y;return (mix(shade,top,.4)*1.5*up+shade*.45*(1.-up)+sunc*df*.95)*mix(.55,1.,ao);}
+vec3 day(vec3 w,vec3 g,float ao){float df=max(0.,dot(g,sun)*.75+.25),up=.5+.5*g.y;vec3 below=mix(shade,lit,.42)*(.55+.45*max(0.,g.z));return (mix(shade,top,.4)*1.2*up+below*(1.-up)*.85+below*.38+sunc*df*.95)*mix(.45,1.,ao);}
 vec4 air(vec3 c,vec3 w,vec3 cam,float A){vec3 q=un(w);float d=length(w-cam),h=land(q.xz-vec2(0.,go)),up=1.;
  if(d<9.){float k=q.y-h+(nz((q.xz-vec2(0.,go))*.26).b-.55)*.38;up=smoothstep(-.28,.16,k);c=mix(mix(shade,lit,.5),c,.25+.75*up);}
  else{float k=q.y-look.w+(nz((q.xz-vec2(0.,go))*.31+T*.01).r-.5)*.30;c=mix(lit*.75+shade*.30,c,smoothstep(.04,.34,k));up=smoothstep(-.02,.06,k)*seen(cam,w)*smoothstep(122.,98.,d);}

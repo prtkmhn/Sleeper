@@ -279,8 +279,8 @@ void paint(Spot s,inout Coat o){
   float shell=crowd*(1.-smoothstep(.3,.42,g.y))*step(.35,g.z); c=mix(c,ink(188.,184.,168.)*(.55+.9*smoothstep(.05,.3,g.y)),shell); o.high+=.0035*shell*smoothstep(.02,.24,g.y);`}
   // Hairline wrinkles all over the hide.
   float hide=ridge(vec3(p.x*60.,p.y*30.,p.z*30.)+3.*big+1.5*mid);
-  c*=.70+.30*hide+.28*fine;
-  o.c=c; o.high+=-.0042*fold+.0009*hide-.0006*scar+.0004*fine;
+  c*=.88+.07*hide+.20*fine;
+  o.c=c; o.high+=-.0042*fold+.00020*hide-.0006*scar+.0003*fine+.0030*vnoise(p*vec3(9.,14.,14.)+5.);
 }` };
 }
 
@@ -318,7 +318,7 @@ void paint(Spot s,inout Coat o){
   if(s.part>1.5&&s.part<2.5) c=mix(c,ink(190.,200.,204.),.6*smoothstep(.1,-.5,up));
   float hide=ridge(vec3(p.x*70.,p.y*30.,p.z*30.)+2.*big);
   float scar=max(scars(p,8.,.30,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part))); c=mix(c,ink(176.,190.,198.),.36*scar);
-  c*=.76+.24*hide+.22*fine; o.c=c; o.high=-.0028*fold+.0008*hide+.0005*fine;
+  c*=.90+.07*hide+.18*fine; o.c=c; o.high=-.0028*fold+.00020*hide+.0003*fine+.0024*vnoise(p*vec3(11.,18.,18.)+5.);
 }` };
 }
 
@@ -352,7 +352,7 @@ void paint(Spot s,inout Coat o){
   vec3 c=mix(ink(70.,71.,74.),ink(112.,110.,108.),smoothstep(.34,.74,big));
   // Behind the head the hide is wrinkled like a dried plum.
   float w=smoothstep(.17,.0,p.x)*smoothstep(-.42,-.2,p.x)*(1.-step(.5,s.part)); vec3 q=p*vec3(30.,16.,16.); q.y+=1.4*vnoise(p*14.); float prune=ridge(q+vec3(1.2*big));
-  c*=1.-.42*w*smoothstep(.62,.36,prune);
+  c*=1.-.20*w*smoothstep(.66,.34,prune);
   float pale=smoothstep(-.3,-.9,up+(mid-.5)); c=mix(c,ink(168.,164.,158.),.42*pale*smoothstep(.05,-.1,p.x));
   // White lips and jaw, and the round scars of giant squid.
   float lip=smoothstep(-.066,-.078,p.y)*smoothstep(.2,.26,p.x); c=mix(c,ink(208.,204.,196.)*(.75+.4*mid),lip*.8);
@@ -360,8 +360,8 @@ void paint(Spot s,inout Coat o){
   float scar=max(scars(p,9.,.34,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part)));
   c=mix(c,ink(178.,176.,172.),(.4*ring+.36*scar)*(.4+.6*smoothstep(.0,.3,p.x)));
   c=mix(c,ink(142.,138.,132.),.40*smoothstep(.55,.70,grain(p*vec3(24.,40.,40.)+6.))*smoothstep(.45,.65,mid)); c=mix(c,ink(170.,168.,164.),.34*rakes(p,7.,.24)*(1.-step(.5,s.part)));
-  float hide=ridge(vec3(p.x*66.,p.y*26.,p.z*26.)+2.*big); c*=.74+.28*hide+.24*fine;
-  o.c=c; o.high=.0075*w*(prune-.6)+.0009*hide-.0008*scar-.0007*ring+.0004*fine;
+  float hide=ridge(vec3(p.x*66.,p.y*26.,p.z*26.)+2.*big); c*=.89+.07*hide+.18*fine;
+  o.c=c; o.high=.0034*w*(smoothstep(.2,.9,prune)-.6)+.00020*hide-.0008*scar-.0007*ring+.0004*fine;
 }` };
 }
 

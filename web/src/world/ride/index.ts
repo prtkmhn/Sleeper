@@ -85,9 +85,9 @@ const GROUND = { clouds: 'the clouds', reef: 'the sand', kelp: 'the leaves', dee
 /** The light of your lantern, as it flies around somebody who joins you. */
 const JOY: Trail = { bit: 'spark', c: [1, .70, .32], size: .045, life: 2.4, rise: .10 };
 /** As `swim` in the shader: where a point of the skin is in its stroke. */
-const swims = ([x, y, z]: readonly number[], k: readonly number[], w: number, side: number): V3 => {
-  const t = clamp(.35 - x), o = Math.max(0, Math.abs(z) - k[3]), b = k[0] * t * t * Math.sin(w - t * 2.6) + k[0] * .05 * Math.sin(w);
-  return [x, y + b * (1 - side) + k[1] * o * Math.sin(w * .9 - o * 2.4 + .6) + o * k[1] * .12, z + b * side];
+export const swims = ([x, y, z]: readonly number[], k: readonly number[], w: number, side: number): V3 => {
+  const t = clamp(.35 - x), o = Math.max(0, Math.abs(z) - k[3]), u = w + .34 * Math.sin(w), v = w * .9 - o * 2.4 + .6, b = k[0] * t * t * Math.sin(u - t * 2.3) + k[0] * .05 * Math.sin(u + .5);
+  return [x, y + b * (1 - side) + k[1] * o * Math.sin(v + .3 * Math.sin(v)) + o * k[1] * .12, z + b * side];
 };
 /** How tall you are. */
 const YOU = .50;
@@ -149,8 +149,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   const crewOf = ({ realm, place: p }: Stage) => ['rider', ...(p.carrier.own ? [] : [p.carrier.id]), ...p.friends.filter((f) => !f.own).map((f) => f.id), p.guest.id, ...(p.shoals ?? []).map((x) => x.id), ...(p.props ?? realm.props ?? []).map((x) => x.id)];
   const invite = ({ realm, place: p }: Stage) => {
     const paint = best > 1 ? .6 : 1;
-    if (!p.carrier.own) call(p.carrier.id, [.34], 1000 * paint);
-    call('rider', [.5], 420 * paint);
+    if (!p.carrier.own) call(p.carrier.id, [.6], 1500 * paint);
+    call('rider', [1], 900 * paint);
     for (const x of p.props ?? realm.props ?? []) call(x.id, [x.near, x.far], (x.paint ?? 420) * paint);
     for (const f of p.friends) if (!f.own) call(f.id, [.16], 560 * paint);
     for (const x of p.shoals ?? []) call(x.id, [.05], 160);
@@ -369,10 +369,11 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     const night = 1 - ease(light / .34), lx = Math.min(.30 * asp, .4), ly = mix(SUN[0], SUN[1], sunH), sun = ray(lx, ly);
     sunAt = { x: lx / asp, y: ly, r: .1 };
     const stroke = swim.stroke, beatK = (k: readonly number[]) => [k[0] * swim.reach, k[1] * swim.reach, k[2], k[3]];
-    const seat = apply(body.M, [me.seat * body.S, (backOf(me) - .012 + (me.side ? 0 : .02) * Math.sin(stroke)) * body.S, 0]).map((v, i) => v + body.C[i]);
+    // You sit on the skin itself, wherever the stroke has carried it.
+    const seat = apply(body.M, swims([me.seat, backOf(me) - .006, 0], beatK(me.swim), stroke, me.side ?? 0).map((v) => v * body.S)).map((v, i) => v + body.C[i]);
     const sit = turn(Math.PI / 2 - lean * .5 - wind[0] * 20 + .05 * Math.sin(time * .31), -.04 - .10 * swim.fast + .02 * Math.sin(time * .9), -lean * .3 + roll * 1.3), of = (p: readonly number[]) => apply(sit, p.map((v) => v * YOU)).map((v, i) => v + seat[i]);
     const flame = of(FLAME), lamp = glass(flame), at = glass(of([0, .55, 0]));
-    const com: Record<string, Value> = { asp, F, V, cam, T: time, go, night, sun, ...P, song: ring, lamp: flame, look, snd: music, N: noise, N3: units.uNoise, wind };
+    const com: Record<string, Value> = { asp, F, V, cam, T: time, go, night, sun, ...P, song: ring, lamp: flame, sat: seat, dry: 0, look, snd: music, N: noise, N3: units.uNoise, wind };
     const lift = glow.map((v, i) => Math.min(1.5, v + .30 * music[i] * (.4 + .6 * night))), pals = company.pals.map(poseOf);
     const f: Frame = { gl, use: (q, vals) => use(gl, q, vals), paint, com, none, tier: pace.tier, time, dt: 0, song: here.song, place, asp, night, light, body, pals, speed: swim.speed, fast: swim.fast, lift, music, near, away, rest, under, toGlass: glass, add, over };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -383,7 +384,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     if (solid) gl.disable(gl.BLEND); else over();
     if (under < 1) {
       if (!me.own) animal(coat, { K: beatK(me.swim), side: me.side ?? 0, ph: stroke, M: body.M, C: body.C, S: body.S, lift, A: 1 }, com);
-      animal(bodies.get('rider'), { K: PLAIN4, side: 0, ph: 0, M: sit, C: seat, S: YOU, lift: PLAIN4, A: 1 }, com);
+      animal(bodies.get('rider'), { K: [.05 + .05 * swim.fast, 0, 1, 9], side: 1, ph: time * (2.1 + 2.4 * swim.fast), M: sit, C: seat, S: YOU, lift: PLAIN4, A: 1, dry: 1 }, com);
     }
     pals.forEach((q, i) => {
       const p = company.pals[i], k = q.who.swim, shine_ = q.glow;

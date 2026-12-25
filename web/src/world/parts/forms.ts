@@ -70,10 +70,10 @@ void paint(Spot s,inout Coat o){
     vec2 q=vec2(fract(rim?band:band+.5)-.5,(rim?z-.93:z<mid?p.z/.13:(z-(mid+.86)*.5)*1.6));
     // Honey and dark brown rays burst from the oldest corner of every shield.
     vec2 ray=q+vec2(.62,z<mid?0.:-.3); float a=atan(ray.y,ray.x), len=length(ray);
-    float burst=vnoise(vec3(a*5.,len*1.3,cell*3.1))*.62+vnoise(vec3(a*15.,len*2.6,cell*1.7+9.))*.38;
-    float streak=vnoise(vec3(a*34.,len*2.2,cell*2.3+4.)), honey=smoothstep(.40,.62,burst*.72+.22*streak+.10*dust);
-    vec3 c=mix(ink(42.,30.,20.),ink(128.,88.,44.),honey);
-    c=mix(c,ink(178.,134.,72.),smoothstep(.55,.75,burst*.6+.4*streak)*honey*.55);
+    float burst=vnoise(vec3(a*8.,len*1.6,cell*3.1))*.34+vnoise(vec3(a*21.,len*2.4,cell*1.7+9.))*.30+.36*grain(p*vec3(26.,18.,34.)+cell);
+    float streak=vnoise(vec3(a*34.,len*2.2,cell*2.3+4.)), honey=smoothstep(.30,.72,burst*.72+.22*streak+.10*dust);
+    vec3 c=mix(ink(50.,40.,27.),ink(112.,86.,50.),honey);
+    c=mix(c,ink(148.,116.,68.),smoothstep(.50,.80,burst*.6+.4*streak)*honey*.45);
     c=mix(c,ink(58.,46.,30.),.5*smoothstep(.34,.1,len)); c*=.66+.6*dust;
     // Old shells wear a green dust of algae, thickest toward the tail.
     float algae=smoothstep(.50,.74,grain(p*9.+7.)+.20*(.12-p.x));
