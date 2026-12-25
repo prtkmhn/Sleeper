@@ -115,8 +115,8 @@ export function Page({ title, children, scene, live, left, main, right, scroll, 
     const el = root.current!;
     // The words say how much room they leave, so nothing ever lies under a notch or a button.
     const lay = () => {
-      const g = guess(), head = el.querySelector('.page-title')!.getBoundingClientRect(), foot = el.parentElement!.querySelector('.three')!.getBoundingClientRect(), side = foot.top < g.h * .3;
-      const next = { ...g, y0: bare ? g.y0 : Math.round(head.bottom + 14 * g.u), y1: side ? g.y1 : Math.round(foot.top - 14 * g.u), x1: side ? Math.round(foot.left) : g.w };
+      const g = guess(), head = el.querySelector<HTMLElement>('.page-title')!, foot = el.parentElement!.querySelector('.three')!.getBoundingClientRect(), side = foot.top < g.h * .3;
+      const next = { ...g, y0: bare ? g.y0 : Math.round(head.offsetTop + head.offsetHeight + 14 * g.u) /* not its rectangle: the page is still growing in */, y1: side ? g.y1 : Math.round(foot.top - 14 * g.u), x1: side ? Math.round(foot.left) : g.w };
       setBox((b) => (Object.keys(next) as (keyof Box)[]).every((k) => b[k] === next[k]) ? b : next);
     };
     lay(); addEventListener('resize', lay); void document.fonts?.ready.then(lay);
