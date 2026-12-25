@@ -9,8 +9,9 @@ import SwiftUI
 import WebKit
 
 struct LullWebView: UIViewRepresentable {
-    func makeUIView(context: Context) -> WKWebView { LullWeb.shared.view }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    // Written out in full: LullCore has a `Context` of its own.
+    func makeUIView(context: UIViewRepresentableContext<LullWebView>) -> WKWebView { LullWeb.shared.view }
+    func updateUIView(_ view: WKWebView, context: UIViewRepresentableContext<LullWebView>) {}
 }
 
 @MainActor
