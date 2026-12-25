@@ -38,8 +38,8 @@ public enum SmartPick {
         if h >= 9 && h < 17 { return wet ? Pick(mode: "rain", why: "Rain outside, steady work inside") : Pick(mode: "focus", why: "Working hours") }
         if h >= 17 && h < 20 {
             if (i.stepsToday ?? 0) > 9000 { return Pick(mode: "recovery", why: "A big day on your feet") }
-            return wet ? Pick(mode: "fireside", why: "A wet evening") : Pick(mode: "relax", why: "Evening")
+            return wet ? Pick(mode: "rain", why: "A wet evening") : Pick(mode: "relax", why: "Evening")
         }
-        return Pick(mode: "winddown", why: "Winding down for bed")
+        return Pick(mode: "lullaby", why: "Winding down for bed")
     }
 }

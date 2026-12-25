@@ -4,7 +4,7 @@ import AppIntents
 import Foundation
 
 public enum LullRemote {
-    /// "toggle", "stop" or "sleep". Set by the app at launch.
+    /// "toggle", "next", "stop" or "sleep". Set by the app at launch.
     @MainActor public static var handle: ((String) async -> Void)?
 }
 
@@ -14,6 +14,16 @@ public struct LullToggleIntent: LiveActivityIntent {
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
         await LullRemote.handle?("toggle")
+        return .result()
+    }
+}
+
+public struct LullNextIntent: LiveActivityIntent {
+    public static var title: LocalizedStringResource = "Next song in Lull"
+    public static var description = IntentDescription("Plays the next of the sixteen songs.")
+    public init() {}
+    @MainActor public func perform() async throws -> some IntentResult {
+        await LullRemote.handle?("next")
         return .result()
     }
 }

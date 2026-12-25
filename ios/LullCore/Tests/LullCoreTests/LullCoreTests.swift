@@ -8,8 +8,8 @@ private func fixture<T: Decodable>(_ name: String, as: T.Type) throws -> T {
 
 final class ModesTests: XCTestCase {
     func testAllModes() {
-        XCTAssertEqual(Modes.all.count, 23)
-        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 23)
+        XCTAssertEqual(Modes.all.count, 24)
+        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 24)
         XCTAssertNotNil(Modes.byId("binaural").tone)
         XCTAssertNotNil(Modes.byId("odyssey").orbit)
         XCTAssertNotNil(Modes.byId("deeperfocus").tune)

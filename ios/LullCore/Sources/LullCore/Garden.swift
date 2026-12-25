@@ -1,5 +1,5 @@
 // Deep Garden: where each soundscape lives in the underwater world, which sea animal swims there today,
-// and the scene the 3D garden draws. Mirrors web/src/core/garden.ts and reads the same garden.json.
+// and the scene the 3D garden draws. Mirrors web/src/core/garden.ts and reads the same garden.json and stages.json.
 import Foundation
 
 public enum Band: String, Codable, CaseIterable, Sendable {
@@ -11,12 +11,27 @@ public enum Band: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public struct GardenMode: Codable, Sendable {
-    public var band: Band; public var place: Int; public var animals: [String]
-    /// The realm (theme world) the soundscape lives in: lagoon, coral, kelp, drift, ember or abyss.
-    public var realm: String?
+public struct GardenMode: Sendable {
+    public var band: Band; public var place: Int
+    /// Who plays its music, the lead animal first.
+    public var animals: [String]
+    /// The realm (theme world) the soundscape lives in: lagoon, coral, kelp or abyss.
+    public var realm: String
     /// Why it lives in that world.
-    public var why: String?
+    public var why: String
+}
+
+/// How deep a soundscape lies and where along the reef (shared/garden.json modes).
+private struct GardenSpot: Codable { var band: Band; var place: Int }
+
+/// The sixteen sounds and their four worlds (shared/stages.json), as far as the phone needs them.
+private struct StageFile: Codable {
+    struct World: Codable { var name: String; var stages: [String] }
+    struct Player: Codable { var species: String; var role: String }
+    struct Look: Codable { var palette: [String] }
+    struct Stage: Codable { var world: String; var line: String; var cast: [Player]; var ambience: [String: Double]; var look: Look }
+    var worlds: [String: World]
+    var stages: [String: Stage]
 }
 
 /// One of a world's own songs (shared/garden.json realmSongs): the few choices that give it its sound, and why it lives there.
@@ -34,7 +49,7 @@ private struct GardenFile: Codable {
     var bands: [String: Double]
     var bandOrder: [Band]
     var animalNames: [String: String]
-    var modes: [String: GardenMode]
+    var modes: [String: GardenSpot]
     var realms: [String: RealmInfo]?
     var journey: [Era]?
     var worldMusic: [String: WorldMusic]?
@@ -65,32 +80,54 @@ public struct GardenScene: Codable, Equatable, Sendable {
     public var species: [String]
     public var seed: Int
     public var realm: String
+    /// The sound whose place this is, by its id.
+    public var mode: String
 }
 
 public enum Garden {
-    private static let file: GardenFile = {
-        guard let url = Bundle.module.url(forResource: "garden", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let f = try? JSONDecoder().decode(GardenFile.self, from: data) else {
-            assertionFailure("garden.json missing or invalid")
-            return GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil, worldMusic: nil, realmSongs: nil)
+    private static func read<T: Decodable>(_ name: String, _ empty: T) -> T {
+        do {
+            guard let url = Bundle.module.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+            return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+        } catch {
+            // Said out loud in every build: a file that stops fitting would otherwise empty the whole sea without a word.
+            print("Lull: \(name).json cannot be read: \(error)")
+            assertionFailure("\(name).json missing or invalid")
+            return empty
         }
-        return f
+    }
+    private static let file = read("garden", GardenFile(bands: [:], bandOrder: Band.allCases, animalNames: [:], modes: [:], realms: nil, journey: nil, worldMusic: nil, realmSongs: nil))
+    private static let stageFile = read("stages", StageFile(worlds: [:], stages: [:]))
+
+    /// The sixteen sounds, in the order the app shows them, deepest world first.
+    public static let sounds: [String] = ["abyss", "kelp", "lagoon", "coral"].flatMap { stageFile.worlds[$0]?.stages ?? [] }
+
+    private static let homes: [String: GardenMode] = {
+        var out: [String: GardenMode] = [:]
+        for (id, s) in stageFile.stages {
+            guard let spot = file.modes[id] else { continue }
+            out[id] = GardenMode(band: spot.band, place: spot.place, animals: s.cast.filter { $0.role != "scenery" }.map(\.species), realm: s.world, why: s.line)
+        }
+        return out
     }()
+    private static let focus = homes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["manta"], realm: "lagoon", why: "")
 
     public static var bands: [Band] { file.bandOrder }
     public static func depth(_ b: Band) -> Double { file.bands[b.rawValue] ?? -16 }
     public static func animalName(_ a: String) -> String { file.animalNames[a] ?? a }
     public static func hasAnimalName(_ a: String) -> Bool { file.animalNames[a] != nil }
     public static func mode(_ id: String) -> GardenMode {
-        if let g = file.modes[id] { return g }
-        // a composed soundscape sits at its base mode's depth, in the realm it was composed for
-        if let c = Modes.composed(id), var g = file.modes[c.base] { g.realm = c.realm; return g }
-        return file.modes["focus"] ?? GardenMode(band: .shallow, place: 0, animals: ["dolphin"])
+        if let g = homes[Modes.replacement(id)] { return g }
+        guard let c = Modes.composed(id) else { return focus }
+        // A composed soundscape sits at its base mode's depth, in the realm it was composed for, among those who live there.
+        var g = homes[Modes.replacement(c.base)] ?? focus
+        if file.realms?[c.realm] != nil { g.realm = c.realm }
+        if let cast = stageFile.worlds[c.realm]?.stages.first.flatMap({ homes[$0]?.animals }) { g.animals = cast }
+        return g
     }
     public static func band(of id: String) -> Band { mode(id).band }
-    public static func realm(of id: String) -> String { mode(id).realm ?? "lagoon" }
-    public static func realmName(_ realm: String) -> String { file.realms?[realm]?.name ?? realm.capitalized }
+    public static func realm(of id: String) -> String { mode(id).realm }
+    public static func realmName(_ realm: String) -> String { stageFile.worlds[realm]?.name ?? file.realms?[realm]?.name ?? realm.capitalized }
 
     /// The name card shown when you arrive somewhere, e.g. "Kelp Forest · Steady".
     public static func zoneName(_ id: String) -> String { "\(realmName(realm(of: id))) · \(band(of: id).feel)" }
@@ -101,10 +138,8 @@ public enum Garden {
         return file.worldMusic?[key]
     }
 
-    /// The soundscapes that live in a world, the calmest place first.
-    public static func modes(inRealm r: String) -> [String] {
-        Modes.all.map(\.id).filter { file.modes[$0]?.realm == r }.sorted { (file.modes[$0]?.place ?? 0) < (file.modes[$1]?.place ?? 0) }
-    }
+    /// The four sounds that live in a world, in the order the app shows them.
+    public static func modes(inRealm r: String) -> [String] { stageFile.worlds[r]?.stages ?? [] }
 
     // MARK: each world's songs
 
@@ -140,7 +175,7 @@ public enum Garden {
     }
 
     /// Why a soundscape lives where it does.
-    public static func why(_ id: String) -> String { file.modes[id]?.why ?? Modes.byId(id).tagline }
+    public static func why(_ id: String) -> String { homes[Modes.replacement(id)]?.why ?? Modes.byId(id).tagline }
 
     /// The n-th song grown from a world's own: one song's tune and pace blended with another's voice and textures,
     /// moved up a fifth each time round the list. Pure, so the same n always grows the same song. Mirrors growSong.
@@ -171,32 +206,33 @@ public enum Garden {
         return nil
     }
 
-    /// The six worlds on the ocean map, from the surface down.
-    public static let mapRealms = ["coral", "lagoon", "kelp", "drift", "ember", "abyss"]
+    /// The four worlds on the ocean map, from the surface down.
+    public static let mapRealms = ["coral", "lagoon", "kelp", "abyss"]
 
     /// Soundscapes in a band, in the app's usual order.
-    public static func modes(in b: Band) -> [String] { Modes.all.map(\.id).filter { file.modes[$0]?.band == b } }
+    public static func modes(in b: Band) -> [String] { sounds.filter { homes[$0]?.band == b } }
 
     public static func dayOfYear(_ d: Date, calendar: Calendar = .current) -> Int {
         (calendar.ordinality(of: .day, in: .year, for: d) ?? 1) - 1
     }
 
-    /// Today's animal for a soundscape: its list rotates one step each day.
+    /// The lead animal of a soundscape. One of the sixteen keeps its lead; a composed one has another lead each day.
     public static func animal(for id: String, on d: Date, calendar: Calendar = .current) -> String {
-        let a = mode(id).animals
-        return a[dayOfYear(d, calendar: calendar) % a.count]
+        animals(for: id, on: d, calendar: calendar).first ?? "manta"
     }
 
-    /// Today's animal first, then its neighbour in the list, so two kinds share the water.
+    /// Every kind of animal of a soundscape, today's lead first: each plays its own part of the music.
     public static func animals(for id: String, on d: Date, calendar: Calendar = .current) -> [String] {
-        let a = mode(id).animals, i = dayOfYear(d, calendar: calendar) % a.count
-        return a.count > 1 ? [a[i], a[(i + 1) % a.count]] : [a[i]]
+        let a = mode(id).animals
+        guard !a.isEmpty, homes[Modes.replacement(id)] == nil else { return a }
+        let i = dayOfYear(d, calendar: calendar) % a.count
+        return Array(a[i...] + a[..<i])
     }
 
     /// The next soundscape across (+1 / -1) within the same band, wrapping round.
     public static func next(inBand id: String, _ dir: Int) -> String {
         let list = modes(in: band(of: id))
-        guard let i = list.firstIndex(of: id), !list.isEmpty else { return id }
+        guard let i = list.firstIndex(of: Modes.replacement(id)), !list.isEmpty else { return id }
         return list[(i + dir + list.count) % list.count]
     }
 
@@ -216,19 +252,19 @@ public enum Garden {
     /// What the 3D garden shows for a soundscape: its depth and place, today's animal, night, rain and the mood colour.
     public static func scene(for id: String, date: Date, daylight: Double, weather: WeatherCondition?, tempoBpm: Double?, playing: Bool,
                              calendar: Calendar = .current) -> GardenScene {
-        let g = mode(id), m = Modes.byId(id)
+        let own = Modes.replacement(id), g = mode(own), m = Modes.byId(own), stage = stageFile.stages[own]
         let deepness = Double(bands.firstIndex(of: g.band) ?? 0) / Double(max(1, bands.count - 1))
         let wet: Double = weather == .storm ? 1 : weather == .rain ? 0.75 : weather == .snow ? 0.3 : 0
-        let rainLayer = max(m.layers[.rain], m.layers[.thunder] * 0.8)
+        let rainLayer = stage.map { max($0.ambience["rain"] ?? 0, ($0.ambience["thunder"] ?? 0) * 0.8) } ?? max(m.layers[.rain], m.layers[.thunder] * 0.8)
         let night = min(1, max(0, 1 - daylight) * 0.85 + deepness * 0.25)
         let tempo = tempoBpm.map { min(1.4, max(0.5, $0 / 80)) } ?? 1
-        let index = (Modes.all.firstIndex { $0.id == id } ?? 0) + 1
+        let index = (sounds.firstIndex(of: id) ?? -1) + 1
         return GardenScene(
             place: g.place, depth: depth(g.band), night: night, glow: playing ? 0.6 : 0.25,
-            tint: waterTint(rgb(m.palette[1])), tintAmt: tintAmount(deepness),
+            tint: waterTint(rgb(stage?.look.palette.dropFirst().first ?? m.palette[1])), tintAmt: tintAmount(deepness),
             rain: g.band == .floor ? 0 : min(1, max(wet, rainLayer * 0.8)),
             tempo: tempo, species: animals(for: id, on: date, calendar: calendar),
-            seed: dayOfYear(date, calendar: calendar) * 31 + index, realm: realm(of: id))
+            seed: dayOfYear(date, calendar: calendar) * 31 + index, realm: g.realm, mode: own)
     }
 
     static func tintAmount(_ deepness: Double) -> Double { 0.1 + 0.12 * deepness }
@@ -258,7 +294,7 @@ public enum Garden {
         var s = scene(for: e.mode, date: date, daylight: daylight, weather: weather, tempoBpm: tempoBpm, playing: playing, calendar: calendar)
         let deepness = min(1, max(0, -e.depth / 80))
         let last = index == journey.count - 1
-        s.place = index; s.depth = e.depth; s.realm = e.realm; s.species = e.species
+        s.place = index; s.depth = e.depth; s.realm = e.realm; s.species = e.species; s.mode = "journey-\(e.realm)"
         s.night = last ? 0.92 - 0.75 * min(1, at.within * 1.4) : min(1, 0.25 + deepness * 0.7)
         s.rain = 0; s.seed = 7_000 + index * 97; s.tintAmt = 0.05
         return s

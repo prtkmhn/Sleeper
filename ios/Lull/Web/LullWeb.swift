@@ -4,6 +4,7 @@
 // The page's half of the bridge is web/src/state/phone.ts.
 import ActivityKit
 import AVFoundation
+import LullCore
 import SwiftUI
 import WebKit
 
@@ -15,7 +16,10 @@ struct LullWebView: UIViewRepresentable {
 @MainActor
 final class LullWeb: NSObject {
     static let shared = LullWeb()
-    private static let home = URL(string: "\(LullFiles.scheme)://localhost/")!
+    /// The first time, the app opens on the ride. After that the page remembers the look you chose.
+    private static var home: URL {
+        URL(string: "\(LullFiles.scheme)://localhost/" + (UserDefaults.standard.bool(forKey: "rideShown") ? "" : "?ride"))!
+    }
 
     private(set) lazy var view = makeView()
     private var ready = false
@@ -32,6 +36,8 @@ final class LullWeb: NSObject {
     private let touch = UIImpactFeedbackGenerator(style: .soft)
     private var silence: AVAudioPlayer?
     private var activity: Activity<LullActivityAttributes>?
+    /// A file the page is saving, on its way to the share sheet.
+    private var saved: URL?
 
     private override init() {
         super.init()
@@ -74,9 +80,13 @@ final class LullWeb: NSObject {
         config.setURLSchemeHandler(LullFiles(), forURLScheme: LullFiles.scheme)
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        // The timer and the fade at the end live in the page: let them run behind a locked screen too.
+        config.preferences.inactiveSchedulingPolicy = .none
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "lull")
         config.userContentController.addUserScript(
             WKUserScript(source: Self.fillIns, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.addUserScript(
+            WKUserScript(source: Self.noZoom, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
         let web = WKWebView(frame: UIScreen.main.bounds, configuration: config)
         let sea = UIColor(named: "LaunchBackground") ?? .black
@@ -84,6 +94,8 @@ final class LullWeb: NSObject {
         web.backgroundColor = sea
         web.scrollView.backgroundColor = sea
         web.scrollView.isScrollEnabled = false
+        web.scrollView.bounces = false
+        web.scrollView.bouncesZoom = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         web.navigationDelegate = self
@@ -104,6 +116,11 @@ final class LullWeb: NSObject {
       webkit.messageHandlers.lull.postMessage({ type: 'place' })
         .then(p => ok({ coords: { latitude: p.lat, longitude: p.lon } }), e => no && no(e));
     } } });
+    """
+
+    /// An app stays the size it is: no pinch, no double tap, no jump when you type. In Safari zooming stays possible.
+    private static let noZoom = """
+    { const m = document.querySelector('meta[name=viewport]'); if (m) m.content += ', maximum-scale=1, user-scalable=no'; }
     """
 
     // MARK: Asking the page
@@ -133,8 +150,8 @@ final class LullWeb: NSObject {
     func remote(_ action: String) async {
         switch action {
         case "sleep": await start(action)
-        case "toggle" where !playing: await start(action)
-        case "toggle", "stop": ask(action)
+        case "toggle" where !playing, "next" where !playing: await start(action)
+        case "toggle", "next", "stop": ask(action)
         default: break
         }
     }
@@ -170,6 +187,7 @@ final class LullWeb: NSObject {
             NSLog("Lull: trouble %@", body["what"] as? String ?? "")
         case "ready":
             ready = true
+            UserDefaults.standard.set(true, forKey: "rideShown")
             let queue = waiting
             waiting = []
             for js in queue { view.evaluateJavaScript(js, completionHandler: nil) }
@@ -226,20 +244,20 @@ final class LullWeb: NSObject {
         return d
     }()
 
-    /// The card on the Lock Screen and in the Dynamic Island: what plays, the time left, pause.
+    /// The card on the Lock Screen and in the Dynamic Island: what plays, the time left, pause and next. One card stays
+    /// for as long as something plays, whatever the song: iOS lets an app change a card behind the lock, not make one.
     private func showCard(_ s: [String: Any]) {
         let id = s["id"] as? String ?? ""
         let playing = s["playing"] as? Bool == true
         let ends = (s["endsAt"] as? Double).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
         let content = ActivityContent(state: LullActivityAttributes.ContentState(
             playing: playing, endsAt: playing ? ends : nil, phaseLabel: s["phase"] as? String,
-            leadingLine: s["line"] as? String ?? ""), staleDate: nil)
+            leadingLine: s["line"] as? String ?? "", name: s["name"] as? String, palette: s["palette"] as? [String]), staleDate: nil)
         if let card = activity {
-            if card.attributes.modeId == id, card.activityState == .active {
+            if card.activityState == .active {
                 Task { await card.update(content) }
                 return
             }
-            Task { await card.end(nil, dismissalPolicy: .immediate) }
             activity = nil
         }
         guard playing, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -258,9 +276,14 @@ extension LullWeb: WKNavigationDelegate, WKUIDelegate {
     /// The page stays in the app; any other link opens in Safari.
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        if action.shouldPerformDownload { return decisionHandler(.download) }
         guard let url = action.request.url, url.scheme == "https" || url.scheme == "http" else { return decisionHandler(.allow) }
         UIApplication.shared.open(url)
         decisionHandler(.cancel)
+    }
+
+    func webView(_ web: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
     }
 
     /// iOS may drop a page that has been away for long; bring it back, and its music with it. A page that falls over
@@ -283,6 +306,25 @@ extension LullWeb: WKNavigationDelegate, WKUIDelegate {
     }
 }
 
+/// A file the page saves, such as your likes and dislikes, goes to the share sheet: Files, Mail, AirDrop.
+extension LullWeb: WKDownloadDelegate {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        saved = folder.appendingPathComponent(suggestedFilename)
+        return saved
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = saved, let root = view.window?.rootViewController else { return }
+        saved = nil
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 40, width: 1, height: 1)
+        root.present(sheet, animated: true)
+    }
+}
+
 /// Hands the page its files out of the app: the built web app, and the recorded instruments next to it.
 final class LullFiles: NSObject, WKURLSchemeHandler {
     static let scheme = "lullweb"
@@ -296,10 +338,17 @@ final class LullFiles: NSObject, WKURLSchemeHandler {
         let file = Bundle.main.bundleURL.appendingPathComponent(path.hasPrefix("/samples/") ? path : "GardenWeb/app" + path)
         let data = path.contains("..") ? nil : try? Data(contentsOf: file, options: .mappedIfSafe)
         let type = Self.types[file.pathExtension] ?? "application/octet-stream"
-        let reply = HTTPURLResponse(url: url, statusCode: data == nil ? 404 : 200, httpVersion: "HTTP/1.1",
-                                    headerFields: ["Content-Type": type, "Content-Length": "\(data?.count ?? 0)"])!
-        task.didReceive(reply)
-        task.didReceive(data ?? Data())
+        var body = data ?? Data(), status = data == nil ? 404 : 200
+        var headers = ["Content-Type": type, "Accept-Ranges": "bytes"]
+        // The page to hear every piece plays files as they are, and such a player asks for them in parts.
+        if let part = FileRange.parse(task.request.value(forHTTPHeaderField: "Range"), size: body.count) {
+            headers["Content-Range"] = "bytes \(part.lowerBound)-\(part.upperBound - 1)/\(body.count)"
+            body = body[part]
+            status = 206
+        }
+        headers["Content-Length"] = "\(body.count)"
+        task.didReceive(HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!)
+        task.didReceive(body)
         task.didFinish()
     }
 
