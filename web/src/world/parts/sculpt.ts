@@ -133,6 +133,8 @@ export interface Form {
   rows?: number[][];
   /** Numbers the painter needs, by name. */
   inks?: Record<string, number[]>;
+  /** Not modelled in clay at all: corals and rocks are grown (grow.ts). */
+  build?: (detail: number) => Cast;
 }
 
 export interface Cast {
@@ -215,6 +217,7 @@ function open(field: Field, p: V3, n: V3): number {
 
 /** Builds the whole animal. `detail` 1 is the closest look, .12 a far one; the painted sheet fits them all. */
 export function sculpt(form: Form, detail: number): Cast {
+  if (form.build) return form.build(detail);
   const { field, box: [x0, x1, y0, y1, z1] } = form;
   const P: number[] = [], N: number[] = [], U: number[] = [], S: number[] = [], F: number[] = [], A: number[] = [], I: number[] = [];
   // The sheet: the flank, the back and the belly under each other, then every fin.
