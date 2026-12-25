@@ -149,7 +149,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   const crewOf = ({ realm, place: p }: Stage) => ['rider', ...(p.carrier.own ? [] : [p.carrier.id]), ...p.friends.filter((f) => !f.own).map((f) => f.id), p.guest.id, ...(p.shoals ?? []).map((x) => x.id), ...(p.props ?? realm.props ?? []).map((x) => x.id)];
   const invite = ({ realm, place: p }: Stage) => {
     const paint = best > 1 ? .6 : 1;
-    if (!p.carrier.own) call(p.carrier.id, [.2], 1000 * paint);
+    if (!p.carrier.own) call(p.carrier.id, [.34], 1000 * paint);
     call('rider', [.5], 420 * paint);
     for (const x of p.props ?? realm.props ?? []) call(x.id, [x.near, x.far], (x.paint ?? 420) * paint);
     for (const f of p.friends) if (!f.own) call(f.id, [.16], 560 * paint);

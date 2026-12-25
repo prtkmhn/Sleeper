@@ -213,7 +213,7 @@ export const realm: Realm = {
     { id: 'kelp-anemones', near: .3, far: .01, size: [.45, .85], from: .9, to: 5.5, every: 8, turn: .12, sink: .06 },
   ],
   lens: { near: 1.05, far: .7, glow: .32, shade: .22 },
-  trail: { bit: 'ring', c: [.90, .98, .84], size: .058, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.46, .44, .32], size: .30, life: 3, rise: .06, solid: .5 },
+  trail: { bit: 'ring', c: [.90, .98, .84], size: .040, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.46, .44, .32], size: .30, life: 3, rise: .06, solid: .5 },
   dust: { c: [.42, .42, .28], size: .008, fall: .02, count: 110 },
   places: {
     study: {

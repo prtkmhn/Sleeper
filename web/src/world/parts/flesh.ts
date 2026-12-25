@@ -59,9 +59,9 @@ float rakes(vec3 p,float size,float keep){
   vec2 q=vec2(p.x,atan(p.z,p.y)*.095)*size, i=floor(q); float m=0.;
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 g=i+vec2(x,y); vec3 r=hash3(vec3(g,size+3.)), k=hash3(vec3(g,size+5.)); if(r.z>keep) continue;
-    vec2 d=q-g-r.xy; float a=(k.x-.5)*1.9, l=.16+.26*k.y; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d; float n=d.y/.075;
-    float who=floor(n+.5), own=fract(sin(who*12.9+r.z*70.)*437.5); d.x+=(own-.5)*l*.9; float w=.07+.16*own*(1.-abs(d.x)/l);
-    m=max(m,(1.-smoothstep(w*.3,w,abs(fract(n+.5)-.5+.06*sin(d.x*14.+own*9.))))*step(abs(n),1.6+.9*k.y)*(1.-smoothstep(l*.25,l*(.6+.4*own),abs(d.x)))*(.15+.75*own*k.z));
+    vec2 d=q-g-r.xy; float a=(k.x-.5)*1.9, l=.16+.26*k.y; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d; float n=d.y/.125;
+    float who=floor(n+.5), own=fract(sin(who*12.9+r.z*70.)*437.5); d.x+=(own-.5)*l*.9; float w=.10+.18*own*(1.-abs(d.x)/l);
+    m=max(m,(1.-smoothstep(w*.3,w,abs(fract(n+.5)-.5+.06*sin(d.x*14.+own*9.))))*step(abs(n),1.2+.8*k.y)*(1.-smoothstep(l*.25,l*(.6+.4*own),abs(d.x)))*(.15+.75*own*k.z));
   }
   return m;
 }
