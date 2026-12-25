@@ -241,7 +241,7 @@ export function SensorsSheet({ onClose }: { onClose: () => void }) {
   const st = useSettings();
   const hrOk = heartRateSupported();
   return (
-    <Sheet title="What shapes the sound" onClose={onClose} about="Lull can listen to your day. Turn on only what you like; it all plays without them.">
+    <Sheet title="What shapes the sound" heading={st.look === 'ride' ? 'Body and weather' : undefined} onClose={onClose} about="Lull can listen to your day. Turn on only what you like; it all plays without them.">
       <div className="sensor">
         <div>
           <b>Heart rate</b>
