@@ -5,6 +5,7 @@ import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import { everyFrame } from '../../world/pace';
 import type { RideView } from '../../world/ride';
+import type { Voice } from '../../world/ride/realm';
 import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
 import { nightAt } from '../../world/ride/realms';
 import { countdown } from '../format';
@@ -44,6 +45,14 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   useEffect(() => { ride.height(st.tide); }, [ride, st.tide]);
   useEffect(() => { ride.menu(open); }, [ride, open]);
 
+  // Whoever joins you plays its note, from where it swims.
+  useEffect(() => {
+    const join = (slot: number, voice: Voice | null, pan: number) => player.friend(slot, voice, pan);
+    for (const p of ride.with) join(p.slot, p.voice, p.pan);
+    ride.onJoin = join;
+    return () => { ride.onJoin = undefined; for (let i = 0; i < 5; i++) join(i, null, 0); };
+  }, [ride]);
+
   // The words come out of the lantern, and then stand still: the animal moves, what you want to touch does not.
   useLayoutEffect(() => {
     if (!open) return;
@@ -59,7 +68,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
       if (lamp.current) lamp.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       const moon = want.menu !== null && want.lamp !== null;
       if (moon !== under.current) { under.current = moon; setCovered(moon); }
-      const { strands, friends, pace } = player.telemetry as typeof player.telemetry & { friends?: number[]; pace?: { bpm: number; beat: number; energy: number } }, on = getSession().playing;
+      const { strands, friends, pace } = player.telemetry, on = getSession().playing;
       ride.parts(on ? strands : undefined, on ? friends : undefined, on ? pace : undefined);
       document.documentElement.toggleAttribute('data-bright', ride.light > .74);
       if (ride.there !== seen.current) { seen.current = ride.there; setThere(ride.there); }

@@ -93,7 +93,7 @@ interface Guest { x: number; z: number; t: number; side: number; slow: number }
 interface Flock { z: number; side: number; y: number }
 
 export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Promise<World & { ride: RideView }> {
-  const maybe = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
+  const maybe = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (!maybe) throw new Error('no-webgl2');
   const gl: GL = maybe, say = (text: string, f: number) => host.progress?.(text, f);
   const half = !!(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
@@ -385,7 +385,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     }
     realm.bodies?.(f);
     const eye = realm.lens ?? { near: .9, far: .7, glow: .5, shade: .4 }, ahead = glass([wind[0] * 900, wind[1] * 900, -29]), focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]), rush = swim.fast * swim.fast * (.45 + .55 * clamp(swim.speed / 6));
-    lens.end({ focus, sharp: 1.7, near: eye.near, far: eye.far, glow: eye.glow, shade: eye.shade, speed: rush * (calmly.matches ? 0 : 1), centre: [ahead[0] / asp, ahead[1]] }, time);
+    lens.end({ focus, sharp: 1.5 + .28 * body.S, near: eye.near, far: eye.far, glow: eye.glow, shade: eye.shade, speed: rush * (calmly.matches ? 0 : 1), centre: [ahead[0] / asp, ahead[1]] }, time);
     gl.disable(gl.DEPTH_TEST);
     const shown = 1 - ease(under * 2.2), burn = .8 + .12 * Math.sin(time * 5) * Math.sin(time * 3.1) + menu * .5;
     if (realm.dust) { const d = realm.dust; add(); use(gl, shared.dust, { ...com, c: d.c.map((v, i) => v * mix(1, P.lit[i], .6)), size: d.size, fall: d.fall, streak: Math.max(.002, swim.speed * .030 * (.25 + swim.fast)), focus, blur: .10 * eye.near, least: 1.6 / h }); gl.bindVertexArray(none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(d.count * (.4 + .6 * crowd))); }
