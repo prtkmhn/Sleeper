@@ -86,7 +86,6 @@ export const buttons = (easy: boolean): Point[] => easy ? BUTTONS.map((b) => IN_
 export const TOOL_ABOUT: Record<ToolId, string> = {
   breathe: 'A great jellyfish of light breathes with you.',
   letgo: 'Write a worry on the water. It turns into fish and swims away.',
-  draw: 'Draw an animal. It wakes up and lives in your sea.',
   mix: 'Make each animal and sound louder, softer or silent.',
   noise: 'Steady noise that covers the sounds around you.',
   mood: 'Write how you feel, and Lull finds a song for it.',

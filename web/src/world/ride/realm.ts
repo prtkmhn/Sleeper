@@ -1,4 +1,5 @@
 // What makes one part of the world on the ride: its light, its ground, its animals. The flight itself (index.ts) is the same everywhere.
+import type { Trail } from './spray';
 import type { V3 } from '../math';
 import type { GL, Paint, Value } from './gl';
 import type { Palette } from './sky';
@@ -24,6 +25,7 @@ export interface Carrier {
   /** Its middle above or below the usual height. */
   lift?: number;
 }
+export type { Trail } from './spray';
 export type Voice = 'piano' | 'strings' | 'flute' | 'clarinet';
 /** An animal you may meet here. Touch it and it joins you, and plays its note on its own instrument. */
 export interface Friend {
@@ -104,6 +106,8 @@ export interface Realm {
   lens?: { near: number; far: number; glow: number; shade: number };
   /** Drifting specks: colour, size, how fast they sink. */
   dust?: { c: V3; size: number; fall: number; count: number };
+  /** What fins leave behind here, and what lifts off the ground when you fly low or touch it. */
+  trail?: Trail; stir?: Trail;
   /** More shaders of its own, for `bodies` and `front`. */
   more?: Record<string, [string, string]>;
   stops: [number, Palette][];

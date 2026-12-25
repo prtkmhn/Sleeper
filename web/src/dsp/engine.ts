@@ -1,6 +1,7 @@
 import { voiceLead } from './voice-leading';
 import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { Bed, type BedPlan } from './bed';
+import { Friends, type Pace } from './friends';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
 import { DEFAULT_MIX, lift, NATURE, type SongMix } from '../core/mix';
@@ -73,6 +74,8 @@ export interface EngineTelemetry {
   featured?: Part;    // the part improvising in front, while it does
   layers?: string;    // over a recorded bed: what the calm-to-full slider lets in, e.g. 'bed water fish bass'
   strands?: number[]; // while an animal carries the recording: how strongly its four parts sound, deep to bright, 0..1
+  friends?: number[]; // on the ride: how strongly each animal that joined sounds now, 0..1, by its place
+  pace?: Pace;        // on the ride: how fast the music goes, where its beat is, how strong it is
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
@@ -86,6 +89,8 @@ export class LullEngine {
   private outgoing?: StageBand;
   /** The recorded music under the song. Outlives a change of song, so the old recording can fade. */
   readonly bed: Bed;
+  /** The animals that swim with the one that carries the song. */
+  readonly friends: Friends;
   /** What is heard now: the goal, or a glide toward it after a swipe to a neighbouring soundscape. */
   private params!: SoundParams;
   private goal!: SoundParams;
@@ -295,6 +300,7 @@ export class LullEngine {
     this.bubble = new Blip(sr);
     this.composer = new Composer(seed);
     this.bed = new Bed(sr);
+    this.friends = new Friends(sr, seed);
     this.mixLpL = new Svf(sr);
     this.mixLpR = new Svf(sr);
   }
@@ -475,6 +481,7 @@ export class LullEngine {
     if (cmd.kind === 'tide') this.tide = Math.max(0, Math.min(1, cmd.amount));
     else if (cmd.kind === 'carry') this.bed.strands.carry(cmd.on);
     else if (cmd.kind === 'strand') this.bed.strands.ask(cmd);
+    else if (cmd.kind === 'friend') this.friends.ask(cmd);
     else this.band?.conduct(cmd);
   }
   /** Outlives a change of song. */
@@ -1144,6 +1151,11 @@ export class LullEngine {
     if (!bedL) bed.rest();
     if (bed.strands.on) { bed.strands.touch = this.songMix.animals; for (let k = 0; k < 4; k++) bed.faders[k] = this.trims[CARRIERS[k]] ?? 1; }
     this.telemetry.strands = bed.strands.on ? bed.strands.level : undefined;
+    const friends = this.friends, together = bed.strands.on || friends.active;
+    friends.on = bed.strands.on;
+    friends.touch = this.songMix.animals;
+    this.telemetry.friends = friends.on ? friends.level : undefined;
+    this.telemetry.pace = friends.on ? friends.pace : undefined;
     if (!b.bed) this.telemetry.layers = undefined;
     else if (this.sampleClock % 4096 < n) this.telemetry.layers = ['bed', this.ocean.active && 'water', bed.fish > 0.05 && 'fish', bed.bass > 0.4 && 'bass', bed.beat > 0.05 && b.seats.some(s => s.inst === 'beat') && 'beat'].filter(Boolean).join(' ');
     b.seed = this.seed;
@@ -1158,6 +1170,7 @@ export class LullEngine {
         this.hushGain += (this.hush * this.hush * HUSH - this.hushGain) * 3 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
         bed.ease(SUB / this.sr, this.tide, b);
+        if (together) friends.ease(SUB, bed, this.bank, !!this.gateTarget, this.tide, b.bpm);
         // Nature's optional textures share the original wind, fire and insect
         // generators. Leave them idle unless the listener brings them in.
         const glide = Math.min(1, 32 * SUB / this.sr);
@@ -1188,6 +1201,12 @@ export class LullEngine {
         bed.tick(bedL[i], bedR![i]);
         a += bed.left * b.mixer.recording;
         c += bed.right * b.mixer.recording;
+        if (together) friends.hear(bed.left, bed.right);
+      }
+      if (friends.active) {
+        friends.tick();
+        a += friends.left;
+        c += friends.right;
       }
       // Apply the same tonal balance to a recorded passage and its live
       // accompaniment. Keep timer and noise levels outside the music faders.

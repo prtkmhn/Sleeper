@@ -59,7 +59,6 @@ export function attach(el:HTMLCanvasElement, root:HTMLElement, world:Ensemble|nu
     command({kind:'accent',x,y});
     light.flash('accent',0,x,y);
     world?.stir?.(x,y,.75);
-    world?.lights?.touch(x,y);
     const hit=world?.touch?.(x,y,'tap') as unknown as {kind:Extract<Parameters<typeof player.conduct>[0],{kind:'accent'}>['material'];strength:number;part?:Part}|null;
     // A part that was sent away or turned off keeps quiet, and quick taps never pile phrases on each other: the animal still lights up.
     const part=hit?.part, now=performance.now();

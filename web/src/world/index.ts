@@ -21,7 +21,7 @@ import data from '../../../shared/garden.json';
 import { type GL, type Program, FULLSCREEN_VS, program } from './gl';
 import { applyCommon, type Frame, hex } from './frame';
 import { BACKDROP_FS, setBackdrop } from './shaders/backdrop';
-import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, project, scale, smooth, sub } from './math';
+import { type V3, add, clamp, cross, damp, invert, lookAt, mix, mix3, mul, norm, perspective, scale, smooth, sub } from './math';
 import type { Rows } from './parts/places';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
@@ -32,7 +32,6 @@ import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
 import { Splashes } from './parts/splash';
 import { Lights } from './parts/lights';
-import type { Stroke } from '../core/shapes';
 import { Post } from './post';
 import { MAP_LAYOUT, OceanMap } from './map';
 
@@ -185,13 +184,6 @@ export interface WorldLights {
   wipe(): void;
   /** Every group becomes a shoal and swims away. `told` as each one leaves, and with -1 when all are far. */
   letGo(told?: (group: number, u: number, v: number) => void): void;
-  /** A drawing comes alive, out of the water where it was drawn, or already at home there. */
-  wake(strokes: readonly Stroke[], born: boolean): boolean;
-  /** Drawn animals leave for the open sea. */
-  free(): void;
-  readonly drawn: number;
-  /** A finger at a screen point: a drawn animal there bursts into light and is whole again. */
-  touch(nx: number, ny: number): boolean;
   /** The great jellyfish, 0 breathed out .. 1 breathed in; null lets it go. */
   breathe(b: number | null): void;
   /** How far the sea has sunk into sleep, 0..1, and the animals its stars may show. */
@@ -1010,19 +1002,6 @@ export async function createWorld(canvas: HTMLCanvasElement, host: WorldHost): P
       put(u, v, group, wait) { lastTouch = time; world.focus(-1); lights.pen(level).put(u, v, group, wait); },
       wipe() { lights.wipe(); },
       letGo(told) { lastTouch = time; lights.writing?.letGo(told); },
-      wake(strokes, born) { lastTouch = time; return lights.wake(strokes, level, born); },
-      free() { lights.free(); },
-      get drawn() { return lights.drawn.length; },
-      touch(nx, ny) {
-        if (!lastFrame || map.zoom > .1) return false;
-        for (const d of lights.drawn) {
-          const [x, y, w] = project(lastFrame.viewProj, d.place), r = d.reach / Math.max(1, w), P = lastFrame.proj;
-          if (w < 1 || Math.hypot((nx - x) / (r * P[0]), (ny - y) / (r * P[5])) > 1) continue;
-          lastTouch = time; d.touch(); remember(disturb, { p: [...d.place], t: time, s: .8 });
-          return true;
-        }
-        return false;
-      },
       breathe(b) { if (b !== null && !lights.jelly) { world.focus(-1); lastTouch = time; } lights.breathe(b, level); },
       sink(deep, shapes) { sunkTo = clamp(deep); if (shapes) outlines = shapes; },
     },
