@@ -1,7 +1,7 @@
 // The ride: you sit with a lantern on a great animal and fly, above the clouds or deep in the sea. It plugs in where the old
 // sea does (World), so the music, the timer, the mixer and every page stay the same; only the picture and the hand differ.
 import type { World, WorldHost, WorldLights } from '../index';
-import { units } from '../gl';
+import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
 import { controls, everyFrame, FramePace } from '../pace';
 import { coatOf, dress, freeCoat, model } from '../parts/flesh';
@@ -110,6 +110,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   };
   const [shared, noise, first] = await Promise.all([compile(gl, SHARED), clouds(gl), find(host.scene?.mode ?? 'ocean')]);
   say('Flying up…', .7);
+  // The grain in every painted skin comes from here.
+  const lattice = noiseLattice(gl);
   const lens = new Lens(gl, shared, half), none = gl.createVertexArray()!, calmly = matchMedia('(prefers-reduced-motion: reduce)');
 
   // The animals are sculpted beside the page; until they are there you already fly.
@@ -498,7 +500,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     start() { if (running || lost) return; running = true; last = 0; pace.restart(); raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     stats: () => ({ level: pace.tier, crisp: 0, frameMs: pace.frameMs, width: canvas.width, height: canvas.height, fps: pace.fps, animals: 1 + company.pals.length + guests.length, maxAnimals: 9, groups: 0, medianMs: pace.frameMs, medianCpuMs: 0 }),
-    destroy() { running = false; cancelAnimationFrame(raf); lost = true; lens.free(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    destroy() { running = false; cancelAnimationFrame(raf); lost = true; lens.free(); gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
   if (lost) throw new Error('lost');
   move(.016); picture();
