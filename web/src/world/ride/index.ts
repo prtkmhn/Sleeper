@@ -37,6 +37,10 @@ export interface RideView {
   height(v: number): void;
   /** Leans into a turn: a new song. */
   bank(dir: number): void;
+  /** A finger steers: -1 hard left to 1 hard right, for as long as it stays. Null: you fly straight again. */
+  steer(v: number | null): void;
+  /** A page stands in front of the picture, 0..1: how soft and quiet the picture gets behind it. */
+  veil(v: number): void;
   /** Up in one long leap. */
   breach(): void;
   /** The animal you touched joins you, or says goodbye. True: it joined. Undefined: nothing changed. */
@@ -176,7 +180,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   // ---- how everything stands now, and where it is going
   let last = 0, asp = 1, veiled: Target | undefined, drawn = 0, maxFps = 30, awake = -9;
   let sunH = .56, sunGo = .56, dark = 0, darkGo = 0, day = here.place.night ? 0 : 1;
-  let go = 0, way = 0, lean = 0, leanGo = 0, camx = 0, high = 0, highGo = 0, far = 0, farGo = 0, wind: V3 = [0, 0, 0], V = viewOf(PITCH, 0), roll = 0;
+  let go = 0, way = 0, lean = 0, leanGo = 0, hand: number | null = null, camx = 0, high = 0, highGo = 0, far = 0, farGo = 0, wind: V3 = [0, 0, 0], V = viewOf(PITCH, 0), roll = 0;
   /** 1: your animal is out of sight, on the way to or from another place. Diving: into another part of the world, 1 down, -1 up. */
   let under = 1, diving = 0, look = [...here.place.look], old = here, blend = 1, foam: V3 = [...here.realm.veil];
   let calm = 0, calmGo = 0, breath = 0, menu = 0, menuGo = 0, rest = 0, restGo = 0, near = 0, nearUntil = 0, next = 3;
@@ -278,7 +282,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     high = toward(high, highGo, dt * 1.5); far = toward(far, farGo, dt * 4); menu = toward(menu, menuGo, dt * 4);
     calm = toward(calm, calmGo, dt * 1.5); if (calm < .002) calm = 0;
     rest = toward(rest, restGo, dt * .7); if (restGo && rest > .97) restGo = 0;
-    leanGo *= Math.exp(-dt * .8); lean += (leanGo - lean) * dt * 1.6;
+    if (hand !== null) leanGo = hand; else leanGo *= Math.exp(-dt * .8);
+    lean += (leanGo - lean) * dt * (hand === null ? 1.6 : 3.2);
     near = toward(near, time < nearUntil ? 1 : 0, dt * 1.6); away = toward(away, 0, dt * .35);
     if (up >= 0 && (up += dt / 5.4) > 1) up = -1;
     for (let i = 0; i < 4; i++) glow[i] *= Math.exp(-dt * .9);
@@ -491,6 +496,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     finger(nx, ny = 0) { wake(); finger = nx === null ? null : [nx, ny]; if (finger) trail.push({ x: finger[0], y: finger[1], t: time }); },
     height(v) { const to = (clamp(v) - .5) * 2; if (Math.abs(to - highGo) > .002) { wake(); highGo = to; } if (under >= 1) high = to; },
     bank(dir) { wake(); leanGo = dir; },
+    steer(v) { if (v === hand) return; wake(); hand = v === null ? null : clamp(v, -1, 1); },
+    veil(v) { if (v !== menuGo) { wake(); menuGo = v; } },
     breach() { wake(); if (up < 0) up = 0; },
     join(at) {
       if (at.on !== 'calf' || at.who === undefined) return undefined;

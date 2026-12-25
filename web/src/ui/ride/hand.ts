@@ -10,6 +10,8 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
  *  {animal}: the one you ride. {ground}: what lies below you. */
 export const MOVES = [
   { id: 'ride-touch', text: 'Touch the {animal}', move: 'Touch the {animal}', does: 'That part of the music rises. Head: deep. Tail: bright.' },
+  { id: 'ride-line', text: 'Lift the line', move: 'Lift the line', does: 'Up is fuller and brighter. Down is calm.' },
+  { id: 'ride-steer', text: 'Slide the {animal} to one side', move: 'Slide the {animal} left or right', does: 'You steer. Swim into the ring that comes, and the next song begins.' },
   { id: 'ride-calf', text: 'Touch an animal that swims by', move: 'Touch an animal that swims by', does: 'It joins you and adds its note. Three make a chord. Touch it again to say goodbye.' },
   { id: 'ride-lift', text: 'Lift the {animal} up, or push it down', move: 'Lift or lower the {animal}', does: 'High is full and bright. Down low is calm.' },
   { id: 'ride-sun', text: 'Pull the sun down', night: 'Lift the moon', move: 'Pull the sun or moon', does: 'The timer. When it sets, the music ends. Tap it for alarm and more.' },
@@ -28,12 +30,12 @@ export const MOVES = [
 export const say = (text: string, at: { name: string; ground: string }) => text.replace('{animal}', at.name).replace('{ground}', at.ground);
 export type Move = (typeof MOVES)[number]['id'];
 
-interface Acts { step(dir: 1 | -1): void; did(move: Move): void; height(v: number | null): void; /** The touch on the lantern was a move, so it is no press of the button. */ dragged(yes: boolean): void }
+interface Acts { step(dir: 1 | -1): void; did(move: Move): void; height(v: number | null): void; /** Where you steer, -1..1; null when the finger lifts. */ steer?(v: number | null): void; /** The touch on the lantern was a move, so it is no press of the button. */ dragged(yes: boolean): void }
 
 /** `el` is all of the picture. The lantern is a button on top of it: a tap opens the menu, any other move started there is a move on the whale. */
 export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, zoom: (to?: number) => number, acts: Acts) {
   const contacts = new Map<number, Sample>();
-  let path: Sample[] = [], at: Touched | undefined, doing: '' | 'lift' | 'draw' | 'alone' | 'done' = '', timer = 0, from = 0, onLamp = false;
+  let path: Sample[] = [], at: Touched | undefined, doing: '' | 'lift' | 'steer' | 'draw' | 'alone' | 'done' = '', timer = 0, from = 0, onLamp = false;
   let pair: { span: number; reach: number; moved: boolean; done: boolean } | undefined, tapped: Sample | undefined, sounded = 0;
   const norm = (p: Sample) => [2 * p.x / el.clientWidth - 1, 1 - 2 * p.y / el.clientHeight] as const;
   const point = (e: PointerEvent): Sample => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -46,6 +48,7 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     clearTimeout(timer);
     if (doing === 'draw') ride.finger(null);
     if (doing === 'draw' || doing === 'alone') strand(0, 0, { hold: true });
+    if (doing === 'steer') { ride.steer(null); acts.steer?.(null); }
     if (doing === 'lift') { settings.set({ tide: lifted }); acts.height(null); }
     doing = ''; at = undefined; path = [];
   }
@@ -54,6 +57,7 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     lifted = clamp(from + (path[0].y - p.y) / (el.clientHeight * .34));
     ride.height(lifted); player.setTide(lifted); acts.height(lifted);
   }
+  function steer(p: Sample) { const v = clamp((p.x - path[0].x) / (el.clientWidth * .34), -1, 1); ride.steer(v); acts.steer?.(v); }
   function line(p: Sample) {
     const [x, y] = norm(p);
     ride.finger(x, y);
@@ -113,12 +117,16 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     const dx = p.x - path[0].x, dy = p.y - path[0].y, far = Math.hypot(dx, dy), dt = p.t - path[0].t;
     if (far > 12) { clearTimeout(timer); if (onLamp) acts.dragged(true); }
     if (doing === 'lift') { lift(p); return; }
+    if (doing === 'steer') { steer(p); return; }
     if (doing === 'draw') { line(p); return; }
+    // Held first and then pulled: you meant to steer or to lift.
+    if (doing === 'alone' && far > 26) { doing = ''; strand(0, 0, { hold: true }); }
     if (doing === 'alone' || far < 14) return;
     const across = Math.abs(dx) > 1.2 * Math.abs(dy);
     if (at.on === 'whale') {
       // A quick stroke may still be a flick or a swipe; one that takes its time lifts her.
       if (!across && (dt > 190 || -dy < dt * .45)) { doing = 'lift'; path = [{ ...path[0] }, p]; lift(p); buzz(6); acts.did('ride-lift'); }
+      else if (across && (dt > 260 || Math.abs(dx) < dt * .40)) { doing = 'steer'; path = [{ ...path[0] }, p]; steer(p); buzz(6); acts.did('ride-steer'); }
       return;
     }
     if (dt > 260 || far < dt * .22) { doing = 'draw'; acts.did('ride-draw'); path.forEach((q) => ride.finger(...norm(q))); line(p); }

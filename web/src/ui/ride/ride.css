@@ -1,43 +1,36 @@
-/* The ride: no buttons and no bars, only the sky and a few words in it. */
-.ride { position:absolute; inset:0; z-index:3; pointer-events:none; color:#fff6e2; font-family:var(--hand); --shade:0 1px 14px rgba(0,0,10,.75),0 0 3px rgba(0,0,10,.5); text-shadow:var(--shade); }
-[data-bright] .ride { color:#1d2440; --shade:0 0 14px rgba(255,250,238,.95),0 0 4px rgba(255,250,238,.9); }
-.ride-sun, .ride-lamp { position:absolute; left:0; top:0; pointer-events:auto; touch-action:none; cursor:grab; padding:0; border:0; background:none; border-radius:50%; -webkit-tap-highlight-color:transparent; outline-offset:-6px; }
-.ride-sun { width:104px; height:104px; margin:-52px 0 0 -52px; }
-.ride-sun:active { cursor:grabbing; }
-.ride-lamp { width:88px; height:80px; margin:-52px 0 0 -52px; cursor:pointer; } /* over you and your lantern, never over her head */
-.ride :is(button,.ride-sun):focus-visible { outline:2px solid currentColor; }
-.ride-sun b { position:absolute; left:50%; top:84px; transform:translateX(-50%); white-space:nowrap; font-weight:400; font-size:19px; transition:opacity 1.6s; }
-.ride-sun b.big { font-size:29px; }
-.ride-title { position:absolute; left:20px; right:20px; top:calc(clamp(16px,5vh,52px) + env(safe-area-inset-top)); margin:0; text-align:center; font-weight:400; font-size:clamp(28px,8vw,40px); line-height:1.15; opacity:0; filter:blur(7px); transition:opacity 1.2s,filter 1.2s; }
-.ride-title[data-on] { opacity:1; filter:none; }
-.ride-hint { position:absolute; left:8%; right:8%; top:44.5%; margin:0; text-align:center; text-wrap:balance; font-size:clamp(23px,6.2vw,29px); line-height:1.3; animation:ride-come 1.4s .2s both; transition:opacity 1.6s; }
-.ride-hint.begin { font-size:clamp(27px,7.6vw,38px); }
-.ride-height { position:absolute; left:0; right:0; top:44.5%; margin:0; text-align:center; font-size:27px; animation:ride-come .3s both; }
-@keyframes ride-come { from { opacity:0; filter:blur(8px); } }
-.garden[data-still] .ride :is(.ride-hint:not(.begin),.ride-sun b) { opacity:0; }
+/* The ride: only the picture. A touch brings one line and three buttons; left alone they go again. */
+.ride { position:absolute; inset:0; z-index:3; pointer-events:none; color:var(--cream); font-family:var(--sans); text-shadow:var(--shadow); -webkit-tap-highlight-color:transparent; }
 .ride[data-away] { visibility:hidden; opacity:0; }
 :root[data-sheet] .ride { visibility:hidden; }
-
-.ride-menu { position:absolute; inset:0; pointer-events:auto; background:radial-gradient(90% 60% at var(--x) calc(var(--y) - 130px),rgba(34,10,44,.46),rgba(34,10,44,.12) 70%,transparent); animation:ride-come .5s both; }
-[data-bright] .ride-menu { background:radial-gradient(90% 60% at var(--x) calc(var(--y) - 130px),rgba(255,250,238,.5),rgba(255,250,238,.12) 70%,transparent); }
-.ride-menu button { border:0; background:none; color:inherit; font:inherit; text-shadow:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; border-radius:14px; }
-.ride-word { position:absolute; left:calc(50% + var(--dx)); top:max(calc(96px + env(safe-area-inset-top)),calc(var(--y) + var(--dy))); min-width:104px; min-height:58px; padding:8px 12px; transform:translate(-50%,-50%); font-size:clamp(26px,7.2vw,33px) !important; white-space:nowrap; animation:ride-rise .6s calc(var(--i)*45ms) cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ride-rise { from { opacity:0; filter:blur(8px); transform:translate(-50%,-50%) translateY(46px) scale(.6); } }
-.ride-word:active { transform:translate(-50%,-50%) scale(.95); }
-.ride-song { position:absolute; left:0; right:0; top:calc(clamp(8px,2.4vh,26px) + env(safe-area-inset-top)); display:flex; justify-content:center; align-items:center; gap:2px; font-size:25px; }
-.ride-song b { font-weight:400; min-width:4.6em; text-align:center; white-space:nowrap; }
-.ride-song button { min-width:54px; min-height:54px; font-size:34px; line-height:1; } .ride-heart { display:grid; place-items:center; } .ride-heart svg { width:27px; height:27px; }
-.ride-tide { position:absolute; left:50%; bottom:calc(3.5% + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(86%,440px); display:flex; align-items:center; gap:14px; font-size:21px; } .ride-tide i { font-style:normal; }
-.ride-tide input { flex:1; min-width:0; height:56px; margin:0; background:none; -webkit-appearance:none; appearance:none; cursor:pointer; }
-.ride-tide input::-webkit-slider-runnable-track { height:2px; background:currentColor; opacity:.8; border-radius:2px; } .ride-tide input::-moz-range-track { height:2px; background:currentColor; border-radius:2px; }
-.ride-tide input::-webkit-slider-thumb { -webkit-appearance:none; width:30px; height:30px; margin-top:-14px; border-radius:50%; background:radial-gradient(circle,#fffdf2 0 24%,#ffd890 52%,#ffd89000 74%); } .ride-tide input::-moz-range-thumb { width:30px; height:30px; border:0; border-radius:50%; background:radial-gradient(circle,#fffdf2 0 24%,#ffd890 52%,#ffd89000 74%); }
-.ride-moves { list-style:none; margin:0; padding:0; } .ride-moves li { padding:11px 0; } .ride-moves b { display:block; font-weight:400; font-size:23px; line-height:1.3; color:var(--warm); } .ride-moves span { font-size:19px; line-height:1.4; }
+.ride-ui { position:absolute; inset:0; opacity:0; transition:opacity 1.3s; }
+.ride-ui::before, .ride-ui::after { content:''; position:absolute; left:0; right:0; pointer-events:none; }
+.ride-ui::before { top:0; height:calc(200 * var(--u)); background:linear-gradient(rgba(20,10,44,.46),rgba(20,10,44,0)); }
+.ride-ui::after { z-index:-1; bottom:0; height:calc(210 * var(--u)); background:linear-gradient(rgba(34,14,66,0),rgba(34,14,66,.66)); }
+.ride-ui[data-on] { opacity:1; transition-duration:.22s; }
+.ride-ui:not([data-on]) * { pointer-events:none !important; }
+.ride-title { position:absolute; left:16px; right:16px; top:max(calc(56 * var(--u)),calc(env(safe-area-inset-top) + 6px)); margin:0; display:flex; justify-content:center; align-items:center; font:400 calc(50 * var(--u))/1.06 var(--serif); letter-spacing:-.005em; text-align:center; pointer-events:none; }
+.ride-heart { flex:none; display:grid; place-items:center; width:52px; height:52px; margin:4px -48px 0 -2px; border-radius:50%; color:var(--cream); pointer-events:auto; filter:drop-shadow(0 1px 5px rgba(24,8,48,.7)); } .ride-heart[aria-pressed=true] { color:rgb(255,190,140); } .ride-heart:active { transform:scale(.88); }
+.ride-word { position:absolute; left:0; top:0; margin:-1.2em 0 0 -60px; width:120px; text-align:center; font-size:calc(22 * var(--u)); line-height:1.2; }
+.ride-grip { position:absolute; left:0; top:0; width:116px; height:104px; margin:-52px 0 0 -58px; border-radius:50%; pointer-events:auto; touch-action:none; cursor:ns-resize; outline-offset:-22px !important; }
+.ride-hint { position:absolute; left:10%; right:10%; bottom:calc(158 * var(--u)); margin:0; text-align:center; text-wrap:balance; font-size:calc(20 * var(--u)); line-height:1.3; animation:ride-come 1s .2s both; }
+.ride-hint.begin { bottom:auto; top:36%; font:400 calc(38 * var(--u))/1.12 var(--serif); }
+@keyframes ride-come { from { opacity:0; } }
+.ride-sun, .ride-lamp { position:absolute; left:0; top:0; pointer-events:auto; touch-action:none; cursor:grab; padding:0; border:0; background:none; border-radius:50%; outline-offset:-6px; }
+.ride-sun { width:104px; height:104px; margin:-52px 0 0 -52px; } .ride-sun:active { cursor:grabbing; }
+.ride-lamp { width:88px; height:80px; margin:-52px 0 0 -52px; cursor:pointer; } /* over you and your lantern, never over her head */
+.ride :is(.ride-sun,.ride-lamp):focus-visible { outline:2px solid currentColor; }
+.ride-sun b { position:absolute; left:50%; top:80px; transform:translateX(-50%); white-space:nowrap; font-weight:500; font-size:17px; opacity:0; transition:opacity 1.3s; } .ride-sun[data-on] b { opacity:1; transition-duration:.22s; }
+.ride-sun b.big { font:400 34px/1.1 var(--serif); }
+/* a phone on its side */
+@media (max-height:480px) and (orientation:landscape) {
+  .ride-title { top:12px; right:130px; font-size:calc(38 * var(--u)); } .ride-hint { bottom:16px; right:160px; } .ride-hint.begin { top:34%; font-size:calc(32 * var(--u)); }
+  .ride-ui::after { top:0; left:auto; width:210px; height:auto; background:linear-gradient(90deg,rgba(34,14,66,0),rgba(34,14,66,.6)); }
+}
 /* the words of breathing and letting go, on the sky */
 [data-look=ride] .wonder-low { bottom:calc(clamp(10px,3vh,28px) + env(safe-area-inset-bottom)); }
 /* breathing: the word stands above your animal, never on it */
 :root[data-wonder=breathe] [data-look=ride] .wonder-low { top:calc(clamp(20px,11vh,110px) + env(safe-area-inset-top)); grid-template-rows:auto auto 1fr; pointer-events:none; }
 :root[data-wonder=breathe] [data-look=ride] .wonder-row { align-self:end; pointer-events:auto; }
-@media (prefers-reduced-motion:reduce) { .ride-word, .ride-menu, .ride-hint, .ride-height { animation:none; } }
-@media (max-height:480px) { .ride-word { min-height:44px; font-size:22px !important; top:max(66px,calc(var(--y) + var(--dy)*.62)); } .ride-song { font-size:20px; } .ride-song button { min-height:44px; } .ride-tide { bottom:0; } .ride-tide input { height:44px; } .ride-hint { font-size:20px; } }
+@media (prefers-reduced-motion:reduce) { .ride-hint { animation:none; } .ride-ui { transition-duration:.01s; } }
 /* the sea darkens its top for the words there; the sky needs none of that */
 .garden[data-look=ride]::after { display:none; }

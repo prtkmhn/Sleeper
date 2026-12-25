@@ -33,13 +33,15 @@ import { Wonder, type WonderId } from './wonder/Wonder';
 import { ANIMALS, OUTLINE } from './water/animals';
 import { along } from '../core/shapes';
 import { Output } from './Output';
-import { RideHelp, RideHud } from './ride/RideHud';
+import { RideHud } from './ride/RideHud';
+import type { PageId } from './ride/kit';
+import { RidePages } from './ride/pages';
+import { homeOf } from '../world/ride/realms';
 import type { RideView } from '../world/ride';
-import { Sheet } from './Sheet';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
-export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe' | 'music' | 'feel';
+export type GardenSheet = 'library' | 'timer' | 'mix' | 'noise' | 'sensors' | 'settings' | 'describe' | 'music' | 'feel' | 'favorites' | 'energy' | 'listen' | 'output';
 
 const getTelemetry = () => player.telemetry;
 
@@ -152,6 +154,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const frame = requestAnimationFrame(() => player.waterReady());
     return () => cancelAnimationFrame(frame);
   }, [status.state]);
+  /** The page that stands in front of the ride. */
+  const [page, setPage] = useState<PageId | null>(null);
   const [menu, setMenu] = useState(false);
   const [output, setOutput] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -271,10 +275,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Opened while the sea was still loading: show it as soon as there is one.
   useEffect(()=>{ if(mapOn) api?.zoom?.(1); },[api]);
   useEffect(()=>{
-    const map=()=>openMap(true), tools=()=>setMenu(true), how=()=>setHelp(true);
+    const map=()=>openMap(true), tools=()=>ride?setPage('more'):setMenu(true), how=()=>ride?setPage('help'):setHelp(true);
     window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools); window.addEventListener('lull-help',how);
     return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); window.removeEventListener('lull-help',how); };
-  },[api]);
+  },[api,ride]);
   const peekRealm = (id:string) => api?.mapHover?.(id);
   const pickRealm = (id:string) => {
     const target = stagesIn(id)[0];
@@ -535,14 +539,13 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         <button onClick={()=>setHelp(true)}>How to play</button>
       </aside>}
       {ride && api?.ride && overlay.current && <RideHud world={api as World & { ride: RideView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
-        away={!!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onDoor={(door) => {
-          if (door === 'breathe' || door === 'letgo') setWonder(door); else if (door === 'more') setMenu(true); else onSheet(door === 'music' ? 'library' : door);
-        }} />}
+        away={!!page || !!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onPage={setPage} />}
+      {ride && api?.ride && page && <RidePages open={page} onClose={() => setPage(null)} world={api as World & { ride: RideView }} ride={api.ride} kind={homeOf(s.modeId)} title={title} favorite={st.favorites.includes(favKey)} onFavorite={() => toggleFavorite(favKey)}
+        sheet={onSheet} tool={(id) => { if (id === 'map' || id === 'journey') setPage(null); void useTool(id); }} step={step} song={(id) => { selectMode(id); if (!getSession().playing && !getSession().starting) toggle(); }} />}
       {!ride && <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}
       {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} ride={api.ride} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
-      {help && ride && api?.ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp ride={api.ride} /></Sheet>}
       {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
         tools={[...(api?.lights?['breathe' as const,'letgo' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}
