@@ -24,17 +24,17 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,m=moon(),az=atan(r.x,-
  float ha=.030+.15*nb(vec2(az*.42+.13,.30)).b*(.5+.7*look.x)+.012*nb(vec2(az*2.6,.6)).g,hb=-.004+.13*nb(vec2(az*.60+.61,.77)).r*(.5+.6*look.x)+.016*nb(vec2(az*3.4,.2)).g,foot=smoothstep(-.01,.15,up);
  vec3 low=water(vec3(r.x,-.01,r.z));c=mix(c,mix(shade,low,.80),smoothstep(.010,-.012,up-ha)*foot*.75);c+=lit*.030*m*exp(-pow((up-ha)/.010,2.))*foot;c=mix(c,mix(shade,low,.56),smoothstep(.009,-.009,up-hb)*foot*.85);c+=lit*.020*m*exp(-pow((up-hb)/.007,2.))*foot;
  // A curtain of living light, far off: it takes many breaths to come and to go.
- float e=pow(max(0.,sin(T*.045+look.w*6.)),3.);if(e>.002){float f=nb(vec2(az*.9+T*.0016,.45)).r*.7+nb(vec2(az*3.1-T*.0030,.12)).b*.5,g=smoothstep(.52,.86,f),h=smoothstep(-.02,.07,up-.03*f)*smoothstep(.36,.08,up);c+=vec3(.06,.30,.34)*g*h*e*.34;}
+ float e=pow(max(0.,sin(T*.045+look.w*6.)),3.);if(e>.002){float f=nb(vec2(az*.5+up*.10+T*.0016,.45)).r*.75+nb(vec2(az*1.5-up*.16-T*.0030,.12)).b*.45,g=smoothstep(.42,.98,f)*(.7+.6*nb(vec2(az*3.4+T*.002,.8)).r),h=smoothstep(-.02,.07,up-.03*f)*smoothstep(.36,.08,up);c+=vec3(.06,.30,.34)*g*h*e*.34;}
  // Beams, wide and almost not there, that wander.
  vec3 s=V*sun;vec2 at=s.xy/max(.01,-s.z)*F+vec2(0.,.75),q=p-at;float a=atan(q.x,-q.y),b=nb(vec2(a*.34+T*.0011,.31)).b*.65+nb(vec2(a*.90-T*.0014,.72)).r*.5;
  c+=lit*smoothstep(.46,.92,b)*exp(-length(q)*.80)*smoothstep(1.5,.2,abs(a))*smoothstep(-.02,.30,y)*.20*m;
  o=vec4(max(vec3(0.),c)+(texture(N,gl_FragCoord.xy/256.).a-.5)/120.,1);}`;
 
-/** Moonlight falls in slow pools; what lies between is lit by the water itself. */
+/** Moonlight falls in slow pools; what lies between is lit by the water itself. Nothing here may shine into tired eyes: what is bright is held back. */
 const air = `${WATER}
 vec3 day(vec3 w,vec3 g,float ao){float up=.5+.5*g.y,m=moon(),df=max(0.,dot(g,normalize(sun+vec3(0.,1.05,0.))));vec2 q=w.xz-vec2(0.,go);float pool=smoothstep(.36,.68,nb(q*.031+vec2(T*.0013,T*.0009)).r);
  return ((mix(shade,hor,.6)*(.55+.9*up)+mix(top,lit,.42)*(.14+.52*up*up))*(.60+.40*m)+lit*(df*df*(.34+.86*pool)+.15*max(0.,g.z))*m)*mix(.35,1.,ao);}
-vec4 air(vec3 c,vec3 w,vec3 cam,float A){vec3 d=w-cam;float t=length(d);return vec4(mix(water(d/t),c,exp(-max(0.,t-3.6)*THICK)),1.)*A;}`;
+vec4 air(vec3 c,vec3 w,vec3 cam,float A){vec3 d=w-cam;float t=length(d);c/=1.+.95*max(0.,max(c.r,max(c.g,c.b))-.30);return vec4(mix(water(d/t),c,exp(-max(0.,t-3.6)*THICK)),1.)*A;}`;
 
 const floor = `float h2(vec2 i){return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);}
 vec3 floor_(vec3 w,vec2 q,inout vec3 g,float far){vec4 a=nz(q*.51),b=nz(q*.113),c=nz(q*.027),d=nz(q*1.7);float close=exp(-max(0.,far-6.)*.10);
@@ -129,8 +129,8 @@ const SPARKS: [string, string] = [
 void main(){float i=float(gl_VertexID),low=step(h(i+4.4),.62);vec3 p=vec3((h(i)*2.-1.)*mix(2.6,9.,h(i+8.1)),0.,mod(h(i+.7)*50.+go,50.)-46.);p.x+=.35*sin(T*.11+i)+.20*sin(T*.07+p.z*.3);p.y=mix(-2.6+8.*h(i+.3),land(vec2(p.x,p.z-go))+.06+1.1*h(i+.3)*h(i+.5),low)+.12*sin(T*.17+i*2.);
  float R=length(p.xz-song.xy),k=(R-song.z)/(.55+.16*song.z),wake=1.3*exp(-k*k)*song.w;for(int j=0;j<6;j++){vec3 d=(p-who[j])*vec3(1.,1.,.55);wake+=.9*exp(-dot(d,d)*1.5);}
  float breath=.5+.5*sin(T*(.16+.22*h(i+2.))+i*2.4);breath*=breath;vec3 e=V*(bend(p)-cam);float d=max(.3,-e.z),a=(.24+.80*breath*breath)*(.55+.45*snd.z)+wake;
- v=min(1.1,a)*(.45+.55*h(i+5.))*exp(-max(0.,d-3.6)*.050)*smoothstep(.8,2.2,d);c=mix(vec3(.16,.62,.86),vec3(.24,.86,.72),h(i+6.));gl_Position=vec4(e.x*F/asp,e.y*F,-e.z*1.002-.2002,-e.z);float r=(.030+.034*h(i+9.)+.03*min(1.,wake))*F/d*px*.5;core=.0;gl_PointSize=clamp(r*2.,2.5,px*.045);v*=min(1.,r*2./2.5+.25);}`,
-  `in float v,core;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.,g=max(0.,1.-d);o=vec4((c*g*g*.40+mix(c,vec3(1.),.35)*exp(-d*d*26.)*.80)*v,0);}`,
+ v=min(1.1,a)*(.45+.55*h(i+5.))*exp(-max(0.,d-3.6)*.032)*smoothstep(.8,2.2,d);c=mix(vec3(.16,.62,.86),vec3(.24,.86,.72),h(i+6.));gl_Position=vec4(e.x*F/asp,e.y*F,-e.z*1.002-.2002,-e.z);float r=(.046+.050*h(i+9.)+.04*min(1.,wake))*F/d*px*.5;core=.0;gl_PointSize=clamp(r*2.,2.5,px*.045);v*=min(1.,r*2./2.5+.25);}`,
+  `in float v,core;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.,g=max(0.,1.-d);if(d>.62||v<.02)discard;g=max(0.,1.-d*1.6);o=vec4((c*g*g*.55+mix(c,vec3(1.),.35)*exp(-d*d*26.)*.80)*v,0);}`,
 ];
 /** Moonbeams that stand in the water, and that you pass. */
 const SHAFTS: [string, string] = [
@@ -168,7 +168,7 @@ const props: Prop[] = [
   { id: 'deep-crag', near: .42, far: .08, size: [1.6, 5.5], from: 2.4, to: 11, every: 5, turn: .22, sink: .08, paint: 700 },
   { id: 'deep-arch', near: .5, far: .1, size: [4, 7], from: 4.5, to: 10, every: 40, turn: .08, sink: .06, paint: 420 },
   { id: 'deep-vase', near: .5, far: .1, size: [.7, 1.9], from: 1.5, to: 7, every: 5, turn: .22, sink: .02, sway: .02, paint: 460 },
-  { id: 'deep-gum', near: .4, far: .1, size: [1, 2.6], from: 1.8, to: 7.5, every: 8, turn: .16, sink: .02, sway: .05, paint: 420 },
+  { id: 'deep-gum', near: .4, far: .1, size: [1, 2], from: 2.3, to: 7.5, every: 8, turn: .16, sink: .02, sway: .05, paint: 420 },
   { id: 'deep-bamboo', near: .3, far: .1, size: [1.3, 2.9], from: 1.5, to: 7, every: 6.25, turn: .18, sink: .01, sway: .10, paint: 300 },
   { id: 'deep-pen', near: .3, far: .1, size: [.8, 1.9], from: 1.2, to: 5.5, every: 4, turn: .16, sink: .02, sway: .13, paint: 420 },
   { id: 'deep-whips', near: .3, far: .1, size: [1, 2.4], from: 1.2, to: 6, every: 5, turn: .12, sink: .02, sway: .20, paint: 220 },
@@ -192,7 +192,7 @@ const hash = (n: number) => { const s = Math.sin(n * 78.233) * 43758.5453; retur
 export const realm: Realm = {
   id: 'deep', sky, land: LAND, floor, air, props, more: { jelly: JELLY, chain: CHAIN, stem: STEM, sparks: SPARKS, shafts: SHAFTS },
   stops: night([.040, .108, .220], [.040, .102, .196], [.36, .56, .84], [.012, .030, .066]), veil: [.16, .26, .52], lamps: 1,
-  lens: { near: 1, far: .8, glow: .8, shade: .6 }, dust: { c: [.26, .34, .44], size: .0085, fall: .07, count: 150 },
+  lens: { near: 1, far: .62, glow: .40, shade: .35 }, trail: { bit: 'spark', c: [.18, .62, .66], size: .042, life: 3, rise: .02 }, dust: { c: [.26, .34, .44], size: .0085, fall: .07, count: 150 },
   places: {
     // Old hills, a sperm whale half asleep.
     sleep: {
@@ -224,7 +224,7 @@ export const realm: Realm = {
     gl.depthMask(false); gl.bindVertexArray(f.none); f.add();
     f.use(paint.shafts, com); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 9);
     const who = [...(here > 0 && !place.carrier.own ? [f.body.C] : []), ...f.pals.map((p) => p.C)].slice(0, 6); while (who.length < 6) who.push([0, -99, 0]);
-    f.use(paint.sparks, { ...com, px: gl.drawingBufferHeight, who: who.flat() }); gl.drawArrays(gl.POINTS, 0, 380);
+    f.use(paint.sparks, { ...com, px: gl.drawingBufferHeight, who: who.flat() }); gl.depthMask(true); gl.drawArrays(gl.POINTS, 0, 380); gl.depthMask(false);
     f.over();
     if (place.carrier.own && here > 0) {
       const u = { ...com, C: f.body.C, M: f.body.M, lift: f.lift, fine, shown: here };
