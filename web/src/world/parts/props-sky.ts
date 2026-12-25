@@ -19,7 +19,7 @@ const peak = (): Form => {
     return h * exp(-r / wide * (1 + .34 * cos(a * n + turn) * r / (r + .05)));
   };
   const field: Field = (x, y, z) => {
-    const h = max(top(x, z, .04, 0, 1.02, .34, 5, .6), top(x, z, -.22, .10, .72, .27, 4, 2), top(x, z, .30, .06, .52, .24, 5, 1.2)) - .10;
+    const h = max(top(x, z, .04, 0, 1.02, .27, 5, .6), top(x, z, -.20, .10, .70, .22, 4, 2), top(x, z, .27, .06, .48, .20, 5, 1.2)) - .10;
     return (y - h - .07 * (edge(x * 6, y * 4, z * 6) - .6) - .03 * (edge(x * 14 + 3, y * 9, z * 14) - .5)) * .46;
   };
   return {
