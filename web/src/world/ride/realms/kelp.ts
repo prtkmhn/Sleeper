@@ -20,10 +20,10 @@ vec2 above(vec3 w){vec3 b=FALL;return w.xz+b.xz/b.y*(UP-w.y)-vec2(0.,go);}
 /** Open water in any direction, and the shafts of light that stand in it. Everything far away drowns in exactly this. */
 const WATER = `
 float shafts(vec3 r,float t,vec3 from){vec3 b=FALL;vec2 o=above(from),d=r.xz-b.xz/b.y*r.y;float l=max(.04,length(d)),s=0.;d/=l;if(r.y>.01)t=min(t,(UP-from.y)/r.y);
- for(int i=0;i<3;i++){float R=i==0?4.:i==1?9.:17.,k=R/l;s+=clamp((t-k)*.25+.5,0.,1.)*exp(-k*.055)*gap(o+d*R);}float a=atan(d.x,-d.y);
+ for(int i=0;i<3;i++){float R=i==0?4.:i==1?9.:17.,k=R/l;s+=clamp((t-k)*.25+.5,0.,1.)*exp(-k*.055)*smoothstep(.40,.66,textureLod(N,(o+d*R)*.037+vec2(T*.0008,0.),0.).b);}float a=atan(d.x,-d.y);
  return s*(.18+.95*smoothstep(.36,.66,textureLod(N,vec2(a*.62+T*.0021,.37+T*.0017),0.).b*.6+textureLod(N,vec2(a*1.7-T*.003,.81+T*.002),0.).r*.4));}
 vec3 water(vec3 r,float s){float y=r.y;vec3 c=mix(hor,top,smoothstep(-.04,.50,y)*.72);c=mix(c,shade,smoothstep(.02,-.62,y)*.85);float d=max(dot(r,normalize(sun+vec3(0.,.25,0.))),0.);
- c+=sunc*(pow(d,5.)*.20+pow(d,26.)*.22);return c+mix(sunc,lit,.4)*s*s*.62*smoothstep(-.8,.30,y)*(.34+.66*d);}
+ c+=sunc*(pow(d,5.)*.20+pow(d,26.)*.22);s*=s;return c+mix(sunc,lit,.3)*s/(1.+2.2*s)*.60*smoothstep(-.8,.30,y)*(.40+.60*d);}
 `;
 const AIR = `${SWELL}${WATER}
 float net(vec2 q){vec2 a=q*.11+vec2(T*.0060,T*.0043),b=q*.13-vec2(T*.0052,-T*.0061);float l=1.-abs(textureLod(N,a,0.).b+textureLod(N,b+.37,0.).b-1.)*5.;l=clamp(l,0.,1.);return l*l;}
@@ -52,7 +52,7 @@ const LAND = `float land(vec2 q){float a=abs(q.x);return -2.80+.42*nb(q*.021).r+
 /** Rock with pink crusts and brown turf, and gravel lying in the low places. */
 const floor = `vec3 floor_(vec3 w,vec2 q,inout vec3 g,float far){vec2 u=vec2(q.x*1.13+q.y*.640,q.y*1.140-q.x*.62);vec4 a=nz(q*.37),b=nz(q*.113+.4),c=nz(u),d=nz(vec2(q.x*2.9-q.y*1.7,q.y*2.6+q.x*1.9));
  float mix_=(c.g-.5)*.22+(d.g-.5)*.12,low=smoothstep(.52,.60,b.r+.30*(a.g-.5)+mix_+.35*(normalize(g).y-.93)),peb=c.b*.62+d.b*.38;
- vec2 e=vec2(nz(q*.37+vec2(.006,0.)).g-a.g,nz(q*.37+vec2(0.,.006)).g-a.g)*5.*(1.-low*.7)+vec2(nz(u+vec2(.010,0.)).b-c.b,nz(u+vec2(0.,.010)).b-c.b)*(2.2-1.*low)*exp(-far*.05);g=normalize(g)-vec3(e.x,0.,e.y);
+ vec2 e=vec2(nz(u+vec2(.010,0.)).b-c.b,nz(u+vec2(0.,.010)).b-c.b)*(2.2-1.*low)*exp(-far*.05);g=normalize(g)-vec3(e.x,0.,e.y);
  vec3 rock=mix(vec3(.25,.21,.17),vec3(.56,.48,.38),a.g*.5+peb*.5);rock=mix(rock,mix(vec3(.50,.26,.31),vec3(.80,.54,.56),c.g),smoothstep(.50,.56,b.g+.4*(a.r-.5)+mix_)*.85);rock=mix(rock,mix(vec3(.30,.22,.08),vec3(.46,.24,.12),smoothstep(.40,.6,a.r))*(.45+1.1*d.g),smoothstep(.50,.56,a.b*.6+b.b*.45+mix_)*.9);
  float shell=smoothstep(.50,.62,a.r+mix_)*.8;vec3 sand=mix(vec3(.60,.53,.41)*(.86+.28*d.g),mix(vec3(.40,.33,.25),vec3(.80,.70,.56),smoothstep(.34,.70,peb)),shell);sand*=1.+.10*sin(q.y*6.2831853*1.4+q.x*2.1+a.r*9.+b.g*7.)*(1.-shell)*exp(-far*.05);return mix(rock*(.62+.62*smoothstep(.25,.65,peb)),sand,low)*(.66+.68*a.g);}`;
 
@@ -170,7 +170,7 @@ const EVERY = 1.25, SPAN = [1.75, 7.5] as const, HOLD = 'kelp-holdfast', SALT = 
 const school = { z: -60, x: 0, y: 0, wait: 4, last: 0, ph: 0 };
 
 function bodies(f: Frame) {
-  const { gl, com, none, paint, tier } = f, blades = [104, 100, 80, 60][tier], sight = [40, 38, 35, 32][tier];
+  const { gl, com, none, paint, tier } = f, blades = [100, 88, 68, 52][tier], sight = [40, 38, 35, 32][tier];
   gl.bindVertexArray(none);
   const leaves = (rows: number, from: number, count: number, of: Record<string, number | readonly number[]>) => {
     f.use(paint.blade, { ...com, every: EVERY, span: SPAN, salt: SALT, sight, stems: 4, per: blades, weed: 0, rows, first: from, ...of });
@@ -180,7 +180,7 @@ function bodies(f: Frame) {
   leaves([12, 11, 9, 8][tier], 0, near, {});
   leaves(4, near, all - near, {});
   // Behind them the forest goes on, paler and paler.
-  leaves(3, 11, back - 2, { every: 1.25, span: [3.6, 17], salt: 5.3, per: tier > 1 ? 40 : 60 });
+  leaves(3, 11, back - 2, { every: 1.25, span: [3.6, 17], salt: 5.3, per: tier > 1 ? 32 : 48 });
   // Leaves that lie on the surface.
   leaves(3, 8, Math.ceil((sight - 6) / 2), { every: 2, span: [1.5, 11], salt: 8.1, per: tier > 1 ? 24 : 36, stems: 36, weed: 2 });
   leaves(3, 0, Math.ceil((tier > 1 ? 18 : 26) / .5), { every: .5, span: [.35, 7], salt: 2.9, per: 16, stems: 16, weed: 1 });
@@ -208,11 +208,13 @@ export const realm: Realm = {
     { id: HOLD, near: .3, far: .01, size: [.75, 1.25], from: SPAN[0], to: SPAN[1], every: EVERY, turn: .06, sink: .08 },
     { id: 'kelp-boulder', near: .3, far: .01, size: [.8, 3.2], from: 1.7, to: 9, every: 4, turn: .22, sink: .16, paint: 460 },
     { id: 'kelp-ledge', near: .3, far: .01, size: [.9, 3.4], from: 1.9, to: 10, every: 5, turn: .16, sink: .12, paint: 460 },
-    { id: 'kelp-stones', near: .3, far: .01, size: [.8, 2], from: .2, to: 7, every: 2, turn: .06, sink: .05, paint: 360 },
+    { id: 'kelp-stones', near: .3, far: .01, size: [.8, 2], from: .2, to: 7, every: 2.5, turn: .06, sink: .05, paint: 360 },
     { id: 'kelp-urchins', near: .3, far: .01, size: [.5, .95], from: .5, to: 5, every: 4, turn: .10, sink: .02, paint: 300 },
     { id: 'kelp-anemones', near: .3, far: .01, size: [.45, .85], from: .9, to: 5.5, every: 8, turn: .12, sink: .06 },
   ],
-  lens: { near: 1.1, far: .75, glow: .6, shade: .5 }, dust: { c: [.42, .42, .28], size: .008, fall: .02, count: 110 },
+  lens: { near: 1.05, far: .7, glow: .32, shade: .22 },
+  trail: { bit: 'ring', c: [.90, .98, .84], size: .058, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.46, .44, .32], size: .30, life: 3, rise: .06, solid: .5 },
+  dust: { c: [.42, .42, .28], size: .008, fall: .02, count: 110 },
   places: {
     study: {
       carrier: { id: 'seal', name: 'seal', size: 3.1, swim: SEAL, side: 1, seat: .06 },
@@ -240,6 +242,7 @@ export const realm: Realm = {
       friends: [LION, GARIBALDI, TURTLE, PUP, RAY],
       shoals: [{ id: 'silverside', count: 26, size: .24, at: [1.7, .35, -9], spread: [.8, .5, 1], speed: .4, swim: SWIM }],
       guest: { id: 'garibaldi', size: .5, way: 'dart', swim: SWIM, side: 1 }, look: [0, 0, 0, 0],
+      stops: under({ top: [.86, 1.06, 1.24], sunc: [1, 1.02, 1.16], lit: [.96, 1.03, 1.16], hor: [.86, 1.10, 1.26], shade: [.85, 1.05, 1.25] }),
     },
   },
 };
