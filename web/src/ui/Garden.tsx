@@ -539,7 +539,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}
       {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
-      {help && ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp /></Sheet>}
+      {help && ride && api?.ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp ride={api.ride} /></Sheet>}
       {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
         tools={[...(api?.lights?['breathe' as const,'letgo' as const,'draw' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}

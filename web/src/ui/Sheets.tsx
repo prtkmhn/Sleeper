@@ -289,7 +289,7 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
       <div className="chips" role="group" aria-label="Where you are">
         {([['sea', 'In the sea'], ['ride', 'The ride · new']] as const).map(([where, name]) => <button key={where} type="button" className={`chip ${st.look === where ? 'on' : ''}`} aria-pressed={st.look === where} onClick={() => { if (st.look !== where) sink(() => { onClose(); look(where); }); }}>{name}</button>)}
       </div>
-      <p className="hint">{st.look === 'ride' ? 'On a whale above the clouds. One sky so far, for all 16 songs. The sea is one tap away.' : 'New: fly on a whale above the clouds. It is a first try, and you can come back here any time.'}</p>
+      <p className="hint">{st.look === 'ride' ? 'You ride through four places: above the clouds, over a reef, through a forest of kelp, and in the quiet deep. Every song has its own. The sea is one tap away.' : 'New: ride an animal above the clouds, over a reef, through a forest of kelp and in the quiet deep. You can come back here any time.'}</p>
       <h3>How Lull looks</h3>
       <div className="chips" role="group" aria-label="How Lull looks">
         {([[true, 'Simple'], [false, 'Classic']] as const).map(([on, name]) => <button key={name} type="button" className={`chip ${st.easy === on ? 'on' : ''}`} aria-pressed={st.easy === on} onClick={() => settings.set({ easy: on })}>{name}</button>)}

@@ -56,7 +56,9 @@ export interface RideView {
   /** Flies to the place of a song. */
   go(song: string): void;
   /** Where you are, or where you are flying to. */
-  readonly place: { song: string; name: string; friends: string[]; night: boolean; sky: boolean };
+  readonly place: { song: string; name: string; ground: string; friends: string[]; night: boolean; sky: boolean };
+  /** Your animal is here: you can touch it. */
+  readonly there: boolean;
   /** How bright it is behind the words, 0..1. */
   readonly light: number;
   readonly sunAt: Spot;
@@ -75,6 +77,8 @@ const viewOf = (down: number, roll: number) => { const c = Math.cos(down), s = M
 const QUARTER = [.36, .10, -.16, -.42];
 /** By how well the device keeps up: pixels per point, the short side of the clouds, how many of a shoal swim, how far things stand. */
 const TIERS = [[2, 340, 1, 62], [1.8, 300, .8, 54], [1.35, 235, .5, 44], [1, 165, .3, 34]] as const;
+/** What lies below you, in one word. */
+const GROUND = { clouds: 'the clouds', reef: 'the sand', kelp: 'the leaves', deep: 'the dark below' } as const;
 /** How tall you are. */
 const YOU = .50;
 const WORDS = 9000;
@@ -479,10 +483,11 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       diving = from === to ? 0 : DEPTH[to] > DEPTH[from] ? 1 : -1;
       find(song).then((x) => { if (heading !== song || lost) return; invite(x); coming = x; }, () => { if (heading === song) heading = here.song; });
     },
-    get place() { const p = (coming ?? here).place; return { song: heading, name: p.carrier.name, friends: p.friends.map((f) => f.name), night: !!p.night, sky: homeOf(heading) === 'clouds' }; },
+    get place() { const p = (coming ?? here).place; return { song: heading, name: p.carrier.name, ground: GROUND[homeOf(heading)], friends: p.friends.map((f) => f.name), night: !!p.night, sky: homeOf(heading) === 'clouds' }; },
     get light() { return light; },
     get sunAt() { return sunAt; },
     get lantern() { return lantern; },
+    get there() { return under < .4 && (!!here.place.carrier.own || !!bodies.get(here.place.carrier.id)); },
     get settled() { return under <= 0 && heading === here.song && crewOf(here).every((id) => bodies.get(id)); },
     later(seconds, unseen) { for (let t = 0; t < seconds - 1e-6; t += .05) move(Math.min(.05, seconds - t)); if (!unseen) picture(); },
   };
