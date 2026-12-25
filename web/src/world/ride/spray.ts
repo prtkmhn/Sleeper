@@ -10,12 +10,12 @@ export interface Trail { bit: Bit; c: readonly [number, number, number]; size: n
 interface One { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; t: number; life: number; bit: number; seed: number; c: readonly [number, number, number]; solid: number; bright: number }
 
 const MOST = 220, STRIDE = 12, KIND: Record<Bit, number> = { ring: 0, puff: 1, spark: 2 };
-const VS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 d;uniform vec3 cam;uniform mat3 V;uniform float F,asp,focus,blur,least;out vec2 q;out vec4 c;out float kind,seed;
+const VS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 d;uniform vec3 cam;uniform mat3 V;uniform vec3 tint;uniform float F,asp,focus,blur,least;out vec2 q;out vec4 c;out float kind,seed;
 void main(){vec3 v=V*(a.xyz-cam);float z=max(.3,-v.z),r=max(least,a.w*F/z),R=r+blur*abs(1./z-1./focus);q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;kind=b.y;seed=b.z;
- float k=b.x*min(1.,r*r/(R*R)*(kind>.5&&kind<1.5?1.:2.2))*smoothstep(.35,1.2,-v.z);c=vec4(d.rgb*k,k*d.a);vec2 p=v.xy/z*F+q*R;gl_Position=vec4(p.x/asp,p.y,0.,-v.z>.3?1.:-1.);}`;
+ float k=b.x*min(1.,r*r/(R*R)*(kind>.5&&kind<1.5?1.:2.2))*smoothstep(.35,1.2,-v.z);c=vec4(d.rgb*(kind>1.5?vec3(1.):tint)*k,k*d.a);vec2 p=v.xy/z*F+q*R;gl_Position=vec4(p.x/asp,p.y,0.,-v.z>.3?1.:-1.);}`;
 const FS = `in vec2 q;in vec4 c;in float kind,seed;out vec4 o;void main(){float d=length(q),s;if(d>1.)discard;
  if(kind<.5){float e=smoothstep(1.,.90,d),r=smoothstep(.72,.97,d);s=e*(.05+.42*r*r*(.6+.4*q.y))+.9*smoothstep(.17,.0,length(q-vec2(-.36,.46)))+.25*smoothstep(.30,.0,length(q-vec2(.34,-.5)));}
- else if(kind<1.5){float a=atan(q.y,q.x);s=smoothstep(1.,.1,d+.10*sin(a*3.+seed*9.)+.06*sin(a*5.-seed*17.));s*=s;}
+ else if(kind<1.5){s=1.-d;s*=s*(3.-2.*s);}
  else s=exp(-d*d*7.)*1.1-.001;o=c*max(s,0.);}`;
 export const SPRAY: [string, string] = [VS, FS];
 

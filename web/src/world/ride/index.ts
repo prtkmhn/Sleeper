@@ -425,7 +425,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     shine(lamp[0], lamp[1], .10 + .10 * night + .08 * menu, [burn * shown, .62 * burn * shown, .26 * burn * shown]);
     lantern = { x: lamp[0] / asp, y: Math.max(-.9, lamp[1]), r: Math.max(.05, YOU * .5 * at[2]) };
     realm.front?.(f);
-    over(); spray.draw(shared.spray, { asp, F, V, cam, focus, blur: .05 * eye.near, least: 1.3 / h });
+    over(); spray.draw(shared.spray, { asp, tint: P.lit.map((v, i) => .12 + .62 * v + .3 * P.hor[i]), F, V, cam, focus, blur: .05 * eye.near, least: 1.3 / h });
     // The line a finger draws, with the light just above it.
     for (const p of trail) { const a = 1 - (time - p.t) / .9; shine(p.x * asp, p.y, .02 + .035 * a, [a * a * .5, a * a * .38, a * a * .2]); }
     if (finger) shine(finger[0] * asp, finger[1], .11, [.9, .68, .36]);
