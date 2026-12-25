@@ -160,7 +160,9 @@ describe('the way up and back', () => {
     const { enter } = await import('./enter');
     session.modeId = 'rainy';
     let { go, history } = at('?ride&debug'); enter(go);
-    expect(settings.get().look).toBe('ride'); expect(settings.get().onboarded).toBe(true); expect(session.modeId).toBe('ocean');
+    expect(settings.get().look).toBe('ride'); expect(settings.get().onboarded).toBe(true);
+    // Every song has a place up there, so yours goes on.
+    expect(session.modeId).toBe('rainy');
     expect(history.replaceState).toHaveBeenCalledWith(null, '', '/?debug');
     session.modeId = 'sleep'; ({ go, history } = at('')); enter(go);
     expect(settings.get().look).toBe('ride'); expect(session.modeId).toBe('sleep');
