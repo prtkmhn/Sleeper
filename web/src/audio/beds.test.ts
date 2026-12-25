@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Vote } from '../core/auditions';
 import type { BedPlan } from '../dsp/bed';
-import { Beds, JOIN, meet, Shuffle, type BedHost, type BedPiece } from './beds';
+import { Beds, JOIN, meet, overlap, Shuffle, type BedHost, type BedPiece } from './beds';
 
 const piece = (file: string, more: Partial<BedPiece> = {}): BedPiece => ({ file, start: 1, end: 61, notes: Array.from({ length: 31 }, () => [0, 4, 7]), ...more });
 const list = (pieces: BedPiece[]) => ({ version: 1, songs: { focus: { key: 'G', tempo: 80, pieces } } });
@@ -99,13 +99,14 @@ describe('recorded music without end', () => {
       const s = setup([], { list: async () => file as never, decode: async (f, rate) => ({ file: f, length: 60 * rate, numberOfChannels: 2 }) as unknown as AudioBuffer });
       await s.start(id);
       await s.run(36000, 1);
-      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.min(song.pieces.length - 1, Math.ceil(song.pieces.length / 3));
+      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.max(1, song.pieces.length - 4);
       let end = played[0].until, i = 0;
       expect(played.at(-1)!.until).toBeGreaterThan(35990);
       for (const p of played.slice(1)) {
         i++;
-        expect(p.at, `${id} hole`).toBeLessThanOrEqual(end - JOIN + 0.2);
-        expect(p.at, `${id} three at once`).toBeGreaterThan(played[i - 1].at + JOIN);
+        const [was, now] = [played[i - 1], p].map(v => song.pieces.find(q => q.file === v.file)!), both = overlap(was, now);
+        expect(p.at, `${id} hole`).toBeLessThanOrEqual(end - both + 0.2);
+        expect(p.at, `${id} three at once`).toBeGreaterThan(played[i - 1].at + 15);
         end = p.until;
         expect(song.pieces.find(q => q.file === played[i - 1].file)!.avoid ?? [], `${id} rubs`).not.toContain(p.file);
         expect(played.slice(Math.max(0, i - apart), i).map(q => q.file), `${id} near repeat`).not.toContain(p.file);
@@ -146,8 +147,9 @@ describe('recorded music without end', () => {
     const now = piece('a', { beat: { bpm: 80, first: 0.7 } }), next = piece('b', { beat: { bpm: 80, first: 2.1 } }), at = meet(now, 100, next);
     const bars = (at - next.start + 2.1 - (100 + 0.7)) / 3;
     expect(bars).toBeCloseTo(Math.round(bars), 6);
-    expect(at).toBeLessThanOrEqual(100 + 61 - JOIN + 1e-6);
-    expect(at).toBeGreaterThan(100 + 61 - JOIN - 3);
+    expect(overlap(now, next)).toBeCloseTo(12, 6); // Four bars.
+    expect(at).toBeLessThanOrEqual(100 + 61 - 12 + 1e-6);
+    expect(at).toBeGreaterThan(100 + 61 - 12 - 3);
     expect(meet(now, 100, piece('c'))).toBe(151);
   });
 
