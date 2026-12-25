@@ -1,3 +1,4 @@
+import { look } from './ride/enter';
 import { useState } from 'react';
 import { modeById, NOISE_COLORS } from '../core/modes';
 import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
@@ -89,8 +90,9 @@ export function TimerSheet({ onClose, onSession }: { onClose: () => void; onSess
           })}
         </div>}
         <p className="hint">{about}</p>
-        <label className="toggle"><span>The sea falls asleep with you</span>
-          <input type="checkbox" aria-label="The sea falls asleep with you" checked={st.dive} onChange={(e) => settings.set({ dive: e.target.checked })} /></label>
+        {/* On the ride the sun always goes down with the timer. */}
+        {st.look !== 'ride' && <label className="toggle"><span>The sea falls asleep with you</span>
+          <input type="checkbox" aria-label="The sea falls asleep with you" checked={st.dive} onChange={(e) => settings.set({ dive: e.target.checked })} /></label>}
         <div className="chips">
           {s.timerKind !== 'none' && !st.easy && <button className="chip" onClick={() => setTimer('none')}>No timer</button>}
           <button className={`chip ${s.timerKind === 'intervals' ? 'on' : ''}`} onClick={() => setPage('intervals')}>Focus intervals</button>
@@ -283,6 +285,11 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
   const max = Math.max(1, ...Object.values(week));
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <h3>Where you are</h3>
+      <div className="chips" role="group" aria-label="Where you are">
+        {([['sea', 'In the sea'], ['ride', 'The ride · new']] as const).map(([where, name]) => <button key={where} type="button" className={`chip ${st.look === where ? 'on' : ''}`} aria-pressed={st.look === where} onClick={() => { if (st.look !== where) sink(() => { onClose(); look(where); }); }}>{name}</button>)}
+      </div>
+      <p className="hint">{st.look === 'ride' ? 'On a whale above the clouds. One sky so far, for all 16 songs. The sea is one tap away.' : 'New: fly on a whale above the clouds. It is a first try, and you can come back here any time.'}</p>
       <h3>How Lull looks</h3>
       <div className="chips" role="group" aria-label="How Lull looks">
         {([[true, 'Simple'], [false, 'Classic']] as const).map(([on, name]) => <button key={name} type="button" className={`chip ${st.easy === on ? 'on' : ''}`} aria-pressed={st.easy === on} onClick={() => settings.set({ easy: on })}>{name}</button>)}

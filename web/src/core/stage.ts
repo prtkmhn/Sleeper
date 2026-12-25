@@ -98,5 +98,10 @@ export type ConductCmd =
   /** A swipe through a group: it bursts apart in a quick run and finds its way back. */
   | { kind: 'scatter'; part: Part }
   | { kind: 'endLead'; part: Part }
+  /** An animal carries the whole song (the ride): the players rest and a touch lifts a part of the recording itself. */
+  | { kind: 'carry'; on: boolean }
+  /** Lift one of the recording's four parts, 0 deep to 3 bright, `for` so many seconds. `hold`: until the next hold; 0 lets go.
+   *  `alone`: the others step far back. `x`: the side it leans to. */
+  | { kind: 'strand'; band: number; amount: number; for?: number; after?: number; hold?: boolean; alone?: boolean; x?: number }
   /** A tap on open water: a soft accent on the next beat. */
   | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

@@ -15,6 +15,8 @@ export interface BedPiece {
   notes: number[][];
   /** Files that rub against the end of this one, so they never come next. */
   avoid?: string[];
+  /** Where it falls into four parts, in Hz: a touch on the animal that carries the song lifts one of them. */
+  cuts?: number[];
 }
 export interface BedSong { key: string; tempo: number; pieces: BedPiece[] }
 export interface BedFile { version: number; songs: Record<string, BedSong> }
@@ -35,7 +37,8 @@ const base = `${import.meta.env?.BASE_URL ?? '/'}beds/`;
 /** Changes whenever the entry of a piece does, so an old recording is never played with new notes. */
 function stamp(piece: BedPiece) {
   let h = 0;
-  for (const c of JSON.stringify(piece)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  // Where its parts lie says nothing about the file.
+  for (const c of JSON.stringify({ ...piece, cuts: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
 const web: BedHost = {
@@ -370,7 +373,7 @@ export class Beds {
       tempo: s?.spec.tempo ?? 0,
       wait: s && !s.voices.length ? now + wait : 0,
       cues: (s?.voices ?? []).map(v => ({
-        zero: v.zero, from: v.in[0], to: v.out[1], beat: v.piece.beat ?? null,
+        zero: v.zero, from: v.in[0], to: v.out[1], beat: v.piece.beat ?? null, cuts: v.piece.cuts,
         notes: v.piece.notes.map(list => list.map(n => (key + n) % 12)),
       })),
     });

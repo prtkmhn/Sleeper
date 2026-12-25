@@ -48,6 +48,8 @@ const KEY_MOVES = [7, -5, 5, -7, 2, -2];
 interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind: 'theme' | 'melody' | 'sparkle' | 'chime' | 'pluck' | 'world'; first: boolean; inst?: InstrumentName; hold?: number; echo?: number; echoPoint?: EchoPoint; extra?: boolean; audition?: Part; tap?: boolean }
 
 const SUB = 32; // samples per control update
+/** The faders of the band that set the recording's four parts while one animal carries it. */
+const CARRIERS: Voice[] = ['bass', 'pad', 'bells', 'arp'];
 /** Loudness of the plain noise with its slider all the way up. */
 const HUSH = 0.4;
 
@@ -70,6 +72,7 @@ export interface EngineTelemetry {
   peaks?: number;     // count of the song's big moments so far: the only cue for leaps nobody asked for
   featured?: Part;    // the part improvising in front, while it does
   layers?: string;    // over a recorded bed: what the calm-to-full slider lets in, e.g. 'bed water fish bass'
+  strands?: number[]; // while an animal carries the recording: how strongly its four parts sound, deep to bright, 0..1
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
@@ -470,6 +473,8 @@ export class LullEngine {
   /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void {
     if (cmd.kind === 'tide') this.tide = Math.max(0, Math.min(1, cmd.amount));
+    else if (cmd.kind === 'carry') this.bed.strands.carry(cmd.on);
+    else if (cmd.kind === 'strand') this.bed.strands.ask(cmd);
     else this.band?.conduct(cmd);
   }
   /** Outlives a change of song. */
@@ -1137,6 +1142,8 @@ export class LullEngine {
     b.bed = bed.on ? bed : undefined;
     b.tide = this.tide;
     if (!bedL) bed.rest();
+    if (bed.strands.on) { bed.strands.touch = this.songMix.animals; for (let k = 0; k < 4; k++) bed.faders[k] = this.trims[CARRIERS[k]] ?? 1; }
+    this.telemetry.strands = bed.strands.on ? bed.strands.level : undefined;
     if (!b.bed) this.telemetry.layers = undefined;
     else if (this.sampleClock % 4096 < n) this.telemetry.layers = ['bed', this.ocean.active && 'water', bed.fish > 0.05 && 'fish', bed.bass > 0.4 && 'bass', bed.beat > 0.05 && b.seats.some(s => s.inst === 'beat') && 'beat'].filter(Boolean).join(' ');
     b.seed = this.seed;

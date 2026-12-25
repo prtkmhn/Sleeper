@@ -7,7 +7,7 @@ import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, ba
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
 import { sessionById } from '../core/sessions';
-import { stageFor, stagesIn, WORLD_NAME, STAGES, STAGE_WORLDS } from '../core/stage';
+import { stageFor, stagesIn, WORLD_NAME, STAGE_IDS, STAGES, STAGE_WORLDS } from '../core/stage';
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
@@ -33,6 +33,9 @@ import { Wonder, type WonderId } from './wonder/Wonder';
 import { ANIMALS, OUTLINE } from './water/animals';
 import { along } from '../core/shapes';
 import { Output } from './Output';
+import { RideHelp, RideHud } from './ride/RideHud';
+import type { RideView } from '../world/ride';
+import { Sheet } from './Sheet';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
@@ -56,7 +59,7 @@ function did(step: Step) {
 let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; reef: () => void; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
 
 /** Keeps the 3D water alive for the life of the screen. */
-function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void) {
+function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void, ride: boolean, again: number) {
   const [api, setApi] = useState<World | null>(null);
   const [reefVisible, setReefVisible] = useState(false);
   const [ok] = useState(worldOk);
@@ -68,7 +71,8 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     let dead = false;
     if (!shared || shared.canvas !== el) {
       const sh = { canvas: el, reef: () => {}, refs: 0, timer: 0, listen: (_s: Status) => {}, arrive: (_r: string) => {} } as NonNullable<typeof shared>;
-      sh.promise = import('../world').then(({ createWorld }) => createWorld(el, {
+      const open = ride ? import('../world/ride').then((m) => m.createRide) : import('../world').then((m) => m.createWorld);
+      sh.promise = open.then((create) => create(el, {
         scene: getSessionScene(),
         level: urlLevel(),
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),
@@ -89,6 +93,8 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     document.addEventListener('visibilitychange', vis);
     return () => {
       dead = true; document.removeEventListener('visibilitychange', vis);
+      // Another look is another picture on a new canvas.
+      setApi(null); setReefVisible(false); setStatus({ state: 'loading', text: '', f: 0 });
       sh.refs--;
       sh.timer = window.setTimeout(() => {
         if (sh.refs > 0) return;
@@ -96,7 +102,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         void sh.promise.then((w) => w.destroy?.()).catch(() => {});
       }, 200);
     };
-  }, [canvas, ok]);
+  }, [canvas, ok, ride, again]);
   return { api, status, ok, reefVisible };
 }
 
@@ -127,7 +133,17 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (era && era.realm === realm) { setZone({ name: REALM_NAMES[era.realm], feel: era.when, line: era.line, stamp: Date.now() }); return; }
     setZone({ name: REALM_NAMES[realm as keyof typeof REALM_NAMES] ?? realm, feel: BAND_FEEL[bandOf(ss.modeId)], line: '', stamp: Date.now() });
   }, []);
-  const { api, status, ok, reefVisible } = useWorld(canvas, showZone);
+  const [tool, setTool] = useState<Tool>('listen');
+  const mapOn = tool === 'map', era = journeyEra(s);
+  const closingJourney = s.journeyReturning || (era != null && s.sessionPhase === 'done');
+  // The ride has one sky so far. The ocean map and the Journey of Life open in the sea they were made for.
+  // A phone can take the picture away. It is drawn anew, and if that fails too the sea, with its buttons, takes over for this visit.
+  const [falls, setFalls] = useState(0);
+  const ride = st.look === 'ride' && falls < 3 && !mapOn && !era && !closingJourney;
+  const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls);
+  useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
+  // For one moment after a change of look the picture is still the old one.
+  const api = shownWorld && !!shownWorld.ride === ride ? shownWorld : null;
   useEffect(() => {
     if (status.state === 'loading') return;
     const frame = requestAnimationFrame(() => player.waterReady());
@@ -135,7 +151,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   }, [status.state]);
   const [menu, setMenu] = useState(false);
   const [output, setOutput] = useState(false);
-  const [tool, setTool] = useState<Tool>('listen');
   const [showGuide, setShowGuide] = useState(false);
   const closeGuide = useCallback(() => setShowGuide(false), []);
   const [help, setHelp] = useState(false);
@@ -143,13 +158,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [lesson, setLesson] = useState<Stop[] | null>(null);
   // Fallen asleep over the tour: it comes back on another visit, not in this one.
   const dozed = useRef(false);
-  const mapOn = tool === 'map';
   const [now, setNow] = useState(Date.now());
   const [toast,setToast] = useState('');
   const toastTimer = useRef(0);
   const tiltStop = useRef<(() => void) | null>(null);
-  const era = journeyEra(s);
-  const closingJourney = s.journeyReturning || (era != null && s.sessionPhase === 'done');
   const eraIdx = era ? JOURNEY.indexOf(era) : -1;
   const mode = modeById(soundingModeId());
   const base = modeById(s.modeId);
@@ -172,7 +184,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => pour(), []);
   const look = stage?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
   useEffect(() => { palette(look[0], look[1], look[3]); push(innerWidth / 2, -260, 70); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [look.join()]);
-  want.playing = s.playing; want.map = mapOn; want.easy = st.easy;
+  want.ride = ride; want.playing = s.playing; want.map = mapOn; want.easy = st.easy;
 
   // Feed the 3D world whenever the scene changes.
   const key = JSON.stringify(scene);
@@ -188,6 +200,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const backgroundLevel = isStage ? .25 : st.ambience;
   useEffect(() => { player.setAmbience(backgroundLevel); }, [backgroundLevel]);
   useEffect(() => { player.setTide(st.tide); }, [st.tide]);
+  // On the ride one animal carries the whole song.
+  useEffect(() => { player.setCarry(ride); return () => player.setCarry(false); }, [ride]);
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
   const partLevel = (k: Part) => {
     const factor = natureLayer(k) ? (st.nature[k] ?? (mode.layers[k] || 0.5)) * 2 : 1;
@@ -238,7 +252,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     selectMode(id);
   };
   const step = (dir: 1 | -1) => {
-    const id = getSession().modeId, list = stagesIn(stageFor(id)?.world ?? realmOf(id));
+    // In the sea the next song lives in the same water. The ride is one sky for all sixteen.
+    const id = getSession().modeId, list = ride ? STAGE_IDS : stagesIn(stageFor(id)?.world ?? realmOf(id));
     if (!list.length) return;
     const i = list.indexOf(id);
     sweep(dir); navigator.vibrate?.(6);
@@ -269,12 +284,14 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if (sheet === 'describe') onSheet(sheet);
   };
   useEffect(() => {
+    // The ride has its own hand (ui/ride/hand.ts).
+    if (ride) { controller.current = undefined; return; }
     const c = attach(overlay.current!,tagRoot.current!,api,mapOn,{
       proximity:setNear, tools:()=>setMenu(true), step:(dir)=>{ did('swipe'); step(dir); }, did, map:()=>openMap(true), back:()=>openMap(false), dive:pickRealm, peek:peekRealm, update:()=>refresh(n=>n+1)
     });
     controller.current=c;
     return ()=>c.dispose();
-  },[api,s.modeId,eraIdx]);
+  },[api,s.modeId,eraIdx,ride]);
   useEffect(()=>controller.current?.setMap(mapOn),[mapOn]);
   useEffect(()=>api?.lively?.(st.touch===2),[api,st.touch]);
   useEffect(()=>api?.quiet?.(st.easy),[api,st.easy]);
@@ -284,20 +301,20 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The timer runs, and the sea goes to sleep: darker and darker, until its stars come out in the shapes of its animals.
   const slept=useRef(false);
   useEffect(()=>{
-    if(!api?.lights) return;
+    if(!api?.lights || ride) return;
     const run=s.timerKind==='fixed' && s.timerMinutes ? 1-(s.timerEndsAt-now)/(s.timerMinutes*60000) : 0;
     const on=st.dive && s.playing && !!s.timerEndsAt || !!s.endingAt && slept.current;
     if(on) { slept.current=run>.9 || slept.current; api.lights.sink(s.endingAt?1:Math.max(0,Math.min(1,run*1.12)),skyAnimals); }
     // It stays asleep after the music has gone, until somebody touches it.
     else if(!slept.current || s.playing) { slept.current=false; api.lights.sink(0); }
-  },[api,now,st.dive,s.playing,s.timerEndsAt,s.endingAt]);
+  },[api,ride,now,st.dive,s.playing,s.timerEndsAt,s.endingAt]);
   useEffect(()=>{
     const wake=()=>{ if(slept.current && !getSession().playing) { slept.current=false; api?.lights?.sink(0); } };
     window.addEventListener('pointerdown',wake); return ()=>window.removeEventListener('pointerdown',wake);
   },[api]);
 
   // The first visit: once the sea is there and playing, it shows itself.
-  const fresh = !st.easy && isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
+  const fresh = !ride && !st.easy && isNew(st) && s.playing && !!api && !mapOn && !era && !lesson;
   useEffect(()=>{
     if(!fresh) return;
     const t=window.setInterval(()=>{ if(!dozed.current && !document.querySelector('dialog[open]')) setLesson(tour(touching())); },2600);
@@ -315,7 +332,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     if(!s.playing && !s.starting) toggle();
     setLesson(stops);
   };
-  const coaching = !!lesson && !mapOn && !era;
+  const coaching = !!lesson && !mapOn && !era && !ride;
 
   // Sit still and the words fade: only the water and the band. Any move brings them back.
   // While there is a gesture left to try, there is time to read it.
@@ -442,9 +459,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     : [...STEPS,...MORE_STEPS.flatMap((step):{id:Step;text:string}[]=>newer && step.id==='map'?[]:newer && step.id==='wide'?[ZOOM_STEP,step]:[step])];
   const next = !hint && !mapOn && !morning && !era && !showGuide && !lesson && s.playing ? (st.easy && !st.tips ? near ? [] : tips.slice(0, 1) : tips).find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
-    <main data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
+    <main data-look={ride ? 'ride' : 'sea'} data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
-      {ok && <canvas ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
+      {ok && <canvas key={ride ? 'ride' + falls : 'sea'} ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
         onContextMenu={(e) => e.preventDefault()} />
 
@@ -457,15 +474,15 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <span>Bring back {musician(api,i).label.split(' · ')[0].toLowerCase()}</span>
           </button>)}
       </aside>
-      <header className="g-head">
+      {!ride && <header className="g-head">
         <p className="g-eyebrow">{st.easy && !mapOn && !era && !closingJourney ? null : !mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
         {!mapOn && !era && !closingJourney && !st.easy && <button className="now-line" aria-label={follows + '. Change'} onClick={() => onSheet('sensors')}>{follows}</button>}
         {mapOn && <p className="g-sub">Tap a world to dive</p>}
         {era && !closingJourney && !mapOn && <p className="g-sub">{s.onBreak ? 'Break · rest your eyes' : title}{timerText && s.playing ? ' · ' + timerText : ''}</p>}
-      </header>
+      </header>}
 
-      {st.easy && api?.lights && !mapOn && !era && !closingJourney && !near && !coaching && <nav className="g-head wonders" aria-label="In the sea">
+      {st.easy && !ride && api?.lights && !mapOn && !era && !closingJourney && !near && !coaching && <nav className="g-head wonders" aria-label="In the sea">
         {(['breathe','letgo','draw'] as const).map((id)=><button type="button" key={id} onClick={()=>setWonder(id)}>{id==='breathe'?'Breathe':id==='letgo'?'Let go':'Draw'}</button>)}
       </nav>}
       <div className="g-centre" aria-live="polite">
@@ -488,7 +505,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       <footer className="g-foot">
         {interrupted ? <button className="water-action needs-you" onClick={() => void recoverAudio()}>Audio interrupted · Retry</button>
           : !st.volume ? <button className="water-action needs-you" onClick={() => onSheet('mix')}>Volume is off · Open mix</button>
-          : coaching ? <Coach api={api} near={near} stops={lesson!} onEnd={endLesson} />
+          : ride ? null : coaching ? <Coach api={api} near={near} stops={lesson!} onEnd={endLesson} />
           : !closingJourney && <p key={next?.id} className={next ? 'g-hint next' : 'g-hint'} role="status">{next?.text ?? hint}</p>}
         {morning && <div className="g-morning needs-you" role="group" aria-label="How did you sleep?">
           <span>How did you sleep?</span>
@@ -498,29 +515,34 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         </div>}
         {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
         {tool !== 'listen' && <button className="water-action dive-back" onClick={() => openMap(false)}>Dive back</button>}
-        {!mapOn && !closingJourney && <>
+        {!mapOn && !closingJourney && !ride && <>
           <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
             onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} onFeel={() => onSheet('feel')} />
           <Line value={st.tide} onPreview={value => player.setTide(value)} onChange={(tide) => {
             settings.set({ tide }); did('tide');
           }} />
         </>}
-        <Dock song={base.id} playing={s.playing || s.starting} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
-          onToggle={toggle} onSounds={() => onSheet('library')} onMix={() => onSheet('mix')} onTools={() => setMenu(true)} />
+        {!ride && <Dock song={base.id} playing={s.playing || s.starting} timerText={timerText} timerLeft={timerLeft} onTimer={() => onSheet('timer')}
+          onToggle={toggle} onSounds={() => onSheet('library')} onMix={() => onSheet('mix')} onTools={() => setMenu(true)} />}
       </footer>
 
-      {!mapOn && !closingJourney && <aside className="desk" aria-label="Help">
+      {!mapOn && !closingJourney && !ride && <aside className="desk" aria-label="Help">
         <button onClick={()=>setHelp(true)}>How to play</button>
       </aside>}
-      <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
-        mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />
-      {wonder && api?.lights && <Wonder id={wonder} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
+      {ride && api?.ride && overlay.current && <RideHud world={api as World & { ride: RideView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
+        away={!!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onDoor={(door) => {
+          if (door === 'breathe' || door === 'letgo') setWonder(door); else if (door === 'more') setMenu(true); else onSheet(door === 'music' ? 'library' : door);
+        }} />}
+      {!ride && <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
+        mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}
+      {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
-      {help && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
+      {help && ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp /></Sheet>}
+      {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
         tools={[...(api?.lights?['breathe' as const,'letgo' as const,'draw' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
-        <Tools onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
+        <Tools without={ride ? ['draw'] : undefined} onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
           map={status.state === 'ready'} journey={!era} inSession={!!sp} />
       )}
     </main>

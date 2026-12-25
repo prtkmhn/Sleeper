@@ -48,6 +48,8 @@ export const want = {
   easy: false,
   /** Something is happening in the sea itself: the controls are under water, whatever else is going on. */
   away: false,
+  /** On the ride there are no controls to carry: the water only comes up under an open page. */
+  ride: false,
   /** An open menu lifts the water to this height; null when none is open. */
   menu: null as number | null,
   /** A menu being pulled down, in pixels. */
@@ -108,7 +110,7 @@ function frame(ms: number): void {
   const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)), t = still.matches ? 0 : ms / 1000;
   last = ms;
   if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; }
-  const menu = want.menu !== null, ebb = want.ebb || want.away, gone = ebb && want.easy || want.away;
+  const menu = want.menu !== null, sunk = want.away || want.ride, ebb = want.ebb || sunk, gone = ebb && want.easy || sunk;
   const goal = menu ? want.menu! + want.pull : ebb ? H + (gone ? 60 : -20) : want.line;
   if (!awake) { tide.x = H + 40; awake = true; }
   if (still.matches) { tide.x = goal; tide.v = 0; }
@@ -143,7 +145,7 @@ function frame(ms: number): void {
   look.bead = [beadX, Math.max(0, beadSize.x), Math.max(0, held.x)];
   let springs = tide.far(goal, .5) || bead.far(want.value, .002) || held.far(want.holding || lamp ? 1 : 0, .02);
   want.drops.forEach((d, i) => {
-    const r = menu && i > 2 || !menu && gone ? 0 : d.r; // a menu brings three drops of its own
+    const r = menu && i > 2 || !menu && gone || want.ride && !menu ? 0 : d.r; // a menu brings three drops of its own
     press[i].to(d.down ? 1 : 0, dt); size[i].to(r, dt);
     look.drops.set([d.x, d.y, Math.max(0, size[i].x), press[i].x], i * 4);
     springs ||= press[i].far(d.down ? 1 : 0, .02) || size[i].far(r, .3);

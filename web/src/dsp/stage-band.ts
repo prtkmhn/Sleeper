@@ -7,6 +7,7 @@ import { songMidi } from './soft';
 import { scaleNote } from '../core/music';
 import { voiceLead } from './voice-leading';
 import { LIMITS, type Bed } from './bed';
+import { STRAND_OF } from './strands';
 import type { EngineTelemetry } from './engine';
 import { FdnReverb } from './primitives';
 import type { SampleBank } from './sampler';
@@ -239,7 +240,11 @@ export class StageBand {
     meter.waiting = score.order.slice();
   }
 
+  /** One animal carries the whole recording (the ride): the players rest. */
+  private get carried() { return !!this.bed?.strands.on; }
+
   private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false, color?: StageInstrument) {
+    if (this.carried) return;
     if (s.inst !== 'beat' && !color && hold !== Infinity) return this.voiced(s, s.card.voice, this.within(s, midi), vel, pan, hold, undefined, direct);
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const life = this.lives[s.part as Voice];
@@ -288,6 +293,7 @@ export class StageBand {
 
   /** Every note an animal sings goes through here, in its own voice. */
   private voiced(s: Seat, name: VoiceName, midi: number, vel: number, pan: number, hold: number, bend?: number, direct = false) {
+    if (this.carried) return;
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const voice = VOICES[name], recorded = voice.sample && this.bank[voice.sample]?.length;
     midi = songMidi(midi);
@@ -863,6 +869,11 @@ export class StageBand {
 
   /** What the hand asks for. The first note of an answer sounds at once. */
   conduct(cmd: ConductCmd, replay = false) {
+    if (this.carried && cmd.kind !== 'swell' && cmd.kind !== 'tempo' && cmd.kind !== 'hush') {
+      // What a page asks of a player lifts that player's part of the recording.
+      if ('part' in cmd && cmd.part && cmd.kind !== 'endLead') this.bed!.strands.ask({ kind: 'strand', band: STRAND_OF[cmd.part] ?? 1, amount: 1, for: 2 });
+      return;
+    }
     this.obey(cmd, replay);
     this.sing();
   }

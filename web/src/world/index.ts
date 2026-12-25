@@ -86,6 +86,8 @@ export interface World {
   stop(): void;
   /** Living light: words, drawings and a breath, made of small lights in the water. u and v: -1..1 across the glass, up is plus. */
   readonly lights?: WorldLights;
+  /** Only on the ride above the clouds (world/ride): what its hand and its few words ask of the picture. */
+  readonly ride?: import('./ride').RideView;
   /** The most frames a second while the water is still: 60 (the default), 30 to save battery, 20 when asleep.
    * A touch, a dive or the map always runs at full speed for a few seconds. */
   setMaxFps(fps: number): void;

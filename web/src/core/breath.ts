@@ -13,6 +13,10 @@ export class Breath {
   /** Whether a finger is setting the pace. */
   yours = false;
   private since = 0; private from = 0; private held = false;
+  /** `rest`: how long it stays full, and empty, before it turns. */
+  constructor(private rest = .25) {}
+  /** Full, or empty, and waiting. */
+  get resting(): boolean { return this.since > (this.phase === 'in' ? this.in : this.out); }
 
   private turn(phase: 'in' | 'out'): void {
     if (this.phase === 'out' && phase === 'in') this.count++;
@@ -41,7 +45,7 @@ export class Breath {
     this.b = this.from + ((this.phase === 'in' ? 1 : 0) - this.from) * ease(this.since / long);
     if (this.held) return this.b;
     // Waiting for a hand that has gone, the sea takes over again at the pace it learned.
-    const over = this.yours && this.phase === 'out' ? long * 1.5 + .5 : long + .25;
+    const over = this.yours && this.phase === 'out' ? long * 1.5 + .5 : long + this.rest;
     if (this.since > over) {
       if (this.phase === 'out') { if (this.since > long * 1.5) this.yours = false; this.slower(.09); }
       this.turn(this.phase === 'in' ? 'out' : 'in');

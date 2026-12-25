@@ -1,3 +1,4 @@
+import { enter } from './ride/enter';
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { player } from '../audio/player';
 import { boot, getSession, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
@@ -58,6 +59,7 @@ export function App() {
 
   useEffect(() => {
     boot();
+    enter();
     const linked = stageFromSearch(window.location.search);
     if (linked && linked.id !== getSession().modeId) selectMode(linked.id);
   }, []);

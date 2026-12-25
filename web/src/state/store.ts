@@ -42,6 +42,8 @@ export interface Settings {
   guided: boolean;
   /** How the sea answers your hands: 1 as it always was, 2 zooms like a phone and the animals follow at once. */
   touch: 1 | 2;
+  /** Where you are while you listen: in the sea, or on a whale above the clouds. */
+  look: 'sea' | 'ride';
   /** The simple look: big words, the easy choices first, and a screen that rests. Off is the look before it. */
   easy: boolean;
   /** In the simple look, whisper a new move now and then. */
@@ -98,6 +100,7 @@ const DEFAULTS: Settings = {
   gardenHints: false,
   guided: false,
   touch: 1,
+  look: 'sea',
   easy: true,
   tips: false,
   drawn: [],

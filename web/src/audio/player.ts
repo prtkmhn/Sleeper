@@ -163,6 +163,7 @@ export class LullPlayer {
     this.send({ type: 'texture', t: this.lastTexture });
     this.send({ type: 'ambience', a: this.lastAmbience });
     this.setTide(this.lastTide);
+    if (this.lastCarry) this.setCarry(true);
     loadBank((bank, buffers) => {
       if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
@@ -263,6 +264,9 @@ export class LullPlayer {
   /** How full the song may grow, 0 calm .. 1 everyone. */
   setTide(amount: number): void { this.lastTide = amount; this.conduct({ kind: 'tide', amount }); }
   private lastTide = 0.5;
+  /** One animal carries the whole song: only the recording plays, and a touch lifts a part of it. */
+  setCarry(on: boolean): void { this.lastCarry = on; this.conduct({ kind: 'carry', on }); }
+  private lastCarry = false;
 
   /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void { this.send({ type: 'conduct', cmd }); }

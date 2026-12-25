@@ -2,6 +2,7 @@
 // and which layers the calm-to-full slider lets in on top. The page plays the files (audio/beds.ts); their sound comes in as the worklet's input.
 import type { StageBand } from './stage-band';
 import { Rotation } from './rotation';
+import { Strands } from './strands';
 
 /** One recorded piece on the audio clock, in seconds. `notes` are pitch classes (0 = C), one list per two seconds of the file, best fit first. */
 export interface BedCue {
@@ -10,6 +11,8 @@ export interface BedCue {
   from: number; to: number;
   notes: number[][];
   beat: { bpm: number; first: number } | null;
+  /** Where this piece falls into four parts, in Hz, deep to bright. */
+  cuts?: number[];
 }
 /** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
 export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
@@ -54,7 +57,11 @@ export class Bed {
   private lp = [0, 0];
   private turn = 0;
   private rotation: Rotation;
-  constructor(private sr: number) { this.rotation = new Rotation(sr, 3); }
+  /** The four parts of the recording, for the animal that carries it. */
+  readonly strands: Strands;
+  /** How loud the listener has set each of them. */
+  faders: number[] = [1, 1, 1, 1];
+  constructor(private sr: number) { this.rotation = new Rotation(sr, 3); this.strands = new Strands(sr); }
 
   plan(p: BedPlan) { this.cues = p.cues; this.tempo = p.tempo; this.wait = p.wait; }
 
@@ -121,8 +128,11 @@ export class Bed {
   /** Once every few samples: move everything slowly towards where it should be. */
   ease(dt: number, slider: number, band: StageBand) {
     this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
-    this.fish = ramp(this.tide, 0.12, 0.5);
-    this.bass = ramp(this.tide, 0.5, 1);
+    // Carried by one animal, the song is only the recording.
+    const players = this.strands.on ? 0 : 1;
+    this.fish = players * ramp(this.tide, 0.12, 0.5);
+    this.bass = players * ramp(this.tide, 0.5, 1);
+    this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
     this.beat = this.bass;
     // Only the recording is measured, before the slider and the hand change it.
     this.near += (this.sum / (dt * this.sr) - this.near) * Math.min(1, dt / .7);
@@ -141,6 +151,8 @@ export class Bed {
   tick(l: number, r: number) {
     this.now += (this.gain - this.now) * 250 / this.sr;
     this.sum += Math.abs(l) + Math.abs(r);
+    this.strands.tick(l, r);
+    l = this.strands.left; r = this.strands.right;
     l = this.lp[0] += this.pole * (l * this.now - this.lp[0]);
     r = this.lp[1] += this.pole * (r * this.now - this.lp[1]);
     if (this.turn > 0.001) {
