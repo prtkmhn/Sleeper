@@ -25,8 +25,11 @@ uniform mat3 V;uniform vec3 cam;uniform float asp,F,every,first,salt,sink,sway,t
 float h1(float x){return fract(sin(x*127.1+salt*17.3)*43758.5453);}
 void main(){float k=floor((go-6.)/every)+float(gl_InstanceID)+first,id=mod(k,1000./every),z=go-(k+.8*h1(id))*every,r=h1(id+.31),s=mix(size.x,size.y,h1(id+.57)*h1(id+.57))*grown,side=mod(id+floor(h1(id+.77)*1.4),2.)*2.-1.,x=side*(span.x+(span.y-span.x)*r*r);
  float a=(h1(id+.13)-.5)*face,c=cos(a),d=sin(a),t=(h1(id+.91)-.5)*2.*tip,ct=cos(t),st=sin(t);mat3 Y=mat3(c,0.,-d,0.,1.,0.,d,0.,c),Z=mat3(ct,st,0.,-st,ct,0.,0.,0.,1.);ax=Y*Z;
- vec3 p=ax*P*s;float up=max(0.,P.y);p.x+=sway*up*up*(sin(T*.62+x+z*.4)+.4*sin(T*1.37+x*2.+id));p.z+=sway*.5*up*up*sin(T*.51+id);
+ vec3 p=ax*P*s;float up=max(0.,P.y);float zz=z-go,surge=sin(T*.78-zz*.119381+x*.05),bow=sway*up*sqrt(up);p.x+=bow*(surge*.62+.14*sin(T*2.1+id*3.+P.y*4.)+.07*sin(T*4.3+P.x*9.+id));p.z+=bow*(surge*.75+.12*sin(T*1.7+id+P.z*5.));p.y-=bow*surge*surge*.22;
  q=P;n=ax*Q;su=U;sx=X;w=bend(vec3(x,land(vec2(x,z-go))-sink*s,z)+p);vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 
+/** Where a kind stands is dice with its own seed. */
+export const saltOf = (id: string) => id.length + id.charCodeAt(id.length - 1) * .37;
+
 /** How many of a kind stand within sight, and how many of them are close enough to be seen well. */
-export const countOf = (p: Prop, sight: number, close = 15) => { const all = Math.ceil((sight + 6) / p.every), near = Math.min(all, Math.ceil((close + 6) / p.every)); return { near, all }; };
+export const countOf = (p: Prop, sight: number, close = 11) => { const all = Math.ceil((sight + 6) / p.every), near = Math.min(all, Math.ceil((close + 6) / p.every)); return { near, all }; };

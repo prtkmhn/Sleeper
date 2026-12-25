@@ -20,31 +20,34 @@ const CRUST = `
 float blotch(vec3 p,float n){ return vnoise(p+n)*.60+vnoise(p*2.3+n*1.7)*.28+vnoise(p*6.3+n*.3)*.12; }
 // A living crust: soft towards its middle, a pale growing edge, a small step down to the rock.
 void crust(inout Coat o,vec3 p,float n,float size,float much,vec3 col,vec3 rim,float dots){
-  float m=blotch(p*size,n), a=smoothstep(much,much+.012,m); if(a<=0.) return;
-  float e=1.-smoothstep(much+.012,much+.07,m), f=grain(p*24.+n);
+  float f=grain(p*24.+n), m=blotch(p*size,n)+.050*(f-.5)+.040*(vnoise(p*13.+n)-.5), a=smoothstep(much,much+.022,m); if(a<=0.) return;
+  float e=1.-smoothstep(much+.012,much+.07,m); a*=.50+.42*smoothstep(.3,.7,vnoise(p*5.+n*2.));
   vec3 c=col*(.70+.62*f);
   if(dots>0.){ vec3 q=plates(p*dots,.8); float d=1.-smoothstep(.10,.26,q.y); c=mix(c,c*.42,d*.8); c=mix(c,rim,(1.-smoothstep(.0,.10,q.x))*.28); o.high-=.0011*d*a; }
-  c=mix(c,rim*(.8+.4*f),e*.62);
+  c=mix(c,rim*(.8+.4*f),e*.40);
   o.c=mix(o.c,c,a); o.high+=a*(.0034+.0016*e+.0012*f);
 }
 void stone(vec3 p,vec3 n,float ao,inout Coat o){
   float g=grain(p*2.6), f=grain(p*13.+4.), r=ridge(p*1.9+7.);
-  vec3 c=mix(ink(84.,76.,62.),ink(166.,152.,124.),smoothstep(.25,.75,g*.6+f*.4));
+  vec3 c=mix(ink(100.,90.,72.),ink(188.,172.,140.),smoothstep(.25,.75,g*.6+f*.4));
   float turf=smoothstep(.40,.60,grain(p*1.15+9.)+.13*n.y);
-  c=mix(c,mix(ink(66.,68.,40.),ink(128.,118.,68.),f),turf*.72);
+  c=mix(c,mix(ink(84.,82.,46.),ink(152.,138.,82.),f),turf*.66);
   float hole=smoothstep(.60,.72,vnoise(p*9.+2.))*smoothstep(.45,.6,vnoise(p*2.1+5.));
   c*=1.-.62*hole; o.c=c; o.high=.0075*g+.0042*f+.0055*r-.0085*hole;
 }
 /** All the colours of an old rock. \`warm\` shifts which crusts there are. */
 void grownOver(vec3 p,vec3 n,float ao,float warm,inout Coat o){
   stone(p,n,ao,o);
-  crust(o,p,11.,.95,.575,ink(164.,106.,112.),ink(216.,176.,172.),0.);
-  crust(o,p,23.,.80,.600,ink(150.,116.,62.),ink(214.,190.,128.),16.);
-  crust(o,p,37.,1.1,.605,ink(112.,92.,134.),ink(178.,162.,190.),20.);
-  crust(o,p,51.,.70,.615,mix(ink(88.,108.,72.),ink(150.,86.,62.),warm),mix(ink(160.,176.,124.),ink(214.,160.,124.),warm),13.);
-  crust(o,p,67.,1.7,.655,ink(140.,56.,42.),ink(186.,96.,66.),0.);
-  crust(o,p,83.,1.5,.660,ink(74.,98.,122.),ink(150.,170.,180.),22.);
-  o.c*=mix(vec3(.34,.40,.50),vec3(1.),ao);
+  // Crusts are small and many, their edges frayed, and a brown film ties them together.
+  vec3 q=p*1.55+.10*vec3(vnoise(p*9.),vnoise(p*9.+5.),vnoise(p*9.+11.));
+  crust(o,q,11.,1.0,.560,ink(150.,108.,108.),ink(196.,164.,156.),0.);
+  crust(o,q,23.,.85,.585,ink(140.,112.,66.),ink(200.,178.,126.),12.);
+  crust(o,q,37.,1.3,.605,ink(116.,100.,118.),ink(168.,154.,170.),14.);
+  crust(o,q,51.,.75,.595,mix(ink(92.,104.,70.),ink(142.,94.,70.),warm),mix(ink(154.,164.,118.),ink(198.,154.,122.),warm),9.);
+  crust(o,q,67.,2.1,.670,ink(132.,68.,52.),ink(170.,104.,78.),0.);
+  crust(o,q,83.,1.7,.665,ink(86.,102.,112.),ink(146.,160.,162.),16.);
+  float film=smoothstep(.42,.62,grain(p*3.7+21.)); o.c=mix(o.c,mix(ink(80.,72.,44.),ink(142.,124.,84.),grain(p*17.)),film*.50);
+  o.c*=mix(vec3(.42,.46,.52),vec3(1.),ao);
 }
 `;
 const rock = (metres: number, warm: number) => `${CRUST}
@@ -57,10 +60,11 @@ function boulder(): Form {
   const field: Field = (x, y, z) => {
     let d = eggs[0](x, y, z); for (let i = 1; i < 5; i++) d = melt(d, eggs[i](x, y, z), .09);
     // Weathered: ledges where it broke, hollows where the sea has worked, thin at the foot.
-    d += .085 * rough(x * 3.2, y * 4.6, z * 3.2) + .020 * abs(rough(x * 9, y * 13, z * 9, 2)) + .05 * Math.exp(-((y - .03) ** 2) / .004);
+    const l = y * 7 + 1.4 * rough(x * 1.6, 3, z * 1.6, 2), k = l - Math.floor(l);
+    d += .115 * rough(x * 3.4, y * 4.6, z * 3.4) + .026 * abs(rough(x * 9, y * 13, z * 9, 2)) - .040 * smooth(0, .7, k) * (1 - smooth(.8, 1, k)) + .02 + .05 * Math.exp(-((y - .03) ** 2) / .004);
     return max(d, -.12 - y);
   };
-  return grown(() => lump(field, [0, .2, 0], .75, 15, 6, .62, -.62), rock(2.8, .2));
+  return grown(() => lump(field, [0, .2, 0], .75, 16, 6, .62, -.86), rock(2.8, .2));
 }
 
 /** A round head of living coral that sits on something bigger. */
@@ -74,7 +78,7 @@ const shelf = (at: V3, out: V3, r: number, part: number, seed: number, near: rea
   return turned((v, a) => {
     const w = r * (1 + .30 * rough(cos(a) * 1.4 + seed, seed, sin(a) * 1.4)), t = v < .45 ? v / .45 : v < .55 ? 1 : (1 - v) / .45;
     return [w * t, (v < .5 ? -.10 : 0) * r * (1 - t) - (v < .5 ? .045 : 0) * r + .10 * r * t * t];
-  }, near, far, r * 4.4, r * 2.1, { part, tip: true, ao: (_p, n, _u, v) => v < .5 ? .34 : .75 + .25 * n[1] }, add(at, scale(o, r * .55)), [o[0] * .24, 1, o[2] * .24]);
+  }, near, far, r * 4.4, r * 2.1, { part, tip: true, ao: (_p, n, _u, v) => v < .5 ? .34 : .75 + .25 * n[1] }, add(at, scale(o, r * .18)), [o[0] * .34, 1, o[2] * .34]);
 };
 
 const ROCKS = (metres: number, warm: number) => `${CRUST}
@@ -92,15 +96,17 @@ function pinnacle(): Form {
     const line: V3[] = [[.03, -.12, 0], [.0, .10, .01], [-.045, .34, .02], [-.01, .58, -.01], [.05, .80, -.02], [.06, 1, 0]];
     const r = (t: number, a: number) => {
       const c = cos(a), s = sin(a), y = t * 1.12;
-      // Shelves: hard layers stand out, soft ones have been washed away underneath.
-      const layer = y * 5.2 + .8 * rough(c * .9, y * 1.5, s * .9, 2), k = layer - Math.floor(layer), step = smooth(0, .75, k) * (1 - smooth(.86, 1, k));
-      const body = (.245 - .05 * t + .05 * sin(t * 5.5 + 1)) * (.80 + .30 * step) + .13 * rough(c * 1.7 + 3, y * 2.6, s * 1.7) + .035 * rough(c * 5, y * 9, s * 5, 2);
-      return max(.02, body) * sqrt(max(0, 1 - max(0, (t - .84) / .16) ** 2));
+      // Hard layers stand out, soft ones have been washed away underneath. Three buttresses, a wide foot, a broken top.
+      const layer = y * 4.1 + 1.5 * rough(c * 1.1, y * 1.2, s * 1.1, 2), k = layer - Math.floor(layer), step = smooth(0, .8, k) * (1 - smooth(.84, 1, k));
+      const body = (.300 - .17 * t + .075 * (1 - smooth(0, .22, t)) + .030 * sin(t * 6.5 + 1)) * (.88 + .17 * step) + .036 * sin(a * 3 + 1.2 + t * 2.2) * (1 - .5 * t) + .155 * rough(c * 1.7 + 3, y * 2.6, s * 1.7) * (1 - .35 * t) + .045 * rough(c * 5, y * 9, s * 5, 2);
+      return max(.012, body) * sqrt(max(0, 1 - max(0, (t - .70) / .30) ** 2.4));
     };
     const wall = (t: number, a: number): V3 => { const p = body.at(a / (2 * PI), t); return p; };
-    const body = stem(line, r, [22, 24], [9, 9], { tip: true, ao: standing(.3) }, .23);
-    const grew: Patch[] = [];
-    for (const [t, a, size, seed] of [[.42, .5, .17, 1], [.55, 2.7, .15, 2], [.70, 4.4, .16, 3], [.82, 1.4, .13, 4], [.60, 5.6, .11, 5]]) { const p = wall(t, a), q = add(p, scale(line[2], -1)); grew.push(shelf(p, q, size, 1, seed)); }
+    const body = stem(line, r, [24, 28], [13, 17], { tip: true, ao: standing(.3) }, .23);
+    // A lower tower leans against it.
+    const beside = stem([[-.20, -.12, .06], [-.25, .14, .08], [-.23, .34, .07], [-.26, .50, .05]], (t, a) => (.150 - .05 * t + .13 * rough(cos(a) * 1.8 + 9, t * 2.8, sin(a) * 1.8) + .03 * rough(cos(a) * 5, t * 8, sin(a) * 5, 2)) * sqrt(max(0, 1 - max(0, (t - .62) / .38) ** 2.4)), [16, 14], [9, 8], { tip: true, ao: standing(.3) }, .15);
+    const grew: Patch[] = [beside];
+    for (const [t, a, size, seed] of [[.38, .5, .13, 1], [.52, 2.7, .11, 2], [.66, 4.4, .12, 3], [.74, 1.4, .09, 4], [.58, 5.6, .08, 5], [.46, 3.5, .09, 6], [.30, 1.9, .12, 7]]) { const p = wall(t, a), q = add(p, scale(line[2], -1)); grew.push(shelf(p, q, size, 1, seed)); }
     for (const [t, a, size, seed, part] of [[.93, .9, .075, 1, 2], [.90, 3.8, .06, 2, 3], [.30, 3.4, .07, 3, 2], [.24, .2, .08, 4, 3]]) { const p = wall(t, a); grew.push(head(p, norm([p[0] * 1.2, .8, p[2] * 1.2]), size, part, seed)); }
     return [body, ...grew];
   }, ROCKS(6, .35));
@@ -110,7 +116,7 @@ function arch(): Form {
   return grown(() => {
     const line: V3[] = []; for (let i = 0; i <= 10; i++) { const k = PI * i / 10; line.push([-.44 * cos(k) * (1 + .05 * sin(i * 2.1)), -.14 + .78 * sin(k) ** .8, .03 * sin(i * 1.7)]); }
     const r = (t: number, a: number) => (.092 + .060 * abs(2 * t - 1) ** 2.2) * (1 + .60 * rough(cos(a) * 1.5, t * 8, sin(a) * 1.5) + .22 * rough(cos(a) * 3.8, t * 21, sin(a) * 3.8, 2));
-    const body = stem(line, r, [16, 36], [7, 13], { ao: (p, n) => .40 + .60 * smooth(-.8, .3, n[1]) * smooth(-.1, .2, p[1] + .1) }, .10);
+    const body = stem(line, r, [16, 38], [10, 22], { ao: (p, n) => .40 + .60 * smooth(-.8, .3, n[1]) * smooth(-.1, .2, p[1] + .1) }, .10);
     const top = (x: number, z: number, size: number, part: number, seed: number) => head([x, -.14 + .78 * sqrt(max(0, 1 - (x / .44) ** 2)) ** .8 + .075, z], [x, 1, z * 3], size, part, seed, [8, 4], [5, 2]);
     return [body, top(-.12, .02, .045, 2, 1), top(.16, -.02, .040, 3, 2), top(.02, .03, .032, 3, 5),
       shelf([-.36, .34, .06], [-.6, 0, 1], .085, 1, 1), shelf([.35, .40, .05], [.8, 0, .9], .075, 1, 2), shelf([.30, .52, -.05], [.4, 0, -1], .07, 1, 3), shelf([-.24, .55, -.05], [-.3, 0, -1], .075, 1, 4)];
@@ -120,18 +126,18 @@ function arch(): Form {
 function rubble(): Form {
   return grown(() => {
     const d = dice(77), out: Patch[] = [];
-    for (let i = 0; i < 9; i++) {
-      const a = d() * 6.28, q = sqrt(d()) * .42, r = .05 + .075 * d() * (1 - q), k = d() * 9, flat = .5 + .35 * d();
+    for (let i = 0; i < 8; i++) {
+      const a = d() * 6.28, q = sqrt(d()) * .44, r = .022 + .100 * d() ** 2.2, k = d() * 9, flat = .5 + .35 * d();
       out.push(turned((v, w) => { const b = (v - .28) * PI / 1.44, g = 1 + .42 * rough(cos(w) * 1.3 + k, v * 2, sin(w) * 1.3, 2); return [r * cos(b) * g, r * flat * sin(b) * g]; }, [7, 4], [5, 2], r * 5.5, r * 2.2, { tip: true, part: i % 3 === 0 ? 1 : 0, ao: (p, n) => .35 + .65 * smooth(-.4, .5, n[1]) * smooth(-.03, .04, p[1]) }, [cos(a) * q, r * .25, sin(a) * q], [d() - .5, 1.6, d() - .5]));
     }
     // Broken fingers of coral, bleached and washed together.
-    for (let i = 0; i < 12; i++) {
-      const a = d() * 6.28, q = sqrt(d()) * .46, b = d() * 6.28, l = .08 + .12 * d(), x = cos(a) * q, z = sin(a) * q, y = .012 + .03 * d();
-      out.push(stem([[x, y, z], [x + cos(b) * l * .5, y + .012, z + sin(b) * l * .5], [x + cos(b + .3) * l, y + (d() - .3) * .05, z + sin(b + .3) * l]], (t) => .0135 * (1 - .3 * t) * sqrt(max(0, 1 - max(0, (t - .8) / .2) ** 2)), [4, 3], [3, 1], { tip: true, part: 1, ao: () => .8 }));
+    for (let i = 0; i < 22; i++) {
+      const a = d() * 6.28, q = sqrt(d()) * .50, b = d() * 6.28, l = .08 + .12 * d(), x = cos(a) * q, z = sin(a) * q, y = .012 + .03 * d();
+      out.push(stem([[x, y, z], [x + cos(b) * l * .5, y + .012, z + sin(b) * l * .5], [x + cos(b + .3) * l, y + (d() - .3) * .05, z + sin(b + .3) * l]], (t) => .0125 * (1 - .3 * t) * sqrt(max(0, 1 - max(0, (t - .8) / .2) ** 2)), [4, 3], [3, 1], { tip: true, part: 1, ao: () => .8 }));
     }
     return out;
   }, `${CRUST}
-void paint(Spot s,inout Coat o){ vec3 p=s.p*1.1; if(s.part<.5){ grownOver(p*1.7,s.n,s.ao,.6,o); return; }
+void paint(Spot s,inout Coat o){ vec3 p=s.p*1.1; if(s.part<.5){ grownOver(p*1.7,s.n,s.ao,.6,o); o.c=mix(o.c,ink(206.,190.,160.)*(.8+.3*grain(p*20.)),.30+.35*smoothstep(.2,.9,s.n.y)); return; }
   float f=grain(p*30.); vec3 c=mix(ink(150.,136.,112.),ink(216.,206.,184.),f); c=mix(c,ink(172.,120.,122.),smoothstep(.52,.60,blotch(p*5.,3.))*.7); c=mix(c,ink(104.,104.,66.),smoothstep(.50,.62,blotch(p*4.,8.))*.6);
   o.c=c*mix(vec3(.4,.44,.5),vec3(1.),s.ao); o.high=.0035*f; }`);
 }
@@ -165,16 +171,16 @@ function table(): Form {
     return out;
   }, `
 void paint(Spot s,inout Coat o){ vec3 p=s.p*2.1; float f=grain(p*16.), wide=length(s.p.xz);
-  if(s.part>.5){ vec3 c=mix(ink(118.,92.,56.),ink(158.,130.,84.),f); c=mix(c,ink(214.,200.,166.),smoothstep(.35,1.,s.t)*.85); o.c=c*mix(vec3(.5,.52,.58),vec3(1.),s.ao); o.high=.001*f; return; }
+  if(s.part>.5){ vec3 c=mix(ink(134.,106.,64.),ink(180.,148.,96.),f); c=mix(c,ink(222.,208.,172.),smoothstep(.35,1.,s.t)*.85); o.c=c*mix(vec3(.5,.52,.58),vec3(1.),s.ao); o.high=.001*f; return; }
   float top=smoothstep(.53,.58,s.t); vec3 q=plates(p*17.,.85);
-  vec3 c=mix(ink(92.,72.,46.),ink(142.,114.,72.),f); float knob=1.-smoothstep(.0,.34,q.y);
+  vec3 c=mix(ink(116.,92.,58.),ink(172.,140.,88.),f); float knob=1.-smoothstep(.0,.34,q.y);
   c=mix(c,ink(196.,176.,132.),knob*top*.55); c*=mix(1.,.45+.55*smoothstep(.0,.2,q.x),top);
   float ring=.5+.5*sin(wide*70.+5.*vnoise(p*2.)); c*=.88+.16*ring;
   float edge=smoothstep(.47,.545,s.t)*(1.-smoothstep(.60,.72,s.t)); c=mix(c,ink(222.,208.,176.),edge*.8);
   vec3 low=mix(ink(84.,72.,60.),ink(128.,110.,88.),f)*(.7+.5*ridge(p*vec3(3.,1.,3.))); c=mix(low,c,smoothstep(.40,.53,s.t));
   // An old table has dead patches, overgrown with green.
   float dead=smoothstep(.60,.66,vnoise(p*1.5+4.)*.7+vnoise(p*5.)*.3)*top; c=mix(c,mix(ink(92.,92.,56.),ink(150.,128.,112.),f),dead*.8);
-  o.c=c*mix(vec3(.30,.36,.46),vec3(1.),s.ao); o.high=.0045*knob*top+.0012*f+.0010*ring-.002*dead; }`);
+  o.c=c*mix(vec3(.40,.44,.50),vec3(1.),s.ao); o.high=.0045*knob*top+.0012*f+.0010*ring-.002*dead; }`);
 }
 
 function staghorn(): Form {
@@ -183,7 +189,7 @@ function staghorn(): Form {
     const branch = (p: V3, way: V3, long: number, r: number, left: number, age: number) => {
       const bend: V3 = [(d() - .5) * .5, .32 + .3 * d(), (d() - .5) * .5], w2 = norm(add(way, scale(bend, .8))), m = add(p, scale(way, long * .5)), q = add(m, scale(w2, long * .55)), end = left === 0;
       out.push(stem([p, m, q], (t) => r * (1 - (end ? .34 : .20) * t) * (end ? sqrt(max(0, 1 - max(0, (t - .90) / .10) ** 2)) : 1), [5, end ? 4 : 2], [3, end ? 2 : 1], {
-        tip: end, mark: (_u, v) => [age, end ? v : v * .15], ao: (x) => (.16 + .84 * smooth(.02, .42, hypot(x[0] * .9, x[1], x[2] * .9))) * (.55 + .45 * smooth(-.05, .35, x[1])),
+        tip: end, mark: (_u, v) => [age, end ? v : v * .15], ao: (x) => (.34 + .66 * smooth(.02, .42, hypot(x[0] * .9, x[1], x[2] * .9))) * (.55 + .45 * smooth(-.05, .35, x[1])),
       }));
       if (end) return;
       const n = left === 2 ? 3 : 2 + (d() < .45 ? 1 : 0), spin = d() * 6.28;
@@ -198,11 +204,11 @@ function staghorn(): Form {
   }, `
 void paint(Spot s,inout Coat o){ vec3 p=s.p*1.5; float f=grain(p*20.), g=grain(p*4.); vec3 q=plates(p*34.,.7);
   float tip=smoothstep(.55,1.,s.t), bud=1.-smoothstep(.05,.34,q.y);
-  vec3 c=mix(ink(112.,86.,50.),ink(168.,136.,82.),g*.6+f*.4); c=mix(c,ink(198.,176.,128.),bud*.45);
+  vec3 c=mix(ink(168.,126.,72.),ink(224.,184.,116.),g*.6+f*.4); c=mix(c,ink(240.,218.,168.),bud*.50);
   // Old wood at the foot is dead and wears a green and pink film.
   float old=1.-smoothstep(.10,.30,length(s.p*vec3(.8,1.,.8))+.12*(g-.5)); c=mix(c,mix(ink(78.,76.,50.),ink(140.,104.,100.),smoothstep(.4,.6,g)),old*.85);
-  c=mix(c,ink(206.,204.,214.),tip*.90); c=mix(c,ink(176.,190.,222.),smoothstep(.86,1.,s.t)*.35);
-  o.c=c*mix(vec3(.26,.32,.42),vec3(1.),s.ao); o.high=.0042*bud*(1.-tip*.5)+.0008*f; }`);
+  c=mix(c,ink(236.,230.,226.),tip*.92); c=mix(c,ink(196.,206.,236.),smoothstep(.86,1.,s.t)*.35);
+  o.c=c*mix(vec3(.36,.40,.46),vec3(1.),s.ao); o.high=.0042*bud*(1.-tip*.5)+.0008*f; }`);
 }
 
 function brain(): Form {
@@ -213,7 +219,7 @@ function brain(): Form {
 float maze(vec3 p){ float s=0.; for(int i=0;i<13;i++){ float y=1.-2.*(float(i)+.5)/13., r=sqrt(1.-y*y), a=float(i)*2.39996; s+=cos(dot(vec3(cos(a)*r,y,sin(a)*r),p)+float(i)*float(i)*1.7); } return s; }
 void paint(Spot s,inout Coat o){ vec3 p=s.p; float f=grain(p*30.), g=grain(p*4.5);
   float m=maze(p*112.+2.2*vec3(vnoise(p*7.),vnoise(p*7.+4.),vnoise(p*7.+9.)))/2.6, wall=smoothstep(-.42,.42,m), seam=1.-smoothstep(.0,.22,abs(m-1.35)), foot=1.-smoothstep(.0,.35,abs(m+.55));
-  vec3 c=mix(ink(76.,92.,62.),ink(110.,122.,80.),f); c=mix(c,mix(ink(140.,112.,70.),ink(178.,150.,100.),g),wall);
+  vec3 c=mix(ink(84.,104.,66.),ink(124.,140.,88.),f); c=mix(c,mix(ink(164.,132.,80.),ink(206.,174.,116.),g),wall);
   c=mix(c,ink(206.,188.,142.),seam*.35); c*=1.-.35*foot*(1.-wall);
   float comb=.5+.5*sin(dot(p,vec3(310.,270.,290.))); c*=.93+.10*comb*wall;
   float dead=smoothstep(.63,.67,vnoise(p*4.5+3.)*.75+vnoise(p*15.)*.25); c=mix(c,mix(ink(96.,96.,60.),ink(164.,122.,120.),smoothstep(.4,.6,f)),dead*.85);
@@ -227,13 +233,13 @@ function mound(): Form {
   const field: Field = (x, y, z) => { let q = core(x, y, z); for (const b of balls) q = melt(q, hypot(x - b.at[0], (y - b.at[1]) * .92, z - b.at[2]) - b.r, .035); return max(q + .014 * rough(x * 8, y * 8, z * 8, 2), -.12 - y); };
   return grown(() => lump(field, [0, .12, 0], .8, 16, 6, .62, -.45, .012), `
 void paint(Spot s,inout Coat o){ vec3 p=s.p*2.; float f=grain(p*16.), g=grain(p*2.2); vec3 q=plates(p*40.,.55);
-  vec3 c=mix(ink(126.,112.,64.),ink(176.,158.,102.),smoothstep(.3,.7,g*.7+f*.3)); c=mix(c,ink(150.,132.,150.),smoothstep(.5,.72,vnoise(p*1.1+6.))*.55);
+  vec3 c=mix(ink(146.,128.,72.),ink(200.,180.,116.),smoothstep(.3,.7,g*.7+f*.3)); c=mix(c,ink(150.,132.,150.),smoothstep(.5,.72,vnoise(p*1.1+6.))*.55);
   c=mix(c,ink(206.,194.,150.),smoothstep(.35,.95,s.n.y)*.35); float pit=1.-smoothstep(.10,.36,q.y); c*=1.-.34*pit;
   // Green film and shadow in the seams between the lobes.
   float seam=1.-smoothstep(.45,.80,s.ao); c=mix(c,mix(ink(58.,60.,38.),ink(104.,96.,60.),f),seam*.85);
   // Christmas tree worms, here and there.
   vec3 w=plates(p*3.1+2.,.9); float worm=(1.-smoothstep(.05,.11,w.y))*step(.72,w.z)*(1.-seam); vec3 hue=w.z>.90?ink(212.,150.,70.):w.z>.81?ink(84.,110.,170.):ink(196.,96.,80.); c=mix(c,hue*(.6+.7*fract(w.y*60.)),worm);
-  o.c=c*mix(vec3(.30,.36,.46),vec3(1.),s.ao); o.high=.0010*f-.0013*pit+.006*worm; }`);
+  o.c=c*mix(vec3(.40,.44,.50),vec3(1.),s.ao); o.high=.0010*f-.0013*pit+.006*worm; }`);
 }
 
 // ---- soft things
@@ -242,17 +248,17 @@ function sponge(): Form {
   return grown(() => {
     const d = dice(9), out: Patch[] = [];
     for (let i = 0; i < 8; i++) {
-      const a = i * 2.4, q = i ? .10 + .13 * (i / 8) + .03 * d() : 0, tall = (i ? .58 + .34 * d() : 1) * (1 - q * .9), r = .062 + .026 * d(), foot: V3 = [cos(a) * q, -.10, sin(a) * q], out_: V3 = [cos(a) * q * 1.1, 1, sin(a) * q * 1.1];
+      const a = i * 2.4, q = i ? .10 + .13 * (i / 8) + .03 * d() : 0, tall = (i ? .58 + .34 * d() : 1) * (1 - q * .9), r = .078 + .034 * d(), foot: V3 = [cos(a) * q, -.10, sin(a) * q], out_: V3 = [cos(a) * q * 1.1, 1, sin(a) * q * 1.1];
       out.push(turned((v, w) => {
         // Up the outside, over a thick lip, and down inside.
         const up = min(1, v / .62), k = v <= .62 ? 0 : v < .74 ? (v - .62) / .12 : 1, down = v > .74 ? (v - .74) / .26 : 0, R = r * (.62 + .46 * up ** .7 + .10 * sin(up * 9 + i)) * (1 + .20 * rough(cos(w) * 1.6 + i, up * 4, sin(w) * 1.6, 3));
-        return [R - .024 * (1 - cos(k * PI)) - .012 * down, tall * up * 1.02 + .017 * sin(k * PI) - tall * .42 * down + .02 * rough(cos(w) + i, 2, sin(w), 2)];
+        return [R - .016 * (1 - cos(k * PI)) - .012 * down, tall * up * 1.02 + .017 * sin(k * PI) - tall * .42 * down + .02 * rough(cos(w) + i, 2, sin(w), 2)];
       }, [10, 10], [5, 4], 2 * PI * r, tall * 1.75, { ao: (p, _n, _u, v) => v > .74 ? .55 - .5 * smooth(.74, .92, v) : (.35 + .65 * smooth(-.08, .30, p[1])) }, foot, out_));
     }
     return out;
   }, `
 void paint(Spot s,inout Coat o){ vec3 p=s.p*.95; float f=grain(p*26.), g=grain(p*5.), r=ridge(vec3(p.x*15.,p.y*5.,p.z*15.)); vec3 q=plates(p*46.,.8);
-  vec3 c=mix(ink(118.,88.,128.),ink(166.,132.,166.),smoothstep(.3,.7,g*.5+f*.5)); c=mix(c,ink(150.,122.,96.),smoothstep(.5,.68,vnoise(p*3.+2.))*.35); c*=.70+.45*r; c*=1.-.35*(1.-smoothstep(.08,.26,q.y));
+  vec3 c=mix(ink(186.,130.,112.),ink(228.,184.,158.),smoothstep(.3,.7,g*.5+f*.5)); c=mix(c,ink(164.,122.,150.),smoothstep(.5,.68,vnoise(p*3.+2.))*.45); c*=.82+.36*r; c*=1.-.28*(1.-smoothstep(.08,.26,q.y));
   float lip=smoothstep(.56,.64,s.t)*(1.-smoothstep(.72,.80,s.t)); c=mix(c,ink(206.,180.,196.),lip*.65); c=mix(c,ink(46.,26.,44.),smoothstep(.76,.86,s.t)*.9);
   c=mix(c,mix(ink(78.,76.,50.),ink(130.,112.,90.),f),(1.-smoothstep(-.02,.12,s.p.y+.10*(g-.5)))*.8);
   o.c=c*mix(vec3(.30,.32,.42),vec3(1.),s.ao); o.high=.0062*r+.0014*f; o.thin=.10*lip; }`);
@@ -278,16 +284,16 @@ function fan(): Form {
     const plane: Patch = { w: 1.12, h: 1.12, near: [1, 1], far: [1, 1], at: (u, v) => [0, -.3 - u * .001, v * .001] };
     const out: Patch[] = [plane];
     const draw = (seed: number, count: number, step: number, kill: number, thin: number, near: boolean) => {
-      const all = twigs(seed, count, step, kill), top = all[0].load, wide = (l: number) => thin + .030 * (l / top) ** .55;
+      const all = twigs(seed, count, step, kill), top = all[0].load, wide = (l: number) => thin + .025 * (l / top) ** .75;
       for (const q of all) {
         if (q.up < 0) continue;
         const o = all[q.up], a: [number, number] = [o.x, o.y], b: [number, number] = [q.x, q.y], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, wa = wide(min(o.load, q.load * 1.6)) / 2, wb = wide(q.load) * (q.load === 1 ? .7 : 1) / 2;
         const xy = (u: number, v: number): [number, number] => { const k = (u * 2 - 1) * (wa + (wb - wa) * v), t = -.10 + v * 1.12; return [a[0] + (b[0] - a[0]) * t + nx * k, a[1] + (b[1] - a[1]) * t + ny * k]; };
-        out.push({ w: 0, h: 0, like: plane, near: near ? [1, 1] : [0, 0], far: near ? [0, 0] : [1, 1], both: true, at: (u, v) => bowl(...xy(u, v)), place: (u, v) => { const [x, y] = xy(u, v); return [(x + .56) / 1.12, (y + .11) / 1.12]; },
-          normal: (_p, n) => norm([n[0] + nx * .0, n[1], n[2]]), mark: () => [min(1, q.load / top * 3), q.far / 40], ao: (p) => .55 + .45 * smooth(0, .3, p[1]) });
+        out.push({ w: 0, h: 0, like: plane, near: near ? [1, 1] : [0, 0], far: near ? [0, 0] : [1, 1], at: (u, v) => bowl(...xy(u, v)), place: (u, v) => { const [x, y] = xy(u, v); return [(x + .56) / 1.12, (y + .11) / 1.12]; },
+          normal: (_p, n) => norm([n[0], .75, n[2]]), mark: () => [min(1, q.load / top * 3), q.far / 40], ao: (p) => .55 + .45 * smooth(0, .3, p[1]) });
       }
     };
-    draw(4, 620, .034, .030, .0085, true); draw(4, 130, .075, .070, .024, false);
+    draw(4, 1500, .0235, .0185, .0052, true); draw(4, 260, .055, .048, .015, false);
     return out;
   }, `
 void paint(Spot s,inout Coat o){ vec3 p=s.p*1.4; float f=grain(p*24.), g=grain(p*3.); vec3 q=plates(p*70.,.7);
@@ -306,7 +312,7 @@ function leather(): Form {
     return [cap(.30, .42, [.06, 0, 0], [.10, 1, .05], 1), cap(.21, .27, [-.27, 0, .10], [-.32, 1, .16], 2.4), cap(.18, .21, [.04, 0, .30], [.05, 1, .42], 4.1)];
   }, `
 void paint(Spot s,inout Coat o){ vec3 p=s.p; float f=grain(p*30.), g=grain(p*4.); vec3 q=plates(p*52.,.75); float top=smoothstep(.48,.60,s.t);
-  vec3 c=mix(ink(146.,122.,92.),ink(186.,162.,126.),g*.6+f*.4), t=mix(ink(132.,126.,84.),ink(178.,168.,120.),g); c=mix(c,t,top);
+  vec3 c=mix(ink(172.,144.,110.),ink(210.,184.,146.),g*.6+f*.4), t=mix(ink(166.,152.,102.),ink(208.,194.,146.),g); c=mix(c,t,top);
   float star=1.-smoothstep(.06,.30,q.y); c=mix(c,ink(226.,216.,180.),star*top*.60); c*=mix(1.,.62+.38*smoothstep(0.,.18,q.x),top); c*=.86+.2*ridge(p*vec3(9.,3.,9.))*(1.-top)+.05*top;
   o.c=c*mix(vec3(.34,.36,.44),vec3(1.),s.ao); o.high=.0052*star*top+.0010*f; o.thin=.12; }`);
 }
@@ -315,9 +321,9 @@ function anemone(): Form {
   return grown(() => {
     const d = dice(3), out: Patch[] = [turned((v, a) => { const k = v * PI / 2, w = 1 + .16 * sin(a * 4) + .08 * sin(a * 7 + 1); return [.30 * (v < .3 ? .75 + v * .83 : cos((v - .3) / .7 * PI / 2)) * w, v < .3 ? -.10 + v * .75 : .125 + .05 * sin(k)]; }, [16, 6], [9, 3], 1.4, .6, { tip: true, ao: () => .30 })];
     let first: Patch | undefined;
-    for (let i = 0; i < 84; i++) {
-      const q = sqrt((i + .5) / 84), a = i * 2.39996, r = q * .29, l = .20 + .10 * d(), o = q * .95, w = a + (d() - .5) * .9, x = cos(a) * r, z = sin(a) * r, y = .15 - .05 * q;
-      const p = stem([[x, y, z], [x + cos(w) * o * l * .45, y + l * .52, z + sin(w) * o * l * .45], [x + cos(w + .4) * o * l * .95, y + l * (.92 - .30 * q), z + sin(w + .4) * o * l * .95]], (t) => .0165 * (1 - .35 * t + .30 * Math.exp(-(((t - .93) / .08) ** 2))) * sqrt(max(0, 1 - max(0, (t - .93) / .07) ** 2)), [4, 4], [3, 1], { tip: true, part: 1, ao: (_p, _n, _u, v) => .30 + .70 * smooth(0, .8, v) });
+    for (let i = 0; i < 78; i++) {
+      const q = sqrt((i + .5) / 78), a = i * 2.39996, r = q * .30, l = .20 + .10 * d(), o = q * 1.05, w = a + (d() - .5) * .9, x = cos(a) * r, z = sin(a) * r, y = .15 - .07 * q ** 3;
+      const p = stem([[x, y, z], [x + cos(w) * o * l * .45, y + l * .52, z + sin(w) * o * l * .45], [x + cos(w + .4) * o * l * .95, y + l * (.92 - 1.05 * q ** 4), z + sin(w + .4) * o * l * .95]], (t) => .0165 * (1 - .35 * t + .30 * Math.exp(-(((t - .93) / .08) ** 2))) * sqrt(max(0, 1 - max(0, (t - .93) / .07) ** 2)), [4, 4], [3, 1], { tip: true, part: 1, ao: (_p, _n, _u, v) => .30 + .70 * smooth(0, .8, v) });
       if (i < 8) first ??= p; if (i >= 8) p.like = out[1 + i % 8]; out.push(p);
     }
     return out;
@@ -326,6 +332,34 @@ void paint(Spot s,inout Coat o){ vec3 p=s.p; float f=grain(p*22.); if(s.part<.5)
   vec3 c=mix(ink(128.,118.,82.),ink(170.,160.,118.),f); c=mix(c,ink(224.,214.,186.),smoothstep(.55,.95,s.t)*.75); c=mix(c,ink(196.,138.,168.),smoothstep(.90,1.,s.t)*.65); o.c=c*mix(vec3(.34,.38,.42),vec3(1.),s.ao); o.thin=.22; }`);
 }
 
-export const REEF_PROPS: Record<string, () => Form> = { boulder, pinnacle, arch, rubble, table, staghorn, brain, mound, sponge, fan, leather, anemone };
-/** How finely each is painted: points of colour along one length. */
-export const REEF_PAINT: Record<string, number> = { boulder: 560, pinnacle: 760, arch: 760, rubble: 300, table: 460, staghorn: 380, brain: 520, mound: 480, sponge: 360, fan: 420, leather: 400, anemone: 280 };
+/** What covers a living reef between the big things: low rock with small heads, plates, tufts of fingers and turf on it. */
+function garden(): Form {
+  return grown(() => {
+    const d = dice(41), out: Patch[] = [];
+    const hill = (x: number, z: number) => .13 * sqrt(max(0, 1 - (x * x + z * z) / .25)) + .11 * rough(x * 3.1 + 2, 1, z * 3.1, 3) * smooth(.52, .3, hypot(x, z));
+    out.push(turned((v, a) => { const r = .54 * cos(v * PI / 2) * (1 + .42 * rough(cos(a) * 1.6, 7, sin(a) * 1.6, 3) + .10 * rough(cos(a) * 6, v * 3, sin(a) * 6, 2)), x = cos(a) * r, z = sin(a) * r; return [r, -.14 + (hill(x, z) + .17) * smooth(-.02, .34, v)]; }, [34, 9], [16, 5], 1.6, .62, { tip: true, ao: (p, n) => .42 + .55 * smooth(-.05, .16, p[1]) * smooth(-.3, .7, n[1]) }));
+    const put = (q: number): V3 => { const a = d() * 6.28, r = q * sqrt(d()), x = cos(a) * r, z = sin(a) * r; return [x, hill(x, z) + .02, z]; };
+    for (let i = 0; i < 9; i++) { const p = put(.40), r = .045 + .065 * d(); out.push(head(p, norm([p[0], .9, p[2]]), r, i % 3 === 0 ? 3 : 2, i * 3.1, [8, 4], [5, 2])); }
+    for (let i = 0; i < 6; i++) { const p = put(.38), a = d() * 6.28; out.push(shelf([p[0], p[1] + .035, p[2]], [cos(a), 0, sin(a)], .07 + .06 * d(), 1, i * 2.3, [10, 4], [6, 2])); }
+    // Tufts of fingers. They share the paint of the first few.
+    const kinds: Patch[] = [];
+    for (let i = 0; i < 15; i++) {
+      const c = put(.44), tall = .06 + .07 * d();
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4 + d(), o = .30 + .5 * (j / 9), x = c[0] + cos(a) * .012 * j ** .7, z = c[2] + sin(a) * .012 * j ** .7, l = tall * (1 - .35 * j / 9);
+        const p = stem([[x, c[1] - .02, z], [x + cos(a) * o * l * .5, c[1] + l * .55, z + sin(a) * o * l * .5], [x + cos(a) * o * l * .85, c[1] + l, z + sin(a) * o * l * .85]], (t) => .0095 * (1 - .35 * t), [3, 1], j % 4 === 0 ? [3, 1] : [0, 0], { tip: true, part: 1, mark: (_u, v) => [.9, v], ao: (_p, _n, _u, v) => .35 + .65 * v });
+        if (kinds.length < 5) { p.w = .06; p.h = .08; kinds.push(p); } else p.like = kinds[i % 5];
+        out.push(p);
+      }
+    }
+    return out;
+  }, `${CRUST}
+void paint(Spot s,inout Coat o){ vec3 p=s.p*2.2; float f=grain(p*22.); vec3 q=plates(p*(s.part<1.5?17.:15.),.8);
+  if(s.part<.5){ grownOver(p*1.25,s.n,1.,.45,o); o.c*=mix(vec3(.42,.46,.52),vec3(1.),s.ao); return; }
+  if(s.part<1.5&&s.c>.85){ vec3 c=mix(ink(146.,112.,66.),ink(196.,160.,98.),f); c=mix(c,ink(226.,212.,190.),smoothstep(.4,1.,s.t)*.85); o.c=c*mix(vec3(.4,.44,.5),vec3(1.),s.ao); o.high=.001*f; return; }
+  if(s.part<1.5){ float e=smoothstep(.36,.47,s.t)*(1.-smoothstep(.53,.68,s.t)); vec3 c=mix(ink(120.,104.,62.),ink(174.,152.,96.),f); c=mix(c*.6,c,smoothstep(.0,.16,q.x)); o.c=mix(c,ink(220.,206.,170.),e*.75)*mix(vec3(.40,.46,.56),vec3(1.),s.ao); o.high=.0025*smoothstep(0.,.2,q.x); return; }
+  vec3 c=s.part>2.5?mix(ink(150.,112.,132.),ink(196.,160.,176.),f):mix(ink(146.,122.,66.),ink(198.,172.,104.),f); float dot_=1.-smoothstep(.08,.30,q.y);
+  o.c=mix(c,c*.42,dot_*.75)*mix(vec3(.36,.42,.52),vec3(1.),s.ao); o.high=-.002*dot_+.001*f; }`);
+}
+
+export const REEF_PROPS: Record<string, () => Form> = { boulder, pinnacle, arch, rubble, table, staghorn, brain, mound, sponge, fan, leather, anemone, garden };
