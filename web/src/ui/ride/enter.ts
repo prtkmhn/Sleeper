@@ -1,11 +1,9 @@
-import { selectMode } from '../../state/session';
 import { settings } from '../../state/store';
 
-/** Goes up to the ride, or back down to the sea. The ride opens with the whale's own song. */
+/** Goes up to the ride, or back down to the sea. Your song goes on: it has its place in both. */
 export function look(where: 'sea' | 'ride'): void {
   if (where === settings.get().look) return;
   settings.set({ look: where });
-  if (where === 'ride') selectMode('ocean');
 }
 /** `?ride` in the address goes straight there, also on a phone that has never opened Lull. `?sea` goes back. */
 export function enter(address = window.location): void {
