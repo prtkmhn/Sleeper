@@ -127,7 +127,7 @@ export interface Form {
   /** GLSL: void paint(Spot s, inout Coat c). */
   skin: string;
   /** Extra geometry in body lengths, painted as the given part. */
-  more?: (tube: (points: V3[], radius: (t: number) => number, part: number, sides?: number) => void) => void;
+  more?: (tube: (points: V3[], radius: (t: number) => number, part: number, sides?: number) => void, detail: number) => void;
   iris?: V3;
   /** Carries the eight loose squares that become bubbles, sand or a meal. */
   props?: boolean;
@@ -327,7 +327,7 @@ export function sculpt(form: Form, detail: number): Cast {
         if (i) { const k = base + i * sides + j, l = base + i * sides + (j + 1) % sides; I.push(k - sides, k, l - sides, l - sides, k, l); }
       }
     });
-  });
+  }, detail);
   if (form.props) for (let i = 0; i < 8; i++) {
     const base = P.length / 3;
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put([a * .01, b * .01, i * .01], [0, 0, 1], .5, 35, 0, 0, 1, 0, 0, 1);
