@@ -71,31 +71,35 @@ void paint(Spot s,inout Coat o){
     // Honey and dark brown rays burst from the oldest corner of every shield.
     vec2 ray=q+vec2(.62,z<mid?0.:-.3); float a=atan(ray.y,ray.x), len=length(ray);
     float burst=vnoise(vec3(a*5.,len*1.3,cell*3.1))*.62+vnoise(vec3(a*15.,len*2.6,cell*1.7+9.))*.38;
-    float honey=smoothstep(.34,.82,burst*.7+.36*dust);
-    vec3 c=mix(ink(50.,39.,27.),ink(100.,78.,50.),honey);
-    c=mix(c,ink(128.,106.,72.),honey*smoothstep(.62,.85,burst)*.35);
-    c*=.62+.7*dust;
+    float streak=vnoise(vec3(a*34.,len*2.2,cell*2.3+4.)), honey=smoothstep(.40,.62,burst*.72+.22*streak+.10*dust);
+    vec3 c=mix(ink(42.,30.,20.),ink(128.,88.,44.),honey);
+    c=mix(c,ink(178.,134.,72.),smoothstep(.55,.75,burst*.6+.4*streak)*honey*.55);
+    c=mix(c,ink(58.,46.,30.),.5*smoothstep(.34,.1,len)); c*=.66+.6*dust;
     // Old shells wear a green dust of algae, thickest toward the tail.
-    float algae=smoothstep(.42,.72,grain(p*9.+7.)+.16*(.2-p.x));
-    c=mix(c,ink(74.,79.,44.)*(.5+.9*fine),.5*algae);
-    float groove=1.-smoothstep(.0008,.0042,seam);
-    c=mix(c,ink(30.,24.,17.),.8*groove);
+    float algae=smoothstep(.50,.74,grain(p*9.+7.)+.20*(.12-p.x));
+    c=mix(c,ink(84.,86.,50.)*(.45+.95*fine),.55*algae);
+    // The seams are soft and pale, with worn, lighter edges beside them.
+    float edge=seam+.0016*(dust-.5), groove=1.-smoothstep(.0002,.0022,edge), soft=1.-smoothstep(.0012,.0062,edge), worn=smoothstep(.016,.004,seam)*smoothstep(.35,.7,dust);
+    c=mix(c,ink(154.,128.,86.)*(.55+.7*dust),.42*worn+.34*soft); c=mix(c,ink(70.,54.,36.),.55*groove);
     float grow=sin((seam*340.)+3.*dust)*smoothstep(.004,.012,seam);
+    // A few barnacles ride along.
+    vec3 b=plates(p*31.+2.,.9); float barn=step(.955,b.z)*step(.08,z), cone=barn*(1.-smoothstep(.24,.34,b.y)), hole=barn*(1.-smoothstep(.06,.12,b.y));
     float scratch=smoothstep(.72,.9,ridge(vec3(p.x*26.,p.y*60.,p.z*130.)));
-    c+=ink(120.,108.,80.)*.35*scratch*smoothstep(.5,.75,dust);
-    o.c=c; o.high=-.0052*groove+.00022*grow+.0011*dust-.0005*scratch+.0009*algae*fine;
+    c+=ink(140.,118.,82.)*.30*scratch*smoothstep(.5,.75,dust);
+    c=mix(c,ink(158.,146.,120.)*(.55+.6*fine),cone*.75); c=mix(c,ink(50.,44.,36.),hole);
+    o.c=c; o.high=-.0016*soft-.0008*groove+.00026*grow+.0012*dust+.0005*streak-.0005*scratch+.0010*algae*fine+.0042*cone-.003*hole;
     return;
   }
   // Skin: dark plates with cream cracks, fading to a pale underside.
   float blade=step(1.5,s.part);
   float under=smoothstep(.1,-.62,up);
   vec3 g=plates(p*(blade>.5?vec3(30.,22.,30.):vec3(p.x>.33?46.:34.))+.35*dust,.72);
-  float crack=1.-smoothstep(.015,.1,g.x);
-  vec3 dark=mix(ink(52.,47.,34.),ink(94.,82.,55.),g.z)*(.66+.62*fine);
+  float crack=1.-smoothstep(.006,.062,g.x);
+  vec3 dark=mix(ink(56.,46.,32.),ink(108.,86.,54.),g.z)*(.62+.42*fine+.30*dust); dark*=.82+.5*smoothstep(.30,.02,g.x);
   float edge=blade*(1.-smoothstep(.02,.2,s.c));
   // The front of a flipper carries a row of large scales, the blade behind it much smaller ones.
-  if(blade>.5){ vec3 f=plates(p*vec3(62.,40.,62.),.8); float big=1.-smoothstep(.22,.42,s.c); g.x=mix(f.x,g.x,big); crack=mix(1.-smoothstep(.01,.13,f.x),crack,big); }
-  vec3 c=mix(dark,cream*(.72+.4*dust),crack*.82);
+  if(blade>.5){ vec3 f=plates(p*vec3(62.,40.,62.),.8); float big=1.-smoothstep(.22,.42,s.c); g.x=mix(f.x,g.x,big); crack=mix((1.-smoothstep(.008,.085,f.x))*.8,crack,big); }
+  vec3 c=mix(dark,mix(cream*(.72+.4*dust),ink(132.,116.,82.),.62*smoothstep(-.35,.25,up)),crack*.68);
   vec3 pale=cream*(1.06+.3*(dust-.5))*mix(vec3(1.),vec3(.9,.93,.95),fine);
   c=mix(c,mix(pale,dark*1.6,.12+.25*smoothstep(.5,.8,g.z)*blade),under*(blade>.5?.8:.92));
   float neck=smoothstep(.36,.27,p.x)*(1.-blade)*step(0.,p.x);

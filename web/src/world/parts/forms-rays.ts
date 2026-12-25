@@ -28,12 +28,15 @@ export function manta(): Form {
     more: tube => tube([[-.17, -.002, 0], [-.27, -.003, 0], [-.38, -.004, 0], [-.5, -.006, 0]], t => .0095 * (1 - .82 * t), 28, 7),
     skin: `
 void paint(Spot s,inout Coat o){
-  vec3 p=s.p; float z=abs(p.z), big=grain(p*vec3(5.,5.,5.)), mid=grain(p*22.), fine=grain(p*90.); bool top=s.part<.5&&p.x>.3?p.y>-.004:s.n.y>.0;
+  vec3 p=s.p; float z=abs(p.z), big=grain(p*vec3(5.,5.,5.)), mid=grain(p*22.), fine=grain(p*90.); bool top=s.part<.5&&p.x>.3?p.y>-.004:s.n.y>(s.part>.5?-.35:.0);
   vec3 night=mix(ink(22.,25.,32.),ink(44.,49.,58.),smoothstep(.35,.7,big)), milk=ink(218.,217.,210.); vec3 c;
   if(top){
     // Two pale wings of mist on the shoulders, a black T between them.
-    float x=p.x-.02*(mid-.5), a=.32-.35*z+.08*(big-.5); float mist=smoothstep(a+.045,a+.01,x)*smoothstep(a-.2+.2*z,a-.02,x)*smoothstep(.035,.09,z)*smoothstep(.62,.3,z);
-    c=mix(night,milk,mist*(.6+.35*mid)); c=mix(c,ink(90.,96.,104.),.3*smoothstep(.72,.9,z)); c=mix(c,milk*.7,.25*smoothstep(.62,.8,ridge(p*vec3(9.,1.,9.)))*mist);
+    float rag=grain(p*vec3(11.,3.,17.)+5.), x=p.x-.05*(mid-.5)-.09*(rag-.5), a=.335-.42*z+.05*(big-.5); float mist=smoothstep(a+.035,a-.012,x)*smoothstep(a-.125+.16*z,a-.03,x)*smoothstep(.045,.10,z)*smoothstep(.40,.16,z);
+    c=mix(night,ink(168.,172.,172.),mist*(.22+.75*smoothstep(.3,.7,rag))); c=mix(c,ink(82.,88.,98.),.35*smoothstep(.62,.95,z));
+    // Old brown sun on the back, a sheen of slime, thin scratches and a scatter of pale freckles.
+    c=mix(c,ink(58.,50.,46.),.45*smoothstep(.45,.72,grain(p*vec3(7.,1.,7.)+9.))); float sheen=ridge(vec3(p.x*38.,1.,p.z*13.)); c*=.80+.34*sheen;
+    c=mix(c,ink(150.,154.,154.),.55*freckles(p*vec3(1.,.2,1.),46.,.10)+.42*scars(p,8.,.30,0.)+.35*scars(p,19.,.24,0.)); o.high+=.0007*sheen;
   } else {
     float rim=smoothstep(.52,.86,z+.24*(big-.5)-.3*(p.x-.05)); c=mix(milk*(.86+.2*mid),ink(70.,74.,82.),rim*.85);
     // Spots on the belly are its name tag: every manta has its own.
@@ -41,7 +44,7 @@ void paint(Spot s,inout Coat o){
     float slit=0.; for(int i=0;i<5;i++) slit=max(slit,1.-smoothstep(.002,.007,abs(p.x-.33+float(i)*.038+4.*(z-.07)*(z-.07)))); c*=1.-.7*slit*smoothstep(.028,.038,z)*smoothstep(.115,.1,z)*step(s.part,.5);
   }
   if(s.part<.5) c=mix(c,ink(30.,28.,30.),1.-smoothstep(.95,1.12,length((p-vec3(.505,-.006,0.))/vec3(.053,.016,.1))));
-  c*=.86+.16*mid+.14*fine; o.c=c; o.high=.0006*fine;
+  c*=.80+.24*mid+.18*fine; o.c=c; o.high+=.0007*fine;
 }` };
 }
 
@@ -70,15 +73,15 @@ function disc(bat: boolean): Form {
     more: tube => tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11; return [tail - (.5 + tail) * t, -.007 - .02 * t * t, 0]; }), t => (bat ? .0085 : .0075) * (1 - .84 * t), 28, 7),
     skin: `
 void paint(Spot s,inout Coat o){
-  vec3 p=s.p; float z=abs(p.z), big=grain(p*6.), mid=grain(p*24.), fine=grain(p*95.); bool top=s.part<.5&&p.x>.3?p.y>${bat ? '.004' : '-.012'}:s.n.y>.0; vec3 milk=ink(216.,214.,202.), c;
+  vec3 p=s.p; float z=abs(p.z), big=grain(p*6.), mid=grain(p*24.), fine=grain(p*95.); bool top=s.part<.5&&p.x>.3?p.y>${bat ? '.004' : '-.012'}:s.n.y>(s.part>.5?-.35:.0); vec3 milk=ink(216.,214.,202.), c;
   if(top){
-    c=${bat ? 'mix(ink(48.,38.,34.),ink(88.,70.,56.),smoothstep(.34,.72,big)); c=mix(c,ink(118.,98.,78.),.35*smoothstep(.62,.8,grain(p*13.+4.)))' : 'mix(ink(32.,36.,50.),ink(54.,60.,78.),smoothstep(.34,.72,big))'};
+    c=${bat ? 'mix(ink(48.,38.,34.),ink(88.,70.,56.),smoothstep(.34,.72,big)); c=mix(c,ink(118.,98.,78.),.35*smoothstep(.62,.8,grain(p*13.+4.)))' : 'mix(ink(30.,32.,42.),ink(62.,62.,72.),smoothstep(.34,.72,big)); c=mix(c,ink(74.,64.,58.),.45*smoothstep(.5,.74,grain(p*vec3(9.,1.,9.)+4.)))'};
     ${bat ? '' : `// White spots on every wing, small ones at the front, rings toward the tail.
-    vec3 g=plates(vec3(p.x*21.,.5,p.z*21.),.62); float r=.17+.12*g.z, ring=smoothstep(.3,.08,p.x); float dot_=1.-smoothstep(r,r+.06,g.y); dot_*=1.-ring*step(.35,g.z)*(1.-smoothstep(r*.45,r*.6,g.y)); c=mix(c,milk,dot_*.92*step(.08,g.z)*smoothstep(.47,.42,p.x));`}
+    vec3 g=plates(vec3(p.x*33.,.5,p.z*31.)+.35*vec3(vnoise(p*30.),0.,vnoise(p*30.+7.)),.86); float r=.10+.17*fract(g.z*5.), ring=smoothstep(.26,.10,p.x+.1*(mid-.5)); float dot_=1.-smoothstep(r,r+.10,g.y); dot_*=1.-.9*ring*step(.45,g.z)*(1.-smoothstep(r*.35,r*.68,g.y)); c=mix(c,milk*(.62+.3*mid),dot_*(.55+.35*g.z)*step(.14,g.z)*smoothstep(.47,.42,p.x));`}
   } else { c=milk*(.86+.2*mid); c=mix(c,ink(104.,100.,98.),smoothstep(.36,.62,z+.2*(big-.5))*.6); float slit=0.; for(int i=0;i<5;i++) slit=max(slit,1.-smoothstep(.002,.006,abs(p.x-.3+float(i)*.026))); c*=1.-.6*slit*smoothstep(.028,.036,z)*smoothstep(.072,.062,z)*step(s.part,.5); }
   // Muscle fibres fan out through the wing.
-  float fan_=s.part>1.5?.5+.5*sin(s.c*70.+2.*big):0.; c*=.95+.08*fan_;
-  c*=.84+.18*mid+.14*fine; o.c=c; o.high=.0005*fine+.0006*fan_*smoothstep(.1,.4,s.t); o.thin=s.part>1.5?.12*smoothstep(.75,1.,s.c):0.;
+  float fan_=s.part>1.5?.5+.5*sin(s.c*70.+2.*big):0.; c*=.93+.10*fan_; if(top){ c=mix(c,ink(150.,152.,150.),.32*scars(p,11.,.26,0.)); c*=.82+.30*ridge(vec3(p.x*30.,1.,p.z*11.)); }
+  c*=.80+.24*mid+.16*fine; o.c=c; o.high=.0005*fine+.0006*fan_*smoothstep(.1,.4,s.t); o.thin=s.part>1.5?.12*smoothstep(.75,1.,s.c):0.;
 }` };
 }
 export const eagleRay = () => disc(false);
@@ -115,11 +118,13 @@ void paint(Spot s,inout Coat o){
   float belly=smoothstep(-.35,-.75,a+.18*(big-.5)); vec3 slate=mix(ink(46.,70.,88.),ink(74.,100.,116.),smoothstep(.36,.7,big)), pale=ink(204.,212.,212.);
   vec3 c=mix(slate,pale,s.part<.5?belly:0.);
   // Rows of pale spots between faint bars, tight on the head and wide on the back: a sky full of stars.
-  vec2 q=s.part>.5?p.xy*24.:vec2(p.x*(p.x>.26?40.:21.),a*(p.x>.26?9.:5.4)); vec2 i=floor(q), f=fract(q)-.5; vec3 h=hash3(vec3(i,3.)); f+=.32*(h.xy-.5); if(s.part>.5||p.x>.26) f*=1.1;
-  float spot=1.-smoothstep(.17+.08*h.z,.24+.09*h.z,length(f)); float bar=1.-smoothstep(.04,.11,abs(fract(q.x+.5)-.5-.03*sin(q.y*4.)));
-  float show=(1.-belly)*(s.part>.5?.75*smoothstep(1.,.7,s.t):1.); if(p.x<.26&&s.part<.5) c=mix(c,pale*.8,bar*.42*show*smoothstep(-.42,-.2,p.x)); c=mix(c,ink(214.,224.,220.),spot*.88*show);
+  vec2 q=s.part>.5?p.xy*47.:vec2(p.x*(p.x>.26?44.:24.),a*(p.x>.26?10.:6.2)); q+=.35*vec2(vnoise(p*16.)-.5,vnoise(p*16.+8.)-.5); vec2 i=floor(q), f=fract(q)-.5; vec3 h=hash3(vec3(i,3.)), h2=hash3(vec3(i,8.)); f+=.46*(h.xy-.5); f*=mix(vec2(1.),vec2(.86,1.22),h2.x); if(s.part>.5||p.x>.26) f*=1.1;
+  float size=.07+.17*h.z*h.z+.05*h2.y; float spot=(1.-smoothstep(size,size+.10,length(f)+.10*(mid-.5)))*(.45+.5*h2.z)*step(.07,h2.y); float bar=(1.-smoothstep(.03,.15,abs(fract(q.x+.5)-.5-.03*sin(q.y*4.))))*(.35+.8*smoothstep(.3,.7,vnoise(p*vec3(20.,34.,34.)+6.)));
+  float show=(1.-belly)*(s.part>.5?.55*smoothstep(.75,.25,s.t):1.); if(p.x<.26&&s.part<.5) c=mix(c,pale*.8,bar*.42*show*smoothstep(-.42,-.2,p.x)); c=mix(c,ink(206.,214.,206.),spot*show); if(s.part<.5) c=mix(c,ink(176.,190.,190.),.34*show*freckles(p,64.,.22));
+  // The back is darkest along its ridge, brushed by plankton and old scratches.
+  c*=1.-.24*smoothstep(.9,1.5,a)*(1.-belly); c=mix(c,ink(110.,112.,98.),.22*smoothstep(.45,.75,grain(p*vec3(5.,14.,14.)+3.))*(1.-belly)); c=mix(c,ink(168.,180.,184.),.42*max(scars(p,8.,.26,1.-step(.5,s.part)),scars(p,18.,.20,1.-step(.5,s.part)))*(1.-belly)); if(s.part>.5) c*=.80+.25*smoothstep(1.,.6,s.c);
   if(s.part<.5&&p.x>.19&&p.x<.33&&abs(p.y)<.045){ float slit=0.; for(int k=0;k<5;k++) slit=max(slit,1.-smoothstep(.0014,.0045,abs(p.x-.3+float(k)*.021-.06*p.y))); c*=1.-.6*slit; }
   if(p.x>.45) c*=1.-.65*(1.-smoothstep(.002,.01,abs(p.y+.011-2.*p.z*p.z)));
-  c*=.84+.16*mid+.16*fine; o.c=c; o.high=.0005*fine;
+  float hide=ridge(vec3(p.x*52.,p.y*34.,p.z*34.)+2.*big); c*=.72+.22*mid+.20*fine+.16*hide; o.c=c; o.high=.0006*fine+.0008*hide+.0004*spot;
 }` };
 }

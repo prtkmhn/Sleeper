@@ -49,11 +49,24 @@ float scars(vec3 p,float size,float keep,float body){
   vec2 q=(body>.5?vec2(p.x,atan(p.z,p.y)*.095):p.xz+p.y)*size; vec2 i=floor(q); float m=0.;
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 g=i+vec2(x,y); vec3 r=hash3(vec3(g,size)), k=hash3(vec3(g,size+9.)); if(r.z>keep) continue;
-    vec2 d=q-g-r.xy; float a=k.x*3.1416, l=.25+.65*k.y; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d; d.y+=(k.z-.5)*d.x*d.x*1.2;
-    m=max(m,(1.-smoothstep(.012,.045,abs(d.y)))*(1.-smoothstep(l*.4,l,abs(d.x)))*(.4+.6*k.z));
+    vec2 d=q-g-r.xy; float a=k.x*3.1416, l=.25+.65*k.y; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d; d.y+=(k.z-.5)*d.x*d.x*.45+.02*sin(d.x*9.+k.x*20.);
+    float w=.010+.026*k.y*(1.-abs(d.x)/l); m=max(m,(1.-smoothstep(w*.3,w,abs(d.y)))*(1.-smoothstep(l*.3,l,abs(d.x)))*(.25+.75*k.z*k.z));
   }
   return m;
 }
+// Tooth rakes: three or four short scratches side by side, as animals leave them on each other.
+float rakes(vec3 p,float size,float keep){
+  vec2 q=vec2(p.x,atan(p.z,p.y)*.095)*size, i=floor(q); float m=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 g=i+vec2(x,y); vec3 r=hash3(vec3(g,size+3.)), k=hash3(vec3(g,size+5.)); if(r.z>keep) continue;
+    vec2 d=q-g-r.xy; float a=(k.x-.5)*1.9, l=.16+.26*k.y; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d; float n=d.y/.075;
+    float who=floor(n+.5), own=fract(sin(who*12.9+r.z*70.)*437.5); d.x+=(own-.5)*l*.9; float w=.07+.16*own*(1.-abs(d.x)/l);
+    m=max(m,(1.-smoothstep(w*.3,w,abs(fract(n+.5)-.5+.06*sin(d.x*14.+own*9.))))*step(abs(n),1.6+.9*k.y)*(1.-smoothstep(l*.25,l*(.6+.4*own),abs(d.x)))*(.15+.75*own*k.z));
+  }
+  return m;
+}
+// Speckles of one size, each a little different; keep is how many of the possible ones are there.
+float freckles(vec3 p,float size,float keep){ vec3 g=plates(p*size,.95); return (1.-smoothstep(.10+.16*fract(g.z*7.),.22+.18*fract(g.z*7.),g.y))*step(g.z,keep); }
 float line(float d,float w){ return 1.-smoothstep(w*.35,w,abs(d)); }
 vec3 ink(float r,float g,float b){ return pow(vec3(r,g,b)/255.,vec3(2.2)); }
 `;
