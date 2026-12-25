@@ -45,22 +45,23 @@ const ZONE = `uniform vec2 zone;float metres(float d){return .2002/(2.002-2.*d);
 float nearC(float m){return clamp((zone.x/m-1.)/1.4,0.,1.);}float farC(float m){return clamp(1.-zone.y/m,0.,1.);}`;
 /** wind: the middle it streams from (0..1 of the picture), how far, and the width over the height. */
 const WIND = `uniform vec4 wind;vec2 stream(vec2 u){vec2 d=(u-wind.xy)*2.;float l=length(d*vec2(max(.75,wind.w),1.));return d*wind.z*smoothstep(.42,1.25,l)*.5;}
-vec2 disc(float i,float n){float a=i*2.399963;return vec2(cos(a)/wind.w,sin(a))*sqrt((i+.5)/n);}`;
+float spin=0.;vec2 disc(float i,float n){float a=i*2.399963+spin;return vec2(cos(a)/wind.w,sin(a))*sqrt((i+.5)/n);}`;
 
 /* Behind: the colour of what is not before the sharp stretch. Its alpha says what the pixel is: under .25 something near
  * (0 the nearest), .25 sharp, from .27 to 1 how far out of focus the distance is. Before: only near things, and how much of the pixel they cover. */
 const SPLIT = `in vec2 uv;layout(location=0) out vec4 a;layout(location=1) out vec4 b;uniform sampler2D S,D;uniform vec2 px;${ZONE}
 void main(){vec3 s=vec3(0);float ws=0.,fs=0.,big=0.;b=vec4(0);
  for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)-.5)*px;vec3 c=min(texture(S,u).rgb,vec3(4.));float m=metres(texture(D,u).r),n=nearC(m),f=farC(m),g=smoothstep(0.,.10,n);
-  b+=vec4(c*g,g)*.25;float w=(1.-g)*(f>0.?1.:.02)+.0001;s+=c*w;fs+=f*w;ws+=w;big=max(big,n);}
+  b+=vec4(c*g*(1.+3.*smoothstep(.76,1.05,dot(c,vec3(.30,.59,.11)))),g)*.25;float w=(1.-g)*(f>0.?1.:.02)+.0001;s+=c*w;fs+=f*w;ws+=w;big=max(big,n);}
  float f=fs/ws;a=vec4(s/ws,b.a>.5?.249*(1.-big):f<.004?.25:.27+.73*f);}`;
 /** The distance, and what must be hidden behind the near things. Nothing sharp ever bleeds into it. */
 const BACK = `in vec2 uv;out vec4 o;uniform sampler2D A;uniform float taps,one;uniform vec2 R;${WIND}
 float hot(vec3 c){return 1.+5.*smoothstep(.72,1.05,dot(c,vec3(.30,.59,.11)));}
-void main(){vec4 q=texture(A,uv);bool far=q.a>.26,near=q.a<.2495;float f=max(0.,(q.a-.27)/.73),n=near?1.-q.a*4.016:0.;vec2 v=stream(uv);float r=max(max(f*R.y,n*R.x),one*1.6),free=clamp(length(v)/one-.5,0.,1.);
+void main(){vec4 q=texture(A,uv);bool far=q.a>.26,near=q.a<.2495;float f=max(0.,(q.a-.27)/.73),n=near?1.-q.a*4.016:0.;vec2 v=stream(uv);float r=max(max(f*R.y,n*R.x*1.4),one*1.6),free=clamp(length(v)/one-.5,0.,1.);
+ if(near)spin=1.5708*mod(floor(gl_FragCoord.x)+2.*mod(floor(gl_FragCoord.y),2.),4.)*.25+.7*mod(floor(gl_FragCoord.x),2.);
  float w=far?hot(q.rgb):.0005;vec3 s=q.rgb*w;
- for(float i=0.;i<taps;i++){vec2 d=disc(i,taps);vec4 e=texture(A,uv+d*r+v*(fract(i*.618034+.5)-.5));float at=sqrt((i+.5)/taps)*r,k=e.a>.26?1.:near&&e.a>.2495?.2:0.;
-  if(far)k*=max(free,clamp((e.a-.27)/.73*R.y/one-at/one+1.,0.,1.));k*=hot(e.rgb);s+=e.rgb*k;w+=k;}
+ for(float i=0.;i<taps;i++){vec2 d=disc(i,taps);vec4 e=texture(A,uv+d*r+v*(fract(i*.618034+.5)-.5));float at=sqrt((i+.5)/taps)*r,k=e.a>.26?1.:near&&e.a>.2495?.7:0.;
+  if(far){float g=(e.a-.27)/.73;k*=max(free*clamp(g/(f+.01)*2.-.5,0.,1.),clamp(g*R.y/one-at/one+1.,0.,1.));}k*=hot(e.rgb);s+=e.rgb*k;w+=k;}
  o=vec4(s/w,1);}`;
 /** How large the discs are here: first the nearest thing in each tile, then whatever reaches over from the neighbours. */
 const TILE = `in vec2 uv;out vec4 o;uniform sampler2D A;uniform vec2 px;void main(){float n=0.;for(int i=0;i<16;i++){float a=texture(A,uv+(vec2(i&3,i>>2)-1.5)*px).a;n=max(n,a<.2495?1.-a*4.016:0.);}o=vec4(n);}`;
@@ -71,20 +72,20 @@ const FRONT = `in vec2 uv;out vec4 o;uniform sampler2D B,E;uniform float taps,ta
 void main(){float n=texture(E,uv).r;if(n<.012){o=vec4(0);return;}float r=n*R.x,lod=max(0.,log2(max(1.,r*tall*1.77/sqrt(taps)))-.7);vec2 v=stream(uv);vec4 s=textureLod(B,uv,lod);
  for(float i=0.;i<taps;i++)s+=textureLod(B,uv+disc(i,taps)*r+v*(fract(i*.618034+.5)-.5),lod);o=s/(taps+1.);}`;
 const FILL = `in vec2 uv;out vec4 o;uniform sampler2D B,E;uniform float taps,one;uniform vec2 R;${WIND}
-void main(){float n=texture(E,uv).r;vec4 s=texture(B,uv);if(n<.012){o=s;return;}float r=max(one,n*R.x*.30);for(float i=0.;i<taps;i++)s+=texture(B,uv+disc(i+.5,taps)*r);o=s/(taps+1.);}`;
+void main(){float n=texture(E,uv).r;vec4 s=texture(B,uv);if(n<.012){o=s;return;}float r=max(one,n*R.x*.30);for(float i=0.;i<taps;i++)s+=texture(B,uv+disc(i+.5,taps)*r);s/=taps+1.;o=s/max(s.a,.84);}`;
 const BRIGHT = `in vec2 uv;out vec4 o;uniform sampler2D S;uniform vec2 px;void main(){vec3 s=vec3(0);for(int i=0;i<16;i++){vec3 c=min(texture(S,uv+(vec2(i&3,i>>2)-1.5)*2.*px).rgb,vec3(3.));float l=dot(c,vec3(.34,.50,.16));s+=c*smoothstep(.70,1.12,l);}o=vec4(s/16.,1);}`;
 const HALO = `in vec2 uv;out vec4 o;uniform sampler2D B;uniform vec4 wind;void main(){vec4 s=texture(B,uv)*1.5;float w=1.5;for(float i=0.;i<14.;i++){float a=i*2.399963,q=(i+.5)/14.,k=exp(-q*2.2);s+=textureLod(B,uv+vec2(cos(a)/wind.w,sin(a))*sqrt(q)*.075,1.6)*k;w+=k;}o=s/w;}`;
 /** The film: bright light rolls off softly, the corners fall, and a grain too fine to see keeps the slow colours free of bands. */
-const FILM = `uniform float shade;vec3 film(vec3 c,vec2 u){float m=max(c.r,max(c.g,c.b)),k=.86;if(m>k)c*=(k+(1.-k)*(1.-exp((k-m)/(1.-k)*1.6)))/m;
+const FILM = `uniform float shade;vec3 film(vec3 c,vec2 u){const float k=.86;float m=max(c.r,max(c.g,c.b));if(m>k){vec3 e=k+(1.-k)*(1.-exp((k-max(c,vec3(k)))/(1.-k)*1.6));c=mix(c*(k+(1.-k)*(1.-exp((k-m)/(1.-k)*1.6)))/m,mix(c,e,step(k,c)),.75);}
  vec2 q=(u-.5)*vec2(1.75,1.55);c*=1.-shade*smoothstep(.18,1.45,dot(q,q));float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),h=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);return c+(g+h-1.)/200.;}`;
-const FINISH = `in vec2 uv;out vec4 o;uniform sampler2D S,D,A,B,G;uniform vec2 R;uniform float one,glow;${ZONE}${WIND}${FILM}
+const FINISH = `in vec2 uv;out vec4 o;uniform sampler2D S,D,A,B,G;uniform vec2 R,aone;uniform float one,glow;${ZONE}${WIND}${FILM}
 void main(){vec3 c=texture(S,uv).rgb;float m=metres(texture(D,uv).r),n=nearC(m),f=farC(m);
  float k=max(smoothstep(.6,2.2,f*R.y/one),max(smoothstep(.10,.30,n),clamp(length(stream(uv))/one*.4-.2,0.,1.)*smoothstep(0.,.07,f)));
- if(k>0.)c=mix(c,texture(A,uv).rgb,k);vec4 b=texture(B,uv);c=c*(1.-b.a)+b.rgb;vec3 g=texture(G,uv).rgb*glow;c+=g*(1.-.75*min(c,vec3(1.)));o=vec4(film(c,uv),1);}`;
+ if(k>0.){vec3 e=texture(A,uv).rgb;if(n>.05){e*=.2;for(int i=0;i<4;i++)e+=.2*texture(A,uv+(vec2(i&1,i>>1)*2.-1.)*aone).rgb;}c=mix(c,e,k);}vec4 b=texture(B,uv);c=c*(1.-b.a)+b.rgb;vec3 g=texture(G,uv).rgb*glow;c+=g*(1.-.75*min(c,vec3(1.)));o=vec4(film(c,uv),1);}`;
 /** For devices that struggle: a few looks around, straight from the picture. */
 const PLAIN = `in vec2 uv;out vec4 o;uniform sampler2D S,D;uniform vec2 R;uniform float one;${ZONE}${WIND}${FILM}
-void main(){vec3 c=texture(S,uv).rgb;float m=metres(texture(D,uv).r),n=nearC(m),f=farC(m),r=max(f*R.y*.8,n*R.x*.3);vec2 v=stream(uv)*(1.-step(m,zone.y)*step(zone.x,m));
- if(max(r,length(v))>one){float w=1.;for(float i=0.;i<6.;i++){vec2 u=uv+disc(i,6.)*r+v*(fract(i*.618034+.5)-.5);float e=metres(texture(D,u).r),k=n>0.?step(e,zone.x):step(zone.y,e);c+=texture(S,u).rgb*k;w+=k;}c/=w;}
+void main(){vec3 c=texture(S,uv).rgb;float m=metres(texture(D,uv).r),n=nearC(m),f=farC(m),r=max(f*R.y*.8,n*R.x*.25);vec2 v=stream(uv)*max(smoothstep(0.,.07,f),smoothstep(.1,.3,n));
+ if(max(r,length(v))>one){float w=1.;for(float i=0.;i<6.;i++){vec2 u=uv+disc(i,6.)*r+v*(fract(i*.618034+.5)-.5);float e=metres(texture(D,u).r),k=n>0.?1.:step(zone.y,e);c+=texture(S,u).rgb*k;w+=k;}c/=w;}
  o=vec4(film(c,uv),1);}`;
 
 /** Compiled together with what every part of the world shares. */
@@ -204,7 +205,7 @@ export class Lens {
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bright.tex[0]); gl.generateMipmap(gl.TEXTURE_2D);
           this.pass('lensHalo', halo, { B: bright.tex[0], wind });
         }
-        this.pass('lensFinish', null, { S, D, A: back.tex[0], B: fillS.tex[0], G: halo.tex[0], glow: look.glow, ...last });
+        this.pass('lensFinish', null, { S, D, A: back.tex[0], B: fillS.tex[0], G: halo.tex[0], aone: [1 / back.w, 1 / back.h], glow: look.glow, ...last });
       } else this.pass('lensPlain', null, { S, D, ...last });
       gl.bindVertexArray(null);
     }
