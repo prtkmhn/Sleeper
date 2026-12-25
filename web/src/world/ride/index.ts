@@ -40,6 +40,8 @@ export interface RideView {
   breach(): void;
   /** The animal you touched joins you, or says goodbye. True: it joined. Undefined: nothing changed. */
   join(at: Touched): boolean | undefined;
+  /** Where an animal you meet is on the glass, by its number in `Touched.who`. */
+  where(who: number): [number, number] | undefined;
   /** Told whenever somebody joins or leaves. */
   onJoin: Joining | undefined;
   /** Who is with you now, by their place in the chord. */
@@ -463,6 +465,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       ride.onJoin?.(done.slot, done.joined ? done.pal.who.voice : null, clamp(done.pal.at[0] / 2, -1, 1));
       return done.joined;
     },
+    where(who) { const p = company.pals.find((q) => q.id === who); if (!p) return undefined; const c = glass(bent(p.at)); return [c[0] / asp, c[1]]; },
     onJoin: undefined,
     get with() { return company.with.map((p) => ({ slot: p.slot, voice: p.who.voice, pan: clamp(p.at[0] / 2, -1, 1) })); },
     gather() { wake(); nearUntil = time + 9; restGo = 0; ring = [body.C[0], 0, 0, 1]; [-2.1, 2.3, -3].forEach((x, i) => visit(x, -3 - i * 1.3, 1 + i * .22)); },
