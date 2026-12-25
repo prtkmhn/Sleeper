@@ -139,7 +139,7 @@ export function Page({ title, children, scene, live, left, main, right, scroll, 
 // ---- rings ----
 export interface RingItem {
   id: string; /** Inside the ring. */ label?: string; /** Below a small ring. */ under?: string; icon?: GlyphName; /** Drawn instead of a sign. */ face?: ReactNode;
-  on?: boolean; name?: string; /** For a ring that is a switch. */ pressed?: boolean; at?: number;
+  on?: boolean; name?: string; /** For a ring that is a switch. */ pressed?: boolean; at?: number; /** Only the clean ring, for one with a picture in it. */ bare?: boolean;
   onOpen(from: From): void;
   /** Held: listen first. What it gives back runs when the finger lifts. */
   onHold?(): (() => void) | void;
@@ -159,7 +159,7 @@ const PLACES = [2.45, -.75, 2.6, .7, 2.3, -.6, 2.5, -.7, 2.4];
 export function Rings({ box, items, cols, r, row, under, lift, label }: { box: Box; items: RingItem[]; cols?: number; r?: number; row?: number; under?: number; lift?: number; /** What they are, for a screen reader. */ label?: string }) {
   const { ride } = useRide(), stage = useContext(StageCtx), [lit, setLit] = useState(-1), [held, setHeld] = useState(-1);
   const g = useMemo(() => grid(box, items.length, { cols, r, row, under, lift }), [box, items.length, cols, r, row, under, lift]);
-  stage.current.rings = g.rings.map((q, i) => ({ ...q, r: q.r * (i === lit ? 1.05 : 1), on: items[i].on || i === lit && items[i].pressed === undefined /* a switch is gold only while it is on */, at: items[i].at ?? PLACES[i % 9], bare: q.r < 30 }));
+  stage.current.rings = g.rings.map((q, i) => ({ ...q, r: q.r * (i === lit ? 1.05 : 1), on: items[i].on || i === lit && items[i].pressed === undefined /* a switch is gold only while it is on */, at: items[i].at ?? PLACES[i % 9], bare: items[i].bare || q.r < 30 }));
   const ys = [...new Set(g.rings.map((q) => q.y))], first = g.rings[0], last = g.rings[Math.min(g.cols, g.rings.length) - 1];
   stage.current.path = (t) => rows(box.w, first.x - first.r * 1.08, last.x + last.r * 1.08, ys.map((y) => ({ y, f: wave(4 * box.u, 7, t) })));
   useEffect(() => () => { stage.current = { rings: [] }; }, [stage]);
