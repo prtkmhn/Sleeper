@@ -128,11 +128,13 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
       const tall = first ? first.offsetTop - flow.offsetTop + first.offsetHeight + 34 : flow.scrollHeight;
       top = variant ? roof : Math.round(Math.max(roof, Math.min(innerHeight * .74, innerHeight - foot.offsetHeight - tall - 26)));
       dialog.style.setProperty('--top', top + 'px');
-      if (!dialog.classList.contains('gone')) want.menu = top;
+      // On the ride no water rises: the words stand in the air, and the picture grows soft behind them.
+      if (!dialog.classList.contains('gone')) want.menu = want.ride ? null : top;
       laidOut((n) => n + 1);
     };
     // Everything in the menu is carried by the water: it comes up with it and goes down with it.
     const ride = () => {
+      if (want.ride) { panel.style.transform = want.pull ? `translateY(${(want.pull * .8).toFixed(1)}px)` : ''; head.style.transform = ''; return; }
       panel.style.transform = `translateY(${(level() - top).toFixed(2)}px)`;
       const x = head.offsetLeft + panel.offsetLeft, a = surface(x + 20), b = surface(x + 110);
       head.style.transform = `translateY(${((a + b) / 2 - level()).toFixed(2)}px) rotate(${(Math.atan2(b - a, 90) * .5).toFixed(4)}rad)`;

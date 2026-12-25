@@ -1,7 +1,7 @@
 import { mixFor } from '../core/mix';
 import { PlayerDock } from './conductor/Dock';
 import { musician } from './conductor/players';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
 import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
@@ -139,7 +139,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The ride has one sky so far. The ocean map and the Journey of Life open in the sea they were made for.
   // A phone can take the picture away. It is drawn anew, and if that fails too the sea, with its buttons, takes over for this visit.
   const [falls, setFalls] = useState(0);
-  const ride = st.look === 'ride' && falls < 3 && !mapOn && !era && !closingJourney;
+  // Back on the ride while the Journey still plays: nothing is lost, and Tools leads down to it again.
+  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || !era && !closingJourney);
+  useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
   const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls);
   useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
   // For one moment after a change of look the picture is still the old one.
@@ -449,7 +452,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     else if (id === 'output') setOutput(true);
     else if (id === 'map') openMap(!mapOn);
     else if (id === 'help') setHelp(true);
-    else if (id === 'journey') { openMap(false); void startSession('journey'); }
+    else if (id === 'journey') { openMap(false); setAbove(false); if (!era) void startSession('journey'); }
     else if (id === 'end') endSession();
     else if (id === 'music' || id === 'feel') onSheet(id);
   };
@@ -475,6 +478,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
             <span>Bring back {musician(api,i).label.split(' · ')[0].toLowerCase()}</span>
           </button>)}
       </aside>
+      {rides && !ride && <button type="button" className="ride-back" aria-label="Back to your ride" onClick={() => { if (mapOn) openMap(false); else setAbove(true); }}>‹ <span>Back</span></button>}
       {!ride && <header className="g-head">
         <p className="g-eyebrow">{st.easy && !mapOn && !era && !closingJourney ? null : !mapOn && !era && !closingJourney && stage ? <button className="world-name" title="Open the ocean map" onClick={()=>openMap(true)}>{WORLD_NAME[stage.world]}<Down /></button> : mapOn ? 'Explore' : closingJourney ? 'Journey of Life' : era ? `${eraIdx + 1} of ${JOURNEY.length} · ${era.when}` : stage ? WORLD_NAME[stage.world] : REALM_NAMES[realm]}</p>
         <h1 className="g-title">{mapOn ? 'Ocean map' : closingJourney ? 'Back to the present' : era ? REALM_NAMES[realm] : title}</h1>
@@ -515,7 +519,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           ))}
         </div>}
         {!mapOn && api?.roaming && <button className="water-action go-back" onClick={() => api.goHome?.()}>Swim back to the front</button>}
-        {tool !== 'listen' && <button className="water-action dive-back" onClick={() => openMap(false)}>Dive back</button>}
+        {tool !== 'listen' && !rides && <button className="water-action dive-back" onClick={() => openMap(false)}>Dive back</button>}
         {!mapOn && !closingJourney && !ride && <>
           <Names key={songs.map((x) => x.id).join()} songs={songs} current={songs.length > 1 ? base.id : favKey} favorite={st.favorites.includes(favKey)}
             onPick={navigate} onStep={step} onFavorite={() => toggleFavorite(favKey)} onFeel={() => onSheet('feel')} />
@@ -536,7 +540,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         }} />}
       {!ride && <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}
-      {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
+      {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} ride={api.ride} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {help && ride && api?.ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp ride={api.ride} /></Sheet>}
       {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
@@ -544,7 +548,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
         <Tools ride={ride} onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
-          map={status.state === 'ready'} journey={!era} inSession={!!sp} />
+          map={status.state === 'ready'} journey={!era || ride} inSession={!!sp} />
       )}
     </main>
   );

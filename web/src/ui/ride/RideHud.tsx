@@ -11,8 +11,10 @@ import { nightAt } from '../../world/ride/realms';
 import { countdown } from '../format';
 import { Heart } from '../icons';
 import { want } from '../water/tide';
+import { crewOf, noCrew } from './crew';
 import { hold, type Move, MOVES, say } from './hand';
 import './ride.css';
+import './pages.css';
 
 export type RideDoor = 'breathe' | 'letgo' | 'music' | 'mix' | 'timer' | 'more';
 interface Props {
@@ -39,7 +41,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   const [there, setThere] = useState(false), seen = useRef(false);
   const night = nightAt(s.modeId), body = night ? 'moon' : 'sun';
 
-  useEffect(() => hold(pad, lamp.current, ride, (to) => world.reach!(to), {
+  useEffect(() => hold(pad, lamp.current, crewOf(ride), (to) => world.reach!(to), {
     step: (dir) => step.current(dir), did, height: setHeight, dragged(yes) { dragged.current = yes; },
   }), [pad, ride, world]);
   useEffect(() => { ride.height(st.tide); }, [ride, st.tide]);
@@ -50,7 +52,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
     const join = (slot: number, voice: Voice | null, pan: number) => player.friend(slot, voice, pan);
     for (const p of ride.with) join(p.slot, p.voice, p.pan);
     ride.onJoin = join;
-    return () => { ride.onJoin = undefined; for (let i = 0; i < 5; i++) join(i, null, 0); };
+    return () => { ride.onJoin = undefined; noCrew(ride); for (let i = 0; i < 5; i++) join(i, null, 0); };
   }, [ride]);
 
   // The words come out of the lantern, and then stand still: the animal moves, what you want to touch does not.
@@ -66,7 +68,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
       const w = innerWidth / 2, h = innerHeight / 2, a = ride.sunAt, b = ride.lantern, x = (1 + b.x) * w, y = (1 - b.y) * h;
       if (sun.current) sun.current.style.transform = `translate(${((1 + a.x) * w).toFixed(1)}px,${((1 - a.y) * h).toFixed(1)}px)`;
       if (lamp.current) lamp.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      const moon = want.menu !== null && want.lamp !== null;
+      const moon = want.lamp !== null;
       if (moon !== under.current) { under.current = moon; setCovered(moon); }
       const { strands, friends, pace } = player.telemetry, on = getSession().playing;
       ride.parts(on ? strands : undefined, on ? friends : undefined, on ? pace : undefined);
