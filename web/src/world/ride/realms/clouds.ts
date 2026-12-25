@@ -17,7 +17,7 @@ vec3 haze(vec3 r,float d){return hor+sunc*(pow(d,5.)*.17+pow(d,40.)*.18+pow(d,7.
 
 // The sea lies in the sharp picture behind the clouds, so its glitter is as fine as the glass.
 const sky = `${GLASS}${LAND}${LIGHT}
-float swell(vec2 u,out vec2 s){float n=textureLod(N,u*.012,0.).r*7.,k=.45+.55*max(look.z,0.);vec3 a=vec3(u.x*.24+u.y*.6912,u.x*-.62+u.y*1.1310,u.x*1.9+u.y*1.7593)+n*vec3(.7,1.,1.5)+T*vec3(.62,.83,1.2),S=sin(a),D=cos(a)*vec3(.24,.15,.09)*k;
+float swell(vec2 u,out vec2 s){float n=textureLod(N,u*.012,0.).r*7.,k=.45+.55*max(look.z,0.);vec3 a=vec3(u.x*.24+u.y*.691150,u.x*-.62+u.y*1.130973,u.x*1.9+u.y*1.759292)+n*vec3(.7,1.,1.5)+T*vec3(.62,.83,1.2),S=sin(a),D=cos(a)*vec3(.24,.15,.09)*k;
  s=vec2(dot(D,vec3(.24,-.62,1.9)),dot(D,vec3(.6912,1.131,1.7593)));return dot(S,vec3(.24,.15,.09))*k;}
 vec3 sea(vec3 r,float d){float t=min((look.w-cam.y)/r.y,1500.),win=max(look.z,0.);vec2 s;vec3 w=un(cam+r*t);w.y=0.;float H=swell(w.xz-vec2(0.,go),s);t=min(t+H/r.y,1500.);w=un(cam+r*t);vec2 u=w.xz-vec2(0.,go);H=swell(u,s);
  float far=1./(1.+t*.02);s*=far;s+=(texture(N,u*.09+T*vec2(.004,.010)).rg-.5)*.34+(texture(N,u*.32+T*vec2(-.011,.017),-1.).gr-.5)*.36+(texture(N,u*1.15+T*vec2(.03,.05),-1.).rg-.5)*.30;if(t<26.)s+=(texture(N,u*3.7+T*vec2(-.05,.07),-1.).gr-.5)*.26*(1.-t/26.);s*=.55+.45*win;
@@ -26,7 +26,7 @@ vec3 sea(vec3 r,float d){float t=min((look.w-cam.y)/r.y,1500.),win=max(look.z,0.
  vec3 hv=normalize(sun-r);vec2 e=s+hv.xz/hv.y;float q=.0022+.00009*t,path=dot(hv.xz/hv.y,hv.xz/hv.y);
  lod=2.;vec3 up=w+sun*((-1.7-look.w)/max(sun.y,.12));land(up.xz-vec2(0.,go));float dark=1.-.62*cov*smoothstep(-2.6,-4.5,look.w);c*=.55+.45*dark;
  c+=sunc*(1.9*exp(-dot(e,e)/q)+.34*exp(-path*13.))*dark*smoothstep(0.,.05,sun.y+.03);
- float lace=smoothstep(.40,.66,texture(N,u*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,u*.47).r*.45),fo=smoothstep(.16,.42,H+(texture(N,u*.085+T*.003).g-.5)*.9-.16)*lace+smoothstep(.56,.84,texture(N,u*vec2(.23,.043)+vec2(T*.004,0.)).g)*.42*lace;c=mix(c,(lit*.75+shade*.35),clamp(fo,0.,1.)*win*far*(.55+.45*dark));
+ float lace=smoothstep(.36,.76,texture(N,u*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,u*.47).r*.45),fo=smoothstep(.16,.42,H+(texture(N,u*.085+T*.003).g-.5)*.9-.16)*lace+smoothstep(.56,.84,texture(N,u*vec2(.23,.043)+vec2(T*.004,0.)).g)*.26*lace;c=mix(c,(lit*.75+shade*.35),clamp(fo,0.,1.)*win*far*(.55+.45*dark));
  float mi=max(-look.z,0.);c=mix(c,mix(lit,hor,.4)*.93,mi*.72*smoothstep(.36,.78,texture(N,u*.021+T*vec2(.0012,.002)).r*.7+texture(N,u*.07-T*.002).g*.3));
  float R1=length(w.xz-song.xy),k=(R1-song.z)/(.35+song.z*.10);c+=sunc*exp(-k*k)*song.w*.35;
  return mix(c,haze(r,d),1.-exp(-t*(.0065+.010*mi)));}
@@ -37,7 +37,7 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=max(r.y,0.),d=max(dot(r,su
  c+=sunc*(pow(d,5.)*.17+pow(d,40.)*.30+pow(d,320.)*.5+pow(d,7.)*.10*beams(r));
  float disc=smoothstep(.99885,.99960,d);
  vec2 g=vec2(atan(r.x,-r.z)*60.,r.y*70.),i=floor(g);float s=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5);vec2 f=fract(g)-.5;c+=night*step(.93,s)*exp(-dot(f,f)*60.)*(.5+.5*sin(T*1.5+s*99.))*smoothstep(.04,.3,y)*(1.-ci*.6)*(1.-disc);
- c=mix(soft(c),mix(mix(vec3(1.,.93,.74),vec3(1.,.985,.93),smoothstep(.45,.9,sunc.g))*1.05,vec3(1.,.96,.88)*(.8+.25*nz(p*1.1).r),night),disc);}
+ c=mix(soft(c),mix(mix(vec3(1.,.76,.47),vec3(1.,.985,.93),smoothstep(.45,.9,sunc.g))*1.05,vec3(1.,.96,.88)*(.8+.25*nz(p*1.1).r),night),disc);}
  o=vec4(c+(texture(N,gl_FragCoord.xy/256.).a-.5)/170.,1);}`;
 
 const ground = `${GLASS}${LAND}${LIGHT}uniform sampler3D N3;
@@ -140,7 +140,7 @@ const FLYER: Friend = { id: 'flyingFish', name: 'flying fish', size: .95, swim: 
 export const realm: Realm = {
   id: 'clouds', sky, ground, air, land: FOOT, more: { wisp, spout }, bodies, veil: [.93, .90, .92],
   stops: GOLD,
-  trail: { bit: 'puff', c: [.80, .78, .80], size: .30, life: 2.4, rise: .02, solid: .20 },
+  trail: { bit: 'puff', c: [.17, .16, .17], size: .30, life: 2.4, rise: .02, solid: 0 },
   lens: { near: .8, far: .22, glow: .5, shade: .16 },
   dust: { c: [.30, .26, .24], size: .010, fall: .02, count: 90 },
   places: {
@@ -153,7 +153,7 @@ export const realm: Realm = {
         { id: 'sky-peak', near: .3, far: .02, size: [15, 22], from: 13, to: 26, every: 50, sight: 118, turn: .05, sink: .02, paint: 640 },
         { id: 'sky-spire', near: .3, far: .02, size: [10.5, 14], from: 6, to: 12, every: 62.5, sight: 80, turn: .06, sink: .03, paint: 560 },
       ],
-      look: [1, .59, .25, -7],
+      look: [1, .61, .25, -7],
     },
     move: {
       carrier: { id: 'dolphin', name: 'dolphin', size: 3.1, swim: [.20, .10, 1.9, .08], seat: .12, lift: .34 },
@@ -161,7 +161,7 @@ export const realm: Realm = {
       shoals: [{ id: 'gull', count: 14, size: .60, at: [2.2, 1.9, -12], spread: [1.7, .5, 2.6], speed: .34, swim: [0, .34, 6, .03], side: 0, one: .85 }],
       guest: { id: 'flyingFish', size: .55, way: 'leap', swim: [.10, .10, 5, .1], side: 1 },
       props: [{ id: 'sky-peak', near: .3, far: .02, size: [18, 26], from: 15, to: 28, every: 40, sight: 118, turn: .05, sink: .02, paint: 640 }],
-      look: [.85, .60, 1, -9], stops: BLUE,
+      look: [.85, .62, 1, -9], stops: BLUE,
     },
     wake: {
       carrier: { id: 'turtle', name: 'turtle', size: 3, swim: [0, 1.0, 1.15, .2], seat: .04 },
@@ -180,7 +180,7 @@ export const realm: Realm = {
         { id: 'sky-stack', near: .35, far: .05, size: [2.5, 7], from: 5, to: 18, every: 40, sight: 80, turn: .08, sink: .04, paint: 520 },
         { id: 'sky-spire', near: .3, far: .02, size: [6, 9], from: 9, to: 22, every: 100, sight: 80, turn: .05, sink: .04, paint: 560 },
       ],
-      look: [.40, .68, .7, -2.9], stops: BRIGHT,
+      look: [.42, .74, .7, -2.9], stops: BRIGHT,
     },
   },
 };
