@@ -27,12 +27,14 @@ void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.0
 /** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep. */
 const body = (air: string) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps;uniform sampler2D skin,bump;${COMMON}
 ${air}
-void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.;
+void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.,thin=0.;
  if(part==24.){vec3 d=normalize(q-vec3(eye.xy,eye.z*sign(q.z))),l=normalize(look3*vec3(1.,1.,sign(q.z)));float r=acos(clamp(dot(d,l),-1.,1.));al=mix(vec3(.02),sqrt(iris),smoothstep(.45,.56,r));wet=1.;}
  else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):vec3(.14,.13,.12);
- else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb;ao=b.a;vec3 d=(b.rgb-.5)/.42;d.z*=sx.z;g=normalize(g+ax*d);}
+ else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb*(.70+.46*a.rgb);ao=b.a;thin=1.-a.a;vec3 d=(b.rgb-.5)/.42;d.z*=sx.z;g=normalize(g+ax*d);}
  vec3 c=al*day(w,g,ao);
- float fr=pow(1.-max(0.,dot(g,e)),3.2);c+=mix(hor,sunc,.6)*fr*(.35+.65*max(0.,dot(-e,sun)))*.8;vec3 hv=normalize(e+sun);c+=sunc*pow(max(0.,dot(g,hv)),26.)*(.12+wet);
+ float fr=pow(1.-max(0.,dot(g,e)),3.2);c+=mix(hor,sunc,.6)*fr*(.35+.65*max(0.,dot(-e,sun)))*.8;vec3 hv=normalize(e+sun);float s_=max(0.,dot(g,hv));c+=sunc*pow(s_,26.)*(.12+wet);
+ // Wet skin has a broad soft sheen that follows every fold, and light comes through the thin edge of a fin.
+ c+=mix(top,mix(hor,sunc,.5),.7)*pow(s_,7.)*.13*(.3+.7*ao)*(1.-wet);c+=al*mix(sunc,lit,.5)*thin*2.2*max(0.,.3-dot(g,sun));
  vec3 L=lamp-w;float l2=dot(L,L);c+=al*vec3(1.,.60,.24)*(1.1+3.6*night)*max(0.,dot(g,normalize(L))*.7+.3)/(1.+l2*7.)*1.4;
  vec4 d4=(vec4(.36,.10,-.16,-.42)-q.x)/.17,near=exp(-d4*d4)*lift;float hot=near.x+near.y+near.z+near.w;
  vec3 tint=(near.x*vec3(1.,.50,.24)+near.y*vec3(1.,.70,.38)+near.z*vec3(1.,.88,.66)+near.w*vec3(.80,.92,1.))/max(hot,.001);c+=tint*hot*(.05+.16*al+fr*.85);
