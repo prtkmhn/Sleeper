@@ -17,7 +17,7 @@ export function useDeliberateTaps() {
     const down = (e: PointerEvent) => {
       if (!e.isPrimary) { moved = true; return; }
       // A thumb rolls while it presses. On a round button the tap counts for as long as it stays on that button.
-      const drop = e.target instanceof Element ? e.target.closest('.drop')?.getBoundingClientRect() : undefined;
+      const drop = e.target instanceof Element ? e.target.closest('.drop, .orb, .tab')?.getBoundingClientRect() : undefined;
       start = { x: e.clientX, y: e.clientY, id: e.pointerId, drop };
       moved = false;
     };

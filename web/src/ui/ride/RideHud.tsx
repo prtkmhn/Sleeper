@@ -14,7 +14,7 @@ import { want } from '../water/tide';
 import { crewNow, crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
 import { hold, type Move, MOVES, say } from './hand';
-import { kindVars, Strand, Three, usePause, usePull, type PageId, type Scene } from './kit';
+import { guess, kindVars, Strand, Three, usePause, usePull, type PageId, type Scene } from './kit';
 import { curve } from './strand';
 import './ride.css';
 import './pages.css';
@@ -35,7 +35,7 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v)), mix = (a: number, b: n
 const did = (move: Move) => { const { tried } = settings.get(); if (!tried.includes(move)) settings.set({ tried: [...tried, move] }); };
 const songBeside = (id: string, dir: number) => STAGES[STAGE_IDS[(STAGE_IDS.indexOf(id) + dir + STAGE_IDS.length) % STAGE_IDS.length]]?.name ?? '';
 /** Where the line lies: its foot, and how far it can be lifted. */
-const room = () => { const h = innerHeight, w = innerWidth, side = h < 480 && w > h, u = Math.min(1.3, Math.max(.78, Math.min(w / 390, h / 760))); return { w, h, u, mid: side ? (w - 124 * u) / 2 : w / 2, foot: h * (side ? .66 : .498), up: h * (side ? .36 : .272) }; };
+const room = () => { const { w, h, u, x1 } = guess(), side = x1 < w; return { w, h, u, mid: x1 / 2, foot: h * (side ? .66 : .498), up: h * (side ? .36 : .272), wide: Math.min(2.1, Math.max(1, w / (430 * u))) }; };
 
 /** All that stands on the ride: the line you lift, three buttons, the sun you pull, the lantern you touch. Left alone, all of it goes. */
 export function RideHud({ world, pad, title, now, favorite, away, onFavorite, onStep, onPage }: Props) {
@@ -138,10 +138,10 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   // Steer, and the ring of the next song comes towards you. Stay with it and you are through.
   const gate = useRef({ k: 0, side: 1, through: false }), names = useMemo(() => [songBeside(s.modeId, -1), songBeside(s.modeId, 1)], [s.modeId]);
   const scene = (t: number): Scene => {
-    const { w, h, u, mid, foot, up } = place, dt = Math.min(.1, Math.max(0, t - last.current)), rings: NonNullable<Scene['rings']> = []; last.current = t;
+    const { w, h, u, mid, foot, up, wide } = place, hill = u * wide, dt = Math.min(.1, Math.max(0, t - last.current)), rings: NonNullable<Scene['rings']> = []; last.current = t;
     shown.current += (goal.current - shown.current) * (quick.current ? 1 : Math.min(1, dt * 7));
     const top = foot - up * shown.current, sway = 1.6 * u;
-    const p = curve([[-24, foot], [mid - 139 * u, foot - 2], [mid - 71 * u, mix(foot - 6, top, .32)], [mid, top], [mid + 71 * u, mix(foot - 6, top, .32)], [mid + 139 * u, foot - 2], [w + 24, foot]], 20).map(([x, y]) => [x, y + sway * Math.sin(x * .021 + t * 1.1)] as const);
+    const p = curve([[Math.min(-24, mid - 280 * hill), foot], [mid - 208 * hill, foot], [mid - 139 * hill, foot - 2], [mid - 71 * hill, mix(foot - 6, top, .32)], [mid, top], [mid + 71 * hill, mix(foot - 6, top, .32)], [mid + 139 * hill, foot - 2], [mid + 208 * hill, foot], [Math.max(w + 24, mid + 280 * hill), foot]], 20).map(([x, y]) => [x, y + sway * Math.sin(x * .021 + t * 1.1)] as const);
     const y = top + sway * Math.sin(mid * .021 + t * 1.1);
     if (grip.current) grip.current.style.transform = `translate(${mid}px,${y.toFixed(1)}px)`;
     if (word.current) word.current.style.transform = `translate(${mid}px,${(y - 34 * u).toFixed(1)}px)`;

@@ -10,7 +10,7 @@ vi.mock('../../state/session', () => ({ getSession: () => session, play: vi.fn((
 
 /** Just enough of a page: a 400 by 800 screen with a lantern on it. */
 class Pad extends EventTarget { clientWidth = 400; clientHeight = 800; setPointerCapture() {} }
-let pad: Pad, lamp: Pad, off: () => void, reach = 0, step: number[] = [], did: string[] = [], dragged = false, calls: string[] = [];
+let pad: Pad, lamp: Pad, off: () => void, reach = 0, step: number[] = [], did: string[] = [], dragged = false, calls: string[] = [], steered: (number | null)[] = [], aimed: number | null = null;
 const spot: { now: Touched } = { now: { on: 'whale', band: 1 } };
 const touchAs = (type: string, id: number, x: number, y: number, t: number, on: Pad = pad) => {
   const e = new Event(type);
@@ -34,11 +34,11 @@ beforeEach(async () => {
   settings = (await import('../../state/store')).settings;
   settings.set({ tide: .5, look: 'sea' });
   const { hold } = await import('./hand');
-  pad = new Pad(); lamp = new Pad(); reach = 0; step = []; did = []; calls = []; dragged = false; sent.length = 0; session.playing = true; session.modeId = 'ocean';
+  pad = new Pad(); lamp = new Pad(); reach = 0; step = []; did = []; calls = []; steered = []; aimed = null; dragged = false; sent.length = 0; session.playing = true; session.modeId = 'ocean';
   spot.now = { on: 'whale', band: 1 };
   const log = (name: string) => () => { calls.push(name); };
-  const ride = { pick: () => spot.now, touched: log('touched'), finger: (x: number | null) => { calls.push(x === null ? 'finger off' : 'finger'); }, height: log('height'), bank: log('bank'), breach: log('breach'), join: () => { calls.push('join'); return true; }, gather: log('gather'), scatter: log('scatter'), settle: log('settle') } as unknown as RideView;
-  off = hold(pad as unknown as HTMLElement, lamp as unknown as HTMLElement, ride, (to) => { if (to !== undefined) reach = Math.max(-1, Math.min(1, to)); return reach; }, { step: (d) => { step.push(d); }, did: (m) => { did.push(m); }, height() {}, dragged(v) { dragged = v; } });
+  const ride = { pick: () => spot.now, touched: log('touched'), finger: (x: number | null) => { calls.push(x === null ? 'finger off' : 'finger'); }, height: log('height'), bank: log('bank'), breach: log('breach'), join: () => { calls.push('join'); return true; }, gather: log('gather'), scatter: log('scatter'), settle: log('settle'), steer: (v: number | null) => { steered.push(v); } } as unknown as RideView;
+  off = hold(pad as unknown as HTMLElement, lamp as unknown as HTMLElement, ride, (to) => { if (to !== undefined) reach = Math.max(-1, Math.min(1, to)); return reach; }, { step: (d) => { step.push(d); }, did: (m) => { did.push(m); }, height() {}, steer(v) { aimed = v; }, dragged(v) { dragged = v; } });
 });
 afterEach(() => { off(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const strands = () => sent.filter((c): c is Extract<ConductCmd, { kind: 'strand' }> => c.kind === 'strand');
@@ -81,6 +81,30 @@ describe('the hand on the ride', () => {
     stroke(100, 420, 106, 640, 170);
     expect(calls).toContain('scatter');
     expect(did).toEqual(['ride-leap', 'ride-swipe', 'ride-swipe', 'ride-scatter']);
+  });
+  it('steers with a slow slide on the animal, as far as you slide, and lets go with the finger', () => {
+    touchAs('pointerdown', 1, 200, 600, 1000);
+    for (let i = 1; i <= 10; i++) touchAs('pointermove', 1, 200 + i * 13.6, 600, 1000 + i * 60);
+    expect(steered.length).toBeGreaterThan(4);
+    expect(aimed).toBeCloseTo(1, 1);
+    expect([...steered].sort((a, b) => a! - b!)).toEqual(steered);
+    touchAs('pointerup', 1, 336, 600, 1620);
+    expect(steered.at(-1)).toBeNull(); expect(aimed).toBeNull();
+    expect(did).toContain('ride-steer');
+    // The song changes when you reach the ring, not when you lift the finger. Fuller or calmer it stays as it was.
+    expect(step).toEqual([]); expect(settings.get().tide).toBe(.5);
+  });
+  it('steers and lifts also when the finger rested first', () => {
+    touchAs('pointerdown', 1, 200, 600, 1000); vi.advanceTimersByTime(900);
+    expect(did).toContain('ride-hold');
+    for (let i = 1; i <= 8; i++) touchAs('pointermove', 1, 200 + i * 10, 600, 1900 + i * 60);
+    expect(aimed).toBeGreaterThan(.3);
+    touchAs('pointerup', 1, 280, 600, 2400);
+    expect(aimed).toBeNull();
+  });
+  it('still takes a quick swipe on the animal as the next song', () => {
+    stroke(300, 600, 120, 604, 130);
+    expect(step).toEqual([1]); expect(steered.filter((v) => v !== null)).toEqual([]);
   });
   it('lets the song follow a slow line, from deep below to bright above', () => {
     spot.now = { on: 'sky', band: 3 };

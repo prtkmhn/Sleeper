@@ -1,6 +1,6 @@
 // All pages of the ride, in one place: which there are, how you get from one to the next, and what lies behind them.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
-import { kindVars, RideCtx, type From, type PageId, type RideApi } from '../kit';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { kindVars, RideCtx, useUnit, type From, type PageId, type RideApi } from '../kit';
 import { All } from './All';
 import { Alarm } from './Alarm';
 import { Body } from './Body';
@@ -37,7 +37,7 @@ type Rest = Omit<RideApi, 'go' | 'back' | 'close' | 'say'>;
 /** The pages stand in front of the ride, one at a time. `open`: which one first. */
 export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onClose(): void }) {
   const [trail, setTrail] = useState<PageId[]>([open]), [way, setWay] = useState<'in' | 'back'>('in'), [going, setGoing] = useState<'in' | 'back' | 'out' | null>(null), [toast, setToast] = useState('');
-  const ref = useRef<HTMLDialogElement>(null), timer = useRef(0), words = useRef(0), busy = useRef(false), page = trail[trail.length - 1], { ride, kind } = api;
+  const ref = useRef<HTMLDialogElement>(null), timer = useRef(0), words = useRef(0), busy = useRef(false), unit = useUnit(), page = trail[trail.length - 1], { ride, kind } = api;
   useEffect(() => { setTrail((t) => t[t.length - 1] === open ? t : [open]); }, [open]);
   useLayoutEffect(() => { const el = ref.current!, back = document.activeElement as HTMLElement | null; if (!el.open) el.showModal(); return () => { el.close(); back?.focus?.({ preventScroll: true }); }; }, []);
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(words.current); }, []);
@@ -60,7 +60,7 @@ export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onCl
   const value = useMemo<RideApi>(() => ({ ...api, go, back, close, say }), [api, go, back, close, say]);
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } };
   return <RideCtx.Provider value={value}>
-    <dialog ref={ref} className="pages" style={kindVars(kind)} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }}>
+    <dialog ref={ref} className="pages" style={{ ...kindVars(kind), '--u': unit + 'px' } as CSSProperties} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }}>
       <Shown key={page} id={page} />
       {toast && <p key={toast} className="page-toast" role="status">{toast}</p>}
     </dialog>

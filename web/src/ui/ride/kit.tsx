@@ -32,11 +32,18 @@ export const useRide = () => useContext(RideCtx);
 /** The room for a page in CSS pixels. `u`: one pixel of the drawing (390 wide) on this screen. */
 export interface Box { w: number; h: number; u: number; x0: number; x1: number; y0: number; y1: number }
 const unit = (w: number, h: number) => Math.min(1.3, Math.max(.78, Math.min(w / 390, h / 760)));
-const guess = (): Box => {
+export const guess = (): Box => {
   const w = typeof innerWidth === 'number' && innerWidth || 390, h = typeof innerHeight === 'number' && innerHeight || 844, side = h < 480 && w > h;
   const u = side ? Math.min(1, Math.max(.78, h / 400)) : unit(w, h);
   return { w, h, u, x0: 0, x1: side ? w - 124 * u : w, y0: (side ? 74 : 132) * u, y1: h - (side ? 14 : 176) * u };
 };
+
+/** The same measure for everything that stands outside a page: the three buttons, a word that passes. */
+export function useUnit() {
+  const [u, set] = useState(() => guess().u);
+  useEffect(() => { const lay = () => set(guess().u); addEventListener('resize', lay); return () => removeEventListener('resize', lay); }, []);
+  return u;
+}
 
 export interface Scene { lines?: { p: Pt[]; look?: Look }[]; rings?: Ring[]; /** x, y, r */ grips?: [number, number, number][]; /** Anything else that belongs in the picture, drawn last. */ over?(g: CanvasRenderingContext2D, t: number): void }
 interface Stage { rings: Ring[]; path?: (t: number) => Pt[] }

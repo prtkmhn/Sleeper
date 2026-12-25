@@ -10,9 +10,9 @@ export default defineConfig({
     apply: 'build',
     async writeBundle({ dir }, bundle) {
       // The first page load predates service worker control. Include lazy sea
-      // code and audio workers as well as the page, but never preload music.
+      // code, the letters and audio workers as well as the page, but never preload music.
       if (!dir) return;
-      const files = Object.keys(bundle).filter(file => /\.(css|js)$/.test(file)).sort();
+      const files = Object.keys(bundle).filter(file => /\.(css|js|woff2)$/.test(file)).sort();
       const worker = join(dir, 'sw.js');
       const source = await readFile(worker, 'utf8');
       await writeFile(worker, source.replace('/* shell */ []', JSON.stringify(files.map(file => '/' + file))));
