@@ -93,3 +93,10 @@
 /* in the old sea the title makes room for the way back */
 .ride-back ~ .g-head { left:138px; right:14px; }
 [data-ride] .places { grid-template-columns:repeat(3,48px); grid-auto-rows:48px; }
+/* A phone on its side: the way out stands at the right, so the words get the whole height. */
+@media (max-height:480px) and (orientation:landscape) {
+  [data-ride] .sheet-backdrop .sheet { bottom:0; width:min(100% - 260px,620px); }
+  [data-ride] .sheet-foot { left:auto; right:env(safe-area-inset-right); top:0; width:130px; align-content:center; padding:0; }
+  [data-ride] .sheet-foot .dock { width:130px; grid-template-columns:1fr; justify-items:center; row-gap:10px; }
+}
+@media (min-width:900px) { [data-ride] .music nav button { min-height:44px; } }
