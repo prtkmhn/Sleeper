@@ -53,12 +53,12 @@ void paint(Spot s,inout Coat o){
   // Rings and blots, crowded on the back and thin on the belly, no two the same size.
   vec3 q=p*vec3(24.,29.,29.)+1.5*vec3(vnoise(p*13.),vnoise(p*13.+5.),vnoise(p*13.+9.)); vec3 g=plates(q,.95);
   float dotty=(1.-smoothstep(.16+.24*g.z,.3+.26*g.z,g.y+.25*(mid-.5)))*step(.3,g.z);
-  float ring=smoothstep(.1,.02,abs(g.y-.52))*step(.62,g.z);
+  float ring=smoothstep(.15,.03,abs(g.y-.50-.12*(mid-.5)))*step(.55,g.z)*smoothstep(.30,.62,vnoise(p*31.+2.));
   float body=smoothstep(.43,.3,p.x);
   c=mix(c,ink(46.,46.,47.),dotty*(.35+.5*back)*(.35+.65*body)*smoothstep(-.75,.1,up));
   c=mix(c,ink(214.,208.,192.),ring*.4*back*body);
   c=mix(c,ink(84.,82.,78.),.55*smoothstep(.36,.47,p.x)*smoothstep(-.2,.6,up));
-  c*=.72+.56*f; c*=.86+.28*mid;
+  c=mix(c,ink(60.,60.,62.),.45*freckles(p,58.,.30)*back); c*=.62+.72*f; c*=.80+.36*mid; c*=.86+.26*ridge(vec3(p.x*20.,p.y*70.,p.z*70.)+big);
   float nose=smoothstep(.492,.5,p.x)*smoothstep(.0,.008,p.y);
   c=mix(c,ink(34.,32.,32.),nose);
   float pad=exp(-pow(length((p-vec3(.486,-.002,sign(p.z)*.017))*vec3(1.,1.,1.))/.02,4.));
@@ -101,10 +101,10 @@ void paint(Spot s,inout Coat o){
   vec3 p=s.p; float up=s.n.y, f=coat(p,40.,270.), big=grain(p*6.), mid=grain(p*17.);
   float back=smoothstep(-.6,.6,up+(big-.5)*.7);
   vec3 c=mix(ink(126.,94.,62.),ink(72.,52.,37.),back);
-  c=mix(c,ink(150.,118.,82.),.55*smoothstep(.34,.42,p.x)*smoothstep(.2,-.4,up)+.3*smoothstep(.55,.75,mid)*back);
+  c=mix(c,ink(150.,118.,82.),.55*smoothstep(.34,.42,p.x)*smoothstep(.2,-.4,up)); c=mix(c,ink(104.,78.,54.),.30*smoothstep(.55,.80,mid)*back); c=mix(c,ink(150.,132.,116.),.40*max(scars(p,10.,.24,1.-step(.5,s.part)),.8*rakes(p,8.,.2)*(1.-step(.5,s.part))));
   // Wet fur parts into darker locks.
   float lock=ridge(vec3(p.x*15.,p.y*52.,p.z*52.)+big);
-  c*=.62+.5*lock; c*=.72+.5*f;
+  c*=.52+.66*lock; c*=.66+.62*f;
   float nose=smoothstep(.492,.5,p.x)*smoothstep(-.001,.007,p.y);
   c=mix(c,ink(26.,22.,21.),nose);
   float pad=exp(-pow(length(p-vec3(.486,0.,sign(p.z)*.014))/.018,4.)), pore=(1.-smoothstep(.1,.26,length(fract(p.xy*165.)-.5)))*pad*(1.-nose);
@@ -204,18 +204,21 @@ void paint(Spot s,inout Coat o){
   // A dark cape, a grey flank, a pale belly, washed into each other like ink.
   float line=p.y+.016*sin(p.x*9.+.6)+.03*(big-.5);
   float cape=smoothstep(.004,.062,line+.022*smoothstep(-.25,.2,p.x)), belly=smoothstep(-.02,-.066,line);
-  vec3 c=mix(ink(128.,141.,150.),ink(68.,79.,90.),cape); c=mix(c,ink(214.,214.,210.),belly);
+  float mid=grain(p*vec3(14.,30.,30.)+2.), hide=ridge(vec3(p.x*24.,p.y*70.,p.z*70.)+2.*big);
+  vec3 c=mix(ink(118.,131.,141.),ink(50.,60.,72.),cape); c=mix(c,ink(214.,214.,210.),belly);
+  // The back is darkest along its ridge, clouded, with a brushed look where the water runs.
+  c=mix(c,ink(34.,42.,53.),.55*smoothstep(.022,.0,abs(p.z))*cape); c=mix(c,ink(104.,116.,126.),.42*smoothstep(.48,.72,mid)*(1.-belly)); c*=.84+.26*hide;
   float blaze=smoothstep(.02,.0,abs(line-.03-.09*(p.x-.12)))*smoothstep(-.32,-.05,p.x)*smoothstep(.2,.05,p.x); c=mix(c,ink(150.,160.,166.),.28*blaze);
   // From the eye to the flipper runs a soft dark stripe.
   float stripe=1.-smoothstep(.003,.012,abs(p.y+.012+.3*(.31-p.x))); c=mix(c,ink(78.,88.,98.),.5*stripe*smoothstep(.225,.25,p.x)*smoothstep(.325,.31,p.x)*step(.03,abs(p.z)));
   if(p.x>.39) c=mix(c,mix(ink(206.,204.,200.),ink(84.,94.,104.),smoothstep(-.04,-.026,p.y)),.8);
   // Life leaves its marks: fine tooth rakes and pale scars.
   float scar=max(scars(p,9.,.34,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part)));
-  c=mix(c,ink(182.,190.,194.),scar*.35*(1.-belly));
-  if(s.part>.5) c=ink(70.,80.,91.)*(.86+.3*big);
+  c=mix(c,ink(176.,184.,190.),(scar*.30+.42*rakes(p,7.5,.34)*(1.-step(.5,s.part)))*(1.-belly));
+  if(s.part>.5) c=mix(ink(54.,63.,74.),ink(92.,102.,112.),.55*mid+.25*s.t)*(.80+.34*big)*(.86+.22*hide);
   if(s.part>1.5 && s.part<2.5) c=mix(c,ink(96.,106.,115.),.4*smoothstep(.2,-.4,up));
-  c*=.9+.2*fine; c*=.93+.14*big;
-  o.c=c; o.high=-.0006*scar+.00035*fine;
+  c*=.84+.30*fine; c*=.90+.18*big;
+  o.c=c; o.high=-.0006*scar+.0005*fine+.0006*hide;
   o.thin=step(.5,s.part)*.12*smoothstep(.6,1.,s.c);
 }` };
 }
@@ -261,7 +264,9 @@ export function humpback(calf = false): Form {
 void paint(Spot s,inout Coat o){
   vec3 p=s.p; float up=s.n.y, big=grain(p*vec3(5.,8.,8.)), mid=grain(p*24.), fine=grain(p*vec3(70.,110.,110.));
   float under=smoothstep(-.25,-.85,up+.9*(big-.5));
-  vec3 slate=mix(ink(${calf ? '74.,84.,94.' : '46.,54.,63.'}),ink(${calf ? '112.,122.,130.' : '80.,90.,99.'}),smoothstep(.35,.75,big)); vec3 white=ink(206.,208.,204.);
+  vec3 slate=mix(ink(${calf ? '74.,84.,94.' : '46.,54.,63.'}),ink(${calf ? '112.,122.,130.' : '80.,90.,99.'}),smoothstep(.40,.78,.6*big+.4*mid)); vec3 white=ink(200.,202.,196.);
+  // Old skin peels off in pale scraps, and a brown film of algae settles in the hollows.
+  float peel=smoothstep(.56,.70,grain(p*vec3(26.,44.,44.)+6.))*smoothstep(.42,.62,grain(p*vec3(5.,9.,9.)+11.)); slate=mix(slate,ink(118.,124.,128.),.42*peel); slate=mix(slate,ink(66.,62.,56.),.40*smoothstep(.52,.74,grain(p*vec3(7.,12.,12.)+17.)));
   vec3 c=mix(slate,white,under*smoothstep(-.28,.02,p.x)*.85);
   float fold=s.part<.5?pleat(p,58.,-.05,.5):0.;
   c*=1.-.5*fold*(.35+.65*under);
@@ -269,12 +274,12 @@ void paint(Spot s,inout Coat o){
   if(s.part>1.5 && s.part<2.5){ float w=smoothstep(.42,.62,mid*.7+.3*big+.35*smoothstep(.25,-.5,up)+.16*smoothstep(.25,.0,s.c)); c=mix(slate,white,w*.92); }
   // Scratches in every direction, and rosettes left by barnacles.
   float scar=max(scars(p,9.,.34,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part)));
-  c=mix(c,white*.8,scar*.42*(1.-under));
+  c=mix(c,white*.8,(scar*.40+.38*rakes(p,6.,.26)*(1.-step(.5,s.part)))*(1.-under)); if(s.part<.5) c=mix(c,white*.72,.5*freckles(p,58.,.10)*(1.-under));
   ${calf ? '' : `vec3 g=plates(p*150.,.9); float crowd=smoothstep(.62,.74,vnoise(p*17.+3.))*(smoothstep(.36,.46,p.x)*smoothstep(.0,-.03,p.y)+step(1.5,s.part)*step(s.part,2.5)*smoothstep(.16,.02,s.c)+.5*step(.5,s.part)*step(s.part,1.5)*smoothstep(.8,1.,s.t));
   float shell=crowd*(1.-smoothstep(.3,.42,g.y))*step(.35,g.z); c=mix(c,ink(188.,184.,168.)*(.55+.9*smoothstep(.05,.3,g.y)),shell); o.high+=.0035*shell*smoothstep(.02,.24,g.y);`}
   // Hairline wrinkles all over the hide.
-  float hide=ridge(vec3(p.x*60.,p.y*22.,p.z*22.)+2.*big);
-  c*=.8+.24*hide+.2*fine;
+  float hide=ridge(vec3(p.x*60.,p.y*30.,p.z*30.)+3.*big+1.5*mid);
+  c*=.70+.30*hide+.28*fine;
   o.c=c; o.high+=-.0042*fold+.0009*hide-.0006*scar+.0004*fine;
 }` };
 }
@@ -306,13 +311,14 @@ void paint(Spot s,inout Coat o){
   vec3 p=s.p; float up=s.n.y, big=grain(p*vec3(9.,13.,13.)), mid=grain(p*34.), fine=grain(p*vec3(90.,140.,140.));
   vec3 a=ink(74.,98.,120.), b=ink(142.,162.,176.);
   // Cloud-shaped mottling, as particular to each whale as a fingerprint.
-  float cloud=smoothstep(.47,.6,big+.22*(mid-.5)), drops=smoothstep(.62,.7,grain(p*vec3(21.,30.,30.)+8.));
-  vec3 c=mix(a,b,cloud*.52+drops*.3); c=mix(c,ink(62.,84.,106.),smoothstep(.42,.3,big)*.6);
+  float cloud=smoothstep(.47,.6,big+.22*(mid-.5)), drops=max(smoothstep(.60,.70,grain(p*vec3(21.,30.,30.)+8.)),.8*freckles(p*vec3(.7,1.,1.),52.,.34));
+  vec3 c=mix(a,b,cloud*.52+drops*.3); c=mix(c,ink(56.,76.,96.),smoothstep(.46,.32,big+.2*(mid-.5))*.65); c=mix(c,ink(50.,68.,88.),.45*freckles(p*vec3(.7,1.,1.)+3.,44.,.22));
   float head=smoothstep(.24,.36,p.x); c=mix(c,ink(82.,106.,127.),head*.6);
   float fold=s.part<.5?pleat(p,76.,-.1,.49):0.; c=mix(c,ink(152.,168.,176.),.3*smoothstep(-.2,-.9,up)); c*=1.-.42*fold;
   if(s.part>1.5&&s.part<2.5) c=mix(c,ink(190.,200.,204.),.6*smoothstep(.1,-.5,up));
   float hide=ridge(vec3(p.x*70.,p.y*30.,p.z*30.)+2.*big);
-  c*=.84+.2*hide+.14*fine; o.c=c; o.high=-.0028*fold+.0006*hide+.0003*fine;
+  float scar=max(scars(p,8.,.30,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part))); c=mix(c,ink(176.,190.,198.),.36*scar);
+  c*=.76+.24*hide+.22*fine; o.c=c; o.high=-.0028*fold+.0008*hide+.0005*fine;
 }` };
 }
 
@@ -353,7 +359,8 @@ void paint(Spot s,inout Coat o){
   float ring=0.; for(int i=0;i<2;i++){ vec3 g=plates(p*vec3(34.,34.,34.)*(1.+.7*float(i)),.9); ring=max(ring,smoothstep(.07,.02,abs(g.y-.24))*step(.72,g.z)); } ring*=smoothstep(.2,.36,p.x);
   float scar=max(scars(p,9.,.34,1.-step(.5,s.part)),scars(p,17.,.22,1.-step(.5,s.part)));
   c=mix(c,ink(178.,176.,172.),(.4*ring+.36*scar)*(.4+.6*smoothstep(.0,.3,p.x)));
-  float hide=ridge(vec3(p.x*66.,p.y*26.,p.z*26.)+2.*big); c*=.8+.26*hide+.16*fine;
+  c=mix(c,ink(142.,138.,132.),.40*smoothstep(.55,.70,grain(p*vec3(24.,40.,40.)+6.))*smoothstep(.45,.65,mid)); c=mix(c,ink(170.,168.,164.),.34*rakes(p,7.,.24)*(1.-step(.5,s.part)));
+  float hide=ridge(vec3(p.x*66.,p.y*26.,p.z*26.)+2.*big); c*=.74+.28*hide+.24*fine;
   o.c=c; o.high=.0075*w*(prune-.6)+.0009*hide-.0008*scar-.0007*ring+.0004*fine;
 }` };
 }
