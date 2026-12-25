@@ -33,12 +33,12 @@ interface Props {
 /** The whole ocean, seen from the side: from the surface down to the abyss, every song an animal at its own depth. */
 export function SoundPicker({ onChoose, onClose, onNavigate, onAuto, onAsk, focusMood = false }: Props) {
   const session = useSession(), { modeId } = session;
-  const { auto, favorites, easy } = useSettings();
+  const { auto, favorites, easy, look } = useSettings();
   const pick = autoPick(session);
   const [mood, setMood] = useState('');
   const leave = (to: string) => sink(() => { onClose(); window.dispatchEvent(new Event(to)); });
   return (
-    <Sheet title="Sounds" onClose={onClose} variant="library"
+    <Sheet title="Sounds" heading={look === 'ride' ? 'Music' : undefined} onClose={onClose} variant="library"
       about={easy ? 'Tap one to hear it.' : 'Every animal here is a song. Scroll down to go deeper, and tap one to hear it.'} initialFocus={focusMood ? '#sound-mood' : undefined}
       left={{ label: 'Ocean map', icon: <Globe />, onClick: () => leave('lull-map') }}
       right={{ label: 'Tools', icon: <Sliders />, onClick: () => leave('lull-tools') }}>

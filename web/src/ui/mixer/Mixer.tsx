@@ -16,6 +16,7 @@ import { Swimmer } from '../water/Swimmer';
 import { Slide } from '../water/Slide';
 import { BEAT_ICON, KELP_ICON, NATURE_LOOK, NOISE_ICON, PIECE_ICON, REEF_ICON, STONES_ICON } from './sounds';
 import { Swells, type Fader } from './Swells';
+import { goodbye, PLAYS, useCrew } from '../ride/crew';
 import './mixer.css';
 
 const ROLE: Partial<Record<Part, string>> = { bells: 'sings the melody', arp: 'plays the light, quick notes', pad: 'holds the long chords', bass: 'carries the low notes', pulse: 'keeps the beat' };
@@ -34,7 +35,7 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
   const written = mixFor(id, { ...st, mixes: {} });
   const [group, setGroup] = useState<Group>(noiseFirst ? 'Nature' : 'Players');
   const [chosen, choose] = useState<Partial<Record<Group, string>>>(noiseFirst ? { Nature: 'noise' } : {});
-  const [alone, setAlone] = useState<string>();
+  const [alone, setAlone] = useState<string>(), mates = useCrew();
 
   const parts = [...new Set(stage.cast.map((c) => c.part))];
   const players = parts.map((part) => stage.cast.filter((c) => c.part === part));
@@ -97,8 +98,10 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
       {st.easy && !noiseFirst && <div className="easy-first">
         {([['music', 'Music', PIECE_ICON], ['animals', 'Animals', <Swimmer id={id} size={44} moving={false} />], ['ambience', 'Nature', NATURE_LOOK.waves.icon]] as [MixKey, string, ReactNode][]).map(([key, name, sign]) =>
           <Slide key={key} big={sign} label={name} name={name + ' loudness'} max={mixLimit(key)} value={mix[key]} onChange={(v) => { listen(); setMixLevel(key, v); }} />)}
+        {st.look === 'ride' && <Crew mates={mates} />}
         <More>Every sound</More>
       </div>}
+      {!(st.easy && !noiseFirst) && st.look === 'ride' && <Crew mates={mates} />}
       <div className="mix-groups" role="tablist">
         {GROUPS.map((g) => <button key={g} role="tab" aria-selected={g === group} className={g === group ? 'word on' : 'word'} onClick={() => { listen(); setGroup(g); }}>{g}</button>)}
       </div>
@@ -144,6 +147,16 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
       </div>
     </Sheet>
   );
+}
+
+/** The animals that swim with you, and how to let one go. */
+function Crew({ mates }: { mates: ReturnType<typeof useCrew> }) {
+  return <section className="crew" aria-label="With you">
+    <h3>With you</h3>
+    {mates.length ? <ul>{mates.map((m) => <li key={m.slot}><b>{cap(m.name ?? 'A friend')}</b><i>{PLAYS[m.voice]}</i>
+      {m.who !== undefined && <button type="button" className="word" aria-label={`Goodbye, ${m.name ?? 'friend'}, who ${PLAYS[m.voice]}`} onClick={() => goodbye(m)}>Goodbye</button>}</li>)}</ul>
+      : <p className="hint">Touch an animal that swims by. It joins you and plays along.</p>}
+  </section>;
 }
 
 const ALONE = .45;
