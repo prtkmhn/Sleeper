@@ -32,7 +32,7 @@ vec3 sea(vec3 r,float d){float t=min((look.w-cam.y)/r.y,1500.),win=max(look.z,0.
  return mix(c,haze(r,d),1.-exp(-t*(.0065+.010*mi)));}
 void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=max(r.y,0.),d=max(dot(r,sun),0.);vec3 c;
  if(r.y<-.0012){c=soft(sea(r,d));}else{
- float g0=1.-exp(-y*3.2);c=mix(hor,top,g0)+lit*.42*g0*(1.-g0)*(1.-night);vec2 k=r.xz/(y+.14);float m=nb(k*vec2(.05,.028)+vec2(T*.0004,.1)).r,fi=texture(N,k*vec2(.31,.036)+vec2(m*.12,T*.0008*(1.+2.*max(look.z,0.)))).g*.6+texture(N,k*vec2(.83,.07)+vec2(m*.3,T*.0011)).r*.4;
+ float g0=1.-exp(-y*3.2);c=mix(hor,top,g0)+lit*.22*g0*(1.-g0)*(1.-night);vec2 k=r.xz/(y+.14);float m=nb(k*vec2(.05,.028)+vec2(T*.0004,.1)).r,fi=texture(N,k*vec2(.31,.036)+vec2(m*.12,T*.0008*(1.+2.*max(look.z,0.)))).g*.6+texture(N,k*vec2(.83,.07)+vec2(m*.3,T*.0011)).r*.4;
  float ci=smoothstep(.40,.74,m)*smoothstep(.30,.72,fi)*smoothstep(.03,.24,y);c+=(lit*.55+sunc*pow(d,6.)*.6)*ci*(1.-.75*night)*(1.08-c)*(.45+.35*max(look.z,0.));
  c+=sunc*(pow(d,5.)*.17+pow(d,40.)*.30+pow(d,320.)*.5+pow(d,7.)*.10*beams(r));
  float disc=smoothstep(.99885,.99960,d);
@@ -50,7 +50,7 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(r.y>.42)return;
   if(d>-amp){vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);d+=(f-.42)*amp*1.9;}
   if(d>0.){if(was<0.){float back=st*d/(d-was);t-=back;q-=r*back;u-=r.xz*back;d=.03;lit_=0;}was=1.;st=max(.07,t*.017)*(1.+2.*A);float a=1.-exp(-(d+.02)*st*24.);
    if(lit_==0||lit_==3){float l1=land(u+sun.xz*1.2)-q.y-sun.y*1.2,l2=land(u+sun.xz*4.6)-q.y-sun.y*4.6;Z=exp(-max(0.,l1+.55)*1.7-max(0.,l2+.3)*.5);}lit_++;
-   float up=clamp((q.y+2.3)/1.7,0.,1.),ao=.50+.50*smoothstep(.05,.62,f);vec3 c=mix(shade*.66,shade*1.02+top*.26,up)*ao+(lit*.50+sunc*(.20+1.2*pow(sd,5.)))*Z*(.30+.70*ao);
+   float up=clamp((q.y+2.3)/1.7,0.,1.),ao=.50+.50*smoothstep(.05,.62,f);vec3 c=mix(shade*.66,shade*1.02+top*.26,up)*ao+(lit*.62+sunc*(.18+1.2*pow(sd,5.)))*Z*(.30+.70*ao);
    float R=length(q.xz-song.xy),k=(R-song.z)/(.35+song.z*.10);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-k*k)*song.w*1.25;vec3 L=q-lamp;c+=vec3(1.,.62,.26)*night*1.1*exp(-dot(L,L)*.9);
    c=mix(c,fog,1.-exp(-t*(.0095+.012*mi)));C+=(1.-A)*a*c;A+=(1.-A)*a;if(A>.985)break;
   }else{st=clamp(-d*.55,.07+.028*t,.5+.11*t);was=d;}
@@ -65,7 +65,7 @@ const air = `${LAND}${SEEN}
 vec3 day(vec3 w,vec3 g,float ao){float df=max(0.,dot(g,sun)*.75+.25),up=.5+.5*g.y;return (mix(shade,top,.4)*1.5*up+shade*.45*(1.-up)+sunc*df*.95)*mix(.55,1.,ao);}
 vec4 air(vec3 c,vec3 w,vec3 cam,float A){vec3 q=un(w);float d=length(w-cam),h=land(q.xz-vec2(0.,go)),up=1.;
  if(d<9.){float k=q.y-h+(nz((q.xz-vec2(0.,go))*.26).b-.55)*.38;up=smoothstep(-.28,.16,k);c=mix(mix(shade,lit,.5),c,.25+.75*up);}
- else{float k=q.y-look.w+(nz((q.xz-vec2(0.,go))*.31+T*.01).r-.5)*.30;c=mix(lit*.75+shade*.30,c,smoothstep(.04,.34,k));up=smoothstep(-.02,.06,k)*seen(cam,w)*smoothstep(96.,72.,d);}
+ else{float k=q.y-look.w+(nz((q.xz-vec2(0.,go))*.31+T*.01).r-.5)*.30;c=mix(lit*.75+shade*.30,c,smoothstep(.04,.34,k));up=smoothstep(-.02,.06,k)*seen(cam,w)*smoothstep(122.,98.,d);}
  c=mix(c,hor,1.-exp(-d*.0065-d*d*.00012));return vec4(c,1.)*up*A;}`;
 
 // Torn cloud that drifts past beside you, above and below: what is close is what tells how fast you are.
@@ -113,7 +113,7 @@ const GOLD: Stops = [
 const BLUE: Stops = [
   [0, { top: [.006, .018, .066], hor: [.060, .120, .250], sunc: [.36, .46, .64], lit: [.26, .36, .58], shade: [.022, .046, .120] }],
   [.30, { top: [.040, .090, .270], hor: [.60, .380, .400], sunc: [1, .520, .320], lit: [.82, .54, .52], shade: [.095, .130, .310] }],
-  [.56, { top: [.050, .205, .530], hor: [.760, .830, .890], sunc: [1, .860, .620], lit: [1, .955, .890], shade: [.250, .385, .620] }],
+  [.56, { top: [.030, .175, .530], hor: [.660, .790, .900], sunc: [1, .860, .620], lit: [1, .955, .890], shade: [.250, .385, .620] }],
   [1, { top: [.040, .230, .610], hor: [.700, .850, .960], sunc: [1, .930, .790], lit: [1, .990, .970], shade: [.350, .500, .730] }],
 ];
 /** A pink dawn, mist on calm water. */
@@ -149,18 +149,18 @@ export const realm: Realm = {
       shoals: [{ id: 'gull', count: 12, size: .66, at: [2.4, 2.1, -13], spread: [1.7, .6, 2.6], speed: .18, swim: [0, .34, 3.4, .03], side: 0, one: .85 }],
       guest: { id: 'dolphin', size: .96, way: 'leap', swim: DOLPHIN },
       props: [
-        { id: 'sky-peak', near: .3, far: .02, size: [15, 22], from: 13, to: 26, every: 50, sight: 92, turn: .05, sink: .02, paint: 640 },
+        { id: 'sky-peak', near: .3, far: .02, size: [15, 22], from: 13, to: 26, every: 50, sight: 118, turn: .05, sink: .02, paint: 640 },
         { id: 'sky-spire', near: .3, far: .02, size: [10.5, 14], from: 6, to: 12, every: 62.5, sight: 80, turn: .06, sink: .03, paint: 560 },
       ],
-      look: [1, .56, .25, -7],
+      look: [1, .59, .25, -7],
     },
     move: {
       carrier: { id: 'dolphin', name: 'dolphin', size: 3.1, swim: [.20, .10, 1.9, .08], seat: .12, lift: .34 },
       friends: [LITTLE_DOLPHIN, { id: 'sailfish', name: 'sailfish', size: 1.35, swim: [.16, .05, 2.6, .1], side: 1, voice: 'clarinet' }, FLYER, CALF],
       shoals: [{ id: 'gull', count: 14, size: .60, at: [2.2, 1.9, -12], spread: [1.7, .5, 2.6], speed: .34, swim: [0, .34, 6, .03], side: 0, one: .85 }],
       guest: { id: 'flyingFish', size: .55, way: 'leap', swim: [.10, .10, 5, .1], side: 1 },
-      props: [{ id: 'sky-peak', near: .3, far: .02, size: [18, 26], from: 15, to: 28, every: 40, sight: 92, turn: .05, sink: .02, paint: 640 }],
-      look: [.8, .54, 1, -9], stops: BLUE,
+      props: [{ id: 'sky-peak', near: .3, far: .02, size: [18, 26], from: 15, to: 28, every: 40, sight: 118, turn: .05, sink: .02, paint: 640 }],
+      look: [.85, .60, 1, -9], stops: BLUE,
     },
     wake: {
       carrier: { id: 'turtle', name: 'turtle', size: 3, swim: [0, 1.0, 1.15, .2], seat: .04 },
