@@ -28,7 +28,7 @@ vec3 way(float i,float t){float a=h(i)*6.283,b=h(i+31.)*2.-1.,r=pow(h(i+7.),.4),
  return c*box*(1.+away*2.4-near*.35)+vec3(0.,away*.5*(h(i+5.)-.3),-away*1.6);}
 void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c,e=way(i,t+.12)-c-2.*d;d.y*=.6;d=normalize(d+vec3(0.,0.,-.075*(1.-.6*min(1.,away))));vec3 s=normalize(cross(d,vec3(0,1,0))),u=normalize(cross(s,d)+s*clamp(dot(e,s)*160.,-1.1,1.1)*(.35+.65*one));s=cross(d,u);ax=mat3(d,u,s);
  q=P;vec3 a=swim(P,K,(ph*(1.+away)+i*1.7)*K.z,side);w=bend(ax*(a*S*(.8+.45*h(i+21.)))+C+c);n=ax*Q;su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
-/** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep. */
+/** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep: they breathe, and wake where the ring of a touch passes. */
 const body = (air: string) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps;uniform sampler2D skin,bump;${COMMON}
 ${air}
 void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.;
@@ -40,7 +40,7 @@ void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n)
  vec3 L=lamp-w;float l2=dot(L,L);c+=al*vec3(1.,.60,.24)*(1.1+3.6*night)*max(0.,dot(g,normalize(L))*.7+.3)/(1.+l2*7.)*1.4;
  vec4 d4=(vec4(.36,.10,-.16,-.42)-q.x)/.17,near=exp(-d4*d4)*lift;float hot=near.x+near.y+near.z+near.w;
  vec3 tint=(near.x*vec3(1.,.50,.24)+near.y*vec3(1.,.70,.38)+near.z*vec3(1.,.88,.66)+near.w*vec3(.80,.92,1.))/max(hot,.001);c+=tint*hot*(.05+.16*al+fr*.85);
- if(lamps>0.){float b=part==4.?1.:part<20.?smoothstep(.10,.40,al.b*al.b-1.4*al.r*al.r):0.;c+=b*mix(al,vec3(.5,.9,1.),.5)*lamps*(.8+1.2*hot+.5*snd.z);}
+ if(lamps>0.){float b=part==4.?1.:part<20.?smoothstep(.10,.40,al.b*al.b-1.4*al.r*al.r):0.;float R=length(w.xz-song.xy),k=(R-song.z)/(.6+song.z*.14);c+=b*mix(al,vec3(.5,.9,1.),.5)*lamps*(.42+.24*sin(T*.55+w.x*1.9)+1.2*hot+.6*snd.z+1.3*exp(-k*k)*song.w);}
  o=air(c,w,cam,A);}`;
 
 const SOFT = `in vec2 uv,p;out vec4 o;uniform sampler2D I;void main(){vec2 e=1./vec2(textureSize(I,0));vec4 c=texture(I,uv)*.28;

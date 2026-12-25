@@ -343,7 +343,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   /** How somebody you meet lies in the water: it looks where it swims, and leans into its turns. */
   const poseOf = (p: Pal) => {
     const joy = p.hop < 0 ? 0 : ease(p.hop), ahead = Math.max(1.6, swim.speed), yaw = Math.atan2(-p.pace[0] * 1.3, ahead), nod = clamp(Math.atan2(p.pace[1] * 1.2, ahead), -.6, .6);
-    return { who: p.who, C: bent([p.at[0], p.at[1] + (p.hop < 0 ? 0 : Math.sin(Math.PI * p.hop) * .55), p.at[2]]), S: p.who.size, seed: p.seed, glow: p.glow, M: turn(Math.PI / 2 + yaw - wind[0] * 14 + .07 * Math.sin(p.swim * .3 + p.seed * 6), nod + .05 * Math.sin(p.swim * .6), clamp(-p.pace[0] * .32, -.7, .7) + roll * 1.6 + .08 * Math.sin(p.swim * .4) + 6.283 * joy) };
+    return { who: p.who, C: bent([p.at[0], p.at[1] + (p.hop < 0 ? 0 : Math.sin(Math.PI * p.hop) * .55), p.at[2]]), S: p.who.size, seed: p.seed, glow: p.going === 'with' ? Math.min(1.4, .10 + p.glow + 1.1 * notes[p.slot]) : p.glow, M: turn(Math.PI / 2 + yaw - wind[0] * 14 + .07 * Math.sin(p.swim * .3 + p.seed * 6), nod + .05 * Math.sin(p.swim * .6), clamp(-p.pace[0] * .32, -.7, .7) + roll * 1.6 + .08 * Math.sin(p.swim * .4) + 6.283 * joy) };
   };
 
   let clear = false;
@@ -386,7 +386,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       animal(bodies.get('rider'), { K: PLAIN4, side: 0, ph: 0, M: sit, C: seat, S: YOU, lift: PLAIN4, A: 1 }, com);
     }
     pals.forEach((q, i) => {
-      const p = company.pals[i], k = q.who.swim, shine_ = p.going === 'with' ? Math.min(1.4, .10 + p.glow + 1.1 * notes[p.slot]) : p.glow;
+      const p = company.pals[i], k = q.who.swim, shine_ = q.glow;
       if (!q.who.own) animal(bodies.get(q.who.id), { K: beatK(k), side: q.who.side ?? 0, ph: p.swim * k[2] + p.seed * 6, M: q.M, C: q.C, S: q.S, lift: [shine_, shine_, shine_, shine_].map((v) => v * .6), A: 1 }, com);
     });
     for (const x of place.props ?? realm.props ?? []) {
