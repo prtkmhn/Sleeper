@@ -120,14 +120,20 @@ export function dress(gl: GL, form: Form, b: Cast, length: number, wide: number,
   if (painter.u.uEngine) gl.uniform1f(painter.u.uEngine, 1);
   for (const [name, list] of Object.entries(form.inks ?? {})) if (painter.u[name]) gl.uniform4fv(painter.u[name], list);
   gl.bindVertexArray(flat.vao);
-  // A little over every edge first, so no seam shows where the sheet was cut.
-  for (const [x, y] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [-2, 0], [2, 0], [0, -2], [0, 2], [0, 0]]) {
+  // The skin itself, then a little over every edge, so no seam shows where the sheet was cut. Each pass lies one step deeper,
+  // so a point that has its colour is never worked out a second time.
+  const deep = gl.createRenderbuffer()!, func = gl.getParameter(gl.DEPTH_FUNC) as number, mask = gl.getParameter(gl.DEPTH_WRITEMASK) as boolean;
+  gl.bindRenderbuffer(gl.RENDERBUFFER, deep); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+  for (const [i, [x, y]] of [[0, 0], [0, 2], [0, -2], [2, 0], [-2, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]].entries()) {
+    gl.depthRange(i / 16, i / 16);
     gl.uniform2f(painter.u.uNudge, x * 2 / w, y * 2 / h);
     gl.drawElements(gl.TRIANGLES, flat.count, flat.indexType, 0);
   }
   gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, held);
-  gl.deleteFramebuffer(fb);
+  gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(deep); gl.depthRange(0, 1); gl.depthFunc(func); gl.depthMask(mask);
   for (const o of Object.values(flat.buffers)) gl.deleteBuffer(o);
   if (flat.index) gl.deleteBuffer(flat.index);
   gl.deleteVertexArray(flat.vao);
