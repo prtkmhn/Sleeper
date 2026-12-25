@@ -15,6 +15,10 @@ export interface BedPiece {
   notes: number[][];
   /** Files that rub against the end of this one, so they never come next. */
   avoid?: string[];
+  /** How badly each piece of the song, in their order here, follows this one, 0..9: measured where both sound. */
+  rub?: number[];
+  /** Seconds at which the recording itself crackles. */
+  mend?: number[];
   /** Where it falls into four parts, in Hz: a touch on the animal that carries the song lifts one of them. */
   cuts?: number[];
 }
@@ -37,8 +41,8 @@ const base = `${import.meta.env?.BASE_URL ?? '/'}beds/`;
 /** Changes whenever the entry of a piece does, so an old recording is never played with new notes. */
 function stamp(piece: BedPiece) {
   let h = 0;
-  // Where its parts lie says nothing about the file.
-  for (const c of JSON.stringify({ ...piece, cuts: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  // Where its parts lie and what it goes with say nothing about the file.
+  for (const c of JSON.stringify({ ...piece, cuts: undefined, rub: undefined, mend: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
 const web: BedHost = {
@@ -52,15 +56,36 @@ const web: BedHost = {
   decode: (data, rate) => new OfflineAudioContext(2, 1, rate).decodeAudioData(data),
 };
 
-/** How much two pieces rub while both sound: 0 when every note of one lies in the other, 1 when none does, far above that when a list says never. */
-export function rub(now: BedPiece, next: BedPiece): number {
-  const n = Math.round(JOIN / 2), at = (p: BedPiece, second: number) => p.notes[Math.max(0, Math.min(p.notes.length - 1, Math.floor(second / 2)))] ?? [];
+/** Takes the crackle out of a recording: a millisecond and a half around the sharpest corner near each time becomes a smooth bridge.
+ *  Browsers cut the first few hundredths of a file differently, so the corner is looked for. */
+export function mend(sound: { sampleRate: number; numberOfChannels: number; getChannelData(c: number): Float32Array }, times: readonly number[]): void {
+  const sr = sound.sampleRate, half = Math.max(4, Math.round(sr * .0007)), step = Math.max(2, half >> 2);
+  for (let c = 0; c < sound.numberOfChannels; c++) {
+    const y = sound.getChannelData(c);
+    for (const t of times) for (let round = 0; round < 3; round++) {
+      const from = Math.max(half + 2 * step, Math.round((t - .05) * sr)), to = Math.min(y.length - half - 2 * step - 1, Math.round((t + .05) * sr));
+      let most = 0, sum = 0, at = 0;
+      for (let i = from; i < to; i++) { const d = Math.abs(y[i + 1] - 3 * y[i] + 3 * y[i - 1] - y[i - 2]); sum += d; if (d > most) { most = d; at = i; } }
+      // Nothing stands out: this side of the recording is fine, or is fine by now.
+      if (most < .004 || most * (to - from) < sum * 18) break;
+      const a = at - half, b = at + half, n = b - a, p = y[a], q = y[b], u = (3 * y[a] - 4 * y[a - step] + y[a - 2 * step]) / 2 / step * n, v = (4 * y[b + step] - 3 * y[b] - y[b + 2 * step]) / 2 / step * n;
+      for (let i = a + 1; i < b; i++) { const x = (i - a) / n, xx = x * x, xxx = xx * x; y[i] = (2 * xxx - 3 * xx + 1) * p + (xxx - 2 * xx + x) * u + (3 * xx - 2 * xxx) * q + (xxx - xx) * v; }
+    }
+  }
+}
+
+/** How badly `next` follows `now`, 0 to 1, and far above that when the list says never. `at`: its place in the song. */
+export function rub(now: BedPiece, next: BedPiece, at = -1): number {
+  const never = now.avoid?.includes(next.file) ? 10 : 0;
+  if (now.rub?.[at] !== undefined) return never + now.rub[at] / 10;
+  // Nobody has measured these two: count the notes they share while both sound.
+  const n = Math.round(JOIN / 2), notes = (p: BedPiece, second: number) => p.notes[Math.max(0, Math.min(p.notes.length - 1, Math.floor(second / 2)))] ?? [];
   let sum = 0;
   for (let i = 0; i < n; i++) {
-    const a = at(now, now.end - JOIN + i * 2 + 1), b = at(next, next.start + i * 2 + 1);
+    const a = notes(now, now.end - JOIN + i * 2 + 1), b = notes(next, next.start + i * 2 + 1);
     sum += a.length && b.length ? 1 - a.filter(x => b.includes(x)).length / Math.min(a.length, b.length) : 0;
   }
-  return sum / n + (now.avoid?.includes(next.file) ? 10 : 0) + (!now.beat !== !next.beat ? .1 : 0);
+  return never + sum / n * .9;
 }
 
 /**
@@ -77,7 +102,7 @@ export class Shuffle {
     if (!this.bag.length) {
       let best = Infinity;
       const least = Math.min(this.count - 1, Math.ceil(this.count / 3));
-      for (let apart = Math.max(least, this.count - 3); apart >= least && best >= 1; apart--) for (let i = 0; i < 40; i++) {
+      for (let apart = Math.max(least, this.count - 3); apart >= least && best >= 1; apart--) for (let i = 0; i < (apart > least ? 40 : 300) && (i < 40 || best >= 1); i++) {
         const { order, worst, sum } = this.deal(apart), cost = worst >= 1 ? worst * 100 : sum / this.count / 2;
         if (cost < best) { best = cost; this.bag = order; }
       }
@@ -203,7 +228,8 @@ export class Beds {
     return { ...all, pieces: pieces.length > 2 ? [...pieces, ...pieces.filter(p => votes.get(p) === 'Love')] : pieces };
   }
   private deal({ pieces }: BedSong): Shuffle {
-    return new Shuffle(pieces.length, this.random, (a, b) => rub(pieces[a], pieces[b]), (a, b) => pieces[a] === pieces[b]);
+    const all = this.songs?.[this.id]?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
+    return new Shuffle(pieces.length, this.random, (a, b) => how[a][b], (a, b) => pieces[a] === pieces[b]);
   }
   /** Nothing is left that you do not hate. A song never goes silent, so then all of it plays. */
   get allHated(): boolean { return !!this.songs?.[this.id]?.pieces.every(p => this.vote(p.file) === 'Pass'); }
@@ -342,6 +368,7 @@ export class Beds {
   private async decode(s: Playing): Promise<void> {
     const { piece, bytes } = s.data!, buffer = await this.host.decode(bytes, piece.rate ?? 48000);
     if (s !== this.song || !s.spec.pieces.includes(piece)) return;
+    if (piece.mend) mend(buffer, piece.mend);
     s.ready = { piece, buffer };
     s.data = undefined;
   }

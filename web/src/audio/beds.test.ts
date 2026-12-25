@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Vote } from '../core/auditions';
 import type { BedPlan } from '../dsp/bed';
-import { Beds, JOIN, meet, overlap, Shuffle, type BedHost, type BedPiece } from './beds';
+import { Beds, JOIN, meet, mend, overlap, rub, Shuffle, type BedHost, type BedPiece } from './beds';
 
 const piece = (file: string, more: Partial<BedPiece> = {}): BedPiece => ({ file, start: 1, end: 61, notes: Array.from({ length: 31 }, () => [0, 4, 7]), ...more });
 const list = (pieces: BedPiece[]) => ({ version: 1, songs: { focus: { key: 'G', tempo: 80, pieces } } });
@@ -49,7 +49,7 @@ function setup(pieces: BedPiece[], change: Partial<BedHost> = {}, votes: Record<
   const host: BedHost = {
     list: async () => list(pieces),
     fetch: async (p) => p.file as unknown as ArrayBuffer,
-    decode: async (file, rate) => ({ file, length: 60 * rate, numberOfChannels: 2 }) as unknown as AudioBuffer,
+    decode: async (file, rate) => ({ file, length: 60 * rate, numberOfChannels: 2, sampleRate: rate, getChannelData: () => new Float32Array(0) }) as unknown as AudioBuffer,
     ...change,
   };
   const beds = new Beds((p) => plans.push(p), host, Math.random, (file) => votes[file]);
@@ -96,7 +96,7 @@ describe('recorded music without end', () => {
   it('plays the real list of every song for ten hours without a hole and without a near repeat', async () => {
     const file = JSON.parse(readFileSync('public/beds/beds.json', 'utf8')) as ReturnType<typeof list>;
     for (const [id, song] of Object.entries(file.songs)) {
-      const s = setup([], { list: async () => file as never, decode: async (f, rate) => ({ file: f, length: 60 * rate, numberOfChannels: 2 }) as unknown as AudioBuffer });
+      const s = setup([], { list: async () => file as never, decode: async (f, rate) => ({ file: f, length: 60 * rate, numberOfChannels: 2, sampleRate: rate, getChannelData: () => new Float32Array(0) }) as unknown as AudioBuffer });
       await s.start(id);
       await s.run(36000, 1);
       const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.max(1, song.pieces.length - 4);
@@ -141,6 +141,23 @@ describe('recorded music without end', () => {
     await s.run(170); // The lost one is asked for again in its turn, and no turn is missed.
     expect(new Set(s.clock.played.filter(p => p.until > p.at + 1).slice(0, 3).map(p => p.file)).size).toBe(3);
     expect(s.most()).toBeLessThanOrEqual(2);
+  });
+
+  it('takes the crackle out of a recording and leaves the rest of it alone', () => {
+    const sr = 24000, y = Float32Array.from({ length: sr * 2 }, (_, i) => .2 * Math.sin(i / sr * 2 * Math.PI * 330) + .1 * Math.sin(i / sr * 2 * Math.PI * 92)), clean = y.slice(), at = 24500;
+    [.3, -.25, .12].forEach((v, k) => { y[at + k] += v; });
+    mend({ sampleRate: sr, numberOfChannels: 1, getChannelData: () => y }, [1.04, .5]);
+    let off = 0; for (let i = 0; i < y.length; i++) { if (Math.abs(i - at) > 60) expect(y[i]).toBe(clean[i]); off = Math.max(off, Math.abs(y[i] - clean[i])); }
+    expect(off).toBeLessThan(.02); // Of a crackle of .3.
+  });
+
+  it('lets pieces follow each other that go well together, and never those a list forbids', () => {
+    const a = piece('a', { rub: [9, 1, 8], avoid: ['c'] });
+    expect(rub(a, piece('b'), 1)).toBeCloseTo(.1); expect(rub(a, piece('c'), 2)).toBeGreaterThan(9);
+    expect(rub(piece('x'), piece('y'))).toBe(0); expect(rub(piece('x'), piece('y', { notes: Array.from({ length: 31 }, () => [1, 6]) }))).toBeCloseTo(.9);
+    // In a circle of eight every piece goes well with the next one only.
+    const order = new Shuffle(8, Math.random, (x, y) => (y === (x + 1) % 8 ? 0 : .9)), seen = Array.from({ length: 400 }, () => order.next());
+    expect(seen.filter((x, i) => i && x === (seen[i - 1] + 1) % 8).length).toBeGreaterThan(200);
   });
 
   it('starts a piece where its bar lines meet those of the piece before', () => {
