@@ -29,6 +29,8 @@ beforeEach(async () => {
   const store = new Map<string, string>();
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } });
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout: (f: () => void, ms: number) => setTimeout(f, ms) }));
+  // Older versions of Node have no navigator of their own.
+  vi.stubGlobal('navigator', {});
   settings = (await import('../../state/store')).settings;
   settings.set({ tide: .5, look: 'sea' });
   const { hold } = await import('./hand');
