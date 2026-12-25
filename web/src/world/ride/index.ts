@@ -373,7 +373,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     (place.shoals ?? []).forEach((x, i) => {
       const b = bodies.get(x.id), n = Math.max(3, Math.round(x.count * crowd / 2));
       if (!b) return;
-      use(gl, paint.shoal, { ...com, ...wearing(b), K: x.swim, side: x.side ?? 1, ph: time, speed: x.speed * (.7 + swim.fast), box: x.spread, S: x.size, away, near, lift: [0, 0, music[2] * .3, music[3] * .3], A: 1 });
+      use(gl, paint.shoal, { ...com, ...wearing(b), K: x.swim, side: x.side ?? 1, one: x.one ?? 0, ph: time, speed: x.speed * (.7 + swim.fast), box: x.spread, S: x.size, away, near, lift: [0, 0, music[2] * .3, music[3] * .3], A: 1 });
       gl.bindVertexArray(b.mesh.vao);
       for (const k of [0, 1]) { const q = flocks[i * 2 + k]; if (!q) continue; gl.uniform3f(paint.shoal.u.C[0], q.side * x.at[0] + lean * .4, q.y - 2.6 * ease(under), q.z); gl.drawElementsInstanced(gl.TRIANGLES, b.mesh.count, b.mesh.indexType, 0, n); }
     });

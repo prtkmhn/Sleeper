@@ -51,7 +51,7 @@ export interface Prop {
   sight?: number;
 }
 /** Many small ones together, flying by themselves. */
-export interface Shoal { id: string; count: number; size: number; /** Beside your way and how high; `at[2]` metres ahead at the start. Then you overtake them. */ at: V3; spread: V3; speed: number; swim: readonly [number, number, number, number]; side?: number }
+export interface Shoal { id: string; count: number; size: number; /** Beside your way and how high; `at[2]` metres ahead at the start. Then you overtake them. */ at: V3; spread: V3; speed: number; swim: readonly [number, number, number, number]; side?: number; /** 0..1: they fly and turn as one flock. */ one?: number }
 /** Who comes when you touch the clouds, the sand or the leaves. `leap`: out and back in an arc. `dart`: past you and away. */
 export interface Guest { id: string; size: number; way: 'leap' | 'dart'; swim: readonly [number, number, number, number]; side?: number }
 
