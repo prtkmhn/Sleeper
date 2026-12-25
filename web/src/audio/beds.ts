@@ -102,7 +102,7 @@ export class Shuffle {
     if (!this.bag.length) {
       let best = Infinity;
       const least = Math.min(this.count - 1, Math.ceil(this.count / 3));
-      for (let apart = Math.max(least, this.count - 3); apart >= least && best >= 1; apart--) for (let i = 0; i < (apart > least ? 40 : 300) && (i < 40 || best >= 1); i++) {
+      for (let apart = Math.max(least, this.count - 3); apart >= least && best >= 1; apart--) for (let i = 0; i < (apart > least ? 150 : 300) && (i < 40 || best >= 1); i++) {
         const { order, worst, sum } = this.deal(apart), cost = worst >= 1 ? worst * 100 : sum / this.count / 2;
         if (cost < best) { best = cost; this.bag = order; }
       }

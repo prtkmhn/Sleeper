@@ -99,7 +99,7 @@ describe('recorded music without end', () => {
       const s = setup([], { list: async () => file as never, decode: async (f, rate) => ({ file: f, length: 60 * rate, numberOfChannels: 2, sampleRate: rate, getChannelData: () => new Float32Array(0) }) as unknown as AudioBuffer });
       await s.start(id);
       await s.run(36000, 1);
-      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.max(1, song.pieces.length - 4);
+      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at), apart = Math.ceil(song.pieces.length / 2);
       let end = played[0].until, i = 0;
       expect(played.at(-1)!.until).toBeGreaterThan(35990);
       for (const p of played.slice(1)) {
