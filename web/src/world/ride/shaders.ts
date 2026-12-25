@@ -33,13 +33,8 @@ const body = (air: string) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o
 ${air}
 void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.,thin=0.;
  if(part==24.){vec3 d=normalize(q-vec3(eye.xy,eye.z*sign(q.z))),l=normalize(look3*vec3(1.,1.,sign(q.z)));float r=acos(clamp(dot(d,l),-1.,1.));al=mix(vec3(.02),sqrt(iris),smoothstep(.45,.56,r));wet=1.;}
-<<<<<<< HEAD
  else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):part==29.?vec3(.045,.080,.050):vec3(.14,.13,.12);
- else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb;ao=b.a;vec3 d=(b.rgb-.5)/.42;d.z*=sx.z;g=normalize(g+ax*d);}
-=======
- else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):vec3(.14,.13,.12);
  else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb*(.70+.46*a.rgb);ao=b.a;thin=1.-a.a;vec3 d=(b.rgb-.5)/.42;d.z*=sx.z;g=normalize(g+ax*d);}
->>>>>>> e53cc1c
  vec3 c=al*day(w,g,ao);
  float fr=pow(1.-max(0.,dot(g,e)),3.2);c+=mix(hor,sunc,.6)*fr*(.35+.65*max(0.,dot(-e,sun)))*.8;vec3 hv=normalize(e+sun);float s_=max(0.,dot(g,hv));c+=sunc*pow(s_,26.)*(.12+wet);
  // Wet skin has a broad soft sheen that follows every fold, and light comes through the thin edge of a fin.
