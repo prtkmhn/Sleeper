@@ -14,7 +14,7 @@ const VS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(loc
 void main(){vec3 v=V*(a.xyz-cam);float z=max(.3,-v.z),r=max(least,a.w*F/z),R=r+blur*abs(1./z-1./focus);q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;kind=b.y;seed=b.z;
  float k=b.x*min(1.,r*r/(R*R)*(kind>.5&&kind<1.5?1.:2.2))*smoothstep(.35,1.2,-v.z);c=vec4(d.rgb*k,k*d.a);vec2 p=v.xy/z*F+q*R;gl_Position=vec4(p.x/asp,p.y,0.,-v.z>.3?1.:-1.);}`;
 const FS = `in vec2 q;in vec4 c;in float kind,seed;out vec4 o;void main(){float d=length(q),s;if(d>1.)discard;
- if(kind<.5){float e=smoothstep(1.,.86,d);s=e*(.16+.9*smoothstep(.62,.93,d)*(.55+.45*q.y))+1.4*smoothstep(.26,.0,length(q-vec2(-.34,.42)));}
+ if(kind<.5){float e=smoothstep(1.,.90,d),r=smoothstep(.72,.97,d);s=e*(.05+.42*r*r*(.6+.4*q.y))+.9*smoothstep(.17,.0,length(q-vec2(-.36,.46)))+.25*smoothstep(.30,.0,length(q-vec2(.34,-.5)));}
  else if(kind<1.5){float a=atan(q.y,q.x);s=smoothstep(1.,.1,d+.10*sin(a*3.+seed*9.)+.06*sin(a*5.-seed*17.));s*=s;}
  else s=exp(-d*d*7.)*1.1-.001;o=c*max(s,0.);}`;
 export const SPRAY: [string, string] = [VS, FS];
@@ -34,7 +34,7 @@ export class Spray {
   add(from: Trail, at: readonly number[], go: readonly number[] = [0, 0, 0], big = 1, bright = 1): void {
     if (this.all.length >= MOST) this.all.shift();
     const r = Math.random;
-    this.all.push({ x: at[0], y: at[1], z: at[2], vx: go[0], vy: go[1] + from.rise * (.6 + .8 * r()), vz: go[2], size: from.size * big * (.45 + .95 * r() ** 2), t: 0, life: from.life * (.7 + .6 * r()), bit: KIND[from.bit], seed: r(), c: from.c, solid: from.solid ?? 0, bright });
+    this.all.push({ x: at[0], y: at[1], z: at[2], vx: go[0], vy: go[1] + from.rise * (.6 + .8 * r()), vz: go[2], size: from.size * big * (.32 + 1.1 * r() ** 4), t: 0, life: from.life * (.7 + .6 * r()), bit: KIND[from.bit], seed: r(), c: from.c, solid: from.solid ?? 0, bright });
   }
   /** Many at once, out of one point. */
   burst(from: Trail, at: readonly number[], n: number, push: number, up = 0, big = 1, bright = 1): void {

@@ -26,7 +26,7 @@ export const realm: Realm = {
   id: 'reef', sky: waterSky(.55, 1), land: land.replace('nz4(q*.25)', 'textureLod(N,q*.25,1.)'), floor, air: waterAir(.075, .75), stops,
   props: [{ id: 'reef-rock', near: .3, far: .1, size: [.7, 3.4], from: 1.7, to: 9, every: 2, turn: .25, sink: .06 }],
   lens: { near: 1, far: .75, glow: .3, shade: .2 },
-  trail: { bit: 'ring', c: [.86, .98, 1], size: .062, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.50, .52, .44], size: .30, life: 3, rise: .06, solid: .55 }, dust: { c: [.34, .42, .42], size: .009, fall: .02, count: 130 }, veil: [.55, .92, .98],
+  trail: { bit: 'ring', c: [.86, .98, 1], size: .045, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.50, .52, .44], size: .30, life: 3, rise: .06, solid: .55 }, dust: { c: [.34, .42, .42], size: .009, fall: .02, count: 130 }, veil: [.55, .92, .98],
   places: {
     focus: {
       carrier: { id: 'manta', name: 'manta', size: 3, swim: [.05, .72, 1.15, .06], seat: .08 },
@@ -35,7 +35,7 @@ export const realm: Realm = {
       guest: { id: 'parrotfish', size: .55, way: 'dart', swim: FISH, side: 1 }, look: [0, 0, 0, 0],
     },
     deeperfocus: {
-      carrier: { id: 'whaleShark', name: 'whale shark', size: 4, swim: [.17, .06, 1.0, .1], side: 1, seat: .06 },
+      carrier: { id: 'whaleShark', name: 'whale shark', size: 4, swim: [.17, .06, 1.0, .1], side: 1, seat: .15 },
       friends: [SHARK, MANTA, TURTLE, PARROT, RAY],
       shoals: [{ id: 'tang', count: 22, size: .24, at: [1.7, .3, -9], spread: [.7, .5, 1], speed: .35, swim: FISH }],
       guest: { id: 'tang', size: .5, way: 'dart', swim: FISH, side: 1 }, look: [0, 0, 0, 0],

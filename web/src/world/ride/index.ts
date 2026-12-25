@@ -331,7 +331,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     if (under > .3 || !skin) return;
     const at = (p: readonly number[]) => apply(body.M, swims(p, [me.swim[0] * swim.reach, me.swim[1] * swim.reach, me.swim[2], me.swim[3]], swim.stroke, me.side ?? 0).map((v) => v * body.S)).map((v, i) => v + body.C[i]);
     if (from) {
-      owed += dt * (2 + 26 * swim.fast * swim.fast + 9 * swim.fast) * (.45 + 1.1 * Math.max(0, swim.push)) * (1 - .8 * Math.max(rest, calm)) * (best > 1 ? .5 : 1);
+      owed += dt * (4 + 40 * swim.fast * swim.fast + 14 * swim.fast) * (.45 + 1.1 * Math.max(0, swim.push)) * (1 - .8 * Math.max(rest, calm)) * (best > 1 ? .5 : 1);
       while (owed > 1) { owed--; const p = at(skin.tips[Math.random() < .42 ? 0 : Math.random() < .72 ? 1 : 2]); spray.add(from, p.map((v) => v + (Math.random() - .5) * .10), [(Math.random() - .5) * .3, (Math.random() - .5) * .2, -.35 * swim.speed * Math.random()], 1, .55 + .45 * Math.random()); }
     }
     if (stir && land) {

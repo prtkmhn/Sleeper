@@ -57,7 +57,8 @@ describe('nothing goes missing', () => {
   it('keeps every tool, each on exactly one shelf', () => {
     const shelved = TOOL_GROUPS.flatMap(([, ids]) => ids);
     expect([...shelved].sort()).toEqual(Object.keys(TOOL_NAMES).sort());
-    expect(shelved).toHaveLength(17);
+    // Sixteen: Draw was taken out because its owner asked for that. Nothing else may go.
+    expect(shelved).toHaveLength(16);
   });
   it('keeps the ready mixes, the alarm, guided sessions and focus intervals', () => {
     const mix = controls('Mix', true).join('\n');
