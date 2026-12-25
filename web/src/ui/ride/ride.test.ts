@@ -97,6 +97,11 @@ describe('the hand on the ride', () => {
     expect(calls).toContain('gather');
     expect(new Set(strands().map((c) => c.band)).size).toBe(4);
   });
+  it('names the animal and the ground of the place you are in', async () => {
+    const { MOVES, say } = await import('./hand');
+    for (const m of MOVES) for (const text of [m.text, m.move, m.does]) expect(say(text, { name: 'manta', ground: 'the sand' })).not.toMatch(/[{}]|whale|cloud/);
+    expect(say('Touch the {animal} to begin', { name: 'manta', ground: '' })).toBe('Touch the manta to begin');
+  });
   it('asks an animal you tap to join you, and only then', () => {
     spot.now = { on: 'calf', band: 2, who: 7 };
     stroke(300, 400, 301, 401, 80);

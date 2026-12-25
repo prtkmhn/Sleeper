@@ -7,6 +7,7 @@ import { loadBank } from './bank';
 import { Beds } from './beds';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
+import type { FriendVoice } from '../dsp/friends';
 
 type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
@@ -164,6 +165,7 @@ export class LullPlayer {
     this.send({ type: 'ambience', a: this.lastAmbience });
     this.setTide(this.lastTide);
     if (this.lastCarry) this.setCarry(true);
+    for (const [slot, { voice, pan }] of this.friends) this.conduct({ kind: 'friend', slot, voice, pan });
     loadBank((bank, buffers) => {
       if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
@@ -267,6 +269,12 @@ export class LullPlayer {
   /** One animal carries the whole song: only the recording plays, and a touch lifts a part of it. */
   setCarry(on: boolean): void { this.lastCarry = on; this.conduct({ kind: 'carry', on }); }
   private lastCarry = false;
+  /** An animal comes along on the ride and plays one note of the chord, or swims off (null). Slot 0 deep .. 4 high, pan -1..1. */
+  friend(slot: number, voice: FriendVoice | null, pan = 0): void {
+    if (voice) this.friends.set(slot, { voice, pan }); else this.friends.delete(slot);
+    this.conduct({ kind: 'friend', slot, voice, pan });
+  }
+  private friends = new Map<number, { voice: FriendVoice; pan: number }>();
 
   /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void { this.send({ type: 'conduct', cmd }); }

@@ -17,6 +17,7 @@ import { Lens } from './lens';
 import { type Beat, Pace } from './pace';
 import type { Frame, Place, Realm, Voice } from './realm';
 import { fetchRealm, homeOf, nightAt } from './realms';
+import { Spray, type Trail } from './spray';
 import { SHARED, shadersOf } from './shaders';
 import { clamp, ease, mix, palette, SUN } from './sky';
 
@@ -40,6 +41,8 @@ export interface RideView {
   breach(): void;
   /** The animal you touched joins you, or says goodbye. True: it joined. Undefined: nothing changed. */
   join(at: Touched): boolean | undefined;
+  /** Where an animal you meet is on the glass, by its number in `Touched.who`. */
+  where(who: number): [number, number] | undefined;
   /** Told whenever somebody joins or leaves. */
   onJoin: Joining | undefined;
   /** Who is with you now, by their place in the chord. */
@@ -56,7 +59,9 @@ export interface RideView {
   /** Flies to the place of a song. */
   go(song: string): void;
   /** Where you are, or where you are flying to. */
-  readonly place: { song: string; name: string; friends: string[]; night: boolean; sky: boolean };
+  readonly place: { song: string; name: string; ground: string; friends: string[]; night: boolean; sky: boolean };
+  /** Your animal is here: you can touch it. */
+  readonly there: boolean;
   /** How bright it is behind the words, 0..1. */
   readonly light: number;
   readonly sunAt: Spot;
@@ -75,19 +80,28 @@ const viewOf = (down: number, roll: number) => { const c = Math.cos(down), s = M
 const QUARTER = [.36, .10, -.16, -.42];
 /** By how well the device keeps up: pixels per point, the short side of the clouds, how many of a shoal swim, how far things stand. */
 const TIERS = [[2, 340, 1, 62], [1.8, 300, .8, 54], [1.35, 235, .5, 44], [1, 165, .3, 34]] as const;
+/** What lies below you, in one word. */
+const GROUND = { clouds: 'the clouds', reef: 'the sand', kelp: 'the leaves', deep: 'the dark below' } as const;
+/** The light of your lantern, as it flies around somebody who joins you. */
+const JOY: Trail = { bit: 'spark', c: [1, .70, .32], size: .045, life: 2.4, rise: .10 };
+/** As `swim` in the shader: where a point of the skin is in its stroke. */
+const swims = ([x, y, z]: readonly number[], k: readonly number[], w: number, side: number): V3 => {
+  const t = clamp(.35 - x), o = Math.max(0, Math.abs(z) - k[3]), b = k[0] * t * t * Math.sin(w - t * 2.6) + k[0] * .05 * Math.sin(w);
+  return [x, y + b * (1 - side) + k[1] * o * Math.sin(w * .9 - o * 2.4 + .6) + o * k[1] * .12, z + b * side];
+};
 /** How tall you are. */
 const YOU = .50;
 const WORDS = 9000;
 
 /** A sculpted animal in its painted skin, and what was measured on it. */
-interface Body { mesh: Mesh; low?: Mesh; born: number; skin: WebGLTexture; bump: WebGLTexture; eye: readonly number[]; look3: V3; iris: V3; wide: number[]; top(x: number): number }
+interface Body { mesh: Mesh; low?: Mesh; born: number; /** The ends of its fins and of its tail. */ tips: V3[]; skin: WebGLTexture; bump: WebGLTexture; eye: readonly number[]; look3: V3; iris: V3; wide: number[]; top(x: number): number }
 /** One part of the world with its shaders ready, and the place of one song in it. */
 interface Stage { song: string; realm: Realm; place: Place; paint: Record<string, Paint> }
 interface Guest { x: number; z: number; t: number; side: number; slow: number }
 interface Flock { z: number; side: number; y: number }
 
 export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Promise<World & { ride: RideView }> {
-  const maybe = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
+  const maybe = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (!maybe) throw new Error('no-webgl2');
   const gl: GL = maybe, say = (text: string, f: number) => host.progress?.(text, f);
   const half = !!(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
@@ -117,13 +131,15 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
   // The animals are sculpted beside the page; until they are there you already fly.
   const bodies = new Map<string, Body | undefined>();
   const wear = (id: string, [c, far]: Cast[], wide: number): Body => {
-    const form = formOf(id)!, mesh = dress(gl, form, c, 1, wide), low = far && dress(gl, form, far, 1, wide, mesh), coat = coatOf(mesh)!, reach = [0, 0, 0, 0], tops = new Float32Array(24).fill(-9);
+    const form = formOf(id)!, mesh = dress(gl, form, c, 1, wide), low = far && dress(gl, form, far, 1, wide, mesh), coat = coatOf(mesh)!, reach = [0, 0, 0, 0], tops = new Float32Array(24).fill(-9), tips: V3[] = [[0, 0, 0], [0, 0, 0], [9, 0, 0]];
     for (let i = 0; i < c.pos.length; i += 3) {
       const x = c.pos[i], q = x > .23 ? 0 : x > -.03 ? 1 : x > -.29 ? 2 : 3, at = clamp(Math.floor((x + .6) * 20), 0, 23);
       reach[q] = Math.max(reach[q], Math.abs(c.pos[i + 2]));
+      const p: V3 = [x, c.pos[i + 1], c.pos[i + 2]];
+      if (p[2] > tips[0][2]) tips[0] = p; if (p[2] < tips[1][2]) tips[1] = p; if (x < tips[2][0]) tips[2] = p;
       if (Math.abs(c.pos[i + 2]) < .045) tops[at] = Math.max(tops[at], c.pos[i + 1]);
     }
-    return { mesh, low, born: time, skin: coat.skin, bump: coat.bump, eye: coat.eye, look3: coat.look, iris: coat.iris, wide: reach.map((v) => clamp(v * .8, .13, .36)), top: (x) => Math.max(.02, tops[clamp(Math.floor((x + .6) * 20), 0, 23)]) };
+    return { mesh, low, born: time, tips, skin: coat.skin, bump: coat.bump, eye: coat.eye, look3: coat.look, iris: coat.iris, wide: reach.map((v) => clamp(v * .8, .13, .36)), top: (x) => Math.max(.02, tops[clamp(Math.floor((x + .6) * 20), 0, 23)]) };
   };
   const call = (id: string, details: number[], wide: number) => {
     if (bodies.has(id)) return;
@@ -150,7 +166,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       for (const m of [b.mesh, b.low]) if (m) { Object.values(m.buffers).forEach((x) => gl.deleteBuffer(x)); if (m.index) gl.deleteBuffer(m.index); gl.deleteVertexArray(m.vao); }
     }
   };
-  const company = new Company(), swim = new Pace();
+  const company = new Company(), swim = new Pace(), spray = new Spray(gl);
+  let owed = 0, owedLow = 0;
   let time = 0;
   let here = first, coming: Stage | undefined, heading = first.song;
   invite(here);
@@ -201,7 +218,6 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       for (let i = 0; i < count; i++) { const w = words[i * 4 + 3]; if (w >= NEVER) words[i * 4 + 3] = when.get(w - NEVER) ?? time; }
       sent = 0; gone = time + .1 + groups.length * step + 2.2;
     },
-    wake: () => false, free() {}, drawn: 0, touch: () => false,
     breathe(b) { calmGo = b === null ? 0 : 1; if (b !== null) breath = b; wake(); },
     // The ride has its own night: the sun goes down with the timer.
     sink() {},
@@ -303,8 +319,26 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     cam = [camx + tilt[0] * 1.6, (1.95 - .25 * fast) * (.45 + .55 * dist / 5.1) + .35 * bob + .22 * high + .3 * Math.max(0, jump) - tilt[1] * .8, dist];
     const lie = -lean * .45 + .035 * sway + roll * 2.2;
     body = { C: [sway * .14 + lean * .5, y + .035 * swim.push * (1 - .6 * fast), 0], M: turn(Math.PI / 2 - lean * .35 - wind[0] * 14, .05 * Math.cos(time * .55) * still + calm * .08 * (breath - .5) + (highGo - high) * .16 + slope + .022 * Math.cos(swim.stroke) * (1 - fast * .6), lie), S: me.size };
+    leave(dt, me, free, jump);
     // Those you meet stay in the picture, however low you fly.
     company.step(dt, { pool: here.place.friends.filter((f) => f.own || bodies.get(f.id)), wide: asp / F, fast, near, away, lean, low: Math.max(free, -.72) * .6 + .1 - 2.6 * gone_, open: under < .5 && !coming && !calmGo, still });
+  }
+  /** What motion leaves behind: a glide hardly anything, a hard stroke a whole string of it. */
+  function leave(dt: number, me: Place['carrier'], free: number, jump: number) {
+    const { trail: from, stir, land } = here.realm, skin = bodies.get(me.id);
+    spray.step(dt, swim.speed);
+    if (up >= 0 && from) for (const [at, n] of [[.2, 34], [.97, 46]]) if (up >= at && up - dt / 5.4 < at) spray.burst(from, [body.C[0], body.C[1] + (n > 40 ? .1 : -.2), -.2], n, 2.4, 1.5, 1.7);
+    if (under > .3 || !skin) return;
+    const at = (p: readonly number[]) => apply(body.M, swims(p, [me.swim[0] * swim.reach, me.swim[1] * swim.reach, me.swim[2], me.swim[3]], swim.stroke, me.side ?? 0).map((v) => v * body.S)).map((v, i) => v + body.C[i]);
+    if (from) {
+      owed += dt * (2 + 26 * swim.fast * swim.fast + 9 * swim.fast) * (.45 + 1.1 * Math.max(0, swim.push)) * (1 - .8 * Math.max(rest, calm)) * (best > 1 ? .5 : 1);
+      while (owed > 1) { owed--; const p = at(skin.tips[Math.random() < .42 ? 0 : Math.random() < .72 ? 1 : 2]); spray.add(from, p.map((v) => v + (Math.random() - .5) * .10), [(Math.random() - .5) * .3, (Math.random() - .5) * .2, -.35 * swim.speed * Math.random()], 1, .55 + .45 * Math.random()); }
+    }
+    if (stir && land) {
+      // Low over the sand every stroke lifts a little of it.
+      owedLow += dt * clamp((-.55 - free) * 2.2 + jump * -.5) * (4 + 10 * swim.fast);
+      while (owedLow > 1) { owedLow--; const p = at(skin.tips[Math.random() < .5 ? 0 : 1]); spray.add(stir, [p[0] * (.6 + .5 * Math.random()), Math.min(p[1], body.C[1]) - .8, p[2] + .5], [(Math.random() - .5) * .5, .12, 0], 1.2); }
+    }
   }
   /** How somebody you meet lies in the water: it looks where it swims, and leans into its turns. */
   const poseOf = (p: Pal) => {
@@ -380,13 +414,14 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     }
     realm.bodies?.(f);
     const eye = realm.lens ?? { near: .9, far: .7, glow: .5, shade: .4 }, ahead = glass([wind[0] * 900, wind[1] * 900, -29]), focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]), rush = swim.fast * swim.fast * (.45 + .55 * clamp(swim.speed / 6));
-    lens.end({ focus, sharp: 1.7, near: eye.near, far: eye.far, glow: eye.glow, shade: eye.shade, speed: rush * (calmly.matches ? 0 : 1), centre: [ahead[0] / asp, ahead[1]] }, time);
+    lens.end({ focus, sharp: 1.5 + .28 * body.S, near: eye.near, far: eye.far, glow: eye.glow, shade: eye.shade, speed: rush * (calmly.matches ? 0 : 1), centre: [ahead[0] / asp, ahead[1]] }, time);
     gl.disable(gl.DEPTH_TEST);
     const shown = 1 - ease(under * 2.2), burn = .8 + .12 * Math.sin(time * 5) * Math.sin(time * 3.1) + menu * .5;
     if (realm.dust) { const d = realm.dust; add(); use(gl, shared.dust, { ...com, c: d.c.map((v, i) => v * mix(1, P.lit[i], .6)), size: d.size, fall: d.fall, streak: Math.max(.002, swim.speed * .030 * (.25 + swim.fast)), focus, blur: .10 * eye.near, least: 1.6 / h }); gl.bindVertexArray(none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(d.count * (.4 + .6 * crowd))); }
     shine(lamp[0], lamp[1], .10 + .10 * night + .08 * menu, [burn * shown, .62 * burn * shown, .26 * burn * shown]);
     lantern = { x: lamp[0] / asp, y: Math.max(-.9, lamp[1]), r: Math.max(.05, YOU * .5 * at[2]) };
     realm.front?.(f);
+    over(); spray.draw(shared.spray, { asp, F, V, cam, focus, blur: .05 * eye.near, least: 1.3 / h });
     // The line a finger draws, with the light just above it.
     for (const p of trail) { const a = 1 - (time - p.t) / .9; shine(p.x * asp, p.y, .02 + .035 * a, [a * a * .5, a * a * .38, a * a * .2]); }
     if (finger) shine(finger[0] * asp, finger[1], .11, [.9, .68, .36]);
@@ -436,7 +471,8 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     touched(at, nx, ny, strength = 1) {
       wake();
       const x = nx * asp;
-      if (at.on === 'whale') { glow[at.band] = Math.max(glow[at.band], 1.15 * strength); const p = apply(body.M, [QUARTER[at.band] * body.S, 0, 0]); ring = [body.C[0] + p[0], body.C[2] + p[2], 0, strength]; }
+      if (at.on === 'whale') { glow[at.band] = Math.max(glow[at.band], 1.15 * strength); const p = apply(body.M, [QUARTER[at.band] * body.S, 0, 0]); ring = [body.C[0] + p[0], body.C[2] + p[2], 0, strength];
+        spray.burst(JOY, p.map((v, i) => v + body.C[i] + (i === 1 ? .16 * body.S : 0)), Math.round(9 * strength), .55, .35, .8, .8); }
       else if (at.on === 'calf') { const p = company.pals.find((q) => q.id === at.who); if (p) { p.glow = Math.max(p.glow, .9 * strength); ring = [p.at[0], p.at[2], 0, .7 * strength]; } }
       else {
         const r = ray(x, ny), t = r[1] < -.01 ? clamp((-.4 - cam[1]) / r[1], 3, 16) : 0;
@@ -444,6 +480,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
         const to = [cam[0] + r[0] * t, cam[2] + r[2] * t];
         ring = [to[0], to[1], 0, .8 * strength];
         if (strength > .5) visit(to[0], to[1]);
+        const { stir, trail: from } = here.realm; if (stir ?? from) spray.burst((stir ?? from)!, [to[0], -.9, to[1]], Math.round(12 * strength), 1.1, .5, 1.3);
       }
     },
     finger(nx, ny = 0) { wake(); finger = nx === null ? null : [nx, ny]; if (finger) trail.push({ x: finger[0], y: finger[1], t: time }); },
@@ -456,9 +493,11 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       const done = company.touch(at.who);
       if (!done) return undefined;
       ring = [done.pal.at[0], done.pal.at[2], 0, 1];
+      if (done.joined) spray.burst(JOY, done.pal.at, 30, 1.1, .25, 1.15);
       ride.onJoin?.(done.slot, done.joined ? done.pal.who.voice : null, clamp(done.pal.at[0] / 2, -1, 1));
       return done.joined;
     },
+    where(who) { const p = company.pals.find((q) => q.id === who); if (!p) return undefined; const c = glass(bent(p.at)); return [c[0] / asp, c[1]]; },
     onJoin: undefined,
     get with() { return company.with.map((p) => ({ slot: p.slot, voice: p.who.voice, pan: clamp(p.at[0] / 2, -1, 1) })); },
     gather() { wake(); nearUntil = time + 9; restGo = 0; ring = [body.C[0], 0, 0, 1]; [-2.1, 2.3, -3].forEach((x, i) => visit(x, -3 - i * 1.3, 1 + i * .22)); },
@@ -479,10 +518,11 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       diving = from === to ? 0 : DEPTH[to] > DEPTH[from] ? 1 : -1;
       find(song).then((x) => { if (heading !== song || lost) return; invite(x); coming = x; }, () => { if (heading === song) heading = here.song; });
     },
-    get place() { const p = (coming ?? here).place; return { song: heading, name: p.carrier.name, friends: p.friends.map((f) => f.name), night: !!p.night, sky: homeOf(heading) === 'clouds' }; },
+    get place() { const p = (coming ?? here).place; return { song: heading, name: p.carrier.name, ground: GROUND[homeOf(heading)], friends: p.friends.map((f) => f.name), night: !!p.night, sky: homeOf(heading) === 'clouds' }; },
     get light() { return light; },
     get sunAt() { return sunAt; },
     get lantern() { return lantern; },
+    get there() { return under < .4 && (!!here.place.carrier.own || !!bodies.get(here.place.carrier.id)); },
     get settled() { return under <= 0 && heading === here.song && crewOf(here).every((id) => bodies.get(id)); },
     later(seconds, unseen) { for (let t = 0; t < seconds - 1e-6; t += .05) move(Math.min(.05, seconds - t)); if (!unseen) picture(); },
   };
@@ -500,7 +540,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
     start() { if (running || lost) return; running = true; last = 0; pace.restart(); raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
     stats: () => ({ level: pace.tier, crisp: 0, frameMs: pace.frameMs, width: canvas.width, height: canvas.height, fps: pace.fps, animals: 1 + company.pals.length + guests.length, maxAnimals: 9, groups: 0, medianMs: pace.frameMs, medianCpuMs: 0 }),
-    destroy() { running = false; cancelAnimationFrame(raf); lost = true; lens.free(); gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    destroy() { running = false; cancelAnimationFrame(raf); lost = true; lens.free(); spray.free(); gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
   if (lost) throw new Error('lost');
   move(.016); picture();
