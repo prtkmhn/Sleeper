@@ -5,7 +5,8 @@ import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import { everyFrame } from '../../world/pace';
 import type { RideView } from '../../world/ride';
-import { heightOf, minutesAt, NIGHT, restAt, sayMinutes, SUN } from '../../world/ride/sky';
+import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
+import { nightAt } from '../../world/ride/realms';
 import { countdown } from '../format';
 import { Heart } from '../icons';
 import { want } from '../water/tide';
@@ -34,7 +35,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
   const step = useRef(onStep); step.current = onStep;
   const dragged = useRef(false);
-  const night = NIGHT.has(s.modeId), body = night ? 'moon' : 'sun';
+  const night = nightAt(s.modeId), body = night ? 'moon' : 'sun';
 
   useEffect(() => hold(pad, lamp.current, ride, (to) => world.reach!(to), {
     step: (dir) => step.current(dir), did, height: setHeight, dragged(yes) { dragged.current = yes; },

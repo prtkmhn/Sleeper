@@ -200,6 +200,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const backgroundLevel = isStage ? .25 : st.ambience;
   useEffect(() => { player.setAmbience(backgroundLevel); }, [backgroundLevel]);
   useEffect(() => { player.setTide(st.tide); }, [st.tide]);
+  // Every song has its own place on the ride, and you fly there.
+  useEffect(() => { api?.ride?.go(s.modeId); }, [api, s.modeId]);
   // On the ride one animal carries the whole song.
   useEffect(() => { player.setCarry(ride); return () => player.setCarry(false); }, [ride]);
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
