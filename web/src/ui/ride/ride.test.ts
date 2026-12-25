@@ -37,7 +37,7 @@ beforeEach(async () => {
   pad = new Pad(); lamp = new Pad(); reach = 0; step = []; did = []; calls = []; dragged = false; sent.length = 0; session.playing = true; session.modeId = 'ocean';
   spot.now = { on: 'whale', band: 1 };
   const log = (name: string) => () => { calls.push(name); };
-  const ride = { pick: () => spot.now, touched: log('touched'), finger: (x: number | null) => { calls.push(x === null ? 'finger off' : 'finger'); }, height: log('height'), bank: log('bank'), breach: log('breach'), gather: log('gather'), scatter: log('scatter'), settle: log('settle') } as unknown as RideView;
+  const ride = { pick: () => spot.now, touched: log('touched'), finger: (x: number | null) => { calls.push(x === null ? 'finger off' : 'finger'); }, height: log('height'), bank: log('bank'), breach: log('breach'), join: () => { calls.push('join'); return true; }, gather: log('gather'), scatter: log('scatter'), settle: log('settle') } as unknown as RideView;
   off = hold(pad as unknown as HTMLElement, lamp as unknown as HTMLElement, ride, (to) => { if (to !== undefined) reach = Math.max(-1, Math.min(1, to)); return reach; }, { step: (d) => { step.push(d); }, did: (m) => { did.push(m); }, height() {}, dragged(v) { dragged = v; } });
 });
 afterEach(() => { off(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -96,6 +96,15 @@ describe('the hand on the ride', () => {
     touchAs('pointerdown', 1, 200, 100, 1000); vi.advanceTimersByTime(700); touchAs('pointerup', 1, 200, 100, 1800);
     expect(calls).toContain('gather');
     expect(new Set(strands().map((c) => c.band)).size).toBe(4);
+  });
+  it('asks an animal you tap to join you, and only then', () => {
+    spot.now = { on: 'calf', band: 2, who: 7 };
+    stroke(300, 400, 301, 401, 80);
+    expect(calls).toEqual(['touched', 'join']);
+    expect(did).toEqual(['ride-calf']);
+    calls.length = 0;
+    stroke(320, 400, 90, 406, 170);
+    expect(calls).not.toContain('join');
   });
   it('zooms with two fingers, and hushes when they rest', () => {
     touchAs('pointerdown', 1, 150, 400, 1000); touchAs('pointerdown', 2, 250, 400, 1010);

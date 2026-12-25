@@ -122,6 +122,8 @@ export interface Form {
   eye?: Eye;
   /** Triangles per body length at full detail. */
   fine: number;
+  /** The fewest cells a body length may be cut into, far away. 26 unless told: a stone needs less than an animal. */
+  least?: number;
   /** GLSL: void paint(Spot s, inout Coat c). */
   skin: string;
   /** Extra geometry in body lengths, painted as the given part. */
@@ -232,7 +234,7 @@ export function sculpt(form: Form, detail: number): Cast {
   };
 
   const far = detail < .4 && form.rows;
-  const { pos, quads, h } = far ? loft(far, Math.round(7 + 38 * detail), detail < .2 ? 4 : 6) : wrap(form, Math.max(26, form.fine * Math.min(1, .2 + .8 * detail)));
+  const { pos, quads, h } = far ? loft(far, Math.round(7 + 38 * detail), detail < .2 ? 4 : 6) : wrap(form, Math.max(form.least ?? 26, form.fine * Math.min(1, .2 + .8 * detail)));
   const count = pos.length / 3, nrm: V3[] = [], ao: number[] = [];
   for (let i = 0; i < count; i++) {
     let p: V3 = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
