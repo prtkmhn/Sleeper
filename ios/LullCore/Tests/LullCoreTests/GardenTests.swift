@@ -6,21 +6,39 @@ final class GardenTests: XCTestCase {
     private func day(_ m: Int, _ d: Int, _ h: Int = 12) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: d, hour: h))! }
 
     func testEveryModeHasAGardenHome() {
-        XCTAssertEqual(Modes.all.count, 23)
+        XCTAssertEqual(Garden.sounds.count, 16)
+        XCTAssertEqual(Set(Garden.sounds).count, 16)
+        for id in Garden.sounds { XCTAssertEqual(Modes.byId(id).id, id, "\(id) has music") }
         for m in Modes.all {
             let g = Garden.mode(m.id)
+            XCTAssertTrue(Garden.sounds.contains(Modes.replacement(m.id)), "\(m.id) leads to a sound that is shown")
             XCTAssertTrue((0..<6).contains(g.place), m.id)
             XCTAssertFalse(g.animals.isEmpty, m.id)
             for a in g.animals { XCTAssertTrue(Garden.hasAnimalName(a), "\(m.id) \(a) has a name") }
         }
     }
 
-    func testAnimalsChangeByDayAndAreVaried() {
+    /// A song keeps its lead animal every day (you ride it), and the sixteen do not all have the same one.
+    func testAnimalsAreVariedAndTheLeadStays() {
         XCTAssertEqual(Garden.dayOfYear(day(1, 1), calendar: cal), 0)
-        XCTAssertNotEqual(Garden.animal(for: "focus", on: day(12, 18), calendar: cal), Garden.animal(for: "focus", on: day(12, 19), calendar: cal))
-        var all = Set<String>()
-        for m in Modes.all { for d in 1...2 { all.insert(Garden.animal(for: m.id, on: day(1, d), calendar: cal)) } }
-        XCTAssertGreaterThanOrEqual(all.count, 8)
+        XCTAssertEqual(Garden.dayOfYear(day(12, 31), calendar: cal), 364)
+        for d in [day(12, 18), day(12, 19)] {
+            XCTAssertEqual(Garden.animal(for: "focus", on: d, calendar: cal), "manta")
+            XCTAssertEqual(Garden.animals(for: "focus", on: d, calendar: cal), ["manta", "parrotfish", "clownfish", "anemone"])
+            XCTAssertEqual(Garden.animal(for: "sleep", on: d, calendar: cal), "spermWhale")
+        }
+        let leads = Garden.sounds.map { Garden.animal(for: $0, on: day(1, 1), calendar: cal) }
+        XCTAssertGreaterThanOrEqual(Set(leads).count, 8)
+        XCTAssertLessThan(leads.filter { $0 == "jelly" }.count, 4)
+    }
+
+    func testAnimalsOfAComposedSoundTakeTurns() {
+        let c = Recipes.toMode(Recipes.sketch("floating through a nebula"))
+        Modes.register(c)
+        let one = Garden.animals(for: c.mode.id, on: day(1, 1), calendar: cal), two = Garden.animals(for: c.mode.id, on: day(1, 2), calendar: cal)
+        XCTAssertGreaterThan(one.count, 1)
+        XCTAssertEqual(Set(one), Set(two))
+        XCTAssertNotEqual(one.first, two.first)
     }
 
     func testDepthAndBands() {
@@ -28,7 +46,7 @@ final class GardenTests: XCTestCase {
         XCTAssertEqual(Garden.band(of: "sleep"), .floor)
         XCTAssertNil(Garden.step("focus", -1))
         XCTAssertNil(Garden.step("sleep", 1))
-        XCTAssertEqual(Garden.band(of: Garden.step("focus", 1)!), .mid)
+        XCTAssertEqual(Garden.step("focus", 1).map(Garden.band(of:)), .mid)
         XCTAssertEqual(Garden.next(inBand: Garden.next(inBand: "relax", 1), -1), "relax")
         let sleep = Garden.scene(for: "sleep", date: day(12, 18, 22), daylight: 0, weather: nil, tempoBpm: nil, playing: true, calendar: cal)
         let focus = Garden.scene(for: "focus", date: day(12, 18, 10), daylight: 1, weather: .rain, tempoBpm: 80, playing: true, calendar: cal)
@@ -38,21 +56,24 @@ final class GardenTests: XCTestCase {
         XCTAssertGreaterThan(focus.rain, 0.5)
         XCTAssertEqual(focus.tint.count, 3)
         XCTAssertEqual(focus.realm, "lagoon")
-        XCTAssertEqual(focus.species.count, 2)
-        XCTAssertEqual(focus.species[0], Garden.animal(for: "focus", on: day(12, 18, 10), calendar: cal))
+        XCTAssertEqual(focus.mode, "focus")
+        XCTAssertEqual(focus.species, Garden.animals(for: "focus", on: day(12, 18, 10), calendar: cal))
+        let rain = Garden.scene(for: "rain", date: day(12, 18), daylight: 1, weather: nil, tempoBpm: nil, playing: true, calendar: cal)
+        XCTAssertEqual(rain.rain, 0.52, accuracy: 0.005)
     }
 
-    func testEveryModeLivesInARealm() {
-        let realms: Set<String> = ["lagoon", "coral", "kelp", "drift", "ember", "abyss", "whales", "cambrian", "ediacara"]
-        var used = Set<String>()
-        for m in Modes.all {
-            let r = Garden.realm(of: m.id)
-            XCTAssertTrue(realms.contains(r), m.id)
+    func testFourWorldsWithFourSoundsEach() {
+        XCTAssertEqual(Set(Garden.sounds.map(Garden.realm(of:))), Set(Garden.mapRealms))
+        XCTAssertEqual(Garden.mapRealms.count, 4)
+        for r in Garden.mapRealms {
+            XCTAssertEqual(Garden.modes(inRealm: r).count, 4, r)
+            for id in Garden.modes(inRealm: r) { XCTAssertEqual(Garden.realm(of: id), r, id) }
             XCTAssertNotEqual(Garden.realmName(r), r.capitalized, "\(r) has a name")
-            used.insert(r)
         }
-        XCTAssertEqual(used, realms)
+        for gone in ["drift", "ember"] { XCTAssertEqual(Garden.modes(inRealm: gone), []) }
+        XCTAssertEqual(Garden.realm(of: "winddown"), Garden.realm(of: "lullaby"), "an older sound lives where its successor does")
         XCTAssertTrue(Garden.zoneName("focus").hasSuffix("· Awake"))
+        XCTAssertTrue(Garden.zoneName("sleep").hasSuffix("· Asleep"))
     }
 
     func testOceanLayerAndPluck() {
@@ -117,12 +138,10 @@ final class GardenTests: XCTestCase {
     }
 
     func testEachWorldHasItsOwnVoice() {
-        let realms = ["lagoon", "coral", "kelp", "drift", "ember", "abyss", "whales", "cambrian", "ediacara"]
-        let ws = realms.compactMap { Garden.worldMusic(for: $0) }
-        XCTAssertEqual(ws.count, 6)
-        XCTAssertEqual(Set(ws.map { "\($0.lead.rawValue)/\($0.bedKind.rawValue)" }).count, 6)
-        for r in realms { XCTAssertFalse(Garden.modes(inRealm: r).isEmpty, r) }
-        XCTAssertEqual(Garden.modes(inRealm: "kelp").first, "relax")
+        let ws = Garden.mapRealms.compactMap { Garden.worldMusic(for: $0) }
+        XCTAssertEqual(ws.count, 4)
+        XCTAssertEqual(Set(ws.map { "\($0.lead.rawValue)/\($0.bedKind.rawValue)/\($0.contour.rawValue)/\($0.pace)" }).count, 4)
+        for e in Garden.journey { XCTAssertNotNil(Garden.worldMusic(for: e.realm), "\(e.realm) sings") }
     }
 
     func testComposerPlaysBackWhatYouDrew() {
@@ -154,7 +173,7 @@ final class GardenTests: XCTestCase {
     }
 
     func testWorldVoicesRender() {
-        for r in ["lagoon", "drift", "abyss"] {
+        for r in Garden.mapRealms {
             let m = Modes.byId(Garden.modes(inRealm: r)[0])
             let e = LullEngine(sampleRate: 48000, seed: 9)
             e.setMode(m, Context.soundParams(m, ContextInputs(hour: 14)))
@@ -177,16 +196,17 @@ final class GardenTests: XCTestCase {
         let cases: [(PickInputs, String)] = [
             (PickInputs(hour: 7, daylight: 0.8), "uplift"), (PickInputs(hour: 10, daylight: 1), "focus"),
             (PickInputs(hour: 14, daylight: 1), "study"), (PickInputs(hour: 18, daylight: 0.3), "relax"),
-            (PickInputs(hour: 21, daylight: 0), "winddown"), (PickInputs(hour: 23.5, daylight: 0), "sleep"),
+            (PickInputs(hour: 21, daylight: 0), "lullaby"), (PickInputs(hour: 23.5, daylight: 0), "sleep"),
             (PickInputs(hour: 10, daylight: 1, cadence: 120), "move"),
             (PickInputs(hour: 11, daylight: 1, heartRate: 100, restingHeartRate: 60), "recovery"),
             (PickInputs(hour: 11, daylight: 1, weather: .rain), "rain"),
-            (PickInputs(hour: 19, daylight: 0.2, weather: .storm), "fireside"),
+            (PickInputs(hour: 19, daylight: 0.2, weather: .storm), "rain"),
             (PickInputs(hour: 18, daylight: 0.4, stepsToday: 14000), "recovery"),
             (PickInputs(hour: 7, daylight: 0.5, sleptMinutes: 300), "wake"),
             (PickInputs(hour: 2, daylight: 0, sleptMinutes: 120), "hibernation"),
         ]
         for (i, want) in cases { XCTAssertEqual(SmartPick.pick(i).mode, want, "hour \(i.hour)") }
+        for h in 0..<24 { XCTAssertTrue(Garden.sounds.contains(SmartPick.pick(PickInputs(hour: Double(h), daylight: 0.5)).mode), "hour \(h) picks a sound that is shown") }
     }
 }
 
@@ -211,14 +231,16 @@ final class GestureTests: XCTestCase {
 
     struct SongsCase: Decodable { struct Grown: Decodable { let n: Int; let recipe: Recipe; let id: String }; let realm: String; let songs: [String]; let grown: [Grown] }
 
-    /// Each world has the same twelve songs, and grows the same new ones, on iPhone and on the web.
+    /// Each world has the same songs, and grows the same new ones, on iPhone and on the web. The web writes and checks this
+    /// list in web/test/ios-copies.test.ts.
     func testWorldSongsMatchTheWeb() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "songs", withExtension: "json", subdirectory: "Fixtures"))
-        let cases = try JSONDecoder().decode([SongsCase].self, from: Data(contentsOf: url))
-        XCTAssertEqual(cases.count, 6)
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "web-now", withExtension: "json", subdirectory: "Fixtures"))
+        struct Now: Decodable { let songs: [SongsCase] }
+        let cases = try JSONDecoder().decode(Now.self, from: Data(contentsOf: url)).songs
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
         Garden.registerSongs()
         for c in cases {
-            XCTAssertEqual(Array(Garden.songs(inRealm: c.realm).prefix(12)), c.songs, c.realm)
+            XCTAssertEqual(Array(Garden.songs(inRealm: c.realm).prefix(c.songs.count)), c.songs, c.realm)
             for id in c.songs {
                 XCTAssertEqual(Garden.realm(of: id), c.realm, id)
                 XCTAssertGreaterThan(Garden.why(id).count, 10, id)

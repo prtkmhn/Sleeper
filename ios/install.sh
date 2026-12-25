@@ -46,7 +46,7 @@ if ! command -v xcodegen >/dev/null; then
 fi
 
 say "Building the pages the app shows"
-( cd "$root/web" && { [ -d node_modules ] || npm ci; } && npm run build:garden && npm run build:app )
+( cd "$root/web" && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci; } && npm run build:garden && npm run build:app )
 test -s "$here/Lull/GardenWeb/build/garden.js" || die "The garden page didn't build."
 test -s "$here/Lull/GardenWeb/app/index.html" || die "The app page didn't build."
 
@@ -66,6 +66,12 @@ if [ "$check" = 1 ]; then
     || { grep -E "error:" "$here/dd-device.log" | sort -u | head -80; tail -n 25 "$here/dd-device.log"; die "iPhone build failed."; }
   app="$here/dd-device/Build/Products/Release-iphoneos/Lull.app"
   test -s "$app/GardenWeb/build/garden.js" || die "Built, but the garden page is missing from the app."
+  # The same page as the website, its recorded music and its instruments all travel inside the app.
+  for f in GardenWeb/app/index.html GardenWeb/app/beds/beds.json samples/bank.json; do
+    test -s "$app/$f" || die "Built, but $f is missing from the app."
+  done
+  want="$(ls "$root/web/public/beds"/*.m4a | wc -l)" have="$(ls "$app/GardenWeb/app/beds"/*.m4a | wc -l)"
+  [ "$want" -eq "$have" ] || die "Built, but the app has $have of $want music files."
   say "OK: $app"
   exit 0
 fi

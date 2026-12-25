@@ -11,12 +11,17 @@ public struct LullActivityAttributes: ActivityAttributes {
         /// "Focus" or "Break" during focus intervals.
         public var phaseLabel: String?
         public var leadingLine: String
+        /// The song now, when it is not the one the card began with.
+        public var name: String?
+        public var palette: [String]?
 
-        public init(playing: Bool, endsAt: Date?, phaseLabel: String?, leadingLine: String) {
+        public init(playing: Bool, endsAt: Date?, phaseLabel: String?, leadingLine: String, name: String? = nil, palette: [String]? = nil) {
             self.playing = playing
             self.endsAt = endsAt
             self.phaseLabel = phaseLabel
             self.leadingLine = leadingLine
+            self.name = name
+            self.palette = palette
         }
     }
 

@@ -8,8 +8,8 @@ private func fixture<T: Decodable>(_ name: String, as: T.Type) throws -> T {
 
 final class ModesTests: XCTestCase {
     func testAllModes() {
-        XCTAssertEqual(Modes.all.count, 23)
-        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 23)
+        XCTAssertEqual(Modes.all.count, 24)
+        XCTAssertEqual(Set(Modes.all.map(\.id)).count, 24)
         XCTAssertNotNil(Modes.byId("binaural").tone)
         XCTAssertNotNil(Modes.byId("odyssey").orbit)
         XCTAssertNotNil(Modes.byId("deeperfocus").tune)
@@ -271,7 +271,7 @@ final class SessionsTests: XCTestCase {
     struct Prompt: Decodable { let text: String; let expected: Expected }
     struct EnergyPoint: Decodable { let hour: Double; let energy: Double }
     struct Energy: Decodable { let sunrise: Double; let values: [EnergyPoint] }
-    struct F: Decodable { let shapes: [Shapes]; let prompts: [Prompt]; let energy: [Energy] }
+    struct F: Decodable { let shapes: [Shapes]; let energy: [Energy] }
 
     func testSixteenSessionsPointAtRealModes() {
         XCTAssertEqual(Sessions.all.count, 17)
@@ -297,7 +297,10 @@ final class SessionsTests: XCTestCase {
                 XCTAssertEqual(got.progress, c.shape.progress, accuracy: 1e-9, tag)
             }
         }
-        for p in f.prompts {
+        struct Now: Decodable { let prompts: [Prompt] }
+        let prompts = try fixture("web-now", as: Now.self).prompts
+        XCTAssertEqual(prompts.count, 22)
+        for p in prompts {
             let got = Sessions.parsePrompt(p.text)
             XCTAssertEqual(got.sessionId, p.expected.sessionId, p.text)
             XCTAssertEqual(got.modeId, p.expected.modeId, p.text)
@@ -372,9 +375,10 @@ final class RecipeTests: XCTestCase {
         let density: ParamRange; let layers: Layers; let orchestra: Orchestra; let palette: [String]; let name: String
     }
 
-    /// The same words compose the same soundscape on iPhone and on the web.
+    /// The same words compose the same soundscape on iPhone and on the web (web/test/ios-copies.test.ts writes the list).
     func testMatchesWebFixture() throws {
-        let cases = try fixture("recipes", as: [Case].self)
+        struct Now: Decodable { let recipes: [Case] }
+        let cases = try fixture("web-now", as: Now.self).recipes
         XCTAssertEqual(cases.count, 11)
         for c in cases {
             let r = Recipes.sketch(c.prompt)

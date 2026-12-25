@@ -182,22 +182,27 @@ private func widgetBackground(_ c: [Color]) -> some View {
 
 // MARK: Live Activity
 
+private extension ActivityViewContext where Attributes == LullActivityAttributes {
+    var name: String { state.name ?? attributes.modeName }
+    var colors: [String] { state.palette ?? attributes.palette }
+}
+
 struct LullLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LullActivityAttributes.self) { ctx in
             LockScreenActivity(ctx: ctx)
-                .activityBackgroundTint(Color(hex: ctx.attributes.palette.first ?? "#000000").opacity(0.85))
+                .activityBackgroundTint(Color(hex: ctx.colors.first ?? "#000000").opacity(0.85))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(LullLink.open)
         } dynamicIsland: { ctx in
-            let accent = Color(hex: ctx.attributes.palette.count > 2 ? ctx.attributes.palette[2] : "#FFFFFF")
+            let accent = Color(hex: ctx.colors.count > 2 ? ctx.colors[2] : "#FFFFFF")
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Orb(colors: ctx.attributes.palette).frame(width: 36, height: 36).padding(.leading, 4)
+                    Orb(colors: ctx.colors).frame(width: 36, height: 36).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 2) {
-                        Text(ctx.state.phaseLabel ?? ctx.attributes.modeName).font(.headline)
+                        Text(ctx.state.phaseLabel ?? ctx.name).font(.headline)
                         Text(ctx.state.leadingLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -212,7 +217,7 @@ struct LullLiveActivity: Widget {
                     ActivityButtons(playing: ctx.state.playing)
                 }
             } compactLeading: {
-                Orb(colors: ctx.attributes.palette).frame(width: 18, height: 18)
+                Orb(colors: ctx.colors).frame(width: 18, height: 18)
             } compactTrailing: {
                 if let end = ctx.state.endsAt {
                     Text(timerInterval: Date()...max(Date(), end), countsDown: true)
@@ -223,7 +228,7 @@ struct LullLiveActivity: Widget {
                     Image(systemName: ctx.state.playing ? "waveform" : "pause.fill").foregroundStyle(accent)
                 }
             } minimal: {
-                Orb(colors: ctx.attributes.palette).frame(width: 16, height: 16)
+                Orb(colors: ctx.colors).frame(width: 16, height: 16)
             }
             .widgetURL(LullLink.open)
         }
@@ -234,10 +239,10 @@ struct LockScreenActivity: View {
     let ctx: ActivityViewContext<LullActivityAttributes>
     var body: some View {
         HStack(spacing: 14) {
-            Orb(colors: ctx.attributes.palette).frame(width: 44, height: 44)
+            Orb(colors: ctx.colors).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(ctx.state.phaseLabel.map { "\(ctx.attributes.modeName) · \($0)" } ?? ctx.attributes.modeName)
-                    .font(.headline)
+                Text(ctx.state.phaseLabel.map { "\(ctx.name) · \($0)" } ?? ctx.name)
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 Text(ctx.state.leadingLine).font(.caption).opacity(0.75).lineLimit(1)
             }
             Spacer()
@@ -245,7 +250,8 @@ struct LockScreenActivity: View {
                 Text(timerInterval: Date()...max(Date(), end), countsDown: true)
                     .font(.title3.monospacedDigit())
                     .multilineTextAlignment(.trailing)
-                    .frame(width: 80)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 64)
             }
             ActivityButtons(playing: ctx.state.playing, compact: true)
         }
@@ -254,7 +260,7 @@ struct LockScreenActivity: View {
     }
 }
 
-/// Play/pause and stop, right on the Lock Screen and in the Dynamic Island; they run without opening the app.
+/// Play/pause, next and stop, right on the Lock Screen and in the Dynamic Island; they run without opening the app.
 struct ActivityButtons: View {
     let playing: Bool
     var compact = false
@@ -266,6 +272,12 @@ struct ActivityButtons: View {
                     .background(.white.opacity(0.18), in: Circle())
             }
             .accessibilityLabel(playing ? "Pause" : "Play")
+            Button(intent: LullNextIntent()) {
+                Image(systemName: "forward.fill")
+                    .frame(width: 36, height: 36)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .accessibilityLabel("Next song")
             if !compact {
                 Button(intent: LullStopIntent()) {
                     Image(systemName: "stop.fill")

@@ -4,7 +4,7 @@ import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
 import { journeyMusic } from '../core/garden';
-import { stageFor } from '../core/stage';
+import { STAGE_IDS, stageFor } from '../core/stage';
 import { VOICES } from '../core/voices';
 import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
@@ -615,6 +615,11 @@ export function selectMode(id: string): void {
 }
 
 // ---- Lock screen / headphone controls
+/** The next of the sixteen songs, or the one before. */
+export function nextSong(dir: 1 | -1 = 1): void {
+  const i = STAGE_IDS.indexOf(state.modeId);
+  selectMode(STAGE_IDS[i < 0 ? 0 : (i + dir + STAGE_IDS.length) % STAGE_IDS.length]);
+}
 function updateMediaSession(): void {
   const ms = navigator.mediaSession;
   if (!ms) return;
@@ -644,6 +649,8 @@ export function boot(): void {
       ms.setActionHandler('play', () => void play());
       ms.setActionHandler('pause', () => pause());
       ms.setActionHandler('stop', () => pause());
+      ms.setActionHandler('nexttrack', () => nextSong());
+      ms.setActionHandler('previoustrack', () => nextSong(-1));
     } catch { /* ignore */ }
   }
   window.addEventListener('pagehide', finishRun);
@@ -661,6 +668,7 @@ function meetPhone(): void {
     say: (words: string) => void startPrompt(words),
     sleep: () => withTimer('sleep', 90),
     toggle,
+    next: () => { nextSong(); if (!state.playing && !state.starting) void play(); },
     pause,
     stop: () => { pause(); setTimer('none'); },
     carryOn: () => player.carryOn(),
