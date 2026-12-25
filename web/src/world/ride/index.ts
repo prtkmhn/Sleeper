@@ -357,7 +357,7 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       for (const x of realm.props ?? []) {
         const b = bodies.get(x.id); if (!b) continue;
         const n = countOf(x, sight), grown = ease((time - b.born) / 2.5);
-        use(gl, paint.prop, { ...com, ...wearing(b), lift: PLAIN4, A: 1, every: x.every, first: 0, salt: x.id.length + x.id.charCodeAt(x.id.length - 1) * .37, sink: x.sink ?? .05, sway: x.sway ?? 0, tip: x.turn ?? .1, grown, size: x.size, span: [x.from, x.to] });
+        use(gl, paint.prop, { ...com, ...wearing(b), lift: PLAIN4, A: 1, every: x.every, first: 0, salt: x.id.length + x.id.charCodeAt(x.id.length - 1) * .37, sink: x.sink ?? .05, sway: x.sway ?? 0, tip: x.turn ?? .1, face: x.face ?? 6.2832, grown, size: x.size, span: [x.from, x.to] });
         for (const [m, first_, count_] of [[b.mesh, 0, n.near], [b.low ?? b.mesh, n.near, n.all - n.near]] as const) if (count_ > 0) { gl.uniform1f(paint.prop.u.first[0], first_); gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.indexType, 0, count_); }
       }
       gl.bindVertexArray(none);

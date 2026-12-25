@@ -45,6 +45,8 @@ export interface Prop {
   every: number;
   /** How far it may tip over, how deep it sinks into the ground (of its size), how much its top moves with the swell (metres). */
   turn?: number; sink?: number; sway?: number;
+  /** How far it may turn about itself, all round unless given: an arch over your way must stay across it. */
+  face?: number;
   /** How many pixels its paint is wide, 420 unless it is large and close. */
   paint?: number;
 }
