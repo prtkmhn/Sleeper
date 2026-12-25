@@ -347,7 +347,7 @@ function garden(): Form {
       const c = put(.44), tall = .06 + .07 * d();
       for (let j = 0; j < 9; j++) {
         const a = j * 2.4 + d(), o = .30 + .5 * (j / 9), x = c[0] + cos(a) * .012 * j ** .7, z = c[2] + sin(a) * .012 * j ** .7, l = tall * (1 - .35 * j / 9);
-        const p = stem([[x, c[1] - .02, z], [x + cos(a) * o * l * .5, c[1] + l * .55, z + sin(a) * o * l * .5], [x + cos(a) * o * l * .85, c[1] + l, z + sin(a) * o * l * .85]], (t) => .0095 * (1 - .35 * t), [3, 1], j % 4 === 0 ? [3, 1] : [0, 0], { tip: true, part: 1, mark: (_u, v) => [.9, v], ao: (_p, _n, _u, v) => .35 + .65 * v });
+        const p = stem([[x, c[1] - .02, z], [x + cos(a) * o * l * .5, c[1] + l * .55, z + sin(a) * o * l * .5], [x + cos(a) * o * l * .85, c[1] + l, z + sin(a) * o * l * .85]], (t) => .0115 * (1 - .22 * t), [3, 1], j % 4 === 0 ? [3, 1] : [0, 0], { tip: true, part: 1, mark: (_u, v) => [.9, v], ao: (_p, _n, _u, v) => .70 + .30 * v, normal: (_p, n) => norm([n[0], n[1] + .8, n[2]]) });
         if (kinds.length < 5) { p.w = .06; p.h = .08; kinds.push(p); } else p.like = kinds[i % 5];
         out.push(p);
       }

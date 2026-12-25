@@ -5,12 +5,13 @@ import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import { everyFrame } from '../../world/pace';
 import type { RideView } from '../../world/ride';
+import type { Voice } from '../../world/ride/realm';
 import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
 import { nightAt } from '../../world/ride/realms';
 import { countdown } from '../format';
 import { Heart } from '../icons';
 import { want } from '../water/tide';
-import { hold, type Move, MOVES } from './hand';
+import { hold, type Move, MOVES, say } from './hand';
 import './ride.css';
 
 export type RideDoor = 'breathe' | 'letgo' | 'music' | 'mix' | 'timer' | 'more';
@@ -35,6 +36,7 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
   const step = useRef(onStep); step.current = onStep;
   const dragged = useRef(false);
+  const [there, setThere] = useState(false), seen = useRef(false);
   const night = nightAt(s.modeId), body = night ? 'moon' : 'sun';
 
   useEffect(() => hold(pad, lamp.current, ride, (to) => world.reach!(to), {
@@ -43,7 +45,15 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
   useEffect(() => { ride.height(st.tide); }, [ride, st.tide]);
   useEffect(() => { ride.menu(open); }, [ride, open]);
 
-  // The words come out of the lantern, and then stand still: the whale moves, what you want to touch does not.
+  // Whoever joins you plays its note, from where it swims.
+  useEffect(() => {
+    const join = (slot: number, voice: Voice | null, pan: number) => player.friend(slot, voice, pan);
+    for (const p of ride.with) join(p.slot, p.voice, p.pan);
+    ride.onJoin = join;
+    return () => { ride.onJoin = undefined; for (let i = 0; i < 5; i++) join(i, null, 0); };
+  }, [ride]);
+
+  // The words come out of the lantern, and then stand still: the animal moves, what you want to touch does not.
   useLayoutEffect(() => {
     if (!open) return;
     const lay = () => { menu.current?.style.setProperty('--x', ((1 + ride.lantern.x) * innerWidth / 2).toFixed(0) + 'px'); menu.current?.style.setProperty('--y', Math.min((1 - ride.lantern.y) * innerHeight / 2, innerHeight * .8).toFixed(0) + 'px'); };
@@ -58,9 +68,10 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
       if (lamp.current) lamp.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       const moon = want.menu !== null && want.lamp !== null;
       if (moon !== under.current) { under.current = moon; setCovered(moon); }
-      const { strands, friends, pace } = player.telemetry as typeof player.telemetry & { friends?: number[]; pace?: { bpm: number; beat: number; energy: number } }, on = getSession().playing;
+      const { strands, friends, pace } = player.telemetry, on = getSession().playing;
       ride.parts(on ? strands : undefined, on ? friends : undefined, on ? pace : undefined);
       document.documentElement.toggleAttribute('data-bright', ride.light > .74);
+      if (ride.there !== seen.current) { seen.current = ride.there; setThere(ride.there); }
     };
     put(); everyFrame.add(put);
     return () => { everyFrame.delete(put); document.documentElement.removeAttribute('data-bright'); };
@@ -106,7 +117,8 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
     shown.current = next?.id; setQuiet(true);
     const t = window.setTimeout(() => setQuiet(false), 7000); return () => clearTimeout(t);
   }, [next?.id]);
-  const hint = s.starting ? 'One moment' : !s.playing ? asleep.current ? '' : 'Touch the whale to begin' : next && !quiet ? 'night' in next && night ? next.night : next.text : '';
+  // Nobody is asked to touch an animal that is still on its way.
+  const hint = s.starting ? 'One moment' : !there ? '' : say(!s.playing ? asleep.current ? '' : 'Touch the {animal} to begin' : next && !quiet ? 'night' in next && night ? next.night : next.text : '', ride.place);
 
   const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : left !== null && s.playing ? countdown(left * 60000) : '';
   const go = (door: RideDoor) => { setOpen(false); onDoor(door); };
@@ -148,6 +160,6 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
 }
 
 /** Every move of the hand, in plain words. */
-export function RideHelp() {
-  return <ul className="ride-moves">{MOVES.map((m) => <li key={m.id}><b>{m.move}</b><span>{m.does}</span></li>)}</ul>;
+export function RideHelp({ ride }: { ride: RideView }) {
+  return <ul className="ride-moves">{MOVES.map((m) => <li key={m.id}><b>{say(m.move, ride.place)}</b><span>{m.does}</span></li>)}</ul>;
 }

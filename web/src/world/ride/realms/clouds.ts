@@ -44,6 +44,7 @@ const FLYER: Friend = { id: 'flyingFish', name: 'flying fish', size: .95, swim: 
 export const realm: Realm = {
   id: 'clouds', sky, ground, air, veil: [.93, .90, .92],
   stops: DAY,
+  trail: { bit: 'puff', c: [.80, .78, .80], size: .16, life: 2.2, rise: .02, solid: .5 },
   lens: { near: .9, far: .55, glow: .5, shade: .35 },
   dust: { c: [.30, .26, .24], size: .010, fall: .02, count: 90 },
   places: {

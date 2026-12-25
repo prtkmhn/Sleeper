@@ -35,8 +35,8 @@ float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+
 vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=normalize(sun+vec3(0.,1.25,.18));float df=clamp(dot(g,L)*.82+.18,0.,1.);
  vec2 q=vec2(w.x,w.z-go)-L.xz*w.y*.9;float wave=roll(q),cloud=.96+.20*wave,net=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave);
  vec3 sky_=mix(mix(top,lit,.72),vec3(dot(lit,vec3(.34,.33,.33))),.35)*.56,sea=mix(shade*1.15,sky_,up),low=mix(vec3(.10,.09,.065)*lit,shade,.4)*(1.-up)*.9;
- return (sea+low)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55)*df*cloud*(vec3(.92)+net*vec3(.44,.47,.46))*mix(.45,1.,ao);}
-vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.72)*.85;vec3 v=w-cam;float t=length(v),f=max(0.,t-4.6);c*=exp(-f*vec3(.050,.011,.009));return vec4(mix(water(v/t),c,exp(-f*.046)),1.)*A;}`;
+ return (sea+low)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55)*df*cloud*(vec3(1.12,1.08,1.02)+net*vec3(.80,.82,.76))*mix(.45,1.,ao);}
+vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.95)*.70;vec3 v=w-cam;float t=length(v),f=max(0.,t-4.6);c*=exp(-f*vec3(.050,.011,.009));return vec4(mix(water(v/t),c,exp(-f*.046)),1.)*A;}`;
 
 const land = `float land(vec2 q){float x=abs(q.x),b=textureLod(N,q*.008+.13,0.).r,m=textureLod(N,q*.031+.2,0.).b,k=textureLod(N,q*.071+.6,0.).b;
  float side=smoothstep(1.7,6.5,x+(b-.5)*3.);return -3.05+.34*textureLod(N,q*.022,0.).r+side*(.25+1.05*m+.55*k+.050*max(0.,x-6.))+.05*textureLod(N,q*.120+.4,0.).g;}`;
@@ -90,7 +90,7 @@ const N = { near: 1, far: 0 };
 const props: Prop[] = [
   { id: 'arch', ...N, size: [15, 17], from: 0, to: 0, every: 200, face: .25, turn: 0, sink: .03, paint: 620 },
   { id: 'pinnacle', ...N, size: [4.4, 7.5], from: 6.5, to: 17, every: 10, turn: .10, sink: .05, paint: 560 },
-  { id: 'garden', ...N, size: [1.8, 4.2], from: 2.6, to: 12, every: 1.25, turn: .12, sink: .02, paint: 420 },
+  { id: 'garden', ...N, size: [1.7, 3.3], from: 2.6, to: 12, every: 1.25, turn: .12, sink: .02, paint: 420 },
   { id: 'boulder', ...N, size: [1.8, 4.0], from: 3.2, to: 11, every: 5, turn: .15, sink: .03, paint: 480 },
   { id: 'table', ...N, size: [1.5, 2.9], from: 2.7, to: 8.5, every: 4, turn: .12, sink: .04, paint: 400 },
   { id: 'mound', ...N, size: [1.0, 2.3], from: 2.6, to: 9, every: 5, turn: .15, sink: .05, paint: 400 },
@@ -121,7 +121,9 @@ export const realm: Realm = {
       f.gl.bindVertexArray(f.none); f.gl.drawArraysInstanced(f.gl.TRIANGLES, 0, 9, all);
     }
   },
-  lens: { near: 1, far: .7, glow: .55, shade: .5 }, dust: { c: [.34, .42, .42], size: .009, fall: .02, count: 130 }, veil: [.55, .92, .98],
+  lens: { near: 1, far: .75, glow: .3, shade: .2 },
+  trail: { bit: 'ring', c: [.86, .98, 1], size: .062, life: 2.6, rise: .42 }, stir: { bit: 'puff', c: [.62, .60, .52], size: .30, life: 3, rise: .06, solid: .55 },
+  dust: { c: [.34, .42, .42], size: .009, fall: .02, count: 130 }, veil: [.55, .92, .98],
   places: {
     focus: {
       carrier: { id: 'manta', name: 'manta', size: 3, swim: [.05, .72, 1.15, .06], seat: .08 },

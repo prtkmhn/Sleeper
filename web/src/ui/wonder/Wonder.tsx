@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { player } from '../../audio/player';
 import { Breath } from '../../core/breath';
-import { thin, type Stroke } from '../../core/shapes';
 import { getSession, toggle } from '../../state/session';
-import { settings, useSettings } from '../../state/store';
+import { settings } from '../../state/store';
 import type { World } from '../../world';
 import { everyFrame } from '../../world/pace';
 import { want } from '../water/tide';
 import { letters } from './letters';
 import './wonder.css';
 
-export type WonderId = 'breathe' | 'letgo' | 'draw';
+export type WonderId = 'breathe' | 'letgo';
 type Lights = NonNullable<World['lights']>;
 interface Props { lights: Lights; onClose(word?: string): void; /** On the ride: above the clouds instead of in the sea. */ sky?: boolean }
 
-/** Three things that happen in the sea itself. Nothing is in front of it but a few words. */
+/** Two things that happen in the sea itself. Nothing is in front of it but a few words. */
 export function Wonder({ id, ...props }: Props & { id: WonderId }) {
   const root = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose); close.current = props.onClose;
@@ -27,9 +26,9 @@ export function Wonder({ id, ...props }: Props & { id: WonderId }) {
     return () => { want.away = false; delete html.dataset.wonder; window.removeEventListener('keydown', key); back?.focus?.({ preventScroll: true }); };
   }, [id]);
   const Page = id === 'breathe' ? Breathe : Write;
-  return <div ref={root} className="wonder" role="dialog" aria-modal="true" aria-label={NAME[id]} tabIndex={-1}><Page {...props} draw={id === 'draw'} /></div>;
+  return <div ref={root} className="wonder" role="dialog" aria-modal="true" aria-label={NAME[id]} tabIndex={-1}><Page {...props} /></div>;
 }
-const NAME: Record<WonderId, string> = { breathe: 'Breathe', letgo: 'Let go', draw: 'Draw' };
+const NAME: Record<WonderId, string> = { breathe: 'Breathe', letgo: 'Let go' };
 
 const onControl = (e: PointerEvent) => !!(e.target as Element).closest('button,input,form');
 
@@ -77,10 +76,9 @@ function Breathe({ lights, onClose, sky }: Props) {
 
 /** A line of the finger that is long enough to be a shoal of its own. */
 const SHOAL = 15;
-function Write({ lights, onClose, draw, sky }: Props & { draw: boolean }) {
+function Write({ lights, onClose, sky }: Props) {
   const [stage, setStage] = useState<'empty' | 'some' | 'going' | 'gone'>('empty'), [word, setWord] = useState('');
-  const strokes = useRef<Stroke[]>([]), line = useRef<Stroke | null>(null), lit = useRef(0), end = useRef<[number, number] | null>(null), timers = useRef<number[]>([]);
-  const { drawn } = useSettings();
+  const writing = useRef(false), lit = useRef(0), end = useRef<[number, number] | null>(null), timers = useRef<number[]>([]);
   const later = (s: number, f: () => void) => { timers.current.push(window.setTimeout(f, s * 1000)); };
   useEffect(() => { lights.wipe(); return () => { timers.current.forEach(clearTimeout); lights.wipe(); }; }, [lights]);
 
@@ -89,22 +87,21 @@ function Write({ lights, onClose, draw, sky }: Props & { draw: boolean }) {
   // On a wide screen the glass is wide, and a light is still a light.
   const gap = 8.5 / Math.max(195, innerWidth / 2);
   const reach = (u: number, v: number) => {
-    const l = line.current!, [x, y] = end.current!, d = Math.hypot(u - x, v - y);
-    l.push(u, v);
+    const [x, y] = end.current!, d = Math.hypot(u - x, v - y);
     const n = Math.floor(d / gap);
     for (let i = 1; i <= n; i++) spot(x + (u - x) * i * gap / d, y + (v - y) * i * gap / d);
     if (n) end.current = [x + (u - x) * n * gap / d, y + (v - y) * n * gap / d];
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (onControl(e) || line.current || stage === 'going' || stage === 'gone') return;
+    if (onControl(e) || writing.current || stage === 'going' || stage === 'gone') return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const p = at(e); line.current = [...p]; end.current = p; strokes.current.push(line.current); spot(...p);
+    const p = at(e); writing.current = true; end.current = p; spot(...p);
     setStage('some');
   };
-  const move = (e: PointerEvent) => { if (line.current) for (const q of e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]) reach(...at(q)); };
-  const up = () => { line.current = null; };
-  const again = () => { timers.current.forEach(clearTimeout); lights.wipe(); strokes.current = []; line.current = null; lit.current = 0; setWord(''); setStage('empty'); };
+  const move = (e: PointerEvent) => { if (writing.current) for (const q of e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]) reach(...at(q)); };
+  const up = () => { writing.current = false; };
+  const again = () => { timers.current.forEach(clearTimeout); lights.wipe(); writing.current = false; lit.current = 0; setWord(''); setStage('empty'); };
 
   const release = useCallback(() => {
     let last = 0;
@@ -121,35 +118,24 @@ function Write({ lights, onClose, draw, sky }: Props & { draw: boolean }) {
     setStage('going');
     if (!typed) { later(.3, release); return; }
     // Typed words are written in the water first, and stay a moment to be read.
-    const at = letters(typed, innerHeight / innerWidth), from = strokes.current.length ? Math.floor(lit.current / SHOAL) + 1 : 0;
+    const at = letters(typed, innerHeight / innerWidth), from = lit.current ? Math.floor(lit.current / SHOAL) + 1 : 0;
     for (const [u, v, n, wait] of at) lights.put(u, v, from + n, wait);
     later(sky ? 3.2 : 5.2, release);
   };
-  const wake = () => {
-    const kept = thin(strokes.current);
-    if (!lights.wake(kept, true)) { again(); return; }
-    settings.set((s) => ({ drawn: [...s.drawn, kept].slice(-3) }));
-    navigator.vibrate?.(20);
-    player.conduct({ kind: 'accent', x: 0, y: -.2 });
-    setStage('going');
-    later(3.4, () => player.conduct({ kind: 'gather' }));
-    later(7.5, () => onClose('It lives here now. Tap it.'));
-  };
   const some = stage === 'some' || !!word.trim();
-  const says = stage === 'going' ? (draw ? 'It is alive' : 'Watch it go') : stage === 'gone' ? sky ? 'It is gone' : 'It belongs to the sea now' : draw ? 'Draw an animal' : 'What do you want to let go?';
+  const says = stage === 'going' ? 'Watch it go' : stage === 'gone' ? sky ? 'It is gone' : 'It belongs to the sea now' : 'What do you want to let go?';
   return <div className="wonder-pad pen" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
     <div className="wonder-top" data-off={stage === 'some' || undefined}>
       <p className="wonder-word" key={says} role="status">{says}</p>
-      {stage === 'empty' && <p className="wonder-hint">{draw ? 'With your finger, on the water. Any animal, any way you like.' : `Write it on the ${sky ? 'sky' : 'water'} with your finger. Nobody sees it, and it is not kept.`}</p>}
+      {stage === 'empty' && <p className="wonder-hint">{`Write it on the ${sky ? 'sky' : 'water'} with your finger. Nobody sees it, and it is not kept.`}</p>}
     </div>
     <div className="wonder-low">
       {(stage === 'empty' || stage === 'some') && <>
-        {!draw && stage === 'empty' && <form onSubmit={(e) => { e.preventDefault(); if (word.trim()) letGo(); }}>
+        {stage === 'empty' && <form onSubmit={(e) => { e.preventDefault(); if (word.trim()) letGo(); }}>
           <input className="wonder-type" value={word} maxLength={60} autoComplete="off" enterKeyHint="go" aria-label="Or type it" placeholder="or type it here" onChange={(e) => setWord(e.target.value)} /></form>}
         <div className="wonder-row">
           <button type="button" className="wonder-quiet" onClick={stage === 'some' ? again : () => onClose()}>{stage === 'some' ? 'Start over' : 'Back'}</button>
-          {some && <button type="button" className="wonder-go" onClick={draw ? wake : letGo}>{draw ? 'Wake it up' : 'Let it go'}</button>}
-          {draw && stage === 'empty' && drawn.length > 0 && <button type="button" className="wonder-quiet" onClick={() => { lights.free(); settings.set({ drawn: [] }); onClose('They swim free'); }}>Set mine free</button>}
+          {some && <button type="button" className="wonder-go" onClick={letGo}>Let it go</button>}
         </div>
       </>}
       {stage === 'gone' && <div className="wonder-row"><button type="button" className="wonder-quiet" onClick={again}>One more</button><button type="button" className="wonder-go" onClick={() => onClose()}>Done</button></div>}
