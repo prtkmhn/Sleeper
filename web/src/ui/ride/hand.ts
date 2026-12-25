@@ -83,7 +83,7 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     // It answers as the finger lands, before anyone knows what the finger will do.
     if (onLamp) buzz(5);
     else if (at.on === 'whale') { ride.touched(at, x, y); strand(at.band, 1, { for: 1.6, x }); buzz(8); }
-    else if (at.on === 'calf') strand(2, .8, { for: 1.4, x });
+    else if (at.on === 'calf') { ride.touched(at, x, y, .7); buzz(6); }
     timer = window.setTimeout(() => {
       if (!at || doing || onLamp) return;
       if (at.on === 'whale') { doing = 'alone'; strand(at.band, 1, { hold: true, alone: true, x }); ride.touched(at, x, y, 1.2); buzz(20); acts.did('ride-hold'); }
@@ -142,9 +142,8 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     // Twice on the whale: right up to her, and back.
     if (again && where.on === 'whale') { zoom(zoom() < -.4 ? 0 : -1); acts.did('ride-zoom'); return; }
     if (where.on === 'whale') { acts.did('ride-touch'); return; }
-    ride.touched(where, x, y); buzz(8);
-    if (where.on === 'calf') acts.did('ride-calf');
-    else { strand(where.band, .7, { for: 1.2, x }); acts.did('ride-cloud'); }
+    if (where.on === 'calf') { const joined = ride.join(where); buzz(joined ? 16 : 6); if (joined) acts.did('ride-calf'); }
+    else { ride.touched(where, x, y); buzz(8); strand(where.band, .7, { for: 1.2, x }); acts.did('ride-cloud'); }
   }
   const cancel = () => { contacts.clear(); pair = undefined; end(); };
   const wheel = (e: WheelEvent) => { if (!e.deltaY) return; e.preventDefault(); zoom(zoom() + clamp(e.deltaY * (e.deltaMode ? 16 : 1), -160, 160) / 700); };

@@ -1,5 +1,5 @@
 // Above the clouds.
-import { GLASS, type Realm } from '../realm';
+import { type Friend, GLASS, type Realm } from '../realm';
 import { DAY } from '../sky';
 
 const LAND = `float lod=0.;
@@ -37,33 +37,39 @@ vec4 air(vec3 c,vec3 w,vec3 cam,float A){float h=land(w.xz),k=w.y-h+(nz((w.xz+ve
 
 const DOLPHIN = [.26, .08, 3.2, .08] as const, WHALE = [.21, .40, 1.15, .1] as const;
 
+const CALF: Friend = { id: 'babyHumpback', name: 'calf', size: 1.48, swim: [.24, .44, 1.78, .1], voice: 'strings' };
+const LITTLE_DOLPHIN: Friend = { id: 'dolphin', name: 'dolphin', size: 1.15, swim: [.24, .10, 2.6, .08], voice: 'flute' };
+const FLYER: Friend = { id: 'flyingFish', name: 'flying fish', size: .95, swim: [.13, .18, 2.6, .1], side: 1, voice: 'flute' };
+
 export const realm: Realm = {
   id: 'clouds', sky, ground, air, veil: [.93, .90, .92],
   stops: DAY,
+  lens: { near: .9, far: .55, glow: .5, shade: .35 },
+  dust: { c: [.30, .26, .24], size: .010, fall: .02, count: 90 },
   places: {
     ocean: {
       carrier: { id: 'humpback', name: 'whale', size: 3.7, swim: WHALE, seat: .16 },
-      friends: [{ id: 'babyHumpback', name: 'calf', size: 1.48, swim: [.24, .44, 1.78, .1], at: [1.08, .39, -1.35], part: 2 }],
+      friends: [CALF, LITTLE_DOLPHIN, { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'piano' }, { id: 'manta', name: 'manta', size: .95, swim: [.05, .85, 1.6, .06], voice: 'clarinet' }],
       guest: { id: 'dolphin', size: .96, way: 'leap', swim: DOLPHIN },
       look: [0, 0, 0, 0],
     },
     move: {
       carrier: { id: 'dolphin', name: 'dolphin', size: 3.1, swim: [.20, .10, 1.9, .08], seat: .12, lift: .34 },
-      friends: [{ id: 'dolphin', name: 'little dolphin', size: 1.2, swim: [.24, .10, 2.4, .08], at: [1.02, .42, -1.3], part: 2 }, { id: 'sailfish', name: 'sailfish', size: 1.35, swim: [.16, .05, 2.6, .1], side: 1, at: [-1.15, .30, -1.9], part: 3 }],
+      friends: [LITTLE_DOLPHIN, { id: 'sailfish', name: 'sailfish', size: 1.35, swim: [.16, .05, 2.6, .1], side: 1, voice: 'clarinet' }, FLYER, CALF],
       guest: { id: 'flyingFish', size: .55, way: 'leap', swim: [.10, .10, 5, .1], side: 1 },
       look: [0, 0, 0, 0],
     },
     wake: {
       carrier: { id: 'turtle', name: 'turtle', size: 3, swim: [0, 1.0, 1.15, .2], seat: .04 },
-      friends: [{ id: 'turtle', name: 'little turtle', size: .92, swim: [0, 1.1, 1.7, .2], at: [1.15, .42, -1.5], part: 2 }],
-      shoals: [{ id: 'silverside', count: 26, size: .26, at: [-1.2, .55, -2.6], spread: [.9, .45, 1.1], speed: .35, swim: [.2, 0, 7, .1] }],
+      friends: [{ id: 'turtle', name: 'little turtle', size: .92, swim: [0, 1.1, 1.7, .2], voice: 'piano' }, LITTLE_DOLPHIN, FLYER, CALF],
+      shoals: [{ id: 'silverside', count: 26, size: .26, at: [1.7, .55, -9], spread: [.9, .45, 1.1], speed: .35, swim: [.2, 0, 7, .1] }],
       guest: { id: 'dolphin', size: .9, way: 'leap', swim: DOLPHIN },
       look: [0, 0, 0, 0],
     },
     skipping: {
       carrier: { id: 'flyingFish', name: 'flying fish', size: 3.2, swim: [.10, .16, 1.5, .1], side: 1, seat: .10 },
-      friends: [{ id: 'flyingFish', name: 'little flying fish', size: 1.05, swim: [.13, .18, 2.3, .1], side: 1, at: [1.1, .45, -1.5], part: 2 }],
-      shoals: [{ id: 'sardine', count: 30, size: .24, at: [-1.2, .4, -2.6], spread: [.9, .45, 1.1], speed: .45, swim: [.2, 0, 8, .1] }],
+      friends: [FLYER, LITTLE_DOLPHIN, { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'piano' }, CALF],
+      shoals: [{ id: 'sardine', count: 30, size: .24, at: [1.7, .4, -9], spread: [.9, .45, 1.1], speed: .45, swim: [.2, 0, 8, .1] }],
       guest: { id: 'flyingFish', size: .6, way: 'leap', swim: [.10, .10, 5, .1], side: 1 },
       look: [0, 0, 0, 0],
     },

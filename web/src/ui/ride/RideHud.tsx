@@ -58,7 +58,8 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
       if (lamp.current) lamp.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       const moon = want.menu !== null && want.lamp !== null;
       if (moon !== under.current) { under.current = moon; setCovered(moon); }
-      ride.parts(getSession().playing ? player.telemetry.strands : undefined);
+      const { strands, friends, pace } = player.telemetry as typeof player.telemetry & { friends?: number[]; pace?: { bpm: number; beat: number; energy: number } }, on = getSession().playing;
+      ride.parts(on ? strands : undefined, on ? friends : undefined, on ? pace : undefined);
       document.documentElement.toggleAttribute('data-bright', ride.light > .74);
     };
     put(); everyFrame.add(put);

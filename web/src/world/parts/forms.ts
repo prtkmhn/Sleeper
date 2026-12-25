@@ -1,4 +1,5 @@
 // The animals themselves: how each one is built and how its skin is painted.
+import { PROPS } from './props';
 import { type Blade, type Field, type Form, carve, egg, limb, melt, trunk } from './sculpt';
 import type { V3 } from '../math';
 import { angler, FISHES, shoalFish } from './forms-fish';
@@ -109,7 +110,7 @@ void paint(Spot s,inout Coat o){
 }` };
 }
 
-const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter, dolphin, humpback, babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES };
+const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter, dolphin, humpback, babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS };
 const made = new Map<string, Form>();
 export function formOf(id: string): Form | undefined {
   let f = made.get(id);

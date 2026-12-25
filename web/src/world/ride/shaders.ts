@@ -1,10 +1,12 @@
 import { TIDE_GLSL } from '../tide';
-import { COMMON, FULL, type Realm } from './realm';
+import { floorShaders, propShader } from './earth';
+import { LENS_SHADERS } from './lens';
+import { BEND, COMMON, FULL, type Realm } from './realm';
 
 // What every part of the world shares: the animals in their painted skins, you, the words of light, the water of the pages.
 
-/** The body beats like the animal: the tail through its length, up and down or from side to side, the fins from where they begin. */
-const SWIM = `vec3 swim(vec3 p,vec4 k,float ph,float side){float t=clamp(.35-p.x,0.,1.),w=ph*k.z,z=max(0.,abs(p.z)-k.w),b=k.x*t*t*sin(w-t*2.6)+k.x*.05*sin(w);
+/** The body beats like the animal: the tail through its length, up and down or from side to side, the fins from where they begin. w: where it is in its stroke. */
+const SWIM = `vec3 swim(vec3 p,vec4 k,float w,float side){float t=clamp(.35-p.x,0.,1.),z=max(0.,abs(p.z)-k.w),b=k.x*t*t*sin(w-t*2.6)+k.x*.05*sin(w);
  p.y+=b*(1.-side);p.z+=b*side;p.y+=k.y*z*sin(w*.9-z*2.4+.6)+z*k.y*.12;return p;}`;
 const QUAD = `uniform vec4 box;uniform float asp,roll;out vec2 q;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);q=c;vec2 d=(c*2.-1.)*box.zw;float a=cos(roll),b=sin(roll);
  d=vec2(a*d.x-b*d.y,b*d.x+a*d.y);gl_Position=vec4((box.x+d.x)/asp,box.y+d.y,0,1);}`;
@@ -14,13 +16,13 @@ uniform mat3 M,V;uniform vec3 C,cam;uniform float S,asp,ph,F,side;uniform vec4 K
 void main(){q=P;vec3 a=swim(P,K,ph,side);float z=P.z<0.?-.01:.01;vec3 u=swim(P+vec3(0,0,z),K,ph,side),nn=Q;nn.z-=nn.y*(u.y-a.y)/z*.8;
  w=M*(a*S)+C;n=M*nn;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** Many small ones: each goes its own slow round through the box, and turns where it goes. `away`: they burst apart. */
-const SHOAL_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}
+const SHOAL_VS = `uniform vec3 wind;${BEND}layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}
 uniform mat3 V;uniform vec3 C,cam,box;uniform float S,asp,ph,F,side,speed,away,near;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
 float h(float x){return fract(sin(x*127.1)*43758.5453);}
 vec3 way(float i,float t){float a=h(i)*6.283,b=h(i+31.)*6.283,s=.6+.5*h(i+7.);vec3 r=vec3(sin(t*s+a)+.35*sin(t*s*2.3+b),.7*sin(t*s*.8+b)+.3*h(i+3.),cos(t*s*.7+a+b*.3))*.62+(vec3(h(i+11.),h(i+12.),h(i+13.))-.5)*.9;
  return r*box*(1.+away*2.4-near*.35)+vec3(0.,away*.5*(h(i+5.)-.3),-away*1.6);}
 void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c;d.y*=.55;d=normalize(d+vec3(0.,0.,-.012));vec3 s=normalize(cross(d,vec3(0,1,0))),u=cross(s,d);ax=mat3(d,u,s);
- q=P;vec3 a=swim(P,K,ph*(1.+away)+i*1.7,side);w=ax*(a*S*(.8+.45*h(i+21.)))+C+c;n=ax*Q;su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
+ q=P;vec3 a=swim(P,K,(ph*(1.+away)+i*1.7)*K.z,side);w=bend(ax*(a*S*(.8+.45*h(i+21.)))+C+c);n=ax*Q;su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep. */
 const body = (air: string) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps;uniform sampler2D skin,bump;${COMMON}
 ${air}
@@ -38,7 +40,6 @@ void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n)
 
 const SOFT = `in vec2 uv,p;out vec4 o;uniform sampler2D I;void main(){vec2 e=1./vec2(textureSize(I,0));vec4 c=texture(I,uv)*.28;
  for(int i=0;i<4;i++){float a=float(i)*1.5708+.5;c+=texture(I,uv+vec2(cos(a),sin(a))*e*.85)*.10+texture(I,uv+vec2(cos(a+.8),sin(a+.8))*e*1.8)*.08;}o=c;}`;
-const STAMP = `in vec2 q;out vec4 o;uniform sampler2D I;uniform float a;uniform vec3 tint;void main(){vec4 c=texture(I,q);o=vec4(c.rgb*tint,c.a)*a;}`;
 const GLOW = `in vec2 q;out vec4 o;uniform vec3 c;void main(){float d=length(q*2.-1.),g=max(0.,1.-d);o=vec4(c*(g*g*.55+pow(g,8.)*.8),0);}`;
 
 /** Words of light. A: where, when it was written, when it leaves. Then the wind takes it to the horizon, small and gone. */
@@ -59,12 +60,25 @@ void main(){Tide t=tideAt(uv);vec2 b=t.wet>-240.||t.lens<9.?tideBend(t,uv,uTime)
 const VEIL = `in vec2 uv,p;out vec4 o;uniform float v,way;uniform vec3 c;${COMMON}
 void main(){vec2 q=p*vec2(.35,.22);float n=nb(q+vec2(0.,-T*.10*way)).b*.7+nb(q*3.1+vec2(.3,-T*.23*way)).r*.45,h=way>0.?uv.y:1.-uv.y,a=smoothstep(0.,.42,v*1.75-h*.55-n*.42);o=vec4(c*(.90+.16*n),1.)*a;}`;
 
+/** What floats in the air or the water. Close to the glass a speck is a large soft disc, and when you are quick it is a line. */
+const DUST_VS = `uniform vec3 cam;uniform mat3 V;uniform float F,asp,go,T,size,fall,streak,focus,blur,least;out vec2 q;out float len,v;float h(float n){return fract(sin(n*78.233)*43758.5453);}
+void main(){float i=float(gl_InstanceID),near=step(h(i+2.2),.16);vec3 c=vec3((h(i)*2.-1.)*mix(7.,2.2,near),mod(h(i+.4)*7.4-T*fall*(.5+h(i+3.)),7.4)-2.6,mod(h(i+.7)*25.+go,25.)-20.);c.x+=.22*sin(T*.3+i);c.y+=.10*sin(T*.41+i*2.);
+ vec3 a=V*(c-cam),b=V*(c-vec3(0.,0.,streak)-cam);float d=max(.25,-a.z),s=size*(.45+h(i+9.));vec2 A=a.xy/d*F,B=b.xy/max(.25,-b.z)*F,dir=A-B;len=length(dir);dir=len>1e-4?dir/len:vec2(1.,0.);
+ float r=max(least,s*F/d),R=r+blur*abs(1./d-1./focus);v=min(1.,r*r/(R*R)*1.6)*smoothstep(.35,1.1,d)*(1.-smoothstep(13.,24.,d))*(.4+.6*h(i+5.))*min(1.,1.6*R/(R+len));
+ vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec2 o=dir*(k.x*(R+.5*len))+vec2(-dir.y,dir.x)*k.y*R;q=vec2(k.x*(1.+.5*len/R),k.y);len=.5*len/R;vec2 P=(A+B)*.5+o;gl_Position=vec4(P.x/asp,P.y,step(-.25,a.z)*4.,1.);}`;
+const DUST = `in vec2 q;in float len,v;out vec4 o;uniform vec3 c;void main(){float d=length(vec2(max(0.,abs(q.x)-len),q.y));o=vec4(c*v*smoothstep(1.,.45,d),0);}`;
+
 /** Drawn the same everywhere. */
 export const SHARED: Record<string, [string, string]> = {
-  soft: [FULL, SOFT], stamp: [QUAD, STAMP], glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL],
+  soft: [FULL, SOFT], glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL], dust: [DUST_VS, DUST], ...LENS_SHADERS,
 };
+/** Behind everything that has a depth. */
+const BEHIND = FULL.replace('0,1);}', '1,1);}');
 /** Made for one part of the world. */
 export const shadersOf = (r: Realm): Record<string, [string, string]> => {
   const skin = body(r.air);
-  return { sky: [FULL, r.sky], ground: [FULL, r.ground], body: [BODY_VS, skin], shoal: [SHOAL_VS, skin], ...r.more };
+  return {
+    sky: [BEHIND, r.sky], body: [BODY_VS, skin], shoal: [SHOAL_VS, skin], ...(r.ground && { ground: [FULL, r.ground] }),
+    ...(r.land && { prop: [propShader(r.land), skin], floor: floorShaders(r.land, r.floor!, r.air) }), ...r.more,
+  } as Record<string, [string, string]>;
 };

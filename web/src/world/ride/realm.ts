@@ -24,24 +24,38 @@ export interface Carrier {
   /** Its middle above or below the usual height. */
   lift?: number;
 }
-/** An animal beside you. Each carries one part of the song: touch it and that part rises. They never leave the picture. */
+export type Voice = 'piano' | 'strings' | 'flute' | 'clarinet';
+/** An animal you may meet here. Touch it and it joins you, and plays its note on its own instrument. */
 export interface Friend {
   id: string; own?: boolean; name: string; size: number;
   swim: readonly [number, number, number, number];
   side?: number;
-  /** Beside you: right, up, and forward (negative is ahead). A narrow phone sees about 1.1 to each side at 1.4 ahead. */
-  at: V3;
-  /** 0 deep, 1 warm, 2 melody, 3 sparkle. */
-  part: number;
+  voice: Voice;
+}
+/** A thing that stands in this place: sculpted once (world/parts/props), planted many times on both sides of your way. */
+export interface Prop {
+  id: string;
+  /** How finely it is modelled close by and far away. */
+  near: number; far: number;
+  /** Smallest and largest, in metres. */
+  size: readonly [number, number];
+  /** Metres from the middle of your way, left and right alike. */
+  from: number; to: number;
+  /** One every so many metres. 1000 / every must be whole. */
+  every: number;
+  /** How far it may tip over, how deep it sinks into the ground (of its size), how much its top moves with the swell (metres). */
+  turn?: number; sink?: number; sway?: number;
+  /** How many pixels its paint is wide, 420 unless it is large and close. */
+  paint?: number;
 }
 /** Many small ones together, flying by themselves. */
-export interface Shoal { id: string; count: number; size: number; at: V3; spread: V3; speed: number; swim: readonly [number, number, number, number]; side?: number }
+export interface Shoal { id: string; count: number; size: number; /** Beside your way and how high; `at[2]` metres ahead at the start. Then you overtake them. */ at: V3; spread: V3; speed: number; swim: readonly [number, number, number, number]; side?: number }
 /** Who comes when you touch the clouds, the sand or the leaves. `leap`: out and back in an arc. `dart`: past you and away. */
 export interface Guest { id: string; size: number; way: 'leap' | 'dart'; swim: readonly [number, number, number, number]; side?: number }
 
 export interface Place {
   carrier: Carrier;
-  /** One to three. The first one is the little one that rolls over when you touch it. */
+  /** Three to five kinds, met one after the other. The first one is there when you arrive. */
   friends: Friend[];
   shoals?: Shoal[];
   guest: Guest;
@@ -61,7 +75,9 @@ export interface Frame {
   /** No vertices of its own: drawArrays(TRIANGLES, 0, 3) fills the glass, or make them from gl_VertexID. */
   none: WebGLVertexArrayObject;
   time: number; dt: number; song: string; place: Place; asp: number; night: number; light: number;
-  body: { C: V3; M: number[]; S: number }; friends: { C: V3; M: number[]; S: number }[];
+  body: { C: V3; M: number[]; S: number }; pals: { who: Friend; C: V3; M: number[]; S: number; seed: number; glow: number }[];
+  /** Metres a second, and 0..1 slowest to fastest song. */
+  speed: number; fast: number;
   /** How brightly each quarter of the animal glows, and how strongly the four parts sound, 0..1. */
   lift: number[]; music: number[];
   /** 0..1: everyone gathers, everyone has darted away, everything rests, and how far a change of place has come (1 = gone). */
@@ -73,9 +89,19 @@ export interface Frame {
 
 export interface Realm {
   id: RealmId;
-  /** `sky`: all of the glass, sharp. `ground`: what is marched through (clouds, sand, leaves), drawn small and soft, premultiplied.
-   *  `air`: GLSL that lights and veils the animals, see AIR. */
-  sky: string; ground: string; air: string;
+  /** `sky`: all of the glass, behind everything. `air`: GLSL that lights and veils everything solid, see AIR. */
+  sky: string; air: string;
+  /** Something soft that is marched through, as the clouds are: drawn small, premultiplied. */
+  ground?: string;
+  /** Solid ground. `land`: `float land(vec2 q)`, its height; q = x and z along your way, repeating within 1000; it runs for every corner, so textureLod only.
+   *  `floor`: `vec3 floor_(vec3 w, vec2 q, inout vec3 g, float far)`, its colour before the light; g is its normal, which it may bend. */
+  land?: string; floor?: string;
+  /** What stands on it. */
+  props?: Prop[];
+  /** How soft the lens is close by and far away, how much light spills, and how dark the corners are. */
+  lens?: { near: number; far: number; glow: number; shade: number };
+  /** Drifting specks: colour, size, how fast they sink. */
+  dust?: { c: V3; size: number; fall: number; count: number };
   /** More shaders of its own, for `bodies` and `front`. */
   more?: Record<string, [string, string]>;
   stops: [number, Palette][];
@@ -97,7 +123,9 @@ vec4 nb(vec2 u){u=u*256.-.5;vec2 i=floor(u),f=u-i,a=1.-f,w0=a*a*a/6.,w1=(4.-6.*f
 /** T: seconds. go: how far you have flown (it starts again at 1000, so any pattern must repeat within a whole 1000). sun: towards the light.
  * top, hor, sunc, lit, shade: the palette. song: x, z, radius, strength of the ring a touch sends out. lamp: your lantern.
  * look: the four numbers of the place. snd: the four parts of the music now, deep to bright. N: noise that repeats, r and b soft, g finer, a white. */
-export const COMMON = `uniform float T,go,night;uniform vec3 sun,top,hor,sunc,lit,shade,lamp;uniform vec4 song,look,snd;${NOISE}`;
+export const COMMON = `uniform float T,go,night;uniform vec3 sun,top,hor,sunc,lit,shade,lamp,wind;uniform vec4 song,look,snd;${NOISE}`;
+/** The way winds: far ahead everything leans to where it leads. Everything solid that stands or swims away from you goes through this. */
+export const BEND = `vec3 bend(vec3 w){float z=min(0.,w.z-1.);w.x+=wind.x*z*z;w.y+=wind.y*z*z;return w;}`;
 /** Fills the glass: uv 0..1, p -1..1 upright with x stretched by asp. */
 export const FULL = `out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,0,1);}`;
 /** The head of a `sky` or `ground` fragment shader. Its ray: normalize(vec3(p/F,-1.))*V, from cam. */
