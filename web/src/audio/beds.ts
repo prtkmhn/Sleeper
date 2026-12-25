@@ -1,5 +1,5 @@
 // Plays the recorded music of a song without end. It fetches the chosen song's pieces one by one, holds at most two
-// decoded, and joins each to the next with ten seconds of both. The sound goes into the engine (dsp/bed.ts), which sets
+// decoded, and joins each to the next with about ten seconds of both, in whole bars where both have a beat. The sound goes into the engine (dsp/bed.ts), which sets
 // its level with everything else. There is always a next piece on the clock: until the real one is ready, that is the
 // same piece again, so a slow or lost download is never heard as silence.
 import { keys } from '../dsp/score';
@@ -15,14 +15,18 @@ export interface BedPiece {
   notes: number[][];
   /** Files that rub against the end of this one, so they never come next. */
   avoid?: string[];
+  /** How badly each piece of the song, in their order here, follows this one, 0..9: measured where both sound. */
+  rub?: number[];
+  /** Seconds at which the recording itself crackles. */
+  mend?: number[];
   /** Where it falls into four parts, in Hz: a touch on the animal that carries the song lifts one of them. */
   cuts?: number[];
 }
 export interface BedSong { key: string; tempo: number; pieces: BedPiece[] }
 export interface BedFile { version: number; songs: Record<string, BedSong> }
 
-/** Seconds: two pieces overlap, the first one comes in, a song left behind goes out, a piece is decoded ahead of its start, the band waits for a first piece. */
-export const JOIN = 10, OPEN = 3, LEAVE = 3, AHEAD = 25, PATIENCE = 4;
+/** Seconds: two pieces overlap, the first one comes in, a song left behind goes out, a piece is decoded ahead of its start, the band waits for a first piece, half of a join that is left goes out. */
+export const JOIN = 10, OPEN = 3, LEAVE = 3, AHEAD = 25, PATIENCE = 4, QUICK = 0.4;
 
 /** Where pieces come from. Tests bring their own. */
 export interface BedHost {
@@ -37,8 +41,8 @@ const base = `${import.meta.env?.BASE_URL ?? '/'}beds/`;
 /** Changes whenever the entry of a piece does, so an old recording is never played with new notes. */
 function stamp(piece: BedPiece) {
   let h = 0;
-  // Where its parts lie says nothing about the file.
-  for (const c of JSON.stringify({ ...piece, cuts: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  // Where its parts lie and what it goes with say nothing about the file.
+  for (const c of JSON.stringify({ ...piece, cuts: undefined, rub: undefined, mend: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
 const web: BedHost = {
@@ -52,45 +56,86 @@ const web: BedHost = {
   decode: (data, rate) => new OfflineAudioContext(2, 1, rate).decodeAudioData(data),
 };
 
+/** Takes the crackle out of a recording: a millisecond and a half around the sharpest corner near each time becomes a smooth bridge.
+ *  Browsers cut the first few hundredths of a file differently, so the corner is looked for. */
+export function mend(sound: { sampleRate: number; numberOfChannels: number; getChannelData(c: number): Float32Array }, times: readonly number[]): void {
+  const sr = sound.sampleRate, half = Math.max(4, Math.round(sr * .0007)), step = Math.max(2, half >> 2);
+  for (let c = 0; c < sound.numberOfChannels; c++) {
+    const y = sound.getChannelData(c);
+    for (const t of times) for (let round = 0; round < 3; round++) {
+      const from = Math.max(half + 2 * step, Math.round((t - .05) * sr)), to = Math.min(y.length - half - 2 * step - 1, Math.round((t + .05) * sr));
+      let most = 0, sum = 0, at = 0;
+      for (let i = from; i < to; i++) { const d = Math.abs(y[i + 1] - 3 * y[i] + 3 * y[i - 1] - y[i - 2]); sum += d; if (d > most) { most = d; at = i; } }
+      // Nothing stands out: this side of the recording is fine, or is fine by now.
+      if (most < .004 || most * (to - from) < sum * 18) break;
+      const a = at - half, b = at + half, n = b - a, p = y[a], q = y[b], u = (3 * y[a] - 4 * y[a - step] + y[a - 2 * step]) / 2 / step * n, v = (4 * y[b + step] - 3 * y[b] - y[b + 2 * step]) / 2 / step * n;
+      for (let i = a + 1; i < b; i++) { const x = (i - a) / n, xx = x * x, xxx = xx * x; y[i] = (2 * xxx - 3 * xx + 1) * p + (xxx - 2 * xx + x) * u + (3 * xx - 2 * xxx) * q + (xxx - xx) * v; }
+    }
+  }
+}
+
+/** How badly `next` follows `now`, 0 to 1, and far above that when the list says never. `at`: its place in the song. */
+export function rub(now: BedPiece, next: BedPiece, at = -1): number {
+  const never = now.avoid?.includes(next.file) ? 10 : 0;
+  if (now.rub?.[at] !== undefined) return never + now.rub[at] / 10;
+  // Nobody has measured these two: count the notes they share while both sound.
+  const n = Math.round(JOIN / 2), notes = (p: BedPiece, second: number) => p.notes[Math.max(0, Math.min(p.notes.length - 1, Math.floor(second / 2)))] ?? [];
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const a = notes(now, now.end - JOIN + i * 2 + 1), b = notes(next, next.start + i * 2 + 1);
+    sum += a.length && b.length ? 1 - a.filter(x => b.includes(x)).length / Math.min(a.length, b.length) : 0;
+  }
+  return never + sum / n * .9;
+}
+
 /**
- * Every piece once, in a new order each round. What closed one round never opens the next: a third of the pieces lie
- * between. Two pieces that rub where they join are kept apart, as long as any order allows it.
+ * Every piece once, in a new order each round. A piece comes back as late as the round allows: all but two or three others
+ * lie between. Two pieces that rub where they join are kept apart as long as any order allows it, and those that go well
+ * together follow each other more often.
  */
 export class Shuffle {
   private bag: number[] = [];
   private late: number[] = [];
-  constructor(private count: number, private random: () => number = Math.random, private fits: (a: number, b: number) => boolean = () => true) {}
+  /** `rubs`: how badly b follows a, 1 and more only when nothing else is left. `same`: one piece may lie in a round twice. */
+  constructor(private count: number, private random: () => number = Math.random, private rubs: (a: number, b: number) => number = () => 0, private same: (a: number, b: number) => boolean = () => false) {}
   next(): number {
     if (!this.bag.length) {
       let best = Infinity;
-      for (let i = 0; i < 60 && best; i++) {
-        const { order, rubs } = this.deal();
-        if (rubs < best) { best = rubs; this.bag = order; }
+      const least = Math.min(this.count - 1, Math.ceil(this.count / 3));
+      for (let apart = Math.max(least, this.count - 3); apart >= least && best >= 1; apart--) for (let i = 0; i < (apart > least ? 150 : 300) && (i < 40 || best >= 1); i++) {
+        const { order, worst, sum } = this.deal(apart), cost = worst >= 1 ? worst * 100 : sum / this.count / 2;
+        if (cost < best) { best = cost; this.bag = order; }
       }
       this.bag.reverse();
     }
     const now = this.bag.pop()!;
-    this.late = [...this.late, now].slice(-this.apart || this.count);
+    this.late = [...this.late, now].slice(-this.count);
     return now;
   }
-  private get apart() { return Math.min(this.count - 1, Math.ceil(this.count / 3)); }
-  private deal() {
+  private deal(apart: number) {
     const all = Array.from({ length: this.count }, (_, i) => i), order: number[] = [];
-    let before = this.late.at(-1), rubs = 0;
+    let before = this.late.at(-1), worst = 0, sum = 0;
     while (all.length) {
-      const fresh = order.length < this.apart ? all.filter(i => !this.late.slice(order.length).includes(i)) : all;
-      const good = before === undefined ? fresh : fresh.filter(i => this.fits(before!, i)), from = good.length ? good : fresh;
-      if (!good.length) rubs++;
-      order.push(before = from[Math.floor(this.random() * from.length)]);
+      const late = this.late.slice(this.late.length - Math.max(0, apart - order.length)), fresh = all.filter(i => !late.includes(i)), from = fresh.length ? fresh : all;
+      const near = [...this.late, ...order].slice(-Math.ceil(this.count / 3));
+      const cost = from.map(i => (before === undefined ? 0 : this.rubs(before, i)) + (near.some(k => k !== i && this.same(k, i)) ? near.at(-1)! !== i && this.same(near.at(-1)!, i) ? 5 : .5 : 0));
+      const low = Math.min(...cost), weight = cost.map(c => Math.exp((low - c) * 5)), all_ = weight.reduce((a, b) => a + b, 0);
+      let pick = this.random() * all_, k = 0;
+      while (k < from.length - 1 && (pick -= weight[k]) > 0) k++;
+      worst = Math.max(worst, cost[k]); sum += cost[k];
+      order.push(before = from[k]);
       all.splice(all.indexOf(before), 1);
     }
-    return { order, rubs };
+    return { order, worst, sum };
   }
 }
 
-/** When the next piece starts: ten seconds before the end, or up to a bar earlier so that both bar lines fall together. */
+/** How long two pieces sound together: ten seconds, or where both have a beat the even number of bars that is nearest to it. */
+export const overlap = (now: BedPiece, next: BedPiece): number => now.beat && next.beat ? Math.max(1, Math.round(JOIN * now.beat.bpm / 480)) * 480 / now.beat.bpm : JOIN;
+
+/** When the next piece starts: so long before the end, or up to a bar earlier so that both bar lines fall together. */
 export function meet(now: BedPiece, zero: number, next: BedPiece): number {
-  const at = zero + now.end - JOIN;
+  const at = zero + now.end - overlap(now, next);
   if (!now.beat || !next.beat) return at;
   const bar = 240 / now.beat.bpm, first = zero + now.beat.first, its = 240 / next.beat.bpm;
   const lead = next.beat.first + Math.max(0, Math.ceil((next.start - next.beat.first) / its - 1e-6)) * its - next.start;
@@ -102,7 +147,7 @@ interface Voice {
   /** On the audio clock: second 0 of the file, coming in, going out. */
   zero: number; in: [number, number]; out: [number, number];
   again: boolean;
-  src?: AudioBufferSourceNode; gain?: GainNode;
+  src?: AudioBufferSourceNode; gain?: GainNode; cut?: GainNode;
 }
 interface Playing {
   spec: BedSong; order: Shuffle; stop: AbortController;
@@ -123,7 +168,7 @@ export class Beds {
   private id = '';
   private stepped = false;
   private song?: Playing;
-  private leaving: { song: Playing; until: number }[] = [];
+  private leaving: { song: Playing; until: number; /** Half of a join that was left: gone sooner, so its memory is free for the new song. */ early?: Voice }[] = [];
   private playing = false;
   private heldAt = -1;
   /** Fetching or decoding: one thing at a time, also across songs, so a quick swipe never piles up decoded music. */
@@ -162,7 +207,9 @@ export class Beds {
         old.voices = old.voices.filter(v => !upcoming.includes(v));
         old.bus.gain.setValueAtTime(1, now);
         old.bus.gain.linearRampToValueAtTime(0, now + LEAVE);
-        this.leaving.push({ song: old, until: now + LEAVE + 0.1 });
+        const [a, b] = old.voices, early = b && (now > (b.in[0] + b.in[1]) / 2 ? a : b);
+        if (early?.cut) { early.cut.gain.setValueAtTime(1, now); early.cut.gain.linearRampToValueAtTime(0, now + QUICK); }
+        this.leaving.push({ song: old, until: now + LEAVE + 0.1, early });
       } else this.silence(old);
     }
     const spec = this.wanted(id);
@@ -181,7 +228,8 @@ export class Beds {
     return { ...all, pieces: pieces.length > 2 ? [...pieces, ...pieces.filter(p => votes.get(p) === 'Love')] : pieces };
   }
   private deal({ pieces }: BedSong): Shuffle {
-    return new Shuffle(pieces.length, this.random, (a, b) => pieces[a] !== pieces[b] && !pieces[a].avoid?.includes(pieces[b].file));
+    const all = this.songs?.[this.id]?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
+    return new Shuffle(pieces.length, this.random, (a, b) => how[a][b], (a, b) => pieces[a] === pieces[b]);
   }
   /** Nothing is left that you do not hate. A song never goes silent, so then all of it plays. */
   get allHated(): boolean { return !!this.songs?.[this.id]?.pieces.every(p => this.vote(p.file) === 'Pass'); }
@@ -253,6 +301,7 @@ export class Beds {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.leaving.length && now >= this.leaving[0].until) this.silence(this.leaving.shift()!.song);
+    for (const l of this.leaving) if (l.early && now >= l.until - LEAVE - 0.1 + QUICK) { this.end(l.early); l.song.voices = l.song.voices.filter(v => v !== l.early); l.early = undefined; }
     const s = this.song;
     if (!s || !this.playing) return;
     while (s.voices.length && now >= s.voices[0].out[1]) this.end(s.voices.shift()!);
@@ -274,11 +323,11 @@ export class Beds {
 
   /** Put the piece after the current one on the clock. */
   private follow(s: Playing, piece: BedPiece, buffer: AudioBuffer, again: boolean): void {
-    const head = s.voices[0], at = meet(head.piece, head.zero, piece), zero = at - piece.start;
+    const head = s.voices[0], at = meet(head.piece, head.zero, piece), zero = at - piece.start, both = overlap(head.piece, piece);
     head.gain?.gain.cancelScheduledValues(Math.min(at, head.out[0]) - 0.01);
-    head.out = [at, at + JOIN];
+    head.out = [at, at + both];
     this.fade(head, head.out, false);
-    const next: Voice = { piece, buffer, zero, in: [at, at + JOIN], out: [zero + piece.end - JOIN, zero + piece.end], again };
+    const next: Voice = { piece, buffer, zero, in: [at, at + both], out: [zero + piece.end - JOIN, zero + piece.end], again };
     s.voices[1] = next;
     this.sound(s, next);
     if (!again) s.ready = undefined;
@@ -319,6 +368,7 @@ export class Beds {
   private async decode(s: Playing): Promise<void> {
     const { piece, bytes } = s.data!, buffer = await this.host.decode(bytes, piece.rate ?? 48000);
     if (s !== this.song || !s.spec.pieces.includes(piece)) return;
+    if (piece.mend) mend(buffer, piece.mend);
     s.ready = { piece, buffer };
     s.data = undefined;
   }
@@ -329,7 +379,9 @@ export class Beds {
     if (!s.bus || s.bus.context !== ctx) { s.bus = ctx.createGain(); s.bus.connect(this.out!); }
     v.gain = ctx.createGain();
     v.gain.gain.value = 0;
-    v.gain.connect(s.bus);
+    v.cut = ctx.createGain();
+    v.gain.connect(v.cut);
+    v.cut.connect(s.bus);
     v.src = ctx.createBufferSource();
     v.src.buffer = v.buffer;
     v.src.connect(v.gain);
@@ -356,8 +408,9 @@ export class Beds {
     try { v.src?.stop(); } catch { /* it had not started */ }
     v.src?.disconnect();
     v.gain?.disconnect();
+    v.cut?.disconnect();
     if (v.src) v.src.buffer = null;
-    v.src = v.gain = undefined;
+    v.src = v.gain = v.cut = undefined;
   }
   private silence(s: Playing): void {
     for (const v of s.voices) this.end(v);
