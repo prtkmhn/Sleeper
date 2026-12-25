@@ -12,8 +12,9 @@ You need a Mac with Xcode 16 or newer, your iPhone and a cable (Wi-Fi works afte
    ios/install.sh
    ```
 
-The script installs XcodeGen if needed, builds the same pages the website shows, makes the Xcode
-project, signs with your Apple ID, installs on the iPhone and opens the app.
+The script installs XcodeGen if needed, builds the same pages the website shows,
+makes the Xcode project, signs with your Apple ID, installs on the iPhone and
+opens the app. Run the same two lines again whenever you want the newest Lull.
 
 The first time, iOS may block the app until you go to Settings > General >
 VPN & Device Management, tap your Apple ID and tap Trust.

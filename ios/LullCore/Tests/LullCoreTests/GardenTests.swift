@@ -234,8 +234,9 @@ final class GestureTests: XCTestCase {
     /// Each world has the same songs, and grows the same new ones, on iPhone and on the web. The web writes and checks this
     /// list in web/test/ios-copies.test.ts.
     func testWorldSongsMatchTheWeb() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "world-songs", withExtension: "json", subdirectory: "Fixtures"))
-        let cases = try JSONDecoder().decode([SongsCase].self, from: Data(contentsOf: url))
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "web-now", withExtension: "json", subdirectory: "Fixtures"))
+        struct Now: Decodable { let songs: [SongsCase] }
+        let cases = try JSONDecoder().decode(Now.self, from: Data(contentsOf: url)).songs
         XCTAssertGreaterThanOrEqual(cases.count, 4)
         Garden.registerSongs()
         for c in cases {
