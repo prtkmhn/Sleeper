@@ -35,7 +35,7 @@ dialog.pages::backdrop { background:none; }
 .page-body { position:absolute; inset:0 var(--right,0px) 0 0; pointer-events:none; } .page-body > * { pointer-events:auto; }
 .page-body.scroll { top:var(--y0); bottom:var(--y1); overflow:auto; overscroll-behavior:contain; pointer-events:auto; scrollbar-width:none; padding:calc(14 * var(--u)) max(calc(24 * var(--u)),calc(50% - 270px)) calc(20 * var(--u)); -webkit-mask-image:linear-gradient(#0000,#000 18px,#000 calc(100% - 24px),#0000); mask-image:linear-gradient(#0000,#000 18px,#000 calc(100% - 24px),#0000); }
 .page-body.scroll::-webkit-scrollbar { display:none; }
-.page-toast { position:absolute; z-index:3; left:50%; bottom:calc(190 * var(--u)); transform:translateX(-50%); max-width:80%; padding:10px 20px; border-radius:26px; background:rgba(34,14,66,.82); text-align:center; font-size:18px; pointer-events:none; animation:page-dim .3s both; }
+.page-toast { position:absolute; z-index:3; left:50%; bottom:calc(190 * var(--u)); transform:translateX(-50%); width:max-content; max-width:80%; padding:10px 20px; border-radius:26px; background:rgba(34,14,66,.82); text-align:center; font-size:18px; pointer-events:none; animation:page-dim .3s both; }
 
 /* rings: the line draws them, this is what you touch */
 .rings { position:absolute; inset:0; touch-action:none; }
@@ -43,7 +43,7 @@ dialog.pages::backdrop { background:none; }
 .ring b { font-weight:700; line-height:1.15; white-space:nowrap; } .ring .glyph { filter:drop-shadow(0 1px 5px rgba(24,8,48,.7)); }
 .ring > i { position:absolute; top:calc(100% + 7 * var(--u)); left:50%; transform:translateX(-50%); font-style:normal; font-size:calc(17 * var(--u)); white-space:nowrap; }
 .ring[data-on] { transform:scale(1.05); }
-.ring:focus-visible { outline:none !important; }
+.ring:focus-visible { outline:none !important; } .ring[aria-pressed]:focus-visible { outline:2px solid var(--cream) !important; outline-offset:calc(6 * var(--u)); }
 /* held: the ring fills while you listen */
 .ring[data-held]::after { content:''; position:absolute; inset:-9px; border-radius:50%; background:conic-gradient(#fff var(--full,0deg),rgba(255,255,255,.16) 0); -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px)); mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px)); }
 
@@ -65,5 +65,7 @@ dialog.pages::backdrop { background:none; }
   .three { left:auto; right:env(safe-area-inset-right); top:0; bottom:0; width:calc(124 * var(--u)); grid-template-columns:1fr; align-content:center; row-gap:calc(8 * var(--u)); font-size:calc(14 * var(--u)); }
   .three-at { padding:0; gap:2px; }
   .page-title { top:calc(14 * var(--u)); font-size:calc(40 * var(--u)); }
+  /* the line ends in the air before the buttons, never behind their words */
+  .page-in > .strand { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--right) - 34px),#0000 calc(100% - var(--right) + 6px)); mask-image:linear-gradient(90deg,#000 calc(100% - var(--right) - 34px),#0000 calc(100% - var(--right) + 6px)); }
 }
 @media (prefers-reduced-motion:reduce) { .page-in, .pages::before, .pages[data-going] .page-in { animation-duration:.01s !important; } }

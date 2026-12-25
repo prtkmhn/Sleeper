@@ -159,12 +159,12 @@ const PLACES = [2.45, -.75, 2.6, .7, 2.3, -.6, 2.5, -.7, 2.4];
 export function Rings({ box, items, cols, r, row, under, lift, label }: { box: Box; items: RingItem[]; cols?: number; r?: number; row?: number; under?: number; lift?: number; /** What they are, for a screen reader. */ label?: string }) {
   const { ride } = useRide(), stage = useContext(StageCtx), [lit, setLit] = useState(-1), [held, setHeld] = useState(-1);
   const g = useMemo(() => grid(box, items.length, { cols, r, row, under, lift }), [box, items.length, cols, r, row, under, lift]);
-  stage.current.rings = g.rings.map((q, i) => ({ ...q, r: q.r * (i === lit ? 1.05 : 1), on: items[i].on || i === lit, at: items[i].at ?? PLACES[i % 9], bare: q.r < 30 }));
+  stage.current.rings = g.rings.map((q, i) => ({ ...q, r: q.r * (i === lit ? 1.05 : 1), on: items[i].on || i === lit && items[i].pressed === undefined /* a switch is gold only while it is on */, at: items[i].at ?? PLACES[i % 9], bare: q.r < 30 }));
   const ys = [...new Set(g.rings.map((q) => q.y))], first = g.rings[0], last = g.rings[Math.min(g.cols, g.rings.length) - 1];
   stage.current.path = (t) => rows(box.w, first.x - first.r * 1.08, last.x + last.r * 1.08, ys.map((y) => ({ y, f: wave(4 * box.u, 7, t) })));
   useEffect(() => () => { stage.current = { rings: [] }; }, [stage]);
 
-  const drag = useRef<Drag>();
+  const drag = useRef<Drag>(), heard = useRef(false);
   const over = (x: number, y: number) => g.rings.findIndex((q) => Math.hypot(q.x - x, q.y - y) < q.r * 1.12);
   const stop = () => { const d = drag.current; if (!d) return; clearTimeout(d.timer); d.undo?.(); drag.current = undefined; setLit(-1); setHeld(-1); ride?.steer(null); };
   const undo = useRef(stop); undo.current = stop;
@@ -173,9 +173,9 @@ export function Rings({ box, items, cols, r, row, under, lift, label }: { box: B
     if (e.button !== 0 || drag.current) return;
     const i = over(e.clientX, e.clientY), hold = i >= 0 ? items[i].onHold : undefined;
     const d: Drag = { id: e.pointerId, x: e.clientX, y: e.clientY, i, swims: false, timer: 0 };
-    drag.current = d;
+    drag.current = d; heard.current = false;
     if (i >= 0) { setLit(i); navigator.vibrate?.(5); }
-    if (hold) d.timer = window.setTimeout(() => { d.heard = true; d.undo = hold(); setHeld(i); navigator.vibrate?.(16); }, 420);
+    if (hold) d.timer = window.setTimeout(() => { d.heard = heard.current = true; d.undo = hold(); setHeld(i); navigator.vibrate?.(16); }, 420);
   };
   const move = (e: PointEvent) => {
     const d = drag.current;
@@ -196,7 +196,7 @@ export function Rings({ box, items, cols, r, row, under, lift, label }: { box: B
     {items.map((it, i) => { const q = g.rings[i]; return <button key={it.id} type="button" className="ring" data-on={it.on || i === lit || undefined} data-held={i === held || undefined} aria-label={it.name ?? it.label ?? it.under} aria-pressed={it.pressed}
       style={{ left: q.x - q.r, top: q.y - q.r, width: q.r * 2, height: q.r * 2, '--r': q.r + 'px' } as CSSProperties}
       onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setLit(i); }} onBlur={() => setLit(-1)}
-      onClick={(e) => { if (e.detail && drag.current?.heard) return; it.onOpen(q); }}>
+      onClick={(e) => { if (e.detail && heard.current) return; it.onOpen(q); }}>
       {it.face ?? (it.icon && <Glyph name={it.icon} size={q.r * (it.label ? .60 : .74)} />)}{it.label && <b style={{ fontSize: Math.min(22 * box.u, q.r * 1.42 / Math.max(2.4, it.label.length * .53)) }}>{it.label}</b>}{it.under && <i>{it.under}</i>}
     </button>; })}
   </div>;
@@ -214,15 +214,26 @@ export const Door = ({ icon, children, onClick, small, end }: { icon: GlyphName;
   <button type="button" className="row" onClick={onClick}><Glyph name={icon} /><span>{children}{small && <small>{small}</small>}</span>{end ?? <Glyph name="chevron-right" size={22} />}</button>;
 
 /** Something you pull with a finger, up and down or left and right, that also listens to the arrow keys. `value` 0..1. */
-export function usePull({ value, set, done, dir, length }: { value: number; set(v: number): void; done?(): void; dir: 'up' | 'across'; /** How many pixels it is from 0 to 1. */ length: number }) {
-  const from = useRef<{ id: number; at: number; v: number }>(), [live, setLive] = useState(false);
+export function usePull({ value, set, done, dir, length, nudge, tap }: { value: number; set(v: number): void; done?(): void; dir: 'up' | 'across'; /** How many pixels it is from 0 to 1. */ length: number;
+  /** For steps of its own on the arrow keys: 1 or -1, a big step is 4, the ends are 99. */ nudge?(by: number): void; /** A touch that did not move. */ tap?(e: PointEvent): void }) {
+  const from = useRef<{ id: number; at: number; v: number; moved?: boolean }>(), [live, setLive] = useState(false);
   const clamp = (v: number) => Math.min(1, Math.max(0, v)), at = (e: PointEvent) => dir === 'up' ? -e.clientY : e.clientX;
-  const end = useCallback((e: PointEvent) => { if (from.current?.id !== e.pointerId) return; from.current = undefined; setLive(false); done?.(); }, [done]);
+  const end = useCallback((e: PointEvent) => { const f = from.current; if (f?.id !== e.pointerId) return; from.current = undefined; setLive(false); if (!f.moved && e.type === 'pointerup') tap?.(e); done?.(); }, [done, tap]);
   return { live, on: {
     onPointerDown: (e: PointEvent<HTMLElement>) => { if (e.button !== 0) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); from.current = { id: e.pointerId, at: at(e), v: value }; setLive(true); navigator.vibrate?.(5); },
-    onPointerMove: (e: PointEvent) => { const f = from.current; if (f?.id === e.pointerId) set(clamp(f.v + (at(e) - f.at) / length)); },
+    onPointerMove: (e: PointEvent) => { const f = from.current; if (f?.id !== e.pointerId) return; f.moved ||= Math.abs(at(e) - f.at) > 5; if (f.moved || !tap) set(clamp(f.v + (at(e) - f.at) / length)); },
     onPointerUp: end, onPointerCancel: end,
-    onKeyDown: (e: KeyEvent) => { const by = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .2, PageDown: -.2, Home: -1, End: 1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); set(clamp(value + by)); done?.(); } },
+    onKeyDown: (e: KeyEvent) => { const by = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .2, PageDown: -.2, Home: -1, End: 1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); if (nudge) nudge(Math.sign(by) * (Math.abs(by) === 1 ? 99 : Math.abs(by) * 20)); else set(clamp(value + by)); done?.(); } },
   } };
 }
 export const kindVars = (kind: RealmId) => colorsOf(kind) as CSSProperties;
+/** A step inside a page: Escape and the phone's own way back leave the step first, then the page. */
+export function useStep(on: boolean, leave: () => void) {
+  const now = useRef(leave); now.current = leave;
+  useEffect(() => {
+    if (!on) return;
+    const go = (e: Event) => { if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape' || document.querySelector('dialog.sheet-backdrop')) return; e.preventDefault(); e.stopPropagation(); now.current(); };
+    addEventListener('keydown', go, true); addEventListener('cancel', go, true);
+    return () => { removeEventListener('keydown', go, true); removeEventListener('cancel', go, true); };
+  }, [on]);
+}
