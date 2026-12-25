@@ -299,7 +299,6 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(()=>api?.quiet?.(st.easy),[api,st.easy]);
 
   // The animals you drew are at home here, in every song.
-  useEffect(()=>{ if(api?.lights && !api.lights.drawn) for(const d of settings.get().drawn) api.lights.wake(d,false); },[api]);
   // The timer runs, and the sea goes to sleep: darker and darker, until its stars come out in the shapes of its animals.
   const slept=useRef(false);
   useEffect(()=>{
@@ -443,7 +442,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       settings.set({ tilt: !st.tilt }); return;
     }
     setMenu(false);
-    if (id === 'breathe' || id === 'letgo' || id === 'draw') { openMap(false); setWonder(id); }
+    if (id === 'breathe' || id === 'letgo') { openMap(false); setWonder(id); }
     if (id === 'mix' || id === 'noise' || id === 'settings') onSheet(id);
     else if (id === 'day') onSheet('sensors');
     else if (id === 'mood') { openMap(false); mood(); }
@@ -485,7 +484,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       </header>}
 
       {st.easy && !ride && api?.lights && !mapOn && !era && !closingJourney && !near && !coaching && <nav className="g-head wonders" aria-label="In the sea">
-        {(['breathe','letgo','draw'] as const).map((id)=><button type="button" key={id} onClick={()=>setWonder(id)}>{id==='breathe'?'Breathe':id==='letgo'?'Let go':'Draw'}</button>)}
+        {(['breathe','letgo'] as const).map((id)=><button type="button" key={id} onClick={()=>setWonder(id)}>{id==='breathe'?'Breathe':'Let go'}</button>)}
       </nav>}
       <div className="g-centre" aria-live="polite">
         {status.state === 'loading' && !reefVisible && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
@@ -541,10 +540,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {help && ride && api?.ride && <Sheet title="How to play" onClose={() => setHelp(false)}><RideHelp ride={api.ride} /></Sheet>}
       {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
-        tools={[...(api?.lights?['breathe' as const,'letgo' as const,'draw' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
+        tools={[...(api?.lights?['breathe' as const,'letgo' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}
       {output && <Output onClose={() => setOutput(false)} />}
       {menu && (
-        <Tools without={ride ? ['draw'] : undefined} onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
+        <Tools ride={ride} onClose={() => setMenu(false)} onPick={(id) => void useTool(id)} favorite={st.favorites.includes(favKey)}
           map={status.state === 'ready'} journey={!era} inSession={!!sp} />
       )}
     </main>

@@ -207,7 +207,6 @@ export async function createRide(canvas: HTMLCanvasElement, host: WorldHost): Pr
       for (let i = 0; i < count; i++) { const w = words[i * 4 + 3]; if (w >= NEVER) words[i * 4 + 3] = when.get(w - NEVER) ?? time; }
       sent = 0; gone = time + .1 + groups.length * step + 2.2;
     },
-    wake: () => false, free() {}, drawn: 0, touch: () => false,
     breathe(b) { calmGo = b === null ? 0 : 1; if (b !== null) breath = b; wake(); },
     // The ride has its own night: the sun goes down with the timer.
     sink() {},
