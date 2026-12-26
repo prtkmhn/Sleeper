@@ -8,9 +8,13 @@ export const onPhone = !!bridge;
 export const tellPhone = (type: string, body: object = {}): Promise<unknown> =>
   bridge ? bridge.postMessage({ type, ...body }).catch(() => undefined) : Promise.resolve(undefined);
 
+const calls: Record<string, (...a: never[]) => void> = {};
 /** Everything the phone may ask of the page: Siri, widgets, Lock Screen buttons, heart rate. */
-export function answerPhone(calls: Record<string, (...a: never[]) => void>): void {
+export function answerPhone(more: Record<string, (...a: never[]) => void>): void {
   if (!bridge) return;
+  alsoAnswer(more);
   (globalThis as { lullApp?: unknown }).lullApp = calls;
   void tellPhone('ready');
 }
+/** More that it may ask, from parts of the page that come later (night/bridge.ts). */
+export const alsoAnswer = (more: Record<string, (...a: never[]) => void>): void => { Object.assign(calls, more); };
