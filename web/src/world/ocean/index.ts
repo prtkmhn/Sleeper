@@ -105,6 +105,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let menu = 0, menuFrom = 0, menuGo = 0, menuT = 1, owed = 0, tint = greens(), tintOld = tint, blend = 1;
   const glow = [0, 0, 0, 0], music = [0, 0, 0, 0], notes = [0, 0, 0, 0, 0], trail: { x: number; y: number; t: number }[] = [];
   let finger: [number, number] | null = null, lantern: Spot = { x: 0, y: -.2, r: .1 }, sunAt: Spot = { x: .3, y: .5, r: .2 }, cam: V3 = [0, 1.95, 5.1], body = { C: [0, -.42, 0] as V3, M: turn(Math.PI / 2, 0, 0), S: me.size };
+  // A page that holds the sun: where, and how firmly, 0..1.
+  let held: Parameters<NonNullable<OceanView['hold']>>[0] = null, hung = { x: 0, y: .4 }, grip = 0;
   const back = (v: readonly number[]): V3 => [0, 3, 6].map((c) => V[c] * v[0] + V[c + 1] * v[1] + V[c + 2] * v[2]) as V3;
   const ray = (x: number, y: number): V3 => { const l = Math.hypot(x / F, y / F, 1); return back([x / F / l, y / F / l, -1 / l]); };
   const wake = () => { awake = time; };
@@ -184,7 +186,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     time += dt; blend = Math.min(1, blend + dt / 5);
     const still = calmly.matches ? .35 : 1;
     if (present()) arrive = Math.min(1, arrive + dt / 2.2);
-    sunH = toward(sunH, sunGo, dt * 2.4); dark = toward(dark, darkGo, dt * .5); light = (1 - dark) * sunH;
+    sunH = toward(sunH, held ? held.light : sunGo, dt * (held ? 9 : 2.4)); grip = held ? toward(grip, 1, dt * 5) : Math.max(0, toward(grip, -.01, dt * 3)); dark = toward(dark, held?.dark ? 1 : darkGo, dt * .5); light = (1 - dark) * sunH;
     full = toward(full, fullGo, dt * 1.6); far = toward(far, farGo, dt * 3.2);
     if (menuT < 1) { menuT = Math.min(1, menuT + dt / VEIL); menu = mix(menuFrom, menuGo, ease(menuT)); }
     calm = toward(calm, calmGo, dt * 1.5); if (calm < .002) calm = 0;
@@ -336,7 +338,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const wide = ease(clamp((far - .30) / .5)), P = colours(kel * (1 - .85 * wide)), night = 1 - ease(light / .34), dist = distOf(), high = cam[1] > UP;
     // The sun or the moon. It hangs in the water ahead of you, whichever way you look, and its height is the time.
     const el = mix(14.6, 29.5, sunH) * DEG, az = Math.atan(.30 * asp / F) - drift + aside, sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
-    const R = .058, ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(far > .2 ? mix(.215, .67, sunH) : sy, .10, .70);
+    const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(far > .2 ? mix(.215, .67, sunH) : sy, .10, .70);
+    if (grip > 0) { const e = ease(grip), to = ray(hung.x * asp, hung.y); ox = mix(ox, hung.x * asp, e); oy = mix(oy, hung.y, e); sun.forEach((v, i) => { sun[i] = mix(v, to[i], e); }); }
     sunAt = { x: ox / asp, y: oy, r: R };
     if (!stands.size) surveyAll(sight, dist);
     const thin = 1 / (1 + Math.max(0, dist - 6) * .20), stroke = swim.stroke, seat = skinAt([me.seat, backOf() - .006, 0]), of = (p: readonly number[]) => apply(sit.M, curves(p, NONE3, sit.bow).map((v) => v * YOU)).map((v, i) => v + seat[i]), flame = of(FLAME), lamp = glass(flame), head = glass(of([0, .55, 0]));
@@ -369,11 +372,11 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     gl.depthMask(false); draw(paint.sky, com);
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
-    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon)), moon, burn }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon) * tone), moon, burn }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     // What stands close passes before it; the haze far off never cuts it in half.
     if (!high) orb(1 - .2 / 30, 1);
     gl.disable(gl.DEPTH_TEST);
-    if (high) { draw(paint.skin, com); cover(); orb(0, .95); } else orb(0, .42);
+    if (high) { draw(paint.skin, com); cover(); orb(0, .95); } else orb(0, mix(.42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .55) / .3)), ease(grip)));
     gl.depthMask(true);
     const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]), rush = full * full * .8 * clamp(drive.speed / 5);
     eyes.end({ focus, sharp: 1.5 + .28 * body.S + Math.max(0, dist - 7) * 4, near: 1, far: far > .1 ? 0 : .72, glow: .3, shade: .2, dim: 1 - .15 * ease(menu / .9), speed: rush * (calmly.matches ? 0 : 1), centre: [clamp(-drive.helm.view * -.25, -.4, .4), .12] }, room);
@@ -405,7 +408,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   function frame(now: number) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
-    const quiet = menuT >= 1 && menu >= .9, busy = !quiet && (time - awake < 3 || menuT < 1 || stick !== null || drive.helm.moving || calm > 0 || Math.abs(sunGo - sunH) > .01 || Math.abs(farGo - far) > .004 || full > .6 || life.all.some((a) => a.hit >= 0));
+    const quiet = menuT >= 1 && menu >= .9, busy = !quiet && (time - awake < 3 || menuT < 1 || stick !== null || drive.helm.moving || calm > 0 || Math.abs((held ? held.light : sunGo) - sunH) > .01 || Math.abs(farGo - far) > .004 || full > .6 || life.all.some((a) => a.hit >= 0));
     if (!pace.due(now, busy, quiet ? Math.min(QUIET, maxFps) : maxFps, quiet)) return;
     const dt = last ? clamp((now - last) / 1000, .001, .05) : .016; last = now;
     if (shop.tick(arrive >= 1 ? 1 : 3)) forget(gl);
@@ -451,6 +454,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     get with() { return ocean.heard.flatMap((h, slot) => h.close > .05 ? [{ slot, voice: h.voice, pan: h.pan }] : []); },
     gather() { wake(); life.gather(); restGo = 0; }, scatter() { wake(); life.scatter(); for (const q of sheets) q.scare = 1; }, settle() { wake(); restGo = 1; },
     sun(h, now, dusk = false) { if (Math.abs(h - sunGo) > .004) wake(); sunGo = clamp(h); if (now) sunH = sunGo; darkGo = dusk ? 1 : 0; if (now && dusk) dark = 1; },
+    hold(at) { if (at && (!held || Math.hypot(at.x - hung.x, at.y - hung.y) > .002) || !at !== !held) wake(); held = at; if (at) hung = at; },
     parts(l, friends, now) { for (let i = 0; i < 4; i++) music[i] += ((l?.[i] ?? 0) - music[i]) * .22; for (let i = 0; i < 5; i++) notes[i] += ((friends?.[i] ?? 0) - notes[i]) * .4; beat = now; },
     get near() { return sharesAt(drive.x, drive.y, drive.z); },
     put(to) {
