@@ -1,0 +1,6 @@
+/* The names over the whole ocean: large, in the letters of the titles, the one that plays in gold. */
+.names { position:absolute; inset:0; pointer-events:none; animation:names-in .7s .1s both; }
+.names button { position:absolute; left:0; top:0; height:var(--high,44px); padding:0 9px; border:0; background:none; white-space:nowrap; color:var(--cream,#fbf3e2); font:400 calc(28 * var(--u))/1 var(--serif); text-shadow:0 1px 2px rgba(3,14,26,.7),0 1px 12px rgba(3,14,26,.7); pointer-events:auto; touch-action:manipulation; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:color .3s; will-change:transform; }
+.names button[aria-pressed=true] { color:var(--on,#ffd98a); } .names button:active { color:var(--on,#ffd98a); } .names button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; border-radius:10px; }
+@keyframes names-in { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .names { animation-duration:.01s; } }
