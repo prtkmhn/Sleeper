@@ -165,7 +165,7 @@ export class LullPlayer {
     this.send({ type: 'ambience', a: this.lastAmbience });
     this.setTide(this.lastTide);
     if (this.lastCarry) this.setCarry(true);
-    for (const [slot, { voice, pan }] of this.friends) this.conduct({ kind: 'friend', slot, voice, pan });
+    for (const [slot, { voice, pan, level }] of this.friends) this.conduct({ kind: 'friend', slot, voice, pan, level });
     loadBank((bank, buffers) => {
       if (ctx !== this.ctx) return;
       if (this.fallback) applyMessage(this.fallback, { type: 'bank', bank });
@@ -270,11 +270,11 @@ export class LullPlayer {
   setCarry(on: boolean): void { this.lastCarry = on; this.conduct({ kind: 'carry', on }); }
   private lastCarry = false;
   /** An animal comes along on the ride and plays one note of the chord, or swims off (null). Slot 0 deep .. 4 high, pan -1..1. */
-  friend(slot: number, voice: FriendVoice | null, pan = 0): void {
-    if (voice) this.friends.set(slot, { voice, pan }); else this.friends.delete(slot);
-    this.conduct({ kind: 'friend', slot, voice, pan });
+  friend(slot: number, voice: FriendVoice | null, pan = 0, level = 1, now = false): void {
+    if (voice) this.friends.set(slot, { voice, pan, level }); else this.friends.delete(slot);
+    this.conduct({ kind: 'friend', slot, voice, pan, level, ...(now && { now }) });
   }
-  private friends = new Map<number, { voice: FriendVoice; pan: number }>();
+  private friends = new Map<number, { voice: FriendVoice; pan: number; level: number }>();
 
   /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void { this.send({ type: 'conduct', cmd }); }

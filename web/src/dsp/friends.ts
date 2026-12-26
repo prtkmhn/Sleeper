@@ -8,7 +8,8 @@ import { pickZone, type SampleBank, SamplerVoice, type Zone } from './sampler';
 import { MAX_MIDI } from './soft';
 
 export type FriendVoice = 'piano' | 'strings' | 'flute' | 'clarinet';
-export interface FriendAsk { slot: number; voice: FriendVoice | null; pan: number }
+/** `level`: how loud, 0..4, 1 as ever; it follows softly. `now`: play at once, a finger asked. */
+export interface FriendAsk { slot: number; voice: FriendVoice | null; pan: number; level?: number; now?: boolean }
 /** `beat`: beats of music so far. It only ever goes forward, on the recording's own beat where it has one. `energy` 0..1. */
 export interface Pace { bpm: number; beat: number; energy: number }
 
@@ -64,6 +65,9 @@ class Tone {
 class Friend {
   voice: FriendVoice | null = null;
   pan = 0;
+  /** How loud it is, and how loud it is to be. */
+  size = 1;
+  due = 1;
   /** 0..1: here, or on its way out. */
   here = 0;
   /** Its note, also while it breathes. */
@@ -130,12 +134,14 @@ export class Friends {
   get active(): boolean { return this.busy; }
   private get many(): number { let n = 0; for (const f of this.all) if (f.voice) n++; return n; }
 
-  ask({ slot, voice, pan }: FriendAsk): void {
+  ask({ slot, voice, pan, level = 1, now }: FriendAsk): void {
     const f = this.all[slot];
     if (!f) return;
     f.pan = clamp(pan, -1, 1) * .7;
+    f.due = clamp(level, 0, 4);
+    if (voice && voice === f.voice && now) { f.now = true; f.next = this.clock; }
     if (voice === f.voice) return;
-    f.voice = voice;
+    f.voice = voice; if (f.here <= 0) f.size = f.due;
     if (!voice) return;
     if (f.here <= 0) f.midi = -1;
     f.now = true; f.run = false; f.again = f.waits = 0;
@@ -179,6 +185,7 @@ export class Friends {
       const f = this.all[i];
       f.here = clamp(f.here + (f.voice ? dt / .05 : -dt / LEAVE));
       if (f.here <= 0 || this.open <= 0) for (const t of f.tones) t.s.active = false;
+      f.size += (f.due - f.size) * Math.min(1, dt / .25);
       let sounds = false;
       for (const t of f.tones) {
         if (!t.s.active) continue;
@@ -195,7 +202,7 @@ export class Friends {
       }
       const size = Math.sqrt(f.sum / n); f.sum = 0;
       f.heard += (size - f.heard) * Math.min(1, dt / (size > f.heard ? .03 : .16));
-      this.level[i] = clamp(f.heard * f.here * this.open * Math.min(1, this.touch * 4) * .75);
+      this.level[i] = clamp(f.heard * f.here * Math.min(1.4, f.size) * this.open * Math.min(1, this.touch * 4) * .75);
       if (f.voice || sounds) any = true;
       else if (f.heard < .001) { f.heard = this.level[i] = 0; f.cur = undefined; }
     }
@@ -345,7 +352,7 @@ export class Friends {
         a += x * t.g; b += y * t.g;
       }
       f.sum += (a * a + b * b) * .5;
-      const h = f.here * f.here;
+      const h = f.here * f.here * f.size;
       l += a * h; r += b * h;
     }
     const g = this.gain * this.open * Math.min(1.5, this.touch);

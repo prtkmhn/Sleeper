@@ -33,11 +33,13 @@ import { Wonder, type WonderId } from './wonder/Wonder';
 import { ANIMALS, OUTLINE } from './water/animals';
 import { along } from '../core/shapes';
 import { Output } from './Output';
+import { OceanHud } from './ride/OceanHud';
 import { RideHud } from './ride/RideHud';
 import { useRideRoot, type PageId } from './ride/kit';
 import { RidePages } from './ride/pages';
 import { homeOf } from '../world/ride/realms';
 import type { RideView } from '../world/ride';
+import { isOcean, type OceanView } from '../world/ocean/view';
 import type { Part } from '../dsp/entrance';
 import { askTilt, startTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
@@ -61,7 +63,7 @@ function did(step: Step) {
 let shared: { canvas: HTMLCanvasElement; promise: Promise<World>; world?: World; reef: () => void; refs: number; timer: number; listen: (s: Status) => void; arrive: (realm: string) => void } | null = null;
 
 /** Keeps the 3D water alive for the life of the screen. */
-function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void, ride: boolean, again: number) {
+function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (realm: string) => void, ride: boolean, again: number, whole: boolean) {
   const [api, setApi] = useState<World | null>(null);
   const [reefVisible, setReefVisible] = useState(false);
   const [ok] = useState(worldOk);
@@ -73,7 +75,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     let dead = false;
     if (!shared || shared.canvas !== el) {
       const sh = { canvas: el, reef: () => {}, refs: 0, timer: 0, listen: (_s: Status) => {}, arrive: (_r: string) => {} } as NonNullable<typeof shared>;
-      const open = ride ? import('../world/ride').then((m) => m.createRide) : import('../world').then((m) => m.createWorld);
+      const open = ride ? whole ? import('../world/ocean').then((m) => m.createOcean) : import('../world/ride').then((m) => m.createRide) : import('../world').then((m) => m.createWorld);
       sh.promise = open.then((create) => create(el, {
         scene: getSessionScene(),
         level: urlLevel(),
@@ -104,7 +106,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         void sh.promise.then((w) => w.destroy?.()).catch(() => {});
       }, 200);
     };
-  }, [canvas, ok, ride, again]);
+  }, [canvas, ok, ride, again, whole]);
   return { api, status, ok, reefVisible };
 }
 
@@ -146,7 +148,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
   useRideRoot(ride, homeOf(s.modeId));
-  const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls);
+  const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls, st.whole);
   useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
   // For one moment after a change of look the picture is still the old one.
   const api = shownWorld && !!shownWorld.ride === ride ? shownWorld : null;
@@ -471,7 +473,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   return (
     <main data-look={ride ? 'ride' : 'sea'} data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
       {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
-      {ok && <canvas key={ride ? 'ride' + falls : 'sea'} ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
+      {ok && <canvas key={ride ? (st.whole ? 'ocean' : 'ride') + falls : 'sea'} ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
         onContextMenu={(e) => e.preventDefault()} />
 
@@ -540,7 +542,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       {!mapOn && !closingJourney && !ride && <aside className="desk" aria-label="Help">
         <button onClick={()=>setHelp(true)}>How to play</button>
       </aside>}
-      {ride && api?.ride && overlay.current && <RideHud world={api as World & { ride: RideView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
+      {ride && api?.ride && overlay.current && isOcean(api.ride) && <OceanHud world={api as World & { ride: OceanView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
+        away={!!page || !!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onPage={setPage} onSong={navigate} />}
+      {ride && api?.ride && overlay.current && !isOcean(api.ride) && <RideHud world={api as World & { ride: RideView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
         away={!!page || !!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onPage={setPage} />}
       {ride && api?.ride && page && <RidePages open={page} onClose={() => setPage(null)} world={api as World & { ride: RideView }} ride={api.ride} kind={homeOf(s.modeId)} title={title} favorite={st.favorites.includes(favKey)} onFavorite={() => toggleFavorite(favKey)}
         sheet={onSheet} tool={(id) => { if (id === 'map' || id === 'journey') setPage(null); void useTool(id); }} step={step} song={(id) => { selectMode(id); if (!getSession().playing && !getSession().starting) toggle(); }} />}

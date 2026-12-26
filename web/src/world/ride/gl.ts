@@ -83,7 +83,7 @@ export function target(gl: GL, w: number, h: number, half: boolean): Target {
 }
 
 /** What the sky is made of: r and g two soft clouds, b round puffs, a grain. Made in slices, so the page never stands still. */
-export async function clouds(gl: GL): Promise<WebGLTexture> {
+export async function clouds(gl: GL, /** Hands over the same numbers, for whoever has to know the floor. */ keep?: (a: Float32Array) => void): Promise<WebGLTexture> {
   const n = 256, a = new Float32Array(n * n * 4);
   let seed = 5;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, L = Float32Array.from({ length: 65536 }, rnd);
@@ -114,6 +114,7 @@ export async function clouds(gl: GL): Promise<WebGLTexture> {
     }
     if (performance.now() - since > 12) { await nextFrame(); since = performance.now(); }
   }
+  keep?.(a);
   const t = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.FLOAT, a);

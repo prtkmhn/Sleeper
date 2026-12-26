@@ -7,7 +7,7 @@ import { BEND, COMMON, FULL, type Realm } from './realm';
 // What every part of the world shares: the animals in their painted skins, you, the words of light, the water of the pages.
 
 /** The body beats like the animal: the tail through its length, up and down or from side to side, the fins from where they begin. w: where it is in its stroke. */
-const SWIM = `vec3 swim(vec3 p,vec4 k,float w,float side){float t=clamp(.35-p.x,0.,1.),z=max(0.,abs(p.z)-k.w),u=w+.34*sin(w),b=k.x*t*t*sin(u-t*2.3)+k.x*.05*sin(u+.5);
+export const SWIM = `vec3 swim(vec3 p,vec4 k,float w,float side){float t=clamp(.35-p.x,0.,1.),z=max(0.,abs(p.z)-k.w),u=w+.34*sin(w),b=k.x*t*t*sin(u-t*2.3)+k.x*.05*sin(u+.5);
  // The flukes are soft: their tips come after the stem. A flipper rows: it falls fast, rises slowly.
  b+=k.x*smoothstep(-.36,-.50,p.x)*abs(p.z)*.95*sin(u-4.1);
  p.y+=b*(1.-side);p.z+=b*side;float v=w*.9-z*2.4+.6;p.y+=k.y*z*sin(v+.30*sin(v))+z*k.y*.12;p.x-=k.y*z*.22*cos(v)*step(-.3,p.x);return p;}
@@ -15,12 +15,12 @@ vec3 lies(vec3 p,vec3 a,vec3 m,vec4 k,float w,float side){float e=p.z<0.?-.01:.0
  return vec3(m.x-m.y*x.y-m.z*x.z*side,m.y,m.z-m.y*z.y*.8);}`;
 /** It bends into a turn, the head first and the tail later. `arc`: how far the head goes to its side, how far the tail, and where the stiff middle lies.
  *  `bow`: how far somebody who sits leans forward and to the side, more the higher up. */
-const ARC = `uniform vec3 arc;uniform vec2 bow;void curve(inout vec3 p,inout vec3 m){float f=max(0.,p.x-arc.z),b=max(0.,arc.z-p.x),s=2.*(arc.x*f-arc.y*b);p=vec3(p.x-s*p.z,p.y,p.z+arc.x*f*f+arc.y*b*b);m=vec3(m.x-s*m.z,m.y,m.z+s*m.x);
+export const ARC = `uniform vec3 arc;uniform vec2 bow;void curve(inout vec3 p,inout vec3 m){float f=max(0.,p.x-arc.z),b=max(0.,arc.z-p.x),s=2.*(arc.x*f-arc.y*b);p=vec3(p.x-s*p.z,p.y,p.z+arc.x*f*f+arc.y*b*b);m=vec3(m.x-s*m.z,m.y,m.z+s*m.x);
  float h=max(0.,p.y);p.xz+=bow*h*h;m.y-=2.*h*dot(bow,m.xz);}`;
 const QUAD = `uniform vec4 box;uniform float asp,roll;out vec2 q;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);q=c;vec2 d=(c*2.-1.)*box.zw;float a=cos(roll),b=sin(roll);
  d=vec2(a*d.x-b*d.y,b*d.x+a*d.y);gl_Position=vec4((box.x+d.x)/asp,box.y+d.y,0,1);}`;
 
-const BODY_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}${ARC}
+export const BODY_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}${ARC}
 uniform mat3 M,V;uniform vec3 C,cam;uniform float S,asp,ph,F,side;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;invariant gl_Position;
 void main(){q=P;vec3 a=swim(P,K,ph,side),nn=lies(P,a,Q,K,ph,side);curve(a,nn);
  w=M*(a*S)+C;n=M*nn;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
@@ -37,7 +37,7 @@ vec3 way(float i,float t){float a=h(i)*6.283,b=h(i+31.)*2.-1.,r=pow(h(i+7.),.4),
 void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c,e=way(i,t+.12)-c-2.*d;d.y*=.6;d=normalize(d+vec3(0.,0.,-.075*(1.-.6*min(1.,away))));vec3 s=normalize(cross(d,vec3(0,1,0))),u=normalize(cross(s,d)+s*clamp(dot(e,s)*160.,-1.1,1.1)*(.35+.65*one));s=cross(d,u);ax=mat3(d,u,s);
  q=P;vec3 a=swim(P,K,(ph*(1.+away)+i*1.7)*K.z,side);w=bend(ax*(a*S*(.8+.45*h(i+21.)))+C+c);n=ax*lies(P,a,Q,K,(ph*(1.+away)+i*1.7)*K.z,side);su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep: they breathe, and wake where the ring of a touch passes. */
-const body = (air: string, dry: number) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps,dry,fine;uniform vec3 sat;uniform sampler2D skin,bump;${COMMON}
+export const body = (air: string, dry: number) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps,dry,fine;uniform vec3 sat;uniform sampler2D skin,bump;${COMMON}
 ${air}
 const float DRY=${dry.toFixed(2)};
 // The sea's own light, folded by the waves above: thin bright threads that cross and part.

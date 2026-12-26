@@ -104,6 +104,6 @@ export type ConductCmd =
    *  `alone`: the others step far back. `x`: the side it leans to. */
   | { kind: 'strand'; band: number; amount: number; for?: number; after?: number; hold?: boolean; alone?: boolean; x?: number }
   /** An animal joins the one that carries the song, or leaves it (null). It plays one note of the chord on a recorded instrument. `slot` 0 deep to 4 high. */
-  | { kind: 'friend'; slot: number; voice: import('../dsp/friends').FriendVoice | null; pan: number }
+  | { kind: 'friend'; slot: number; voice: import('../dsp/friends').FriendVoice | null; pan: number; level?: number; now?: boolean }
   /** A tap on open water: a soft accent on the next beat. */
   | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

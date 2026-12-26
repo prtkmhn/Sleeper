@@ -60,6 +60,11 @@ export class Spray {
     }
     this.all.length = n;
   }
+  /** Where you can turn: you have moved so far to the right and back, and turned by `by`; all of it stays where it was. */
+  shift(x: number, z: number, by: number): void {
+    const c = Math.cos(by), s = Math.sin(by);
+    for (const b of this.all) { const u = b.x + x, w = b.z + z, p = b.vx, q = b.vz; b.x = c * u + s * w; b.z = c * w - s * u; b.vx = c * p + s * q; b.vz = c * q - s * p; }
+  }
   draw(q: Paint, vals: Record<string, Value>): void {
     const { gl, data } = this;
     if (!this.all.length) return;

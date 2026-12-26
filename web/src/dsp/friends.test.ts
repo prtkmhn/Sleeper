@@ -137,4 +137,11 @@ describe('friends in the engine', () => {
     const none = play(9, (e, t) => { if (t === 0) e.setTrims({}, { ...(e as unknown as { songMix: import('../core/mix').SongMix }).songMix, animals: 0 }); joined(e, t); }).out;
     expect(gap(none, 2, 9)).toBeLessThan(gap(five.out, 2, 9) * .05);
   });
+  it('are as loud as they are near: softly from one to the other, and never too much', () => {
+    const plain = play(9, () => {}).out, size = (x: Float32Array, a: number, b: number) => { let s = 0; for (let i = a * SR; i < b * SR; i++) s += (x[i] - plain[i]) ** 2; return Math.sqrt(s / ((b - a) * SR)); };
+    const at = (level: number) => play(9, (e, t) => { if (t === 1) for (let slot = 0; slot < 4; slot++) e.conduct({ kind: 'friend', slot, voice: VOICES[slot], pan: 0, level }); }).out, [none, far, one, near] = [0, .3, 1, 4].map(at);
+    expect(size(none, 2, 9)).toBeLessThan(1e-4); expect(size(far, 2, 9) / size(one, 2, 9)).toBeCloseTo(.3, 1); expect(size(near, 2, 9) / size(one, 2, 9)).toBeGreaterThan(2.5); expect(near.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(.98);
+    // From near to far in the middle of a note: it goes softer, it does not jump.
+    const away = play(9, (e, t) => { if (t === 1 || t === 5) for (let slot = 0; slot < 4; slot++) e.conduct({ kind: 'friend', slot, voice: VOICES[slot], pan: 0, level: t === 1 ? 3 : .2 }); }).out; let jump = 0; for (let i = Math.round(4.95 * SR); i < 5.3 * SR; i++) jump = Math.max(jump, Math.abs((away[i] - plain[i]) - (away[i - 1] - plain[i - 1]))); expect(jump).toBeLessThan(.05); expect(size(away, 7, 9)).toBeLessThan(size(away, 2, 4) * .35);
+  });
 });

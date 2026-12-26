@@ -46,6 +46,8 @@ export interface Settings {
   touch: 1 | 2;
   /** Where you are while you listen: in the sea, or on a whale above the clouds. */
   look: 'sea' | 'ride';
+  /** The ride is one whole ocean: you swim where you like, without a wall between the places. Tried out first, asked for with `?ocean`. */
+  whole: boolean;
   /** The simple look: big words, the easy choices first, and a screen that rests. Off is the look before it. */
   easy: boolean;
   /** In the simple look, whisper a new move now and then. */
@@ -102,6 +104,7 @@ const DEFAULTS: Settings = {
   guided: false,
   touch: 1,
   look: 'sea',
+  whole: false,
   easy: true,
   tips: false,
   dive: true,
