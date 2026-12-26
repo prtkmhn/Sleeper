@@ -34,7 +34,7 @@ import { ANIMALS, OUTLINE } from './water/animals';
 import { along } from '../core/shapes';
 import { Output } from './Output';
 import { RideHud } from './ride/RideHud';
-import type { PageId } from './ride/kit';
+import { useRideRoot, type PageId } from './ride/kit';
 import { RidePages } from './ride/pages';
 import { homeOf } from '../world/ride/realms';
 import type { RideView } from '../world/ride';
@@ -145,6 +145,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || !era && !closingJourney);
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
+  useRideRoot(ride, homeOf(s.modeId));
   const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls);
   useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
   // For one moment after a change of look the picture is still the old one.
@@ -362,7 +363,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       if(st.easy && e?.type==='pointerdown' && root.dataset.still!==undefined) woke=performance.now();
       delete root.dataset.still; want.ebb=false;
       clearTimeout(timer);
-      if(s.playing && !mapOn && !coaching) timer=window.setTimeout(()=>{
+      // On the ride the line and the buttons go and come by themselves (RideHud).
+      if(s.playing && !mapOn && !coaching && !ride) timer=window.setTimeout(()=>{
         // Never over an open page, nor over something that waits for an answer.
         if(st.easy && document.querySelector('dialog[open], .needs-you, .wonder')) { wake(); return; }
         root.dataset.still=''; want.ebb=true;
@@ -373,7 +375,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const on=['pointermove','pointerdown','keydown','focusin'] as const;
     on.forEach(n=>window.addEventListener(n,wake));
     return ()=>{ window.removeEventListener('click',blind,true); clearTimeout(timer); delete root.dataset.still; want.ebb=false; on.forEach(n=>window.removeEventListener(n,wake)); };
-  },[s.playing,mapOn,coaching,st.easy]);
+  },[s.playing,mapOn,coaching,st.easy,ride]);
 
   // Swim with the keys: W A S D or the arrows, E up, Q down.
   const swim = useRef(new Set<string>());
@@ -449,7 +451,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
       settings.set({ tilt: !st.tilt }); return;
     }
     setMenu(false);
-    if (id === 'breathe' || id === 'letgo') { openMap(false); setWonder(id); }
+    if (id === 'breathe' || id === 'letgo') { openMap(false); if (ride) setPage(id); else setWonder(id); }
     if (id === 'mix' || id === 'noise' || id === 'settings') onSheet(id);
     else if (id === 'day') onSheet('sensors');
     else if (id === 'mood') { openMap(false); mood(); }
@@ -544,7 +546,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         sheet={onSheet} tool={(id) => { if (id === 'map' || id === 'journey') setPage(null); void useTool(id); }} step={step} song={(id) => { selectMode(id); if (!getSession().playing && !getSession().starting) toggle(); }} />}
       {!ride && <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}
-      {wonder && api?.lights && <Wonder id={wonder} sky={ride} lights={api.lights} ride={api.ride} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
+      {wonder && !ride && api?.lights && <Wonder id={wonder} lights={api.lights} onClose={(word)=>{ setWonder(null); if(word) say(word); }} />}
       {showGuide && <GhostGuide onDone={closeGuide} />}
       {help && !ride && <HowTo onClose={()=>setHelp(false)} onShow={teach} onTool={(id)=>{ setHelp(false); void useTool(id); }}
         tools={[...(api?.lights?['breathe' as const,'letgo' as const]:[]),'mix','noise','mood','day','tilt','output',...(status.state==='ready'?['map' as const]:[]),...(!era?['journey' as const]:[]),'music','feel','settings']} />}

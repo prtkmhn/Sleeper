@@ -11,6 +11,7 @@ import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/s
 import { homeOf, nightAt } from '../../world/ride/realms';
 import { countdown } from '../format';
 import { want } from '../water/tide';
+import { useAsleep } from './asleep';
 import { crewNow, crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
 import { hold, type Move, MOVES, say } from './hand';
@@ -49,11 +50,14 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
 
   // A touch brings the line and the buttons. Left alone while it plays, they go again.
   const [awake, setAwake] = useState(true), busy = useRef(false), rest = useRef(0);
-  busy.current = !s.playing || height !== null || pulling !== null || away;
+  // Asleep: the timer has ended and the music is gone. Then it all goes too, and only a touch brings it back (asleep.ts).
+  const asleep = useRef(false), ended = () => { const { playing, starting } = getSession(); return asleep.current && !playing && !starting; }, dark = ended() && !awake;
+  busy.current = height !== null || pulling !== null || !ended() && (!s.playing || away);
   const wake = useRef(() => {});
   wake.current = () => {
+    if (dark) return;
     setAwake(true); clearTimeout(rest.current);
-    const doze = () => { if (busy.current || document.querySelector('.needs-you') || document.activeElement?.matches('.ride-ui :focus-visible')) rest.current = window.setTimeout(doze, REST); else setAwake(false); };
+    const doze = () => { if (busy.current || !ended() && (document.querySelector('.needs-you') || document.activeElement?.matches('.ride-ui :focus-visible'))) rest.current = window.setTimeout(doze, REST); else setAwake(false); };
     rest.current = window.setTimeout(doze, REST);
   };
   useEffect(() => {
@@ -61,7 +65,8 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
     go(); on.forEach((n) => window.addEventListener(n, go));
     return () => { clearTimeout(rest.current); on.forEach((n) => window.removeEventListener(n, go)); };
   }, []);
-  useEffect(() => { wake.current(); }, [title, away, s.playing]);
+  useEffect(() => { wake.current(); }, [title, away, s.playing, dark]);
+  useAsleep(dark, () => { asleep.current = false; setAwake(true); }, () => { asleep.current = true; setAwake(false); });
 
   useEffect(() => hold(pad, lamp.current, crewOf(ride), (to) => world.reach!(to), {
     step: (dir) => act.current.onStep(dir), did, height: setHeight, steer(v) { aim.current = v; }, dragged(yes) { dragged.current = yes; },
@@ -100,14 +105,14 @@ export function RideHud({ world, pad, title, now, favorite, away, onFavorite, on
 
   // The sun goes down with the time that is left. When the music has gone it stays night, until somebody touches it.
   const [covered, setCovered] = useState(false), under = useRef(false);
-  const asleep = useRef(false), first = useRef(true), left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null;
+  const first = useRef(true), left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null;
   useEffect(() => {
     if (pulling !== null) return;
     if (s.endingAt) asleep.current = true; else if (s.playing) asleep.current = false;
     if (asleep.current || covered) ride.sun(0, false, true);
     else ride.sun(left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current);
     first.current = false;
-  }, [ride, pulling, covered, left, now, s.endingAt, s.playing]);
+  }, [ride, pulling, covered, left, now, s.endingAt, s.playing, dark]);
   const grab = useRef<{ y: number; h: number; moved: boolean }>();
   const at = (clientY: number) => clamp(grab.current!.h + (grab.current!.y - clientY) / (innerHeight / 2) / (SUN[1] - SUN[0]));
   const setTime = (m: number) => { if (m) setTimer('fixed', m); else setTimer('none'); did('ride-sun'); };

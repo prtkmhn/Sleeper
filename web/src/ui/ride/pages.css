@@ -1,102 +1,134 @@
-/* Every page, on the ride: no water rises. The picture goes on behind the words, dark and soft where they stand and clear above them.
-   One colour says "this one": the gold of your lantern. */
-:root[data-ride] { --foam:#fff8ec; --warm:#ffd88c; --line:rgba(255,246,226,.30); --lift:rgba(255,246,226,.07); }
-[data-ride] dialog.sheet-backdrop { background:linear-gradient(rgba(10,10,28,.10),rgba(10,10,28,.14)); }
-[data-ride] dialog.sheet-backdrop.gone { background:none; animation:none; }
-[data-ride] dialog.sheet-backdrop::before { content:''; position:absolute; z-index:-1; inset:0; pointer-events:none; animation:words .35s both; background:rgba(12,14,32,.84);
-  -webkit-mask-image:linear-gradient(#0000 calc(var(--top,30%) - 170px),#000 calc(var(--top,30%) - 50px)); mask-image:linear-gradient(#0000 calc(var(--top,30%) - 170px),#000 calc(var(--top,30%) - 50px)); }
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) {
-  [data-ride] dialog.sheet-backdrop::before { background:rgba(12,14,32,.25); -webkit-backdrop-filter:blur(14px) brightness(.50) saturate(1.35); backdrop-filter:blur(14px) brightness(.50) saturate(1.35); }
-}
+/* The old full pages, when one of them opens in front of the ride: the same words, the same glass, the same three buttons at the same place.
+   No water rises here. The measure (--u) and the colours of the place (--tint) stand on the document (useRideRoot in kit.tsx). */
+:root[data-ride] { --hand:var(--sans); --foam:var(--cream); --warm:rgb(255,214,132); --line:var(--edge); --lift:var(--glass); }
+
+/* the picture goes on behind, soft and dim */
+[data-ride] dialog.sheet-backdrop, [data-ride] dialog.music { padding:0; font-family:var(--sans); font-weight:500; background:none; }
+[data-ride] :is(dialog.sheet-backdrop,dialog.music)::before { content:''; position:absolute; z-index:-1; inset:0; pointer-events:none; animation:page-dim .4s both; background:linear-gradient(rgba(var(--tint),.66),rgba(var(--tint),.52) 40%,rgba(34,14,66,.78)); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
 [data-ride] dialog.sheet-backdrop.gone::before { opacity:0; transition:opacity .17s; }
 [data-ride] dialog[aria-label=Mix]::backdrop { background:none; animation:none; }
+/* a page of the ride lies below: it has already dimmed the picture, and its own words wait */
+:root[data-ride]:has(dialog.pages[open]) :is(dialog.sheet-backdrop,dialog.music)::before { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(34,14,66,.16); }
+:root[data-ride][data-sheet] .pages > *, :root[data-ride]:has(dialog.music[open]) .pages > * { visibility:hidden; }
+
+/* title on top, words between it and the buttons */
+[data-ride] dialog.sheet-backdrop .sheet { top:calc(max(56 * var(--u),env(safe-area-inset-top) + 6px) + 62 * var(--u)); bottom:max(143 * var(--u),env(safe-area-inset-bottom) + 119 * var(--u)); width:min(100%,560px); }
+[data-ride] dialog.sheet-backdrop .sheet-head { visibility:visible; left:12px; right:12px; bottom:calc(100% + 9 * var(--u)); font:400 calc(50 * var(--u))/1.06 var(--serif); letter-spacing:-.005em; text-align:center; text-shadow:var(--shadow); transform-origin:50% 100%; }
+[data-ride] .sheet-backdrop :is(.sheet-body,.sheet-foot) { text-shadow:var(--shadow); }
 [data-ride] .picker-library .sheet::before { content:none; }
-[data-ride] .picker-library .sheet-head { visibility:visible; }
-[data-ride] .sheet-backdrop .sheet-head { font-size:38px; text-shadow:0 1px 14px rgba(0,0,10,.7); }
-[data-ride] .sheet-backdrop :is(h3,.hint,.slide-name small,.place-says,.sound-nav small,.sensor div span,.picker-settings-credit,.insights,.week-legend,.swell-name b) { color:#f1e9dc; }
-[data-ride] .sheet-backdrop :is(.sheet-body,.sheet-foot) { text-shadow:0 1px 6px rgba(0,0,10,.55); }
-[data-ride] .sheet-backdrop h3 { font-size:21px; }
-[data-ride] .sheet-backdrop .hint { font-size:18px; }
-[data-ride] .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.text-btn,.water-options button) { min-height:52px; font-size:21px; }
-[data-ride] .sheet-backdrop :is(.icon-btn,.feel-notes button) { width:52px; height:52px; }
-[data-ride] .sheet-backdrop :is(.tool i,.feel li > span i,.feel-notes i,.feel-drop small,.picker-saved-state,.mix-value) { font-size:16px; color:#f1e9dc; }
-[data-ride] .sheet-backdrop .tool.on i { color:var(--warm); }
 
-/* the way out: your lantern. Beside it, plain rings. */
-[data-ride] .sheet-foot .dock { width:min(100%,420px); }
-[data-ride] .sheet-foot .drop { border-radius:50%; background:var(--lift); box-shadow:inset 0 0 0 1.5px var(--line); }
-[data-ride] .sheet-foot .drop.big { color:#2b1a06; background:radial-gradient(circle at 42% 34%,#fffbe9,#ffe2a2 46%,#f6bf67); box-shadow:0 0 34px 6px rgba(255,205,120,.34); }
-[data-ride] .sheet-foot .drop:active { transform:scale(.93); }
+[data-ride] dialog.sheet-backdrop .sheet-foot { padding-bottom:max(24 * var(--u),env(safe-area-inset-bottom)); }
+[data-ride] .sheet-foot .dock { grid-template-columns:repeat(3,calc(123 * var(--u))); gap:0; justify-content:center; width:calc(390 * var(--u)); }
+[data-ride] .sheet-foot .berth { display:grid; justify-items:center; gap:calc(7 * var(--u)); padding-top:calc(9 * var(--u)); } [data-ride] .sheet-foot .berth:nth-child(2) { padding-top:0; }
+[data-ride] .sheet-foot .berth .drop { width:calc(60 * var(--u)); height:calc(60 * var(--u)); border-radius:50%; color:var(--cream); background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); } [data-ride] .sheet-foot .berth .drop svg { width:45%; height:45%; }
+[data-ride] .sheet-foot .berth .drop.big { width:calc(78 * var(--u)); height:calc(78 * var(--u)); color:var(--ink); background:var(--cream); box-shadow:0 0 calc(26 * var(--u)) rgba(255,214,140,.55); }
+[data-ride] .sheet-foot .drop:active { transform:scale(.92); }
 [data-ride] .sheet-foot .drop[aria-pressed=true] { color:var(--warm); box-shadow:inset 0 0 0 2px var(--warm); }
-[data-ride] .sheet-foot .berth i { font-size:18px; color:var(--foam); text-shadow:0 1px 6px rgba(0,0,10,.7); }
+[data-ride] .sheet-foot .berth i { display:block; margin:0; font:500 calc(17 * var(--u))/1.2 var(--sans); color:var(--cream); text-shadow:var(--shadow); white-space:nowrap; }
 
-/* things you tap */
-[data-ride] .sheet-backdrop :is(.easy-sound,.easy-time) { background:var(--lift); box-shadow:inset 0 0 0 1.5px var(--line); }
-[data-ride] .sheet-backdrop :is(.easy-sound,.easy-time)[aria-pressed=true] { background:rgba(255,216,140,.16); box-shadow:inset 0 0 0 2px var(--warm); }
-[data-ride] .easy-sound i { color:#f1e9dc; }
-[data-ride] .tool-drop, [data-ride] .feel-drop span { background:var(--lift); box-shadow:inset 0 0 0 1.5px var(--line); }
-[data-ride] .tool.on .tool-drop, [data-ride] .feel-drop[aria-pressed=true] span { background:rgba(255,216,140,.18); box-shadow:inset 0 0 0 2px var(--warm); }
-[data-ride] .feel-drop.Pass[aria-pressed=true], [data-ride] .feel-drop.Pass[aria-pressed=true] small { color:var(--warm); }
-[data-ride] :is(.feel-words,.wonder-type) { background:rgba(12,14,32,.45); box-shadow:inset 0 0 0 1.5px var(--line); } [data-ride] .feel-words::placeholder { color:#efe6d6; }
-[data-ride] .sound-mood input { height:56px; font-size:20px; box-shadow:inset 0 -1.5px var(--line); } [data-ride] .sound-mood input::placeholder { color:#f1e9dc; }
-[data-ride] .sheet-backdrop .big-slide .slide-line svg path { stroke-width:3; }
+/* words to read */
+[data-ride] dialog.sheet-backdrop :is(h3,.depth h3) { margin:26px 0 8px; font:400 calc(29 * var(--u))/1.15 var(--serif); color:var(--cream); opacity:1; }
+[data-ride] .sheet-backdrop :is(.hint,.slide-name small,.place-says,.sound-nav small,.sensor div span,.picker-settings-credit,.insights,.week-legend,.swell-name b,.stats span,.energy-head,.picker-favorite-current,summary,.easy-sound i,.feel li > span i,.feel-notes i,.feel-drop small,.picker-saved-state,.energy-line,.listen-tools span,.listen small,.listen-seek) { color:var(--cream); }
+[data-ride] .sheet-backdrop :is(.slide-name small,.sensor div span,.stats span,.easy-sound i,.feel li > span i,.week-legend,.picker-settings-credit) { opacity:.86; }
+[data-ride] .sheet-backdrop :is(.hint,.insights) { font-size:18px; line-height:1.4; } [data-ride] .sheet-backdrop .first-word { text-align:center; }
+[data-ride] .sheet-backdrop :is(.feel li > span i,.feel-notes i,.feel-drop small,.picker-saved-state,.mix-value) { font-size:16px; }
+[data-ride] .sheet-backdrop .stats b { font-family:var(--serif); }
 
-/* who swims with you */
-.crew { margin:6px 0 2px; } .crew ul { list-style:none; margin:0; padding:0; }
-.crew li { display:grid; grid-template-columns:26px 1fr auto; align-items:center; min-height:60px; }
-.crew li::before { content:''; grid-row:1 / 3; width:11px; height:11px; border-radius:50%; background:radial-gradient(circle at 38% 34%,#fffef6,var(--warm) 70%); box-shadow:0 0 12px 3px rgba(255,216,140,.45); }
-.crew b { grid-column:2; font-weight:400; font-size:23px; line-height:1.2; } .crew i { grid-column:2; font-style:normal; font-size:17px; color:#f1e9dc; } .crew .word { grid-column:3; grid-row:1 / 3; }
+[data-ride] dialog.sheet-backdrop .sheet-flow > h3:first-child { margin-top:4px; }
 
-/* Timer: the moon rises out of the dusk */
-[data-ride] .sky { clip-path:none; background:linear-gradient(rgba(6,8,26,.62),rgba(6,8,26,.30) 70%,#0000); -webkit-mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); }
-[data-ride] dialog[aria-label=Timer]::before { -webkit-mask-image:linear-gradient(#0000 calc(var(--top,30%) - 74px),#000 calc(var(--top,30%) - 14px)); mask-image:linear-gradient(#0000 calc(var(--top,30%) - 74px),#000 calc(var(--top,30%) - 14px)); }
-[data-ride] .moon-path em { font-size:16px; color:#fff8ec; text-shadow:0 0 6px rgba(0,0,10,.9); } [data-ride] .moon-path i::before { width:5px; height:5px; margin:-2.5px; background:#fff8ec; opacity:.8; }
-
-[data-ride] .moon-path i:last-child em { bottom:24px; right:2px; }
-
+/* words to tap, as .tab and .row in kit.css */
+[data-ride] .sheet-backdrop :is(.chips,.sound-nav,.water-options,.mix-groups,.mix-does) { display:flex; flex-wrap:wrap; gap:10px 8px; justify-content:flex-start; margin-block:10px; } [data-ride] .sheet-backdrop .mix-ready { gap:8px; padding-block:6px; } [data-ride] .listen-tools { flex-wrap:wrap; gap:8px; margin-block:12px; }
+[data-ride] .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.water-options button) { display:inline-grid; place-items:center; min-height:44px; margin:0; padding:0 17px; border-radius:24px; background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); color:var(--cream); font:500 18px/1.1 var(--sans); }
+[data-ride] .sheet-backdrop :is(.chip.on,.word.on,.pill.on,.wide-btn.on,.water-options button[aria-pressed=true]) { background:var(--cream); box-shadow:none; color:var(--ink); text-shadow:none; }
+[data-ride] .sheet-backdrop :is(.chip,.word,.pill,.wide-btn,.water-options button)::after { content:none; }
+[data-ride] .sheet-backdrop :is(.text-btn,.easy-more) { min-height:48px; color:var(--cream); font:500 18px/1.3 var(--sans); } [data-ride] .sheet-backdrop .text-btn { text-decoration:underline; text-decoration-thickness:1.5px; text-decoration-color:var(--edge); text-underline-offset:6px; }
+[data-ride] .picker-library .depth h3 { margin-inline:10px; } [data-ride] .sheet-backdrop .icon-btn { width:52px; height:52px; } [data-ride] .sheet-backdrop :is(.picker-favorite-current,.picker-favorite-play,.feel-drop) { border-radius:16px; } [data-ride] .sheet-backdrop :is(.picker-favorite-current,.picker-favorite-play) { padding-inline:6px; }
+[data-ride] .sheet-backdrop :is(button,select,summary,a,input,textarea):focus-visible { outline:2.5px solid var(--cream); outline-offset:3px; }
+[data-ride] .sheet-backdrop .toggle input { width:58px; height:32px; border-radius:16px; background:rgba(46,24,82,.55); box-shadow:inset 0 0 0 1.3px var(--edge); transition:background .2s; } [data-ride] .sheet-backdrop .toggle input::before { content:none; }
+[data-ride] .sheet-backdrop .toggle input::after { content:''; position:absolute; left:4px; top:4px; width:24px; height:24px; margin:0; border:0; border-radius:50%; background:rgba(255,244,214,.75); box-shadow:none; transform:none; transition:transform .22s; }
+[data-ride] .sheet-backdrop .toggle input:checked { background:var(--warm); box-shadow:none; } [data-ride] .sheet-backdrop .toggle input:checked::after { background:#fff; transform:translateX(26px); }
+[data-ride] .sheet-backdrop :is(.easy-sound,.easy-time) { background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); }
+[data-ride] .sheet-backdrop .easy-time[aria-pressed=true] { background:var(--cream); box-shadow:none; color:var(--ink); text-shadow:none; } [data-ride] .sheet-backdrop .easy-sound[aria-pressed=true] { background:rgba(255,226,150,.16); box-shadow:inset 0 0 0 2px var(--cream); }
+[data-ride] .easy-sound b { font:400 32px/1.1 var(--serif); }
+[data-ride] .feel-drop span, [data-ride] .tool-drop { border-radius:50%; background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); }
+[data-ride] .feel-drop[aria-pressed=true] { color:var(--cream); } [data-ride] .feel-drop[aria-pressed=true] small { color:var(--cream); font-weight:700; } [data-ride] .feel-drop[aria-pressed=true] span { color:var(--ink); background:var(--cream); box-shadow:none; }
+[data-ride] .feel-notes button { width:52px; height:52px; color:var(--cream); }
+[data-ride] .feel-words { border-radius:26px; background:rgba(46,24,82,.55); box-shadow:inset 0 0 0 1.4px rgba(255,244,214,.5); color:var(--cream); } [data-ride] .feel-words::placeholder { color:var(--cream); opacity:.82; }
+[data-ride] .sound-mood input { height:54px; padding:0 22px; border-radius:28px; background:rgba(46,24,82,.55); box-shadow:inset 0 0 0 1.4px rgba(255,244,214,.5); font-size:19px; } [data-ride] .sound-mood input::placeholder { color:var(--cream); opacity:.82; }
+[data-ride] .sound-mood input:focus { box-shadow:inset 0 0 0 2px var(--cream); outline:none !important; }
+[data-ride] .slide-line path { filter:none; } [data-ride] .slide-line path.flat { stroke:var(--cream); opacity:.45; } [data-ride] .slide-line b { background:#fff8e4; box-shadow:0 0 14px 5px rgba(255,214,140,.4); }
+[data-ride] .places { grid-template-columns:repeat(3,48px); grid-auto-rows:48px; } [data-ride] .places button::before { background:var(--cream); } [data-ride] .swell-name { text-shadow:var(--shadow); }
 /* the animals on the pages are light, as the words are; only the chosen one is gold */
 [data-ride] .sheet-backdrop :is(.easy-sound,.sound-tile):not([aria-pressed=true]) .swimmer, [data-ride] .big-sign .swimmer, [data-ride] .feel .swimmer { filter:grayscale(.8) sepia(.12) brightness(1.22); }
 
-/* All the music: the same air, over the whole screen */
-[data-ride] .music { background:rgba(12,14,32,.86); }
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) { [data-ride] .music { background:rgba(12,14,32,.32); -webkit-backdrop-filter:blur(16px) brightness(.48) saturate(1.25); backdrop-filter:blur(16px) brightness(.48) saturate(1.25); } }
-[data-ride] .music .music-scroll { background:none; }
-[data-ride] .music nav { background:linear-gradient(rgba(16,18,38,.96) 78%,rgba(16,18,38,0)); }
-[data-ride] .music footer { background:rgba(30,30,52,.92); }
-[data-ride] .music :is(small,header p,.music-song p,h3,time,nav button,.music-filter button,.music-vote,.music-animals button) { color:#f1e9dc; } [data-ride] .music :is(.on,[aria-pressed=true]) { color:var(--warm) !important; }
-[data-ride] .music .music-play { color:#2b1a06; }
-@media (min-width:900px) { [data-ride] .music nav { background:none; } }
+/* Mix: who swims with you */
+.crew { margin:6px 0 2px; } .crew ul { list-style:none; margin:0; padding:0; }
+.crew li { display:grid; grid-template-columns:26px 1fr auto; align-items:center; min-height:60px; }
+.crew li::before { content:''; grid-row:1 / 3; width:11px; height:11px; border-radius:50%; background:radial-gradient(circle at 38% 34%,#fffef6,var(--warm) 70%); }
+.crew b { grid-column:2; font-weight:500; font-size:20px; line-height:1.2; } .crew i { grid-column:2; font-style:normal; font-size:16px; opacity:.86; } .crew .word { grid-column:3; grid-row:1 / 3; }
 
-/* Breathe: a ring of light around the animal. It opens, waits, closes, waits. The thin ring is where "full" is. */
-.breath-ring { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none; --b:0; --r:min(43vw,27vh); }
-.breath-ring > * { position:absolute; left:calc(var(--r) * -1); top:calc(var(--r) * -1); width:calc(var(--r) * 2); height:calc(var(--r) * 2); border-radius:50%; }
-.breath-ring > i { border:1.5px solid rgba(255,248,236,.42); box-sizing:border-box; }
-.breath-ring > b { transform:scale(calc(.42 + .58 * var(--b))); opacity:calc(.55 + .45 * var(--b)); will-change:transform;
-  background:radial-gradient(closest-side,rgba(255,216,140,0) 48%,rgba(255,216,140,.13) 72%,rgba(255,218,144,.50) 89%,rgba(255,242,206,1) 95.5%,rgba(255,222,156,.55) 97.5%,rgba(255,216,140,0)); }
-[data-ride] .wonder { --shade:0 1px 14px rgba(0,0,10,.8),0 0 4px rgba(0,0,10,.65); }
-[data-ride] .wonder :is(.wonder-word,.wonder-hint) { color:#fff8ec; text-shadow:var(--shade); }
-[data-ride] .wonder-word { font-size:clamp(36px,10.5vw,50px); } [data-ride] .wonder-hint { font-size:20px; }
-[data-ride] .wonder::before { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(rgba(8,8,26,.62),rgba(8,8,26,.52) 26%,rgba(8,8,26,0) 50%,rgba(8,8,26,0) 74%,rgba(8,8,26,.42)); }
-[data-ride] .wonder button { background:rgba(12,14,32,.55); box-shadow:inset 0 0 0 1.5px var(--line); color:#fff8ec; }
-[data-ride] .wonder button.wonder-go { color:#2b1a06; background:radial-gradient(120% 160% at 40% 0%,#fffbe9,#ffdf9a 70%,#f6bf67); box-shadow:0 0 34px 4px rgba(255,205,120,.34); }
+/* Timer and Alarm: the moon, or the sun, goes up its path above the words */
+[data-ride] dialog.sheet-backdrop:has(.sky) .sheet { top:var(--top); }
+[data-ride] .sky { clip-path:none; background:none; -webkit-mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); mask-image:linear-gradient(#000 calc(100% - 12px),#0000 calc(100% + 4px)); }
+[data-ride] .moon-path em { font-size:16px; color:var(--cream); text-shadow:var(--shadow); } [data-ride] .moon-path i::before { width:5px; height:5px; margin:-2.5px; background:var(--cream); opacity:.8; } [data-ride] .moon-path i:last-child em { bottom:24px; right:2px; }
+[data-ride] .sky::after { background:radial-gradient(circle at 78% calc(100% - 118px),#fffbe9 0 34px,#ffe9b0 40px,#ffd08a66 42px,#ff9f6b30 26%,#ff8a6400 60%); }
+
+/* All the music: one long list over the same soft picture. Below it Close, Play and Next stand where the three buttons always stand. */
+:root[data-ride]:has(dialog.music[open]) .ride { visibility:hidden; }
+[data-ride] .music .music-scroll, [data-ride] .music nav { background:none; }
+[data-ride] .music header { padding:max(56 * var(--u),env(safe-area-inset-top) + 6px) 0 10px; text-align:center; } [data-ride] .music nav { position:static; }
+[data-ride] .music :is(h1,h2) { font-family:var(--serif); letter-spacing:-.005em; text-shadow:var(--shadow); } [data-ride] .music h1 { font-size:calc(50 * var(--u)); line-height:1.06; } [data-ride] .music h2 { font-size:calc(38 * var(--u)); line-height:1.1; }
+[data-ride] .music :is(small,header p,.music-song p,h3,time,nav button,.music-filter button,.music-vote,.music-animals button) { color:var(--cream); } [data-ride] .music :is(.on,[aria-pressed=true]) { color:var(--warm) !important; }
+[data-ride] .music footer { box-sizing:border-box; display:grid; grid-template-columns:repeat(3,calc(123 * var(--u))); justify-content:center; align-items:start; min-height:calc(max(24 * var(--u),env(safe-area-inset-bottom)) + 105 * var(--u) + 26px); margin-top:-22px; padding:22px 0 max(24 * var(--u),env(safe-area-inset-bottom)); border-radius:0; background:linear-gradient(rgba(34,14,66,0),rgba(34,14,66,.55) 34px); font-size:18px; text-shadow:var(--shadow); }
+[data-ride] .music footer > p { grid-column:2 / 4; align-self:center; } [data-ride] .music :is(.music-now,.music-seek) { grid-column:1 / 4; } [data-ride] .music .music-seek { grid-row:2; margin:0 78px 10px 50px; }
+[data-ride] .music .music-keys { display:contents; } [data-ride] .music .music-keys > span { display:none; }
+[data-ride] .music .music-keys button:nth-child(1) { grid-area:2 / 3; justify-self:end; } [data-ride] .music .music-keys button:nth-child(2) { grid-area:2 / 1; justify-self:start; }
+[data-ride] .music .music-keys .music-play { grid-area:3 / 2; justify-self:center; width:calc(78 * var(--u)); height:calc(78 * var(--u)); margin-bottom:calc(27 * var(--u)); color:var(--ink); background:var(--cream); box-shadow:0 0 calc(26 * var(--u)) rgba(255,214,140,.55); }
+[data-ride] .music :is(.music-close,.music-keys button:nth-child(4)) { display:grid; place-items:center; width:calc(60 * var(--u)); min-width:0; height:calc(60 * var(--u)); border-radius:50%; color:var(--cream); background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); }
+[data-ride] .music .music-keys button:nth-child(4) { grid-area:3 / 3; justify-self:center; margin-top:calc(9 * var(--u)); }
+[data-ride] .music .music-close { position:fixed; z-index:2; top:auto; right:auto; left:calc(50% - 153 * var(--u)); bottom:calc(max(24 * var(--u),env(safe-area-inset-bottom)) + 36 * var(--u)); }
+[data-ride] .music .music-keys :is(.music-play,button:nth-child(4)) { position:relative; }
+[data-ride] .music :is(.music-close,.music-play,.music-keys button:nth-child(4))::after { content:var(--says); position:absolute; top:calc(100% + 7 * var(--u)); font:500 calc(17 * var(--u))/1.2 var(--sans); color:var(--cream); text-shadow:var(--shadow); }
+[data-ride] .music-close { --says:'Close'; } [data-ride] .music-play { --says:'Play'; } [data-ride] .music-play[aria-label=Pause] { --says:'Pause'; } [data-ride] .music-keys button:nth-child(4) { --says:'Next'; }
+
+/* What needs you stands above the three buttons, never on them. */
+.garden[data-look=ride] .g-foot { bottom:0; padding-bottom:calc(max(24 * var(--u),env(safe-area-inset-bottom)) + 126 * var(--u)); }
+.garden[data-look=ride] :is(.g-foot > .water-action,.g-morning .water-action) { min-height:48px; padding:0 20px; border-radius:26px; background:var(--glass); box-shadow:inset 0 0 0 1.3px var(--edge); color:var(--cream); font:500 18px/1.2 var(--sans); }
+.garden[data-look=ride] .g-morning { gap:10px; } .garden[data-look=ride] .g-morning span { font:400 calc(36 * var(--u))/1.1 var(--serif); text-shadow:var(--shadow); }
+.garden[data-look=ride] .g-toast { font:500 calc(20 * var(--u))/1.3 var(--sans); text-shadow:var(--shadow); }
+
+/* The first screen on the ride */
+dialog.start-ride { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; outline:none; text-align:center; color:var(--cream); background:linear-gradient(rgba(34,14,66,.52),rgba(34,14,66,.12) 48%,rgba(34,14,66,.10) 62%,rgba(34,14,66,.72)); font:500 calc(21 * var(--u,1px))/1.3 var(--sans); text-shadow:var(--shadow); animation:page-dim .9s both; }
+dialog.start-ride::backdrop { background:none; } .start-ride.gone { opacity:0; transition:opacity .8s; }
+.start-ride h1 { margin:max(calc(100 * var(--u,1px)),calc(env(safe-area-inset-top) + 30px)) 0 calc(4 * var(--u,1px)); font:400 calc(112 * var(--u,1px))/1 var(--serif); letter-spacing:-.01em; } .start-ride p { margin:0; font-size:calc(23 * var(--u,1px)); }
+.start-ride .orb { position:absolute; left:50%; bottom:calc(max(24px,env(safe-area-inset-bottom)) + 66 * var(--u,1px)); width:calc(104 * var(--u,1px)); height:calc(104 * var(--u,1px)); margin-left:calc(-52 * var(--u,1px)); color:var(--ink); background:var(--cream); box-shadow:0 0 calc(34 * var(--u,1px)) rgba(255,214,140,.6); } .start-ride .orb:focus-visible { outline:2.5px solid var(--cream); outline-offset:5px; }
+.start-ride .orb span { position:absolute; top:calc(100% + 10px); font:500 calc(23 * var(--u,1px))/1.2 var(--sans); color:var(--cream); text-shadow:var(--shadow); }
+.start-ride small { position:absolute; left:0; right:0; bottom:calc(max(24px,env(safe-area-inset-bottom)) + 190 * var(--u,1px)); font-size:calc(17 * var(--u,1px)); opacity:.9; }
+
+/* Asleep: only the dark picture, whatever was open. Woken, all of it comes back slowly. */
+:root[data-asleep] { cursor:none; } :root[data-asleep] :is(.ride,.pages,dialog.sheet-backdrop,dialog.music,.g-foot,.g-centre,.recalls) { opacity:0 !important; transition:opacity 2.4s; }
+:root[data-wakes] :is(.ride,.ride-ui,.pages,dialog.sheet-backdrop,dialog.music,.g-foot,.g-centre,.recalls) { transition:opacity 1.4s; }
 
 /* In the old sea, for the map and the Journey: one word brings you back. */
 .ride-back { position:absolute; z-index:6; left:calc(12px + env(safe-area-inset-left)); top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; min-height:58px; padding:0 24px 4px 16px; border:0; border-radius:32px; background:radial-gradient(120% 160% at 40% 0%,#fffbe9,#ffdf9a 70%,#f6bf67); color:#2b1a06; box-shadow:0 4px 22px rgba(0,8,20,.45); font:400 32px/1 var(--hand); cursor:pointer; pointer-events:auto; }
 .ride-back span { font-size:23px; } .ride-back:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 :root[data-sheet] .ride-back { visibility:hidden; }
-@media (max-width:350px) { [data-ride] .sheet-backdrop .sheet-head { font-size:32px; } }
-@media (max-height:480px) { .breath-ring { --r:min(38vw,40vh); } [data-ride] .wonder-word { font-size:32px; } .ride-back { min-height:50px; } }
-@media (prefers-reduced-motion:reduce) { [data-ride] dialog.sheet-backdrop::before { animation:none; } }
-[data-ride] .toggle input:not(:checked)::after { border-color:#fff8ec; background:rgba(12,14,32,.6); } [data-ride] .toggle input:not(:checked)::before { background:linear-gradient(#fff8ecb0,#fff8ecb0) 0 50%/100% 1.6px no-repeat; }
-/* the alarm's sun has risen clear of its title */
-[data-ride] .sky::after { background:radial-gradient(circle at 78% calc(100% - 118px),#fffbe9 0 34px,#ffe9b0 40px,#ffd08a66 42px,#ff9f6b30 26%,#ff8a6400 60%); }
-/* in the old sea the title makes room for the way back */
+/* there the title makes room for it */
 .ride-back ~ .g-head { left:138px; right:14px; }
-[data-ride] .places { grid-template-columns:repeat(3,48px); grid-auto-rows:48px; }
-/* A phone on its side: the way out stands at the right, so the words get the whole height. */
+@media (max-height:480px) { .ride-back { min-height:50px; } }
+
+/* a phone on its side: the buttons stand at the right */
 @media (max-height:480px) and (orientation:landscape) {
-  [data-ride] .sheet-backdrop .sheet { bottom:0; width:min(100% - 260px,620px); }
-  [data-ride] .sheet-foot { left:auto; right:env(safe-area-inset-right); top:0; width:130px; align-content:center; padding:0; }
-  [data-ride] .sheet-foot .dock { width:130px; grid-template-columns:1fr; justify-items:center; row-gap:10px; }
+  [data-ride] dialog.sheet-backdrop .sheet { top:calc(66 * var(--u)); bottom:calc(8 * var(--u)); right:calc(124 * var(--u) + env(safe-area-inset-right)); left:0; }
+  [data-ride] dialog.sheet-backdrop .sheet-head { bottom:calc(100% + 10 * var(--u)); font-size:calc(40 * var(--u)); }
+  [data-ride] dialog.sheet-backdrop .sheet-foot { left:auto; right:env(safe-area-inset-right); top:0; bottom:0; width:calc(124 * var(--u)); padding:0; align-content:center; }
+  [data-ride] .sheet-foot .dock { width:100%; grid-template-columns:1fr; row-gap:calc(8 * var(--u)); } [data-ride] .sheet-foot .berth.berth { padding:0; gap:2px; } [data-ride] .sheet-foot .berth i { font-size:calc(14 * var(--u)); }
+  [data-ride] .music[open] { flex-direction:row; } [data-ride] .music header { padding-top:calc(14 * var(--u)); } [data-ride] .music:has(footer.on) .music-scroll { margin-bottom:84px; }
+  [data-ride] .music footer { width:calc(124 * var(--u)); min-height:0; height:100%; margin:0; padding:0; background:none; grid-template-columns:1fr; align-content:center; justify-items:center; row-gap:calc(27 * var(--u)); }
+  [data-ride] .music footer > p { position:fixed; right:calc(124 * var(--u)); bottom:10px; } [data-ride] .music .music-close.music-close { left:auto; right:calc(32 * var(--u)); bottom:auto; top:calc(50% - 129 * var(--u)); } [data-ride] .music :is(.music-close,.music-play,.music-keys button:nth-child(4))::after { top:calc(100% + 2px); font-size:calc(14 * var(--u)); }
+  [data-ride] .music .music-keys .music-play { grid-area:1 / 1; margin:0; } [data-ride] .music .music-keys button:nth-child(4) { position:fixed; right:calc(32 * var(--u)); top:calc(50% + 66 * var(--u)); margin:0; }
+  [data-ride] .music .music-now { position:fixed; left:20px; bottom:8px; width:calc(44% - 70 * var(--u)); } [data-ride] .music .music-seek { position:fixed; left:calc(50% - 20px); right:calc(204 * var(--u)); bottom:10px; margin:0; } [data-ride] .music .music-keys button:nth-child(1) { position:fixed; right:calc(130 * var(--u)); bottom:10px; } [data-ride] .music .music-keys button:nth-child(2) { position:fixed; left:calc(50% - 76px); bottom:10px; }
+  .start-ride h1 { margin-top:calc(34 * var(--u,1px)); font-size:calc(84 * var(--u,1px)); } .start-ride small { bottom:calc(14 * var(--u,1px)); } .start-ride .orb { bottom:calc(92 * var(--u,1px)); width:calc(90 * var(--u,1px)); height:calc(90 * var(--u,1px)); margin-left:calc(-45 * var(--u,1px)); }
+  .garden[data-look=ride] .g-foot { right:calc(124 * var(--u)); padding-bottom:calc(16 * var(--u)); }
 }
-@media (min-width:900px) { [data-ride] .music nav button { min-height:44px; } }
+@media (prefers-reduced-motion:reduce) { [data-ride] :is(dialog.sheet-backdrop,dialog.music)::before { animation:none; } dialog.start-ride { animation:none; } }

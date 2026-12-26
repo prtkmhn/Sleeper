@@ -26,11 +26,6 @@
   .ride-title { top:12px; right:130px; font-size:calc(38 * var(--u)); } .ride-hint { bottom:16px; right:160px; } .ride-hint.begin { top:34%; font-size:calc(32 * var(--u)); }
   .ride-ui::after { top:0; left:auto; width:210px; height:auto; background:linear-gradient(90deg,rgba(34,14,66,0),rgba(34,14,66,.6)); }
 }
-/* the words of breathing and letting go, on the sky */
-[data-look=ride] .wonder-low { bottom:calc(clamp(10px,3vh,28px) + env(safe-area-inset-bottom)); }
-/* breathing: the word stands above your animal, never on it */
-:root[data-wonder=breathe] [data-look=ride] .wonder-low { top:calc(clamp(20px,11vh,110px) + env(safe-area-inset-top)); grid-template-rows:auto auto 1fr; pointer-events:none; }
-:root[data-wonder=breathe] [data-look=ride] .wonder-row { align-self:end; pointer-events:auto; }
 @media (prefers-reduced-motion:reduce) { .ride-hint { animation:none; } .ride-ui { transition-duration:.01s; } }
 /* the sea darkens its top for the words there; the sky needs none of that */
 .garden[data-look=ride]::after { display:none; }

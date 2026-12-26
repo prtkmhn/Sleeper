@@ -55,13 +55,15 @@ export function Strand({ kind, draw, live, still, className }: { kind: RealmId; 
   now.current = draw; quick.current = live;
   useEffect(() => {
     if (still) return;
-    const el = ref.current!, g = el.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const el = ref.current!, g = el.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'), music = document.getElementsByClassName('music');
     if (!g) return;
     let raf = 0, last = 0;
     const run = (ms: number) => {
       raf = requestAnimationFrame(run);
       if (ms - last < (calm.matches && !quick.current ? 400 : quick.current ? 10 : 30)) return;
       last = ms;
+      // A full page lies over it, or the night: nobody can see it.
+      const { sheet, asleep } = document.documentElement.dataset; if (sheet !== undefined || asleep !== undefined || music.length) return;
       const w = el.clientWidth, h = el.clientHeight, k = Math.min(2, devicePixelRatio || 1), t = calm.matches ? 2 : ms / 1000;
       if (!w || !h) return;
       if (el.width !== Math.round(w * k) || el.height !== Math.round(h * k)) { el.width = Math.round(w * k); el.height = Math.round(h * k); }
@@ -96,6 +98,17 @@ export function usePause(): Act {
   return { icon: on ? 'pause' : 'play', label: on ? 'Pause' : 'Play', onClick: toggle };
 }
 
+/** The same colours and the same measure on the whole document, for the old full pages that open in front of the ride (pages.css). */
+export function useRideRoot(on: boolean, kind: RealmId) {
+  const u = useUnit();
+  useLayoutEffect(() => {
+    if (!on) return;
+    const { style } = document.documentElement, all = { ...colorsOf(kind), '--u': u + 'px' };
+    for (const [k, v] of Object.entries(all)) style.setProperty(k, v);
+    return () => { for (const k in all) style.removeProperty(k); };
+  }, [on, kind, u]);
+}
+
 interface PageProps {
   title: string; children?: ReactNode | ((box: Box) => ReactNode);
   /** The line of this page. Rings bring their own. */
@@ -119,7 +132,7 @@ export function Page({ title, children, scene, live, left, main, right, scroll, 
       const next = { ...g, y0: bare ? g.y0 : Math.round(head.offsetTop + head.offsetHeight + 14 * g.u) /* not its rectangle: the page is still growing in */, y1: side ? g.y1 : Math.round(foot.top - 14 * g.u), x1: side ? Math.round(foot.left) : g.w };
       setBox((b) => (Object.keys(next) as (keyof Box)[]).every((k) => b[k] === next[k]) ? b : next);
     };
-    lay(); addEventListener('resize', lay); void document.fonts?.ready.then(lay);
+    if (el.closest('dialog')?.open !== false) lay(); /* else in a moment, when it stands: the fonts call it */ addEventListener('resize', lay); void document.fonts?.ready.then(lay);
     return () => removeEventListener('resize', lay);
   }, [bare]);
   const draw = (t: number): Scene => {
@@ -149,7 +162,7 @@ export function grid({ x0, x1, y0, y1, u }: Box, n: number, { cols = 2, r = 58, 
   const wide = x1 - x0, high = y1 - y0, down = under * u;
   let c = cols;
   while (c < n && Math.ceil(n / c) * (2 * 40 * u + down) > high * 1.02) c++;
-  const m = Math.ceil(n / c), R = Math.min(r * u, wide / (c * 2.36), (high - m * down) / (m * 2.16)), step = m > 1 ? Math.min(row * u, (high - 2 * R - down) / (m - 1)) : 0;
+  const m = Math.ceil(n / c), R = Math.max(8, Math.min(r * u, wide / (c * 2.36), (high - m * down) / (m * 2.16))), step = m > 1 ? Math.min(row * u, (high - 2 * R - down) / (m - 1)) : 0;
   const top = y0 + R + (high - 2 * R - down - step * (m - 1)) * lift, dx = Math.min(wide / c, R * 3.02), mid = (x0 + x1) / 2;
   return { cols: c, rings: Array.from({ length: n }, (_, i) => { const at = Math.floor(i / c), full = at < m - 1 || n % c === 0 ? c : n % c; return { x: mid + (i % c - (full - 1) / 2) * dx, y: top + at * step, r: R }; }) };
 }
@@ -207,8 +220,8 @@ export function Rings({ box, items, cols, r, row, under, lift, label }: { box: B
 export const Pill = ({ children, on, onClick, name }: { children: ReactNode; on?: boolean; onClick(): void; name?: string }) => <button type="button" className="tab" aria-pressed={!!on} aria-label={name} onClick={onClick}>{children}</button>;
 export const Pills = ({ children, label }: { children: ReactNode; label?: string }) => <div className="tabs" role="group" aria-label={label}>{children}</div>;
 /** One line of a list: a sign, a word, and a switch. */
-export const Switch = ({ icon, children, on, onChange, small }: { icon: GlyphName; children: ReactNode; on: boolean; onChange(on: boolean): void; /** A quiet word under it. */ small?: ReactNode }) =>
-  <label className="row"><Glyph name={icon} /><span>{children}{small && <small>{small}</small>}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /></label>;
+export const Switch = ({ icon, children, on, onChange, small, disabled }: { icon: GlyphName; children: ReactNode; on: boolean; onChange?(on: boolean): void; /** A quiet word under it. */ small?: ReactNode; /** This device cannot, or it never changes. */ disabled?: boolean }) =>
+  <label className="row"><Glyph name={icon} /><span>{children}{small && <small>{small}</small>}</span><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} /></label>;
 /** One line of a list that leads somewhere. */
 export const Door = ({ icon, children, onClick, small, end }: { icon: GlyphName; children: ReactNode; onClick(): void; small?: ReactNode; /** Instead of the arrow. */ end?: ReactNode }) =>
   <button type="button" className="row" onClick={onClick}><Glyph name={icon} /><span>{children}{small && <small>{small}</small>}</span>{end ?? <Glyph name="chevron-right" size={22} />}</button>;

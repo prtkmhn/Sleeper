@@ -23,6 +23,8 @@ export interface Settings {
   focusWork: number;
   focusBreak: number;
   breathGuide: boolean;
+  /** How you like to breathe on the ride: one of PACES in ui/ride/pages/Breathe.tsx. */
+  pace: string;
   restingHeartRate: number;
   lastMode: string;
   /** Let the hour, the light, the weather, your steps and heart choose the sound. */
@@ -87,6 +89,7 @@ const DEFAULTS: Settings = {
   focusWork: 25,
   focusBreak: 5,
   breathGuide: true,
+  pace: 'calm',
   restingHeartRate: 62,
   lastMode: '',
   auto: false,

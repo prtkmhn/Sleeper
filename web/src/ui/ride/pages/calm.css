@@ -1,0 +1,49 @@
+/* The calm pages: a breath, a word that goes, and the quiet ones around them. */
+
+/* Breathe: a ring that opens and closes, and its word. Left alone, everything else goes. */
+.breathe-pad { position:absolute; inset:0; touch-action:none; }
+.breathe-word { position:absolute; margin:0; transform:translate(-50%,-52%); white-space:nowrap; font:400 calc(37 * var(--u))/1.1 var(--serif); text-shadow:var(--shadow); pointer-events:none !important; animation:calm-come .7s both; }
+.breathe-low { position:absolute; left:0; right:0; display:grid; justify-items:center; pointer-events:none !important; } .breathe-low > .tabs:not(.breathe-parts) { pointer-events:auto; }
+.breathe-low .page-note { position:absolute; top:calc(100% + 9 * var(--u)); left:calc(20 * var(--u)); right:calc(20 * var(--u)); font-size:calc(16 * var(--u)); line-height:1.25; transition:opacity 1.6s; } .page-note[data-off] { opacity:0; }
+.breathe-parts { flex-wrap:nowrap; gap:calc(8 * var(--u)); } .breathe-parts .tab { display:grid; place-items:center; min-height:calc(40 * var(--u)); transition:color .5s,background .5s; } .breathe-parts .tab[data-on] { color:var(--ink); background:var(--cream); box-shadow:none; }
+.pages :is(.three,.breathe-low) { transition:opacity .3s; }
+.pages[data-quiet] :is(.three,.breathe-low) { opacity:0; transition-duration:1.6s; } .pages[data-quiet] :is(.three,.breathe-low) * { pointer-events:none !important; }
+@keyframes calm-come { from { opacity:0; } }
+
+/* Let go: write on the picture, or type in the one field */
+.letgo-pad { position:absolute; inset:0; touch-action:none; cursor:crosshair; }
+.letgo-word { position:absolute; left:0; top:0; margin:0; display:grid; justify-items:center; white-space:nowrap; font-weight:700; line-height:1.18; text-shadow:var(--shadow); pointer-events:none !important; will-change:transform; }
+.letgo-low { position:absolute; left:0; right:var(--right,0px); width:min(calc(302 * var(--u) + 24px),88%); margin:0 auto; display:grid; gap:calc(12 * var(--u)); transition:opacity .4s; } .letgo-low .page-note { font-size:calc(17 * var(--u)); }
+.letgo-low[data-off] { opacity:0; visibility:hidden; transition:opacity .4s,visibility 0s .4s; }
+/* while a finger writes, the line makes room */
+.pages[data-page=letgo] .strand { transition:opacity .3s; } .pages[data-page=letgo]:has(.letgo-low[data-off]) .strand { opacity:.2; }
+
+/* a list below a picture or a line; it scrolls when there is no room */
+.calm-list { position:absolute; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; padding:calc(10 * var(--u)) calc(33 * var(--u)) calc(16 * var(--u)) calc(38 * var(--u)); -webkit-mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 22px),#0000); mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 22px),#0000); }
+dialog.pages .calm-list:focus-visible { outline:1.5px solid var(--edge); outline-offset:-3px; }
+.calm-list::-webkit-scrollbar { display:none; }
+.calm-list .row { padding-block:calc(5 * var(--u)); } .calm-list .row input:disabled { opacity:.55; cursor:default; } .calm-list .row:has(input:disabled) { cursor:default; }
+
+/* More: one quiet word under the nine rings */
+.more-low { position:absolute; left:0; right:var(--right,0px); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 calc(18 * var(--u)); pointer-events:none !important; font-size:calc(18 * var(--u)); text-shadow:var(--shadow); }
+.quiet-word { min-height:44px; padding:0 14px; pointer-events:auto; color:var(--cream); font:500 calc(18 * var(--u))/1.2 var(--sans); text-shadow:var(--shadow); text-decoration:underline; text-decoration-thickness:1.5px; text-decoration-color:var(--edge); text-underline-offset:6px; }
+
+/* Settings: a small view in each ring */
+.view { position:absolute; z-index:-1; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px); border-radius:50%; } .ring:has(.view) { align-content:end; padding-bottom:calc(var(--r) * .30); }
+.ring:has(.view)::before { content:''; position:absolute; z-index:-1; inset:3px; border-radius:50%; background:linear-gradient(rgba(30,12,60,0) 45%,rgba(30,12,60,.72)); }
+
+/* Body and weather. What a line says about itself gets the whole width. */
+.told .row { row-gap:0; padding-block:calc(9 * var(--u)); } .told label.row > span { display:contents; } .told label.row small { grid-row:2; grid-column:2 / -1; margin:0; line-height:1.3; } .told label.row > .glyph { grid-row:1; grid-column:1; } .told label.row > input { grid-row:1; grid-column:3; }
+.body-now { position:absolute; left:0; display:grid; place-items:center; pointer-events:none !important; }
+.body-rate { display:flex; align-items:center; gap:calc(16 * var(--u)); margin:0; font:400 calc(66 * var(--u))/1 var(--serif); text-shadow:var(--shadow); } .body-rate > span { display:grid; color:rgb(255,190,140); }
+.calm-step > span:last-child { display:flex; align-items:center; gap:2px; } .calm-step b { min-width:2ch; text-align:center; font-weight:500; font-variant-numeric:tabular-nums; }
+.calm-step button { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; color:var(--cream); } .calm-step button:disabled { opacity:.4; } .calm-step { cursor:default; }
+
+/* How to play */
+.how-to { text-align:center; }
+.how-to ul { list-style:none; margin:0; padding:0; } .how-to li { display:grid; }
+.how-main { display:grid; gap:calc(20 * var(--u)); } .how-main b { font:400 calc(34 * var(--u))/1.1 var(--serif); text-shadow:var(--shadow); } .how-main span { font-size:calc(19 * var(--u)); text-shadow:var(--shadow); }
+.how-to h3 { margin:calc(46 * var(--u)) 0 calc(18 * var(--u)); font:400 calc(30 * var(--u))/1.1 var(--serif); text-shadow:var(--shadow); }
+.how-more { display:grid; gap:calc(18 * var(--u)); } .how-more b { font-weight:700; font-size:calc(19 * var(--u)); text-shadow:var(--shadow); } .how-more span { font-size:calc(18 * var(--u)); line-height:1.35; text-shadow:var(--shadow); text-wrap:balance; }
+/* a wide screen, or a phone on its side: two beside each other */
+@media (min-width:700px) { .how-to ul { grid-template-columns:1fr 1fr; gap:calc(20 * var(--u)) calc(24 * var(--u)); } }

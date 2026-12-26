@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { settings } from '../../state/store';
 import { Play } from '../icons';
+import { Glyph } from '../ride/glyphs';
+import { stay } from '../Sheet';
 import { useDrop } from './Controls';
 import { followers, push, surface, want } from './tide';
 
@@ -16,8 +19,37 @@ function word(): [number, number][] {
   return points = Array.from({ length: N }, (_, i) => { const q = p.getPointAtLength(long * i / (N - 1)); return [q.x - WIDE / 2, q.y]; });
 }
 
-/** The first screen: the word stands on the water, and a tap lets go of it. */
-export function Start({ onStart, onDone }: { onStart(): void; onDone(): void }) {
+interface Props { onStart(): void; onDone(): void }
+/** The first screen, in the world where Lull opens. */
+export function Start(props: Props) {
+  const [ride] = useState(() => settings.get().look === 'ride');
+  return ride ? <StartRide {...props} /> : <StartSea {...props} />;
+}
+
+/** On the ride: its name, one line, one button where the middle button will always be. The picture is all the rest. */
+export function StartRide({ onStart, onDone }: Props) {
+  const root = useRef<HTMLDialogElement>(null), [gone, setGone] = useState(false), done = useRef(onDone);
+  done.current = onDone;
+  useLayoutEffect(() => {
+    const el = root.current!, { dataset } = document.documentElement;
+    el.showModal(); el.focus(); dataset.sheet = 'start';
+    return () => { el.close(); delete dataset.sheet; };
+  }, []);
+  const go = () => {
+    if (gone) return;
+    onStart(); setGone(true); navigator.vibrate?.(12);
+    window.setTimeout(() => done.current(), 900);
+  };
+  return <dialog ref={root} className={'start-ride' + (gone ? ' gone' : '')} aria-label="Lull" tabIndex={-1} onCancel={(e) => e.preventDefault()} onClose={stay}>
+    <h1>Lull</h1>
+    <p>Calm music that carries you</p>
+    <button type="button" className="orb" onClick={go}><Glyph name="play" size={38} /><span>Begin</span></button>
+    <small>Best with headphones</small>
+  </dialog>;
+}
+
+/** In the sea the word stands on the water, and a tap lets go of it. */
+function StartSea({ onStart, onDone }: Props) {
   const root = useRef<HTMLDialogElement>(null), line = useRef<SVGPathElement>(null), glow = useRef<SVGGElement>(null);
   const [gone, setGone] = useState(false), left = useRef(0);
   const [, again] = useState(false);
@@ -63,7 +95,7 @@ export function Start({ onStart, onDone }: { onStart(): void; onDone(): void }) 
     window.setTimeout(() => { want.menu = null; }, 260);
     window.setTimeout(() => done.current(), 1350);
   };
-  return <dialog ref={root} className={'sheet-backdrop start' + (gone ? ' gone' : '')} aria-label="Lull" tabIndex={-1} onCancel={(e) => e.preventDefault()}>
+  return <dialog ref={root} className={'sheet-backdrop start' + (gone ? ' gone' : '')} aria-label="Lull" tabIndex={-1} onCancel={(e) => e.preventDefault()} onClose={stay}>
     <h1 className="picker-sr-only">Lull</h1>
     <svg className="start-word" aria-hidden="true"><g ref={glow}><path /><path /><path /></g><path ref={line} /></svg>
     <div className="start-words">

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { Back, Down } from './icons';
 import { useDrop } from './water/Controls';
 import { settings } from '../state/store';
@@ -105,6 +105,9 @@ function Berth({ i, drop }: { i: 0 | 1 | 2; drop?: FootDrop }) {
   </>}</span>;
 }
 
+/** Going back twice in a row, a browser closes a dialog without asking. Whoever opened it does not know, so it stays until they close it. */
+export const stay = (e: SyntheticEvent<HTMLDialogElement>) => { const el = e.currentTarget; if (!el.open && el.isConnected) el.showModal(); };
+
 /** A menu is the same water, risen as high as its words need. It drains when you leave. */
 export function Sheet({ title, onClose, children, variant, initialFocus, onBack, backLabel = 'Back', left, main, right, heading, sky, about }: Props) {
   const [first] = useState(() => !!about && !settings.get().tried.includes('about ' + title));
@@ -158,7 +161,7 @@ export function Sheet({ title, onClose, children, variant, initialFocus, onBack,
   return (
     <dialog ref={ref} className={`sheet-backdrop${variant ? ` picker-${variant}` : ''}`}
       role="dialog" aria-label={title} onKeyDown={keepTabInSheet}
-      onCancel={(event) => { event.preventDefault(); close(); }}
+      onCancel={(event) => { event.preventDefault(); close(); }} onClose={stay}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       {sky}
       <div className="sheet">

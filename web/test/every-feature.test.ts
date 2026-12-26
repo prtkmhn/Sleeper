@@ -1,14 +1,19 @@
 import { createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { READY } from '../src/core/mix';
 import { STAGE_IDS, STAGES } from '../src/core/stage';
+import { getSession } from '../src/state/session';
 import { settings } from '../src/state/store';
 import { SettingsSheet, TimerSheet } from '../src/ui/Sheets';
 import { closeMoves, seaMoves } from '../src/ui/guide/lessons';
 import { Mixer } from '../src/ui/mixer/Mixer';
 import { EASY_SOUNDS, SoundPicker } from '../src/ui/picker/SoundPicker';
-import { TOOL_GROUPS, TOOL_NAMES, Tools } from '../src/ui/Tools';
+import { type PageId, RideCtx, type RideApi, type RingItem } from '../src/ui/ride/kit';
+import { PAGES } from '../src/ui/ride/pages';
+import { WHERE } from '../src/ui/ride/pages/where';
+import { RideHud } from '../src/ui/ride/RideHud';
+import { TOOL_GROUPS, TOOL_NAMES, Tools, type ToolId } from '../src/ui/Tools';
 
 // The list of everything Lull can do. The simple look may move things and make them bigger; it may never lose one.
 // The page itself is not drawn here, only what is on it: its title, its three drops and its words.
@@ -19,6 +24,12 @@ vi.mock('../src/ui/Sheet', () => ({
   Sheet: ({ children, left, right, sky }: { children: ReactNode; left?: Drop; right?: Drop; sky?: ReactNode }) =>
     h('div', null, sky, children, ...[left, right].map((d, i) => d && h('button', { key: i, 'aria-label': d.name ?? d.label }))),
 }));
+// The rings of the ride are drawn as always. They are also written down here, so the test can open one.
+const drawn = vi.hoisted(() => ({ rings: [] as unknown[] }));
+vi.mock('../src/ui/ride/kit', async (real) => {
+  const kit = await real<typeof import('../src/ui/ride/kit')>();
+  return { ...kit, Rings: (props: Parameters<typeof kit.Rings>[0]) => { drawn.rings.push(...props.items); return h(kit.Rings, props); } };
+});
 
 const no = () => {};
 const pages: Record<string, () => ReactNode> = {
@@ -77,5 +88,50 @@ describe('nothing goes missing', () => {
   });
   it('switches back to the classic look with one tap', () => {
     for (const easy of [true, false]) for (const name of ['Simple', 'Classic', 'Version 1', 'Version 2']) expect(controls('Settings', easy)).toContain('button: ' + name);
+  });
+});
+
+describe('the ride has a place for everything', () => {
+  const went: string[] = [];
+  const place = { song: 'ocean', name: 'whale', ground: 'the clouds', friends: [], night: false, sky: true };
+  const ride = { place, with: [], steer: no, veil: no, sun: no, height: no, sunAt: { x: 0, y: .5, r: .1 }, lantern: { x: 0, y: 0, r: .1 }, there: true, light: .4 };
+  const world = { ride, lights: { put: no, wipe: no, letGo: no, breathe: no, sink: no } };
+  const api = { kind: 'clouds', world, ride, title: 'Ocean', favorite: false, onFavorite: no, back: no, close: no, song: no, step: no, say: no,
+    go: (page: PageId) => { went.push(page); }, tool: (id: ToolId) => { went.push('tool ' + id); }, sheet: (id: unknown) => { went.push('sheet ' + String(id)); } } as unknown as RideApi;
+  /** What is written on a page of the ride, and what its buttons are called. */
+  const read = (page: PageId | 'ride') => {
+    const html = renderToStaticMarkup(page === 'ride'
+      ? h(RideHud, { world, pad: {}, title: 'Ocean', now: 0, favorite: false, away: false, onFavorite: no, onStep: no, onPage: no } as unknown as Parameters<typeof RideHud>[0])
+      : h(RideCtx.Provider, { value: api }, h(PAGES[page])));
+    return words(html) + ' ' + [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]).join(' ');
+  };
+  const names = Object.keys(PAGES) as PageId[], keep = getSession().sessionId;
+  beforeEach(() => {
+    // React says each time that a layout effect does not run in plain text. That is what we want here.
+    const tell = console.error; vi.spyOn(console, 'error').mockImplementation((...a) => { if (!String(a[0]).includes('useLayoutEffect does nothing on the server')) tell(...a); });
+    // A phone in the hand, one that can be tilted.
+    vi.stubGlobal('window', globalThis); vi.stubGlobal('innerWidth', 390); vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('Audio', class { preload = ''; }); vi.stubGlobal('DeviceOrientationEvent', class {}); vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), addEventListener: no, removeEventListener: no }));
+    settings.set({ look: 'ride' }); went.length = 0; drawn.rings.length = 0;
+  });
+  afterEach(() => { Object.assign(getSession(), { sessionId: keep }); settings.set({ look: 'sea' }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it.each(names)('%s: the page can be drawn, with a title and a way back', (page) => {
+    expect(read(page)).toMatch(/\S.*\bBack\b/);
+  });
+  it('knows where every tool is', () => {
+    expect(Object.keys(WHERE).sort()).toEqual(Object.keys(TOOL_NAMES).sort());
+    for (const [page] of Object.values(WHERE)) expect(['ride', ...names]).toContain(page);
+  });
+  it.each(Object.entries(WHERE))('%s is really there', (id, [page, says]) => {
+    // The way to end something is there while something runs.
+    if (id === 'end') Object.assign(getSession(), { sessionId: 'deepwork' });
+    expect(read(page)).toContain(says);
+  });
+  it('opens all nine from More, and six from the menu', () => {
+    const open = (page: PageId) => { drawn.rings.length = 0; went.length = 0; read(page); for (const r of drawn.rings as RingItem[]) r.onOpen({ x: 0, y: 0 }); return [...went]; };
+    expect(open('more').sort()).toEqual(['body', 'focus', 'guided', 'help', 'mood', 'nature', 'settings', 'tool journey', 'tool map']);
+    expect(open('menu').sort()).toEqual(['breathe', 'letgo', 'mix', 'places', 'songs', 'timer']);
+    expect(read('menu')).toContain('More');
   });
 });

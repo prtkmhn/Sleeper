@@ -58,9 +58,11 @@ export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onCl
   const back = useCallback(() => { if (trail.length < 2) close(); else leave('back', undefined, () => { setWay('back'); setTrail((t) => t.slice(0, -1)); }); }, [leave, close, trail.length]);
   const say = useCallback((text: string) => { setToast(text); clearTimeout(words.current); words.current = window.setTimeout(() => setToast(''), 2600); }, []);
   const value = useMemo<RideApi>(() => ({ ...api, go, back, close, say }), [api, go, back, close, say]);
+  // Going back twice in a row, a phone or browser closes the whole dialog without asking. It counts as one step back, like the first.
+  const shut = () => { const el = ref.current; if (!el || el.open) return; if (trail.length < 2) onClose(); else { el.showModal(); back(); } };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } };
   return <RideCtx.Provider value={value}>
-    <dialog ref={ref} className="pages" style={{ ...kindVars(kind), '--u': unit + 'px' } as CSSProperties} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }}>
+    <dialog ref={ref} className="pages" style={{ ...kindVars(kind), '--u': unit + 'px' } as CSSProperties} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }} onClose={shut}>
       <Shown key={page} id={page} />
       {toast && <p key={toast} className="page-toast" role="status">{toast}</p>}
     </dialog>
