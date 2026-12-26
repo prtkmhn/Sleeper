@@ -114,7 +114,7 @@ void paint(Spot s,inout Coat o){
 }` };
 }
 
-const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter, dolphin, humpback, babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS };
+const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter: () => seaOtter(), divingOtter: () => seaOtter(true), dolphin, humpback: () => humpback(), babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS };
 const made = new Map<string, Form>();
 export function formOf(id: string): Form | undefined {
   let f = made.get(id);

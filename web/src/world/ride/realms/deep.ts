@@ -110,11 +110,12 @@ void main(){vec3 e=cam-w;float t=length(e);e/=t;vec3 g=normalize(n);float d=abs(
  if(big>1.5)c+=rose*(moonlit*.5+warm+.10)*smoothstep(.34,.0,v)*.6;float A=.06+.40*rim+.16*hem+.12*heart;
  o=vec4(c*far*mix(.62,1.,step(.5,big)),A*far);}`,
 ];
-/** Its stem, and the fine threads that hang from it. The first instances are the stem. */
+/** Its stem, and the fine threads that hang from it. The first instances are the stem. The part behind you stops just before
+ *  the far part begins: the two ways do not meet, and a point on the wrong one draws a line across the water. */
 const STEM: [string, string] = [
   `${COMMON}${BEND}uniform mat3 V,M;uniform vec3 cam,C;uniform float asp,F,fine;uniform vec2 grid;out vec3 w;out vec2 q;out float s_,stem,thin;${THREAD}${CHAINWAY}
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
-vec3 at(float i,float u){if(stem>.5){float s=i<7.?i/7.*PART+u*PART/7.:PART+(i-7.+u)*2.4;s_=max(.15,s);return out_(way(s_));}
+vec3 at(float i,float u){if(stem>.5){float s=i<7.?min(PART-.001,(i+u)*PART/7.):PART+(i-7.+u)*2.4;s_=max(.15,s);return out_(way(s_));}
  float j=i-grid.x;s_=j<16.?2.3+j*.145:PART+(j-16.)*.46+.3*h1(j);float l=(.55+1.5*h1(j+.5))*(j<16.?.8:1.),d=u*l;vec3 p=way(s_);p+=vec3(-.26*d*d+.05*sin(d*5.-T*.5+j),-d,.12*d*sin(T*.29+d*2.2+s_*.9)+.03*sin(d*9.-T*.6+j*2.));return out_(p);}
 void main(){float i=float(gl_InstanceID),u=float(gl_VertexID>>1)/grid.y,side=float(gl_VertexID&1)*2.-1.;stem=step(i,grid.x-.5);vec3 b=at(i,u+.02),a=at(i,u);w=a;q=vec2(u,side);gl_Position=thread(a,b,side,stem>.5?.024:.0042*(1.-.5*u),thin);}`,
   `${COMMON}${WATER}in vec3 w;in vec2 q;in float s_,stem,thin;out vec4 o;uniform vec3 cam;uniform vec4 lift;uniform float shown;
@@ -152,7 +153,7 @@ const laceJelly = (size: number, voice: Friend['voice'] = 'strings'): Friend => 
 const combJelly = (size: number, voice: Friend['voice'] = 'flute'): Friend => ({ id: 'combJelly', own: true, name: 'comb jelly', size, swim: [0, 0, 1, 0], voice });
 const SMALL = [.20, 0, 3.4, .1] as const;
 const LANTERN: Friend = { id: 'lantern', name: 'lanternfish', size: .72, swim: [.16, 0, 2.2, .1], side: 1, voice: 'flute' };
-const MANTA: Friend = { id: 'manta', name: 'manta', size: 1.15, swim: [.05, .8, 1.2, .06], voice: 'clarinet' };
+const MANTA: Friend = { id: 'manta', name: 'manta', size: 1.15, swim: [.04, .60, 1.2, .06], voice: 'clarinet' };
 const TURTLE: Friend = { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1, 1.3, .2], voice: 'clarinet' };
 const BELUGA: Friend = { id: 'beluga', name: 'beluga', size: 1.35, swim: [.16, .14, 1.4, .1], voice: 'strings' };
 

@@ -22,7 +22,8 @@ describe('modelled animals', () => {
   it('every animal that plays has a modelled body, unless it is made of glass', () => {
     for (const id of players) expect(!!formOf(id) || SOFT.includes(id), id).toBe(true);
   });
-  it.each(players.filter((id) => !SOFT.includes(id)))('%s is whole, close by and far away', (id) => {
+  // The otter that dives is only met on the ride, so no cast names it.
+  it.each([...players.filter((id) => !SOFT.includes(id)), 'divingOtter'])('%s is whole, close by and far away', (id) => {
     const near = check(id, .58), far = check(id, .08);
     expect(near.triangles).toBeGreaterThan(3000); expect(near.triangles).toBeLessThan(26000);
     expect(far.triangles).toBeLessThan(6500); expect(near.reach).toBeLessThan(1.35);

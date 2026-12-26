@@ -104,8 +104,8 @@ const props: Prop[] = [
 ];
 const FISH = [.20, 0, 6, .1] as const;
 
-const MANTA: Friend = { id: 'manta', name: 'manta', size: 1.05, swim: [.05, .85, 1.6, .06], voice: 'clarinet' };
-const RAY: Friend = { id: 'eagleRay', name: 'eagle ray', size: 1.1, swim: [.04, .8, 1.7, .06], voice: 'clarinet' };
+const MANTA: Friend = { id: 'manta', name: 'manta', size: 1.05, swim: [.04, .60, 1.6, .06], voice: 'clarinet' };
+const RAY: Friend = { id: 'eagleRay', name: 'eagle ray', size: 1.1, swim: [.03, .60, 1.7, .06], voice: 'clarinet' };
 const TURTLE: Friend = { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'piano' };
 const SHARK: Friend = { id: 'whaleShark', name: 'young whale shark', size: 1.5, swim: [.2, .06, 1.5, .1], side: 1, voice: 'strings' };
 const PARROT: Friend = { id: 'parrotfish', name: 'parrotfish', size: .72, swim: [.16, .3, 3.2, .1], side: 1, voice: 'flute' };
@@ -126,7 +126,7 @@ export const realm: Realm = {
   dust: { c: [.34, .42, .42], size: .009, fall: .02, count: 130 }, veil: [.55, .92, .98],
   places: {
     focus: {
-      carrier: { id: 'manta', name: 'manta', size: 3, swim: [.05, .72, 1.15, .06], seat: .08 },
+      carrier: { id: 'manta', name: 'manta', size: 3, swim: [.04, .60, 1.15, .06], seat: .08 },
       friends: [MANTA, PARROT, TURTLE, RAY, TANG],
       shoals: [{ id: 'clownfish', count: 14, size: .22, at: [1.6, -.35, -8], spread: [.6, .4, .8], speed: .4, swim: FISH }],
       guest: { id: 'parrotfish', size: .55, way: 'dart', swim: FISH, side: 1 }, look: [0, 0, 0, 0],
@@ -144,7 +144,7 @@ export const realm: Realm = {
       guest: { id: 'wrasse', size: .5, way: 'dart', swim: FISH, side: 1 }, look: [0, 0, 0, 0],
     },
     recovery: {
-      carrier: { id: 'eagleRay', name: 'eagle ray', size: 3.2, swim: [.04, .66, 1.15, .06], seat: .10 },
+      carrier: { id: 'eagleRay', name: 'eagle ray', size: 3.2, swim: [.03, .56, 1.15, .06], seat: .10 },
       friends: [RAY, TURTLE, TANG, MANTA, BUTTERFLY],
       shoals: [{ id: 'silverside', count: 28, size: .24, at: [1.7, .4, -9], spread: [.8, .4, 1], speed: .4, swim: FISH }],
       guest: { id: 'butterflyfish', size: .5, way: 'dart', swim: FISH, side: 1 }, look: [0, 0, 0, 0],

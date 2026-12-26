@@ -131,10 +131,10 @@ const BRIGHT: Stops = [
   [1, { top: [.070, .330, .660], hor: [.880, .920, .900], sunc: [1, .920, .720], lit: [1, .985, .950], shade: [.400, .550, .740] }],
 ];
 
-const DOLPHIN = [.26, .08, 3.2, .08] as const, WHALE = [.21, .40, 1.15, .1] as const;
+const DOLPHIN = [.21, .08, 3.2, .08] as const, WHALE = [.21, .40, 1.15, .1] as const;
 
 const CALF: Friend = { id: 'babyHumpback', name: 'calf', size: 1.48, swim: [.24, .44, 1.78, .1], voice: 'strings' };
-const LITTLE_DOLPHIN: Friend = { id: 'dolphin', name: 'dolphin', size: 1.15, swim: [.24, .10, 2.6, .08], voice: 'flute' };
+const LITTLE_DOLPHIN: Friend = { id: 'dolphin', name: 'dolphin', size: 1.15, swim: [.18, .10, 2.8, .08], voice: 'flute' };
 const FLYER: Friend = { id: 'flyingFish', name: 'flying fish', size: .95, swim: [.13, .18, 2.6, .1], side: 1, voice: 'flute' };
 
 export const realm: Realm = {
@@ -146,7 +146,7 @@ export const realm: Realm = {
   places: {
     ocean: {
       carrier: { id: 'humpback', name: 'whale', size: 3.7, swim: WHALE, seat: .16 },
-      friends: [CALF, LITTLE_DOLPHIN, { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'piano' }, { id: 'manta', name: 'manta', size: .95, swim: [.05, .85, 1.6, .06], voice: 'clarinet' }],
+      friends: [CALF, LITTLE_DOLPHIN, { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'piano' }, { id: 'manta', name: 'manta', size: .95, swim: [.04, .60, 1.6, .06], voice: 'clarinet' }],
       shoals: [{ id: 'gull', count: 12, size: .66, at: [2.4, 2.1, -13], spread: [1.7, .6, 2.6], speed: .18, swim: [0, .34, 3.4, .03], side: 0, one: .85 }],
       guest: { id: 'dolphin', size: .96, way: 'leap', swim: DOLPHIN },
       props: [
@@ -156,7 +156,7 @@ export const realm: Realm = {
       look: [1, .61, .25, -7],
     },
     move: {
-      carrier: { id: 'dolphin', name: 'dolphin', size: 3.1, swim: [.20, .10, 1.9, .08], seat: .12, lift: .34 },
+      carrier: { id: 'dolphin', name: 'dolphin', size: 3.1, swim: [.155, .10, 2.1, .08], seat: .12, lift: .34 },
       friends: [LITTLE_DOLPHIN, { id: 'sailfish', name: 'sailfish', size: 1.35, swim: [.16, .05, 2.6, .1], side: 1, voice: 'clarinet' }, FLYER, CALF],
       shoals: [{ id: 'gull', count: 14, size: .60, at: [2.2, 1.9, -12], spread: [1.7, .5, 2.6], speed: .34, swim: [0, .34, 6, .03], side: 0, one: .85 }],
       guest: { id: 'flyingFish', size: .55, way: 'leap', swim: [.10, .10, 5, .1], side: 1 },

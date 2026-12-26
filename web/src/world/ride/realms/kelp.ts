@@ -158,9 +158,9 @@ const under = (by: Tint): [number, Palette][] => stops.map(([at, p]) => [at, Obj
 
 const SWIM = [.20, 0, 6, .1] as const, SEAL = [.13, .16, 1.5, .06] as const;
 const PUP: Friend = { id: 'seal', name: 'seal pup', size: 1.15, swim: [.16, .2, 2.2, .06], side: 1, voice: 'piano' };
-const OTTER: Friend = { id: 'seaOtter', name: 'little otter', size: 1.1, swim: [.2, .08, 2.1, .1], voice: 'flute' };
+const OTTER: Friend = { id: 'divingOtter', name: 'little otter', size: 1.1, swim: [.13, .08, 2.1, .1], voice: 'flute' };
 const LION: Friend = { id: 'seaLion', name: 'little sea lion', size: 1.25, swim: [.06, .75, 1.9, .08], voice: 'strings' };
-const RAY: Friend = { id: 'batRay', name: 'bat ray', size: 1.15, swim: [.04, .8, 2, .06], voice: 'strings' };
+const RAY: Friend = { id: 'batRay', name: 'bat ray', size: 1.15, swim: [.03, .60, 1.8, .06], voice: 'strings' };
 const TURTLE: Friend = { id: 'turtle', name: 'turtle', size: .95, swim: [0, 1.1, 1.7, .2], voice: 'clarinet' };
 const GARIBALDI: Friend = { id: 'garibaldi', name: 'garibaldi', size: .66, swim: [.16, .3, 3.2, .1], side: 1, voice: 'flute' };
 const ROCKFISH: Friend = { id: 'rockfish', name: 'rockfish', size: .70, swim: [.16, .3, 2.8, .1], side: 1, voice: 'clarinet' };
@@ -224,10 +224,10 @@ export const realm: Realm = {
       stops: under({ top: [.90, .97, 1.08], sunc: [.92, .97, 1.12], lit: [.90, .98, 1.10], hor: [.90, 1, 1.12] }),
     },
     relax: {
-      carrier: { id: 'seaOtter', name: 'sea otter', size: 3.1, swim: [.15, .06, 1.4, .1], seat: .06 },
+      carrier: { id: 'divingOtter', name: 'sea otter', size: 3.1, swim: [.11, .06, 1.4, .1], seat: .06 },
       friends: [OTTER, LION, TURTLE, RAY, ROCKFISH],
       shoals: [{ id: 'silverside', count: 22, size: .24, at: [1.7, .3, -9], spread: [.7, .5, 1], speed: .3, swim: SWIM }],
-      guest: { id: 'batRay', size: .9, way: 'dart', swim: [.04, .8, 2, .06] }, look: [0, 0, 0, 0],
+      guest: { id: 'batRay', size: .9, way: 'dart', swim: [.03, .60, 1.8, .06] }, look: [0, 0, 0, 0],
       stops: under({ top: [1.22, .98, .66], sunc: [1, .84, .60], lit: [1.05, .90, .66], hor: [1.32, 1, .70], shade: [1.35, 1, .75] }),
     },
     rain: {
