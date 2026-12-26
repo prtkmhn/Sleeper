@@ -56,7 +56,7 @@ export class Company {
   /** Everyone who has not joined swims on: another place, or a fright. */
   leave(): void { for (const p of this.pals) if (p.going === 'coming' || p.going === 'near') { p.going = 'going'; p.since = 0; } }
 
-  step(dt: number, o: { pool: readonly Friend[]; wide: number; fast: number; near: number; away: number; lean: number; low: number; open: boolean; still: number }): void {
+  step(dt: number, o: { pool: readonly Friend[]; wide: number; fast: number; near: number; away: number; /** How far you have slid to a side, in metres. */ lean: number; low: number; open: boolean; still: number }): void {
     const joined = this.with.length, strangers = this.pals.filter((p) => p.going === 'coming' || p.going === 'near').length;
     this.wait -= dt;
     // There is always somebody to meet, until the chord is full.
@@ -80,7 +80,9 @@ export class Company {
         if (p.going === 'coming' && Math.hypot(p.at[0] - to[0], p.at[1] - to[1], p.at[2] - to[2]) < 1.2) { p.going = 'near'; p.since = 0; }
         quick = .8;
       }
-      to[0] += o.lean * .55; to[1] += o.low;
+      to[1] += o.low;
+      // When you slide to a side they make room, as far as the glass allows.
+      if (o.lean && p.going !== 'going') { const room = Math.max(.6, o.wide * (5.1 - to[2]) - .3 * p.who.size); to[0] = clamp(to[0] + o.lean, Math.min(to[0], -room), Math.max(to[0], room)); }
       // Swims there like a living thing: it speeds up, never jumps, and slows down before it arrives.
       for (let k = 0; k < 3; k++) { p.pace[k] += ((to[k] - p.at[k]) * quick * quick - p.pace[k] * 2 * quick) * dt; p.at[k] += p.pace[k] * dt; }
       const fastest = p.going === 'with' && t < 3 ? 5 : 4.2, v = Math.hypot(...p.pace);

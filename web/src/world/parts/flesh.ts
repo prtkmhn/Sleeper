@@ -1,11 +1,11 @@
 // Skin for the sculpted animals. Its colour and its finest folds are painted once, when an animal arrives, onto a
 // sheet that wraps it; after that every frame only looks the paint up. So the skin can be as rich as we like, it
 // never shimmers, and it costs the phone less than working out the pattern again for every pixel.
-import { type GL, type Mesh, type Program, mesh, program } from '../gl';
+import { freeMesh, type GL, linkBatch, type Mesh, type Program, mesh, program } from '../gl';
 import { COMMON } from '../shaders/common';
 import type { V3 } from '../math';
 import { formOf } from './forms';
-import { type Cast, type Form, sculpt } from './sculpt';
+import { type Cast, type Fit, type Form, sculpt } from './sculpt';
 
 export interface Coat { skin: WebGLTexture; bump: WebGLTexture; eye: [number, number, number, number]; look: V3; iris: V3; size: [number, number] }
 
@@ -17,7 +17,7 @@ layout(location=3) in vec3 aSkin;
 layout(location=7) in vec3 aFin;
 uniform vec2 uNudge;
 out vec3 vP, vN; out vec2 vUv; out vec3 vFin; out float vFlip;
-void main(){ vP=aPos; vN=aNrm; vUv=aUv; vFin=aFin; vFlip=aSkin.z; gl_Position=vec4(aSkin.xy*2.-1.+uNudge,0.,1.); if(aUv.y>3.9) gl_Position=vec4(2.,2.,2.,1.); }`;
+void main(){ vP=aPos; vN=aNrm; vUv=aUv; vFin=aFin; vFlip=aSkin.z; gl_Position=vec4(aSkin.xy*2.-1.+uNudge,0.,1.); if(aUv.y>3.99) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 /** What every painter can use: soft noise at any size, cracks between plates, spots. */
 const TOOLS = `#version 300 es
@@ -97,8 +97,38 @@ function painterOf(gl: GL, skin: string): Program {
   return p;
 }
 
+const making = new WeakMap<GL, Map<string, Promise<unknown>>>();
+/** Makes the painter of a skin ready without holding up the page, where the browser allows it. */
+export function painter(gl: GL, skin: string): Promise<unknown> {
+  let all = making.get(gl); if (!all) making.set(gl, all = new Map());
+  let p = all.get(skin);
+  if (!p) { if (painters.get(gl)?.has(skin)) p = Promise.resolve(); else { const done = linkBatch(gl); painterOf(gl, skin); p = done(); } all.set(skin, p); }
+  return p;
+}
+
+/** The skin itself, then a little over every edge, so no seam shows where the sheet was cut. */
+const NUDGES = [[0, 0], [0, 2], [0, -2], [2, 0], [-2, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]] as const;
+
 /** Sculpts and paints one animal at once. */
 export const flesh = (gl: GL, form: Form, length: number, detail: number, wide: number, share?: Mesh): Mesh => dress(gl, form, sculpt(form, detail), length, wide, share);
+
+/** A sheet of skin on the graphics card, still empty. */
+function sheet(gl: GL, unit: number, w: number, h: number): WebGLTexture {
+  const t = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.min(5, Math.floor(Math.log2(Math.min(w, h)))), gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return t;
+}
+/** The model as the painter needs it. */
+function spread(gl: GL, b: Cast): Mesh {
+  const fin = new Float32Array(b.ao.length * 3);
+  for (let i = 0; i < b.ao.length; i++) { fin[i * 3] = b.fin[i * 2]; fin[i * 3 + 1] = b.fin[i * 2 + 1]; fin[i * 3 + 2] = b.ao[i]; }
+  return mesh(gl, [{ loc: 0, size: 3, data: b.pos }, { loc: 1, size: 3, data: b.nrm }, { loc: 2, size: 2, data: b.uv }, { loc: 3, size: 3, data: b.skin }, { loc: 7, size: 3, data: fin }], b.idx);
+}
 
 /** Gives a modelled animal to the graphics card and paints its skin. A far-off copy borrows the coat of the near one. */
 export function dress(gl: GL, form: Form, b: Cast, length: number, wide: number, share?: Mesh): Mesh {
@@ -106,21 +136,9 @@ export function dress(gl: GL, form: Form, b: Cast, length: number, wide: number,
   for (let i = 0; i < big.length; i++) big[i] = b.pos[i] * length;
   const body = mesh(gl, [{ loc: 0, size: 3, data: big }, { loc: 1, size: 3, data: b.nrm }, { loc: 2, size: 2, data: b.uv }, { loc: 3, size: 3, data: b.skin }], b.idx);
   if (share) return body;
-  const fin = new Float32Array(b.ao.length * 3);
-  for (let i = 0; i < b.ao.length; i++) { fin[i * 3] = b.fin[i * 2]; fin[i * 3 + 1] = b.fin[i * 2 + 1]; fin[i * 3 + 2] = b.ao[i]; }
-  const flat = mesh(gl, [{ loc: 0, size: 3, data: b.pos }, { loc: 1, size: 3, data: b.nrm }, { loc: 2, size: 2, data: b.uv }, { loc: 3, size: 3, data: b.skin }, { loc: 7, size: 3, data: fin }], b.idx);
+  const flat = spread(gl, b);
   const w = Math.min(2048, Math.round(wide * b.sheet.w)), h = Math.min(4096, Math.round(wide * b.sheet.h));
-  const sheet = (unit: number) => {
-    const t = gl.createTexture()!;
-    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.min(5, Math.floor(Math.log2(Math.min(w, h)))), gl.RGBA8, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    return t;
-  };
-  const skin = sheet(5), bump = sheet(6), fb = gl.createFramebuffer()!, view = gl.getParameter(gl.VIEWPORT) as Int32Array;
+  const skin = sheet(gl, 5, w, h), bump = sheet(gl, 6, w, h), fb = gl.createFramebuffer()!, view = gl.getParameter(gl.VIEWPORT) as Int32Array;
   const painter = painterOf(gl, form.skin), held = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, skin, 0);
@@ -133,13 +151,12 @@ export function dress(gl: GL, form: Form, b: Cast, length: number, wide: number,
   if (painter.u.uEngine) gl.uniform1f(painter.u.uEngine, 1);
   for (const [name, list] of Object.entries(form.inks ?? {})) if (painter.u[name]) gl.uniform4fv(painter.u[name], list);
   gl.bindVertexArray(flat.vao);
-  // The skin itself, then a little over every edge, so no seam shows where the sheet was cut. Each pass lies one step deeper,
-  // so a point that has its colour is never worked out a second time.
+  // Each pass lies one step deeper, so a point that has its colour is never worked out a second time.
   const deep = gl.createRenderbuffer()!, func = gl.getParameter(gl.DEPTH_FUNC) as number, mask = gl.getParameter(gl.DEPTH_WRITEMASK) as boolean;
   gl.bindRenderbuffer(gl.RENDERBUFFER, deep); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  for (const [i, [x, y]] of [[0, 0], [0, 2], [0, -2], [2, 0], [-2, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]].entries()) {
+  for (const [i, [x, y]] of NUDGES.entries()) {
     gl.depthRange(i / 16, i / 16);
     gl.uniform2f(painter.u.uNudge, x * 2 / w, y * 2 / h);
     gl.drawElements(gl.TRIANGLES, flat.count, flat.indexType, 0);
@@ -158,22 +175,90 @@ export function dress(gl: GL, form: Form, b: Cast, length: number, wide: number,
   return body;
 }
 
+/** The model as small as it gets on the graphics card: 32 bytes a corner instead of 44, and short numbers for the triangles. */
+export function pack(gl: GL, b: Cast): Mesh {
+  const n = b.pos.length / 3, turn = new Int8Array(n * 4), skin = new Int16Array(n * 4), vao = gl.createVertexArray()!, buffers: Mesh['buffers'] = {};
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { turn[i * 4 + k] = Math.round(b.nrm[i * 3 + k] * 127); skin[i * 4 + k] = Math.round(b.skin[i * 3 + k] * 32767); }
+  gl.bindVertexArray(vao);
+  for (const [loc, size, type, data] of [[0, 3, gl.FLOAT, b.pos], [1, 4, gl.BYTE, turn], [2, 2, gl.FLOAT, b.uv], [3, 4, gl.SHORT, skin]] as const) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[loc] = gl.createBuffer()!); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, type !== gl.FLOAT, 0, 0);
+  }
+  const index = gl.createBuffer()!, short = n < 65536;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, short ? new Uint16Array(b.idx) : b.idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, count: b.idx.length, index, indexType: short ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, buffers };
+}
+
+/** Where skins are painted, one square after the other. It is put away as soon as nobody waits for a skin. */
+interface Bench { fb: WebGLFramebuffer; tex: WebGLTexture[]; deep: WebGLRenderbuffer }
+const BENCH = 1024, benches = new WeakMap<GL, Bench>();
+function benchOf(gl: GL): Bench {
+  let b = benches.get(gl);
+  if (!b) {
+    const fb = gl.createFramebuffer()!, deep = gl.createRenderbuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.activeTexture(gl.TEXTURE0);
+    const tex = [0, 1].map((i) => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, BENCH, BENCH); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; });
+    gl.bindRenderbuffer(gl.RENDERBUFFER, deep); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, BENCH, BENCH); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    benches.set(gl, b = { fb, tex, deep });
+  }
+  return b;
+}
+export function clearBench(gl: GL): void { const b = benches.get(gl); if (b) { b.tex.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(b.fb); gl.deleteRenderbuffer(b.deep); benches.delete(gl); } }
+
+/** As `dress`, for the ride: a small step with every call, so that no picture waits for a skin. `wide`: how many pixels one body length gets.
+ *  `twice`: painted at twice that size and drawn together, so even the finest lines lie still. Call `painter` first. Given up halfway, it takes back all it made. */
+export function* sew(gl: GL, form: Form, b: Cast, wide: number, twice: boolean): Generator<void, Mesh> {
+  const w = Math.min(2048, Math.max(4, Math.round(wide * b.sheet.w))), h = Math.min(2048, Math.max(4, Math.round(wide * b.sheet.h))), k = twice ? 2 : 1, W = w * k, H = h * k;
+  const body = pack(gl, b), flat = spread(gl, b), skin = sheet(gl, 5, w, h), bump = sheet(gl, 6, w, h), onto = [skin, bump].map((t) => { const fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return fb; });
+  let done = false;
+  try {
+    const p = painterOf(gl, form.skin);
+    for (let y = 0; y < H; y += BENCH) for (let x = 0; x < W; x += BENCH) {
+      yield;
+      const bench = benchOf(gl), wide_ = Math.min(BENCH, W - x), high = Math.min(BENCH, H - y);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bench.fb); gl.viewport(-x, -y, W, H);
+      gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true);
+      gl.clearBufferfv(gl.COLOR, 0, [.4, .4, .4, 1]); gl.clearBufferfv(gl.COLOR, 1, [.5, .5, .5, 1]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+      p.use(); if (p.u.uEngine) gl.uniform1f(p.u.uEngine, 1);
+      for (const [name, list] of Object.entries(form.inks ?? {})) if (p.u[name]) gl.uniform4fv(p.u[name], list);
+      gl.bindVertexArray(flat.vao);
+      for (const [i, [u, v]] of NUDGES.entries()) { gl.depthRange(i / 16, i / 16); gl.uniform2f(p.u.uNudge, u * k * 2 / W, v * k * 2 / H); gl.drawElements(gl.TRIANGLES, flat.count, flat.indexType, 0); }
+      gl.bindVertexArray(null); gl.depthRange(0, 1);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bench.fb);
+      onto.forEach((fb, i) => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, wide_, high, x / k, y / k, (x + wide_) / k, (y + high) / k, gl.COLOR_BUFFER_BIT, twice ? gl.LINEAR : gl.NEAREST); });
+      gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    yield;
+    gl.activeTexture(gl.TEXTURE0);
+    for (const t of [skin, bump]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+    const e = form.eye;
+    coats.set(body, { skin, bump, eye: e ? [...e.at, e.r] : [0, 0, 0, 0], look: e?.look ?? [0, 0, 1], iris: form.iris ?? [.05, .03, .018], size: [w, h] });
+    done = true;
+    return body;
+  } finally {
+    freeMesh(gl, flat); onto.forEach((fb) => gl.deleteFramebuffer(fb));
+    if (!done) { freeMesh(gl, body); gl.deleteTexture(skin); gl.deleteTexture(bump); }
+  }
+}
+
 type Done = (casts: Cast[]) => void;
 /** Hands the modelling to a worker, or does it here where there is none. */
 class Studio {
   private hands?: Worker;
-  private jobs = new Map<number, { id: string; details: number[]; done: Done }>();
+  private jobs = new Map<number, { id: string; details: number[]; done: Done; fit?: Fit }>();
   private count = 0;
   constructor(private formOf: (id: string) => Form | undefined) {}
-  ask(id: string, details: number[], done: Done): void {
+  ask(id: string, details: number[], done: Done, fit?: Fit): void {
     const job = this.count++;
-    this.jobs.set(job, { id, details, done });
+    this.jobs.set(job, { id, details, done, fit });
     if (!this.hands) try {
       this.hands = new Worker(new URL('./sculptor.worker.ts', import.meta.url), { type: 'module' });
       this.hands.onmessage = (e: MessageEvent<{ job: number; casts: Cast[] }>) => { const j = this.jobs.get(e.data.job); this.jobs.delete(e.data.job); if (j && e.data.casts.length) j.done(e.data.casts); };
       this.hands.onerror = () => this.alone();
     } catch { this.alone(); return; }
-    this.hands.postMessage({ job, id, details });
+    this.hands.postMessage({ job, id, details, fit });
   }
   private alone(): void {
     this.hands?.terminate();
@@ -182,13 +267,13 @@ class Studio {
   }
   private next(): void {
     const [job, j] = this.jobs.entries().next().value ?? []; if (!j) return;
-    this.jobs.delete(job!); const form = this.formOf(j.id); if (form) j.done(j.details.map(d => sculpt(form, d)));
+    this.jobs.delete(job!); const form = this.formOf(j.id); if (form) j.done(j.details.map(d => sculpt(form, d, j.fit)));
   }
 }
 let studio: Studio | undefined;
 /** No worker means no browser: the tests keep the plain bodies. */
 export const canSculpt = () => typeof Worker !== 'undefined';
-export function model(id: string, details: number[], done: Done): void { (studio ??= new Studio(formOf)).ask(id, details, done); }
+export function model(id: string, details: number[], done: Done, fit?: Fit): void { (studio ??= new Studio(formOf)).ask(id, details, done, fit); }
 
 export function wear(gl: GL, p: Program, c: Coat): void {
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.skin);

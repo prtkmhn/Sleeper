@@ -221,11 +221,11 @@ export const realm: Realm = {
     },
   },
   bodies(f) {
-    const { gl, com, place, paint } = f, fine = 1.1 / gl.drawingBufferHeight, go = com.go as number, here = 1 - f.under;
+    const { gl, com, place, paint } = f, fine = 1.1 / f.tall, go = com.go as number, here = 1 - f.under;
     gl.depthMask(false); gl.bindVertexArray(f.none); f.add();
     f.use(paint.shafts, com); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 9);
     const who = [...(here > 0 && !place.carrier.own ? [f.body.C] : []), ...f.pals.map((p) => p.C)].slice(0, 6); while (who.length < 6) who.push([0, -99, 0]);
-    f.use(paint.sparks, { ...com, px: gl.drawingBufferHeight, who: who.flat() }); gl.depthMask(true); gl.drawArrays(gl.POINTS, 0, 380); gl.depthMask(false);
+    f.use(paint.sparks, { ...com, px: f.tall, who: who.flat() }); gl.depthMask(true); gl.drawArrays(gl.POINTS, 0, 380); gl.depthMask(false);
     f.over();
     if (place.carrier.own && here > 0) {
       const u = { ...com, C: f.body.C, M: f.body.M, lift: f.lift, fine, shown: here };

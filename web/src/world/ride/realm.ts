@@ -84,6 +84,8 @@ export interface Frame {
   none: WebGLVertexArrayObject;
   /** 0 the best the device can do .. 3 the lightest. */
   tier: number;
+  /** How many pixels high this picture is drawn. */
+  tall: number;
   time: number; dt: number; song: string; place: Place; asp: number; night: number; light: number;
   body: { C: V3; M: number[]; S: number }; pals: { who: Friend; C: V3; M: number[]; S: number; seed: number; glow: number }[];
   /** Metres a second, and 0..1 slowest to fastest song. */

@@ -38,9 +38,11 @@ export class Spray {
   }
   /** Many at once, out of one point. */
   burst(from: Trail, at: readonly number[], n: number, push: number, up = 0, big = 1, bright = 1): void {
+    // Mist comes up over a wide patch: all of it in one point would be a white hole in the picture.
+    const wide = from.bit === 'puff' ? .12 + .22 * push : .12;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, h = Math.random() * 2 - 1, r = Math.sqrt(1 - h * h), k = push * (.25 + .75 * Math.random());
-      this.add(from, [at[0] + r * Math.cos(a) * .12, at[1] + h * .08, at[2] + r * Math.sin(a) * .12], [r * Math.cos(a) * k, h * k * .6 + up * (.4 + .6 * Math.random()), r * Math.sin(a) * k], big, bright);
+      this.add(from, [at[0] + r * Math.cos(a) * wide, at[1] + h * wide * .67, at[2] + r * Math.sin(a) * wide], [r * Math.cos(a) * k, h * k * .6 + up * (.4 + .6 * Math.random()), r * Math.sin(a) * k], big, bright);
     }
   }
   /** The world comes towards you at `speed`, and everything in it slows down in the water. */
@@ -62,7 +64,7 @@ export class Spray {
     const { gl, data } = this;
     if (!this.all.length) return;
     this.all.forEach((b, i) => {
-      const u = b.t / b.life, a = b.bright * Math.min(1, b.t * 5) * (b.bit === 1 ? (1 - u) ** 1.5 : b.bit === 2 ? (1 - u) * (.75 + .25 * Math.sin(b.t * 9 + b.seed * 30)) : 1 - u ** 4);
+      const u = b.t / b.life, a = b.bright * Math.min(1, b.t * (b.bit === 1 ? 2.5 : 5)) * (b.bit === 1 ? (1 - u) ** 1.5 : b.bit === 2 ? (1 - u) * (.75 + .25 * Math.sin(b.t * 9 + b.seed * 30)) : 1 - u ** 4);
       data.set([b.x, b.y, b.z, b.size * (b.bit === 1 ? .5 + 1.9 * Math.sqrt(u) : b.bit === 0 ? .8 + .4 * u : 1), a, b.bit, b.seed, 0, b.c[0], b.c[1], b.c[2], b.solid], i * STRIDE);
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, this.all.length * STRIDE);

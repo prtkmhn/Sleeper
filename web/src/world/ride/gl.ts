@@ -3,7 +3,8 @@ import { clamp, mix } from './sky';
 
 export type GL = WebGL2RenderingContext;
 export type Value = number | readonly number[] | Float32Array | WebGLTexture;
-export interface Paint { p: WebGLProgram; u: Record<string, [WebGLUniformLocation | null, number]> }
+/** `u`: where each value goes, its kind, and for textures the unit it looks at. The third is what a value every shader knows was last. */
+export interface Paint { p: WebGLProgram; u: Record<string, [WebGLUniformLocation | null, number, (number[] | number)?]>; bound: (WebGLTexture | undefined)[] }
 export interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp sampler2D;precision highp sampler3D;\n';
@@ -23,22 +24,44 @@ export async function compile<K extends string>(gl: GL, sources: Record<K, [stri
     while (ready && !gl.isContextLost() && !gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR)) await nextFrame();
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`ride ${name}: ${gl.isContextLost() ? 'lost' : gl.getProgramInfoLog(p) || shaders.map((o) => gl.getShaderInfoLog(o)).join()}`);
     const u: Paint['u'] = {};
-    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; i < n; i++) { const a = gl.getActiveUniform(p, i)!; u[a.name.replace('[0]', '')] = [gl.getUniformLocation(p, a.name), a.type]; }
+    let unit = 0;
+    gl.useProgram(p);
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; i < n; i++) {
+      const a = gl.getActiveUniform(p, i)!, name = a.name.replace('[0]', ''), at = gl.getUniformLocation(p, a.name), flat = a.type === gl.SAMPLER_2D;
+      u[name] = [at, a.type, flat ? name === 'N' ? GRAIN : unit++ : undefined];
+      if (flat) gl.uniform1i(at, u[name][2] as number);
+    }
     shaders.forEach((o) => gl.deleteShader(o));
-    out[name] = { p, u };
+    out[name] = { p, u, bound: boundOf(gl) };
   }
   return out;
 }
 
-export function use(gl: GL, q: Paint, vals: Record<string, Value>): void {
+/** The noise has a place of its own, so it is handed over once for a whole picture. */
+const GRAIN = 7;
+/** What every shader knows. It is the same for a whole picture, and most of it for many, so it is only told again when it changed.
+ *  Everything else is told every time: a part of the world may set those by hand. */
+const COMMONS = new Set('asp F V cam T go night sun top hor sunc lit shade song lamp sat look snd N3 wind iris look3 eye lamps reach dry fine arc bow most'.split(' '));
+const holding = new WeakMap<GL, (WebGLTexture | undefined)[]>();
+const boundOf = (gl: GL) => { let b = holding.get(gl); if (!b) holding.set(gl, b = []); return b; };
+/** Somebody else may have used the units of the textures. */
+export const forget = (gl: GL) => { boundOf(gl).length = 0; };
+export function bind(gl: GL, unit: number, t: WebGLTexture): void { const b = boundOf(gl); if (b[unit] === t) return; b[unit] = t; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+
+/** Sets a shader ready with these values, the later ones over the earlier ones. */
+export function use(gl: GL, q: Paint, ...all: Record<string, Value>[]): void {
   gl.useProgram(q.p);
-  let unit = 0;
-  for (const k in vals) {
+  for (const vals of all) for (const k in vals) {
     const u = q.u[k], v = vals[k];
     if (!u) continue;
     const [at, type] = u;
-    if (type === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v as WebGLTexture); gl.uniform1i(at, unit++); }
-    else if (type === gl.SAMPLER_3D) gl.uniform1i(at, v as number);
+    if (type === gl.SAMPLER_2D) { const unit = u[2] as number; if (q.bound[unit] !== v) bind(gl, unit, v as WebGLTexture); continue; }
+    if (COMMONS.has(k)) {
+      const was = u[2];
+      if (typeof v === 'number') { if (was === v) continue; u[2] = v; }
+      else { const w = v as number[]; if (was === undefined) u[2] = Array.from(w); else { const o = was as number[]; let same = true; for (let i = 0; i < w.length; i++) if (o[i] !== w[i]) { same = false; o[i] = w[i]; } if (same) continue; } }
+    }
+    if (type === gl.SAMPLER_3D) gl.uniform1i(at, v as number);
     else if (type === gl.FLOAT) gl.uniform1f(at, v as number);
     else if (type === gl.FLOAT_VEC2) gl.uniform2fv(at, v as number[]);
     else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, v as number[]);

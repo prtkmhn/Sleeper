@@ -13,12 +13,16 @@ const SWIM = `vec3 swim(vec3 p,vec4 k,float w,float side){float t=clamp(.35-p.x,
  p.y+=b*(1.-side);p.z+=b*side;float v=w*.9-z*2.4+.6;p.y+=k.y*z*sin(v+.30*sin(v))+z*k.y*.12;p.x-=k.y*z*.22*cos(v)*step(-.3,p.x);return p;}
 vec3 lies(vec3 p,vec3 a,vec3 m,vec4 k,float w,float side){float e=p.z<0.?-.01:.01;vec3 x=(swim(p+vec3(.01,0,0),k,w,side)-a)/.01,z=(swim(p+vec3(0,0,e),k,w,side)-a)/e;
  return vec3(m.x-m.y*x.y-m.z*x.z*side,m.y,m.z-m.y*z.y*.8);}`;
+/** It bends into a turn, the head first and the tail later. `arc`: how far the head goes to its side, how far the tail, and where the stiff middle lies.
+ *  `bow`: how far somebody who sits leans forward and to the side, more the higher up. */
+const ARC = `uniform vec3 arc;uniform vec2 bow;void curve(inout vec3 p,inout vec3 m){float f=max(0.,p.x-arc.z),b=max(0.,arc.z-p.x),s=2.*(arc.x*f-arc.y*b);p=vec3(p.x-s*p.z,p.y,p.z+arc.x*f*f+arc.y*b*b);m=vec3(m.x-s*m.z,m.y,m.z+s*m.x);
+ float h=max(0.,p.y);p.xz+=bow*h*h;m.y-=2.*h*dot(bow,m.xz);}`;
 const QUAD = `uniform vec4 box;uniform float asp,roll;out vec2 q;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);q=c;vec2 d=(c*2.-1.)*box.zw;float a=cos(roll),b=sin(roll);
  d=vec2(a*d.x-b*d.y,b*d.x+a*d.y);gl_Position=vec4((box.x+d.x)/asp,box.y+d.y,0,1);}`;
 
-const BODY_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}
-uniform mat3 M,V;uniform vec3 C,cam;uniform float S,asp,ph,F,side;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
-void main(){q=P;vec3 a=swim(P,K,ph,side),nn=lies(P,a,Q,K,ph,side);
+const BODY_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;${SWIM}${ARC}
+uniform mat3 M,V;uniform vec3 C,cam;uniform float S,asp,ph,F,side;uniform vec4 K;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;invariant gl_Position;
+void main(){q=P;vec3 a=swim(P,K,ph,side),nn=lies(P,a,Q,K,ph,side);curve(a,nn);
  w=M*(a*S)+C;n=M*nn;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** Many small ones: each goes its own slow round through the box, and turns where it goes. `away`: they burst apart.
  * `one`: how much they fly as one flock. Then a turn runs through them from first to last, and they lean into it. */
@@ -33,31 +37,31 @@ vec3 way(float i,float t){float a=h(i)*6.283,b=h(i+31.)*2.-1.,r=pow(h(i+7.),.4),
 void main(){float i=float(gl_InstanceID),t=ph*speed;vec3 c=way(i,t),d=way(i,t+.06)-c,e=way(i,t+.12)-c-2.*d;d.y*=.6;d=normalize(d+vec3(0.,0.,-.075*(1.-.6*min(1.,away))));vec3 s=normalize(cross(d,vec3(0,1,0))),u=normalize(cross(s,d)+s*clamp(dot(e,s)*160.,-1.1,1.1)*(.35+.65*one));s=cross(d,u);ax=mat3(d,u,s);
  q=P;vec3 a=swim(P,K,(ph*(1.+away)+i*1.7)*K.z,side);w=bend(ax*(a*S*(.8+.45*h(i+21.)))+C+c);n=ax*lies(P,a,Q,K,(ph*(1.+away)+i*1.7)*K.z,side);su=U;sx=X;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z*1.002-.2002,-v.z);}`;
 /** `lift`: how brightly each quarter of the body glows, head to tail. `lamps`: how strongly its own lights burn, in the deep: they breathe, and wake where the ring of a touch passes. */
-const body = (air: string, dry: number) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps,dry;uniform vec3 sat;uniform sampler2D skin,bump;${COMMON}
+const body = (air: string, dry: number) => `in vec3 n,q,w,sx;in vec2 su;in mat3 ax;out vec4 o;uniform vec3 cam,look3,iris;uniform vec4 lift,eye;uniform float A,lamps,dry,fine;uniform vec3 sat;uniform sampler2D skin,bump;${COMMON}
 ${air}
 const float DRY=${dry.toFixed(2)};
 // The sea's own light, folded by the waves above: thin bright threads that cross and part.
 float threads(vec2 p){float t=T*.42,c=1.;vec2 i=p;for(int n=0;n<4;n++){float s=t*(1.-3.2/float(n+1));i=p+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1./length(vec2(p.x/(sin(i.x+s)/.005),p.y/(cos(i.y+s)/.005)));}c=1.17-pow(c/4.,1.4);return pow(abs(c),8.);}
 // What a wet skin mirrors: the sky over it, the light in it, and what lies below.
 vec3 around(vec3 r,float rough){vec3 c=mix(mix(shade,lit,.35),mix(hor,top,smoothstep(.02,.75,r.y)),smoothstep(-.22-.3*rough,.10+.3*rough,r.y));float d=max(0.,dot(r,sun));return c+sunc*(pow(d,mix(90.,10.,rough))*mix(3.2,.75,rough)+pow(d,3.)*.22);}
-void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.,thin=0.;
+void main(){float part=floor(su.y+.001),reach_=length(cam-w);vec3 g=normalize(n),e=normalize(cam-w),al;float ao=1.,wet=0.,thin=0.;
  if(part==24.){vec3 d=normalize(q-vec3(eye.xy,eye.z*sign(q.z))),l=normalize(look3*vec3(1.,1.,sign(q.z)));float r=acos(clamp(dot(d,l),-1.,1.));al=mix(vec3(.02),sqrt(iris),smoothstep(.45,.56,r));wet=1.;}
  else if(part>3.5)al=part==32.?vec3(.55,.53,.49):part==27.?vec3(.22,.16,.13):part==28.?vec3(.15,.17,.20):part==21.?vec3(.74,.71,.64):part==29.?vec3(.045,.080,.050):vec3(.14,.13,.12);
  else{vec4 a=texture(skin,sx.xy),b=texture(bump,sx.xy);al=a.rgb*(.68+.46*a.rgb);ao=b.a;thin=1.-a.a;vec3 d=(b.rgb-.5)/.42*.78;d.z*=sx.z;
   // Close by the hide has pores and hairlines of its own.
-  float by=smoothstep(8.5,3.5,length(cam-w))*(1.-dry);if(by>.01){vec3 m=q*9.;vec2 a1=nz(m.xz).rg,a2=nz(m.xy*1.13+.3).rg,a3=nz(m.xz*2.7+.6).rg,a4=nz(m.xy*2.9+.1).rg;float s=abs(normalize(n).y);vec2 k=mix(a2+a4,a1+a3,s)-1.;d+=vec3(k.x,0.,k.y)*.17*by;al*=1.+.34*by*(mix(a4.r,a3.r,s)-.5);}
+  float by=fine*smoothstep(8.5,3.5,reach_)*(1.-dry);if(by>.01){vec3 m=q*9.;vec2 a1=nz(m.xz).rg,a2=nz(m.xy*1.13+.3).rg,a3=nz(m.xz*2.7+.6).rg,a4=nz(m.xy*2.9+.1).rg;float s=abs(normalize(n).y);vec2 k=mix(a2+a4,a1+a3,s)-1.;d+=vec3(k.x,0.,k.y)*.17*by;al*=1.+.34*by*(mix(a4.r,a3.r,s)-.5);}
   g=normalize(g+ax*d);}
  if(dry<.5&&part<3.5)al=al*mix(1.,1.30,DRY)+.010*DRY;
  float nv=max(.02,dot(g,e));
  // Somebody sits here: soft shade under the one who rides, and where a fin meets the side.
  vec3 u=w-sat;float sit=1.,thrown=1.;
- if(dry<.5&&dot(sat,sat)>0.){float held=length(u*vec3(1.,1.4,.8));sit=1.-.60*exp(-held*held*22.);
+ if(dry<.5&&dot(u,u)<9.){float held=length(u*vec3(1.,1.4,.8));sit=1.-.60*exp(-held*held*22.);
   // Your own shadow lies on its back, away from the sun, softer the further it falls.
   for(int i=0;i<3;i++){vec3 k=sat+vec3(0.,.07+.13*float(i),0.)-w;float al_=dot(k,sun),r=length(k-sun*al_),s=.05+.10*max(0.,al_);thrown*=1.-.55*step(0.,al_)*smoothstep(.115+s,.115-s*.6,r)*exp(-max(0.,al_)*1.1);}}
  float shine=max(0.,dot(-e,sun));
  vec3 c=al*day(w,g,ao)*sit*thrown;
  c+=al*mix(lit,hor,.4)*max(0.,-g.y)*mix(.10,.30,DRY)*ao;
- if(DRY<.5&&part<3.5){float f=max(0.,g.y);vec2 z=w.xz*1.9+vec2(w.y*.8,go*-.55);vec3 k=vec3(threads(z),threads(z+.05),threads(z+.10));c+=al*mix(vec3(dot(sunc,vec3(.33))),lit,.5)*min(k,vec3(1.3))*f*f*1.05*(1.-.9*night)*sit*smoothstep(16.,5.,length(cam-w));}
+ if(DRY<.5&&part<3.5&&g.y>.03&&reach_<16.){float f=g.y;vec2 z=w.xz*1.9+vec2(w.y*.8,go*-.55);vec3 k=fine>.5?vec3(threads(z),threads(z+.05),threads(z+.10)):vec3(threads(z+.05));c+=al*mix(vec3(dot(sunc,vec3(.33))),lit,.5)*min(k,vec3(1.3))*f*f*1.05*(1.-.9*night)*sit*smoothstep(16.,5.,reach_);}
  float fr=pow(1.-nv,3.2);vec3 hv=normalize(e+sun);float s_=max(0.,dot(g,hv));
  if(dry<.5){
  float rough=wet>.5?.05:mix(.62,.34,DRY)+.25*(1.-ao),f0=.03+.97*pow(1.-nv,5.);vec3 mir=around(reflect(-e,g),rough);c=c*(1.-f0*.8)+mir*(f0*mix(.38,.85,DRY)+mix(.016,.034,DRY))*mix(.35,1.,ao)*sit*mix(.6,1.,thrown)*(part<3.5||wet>.5?1.:.4);c+=sunc*pow(s_,300.)*wet;
@@ -75,8 +79,13 @@ void main(){float part=floor(su.y+.001);if(part==35.)discard;vec3 g=normalize(n)
  if(lamps>0.){float b=part==4.?1.:part<20.?smoothstep(.10,.40,al.b*al.b-1.4*al.r*al.r):0.;float R=length(w.xz-song.xy),k=(R-song.z)/(.6+song.z*.14);c+=b*mix(al,vec3(.5,.9,1.),.5)*lamps*(.42+.24*sin(T*.55+w.x*1.9)+1.2*hot+.6*snd.z+1.3*exp(-k*k)*song.w);}
  o=air(c,w,cam,A);}`;
 
-const SOFT = `in vec2 uv,p;out vec4 o;uniform sampler2D I;void main(){vec2 e=1./vec2(textureSize(I,0));vec4 c=texture(I,uv)*.28;
- for(int i=0;i<4;i++){float a=float(i)*1.5708+.5;c+=texture(I,uv+vec2(cos(a),sin(a))*e*.85)*.10+texture(I,uv+vec2(cos(a+.8),sin(a+.8))*e*1.8)*.08;}o=c;}`;
+/** The clouds, drawn small and laid softly over the sky. Where they are thick, nobody works out what is behind them. `most`: the brightest a picture can hold here. */
+const overcast = (sky: string) => sky.replace('void main(){', 'void open_(){') + `
+uniform sampler2D I;uniform float most;void main(){vec2 e=1./vec2(textureSize(I,0));vec4 c=texture(I,uv)*.28;
+ for(int i=0;i<4;i++){float a=float(i)*1.5708+.5;c+=texture(I,uv+vec2(cos(a),sin(a))*e*.85)*.10+texture(I,uv+vec2(cos(a+.8),sin(a+.8))*e*1.8)*.08;}
+ if(c.a>.996){o=vec4(c.rgb,1.);return;}open_();o=vec4(min(o.rgb,vec3(most))*(1.-c.a)+c.rgb,1.);}`;
+/** Only how far away something is. */
+const DEEP = `void main(){}`;
 const GLOW = `in vec2 q;out vec4 o;uniform vec3 c;void main(){float d=length(q*2.-1.),g=max(0.,1.-d);o=vec4(c*(g*g*.55+pow(g,8.)*.8),0);}`;
 
 /** Words of light. A: where, when it was written, when it leaves. Then the wind takes it to the horizon, small and gone. */
@@ -107,7 +116,7 @@ const DUST = `in vec2 q;in float len,v;out vec4 o;uniform vec3 c;void main(){flo
 
 /** Drawn the same everywhere. */
 export const SHARED: Record<string, [string, string]> = {
-  soft: [FULL, SOFT], glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL], dust: [DUST_VS, DUST], spray: SPRAY, ...LENS_SHADERS,
+  glow: [QUAD, GLOW], smoke: [SMOKE_VS, SMOKE], pool: [FULL, POOL], veil: [FULL, VEIL], dust: [DUST_VS, DUST], spray: SPRAY, ...LENS_SHADERS,
 };
 /** Behind everything that has a depth. */
 const BEHIND = FULL.replace('0,1);}', '1,1);}');
@@ -115,7 +124,7 @@ const BEHIND = FULL.replace('0,1);}', '1,1);}');
 export const shadersOf = (r: Realm): Record<string, [string, string]> => {
   const skin = body(r.air, r.id === 'clouds' ? 1 : .2);
   return {
-    sky: [BEHIND, r.sky], body: [BODY_VS, skin], shoal: [SHOAL_VS, skin], ...(r.ground && { ground: [FULL, r.ground] }),
-    ...(r.land && { prop: [propShader(r.land), skin] }), ...(r.land && r.floor && { floor: floorShaders(r.land, r.floor, r.air) }), ...r.more,
+    sky: [BEHIND, r.ground ? overcast(r.sky) : r.sky], body: [BODY_VS, skin], ...(!r.floor && { bodyDeep: [BODY_VS, DEEP] }), shoal: [SHOAL_VS, skin], ...(r.ground && { ground: [FULL, r.ground] }),
+    ...(r.land && { prop: [propShader(r.land), skin], ...(!r.floor && { propDeep: [propShader(r.land), DEEP] }) }), ...(r.land && r.floor && { floor: floorShaders(r.land, r.floor, r.air) }), ...r.more,
   } as Record<string, [string, string]>;
 };
