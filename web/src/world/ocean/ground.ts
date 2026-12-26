@@ -29,7 +29,7 @@ export function songAt(x: number, z: number, now?: string): string {
 /** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow. */
 export const GROUND = `const float UP=${UP.toFixed(2)};
 #define L0(u) textureLod(N,u,0.)
-float wood(vec2 q){return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+2.2*(L0(q*.006+.1).r-.5));}
+float wood(vec2 q){return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+1.4*(L0(q*.004+.1).r-.5));}
 float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);return smoothstep(.026,.110,abs(L0(q*.008+vec2(.37,.11)).r-.5)+.06*(L0(q*.031+.55).g-.5))*(1.-smoothstep(.62,.76,L0(q*.005+vec2(.71,.23)+o).g));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b);return low(q)+mix(r,f,k);}
@@ -44,7 +44,7 @@ export class Ground {
     const { a, n } = this, x = u * n - .5, y = v * n - .5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, m = n - 1, X = i & m, Y = (j & m) * n, X1 = (i + 1) & m, Y1 = ((j + 1) & m) * n;
     return (a[(Y + X) * 4 + c] * (1 - f) + a[(Y + X1) * 4 + c] * f) * (1 - g) + (a[(Y1 + X) * 4 + c] * (1 - f) + a[(Y1 + X1) * 4 + c] * f) * g;
   }
-  wood(x: number, z: number): number { return step(-.42, .42, -1.5 * Math.sin(x * .012566371) + 2.2 * (this.grain(x * .006 + .1, z * .006 + .1, 0) - .5)); }
+  wood(x: number, z: number): number { return step(-.42, .42, -1.5 * Math.sin(x * .012566371) + 1.4 * (this.grain(x * .004 + .1, z * .004 + .1, 0) - .5)); }
   lane(x: number, z: number): number {
     const o = .07 * (this.grain(x * .015, z * .015, 0) - .5), p = .07 * (this.grain(x * .015, z * .015, 1) - .5);
     return step(.026, .110, Math.abs(this.grain(x * .008 + .37, z * .008 + .11, 0) - .5) + .06 * (this.grain(x * .031 + .55, z * .031 + .55, 1) - .5)) * (1 - step(.62, .76, this.grain(x * .005 + .71 + o, z * .005 + .23 + p, 1)));

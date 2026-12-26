@@ -213,7 +213,11 @@ export class Life {
     a.loop = loop; a.roll += (roll - a.roll) * Math.min(1, dt * 9); if (u < 0 && Math.abs(a.roll) > 3.2) a.roll -= Math.sign(a.roll) * 6.2832;
     a.bank += (clamp(-a.rate * (.35 + .16 * a.speed), -1.05, 1.05) - a.bank) * Math.min(1, dt * 3);
     const steepest = a.climb + loop, f_ = Math.cos(steepest) * a.speed * dt; a.p[0] += Math.sin(a.way) * f_; a.p[2] -= Math.cos(a.way) * f_; a.p[1] += Math.sin(steepest) * a.speed * dt;
-    if (rings) { a.p[0] += vx * rings * dt; a.p[2] += vz * rings * dt; }
+    if (rings) {
+      // Wherever it was when you touched it: the ring is flown inside your picture.
+      const side = (a.p[0] - o.x) * c + (a.p[2] - o.z) * s, ahead = (a.p[0] - o.x) * s - (a.p[2] - o.z) * c, wide = Math.max(.4, o.wide * (5.2 + ahead) - .85 * kind.size), slip = (clamp(side, -wide, wide) - side) * 3 * rings;
+      a.p[0] += (vx * rings + c * slip) * dt; a.p[2] += (vz * rings + s * slip) * dt;
+    }
     const low = o.floor.land(a.p[0], a.p[2]) + .30 + .16 * kind.size; if (a.p[1] < low) a.p[1] += (low - a.p[1]) * Math.min(1, dt * 6); a.p[1] = Math.min(a.p[1], UP - .25 - .1 * kind.size);
   }
 }

@@ -18,7 +18,7 @@ const float TAU=6.2831853;
 vec2 surge(vec2 q){float a=T*.80-q.x*.232478+q.y*.100531,b=T*1.13+q.x*.307876+q.y*.069115;return vec2(.74*sin(a)+.30*sin(b),.74*cos(a)+.30*cos(b));}
 float roll(vec2 u){return sin(u.y*.496372+u.x*.169646-T*.78+3.*nz(u*.009).r)*.6+sin(u.y*.289027-u.x*.232478-T*.55)*.4;}
 float swell(vec2 u){vec2 v=u+2.6*(nz(u*.014+vec2(0.,T*.004)).rg-.5);return roll(u)*.40+.16*sin(v.y*1.256637-v.x*.339292-T*1.25)+.10*sin(v.y*2.073451+v.x*.948761-T*1.62)+.80*(nz(v*vec2(.041,.070)+vec2(-T*.0090,T*.0230)).g-.5)+.74*(nz(v*vec2(.127,.211)+vec2(T*.0170,T*.0370)).r-.5);}
-vec4 show(vec3 v,float F,float asp){return vec4(v.x*F/asp,v.y*F,-v.z*1.0004-.2002,-v.z);}
+vec4 show(vec3 v,float F,float asp){return vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}
 `;
 const FALL = `normalize(sun+vec3(0.,1.15,.1))`;
 /** Open water in a direction, the light that falls on something in it, and the water between you and it. */
@@ -42,11 +42,12 @@ vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g
  vec2 q=place(vec3(w.xz-L.xz*w.y*.9,0.).xzy);float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave);
  vec3 sky_=mix(mix(top,lit,.72),vec3(dot(lit,vec3(.34,.33,.33))),.35)*.56,sea=mix(shade*1.15,sky_,up),low_=mix(vec3(.10,.09,.065)*lit,shade,.4)*(1.-up)*.9;
  return ((sea+low_)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55)*df*cloud*(vec3(1.12,1.08,1.02)+n*vec3(.80,.82,.76))*mix(.45,1.,ao))*sunk(w.y);}
+#define DEEP (mix(hor,top,.6)*vec3(.35,.80,.95)+lit*vec3(.0,.05,.06))
 vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.95)*.70;vec3 v=w-cam;float t=length(v),wet=t;v/=t;
  // Only the water in between counts: from above you look through a few metres of it.
  if(cam.y>UP)wet=t*clamp((UP-w.y)/max(.01,cam.y-w.y),0.,1.);else if(w.y>UP)wet=t*clamp((UP-cam.y)/(w.y-cam.y),0.,1.);
  float f=max(0.,wet-4.6*step(cam.y,UP))*mix(thin,1.,step(UP,cam.y)*.55);c*=exp(-f*mix(vec3(.050,.011,.009),vec3(.020,.007,.014),kel));
- vec3 b=cam.y>UP?mix(hor,top,.6)*vec3(.35,.80,.95)+lit*vec3(.0,.05,.06):kel>.02?water(v,shafts(v,min(t,40.),cam)):water(v);return vec4(mix(b,c,exp(-f*(cam.y>UP?.052:mix(.044,.050,kel)))),1.)*A;}
+ vec3 b=cam.y>UP?DEEP:kel>.02?water(v,shafts(v,min(t,40.),cam)):water(v);return vec4(mix(b,c,exp(-f*(cam.y>UP?.052:mix(.044,.050,kel)))),1.)*A;}
 `;
 /** For the parts of the reef and the forest that already exist: the same shaders, told to look where they are in the one sea. */
 const FLOORS = swap(REEF.floor!, ['vec3 floor_(', 'vec3 sandy('], ['smoothstep(1.9,5.4,abs(q.x)+(a.r-.5)*3.6+(b.g-.5)*1.4)', 'smoothstep(.12,.62,lane(q)+(a.r-.5)*.45+(b.g-.5)*.2)'], ['q.x*1.3', 'q.x*1.300619'])
@@ -58,7 +59,7 @@ const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float 
 void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(at/(cell*2.))*2.;g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;${COMMON}${AIR}${FLOORS}
+`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
  if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;vec3 al=mix(a,b,k);
  // From high up it is a garden: the colours of what grows there, patch by patch, and the sand bright between them.
@@ -66,7 +67,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=norma
   al=mix(al,mix(mix(vec3(.78,.90,.80)*(.85+.3*nz(q*.02).b),r_,s),vec3(.17,.17,.07)*(.6+.9*h1),k),high*.80);}
  g=normalize(mix(g1,g2,k));g.xz=inward(g.xz);
  vec3 c=al*day(w,g,1.);float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-i*i)*song.w*.40;vec3 L=lamp-w;c+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);
- o=air(c,w,cam,1.);}`];
+ o=air(c,w,cam,1.);if(cam.y>UP)o.rgb=mix(o.rgb,DEEP,smoothstep(.52,.94,max(abs(w.x),abs(w.z))/ends));}`];
 
 /** What stands on the floor: where and how large comes with every single one. */
 const prop: [string, string] = [`layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;layout(location=4) in vec4 A;layout(location=5) in vec4 B;uniform vec3 cam;${COMMON}${SEA}
@@ -109,15 +110,16 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,d=max(dot(r,sun),0.);v
   c+=sunc*(pow(d,60.)*.10+pow(d,400.)*.16);
   vec3 s=V*sun;vec2 at_=s.xy/max(.2,-s.z)*F+vec2(.04,.75),k=p-at_;float a=atan(k.x,-k.y)+spin*.6,l=length(k),b=nb(vec2(a*.36+T*.0022+.010*sin(T*.78),.31+T*.0010)).b*.60+L0(vec2(a*1.02-T*.0036+.012*sin(T*.55+1.),.72)).r*.46;
   c+=mix(sunc,lit,.35)*smoothstep(.46,.86,b)*exp(-l*.60)*smoothstep(.15,1.,l)*smoothstep(1.3,.2,abs(a-spin*.6))*.30*(1.-.55*night)*(1.-.7*kel);}
- else{float u=max(y,0.),h=exp(-u*7.);vec3 blue=mix(top*.75+lit*.10,mix(top,lit,.72),h);vec2 w=abroad(r.xz/(u+.12))*.05+T*.0006;float n=nb(w).r*.6+nb(w*2.3+.4).r*.4;c=mix(blue,lit*.95+sunc*.10,smoothstep(.50,.82,n)*smoothstep(.0,.16,u)*.75);c+=sunc*(pow(d,8.)*.25+pow(d,90.)*.5+pow(d,900.)*1.6);if(y<0.)c=mix(c,mix(hor,top,.5)*.8,smoothstep(0.,-.02,y));}
+ else{float u=max(y,0.),h=exp(-u*7.);vec3 blue=mix(top*.75+lit*.10,mix(top,lit,.72),h);vec2 w=abroad(r.xz/(u+.12))*.05+T*.0006;float n=nb(w).r*.6+nb(w*2.3+.4).r*.4;c=mix(blue,lit*.95+sunc*.10,smoothstep(.50,.82,n)*smoothstep(.0,.16,u)*.75);c+=sunc*(pow(d,8.)*.25+pow(d,90.)*.5+pow(d,900.)*1.6);if(y<0.)c=mix(c,DEEP,smoothstep(0.,-.02,y));}
  c=c/(1.+max(0.,max(c.r,max(c.g,c.b))-.92)*.9);o=vec4(c+(texture(N,gl_FragCoord.xy/256.).a-.5)/150.,1);}`;
 
 /** The skin of the sea from above, laid over what lies below it: the sky in it, the sun in it, the leaves of the forest, and white where it breaks over the shallows. */
 const skin = `in vec2 uv,p;out vec4 o;uniform mat3 V;uniform vec3 cam;uniform float asp,F;${COMMON}${AIR}
+float crowns(vec2 q){vec2 j=(nz(q*.007).rg-.5)*46.,k=q+j;return nz(vec2(k.x*.019+k.y*.013,k.y*.019-k.x*.013)).r*.46+nz(vec2(k.x*.031-k.y*.022,k.y*.031+k.x*.022)).g*.30+nz(q*.005+.3).b*.24;}
 void main(){vec3 r=normalize(vec3(p/F,-1.))*V;if(cam.y<UP||r.y>-.004)discard;float t=(cam.y-UP)/-r.y;vec2 q=place(cam+r*t);float fine=exp(-t*.010),e=.4+t*.010,a=swell(q);
  vec2 k=vec2(a-swell(q+vec2(e,0.)),a-swell(q+vec2(0.,e)))/e*mix(.25,.8,fine);k=inward(k);vec3 g=normalize(vec3(k.x*.5,1.,k.y*.5));float f=.02+.98*pow(1.-max(0.,dot(-r,g)),5.);vec3 m=reflect(r,g);m.y=abs(m.y);float s=max(0.,dot(m,normalize(sun+vec3(0.,.25,0.))));
  vec3 c=mix(top,lit,.55)*f+sunc*(pow(s,60.)*.5+pow(s,600.)*2.)*(.3+.7*fine);float A=f*.9;
- float w=wood(q);if(w>.02){vec2 z=q+vec2(surge(q).x*.55,0.);float far=smoothstep(30.,140.,t),big=nz(q*.031).r*.62+nz(q*.083).g*.38,h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,far),l=smoothstep(mix(.46,.28,far),mix(.62,.66,far),h+mix(.16,.26,far)*(lane(q)-.72))*w*(1.-.12*far);vec3 leaf=mix(mix(vec3(.13,.13,.03),vec3(.17,.25,.08),far),vec3(.66,.50,.13),mix(L0(z*.43).b,clamp(.5+(big-nz((q+vec2(2.4,-1.8))*.031).r*.62-nz((q+vec2(2.4,-1.8))*.083).g*.38)*5.,0.,1.),.75*far))*(lit*.7+sunc*.3);c=mix(c,leaf,l*.85);A=mix(A,1.,l*.85);}
+ float w=wood(q);if(w>.02){vec2 z=q+vec2(surge(q).x*.55,0.);float far=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,far),l=smoothstep(mix(.46,.28,far),mix(.62,.66,far),h+mix(.16,.26,far)*(lane(q)-.72))*w*(1.-.12*far);vec3 leaf=mix(mix(vec3(.13,.13,.03),vec3(.17,.25,.08),far),vec3(.66,.50,.13),mix(L0(z*.43).b,clamp(.5+(big-crowns(q+vec2(2.4,-1.8)))*5.,0.,1.),.75*far))*(lit*.7+sunc*.3);c=mix(c,leaf,l*.85);A=mix(A,1.,l*.85);}
  // Far out it ends in the sky.
  float edge=exp(-max(0.,t-cam.y*1.9)*.0024);o=vec4(mix(mix(top,lit,.72),c,edge),mix(1.,A,edge));}`;
 

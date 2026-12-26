@@ -21,13 +21,15 @@ import { type Body, type Need, Workshop } from '../ride/workshop';
 import { Drive, type Pillar, type Stick } from './drive';
 import { around, Ground, type Kind, KINDS, PLACES, PLANT, songAt, type Stand, UP, wayTo } from './ground';
 import { bendOf, CAST, KIND, Life, pose, seen, strokeOf } from './life';
-import { swap } from './swap';
 import type { OceanView } from './view';
 import { PELT, PLANTS, RING, SHADERS } from './water';
 
 export type { Heard, OceanView } from './view';
 
 const F = 1.62, PITCH = Math.atan(.20 / F), DEG = Math.PI / 180;
+/** The ride sees a hundred metres far, the ocean to its edge: the same shaders with a depth that never ends. */
+const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z-.2').replace('.2002/(2.002-2.*d)', '.2/max(1e-5,2.-2.*d)');
+const ENDLESS = Object.fromEntries(Object.entries(SHARED).map(([k, [vs, fs]]) => [k, [endless(vs), endless(fs)]])) as { [K in keyof typeof SHARED]: [string, string] };
 const viewOf = (down: number, roll: number, aside = 0) => { const c = Math.cos(down), s = Math.sin(down), a = Math.cos(roll), b = Math.sin(roll), p = Math.cos(aside), q = Math.sin(aside); return [p * a - q * b * s, p * b + q * a * s, -q * c, -b * c, a * c, s, q * a + p * b * s, q * b - p * a * s, p * c]; };
 const QUARTER = [.36, .10, -.16, -.42];
 /** Pixels per point of the scene, how far things stand, how many small ones swim, pixels per point of the glass. */
@@ -61,7 +63,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const me: Carrier = (homeAt(at) === 'kelp' ? KELP : REEF).places[at].carrier;
 
   let grain!: Float32Array;
-  const [shared, noise, paint] = await Promise.all([compile(gl, SHARED), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...SHADERS, body: [swap(BODY_VS, ['-v.z*1.002-.2002', '-v.z*1.0004-.2002']), PELT] })]);
+  const [shared, noise, paint] = await Promise.all([compile(gl, ENDLESS), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...SHADERS, body: [endless(BODY_VS), PELT] })]);
   say('Diving in…', .7);
   const ground = new Ground(grain), drive = new Drive(), life = new Life(), swim = new Pace(), spray = new Spray(gl);
   drive.settle(at, ground); life.play(at);
@@ -351,7 +353,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (dist < 34) forest(stands.get(PLANT.id)?.all ?? [], pace.tier, sight);
     // ---- the floor, ring by ring, each twice as coarse as the one inside it
     const first = Math.max(0, Math.floor(Math.log2(dist / 14))), cell0 = .4 * 2 ** first, rings = pace.tier > 1 ? 4 : 5; gl.bindVertexArray(none);
-    for (let i = 0; i < rings; i++) { const cell = cell0 * 2 ** i, inner = cell / 2; use(gl, paint.floor, com, { cell, hole: i ? [Math.floor(wx / cell) * cell, Math.floor(wz / cell) * cell, RING * inner, 0] : [0, 0, -1, 0] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (RING * 2 + 1) * 2, RING * 2); }
+    for (let i = 0; i < rings; i++) { const cell = cell0 * 2 ** i, inner = cell / 2; use(gl, paint.floor, com, { ends: RING * cell0 * 2 ** (rings - 1), cell, hole: i ? [Math.floor(wx / cell) * cell, Math.floor(wz / cell) * cell, RING * inner, 0] : [0, 0, -1, 0] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (RING * 2 + 1) * 2, RING * 2); }
     // ---- small fish
     if (dist < 40) {
       const orange: V3 = [.86, .50, .26], silver: V3 = [.72, .80, .82], blue: V3 = [.34, .56, .76];
@@ -382,7 +384,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     for (const p of trail) { const a = 1 - (time - p.t) / .9; shine(p.x * asp, p.y, .02 + .035 * a, [a * a * .5, a * a * .38, a * a * .2]); }
     if (finger) shine(finger[0] * asp, finger[1], .11, [.9, .68, .36]);
     // Through the skin of the sea: a moment of white water.
-    if (splash < .8) { const v = Math.sin(Math.PI * clamp(.35 + splash * .82)) * (1 - splash / .8); cover(); draw(shared.veil, com, { v: clamp(v), way: over ? -1 : 1, c: P.lit.map((x, i) => x * .7 + P.hor[i] * .3) }); }
+    if (splash < .5) { const v = .55 * Math.sin(Math.PI * clamp(.25 + splash * 1.5)) * (1 - splash / .5); cover(); draw(shared.veil, com, { v: clamp(v), way: over ? -1 : 1, c: P.lit.map((x, i) => x * .34 + P.hor[i] * .3 + P.top[i] * .4) }); }
     if (count) {
       add(); gl.bindVertexArray(wordsVa);
       if (sent !== count) { gl.bindBuffer(gl.ARRAY_BUFFER, wordBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, sent * 16, words, sent * 4, (count - sent) * 4); sent = count; }

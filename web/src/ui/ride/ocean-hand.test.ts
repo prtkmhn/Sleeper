@@ -63,6 +63,12 @@ describe('the hand in the ocean', () => {
   });
   it('the first touch only begins the music, as the finger lifts', () => { session.playing = false; touch('pointerdown', 1, 200, 300, 1000); expect(play).not.toHaveBeenCalled(); touch('pointerup', 1, 200, 300, 1080); expect(play).toHaveBeenCalledTimes(1); expect(taps).toBe(0); });
 });
+it('keeps the names of the places a thumb apart, and near where they belong', async () => {
+  const { apart } = await import('./ocean-hand'), at = [[100, 300], [130, 310], [120, 330], [340, 305], [110, 700]].map(([x, y], i) => ({ x, y, i })), out = apart(at, 128, 42), small = apart(at.map((p) => ({ ...p, x: p.x / 200, y: p.y / 400 })), 128 / 200, 42 / 400);
+  small.forEach((p, i) => expect(p.y * 400).toBeCloseTo(out[i].y, 1));
+  for (const a of out) for (const b of out) if (a.i < b.i && Math.abs(a.x - b.x) < 128) expect(Math.abs(a.y - b.y)).toBeGreaterThan(41);
+  for (const p of out) { expect(p.x).toBe(at[p.i].x); expect(Math.abs(p.y - at[p.i].y)).toBeLessThan(45); } expect(out.find((p) => p.i === 3)!.y).toBe(305); expect(out.find((p) => p.i === 4)!.y).toBe(700);
+});
 it('says every move in the words of the place', async () => {
   const { OCEAN_MOVES } = await import('./ocean-hand'), { say } = await import('./hand');
   for (const m of OCEAN_MOVES) for (const text of [m.text, m.move, m.does]) expect(say(text, { name: 'manta', ground: 'the sand' })).not.toMatch(/[{}]/);

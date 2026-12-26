@@ -145,3 +145,10 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     el.removeEventListener('wheel', wheel); window.removeEventListener('blur', cancel);
   };
 }
+
+/** Names of places that lie too close together for a thumb move apart, up and down, evenly to both sides. */
+export function apart<P extends { x: number; y: number }>(at: P[], wide: number, high: number): P[] {
+  const all = at.map((p) => ({ ...p })).sort((a, b) => a.y - b.y);
+  for (let k = 0; k < 24; k++) { let still = true; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], more = high - (b.y - a.y); if (more > high * .01 && Math.abs(a.x - b.x) < wide) { a.y -= more / 2; b.y += more / 2; still = false; } } if (still) break; }
+  return all;
+}

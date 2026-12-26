@@ -15,7 +15,7 @@ import { crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
 import { say } from './hand';
 import { guess, kindVars, Strand, usePause, useUnit, type Act, type PageId, type Scene } from './kit';
-import { OCEAN_MOVES, oceanHand, type OceanMove } from './ocean-hand';
+import { apart, OCEAN_MOVES, oceanHand, type OceanMove } from './ocean-hand';
 import { curve, type Pt } from './strand';
 import './ride.css';
 import './pages.css';
@@ -81,7 +81,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       // Its time stays on the glass, also when it hangs at the very edge.
       const X = (1 + a.x) * w; sun.current?.style.setProperty('--in', `${(clamp(X, 84, Math.max(84, 2 * w - 84)) - X).toFixed(0)}px`);
       const q = hold.current, p = q && ride.where(q.who); if (p) to(tag.current, clamp(p[0], -.62, .62), p[1]);
-      setOut(far); if (far) for (const { song, x, y } of ride.spots) { const el = names.current.get(song); if (el) { const edge = 1 - 76 / w; to(el, Math.abs(x) < 1.6 ? clamp(x, -edge, edge) : x, y); el.style.opacity = String(clamp((ride.away - 34) / 40) * (Math.abs(x) < 1.6 && Math.abs(y) < .95 ? 1 : 0)); } }
+      setOut(far); if (far) { const edge = 1 - 76 / w, sight = ride.spots.map((p) => ({ ...p, on: Math.abs(p.x) < 1.6 && Math.abs(p.y) < .95 })); for (const { song, x, y, on } of [...apart(sight.filter((p) => p.on).map((p) => ({ ...p, x: clamp(p.x, -edge, edge) })), 128 / w, 42 / h), ...sight.filter((p) => !p.on)]) { const el = names.current.get(song); if (el) { to(el, x, y); el.style.opacity = String(on ? clamp((ride.away - 34) / 40) : 0); el.style.pointerEvents = on ? '' : 'none'; } } }
       const dt = Math.min(.1, Math.max(0, ms / 1000 - was.current)); was.current = ms / 1000; unfold.current = clamp(unfold.current + (opened.current ? dt * 2.6 : -dt * 3.4));
       beads(knots.current.length, ms / 1000).forEach((k, i, all) => { const el = knots.current[i]; if (!el) return; const e = ease(unfold.current * 1.7 - .7 * i / all.length); el.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) scale(${(.3 + .7 * e).toFixed(3)})`; el.style.opacity = e.toFixed(3); });
       const moon = want.lamp !== null; if (moon !== under.current) { under.current = moon; setCovered(moon); }
