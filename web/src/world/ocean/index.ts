@@ -364,7 +364,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.depthMask(false); draw(paint.sky, com);
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
     cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon)), moon, burn }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-    if (!high) orb(.9995, 1);
+    // What stands close passes before it; the haze far off never cuts it in half.
+    if (!high) orb(1 - .2 / 30, 1);
     gl.disable(gl.DEPTH_TEST);
     if (high) { draw(paint.skin, com); cover(); orb(0, .95); } else orb(0, .42);
     gl.depthMask(true);
