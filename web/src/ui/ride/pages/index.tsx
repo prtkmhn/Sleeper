@@ -1,6 +1,8 @@
 // All pages of the ride, in one place: which there are, how you get from one to the next, and what lies behind them.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { kindVars, RideCtx, useUnit, type From, type PageId, type RideApi } from '../kit';
+import { kindVars, RideCtx, useUnit, type From, type PageId, type RideApi, type RidePageId } from '../kit';
+import { isOcean } from '../../../world/ocean/view';
+import { OCEAN_PAGES, SOFT } from '../../ocean/pages';
 import { All } from './All';
 import { Alarm } from './Alarm';
 import { Body } from './Body';
@@ -20,7 +22,7 @@ import { Settings } from './Settings';
 import { Songs } from './Songs';
 import { Timer } from './Timer';
 
-export const PAGES: Record<PageId, ComponentType> = {
+export const PAGES: Record<RidePageId, ComponentType> = {
   menu: Menu, places: Places, songs: Songs, all: All, mix: Mix, ready: Ready, nature: Nature, timer: Timer, alarm: Alarm, breathe: Breathe, letgo: LetGo,
   guided: Guided, focus: Focus, mood: Mood, body: Body, more: More, settings: Settings, help: Help,
 };
@@ -31,17 +33,18 @@ const THROUGH = 230, LEAVE = 170;
 
 /** How long the whole way may take. Who asked for less motion waits for nothing. */
 const pause = (ms: number) => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
-const Shown = ({ id }: { id: PageId }): ReactNode => { const One = PAGES[id]; return <One />; };
+/** In the ocean its own page comes first. */
+const Shown = ({ id, sea }: { id: PageId; sea: boolean }): ReactNode => { const One = sea && OCEAN_PAGES[id] || PAGES[id as RidePageId] || PAGES.menu; return <One />; };
 
 type Rest = Omit<RideApi, 'go' | 'back' | 'close' | 'say'>;
 /** The pages stand in front of the ride, one at a time. `open`: which one first. */
 export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onClose(): void }) {
   const [trail, setTrail] = useState<PageId[]>([open]), [way, setWay] = useState<'in' | 'back'>('in'), [going, setGoing] = useState<'in' | 'back' | 'out' | null>(null), [toast, setToast] = useState('');
-  const ref = useRef<HTMLDialogElement>(null), timer = useRef(0), words = useRef(0), busy = useRef(false), unit = useUnit(), page = trail[trail.length - 1], { ride, kind } = api;
+  const ref = useRef<HTMLDialogElement>(null), timer = useRef(0), words = useRef(0), busy = useRef(false), unit = useUnit(), page = trail[trail.length - 1], { ride, kind } = api, sea = isOcean(ride), own = sea && !!OCEAN_PAGES[page];
   useEffect(() => { setTrail((t) => t[t.length - 1] === open ? t : [open]); }, [open]);
   useLayoutEffect(() => { const el = ref.current!, back = document.activeElement as HTMLElement | null; if (!el.open) el.showModal(); return () => { el.close(); back?.focus?.({ preventScroll: true }); }; }, []);
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(words.current); }, []);
-  useEffect(() => { ride.veil(CLEAR[page] ?? 1); }, [ride, page]);
+  useEffect(() => { ride.veil(own ? SOFT[page] ?? .35 : CLEAR[page] ?? 1); }, [ride, page, own]);
   useEffect(() => () => ride.veil(0), [ride]);
   useEffect(() => { ref.current?.querySelector<HTMLElement>('.page-body')?.scrollTo?.(0, 0); }, [page]);
 
@@ -62,8 +65,8 @@ export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onCl
   const shut = () => { const el = ref.current; if (!el || el.open) return; if (trail.length < 2) onClose(); else { el.showModal(); back(); } };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } };
   return <RideCtx.Provider value={value}>
-    <dialog ref={ref} className="pages" style={{ ...kindVars(kind), '--u': unit + 'px' } as CSSProperties} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }} onClose={shut}>
-      <Shown key={page} id={page} />
+    <dialog ref={ref} className="pages" data-ocean={own || undefined} style={{ ...kindVars(kind), '--u': unit + 'px' } as CSSProperties} data-page={page} data-way={way} data-going={going ?? undefined} data-clear={CLEAR[page] !== undefined || undefined} aria-label={page} onKeyDown={key} onCancel={(e) => { e.preventDefault(); back(); }} onClose={shut}>
+      <Shown key={page} id={page} sea={sea} />
       {toast && <p key={toast} className="page-toast" role="status">{toast}</p>}
     </dialog>
   </RideCtx.Provider>;

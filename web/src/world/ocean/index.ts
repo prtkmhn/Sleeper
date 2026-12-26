@@ -12,6 +12,8 @@ import { agility } from '../ride/helm';
 import { Lens, Mist } from '../ride/lens';
 import { type Beat, Pace } from '../ride/pace';
 import type { Carrier } from '../ride/realm';
+import { realm as SKY } from '../ride/realms/clouds';
+import { realm as DEEP } from '../ride/realms/deep';
 import { realm as KELP } from '../ride/realms/kelp';
 import { realm as REEF } from '../ride/realms/reef';
 import { BODY_VS, SHARED } from '../ride/shaders';
@@ -20,6 +22,7 @@ import { Spray, type Trail } from '../ride/spray';
 import { type Body, type Need, Workshop } from '../ride/workshop';
 import { Drive, type Pillar, type Stick } from './drive';
 import { around, Ground, type Kind, KINDS, PLACES, PLANT, songAt, type Stand, UP, wayTo } from './ground';
+import { sharesAt } from './layers';
 import { bendOf, CAST, KIND, Life, pose, seen, strokeOf } from './life';
 import type { OceanView } from './view';
 import { PELT, PLANTS, RING, SHADERS } from './water';
@@ -43,6 +46,9 @@ const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0];
 const SPECK = .010;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const homeAt = (song: string) => PLACES[song]?.home ?? 'reef';
+/** What the ride already knows of a place: its animal, its light. */
+const REALM = { reef: REEF, kelp: KELP, sky: SKY, deep: DEEP, ice: DEEP, fire: DEEP };
+const knownAt = (song: string) => REALM[homeAt(song)].places[song === 'ice' ? 'lullaby' : song === 'fire' ? 'sleep' : song] ?? REEF.places.focus;
 
 export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): Promise<World & { ride: OceanView }> {
   const maybe = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -60,7 +66,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let time = 0, song = host.scene?.mode ?? 'focus', at = PLACES[song] ? song : 'focus';
   const shop = new Workshop(gl, { twice: best < 2, budget: BUDGET[best], clock: () => time, live: () => running }), bodies = shop.bodies;
   // The animal you sit on is yours: it takes you everywhere.
-  const me: Carrier = (homeAt(at) === 'kelp' ? KELP : REEF).places[at].carrier;
+  const mine = knownAt(at).carrier, me: Carrier = mine.own ? DEEP.places.sleep.carrier : mine;
 
   let grain!: Float32Array;
   const [shared, noise, paint] = await Promise.all([compile(gl, ENDLESS), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...SHADERS, body: [endless(BODY_VS), PELT] })]);
@@ -196,7 +202,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     kel = toward(kel, ground.wood(drive.x, drive.z), dt * 1.2);
     const rain = PLACES[at].home === 'kelp' ? KELP.places[at].look : NONE4; look = look.map((v, i) => toward(v, rain[i], dt * .5));
     // Into the place of another song. Whoever chose a song is still on the way to it.
-    const now = songAt(drive.x, drive.z, at);
+    const now = songAt(drive.x, drive.z, at, drive.y);
     if (now !== at && (!drive.going || drive.going === now)) {
       at = now; life.play(at); asked = '';
       const t = greens(); if (t !== tint) { tintOld = tint; tint = t; blend = 0; }
@@ -446,6 +452,11 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     gather() { wake(); life.gather(); restGo = 0; }, scatter() { wake(); life.scatter(); for (const q of sheets) q.scare = 1; }, settle() { wake(); restGo = 1; },
     sun(h, now, dusk = false) { if (Math.abs(h - sunGo) > .004) wake(); sunGo = clamp(h); if (now) sunH = sunGo; darkGo = dusk ? 1 : 0; if (now && dusk) dark = 1; },
     parts(l, friends, now) { for (let i = 0; i < 4; i++) music[i] += ((l?.[i] ?? 0) - music[i]) * .22; for (let i = 0; i < 5; i++) notes[i] += ((friends?.[i] ?? 0) - notes[i]) * .4; beat = now; },
+    get near() { return sharesAt(drive.x, drive.y, drive.z); },
+    put(to) {
+      drive.x = to.x ?? drive.x; drive.z = to.z ?? drive.z; drive.way = to.way ?? drive.way; drive.y = to.y ?? drive.y; drive.goal = null; drive.going = null; if (to.far !== undefined) far = farGo = to.far;
+      at = song = songAt(drive.x, drive.z, undefined, drive.y); life.play(at); kel = ground.wood(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; surveyAll(TIERS[pace.tier][1], distOf()); want(); wake();
+    },
     go(to) { if (to === song) return; wake(); song = to; if (PLACES[to] && to !== at) drive.go(to); },
     get place() { return { song, name: me.name, ground: kel > .5 ? 'the leaves' : 'the sand', friends: CAST[at].map((c) => KIND[c.kind].name), night: light < .2, sky: false }; },
     get light() { return light; }, get sunAt() { return sunAt; }, get lantern() { return lantern; }, get there() { return present(); }, get settled() { return arrive >= 1 && shop.done; },

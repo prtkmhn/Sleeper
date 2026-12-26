@@ -1,0 +1,20 @@
+/* The pages of the one ocean. Large cream words with a soft shadow on the living water; gold is what is on. Nothing else. */
+.pages[data-ocean]::before { background:linear-gradient(rgba(3,14,26,.34),rgba(3,14,26,.10) 34%,rgba(3,12,22,.16) 62%,rgba(3,12,22,.66)); -webkit-backdrop-filter:none; backdrop-filter:none; }
+.pages[data-ocean] { --cream:#fbf3e2; --on:#ffd98a; --shadow:0 1px 10px rgba(3,14,26,.6),0 0 2px rgba(3,14,26,.55); }
+.ocean-sheet { text-shadow:var(--shadow); }
+.sheet-title { position:absolute; left:64px; right:64px; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); margin:0; text-align:center; font:400 calc(54 * var(--u))/1.04 var(--serif); letter-spacing:-.005em; text-wrap:balance; }
+.sheet-back, .sheet-gear { position:absolute; z-index:2; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); width:52px; height:52px; display:grid; place-items:center; color:var(--cream); opacity:.9; filter:drop-shadow(0 1px 6px rgba(3,14,26,.8)); }
+.sheet-back { left:8px; } .sheet-gear { right:10px; }
+.sheet-foot { position:absolute; left:0; right:0; bottom:max(calc(26 * var(--u)),env(safe-area-inset-bottom)); display:grid; gap:calc(16 * var(--u)); justify-items:center; }
+.five { display:grid; grid-template-columns:repeat(5,1fr); width:min(100%,calc(430 * var(--u))); padding:0 6px; }
+.five button { display:grid; justify-items:center; gap:5px; min-height:64px; align-content:center; color:var(--cream); font:700 calc(16.5 * var(--u))/1.1 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:color .25s,transform .2s; }
+.five button b { font-weight:700; } .five button:active { transform:scale(.93); } .five button[aria-current] { color:var(--on); } .five .glyph { filter:drop-shadow(0 1px 5px rgba(3,14,26,.85)); }
+.also { display:flex; flex-wrap:wrap; justify-content:center; gap:0 calc(6 * var(--u)); padding:0 12px; }
+.also button { min-height:44px; padding:0 calc(11 * var(--u)); color:var(--cream); font:700 calc(18.5 * var(--u))/1.1 var(--sans); text-shadow:var(--shadow); } .also button[aria-pressed=true] { color:var(--on); }
+.word { display:inline-grid; justify-items:inherit; gap:2px; min-height:48px; min-width:48px; align-content:center; color:var(--cream); text-align:inherit; text-shadow:var(--shadow); touch-action:manipulation; }
+.word b { font:400 calc(34 * var(--u))/1.08 var(--serif); } .word small { font:500 calc(17.5 * var(--u))/1.25 var(--sans); opacity:.94; } .word[aria-pressed=true] b { color:var(--on); }
+.bow { display:inline-block; height:44px; padding:11px 0; touch-action:none; cursor:ew-resize; } .bow svg { display:block; overflow:visible; filter:drop-shadow(0 1px 4px rgba(3,14,26,.7)); }
+.bow path { fill:none; stroke-linecap:round; } .bow-all { stroke:var(--cream); stroke-opacity:.36; stroke-width:3; } .bow-is { stroke:var(--on); stroke-width:3.6; } .bow circle { fill:var(--on); transition:r .15s; }
+.pages[data-ocean] :focus-visible { outline:2px solid var(--cream); outline-offset:3px; border-radius:10px; }
+.ocean-sheet .page-body.scroll { padding-top:calc(8 * var(--u)); }
+@media (max-height:480px) and (orientation:landscape) { .sheet-title { top:10px; font-size:calc(38 * var(--u)); } .sheet-back, .sheet-gear { top:6px; } .sheet-foot { bottom:6px; gap:2px; } .five button { min-height:50px; } }

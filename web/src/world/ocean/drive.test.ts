@@ -45,7 +45,7 @@ describe('swimming where you like', () => {
 });
 describe('whose place it is', () => {
   it('knows every song at home, and does not flicker at the border', () => {
-    for (const id in PLACES) expect(songAt(PLACES[id].x, PLACES[id].z)).toBe(id);
+    for (const id in PLACES) expect(songAt(PLACES[id].x, PLACES[id].z, undefined, PLACES[id].y)).toBe(id);
     const x = (PLACES.study.x + PLACES.focus.x) / 2, z = (PLACES.study.z + PLACES.focus.z) / 2;
     expect(songAt(x + 2, z, 'study')).toBe('study'); expect(songAt(x - 2, z, 'focus')).toBe('focus');
     expect(songAt(PLACES.study.x + 500, PLACES.study.z + 250)).toBe('study');

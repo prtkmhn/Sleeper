@@ -5,12 +5,14 @@ import type { World } from '../../world';
 import type { RideView } from '../../world/ride';
 import type { RealmId } from '../../world/ride/realm';
 import { toggle, useSession } from '../../state/session';
+import type { OceanPageId } from '../ocean/kit';
 import type { ToolId } from '../Tools';
 import { Glyph, type GlyphName } from './glyphs';
 import { colorsOf, grip, hoop, line, rows, wave, type Look, type Pt, type Ring } from './strand';
 import './kit.css';
 
-export type PageId = 'menu' | 'places' | 'songs' | 'all' | 'mix' | 'ready' | 'nature' | 'timer' | 'alarm' | 'breathe' | 'letgo' | 'guided' | 'focus' | 'mood' | 'body' | 'more' | 'settings' | 'help';
+export type RidePageId = 'menu' | 'places' | 'songs' | 'all' | 'mix' | 'ready' | 'nature' | 'timer' | 'alarm' | 'breathe' | 'letgo' | 'guided' | 'focus' | 'mood' | 'body' | 'more' | 'settings' | 'help';
+export type PageId = RidePageId | OceanPageId;
 /** The pages with everything on them, from before. They open on top and lead back here. */
 export type FullPage = 'library' | 'describe' | 'favorites' | 'energy' | 'listen' | 'mix' | 'noise' | 'timer' | 'sensors' | 'settings' | 'music' | 'feel' | 'output' | { session: string };
 export interface From { x: number; y: number }

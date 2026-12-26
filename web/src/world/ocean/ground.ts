@@ -2,29 +2,11 @@
 // x to the east and z to the south, and is worked out from it: nothing is stored, and coming back you find it as it was.
 // The shaders know the same floor (GROUND), written with the same numbers, so that every foot stands on it.
 import { clamp, mix } from '../ride/sky';
+import { type Home, PLACES, songAt, UP, wayTo } from './layers';
 
-/** How high the surface lies. The sand is around -3, the blue hollows around -10. */
-export const UP = 7;
+export { type Home, PLACES, songAt, UP, wayTo };
 /** Everything repeats after so many metres. */
 export const ROUND = 1000;
-export type Home = 'reef' | 'kelp';
-
-/** Where each song lives. The forest lies west, the reef east; after half a round it all comes again. */
-export const PLACES: Record<string, { x: number; z: number; home: Home }> = {
-  study: { x: -36, z: 10, home: 'kelp' }, relax: { x: -56, z: -80, home: 'kelp' }, rain: { x: -104, z: -30, home: 'kelp' }, nature: { x: -96, z: 40, home: 'kelp' },
-  focus: { x: 38, z: -26, home: 'reef' }, uplift: { x: 70, z: 58, home: 'reef' }, recovery: { x: 112, z: 28, home: 'reef' }, deeperfocus: { x: 110, z: -40, home: 'reef' },
-};
-const EAST = 500, SOUTH = 250;
-/** The shortest way from a to b where the world comes again after `round`. */
-const near = (a: number, b: number, round: number) => { const d = b - a; return d - round * Math.round(d / round); };
-/** From here to the place of a song, east and south. */
-export const wayTo = (song: string, x: number, z: number): [number, number] => { const p = PLACES[song]; return [near(x, p.x, EAST), near(z, p.z, SOUTH)]; };
-/** Whose place this is. The song that plays keeps its place a little longer, so nothing flickers at the border. */
-export function songAt(x: number, z: number, now?: string): string {
-  let best = now ?? 'focus', least = 1e9;
-  for (const id in PLACES) { const d = Math.hypot(...wayTo(id, x, z)) - (id === now ? 9 : 0); if (d < least) { least = d; best = id; } }
-  return best;
-}
 
 /** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow. */
 export const GROUND = `const float UP=${UP.toFixed(2)};

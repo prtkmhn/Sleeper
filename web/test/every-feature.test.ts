@@ -9,7 +9,7 @@ import { SettingsSheet, TimerSheet } from '../src/ui/Sheets';
 import { closeMoves, seaMoves } from '../src/ui/guide/lessons';
 import { Mixer } from '../src/ui/mixer/Mixer';
 import { EASY_SOUNDS, SoundPicker } from '../src/ui/picker/SoundPicker';
-import { type PageId, RideCtx, type RideApi, type RingItem } from '../src/ui/ride/kit';
+import { type PageId, type RidePageId, RideCtx, type RideApi, type RingItem } from '../src/ui/ride/kit';
 import { PAGES } from '../src/ui/ride/pages';
 import { WHERE } from '../src/ui/ride/pages/where';
 import { RideHud } from '../src/ui/ride/RideHud';
@@ -99,13 +99,13 @@ describe('the ride has a place for everything', () => {
   const api = { kind: 'clouds', world, ride, title: 'Ocean', favorite: false, onFavorite: no, back: no, close: no, song: no, step: no, say: no,
     go: (page: PageId) => { went.push(page); }, tool: (id: ToolId) => { went.push('tool ' + id); }, sheet: (id: unknown) => { went.push('sheet ' + String(id)); } } as unknown as RideApi;
   /** What is written on a page of the ride, and what its buttons are called. */
-  const read = (page: PageId | 'ride') => {
+  const read = (page: RidePageId | 'ride') => {
     const html = renderToStaticMarkup(page === 'ride'
       ? h(RideHud, { world, pad: {}, title: 'Ocean', now: 0, favorite: false, away: false, onFavorite: no, onStep: no, onPage: no } as unknown as Parameters<typeof RideHud>[0])
       : h(RideCtx.Provider, { value: api }, h(PAGES[page])));
     return words(html) + ' ' + [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]).join(' ');
   };
-  const names = Object.keys(PAGES) as PageId[], keep = getSession().sessionId;
+  const names = Object.keys(PAGES) as RidePageId[], keep = getSession().sessionId;
   beforeEach(() => {
     // React says each time that a layout effect does not run in plain text. That is what we want here.
     const tell = console.error; vi.spyOn(console, 'error').mockImplementation((...a) => { if (!String(a[0]).includes('useLayoutEffect does nothing on the server')) tell(...a); });
@@ -126,10 +126,10 @@ describe('the ride has a place for everything', () => {
   it.each(Object.entries(WHERE))('%s is really there', (id, [page, says]) => {
     // The way to end something is there while something runs.
     if (id === 'end') Object.assign(getSession(), { sessionId: 'deepwork' });
-    expect(read(page)).toContain(says);
+    expect(read(page as RidePageId | 'ride')).toContain(says);
   });
   it('opens all nine from More, and six from the menu', () => {
-    const open = (page: PageId) => { drawn.rings.length = 0; went.length = 0; read(page); for (const r of drawn.rings as RingItem[]) r.onOpen({ x: 0, y: 0 }); return [...went]; };
+    const open = (page: RidePageId) => { drawn.rings.length = 0; went.length = 0; read(page); for (const r of drawn.rings as RingItem[]) r.onOpen({ x: 0, y: 0 }); return [...went]; };
     expect(open('more').sort()).toEqual(['body', 'focus', 'guided', 'help', 'mood', 'nature', 'settings', 'tool journey', 'tool map']);
     expect(open('menu').sort()).toEqual(['breathe', 'letgo', 'mix', 'places', 'songs', 'timer']);
     expect(read('menu')).toContain('More');

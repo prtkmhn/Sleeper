@@ -159,6 +159,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   }, [status.state]);
   /** The page that stands in front of the ride. */
   const [page, setPage] = useState<PageId | null>(null);
+  // The tests open a page by its name.
+  if (import.meta.env.DEV) (window as unknown as { lullPage: typeof setPage }).lullPage = setPage;
   const [menu, setMenu] = useState(false);
   const [output, setOutput] = useState(false);
   const [showGuide, setShowGuide] = useState(false);

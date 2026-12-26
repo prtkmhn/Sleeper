@@ -2,9 +2,21 @@
 import type { RideView } from '../ride';
 import type { Voice } from '../ride/realm';
 import type { Stick } from './drive';
+import type { Home } from './layers';
 
 export interface Heard { voice: Voice; pan: number; /** 0..1 */ close: number; name: string }
-/** What the one ocean has on top of the ride. */
+/** A thing in the sea or in the sky that sounds, and that a finger can pull: down or closer is more of it, up or away is less. */
+export interface Thing {
+  /** A fader of the mix (MixKey): 'rain', 'wind', 'waves', 'thunder', 'melody', 'bass', 'pulse' … */
+  id: string; name: string;
+  /** Where it is on the glass now, -1..1, up is plus, and how near a finger has to come. `on`: it is in the picture. */
+  x: number; y: number; r: number; on: boolean;
+  /** 0..2, 1 as written. */
+  level: number;
+}
+/** An animal you can ride. */
+export interface Mount { id: string; name: string; home: Home }
+/** What the one ocean has on top of the ride. What has a question mark is being built: ask before you call it. */
 export interface OceanView extends RideView {
   readonly ocean: true;
   /** A finger leads: -1..1 to the right and up. Null: it lets go. */
@@ -26,5 +38,30 @@ export interface OceanView extends RideView {
   readonly spots: { song: string; x: number; y: number; far: number }[];
   /** Metres from you to the eye. */
   readonly away: number;
+
+  // ---- the way between the places (world/ocean/layers.ts)
+  /** What you hear here: one song, or two while you cross, their shares together 1. */
+  readonly near?: readonly { song: string; share: number }[];
+  /** Sets you down somewhere at once, for pictures and tests. Metres; `way` in radians, 0 north. */
+  put?(to: { x?: number; y?: number; z?: number; way?: number; far?: number }): void;
+
+  // ---- the animals (life.ts, play.ts)
+  /** Everybody you can ride, and who it is now. */
+  readonly mounts?: readonly Mount[]; readonly mine?: string;
+  /** The one you sit on swims off and another one comes up under you. */
+  mount?(id: string): void;
+  /** A finger leads one animal over the glass (-1..1); null: it lets go. */
+  tow?(who: number, x: number | null, y?: number): void;
+  /** Two of them find each other: they circle, and play together. False: they cannot. */
+  pair?(a: number, b: number): boolean;
+  /** An animal learns what you tapped on it: seconds from the first tap. It plays it back, and then in its own time again and again. */
+  teach?(who: number, taps: readonly number[]): void;
+  /** It swims off for good, with a last look. Its part stays; another one of its kind may come when you call. */
+  free?(who: number): void;
+
+  // ---- the sea is the mix (weather.ts)
+  readonly things?: readonly Thing[];
+  /** Pulls one of them: the picture answers at once. The sound follows through the mix (setTrim), as with the animals. */
+  pullThing?(id: string, level: number): void;
 }
 export const isOcean = (r: RideView | undefined): r is OceanView => !!r && 'ocean' in r;
