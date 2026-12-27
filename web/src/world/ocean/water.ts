@@ -13,7 +13,7 @@ export const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `realm`: the depth the light is meant for, and how much of all this is the deep, the ice and the fire (below.ts).
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-export const SEA = `uniform float dusk;uniform vec2 at,face;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
+export const SEA = `uniform float dusk;uniform vec2 at,face,hub;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -46,6 +46,8 @@ vec3 sunk(float y){return exp(-max(0.,realm.x-y)*vec3(.125,.052,.034)+realm.y*cl
 vec2 above(vec3 w){vec3 b=${FALL};return place(w+b/b.y*(UP-w.y));}
 vec3 beam(vec3 w){vec2 q=above(w);float g=mix(.55,gap(q),kel);return mix(sunc,lit,.3)*vec3(1.10,1.,.90)*(.30+g*(.66+1.2*net(q*1.4))*smoothstep(-9.,3.,w.y))*sunk(w.y);}
 vec3 soft(float y){float up=.5+.5*y;vec3 c=mix(shade,hor,.6)*(.45+.55*up)+top*.40*up*up;return mix(vec3(dot(c,vec3(.33))),c,.55);}
+// Where the ground is warm round the fire.
+float heat(vec2 q){return smoothstep(.40,.14,abs(nz(q*.013+.11).r-.5)*2.6+.35*(nz(q*.041+.53).g-.5));}
 vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=${FALL};float df=clamp(dot(g,L)*.82+.18,0.,1.);
  vec2 q=place(vec3(w.xz-L.xz*w.y*.9,0.).xzy);float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave)*exp(min(0.,w.y+5.)*.13);
  // Down there the light falls in slow wide pools.
@@ -66,23 +68,29 @@ const FLOORS = swap(REEF.floor!, ['vec3 floor_(', 'vec3 sandy('], ['smoothstep(1
 
 /** The floor in rings around you, each twice as coarse as the one inside it. Where two rings meet, the finer one lies down on the other. */
 export const RING = 24;
+/** Those rings, the finest first. `hub`: the middle of them. `steep`: at the walls of the canyon there is one more, twice as fine, so that a wall does not break into long strips before the eye. */
+export function ringsOf(dist: number, tier: number, hub: readonly number[], steep: boolean): { ends: number; cell: number; hole: number[] }[] {
+  const first = Math.max(0, Math.floor(Math.log2(dist / 14))), more = steep && !first ? 1 : 0, cell0 = .4 * 2 ** (first - more), n = (tier > 1 ? 4 : 5) + more;
+  return Array.from({ length: n }, (_, i) => { const cell = cell0 * 2 ** i; return { ends: RING * cell0 * 2 ** (n - 1), cell, hole: i ? [Math.floor(hub[0] / cell) * cell, Math.floor(hub[1] / cell) * cell, RING * cell / 2, 0] : [0, 0, -1, 0] }; });
+}
 const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,cell;uniform mat3 V;out vec3 w,n;out vec2 q;
 void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
- vec2 o=floor(at/(cell*2.))*2.;m=abs(o+g-at/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
+ vec2 o=floor(hub/(cell*2.))*2.;m=abs(o+g-hub/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends;${COMMON}${AIR}${FLOORS}
+`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
- if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;vec3 al=mix(a,b,k);
+ if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;a=mix(vec3(dot(a,vec3(.33))),a,.86);a.g-=.80*max(0.,a.g-max(a.r*.80,a.b));b.g-=.60*max(0.,b.g-max(b.r*.86,b.b));vec3 al=mix(a,b,k);
  // Where it falls away, and what lies below: rock on the walls, silt on the bed, frost under the ice, lava round the fire.
- vec3 hot=vec3(0.);vec2 isle=isles(q);float wall=max(smoothstep(-7.,-12.,w.y+4.*(nz(q*.047).r-.5)),smoothstep(.80,.58,g.y)*smoothstep(-3.6,-5.5,w.y)),bed=smoothstep(-39.,-44.,w.y+3.*(nz(q*.063).g-.5))*smoothstep(.70,.86,g.y),cold=isle.x*(1.-wall);
- if(wall>.01){vec3 g3=g1,c3=vec3(0.);if(bed<.99)c3=cliff(w,q,g3,far*thin,k);if(bed>.01){vec3 g4=g1,c4=vec3(0.);if(isle.y<.99){c4=silty(w,q,g4,far*thin);c4=mix(vec3(dot(c4,vec3(.33))),c4,.55)*1.15;}if(isle.y>.01){vec3 g5=g1,c5=lava(w,q,g5,far*thin,isle.y,hot);c4=mix(c4,c5,isle.y);g4=mix(g4,g5,isle.y);hot*=isle.y*bed*wall;}c3=mix(c3,c4,bed);g3=mix(g3,g4,bed);}al=mix(al,c3,wall);g1=mix(g1,g3,wall);g2=mix(g2,g3,wall);}
+ vec3 hot=vec3(0.);vec2 isle=isles(q);float wall=max(smoothstep(-7.,-12.,w.y+4.*(nz(q*.047).r-.5)),smoothstep(.86,.66,g.y)*smoothstep(-2.7,-4.1,w.y)),bed=smoothstep(-39.,-44.,w.y+3.*(nz(q*.063).g-.5))*smoothstep(.70,.86,g.y),cold=isle.x*(1.-wall);
+ if(wall>.01){vec3 g3=g1,c3=vec3(0.);if(bed<.99)c3=cliff(w,q,g3,far*thin,k)*(1.-.45*isle.y);if(bed>.01){vec3 g4=g1,c4=vec3(0.);if(isle.y<.99){c4=silty(w,q,g4,far*thin);c4=mix(vec3(dot(c4,vec3(.33))),c4,.55)*1.15;}if(isle.y>.01){vec3 g5=g1,c5=lava(w,q,g5,far*thin,isle.y,hot);c4=mix(c4,c5,isle.y);g4=mix(g4,g5,isle.y);hot*=isle.y*bed*wall;}c3=mix(c3,c4,bed);g3=mix(g3,g4,bed);}al=mix(al,c3,wall);g1=mix(g1,g3,wall);g2=mix(g2,g3,wall);}
  if(cold>.01){vec3 g3=vec3(abroad(g.xz),g.y).xzy;al=mix(al,frosty(w,q,g3,far*thin),cold);g1=mix(g1,g3,cold);g2=mix(g2,g3,cold);}
+ if(fine>.5&&wall+cold<.9&&far<11.){vec3 g3=mix(g1,g2,k);close_(q,far,1.-smoothstep(.12,.62,lane(q)+(nz(q*.05).r-.5)*.5),k,al,g3);g1=g2=mix(g3,mix(g1,g2,k),wall);}
  // From high up it is a garden: the colours of what grows there, patch by patch, and the sand bright between them.
  float high=step(UP,cam.y)*smoothstep(12.,70.,far);if(high>0.){float s=smoothstep(.12,.62,lane(q)+(nz(q*.05).r-.5)*.5),h1=nz(q*.031).b,h2=nz(q*.011+.4).r;vec3 r_=mix(mix(vec3(.92,.30,.30),vec3(1.,.55,.16),smoothstep(.40,.60,h1)),vec3(.52,.26,.72),smoothstep(.52,.62,h2)*.85);r_=mix(r_,vec3(.16,.55,.38),smoothstep(.54,.64,nz(q*.047+.2).g)*.75);float heads=smoothstep(.44,.58,nz(q*.171).r*.55+nz(q*.41).g*.45);heads=mix(heads,smoothstep(.40,.62,nz(q*.067).r*.6+nz(q*.171).g*.4),smoothstep(60.,220.,far));r_=mix(vec3(.20,.34,.30),r_,heads);
   al=mix(al,mix(mix(vec3(.78,.90,.80)*(.85+.3*nz(q*.02).b),r_,s),vec3(.17,.17,.07)*(.6+.9*h1),k),high*.80*(1.-wall)*(1.-cold));}
  g=normalize(mix(g1,g2,k));g.xz=inward(g.xz);
  vec3 c=al*day(w,g,1.);float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-i*i)*song.w*.40;vec3 L=lamp-w;c+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);c+=hot;
- if(realm.y>.01&&wall>.01){float s=smoothstep(.72,.55,g1.y),e=step(abs(g1.x),abs(g1.z)),k_=exp(-i*i)*song.w;vec2 u=s>.5?(e>.5?vec2(q.x,w.y):vec2(q.y,w.y)):q;c+=lights(u*.8,far,k_)*realm.y*wall*(1.-isle.y);c+=al*vec3(1.,.46,.17)*isle.y*realm.y*exp(-max(0.,w.y+45.)*.13)*.62;}
+ if(realm.y>.01&&wall>.01){float s=smoothstep(.72,.55,g1.y),e=step(abs(g1.x),abs(g1.z)),k_=exp(-i*i)*song.w;vec2 u=s>.5?(e>.5?vec2(q.x,w.y):vec2(q.y,w.y)):q;c+=lights(u*.8,far,k_)*realm.y*wall*(1.-isle.y);c+=al*vec3(1.,.46,.17)*isle.y*realm.y*exp(-max(0.,w.y+45.)*.13)*(.35+1.1*heat(q));}
  o=air(c,w,cam,1.);if(cam.y>UP)o.rgb=mix(o.rgb,DEEP,smoothstep(.52,.94,max(abs(w.x),abs(w.z))/ends));}`];
 
 /** What stands on the floor: where and how large comes with every single one. */
@@ -90,6 +98,8 @@ const prop: [string, string] = [`layout(location=0) in vec3 P;layout(location=1)
 uniform mat3 V;uniform float asp,F,sway;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;invariant gl_Position;
 void main(){float c=cos(B.x),d=sin(B.x),ct=cos(B.y),st=sin(B.y),s=A.w;ax=mat3(c,0.,-d,0.,1.,0.,d,0.,c)*mat3(ct,st,0.,-st,ct,0.,0.,0.,1.);
  vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=surge(place(A.xyz)).x+flow*.5;vec2 b=inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
+ // What can bend makes way for the animal, and for the eye behind it.
+ vec2 e_=cam.xz,o_=A.xz-e_*(1.-clamp(dot(A.xz-e_,-e_)/max(.01,dot(e_,e_)),0.,1.));float l_=length(o_),m_=smoothstep(2.8,.3,l_)*min(1.,sway*9.)*min(s,3.6)*.62*up;p.xz+=o_/max(l_,.05)*m_;p.y-=m_*.30;
  q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['if(lamps>0.){', EMBER + 'if(lamps>0.){'])];
 
 /** The great plants of the forest. Their feet are handed over: x, height and z as you see them, and their number. */
