@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { player } from '../../../audio/player';
+import { HeadRow } from '../../../night/rows';
 import { recoverAudio, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { Sheet } from '../kit';
@@ -24,6 +25,7 @@ export function Output() {
     <Main onClick={() => void recoverAudio()}>{s.playing ? 'Connect again' : 'Start the sound'}</Main></div>
     {player.canRoute && (found.length > 0 || sink) && <><h3 className="group-word">Where it comes out</h3><Lines name="Output device"><Line on={!sink} onClick={() => void route('')}>As the device likes</Line>
       {found.map((d, i) => <Line key={d.deviceId} on={d.deviceId === sink} onClick={() => void route(d.deviceId)}>{d.label || 'Output ' + (i + 1)}</Line>)}</Lines></>}
+    <Lines><HeadRow /></Lines>
     {error && <p className="quiet-note" role="alert">{error}</p>}
     <Note>{player.state}{player.ready && (player.usingWorklet ? ', AudioWorklet' : ', compatibility audio')}</Note>
   </Sheet>;

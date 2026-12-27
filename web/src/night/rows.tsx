@@ -1,48 +1,53 @@
-// Four lines for the pages of settings, each complete in itself: put it anywhere on a page of the ocean, it needs nothing.
-// SnoreRow, HeadRow (nothing where there are no AirPods to ask), OfflineRow and AwakeRow. A line that this device cannot use says why, or is not there.
-import { useEffect, useState, type ReactNode } from 'react';
+// Lines about the night and about playing without internet, for the ocean's Settings and Sound output. Each is complete in itself and needs nothing.
+// A line that this device cannot use says why, or is not there.
+import { useEffect, useState } from 'react';
+import { Line, Note, OnOff } from '../ui/ocean/parts';
 import { canHold } from './awake';
 import { can } from './bridge';
 import { getSession } from '../state/session';
 import { hush, listen, listening, useListening, where } from './listen';
-import { book, useBook } from './nights';
+import { modeById } from '../core/modes';
+import { book, clockOf, useBook, weekOf, WORDS } from './nights';
 import { canKeep, forget, keep, megabytes, rest, resume, useKept } from './offline';
 import './night.css';
 
-/** A large word that is on or off, and a quiet line about it. */
-function Line({ label, on, onChange, children }: { label: string; on: boolean; onChange(on: boolean): void; children?: ReactNode }) {
-  return <div className="night-line">
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => { onChange(!on); navigator.vibrate?.(6); }}><b>{label}</b><i>{on ? 'On' : 'Off'}</i></button>
-    {children && <p>{children}</p>}
-  </div>;
-}
-const Say = ({ onClick, children }: { onClick(): void; children: ReactNode }) => <button type="button" className="night-say" onClick={onClick}>{children}</button>;
-
-/** Snoring beside you, covered by soft noise. */
+/** Snoring beside you, covered by soft noise. The microphone opens only after a yes, and only while music plays. */
 export function SnoreRow() {
   const { snore } = useBook(), now = useListening(), at = where();
-  if (!at) return <div className="night-line"><b>Cover snoring</b><p>The iPhone app can listen for snoring and lay soft noise over it. In a phone’s browser an open microphone would spoil the music.</p></div>;
+  if (!at) return <OnOff on={false} disabled small="Only in the iPhone app. In a phone’s browser the open microphone would spoil the music">Cover snoring</OnOff>;
   const turn = async (on: boolean) => {
     book.set({ snore: on }); if (!on) return;
     // The question for the microphone belongs to this touch. Without music there is nothing to listen for yet.
     await listen(); if (listening() === 'on' && !(book.get().snore && getSession().playing)) hush();
   };
-  return <Line label="Cover snoring" on={snore} onChange={(on) => void turn(on)}>
-    {snore && now === 'no' ? 'Lull may not use the microphone. You can allow it in the settings of this device.'
-      : <>When somebody snores, soft noise comes up for ten minutes and goes again. Lull listens only while music plays. It counts, it records nothing, and nothing leaves this {at === 'app' ? 'phone' : 'computer'}.{at === 'app' && ' The orange dot at the top shows that the microphone is on.'}</>}
-  </Line>;
+  return <><OnOff on={snore} onChange={(on) => void turn(on)} small="When somebody snores, soft noise comes up for ten minutes">Cover snoring</OnOff>
+    {snore && <Note>{now === 'no' ? 'Lull may not use the microphone. You can allow it in the settings of this device.'
+      : `Lull listens only while music plays. It counts, it records nothing, and nothing leaves this ${at === 'app' ? 'phone. The orange dot at the top shows that the microphone is on.' : 'computer.'}`}</Note>}</>;
 }
 
 /** The music stays in the room while your head turns. Only the iPhone app with AirPods knows how it turns. */
 export function HeadRow() {
   const { head } = useBook(); if (!can.head) return null;
-  return <Line label="Turn with my head" on={head} onChange={(on) => book.set({ head: on })}>With AirPods the music stays where it is when you turn your head, as if it were in the room.</Line>;
+  return <OnOff on={head} onChange={(head) => book.set({ head })} small="With AirPods the music stays in the room when you turn">Turn with my head</OnOff>;
 }
 
 /** The screen stays on while you swim. */
 export function AwakeRow() {
   const { stay } = useBook(); if (!canHold()) return null;
-  return <Line label="Keep the screen on" on={stay} onChange={(on) => book.set({ stay: on })}>While you swim. A few minutes after your last touch it may go dark, and at night always.</Line>;
+  return <OnOff on={stay} onChange={(stay) => book.set({ stay })} small="While you swim. When you fall asleep it goes dark">Keep the screen on</OnOff>;
+}
+
+/** The question in the morning. */
+export function MorningRow() {
+  const { ask } = useBook();
+  return <OnOff on={ask} onChange={(ask) => book.set({ ask })} small="Once, after a night with Lull">Ask how I slept</OnOff>;
+}
+
+/** How you slept this week, for the page of the week: the evening, your word for it, and what played. It lies only on this device. */
+export function SleptRow() {
+  const notes = weekOf(useBook().notes, Date.now()); if (!notes.length) return null;
+  return <><h3 className="group-word">How you slept</h3><ul className="heard-week slept-week">{notes.map((n) => <li key={n.night}><span>{new Date(n.night + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}</span><em>{WORDS.find(([a]) => a === n.answer)?.[1] ?? '–'}</em>
+    <small>{modeById(n.song).name} until {clockOf(n.until)}{n.covers ? ', snoring covered' : ''}</small></li>)}</ul></>;
 }
 
 const device = () => matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
@@ -50,26 +55,29 @@ const device = () => matchMedia('(pointer:coarse)').matches ? 'phone' : 'compute
 export function OfflineRow() {
   const k = useKept(), [sure, setSure] = useState(false), here = device(), part = `${megabytes(k.here).replace(' MB', '')} of ${megabytes(k.all)}`;
   useEffect(() => { if (!can.inside) void resume(); }, []);
-  if (can.inside) return <div className="night-line"><b>Without internet</b><p>All songs are inside the app. They always play.</p></div>;
-  if (!canKeep()) return <div className="night-line"><b>Without internet</b><p>This browser cannot keep songs.</p></div>;
-  const all = k.want === 'all', loved = k.sizes.loved > 0 && k.sizes.loved < k.sizes.all * .98, name = all ? 'All songs' : 'The songs you love';
-  const away = sure ? <Say onClick={() => { setSure(false); void forget(); }}>Yes, remove them</Say> : <Say onClick={() => setSure(true)}>Remove</Say>, some = k.here > 1e5;
-  return <div className="night-line" role="group" aria-label="Keep songs without internet">
-    <b>{k.state === 'done' ? `${name} are on this ${here}` : k.state === 'none' ? `Keep all songs on this ${here}` : `Keeping ${name[0].toLowerCase()}${name.slice(1)}`}</b>
-    {k.state !== 'none' && k.state !== 'done' && k.all > 0 && <span className="night-tide" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k.here / k.all * 100)}><span style={{ transform: `scaleX(${k.here / k.all})` }} /></span>}
-    <p aria-live="polite">{k.state === 'none' ? k.ready ? `They need about ${megabytes(k.sizes.all)} and then play without internet. Best with Wi-Fi.` : 'They then play without internet.'
-      : k.state === 'done' ? `${megabytes(k.all)}. They play without internet.`
-      : k.state === 'going' ? `${part} are here.` : k.state === 'stopped' ? `${part} are here. It has stopped.`
-      : k.state === 'asking' ? `${part} are here. This may be mobile data.` : k.state === 'full' ? `There is not enough space on this ${here}. It needs ${megabytes(k.all - k.here)}${k.free !== undefined ? `, and ${megabytes(k.free)} are free` : ''}.`
-      : `${part} are here. No internet now. It goes on by itself.`}</p>
-    <div className="night-says">
-      {k.state === 'none' && k.ready && <Say onClick={() => void keep('all')}>Keep them all</Say>}
-      {k.state === 'none' && k.ready && loved && <Say onClick={() => void keep('loved')}>Only the ones you love, {megabytes(k.sizes.loved)}</Say>}
-      {k.state === 'going' && <Say onClick={rest}>Stop</Say>}
-      {(k.state === 'stopped' || k.state === 'off' || k.state === 'full') && <Say onClick={() => void keep(k.want)}>Go on</Say>}
-      {k.state === 'asking' && <Say onClick={() => void keep(k.want, { asked: true })}>Go on anyway</Say>}
-      {k.state === 'done' && !all && <Say onClick={() => void keep('all')}>Keep all songs, {megabytes(k.sizes.all)}</Say>}
-      {k.state !== 'going' && some && away}
+  if (can.inside) return <div className="say-line still"><b>All songs are inside</b><small>They play without internet</small></div>;
+  if (!canKeep()) return <OnOff on={false} disabled small="This browser cannot keep songs">Keep all songs</OnOff>;
+  const all = k.want === 'all', loved = k.sizes.loved > 0 && k.sizes.loved < k.sizes.all * .98, name = all ? 'all songs' : 'the songs you love', begun = k.state !== 'none' && k.state !== 'done';
+  const says = {
+    none: '', going: `${part} are here`, stopped: `${part} are here. It has stopped`, done: `${megabytes(k.all)}. They play without internet`,
+    asking: `${part} are here. This may be mobile data`, off: `${part} are here. No internet now, it goes on by itself`,
+    full: `Not enough space: ${megabytes(k.all - k.here)} are missing${k.free !== undefined ? `, ${megabytes(k.free)} are free` : ''}`,
+  }[k.state];
+  return <>
+    {k.state === 'none' ? <>
+      {/* Nothing is fetched before this touch, and the size stands on it. */}
+      <Line onClick={() => void keep('all')} value={k.ready ? megabytes(k.sizes.all) : undefined} small={`On this ${here}. They then play without internet. Best with Wi-Fi`}>Keep all songs</Line>
+      {loved && <Line onClick={() => void keep('loved')} value={megabytes(k.sizes.loved)} small="And no others">Keep the songs I love</Line>}</>
+      : <div className="say-line still" role="status"><b>{k.state === 'done' ? `${name[0].toUpperCase()}${name.slice(1)} are on this ${here}` : `Keeping ${name}`}</b>
+        {begun && k.all > 0 && <span className="night-tide" role="progressbar" aria-label={`Keeping ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k.here / k.all * 100)}><i style={{ transform: `scaleX(${k.here / k.all})` }} /></span>}
+        <small>{says}</small></div>}
+    <div className="pick night-says">
+      {k.state === 'going' && <button type="button" onClick={rest}>Stop</button>}
+      {(k.state === 'stopped' || k.state === 'off' || k.state === 'full') && <button type="button" onClick={() => void keep(k.want)}>Go on</button>}
+      {k.state === 'asking' && <button type="button" onClick={() => void keep(k.want, { asked: true })}>Go on anyway</button>}
+      {k.state === 'done' && !all && <button type="button" onClick={() => void keep('all')}>All songs, {megabytes(k.sizes.all)}</button>}
+      {k.state !== 'going' && k.here > 1e5 && (sure ? <><button type="button" onClick={() => { setSure(false); void forget(); }}>Yes, remove them</button><button type="button" onClick={() => setSure(false)}>No, keep them</button></>
+        : <button type="button" onClick={() => setSure(true)}>{begun || k.state === 'done' ? 'Remove them' : `Remove the ${megabytes(k.here)} already here`}</button>)}
     </div>
-  </div>;
+  </>;
 }

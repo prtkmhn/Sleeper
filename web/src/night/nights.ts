@@ -84,8 +84,12 @@ export function planFor(p: NightBook['plan'], now: number): Plan | null {
   const h = hourOf(now); return p && (h >= 18 || h < 4) && nightOf(now) === p.night ? { song: p.song, minutes: p.minutes } : null;
 }
 
+/** The nights of the last week for the page of the week, the latest first. */
+export const weekOf = (notes: Note[], now: number): Note[] => { const from = nightOf(now - 7 * 24 * HOUR); return notes.filter((n) => n.night > from && n.minutes >= 5).reverse(); };
+export const WORDS: readonly (readonly [Answer, string])[] = [[1, 'Well'], [0, 'So so'], [-1, 'Badly']];
+
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
-const clockOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+export const clockOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const sayTime = (min: number) => { const m = Math.round(min / 5) * 5, h = Math.floor(m / 60), r = m % 60; return [h && `${h} ${h === 1 ? 'hour' : 'hours'}`, r && `${r} minutes`].filter(Boolean).join(' and '); };
 /** One quiet line about the night. */
 export function tell(n: Note, slept: Slept | null = null, clock = clockOf): string {

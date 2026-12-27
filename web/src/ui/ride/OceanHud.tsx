@@ -15,7 +15,7 @@ import { Names } from '../ocean/music/Names';
 import { levelOf, setLevel } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
 import { want } from '../water/tide';
-import { useRest } from '../../night/rest';
+import { dawnAt, DIM, isNight, useRest } from '../../night/rest';
 import { useAsleep } from './asleep';
 import { crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
@@ -56,7 +56,9 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
 
   // ---- asleep: the timer has ended and the music is gone; only a touch brings it back
   const asleep = useRef(false), ended = () => { const { playing, starting } = getSession(); return asleep.current && !playing && !starting; }, [covered, setCovered] = useState(false), under = useRef(false), [lit, setLit] = useState(true), dark = ended() && !lit;
-  useAsleep(dark, () => { asleep.current = false; setLit(true); }, () => { asleep.current = true; setLit(false); });
+  // Woken in the night there is only a dim light, until music plays again. The alarm brings the sun up, and after it nobody is put to sleep.
+  const woken = useRef(false), dawn = s.sessionId === 'wakeup';
+  useAsleep(dark, () => { asleep.current = false; woken.current = true; setLit(true); }, () => { asleep.current = true; setLit(false); });
   useRest(world, dark);
   // The words go again by themselves, unless the keys stand on one of them. The name of a song comes with the song.
   useEffect(() => { if (!open) return; const t = window.setTimeout(() => { if (!five.current?.querySelector(':focus-visible')) setOpen(false); }, REST); return () => clearTimeout(t); }, [open, sounds]);
@@ -111,7 +113,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // ---- all that hangs in the picture lies exactly where the picture has it
   const where = useRef({ now: 0, name: 0, hello: 0, who: -1, looked: 0 });
   const big = useRef({ name: [0, 0], hello: [0, 0] }); useEffect(() => { const of = (el: HTMLElement | null) => [el?.offsetWidth ?? 0, el?.offsetHeight ?? 0]; const m = () => { big.current = { name: of(name.current), hello: of(hello.current) }; }; m(); void document.fonts?.ready.then(m); addEventListener('resize', m); return () => removeEventListener('resize', m); }, [title, greets, u]);
-  const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : '', left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null, clock = left !== null && s.playing ? countdown(left * 60000) : '', timed = useRef(false); timed.current = !!clock;
+  const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : '', left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null, clock = left !== null && s.playing && s.sessionId !== 'wakeup' ? countdown(left * 60000) : '', timed = useRef(false); timed.current = !!clock;
   useEffect(() => {
     const put = (ms: number) => {
       const w = innerWidth / 2, h = innerHeight / 2, g = guess(), a = ride.sunAt, far = ride.away > 34, X = (1 + a.x) * w, Y = (1 - a.y) * h, R = Math.max(a.r * h * 1.5, 30), q = where.current;
@@ -143,11 +145,11 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const first = useRef(true);
   useEffect(() => {
     if (pulling !== null) return;
-    if (s.endingAt) asleep.current = true; else if (s.playing) asleep.current = false;
+    if (s.endingAt) asleep.current = !dawn; else if (s.playing) asleep.current = woken.current = false;
     if (s.endingAt && lit) setLit(false); // the next time it ends it is night again, also after it was woken once
-    if (asleep.current || covered) ride.sun(0, false, true); else ride.sun(left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current);
+    if (asleep.current || covered) ride.sun(0, false, true); else ride.sun(dawn ? dawnAt(s.playing ? s.sessionProgress : 1) : woken.current && isNight(now) ? DIM : left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current);
     first.current = false;
-  }, [ride, pulling, covered, left, now, s.endingAt, s.playing, dark]);
+  }, [ride, pulling, covered, left, now, s.endingAt, s.playing, dark, dawn, s.sessionProgress]);
   const grab = useRef<{ y: number; h: number; moved: boolean }>(), at = (y: number) => clamp(grab.current!.h + (grab.current!.y - y) / (innerHeight / 2) / (SUN[1] - SUN[0]));
   const setTime = (m: number) => { if (m) setTimer('fixed', m); else setTimer('none'); did('ocean-sun'); };
   const ends = () => { const m = minutesAt(pulling!); return m ? `Ends at ${new Date(Date.now() + m * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'It plays on and on'; };

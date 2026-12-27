@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastNight, mayAsk, nightOf, noted, planFor, sayTime, suggest, tell, type Answer, type Note } from './nights';
+import { lastNight, mayAsk, nightOf, noted, planFor, sayTime, suggest, tell, weekOf, type Answer, type Note } from './nights';
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const night = (d: number, song = 'sleep', answer?: Answer, timer = 45): Note => ({ night: nightOf(at(d, 22)), from: at(d, 22), until: at(d, 22, 45), minutes: 45, song, timer, snores: 0, covers: 0, answer });
@@ -43,6 +43,11 @@ describe('the morning', () => {
     expect(sayTime(60)).toBe('1 hour'); expect(sayTime(45)).toBe('45 minutes');
   });
 });
+
+describe('the week', () => it('has the last seven nights, the latest first', () => {
+  const all = Array.from({ length: 12 }, (_, i) => night(i + 1)); all[11].minutes = 2;
+  expect(weekOf(all, at(12, 23)).map((n) => n.night.slice(-2))).toEqual(['11', '10', '09', '08', '07', '06']);
+}));
 
 describe('tonight', () => {
   it('begins with Sleep', () => expect(suggest([])).toEqual({ song: 'sleep', minutes: 45 }));
