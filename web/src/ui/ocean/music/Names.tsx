@@ -12,7 +12,7 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
   const refs = useRef(new Map<string, HTMLButtonElement>()), at = useRef({ room, back }); at.current = { room, back };
   useEffect(() => {
     const names: NameAt[] = ids.map((id) => ({ id, x: 0, y: 0, w: 0, h: 22 })), shown = new Map<string, { x: number; y: number }>(), spots = new Map<string, { x: number; y: number }>();
-    let last = 0, laid = -1e9, wide = '';
+    let last = 0, laid = -1e9, wide = '', there = false;
     const put = (ms: number) => {
       const w = innerWidth / 2, h = innerHeight / 2, dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms;
       if (ms - laid > 120) {
@@ -21,8 +21,8 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
         for (const n of names) n.h = halfHigh(r);
         spots.clear(); for (const p of ride.spots) if (Math.abs(p.x) < 1.4 && Math.abs(p.y) < 1.4) spots.set(p.song, { x: (1 + p.x) * w, y: (1 - p.y) * h });
         // Nor under the sun, where it can be seen: you pull it, and it is bright.
-        const { x, y, r: size } = ride.sunAt, sun = { id: '', x: (1 + x) * w, y: (1 - y) * h, w: 0, h: 0 }; sun.w = sun.h = Math.min(44, Math.max(24, size * h));
-        layNames(names, spots, r, [...(wall ? [wall] : []), ...(Math.abs(x) < 1 && Math.abs(y) < 1 ? [sun] : [])]);
+        const { x, y, r: size } = ride.sunAt, sun = { id: '', x: (1 + x) * w, y: (1 - y) * h, w: 0, h: 0 }; sun.w = sun.h = Math.min(40, size * h + 1);
+        there = layNames(names, spots, r, [...(wall ? [wall] : []), ...(Math.abs(x) < 1 && Math.abs(y) < 1 ? [sun] : [])], there);
       }
       // They glide to their places and never jump, also when the picture turns under them.
       const k = 1 - Math.exp(-dt * 7);
