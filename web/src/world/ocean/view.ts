@@ -8,7 +8,7 @@ import type { Tune } from './play';
 export interface Heard { voice: Voice; pan: number; /** 0..1 */ close: number; name: string }
 /** A thing in the sea or in the sky that sounds, and that a finger can pull: down or closer is more of it, up or away is less. */
 export interface Thing {
-  /** A fader of the mix (MixKey): 'rain', 'wind', 'waves', 'thunder', 'melody', 'bass', 'pulse' … */
+  /** Every sound of nature by its name in the mix (setNature), and three of the music: 'melody', 'bass', and 'pulse', which the mix calls 'rhythm' (setMixLevel). */
   id: string; name: string;
   /** Where it is on the glass now, -1..1, up is plus, and how near a finger has to come. `on`: it is in the picture. */
   x: number; y: number; r: number; on: boolean;
@@ -72,5 +72,7 @@ export interface OceanView extends RideView {
   readonly things?: readonly Thing[];
   /** Pulls one of them: the picture answers at once. The sound follows through the mix (setTrim), as with the animals. */
   pullThing?(id: string, level: number): void;
+  /** The age of the Journey of Life you are in, by its name; undefined outside it (ages.ts). */
+  readonly age?: string;
 }
 export const isOcean = (r: RideView | undefined): r is OceanView => !!r && 'ocean' in r;
