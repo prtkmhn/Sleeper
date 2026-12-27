@@ -140,6 +140,8 @@ export class Depths {
     for (const n of names) if (!this.paint[n]) { all = false; if (!this.asked.has(n)) { this.asked.add(n); compile<string>(this.gl, { [n]: LATER[n] }).then((p) => { this.paint[n] = p[n]; }, (e) => { if (!this.gl.isContextLost()) console.warn('ride', n, e); }); } }
     return all;
   }
+  /** The shaders for everything made of glass, once they are there: the animals of glass are drawn with them too (glass.ts). */
+  glassy(): Record<string, Paint> | undefined { return this.need('jelly', 'chain', 'stem') ? this.paint as Record<string, Paint> : undefined; }
   /** What is solid: the ice. */
   solid(f: Below, dist: number): void {
     const { gl } = this, away = Math.hypot(...wayTo('ice', f.x, f.z)), wx = ((f.x % 1000) + 1000) % 1000, wz = ((f.z % 1000) + 1000) % 1000;

@@ -54,6 +54,8 @@ export interface Settings {
   look: 'sea' | 'ride';
   /** The ride is one whole ocean: you swim where you like, without a wall between the places. Tried out first, asked for with `?ocean`. */
   whole: boolean;
+  /** Which animal carries you through the whole ocean (world/ocean/kinds.ts). Null: the one of the first song. */
+  mount: string | null;
   /** The simple look: big words, the easy choices first, and a screen that rests. Off is the look before it. */
   easy: boolean;
   /** In the simple look, whisper a new move now and then. */
@@ -114,6 +116,7 @@ const DEFAULTS: Settings = {
   touch: 1,
   look: 'sea',
   whole: false,
+  mount: null,
   easy: true,
   tips: false,
   dive: true,
