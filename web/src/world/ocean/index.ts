@@ -91,7 +91,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   // ---- who and what has to be made, the nearest first
   let asked = '', homes: string[] = [], farGo = 0;
   const want = () => {
-    homes = homesFrom(ground, drive.x, drive.y, drive.z); const out_ = farGo > .1, key = [at, ...homes, out_].join();
+    homes = homesFrom(ground, drive.x, drive.aloft ? drive.y : Math.min(drive.y, UP), drive.z); const out_ = farGo > .1, key = [at, ...homes, out_].join();
     if (key === asked || lost) return;
     asked = key;
     const high = Math.min(2400, Math.max(canvas.clientWidth, canvas.clientHeight, 400) * Math.min(TIERS[best][0], devicePixelRatio || 1)), metre = F / 4.75 * high / 2, lite = best > 1, { along, below } = { along: .65, below: .5 }, out: Need[] = [];
@@ -100,7 +100,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: { id: 'rider', details: [.4], wide: 110 } });
     const pals = (CAST[at] ?? CAST.focus).map(({ kind: id }) => { const k = KIND[id], small = k.many > 2; return { id, details: [small ? .10 : .16], fit: { most: small ? lite ? 1800 : 3200 : (lite ? 5000 : 9000) + (FINNY[id] ?? 0), along: .8, below }, wide: near(k.size, small ? 260 : 560) }; });
     const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? k.size[1] > 12.5 ? [.8, .16] : [.42, .09] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
-    out.push(...pals.slice(0, 2), ...stands(homes[0] ?? 'reef'), ...pals.slice(2), ...homes.slice(1).flatMap(stands));
+    out.push(...pals.slice(0, 2), ...homes.slice(0, 1).flatMap(stands), ...pals.slice(2), ...homes.slice(1).flatMap(stands));
     if (out_) out.push(...CROSS.map((c) => ({ id: c.id, details: [.16], fit: { most: (lite ? 5000 : 9000) + (FINNY[c.id] ?? 0), along: .8, below }, wide: 420 })));
     shop.want(out); shop.keep(new Set([...out.map((n) => n.id), ...life.all.map((a) => a.kind.id)]));
   };
