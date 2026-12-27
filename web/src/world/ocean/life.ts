@@ -56,7 +56,7 @@ export const CAST: Record<string, readonly Family[]> = {
 export const PART = ['deep', 'soft', 'bells', 'bright'] as const;
 
 /** How many of a kind there are at a level of 0..2. Turned all the way down one stays, far off, so that it can be called back. */
-export const amount = (level: number, many: number) => Math.max(1, Math.round(many * (level <= 1 ? level : 1 + (level - 1) * 1.6)));
+export const amount = (level: number, many: number) => level < 0 ? 0 : Math.max(1, Math.round(many * (level <= 1 ? level : 1 + (level - 1) * 1.6)));
 
 /** Where a family keeps, seen from you: side, up, ahead (negative), close by; and how wide it spreads. */
 const STATION: { at: V3; wide: V3 }[] = [

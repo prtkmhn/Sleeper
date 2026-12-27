@@ -118,11 +118,12 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
   light();
   if (w.flash > .003) { const f = w.flash * mix(.62, 1, night), c: V3 = [.50 * f, .56 * f, .74 * f]; glow([w.side * o.asp, high ? .06 : .72, 1.15 * o.asp + .25, high ? .42 : .46], c, w.side, 1); glow([w.side * o.asp * .7, high ? .10 : .80, .42, .20], by(c, .55), w.side + .4, 1); }
   if (v.deepHum > FAINT) { const b = .5 + .5 * Math.sin(time * .42), k = Math.min(1.1, v.deepHum * .62) * (.42 + .58 * b); glow([.10 * o.asp, mix(.02, .12, b), 1.7 * o.asp, .52 + .14 * b], [P.hor[0] * .16 * k + .014 * k, P.hor[1] * .18 * k + .026 * k, P.hor[2] * .16 * k + .042 * k], .2, .30); }
-  if (early > FAINT) { const b = .86 + .14 * Math.sin(time * .7); glow([-.30 * o.asp, .06, 1.15 * o.asp, .40], [.42 * early * b, .175 * early * b, .055 * early], .7, .5, .988); glow([-.34 * o.asp, -.02, .46 * o.asp, .22], [.50 * early * b, .26 * early * b, .09 * early], 1.7, .3, .988); }
+  // A warm spring far off: its light lies low along the floor, and before anything swims the tune is heard in it.
+  if (early > FAINT) { const b = .74 + .12 * Math.sin(time * .7) + .5 * w.tune[1] * Math.min(1, v.melody); glow([-.24 * o.asp, -.02, 1.5 * o.asp, .32], [.24 * early * b, .098 * early * b, .034 * early], .7, 1, .988); glow([-.36 * o.asp, -.05, .60 * o.asp, .17], [.30 * early * b, .145 * early * b, .05 * early], 1.7, .8, .988); }
 
   thing(true);
   // ---- the music: a tune that swims, and light in the beat
-  if (v.melody > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: v.melody, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * v.melody))); light(); }
+  const tune_ = v.melody * (1 - early); if (tune_ > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: tune_, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * tune_))); light(); }
   if (v.melody > FAINT && high) { cover(); use(gl, paint.river, com, { many: 60, lv: v.melody, mid: o.y + 2.6, bird: 1, own: 0, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(60 * Math.min(1, .22 + .70 * v.melody))); light(); }
   motes(0, v.rhythm * .46, 320, .030 + .008 * v.rhythm, [.50, 1.15, 1.2], { late: [1.25, 1.2, .8], pace: w.beat % 64 });
 

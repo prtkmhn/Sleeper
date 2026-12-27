@@ -17,6 +17,7 @@ import { canRunWorld } from '../world/support';
 import type { World } from '../world';
 import { seaMix } from '../world/ocean/heard';
 import { writtenAt } from './ocean/sound/level';
+import { AgeWords } from './ocean/Age';
 import { conductGesture } from './gestures';
 import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
@@ -516,7 +517,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           <p>The Journey is complete. Stay with the water a little longer.</p>
         </section>
       )}
-      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
+      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && (ride && st.whole ? <AgeWords name={zone.name} when={zone.feel} line={zone.line} stamp={zone.stamp} /> : <ZoneCard {...zone} />)}
       {era && !closingJourney && !mapOn && !(ride && st.whole) && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
         {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}

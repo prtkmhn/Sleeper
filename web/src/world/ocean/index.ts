@@ -54,7 +54,7 @@ const YOU = .50, VEIL = .35, QUIET = 24;
 const FINNY: Record<string, number> = { humpback: 13000, dolphin: 4000 };
 /** How far the eye really goes back; further out the whole ocean comes into the picture (whole.ts). */
 const PULLED = 21;
-const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0];
+const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0], /** In the first ages none of today's families is there yet (amount() in life.ts). */ UNBORN = [-1, -1, -1, -1];
 /** Seen from far out nothing smaller than this is planted, in half-heights of the glass. */
 const SPECK = .010;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -279,7 +279,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (Math.abs(turned_) < 1) { spray.shift(-rx, -rz, turned_); const q = Math.cos(turned_), w = Math.sin(turned_), a = ring[0] - rx, b = ring[1] - rz; ring[0] = q * a + w * b; ring[1] = q * b - w * a; }
     spray.step(dt, 0);
     bubbles(dt);
-    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels: ages.early ? NONE4 : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground });
+    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground });
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
       q.way += dt * .22 * Math.sin(time * .13 + q.seed * 3); const v = (.5 + .9 * full + 2.4 * q.scare) * dt; q.p[0] += Math.sin(q.way) * v; q.p[2] -= Math.cos(q.way) * v;
