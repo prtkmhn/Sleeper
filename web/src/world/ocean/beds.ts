@@ -4,8 +4,19 @@ import { swap } from './swap';
 
 /** The floors below: silt in the deep, the rock of the walls, frost under the ice, lava round the fire. `g` is the normal in the world, east, up and south. */
 export const BEDS = swap(DEEP.floor!, ['vec3 floor_(', 'vec3 silty('], ['q.x*1.6+', 'q.x*1.602212+']) + `
+// What lies on the ground right before the eye: stones, shells and grit, each with its own light and a shadow under it, small ripples in the sand between them,
+// and turf where things grow. n: how many squares to a metre, much: how many of them hold something.
+void strew(vec2 q,float n,float much,float show_,inout vec3 al,inout vec3 g){vec2 u=q*n,i=floor(u),m=mod(i,1000.*n),h=fract(sin(vec2(dot(m,vec2(127.1,311.7)),dot(m,vec2(269.5,183.3))))*43758.5453);float id=fract(h.x*9.7+h.y*5.3),e=fract(h.x*23.1+h.y*17.9);if(id>much)return;
+ float r=.10+.17*e*e,a=h.x*6.283,c=cos(a),d_=sin(a);vec2 o=fract(u)-.5-(h-.5)*(.94-2.*r),p=vec2(o.x*c+o.y*d_,o.y*c-o.x*d_);bool shell=e<.42&&h.y<.62;p.y*=shell?1.15:1.25+.5*h.y;float t=atan(p.y,p.x),l=length(p)/(r*(1.+(shell?.05*cos(t*9.):.10*sin(t*3.+h.x*9.)+.06*sin(t*5.+h.y*20.))));
+ float in_=smoothstep(1.,.80,l)*show_,shade_=smoothstep(1.55,.85,length(o-vec2(.05,-.07)*r*5.)/r)*show_;al*=1.-.42*shade_;
+ vec3 b=shell?mix(vec3(.86,.78,.68),vec3(.84,.58,.52),h.x)*(.82+.26*smoothstep(-.3,.5,cos(atan(p.y,p.x+r*.95)*22.)))*(.86+.22*cos(l*9.+h.y*6.)):mix(mix(vec3(.46,.44,.42),vec3(.70,.64,.55),h.x),vec3(.40,.34,.40),step(.72,h.y))*(.78+.45*nz(u*.21+h).b);
+ al=mix(al,b*(.80+.25*(1.-l)),in_);g=normalize(g+vec3(o.x,0.,o.y)/r*in_*.95*min(1.,l*1.3));}
+void close_(vec2 q,float far,float s,float k,inout vec3 al,inout vec3 g){float show_=smoothstep(11.,6.,far);if(show_<=0.)return;vec4 a=nz(q*.071+.2),b=nz(q*.633),c=nz(q*2.417);float near=smoothstep(7.,3.,far),bare=s*(1.-k);
+ float w=q.y*56.548668+q.x*12.566371+9.*(a.r-.5)+5.*(b.g-.5),rip=smoothstep(.42,.58,a.b*.5+b.r*.5)*bare*near;al*=1.+.10*sin(w)*rip;g=normalize(g+vec3(.05,0.,.22)*cos(w)*rip);
+ float turf=(1.-bare)*smoothstep(.40,.58,b.b*.6+c.b*.4);al*=1.+(c.r-.5)*.9*show_*(1.-.6*bare);al=mix(al,al*mix(vec3(1.10,1.02,.72),vec3(.98,1.,.74),k)*(.66+.70*c.b),turf*show_*.7);g=normalize(g+vec3(c.r-.5,0.,c.g-.5)*(1.1-.6*bare)*show_);
+ float some=smoothstep(.30,.62,a.g);strew(q,2.,.16+.26*some,show_,al,g);strew(q+3.7,5.,.10+.34*some*(.5+b.g),near,al,g);}
 // Small living lights that sit on the ground and on the walls. Each breathes in its own time, and wakes when the ring of a touch goes by. They never get smaller than you can see.
-vec3 lights(vec2 u,float far,float wake){vec2 k=floor(u),j=fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);float id=fract(j.x*7.3+j.y*3.1),r=max(.045,far*.0042),d=length((fract(u)-.2-.6*j)*1.25)/r,b=.5+.5*sin(T*(.13+.25*j.y)+id*40.);
+vec3 lights(vec2 u,float far,float wake){vec2 k=mod(floor(u),800.),j=fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);float id=fract(j.x*7.3+j.y*3.1),r=max(.045,far*.0042),d=length((fract(u)-.2-.6*j)*1.25)/r,b=.5+.5*sin(T*(.13+.25*j.y)+id*40.);
  return mix(vec3(.10,.46,.72),id<.2?vec3(.46,.30,.86):vec3(.14,.70,.56),j.x)*exp(-d*d)*step(.62,id)*(.30+1.1*b*b+1.6*wake)*exp(-far*.018);}
 vec4 side(vec3 p,float s,float e){return e<.02?nz(p.xy*s):e>.98?nz(p.zy*s+.37):mix(nz(p.xy*s),nz(p.zy*s+.37),e);}
 vec3 cliff(vec3 w,vec2 q,inout vec3 g,float far,float k){

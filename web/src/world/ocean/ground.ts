@@ -33,7 +33,7 @@ float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);float u=rift(q);return max(smoo
 float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(q))):0.;}
 vec2 isles(vec2 q){vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
-float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.28125+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(1.0,1.55,u));}
+float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(1.0,1.55,u));}
 float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
  if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.55?h:max(h,needle(q,u));}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
@@ -78,7 +78,7 @@ export class Ground {
     return u < .28 || u > 1.55 ? y : Math.max(y, this.needle(x, z, u));
   }
   needle(x: number, z: number, u: number): number {
-    const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .28125 + .37, j * .28125 + .37, c);
+    const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .275 + .37, j * .275 + .37, c);
     const d = Math.hypot(x - 25 * (i + .5) - 13 * (at(0) - .5), z - 25 * (j + .5) - 13 * (at(1) - .5)) + 2.6 * (this.grain(x * .071 + .2, z * .071 + .2, 0) - .5) + 1.2 * (this.grain(x * .167 + .5, z * .167 + .5, 2) - .4);
     return mix(-27, -6.5, step(.26, .56, at(2))) - .10 * d * d - 6 * Math.max(0, d - 3) - 34 * (step(.84, .28, u) + step(1.0, 1.55, u));
   }
@@ -116,6 +116,8 @@ export interface Kind {
   thick?: number;
   /** It stands taller than this in the deep hollows only, or only above them: lowest and highest floor. */
   floor?: readonly [number, number];
+  /** It needs level ground so many metres round it: it steps aside for you, and its foot must not hang over the brink then. */
+  level?: number;
   /** It grows out of the steep walls of the canyon, and leans out over them. */
   wall?: boolean;
   /** It hangs from the ice above. */
@@ -188,7 +190,7 @@ export const KINDS: Kind[] = [
   { id: 'fire-gum', as: 'deep-gum', home: 'fire', cell: 5, size: [.9, 1.8], on: [0, 1], much: .35, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420 },
 ];
 /** The great plants, and the foot each of them stands on. */
-export const PLANT: Kind = { id: 'kelp-holdfast', home: 'kelp', cell: 2.5, size: [.75, 1.3], on: [.22, 1], much: .8, wide: 34, tip: .06, sink: .08, floor: [-6.5, 0] };
+export const PLANT: Kind = { id: 'kelp-holdfast', home: 'kelp', cell: 2.5, size: [.75, 1.3], on: [.22, 1], much: .8, wide: 34, tip: .06, sink: .08, floor: [-6.5, 0], level: 2 };
 
 /** One thing, where it stands: east, south, its foot, its size; how it is turned and tipped, and its own number 0..1. */
 export interface Stand { x: number; z: number; y: number; s: number; a: number; t: number; id: number }
@@ -226,6 +228,7 @@ export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undef
   const big = dice(a, b, salt + 4) * dice(a, b, salt + 5), s = mix(k.size[0], k.size[1], big), id = dice(a, b, salt + 8), sink = (k.sink ?? .05) * s, round = (dice(a, b, salt + 6) - .5) * (k.face ?? 6.2832), tip = (dice(a, b, salt + 7) - .5) * 2;
   let y = k.hang ? g.roof(x, z) : g.land(x, z);
   if (k.floor && (y < k.floor[0] || y > k.floor[1])) return undefined;
+  if (k.level && [0, 1, 2, 3].some((q) => g.land(x + (q % 2 ? 0 : 1 - q) * k.level!, z + (q % 2 ? 2 - q : 0) * k.level!) < y - 1.1)) return undefined;
   if (k.hang) { if (y > UP - .8 || y - g.land(x, z) < 3 + s) return undefined; return { x, z, y: y + sink, s, a: round, t: Math.PI + tip * .2, id }; }
   const e = Math.max(.4, .16 * s), dx = (g.land(x + e, z) - g.land(x - e, z)) / (2 * e), dz = (g.land(x, z + e) - g.land(x, z - e)) / (2 * e), steep = Math.hypot(dx, dz);
   if (k.wall) {

@@ -72,13 +72,14 @@ const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float 
 void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(at/(cell*2.))*2.;m=abs(o+g-at/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends;${COMMON}${AIR}${FLOORS}
+`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
- if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;vec3 al=mix(a,b,k);
+ if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;a=mix(vec3(dot(a,vec3(.33))),a,.86);a.g-=.80*max(0.,a.g-max(a.r*.80,a.b));b.g-=.60*max(0.,b.g-max(b.r*.86,b.b));vec3 al=mix(a,b,k);
  // Where it falls away, and what lies below: rock on the walls, silt on the bed, frost under the ice, lava round the fire.
  vec3 hot=vec3(0.);vec2 isle=isles(q);float wall=max(smoothstep(-7.,-12.,w.y+4.*(nz(q*.047).r-.5)),smoothstep(.80,.58,g.y)*smoothstep(-3.6,-5.5,w.y)),bed=smoothstep(-39.,-44.,w.y+3.*(nz(q*.063).g-.5))*smoothstep(.70,.86,g.y),cold=isle.x*(1.-wall);
  if(wall>.01){vec3 g3=g1,c3=vec3(0.);if(bed<.99)c3=cliff(w,q,g3,far*thin,k);if(bed>.01){vec3 g4=g1,c4=vec3(0.);if(isle.y<.99){c4=silty(w,q,g4,far*thin);c4=mix(vec3(dot(c4,vec3(.33))),c4,.55)*1.15;}if(isle.y>.01){vec3 g5=g1,c5=lava(w,q,g5,far*thin,isle.y,hot);c4=mix(c4,c5,isle.y);g4=mix(g4,g5,isle.y);hot*=isle.y*bed*wall;}c3=mix(c3,c4,bed);g3=mix(g3,g4,bed);}al=mix(al,c3,wall);g1=mix(g1,g3,wall);g2=mix(g2,g3,wall);}
  if(cold>.01){vec3 g3=vec3(abroad(g.xz),g.y).xzy;al=mix(al,frosty(w,q,g3,far*thin),cold);g1=mix(g1,g3,cold);g2=mix(g2,g3,cold);}
+ if(fine>.5&&wall+cold<.9&&far<11.){vec3 g3=mix(g1,g2,k);close_(q,far,1.-smoothstep(.12,.62,lane(q)+(nz(q*.05).r-.5)*.5),k,al,g3);g1=g2=mix(g3,mix(g1,g2,k),wall);}
  // From high up it is a garden: the colours of what grows there, patch by patch, and the sand bright between them.
  float high=step(UP,cam.y)*smoothstep(12.,70.,far);if(high>0.){float s=smoothstep(.12,.62,lane(q)+(nz(q*.05).r-.5)*.5),h1=nz(q*.031).b,h2=nz(q*.011+.4).r;vec3 r_=mix(mix(vec3(.92,.30,.30),vec3(1.,.55,.16),smoothstep(.40,.60,h1)),vec3(.52,.26,.72),smoothstep(.52,.62,h2)*.85);r_=mix(r_,vec3(.16,.55,.38),smoothstep(.54,.64,nz(q*.047+.2).g)*.75);float heads=smoothstep(.44,.58,nz(q*.171).r*.55+nz(q*.41).g*.45);heads=mix(heads,smoothstep(.40,.62,nz(q*.067).r*.6+nz(q*.171).g*.4),smoothstep(60.,220.,far));r_=mix(vec3(.20,.34,.30),r_,heads);
   al=mix(al,mix(mix(vec3(.78,.90,.80)*(.85+.3*nz(q*.02).b),r_,s),vec3(.17,.17,.07)*(.6+.9*h1),k),high*.80*(1.-wall)*(1.-cold));}
