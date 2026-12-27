@@ -33,6 +33,8 @@ final class HeadTracker {
     private var centre: Double?
     private var last = Date()
     let turn: StereoTurn
+    /// Told every new angle: the page turns its own sound (LullNight).
+    var onTurn: ((Float) -> Void)?
 
     init(turn: StereoTurn) { self.turn = turn }
 
@@ -65,5 +67,6 @@ final class HeadTracker {
         // Turning left (yaw up) moves the music to the right. Half the head angle, at most ~20°:
         // enough to feel anchored, never enough to flip a voice to the wrong ear.
         turn.target = Float(max(-0.35, min(0.35, d * 0.5)))
+        onTurn?(turn.target)
     }
 }

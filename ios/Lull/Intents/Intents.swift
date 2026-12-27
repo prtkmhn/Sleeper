@@ -5,6 +5,7 @@ import LullCore
 enum LullModeOption: String, AppEnum {
     case sleep, lullaby, hibernation, odyssey, study, relax, rain, nature
     case focus, deeperfocus, uplift, recovery, move, wake, ocean, skipping
+    case ice, fire       // the two places far out in the ocean
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Mode"
     static var caseDisplayRepresentations: [LullModeOption: DisplayRepresentation] = [
@@ -12,6 +13,7 @@ enum LullModeOption: String, AppEnum {
         .study: "Study", .relax: "Relax", .rain: "Rainy Outside", .nature: "Nature Elements",
         .focus: "Focus", .deeperfocus: "Deeper Focus", .uplift: "Uplift", .recovery: "Recovery",
         .move: "Move", .wake: "Wake Up", .ocean: "Ocean", .skipping: "Skipping Stones",
+        .ice: "Ice Cave", .fire: "Fire Vents",
     ]
 }
 

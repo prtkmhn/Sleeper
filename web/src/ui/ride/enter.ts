@@ -14,14 +14,14 @@ export function dive(to: Look): void {
   const { tried, whole } = settings.get();
   settings.set({ look: to === 'sea' ? 'sea' : 'ride', whole: to === 'ocean' || to === 'sea' && whole, tried: tried.includes('ocean-look') || !whole && to !== 'ocean' ? tried : [...tried, 'ocean-look'] });
 }
-/** `?ride` in the address goes straight there, also on a phone that has never opened Lull. `?ocean`: the ride as one whole ocean. `?sea` goes back. */
+/** `?ride` in the address goes straight there, also on a phone that has never opened Lull. `?ocean`: the ride as one whole ocean. `?sea` goes back. `?app`: the iPhone app's first start, up here without choosing between ride and ocean. */
 export function enter(address = window.location): void {
-  const params = new URLSearchParams(address.search), whole = params.has('ocean'), to = whole || params.has('ride') ? 'ride' : params.has('sea') ? 'sea' : undefined;
+  const params = new URLSearchParams(address.search), whole = params.has('ocean'), app = params.has('app'), to = whole || app || params.has('ride') ? 'ride' : params.has('sea') ? 'sea' : undefined;
   if (!to) return;
-  if (to === 'ride') settings.set({ onboarded: true, gardenHints: true, whole });
+  if (to === 'ride') settings.set({ onboarded: true, gardenHints: true, ...(app ? {} : { whole }) });
   look(to);
   // Only once: after that the choice in Settings counts.
-  params.delete('ride'); params.delete('ocean'); params.delete('sea');
+  for (const k of ['ride', 'ocean', 'sea', 'app']) params.delete(k);
   const rest = params.toString().replace(/=(?=&|$)/g, '');
   window.history?.replaceState(null, '', address.pathname + (rest ? '?' + rest : '') + address.hash);
 }

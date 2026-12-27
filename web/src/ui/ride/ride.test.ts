@@ -192,5 +192,7 @@ describe('the way up and back', () => {
     expect(settings.get().look).toBe('ride'); expect(session.modeId).toBe('sleep');
     ({ go } = at('?sea')); enter(go);
     expect(settings.get().look).toBe('sea');
+    // The iPhone app's first start leaves the choice between ride and ocean as it is.
+    for (const whole of [true, false]) { settings.set({ whole, look: 'sea' }); ({ go, history } = at('?app')); enter(go); expect([settings.get().look, settings.get().whole]).toEqual(['ride', whole]); expect(history.replaceState).toHaveBeenCalledWith(null, '', '/'); }
   });
 });
