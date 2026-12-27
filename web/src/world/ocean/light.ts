@@ -21,8 +21,13 @@ export function moonlit(p: Palette, light: number, awake = 1): Palette {
   return Object.fromEntries((Object.keys(p) as (keyof Palette)[]).map((n) => [n, p[n].map((v) => v * mix(1, MOON[n], k)) as V3])) as unknown as Palette;
 }
 const REEF = { top: [1.05, 1.32, 1.36], hor: [.66, 1.16, 1.16], sunc: [1, 1.06, .96], lit: [1, 1.14, 1.16], shade: [.62, 1.02, 1.16] }, KELP = { top: [.88, 1.10, 1.50], hor: [.48, 1.02, 1.52], sunc: [1, 1.05, .92], lit: [1, 1.08, 1.12], shade: [.46, .94, 1.60] };
+/** The blue-green of water far off, reef and forest, and how much of it the distance, the shadows and the height take on: a place with an amber light of its own keeps that in the sun only. */
+const COOL = [[.42, 1.05, 1.75], [.48, 1.10, 1.53]], TAKES: Partial<Record<keyof Palette, number>> = { hor: .62, shade: .62, top: .34 };
 /** Low light under water without mud: only what the sun reaches is warm, the distance and the shadows stay blue and green. */
 export function evening(p: Palette, light: number, kel: number): Palette {
   const k = duskAt(light); if (!k) return p;
-  return Object.fromEntries((Object.keys(p) as (keyof Palette)[]).map((n) => [n, p[n].map((v, i) => v * mix(1, mix(REEF[n][i], KELP[n][i], kel), k)) as V3])) as unknown as Palette;
+  return Object.fromEntries((Object.keys(p) as (keyof Palette)[]).map((n) => {
+    const c = p[n].map((v, i) => v * mix(1, mix(REEF[n][i], KELP[n][i], kel), k)), grey = c[0] * .3 + c[1] * .5 + c[2] * .2, much = k * (TAKES[n] ?? 0);
+    return [n, c.map((v, i) => mix(v, grey * mix(COOL[0][i], COOL[1][i], kel), much)) as V3];
+  })) as unknown as Palette;
 }

@@ -18,7 +18,7 @@ describe('one light for every hour', () => {
     for (const { stops } of [REEF, KELP]) { const l = dayAt(23), p = palette(l, stops), m = moonlit(p, l); expect(bright(m.hor)).toBeGreaterThan(bright(p.hor) * 1.5); expect(m.hor[2]).toBeGreaterThan(m.hor[0] * 1.5); expect(moonlit(p, l, 0)).toBe(p); }
   });
   it('in the evening the light is warm and the water stays cool', () => {
-    for (const [stops, kel] of [[REEF.stops, 0], [KELP.stops, 1]] as const) for (const h of [18, 19, 20, 21]) { const l = dayAt(h), p = evening(palette(l, stops), l, kel); expect(p.sunc[0]).toBeGreaterThan(p.sunc[2] * 1.2); expect(p.hor[2]).toBeGreaterThan(p.hor[0] * 1.25); expect(p.shade[2]).toBeGreaterThan(p.shade[0] * 1.5); }
+    for (const [stops, kel] of [[REEF.stops, 0], [KELP.stops, 1], ...Object.values(REEF.places).map((p) => [p.stops ?? REEF.stops, 0] as const), ...Object.values(KELP.places).map((p) => [p.stops ?? KELP.stops, 1] as const)] as const) for (const h of [18, 19, 20, 21]) { const l = dayAt(h), p = evening(palette(l, stops), l, kel); expect(p.sunc[0]).toBeGreaterThan(p.sunc[2] * 1.2); expect(p.hor[2]).toBeGreaterThan(p.hor[0] * 1.25); expect(p.shade[2]).toBeGreaterThan(p.shade[0] * 1.5); }
     expect(duskAt(.92)).toBe(0); expect(duskAt(0)).toBe(0); expect(duskAt(.34)).toBeGreaterThan(.9);
   });
 });
