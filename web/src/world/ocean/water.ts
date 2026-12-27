@@ -9,7 +9,7 @@ import { GROUND } from './ground';
 
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-const SEA = `uniform vec2 at,face;uniform float kel,thin,spin,flow;${GROUND}
+export const SEA = `uniform vec2 at,face;uniform float kel,thin,spin,flow;${GROUND}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -20,9 +20,13 @@ float roll(vec2 u){return sin(u.y*.496372+u.x*.169646-T*.78+3.*nz(u*.009).r)*.6+
 float swell(vec2 u){vec2 v=u+2.6*(nz(u*.014+vec2(0.,T*.004)).rg-.5);return roll(u)*.40+.16*sin(v.y*1.256637-v.x*.339292-T*1.25)+.10*sin(v.y*2.073451+v.x*.948761-T*1.62)+.80*(nz(v*vec2(.041,.070)+vec2(-T*.0090,T*.0230)).g-.5)+.74*(nz(v*vec2(.127,.211)+vec2(T*.0170,T*.0370)).r-.5);}
 vec4 show(vec3 v,float F,float asp){return vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}
 `;
+/** Where the glass itself dips into the sea there is a line across it: below it you still look through water. 1 above, -1 below. */
+export const LINE = `float line(vec2 p){if(abs(cam.y-UP)>.62)return sign(cam.y-UP);vec3 w=cam+vec3(p/F,-1.)*V*.5;vec2 q=place(w);return w.y-UP-.045*sin(q.x*3.1+T*2.1)-.035*sin(q.y*4.3-T*1.7)-.05*(nz(q*.19+T*.02).r-.5);}
+`;
+
 const FALL = `normalize(sun+vec3(0.,1.15,.1))`;
 /** Open water in a direction, the light that falls on something in it, and the water between you and it. */
-const AIR = `${SEA}
+export const AIR = `${SEA}
 // Where the leaves on the surface let the light through.
 float gap(vec2 q){vec2 s=q+vec2(surge(q).x*.55,0.);float m=L0(s*.037+vec2(T*.0008,0.)).b*.72+L0(s*.091+.3).r*.34;return smoothstep(.50,.72,m)*(.80+.20*sin(T+q.x*.36+q.y*.301593));}
 float shafts(vec3 r,float t,vec3 from){vec3 b=${FALL};vec2 o=place(from+b/b.y*(UP-from.y)),d=abroad(r.xz-b.xz/b.y*r.y);float l=max(.04,length(d)),s=0.;d/=l;if(r.y>.01)t=min(t,(UP-from.y)/r.y);
@@ -95,11 +99,10 @@ const stem: [string, string] = [swap(plant(KELP.more!.stem[0]), ['a=h1(id+j*3.7+
 `in vec3 w,n;in float t;out vec4 o;uniform vec3 cam;${COMMON}${AIR}${VEIL}void main(){if(veil(w)<.5)discard;${KELP.more!.stem[1].slice(KELP.more!.stem[1].indexOf('void main(){') + 12)}`];
 
 /** Everything behind what is solid. From below: the skin of the sea, a mirror that opens to the sky high up and around the sun, with leaves lying on it over the forest.
- *  From above: the sky, and far out the sea to its edge. */
-const sky = `${GLASS}${AIR}
-void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,d=max(dot(r,sun),0.);vec3 c;
- if(cam.y<UP){c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
-  if(y>.006){float t=(UP-cam.y)/(y+.02);vec2 w=place(cam+r*t);float f=exp(-t*.0125*thin)*smoothstep(.006,.07,y),e=.55+t*.012,a=swell(w),kz=(a-swell(w+e*vec2(-face.y,face.x)))/e,kx=.9*(nz(w*vec2(.060,.090)+vec2(T*.0110,T*.0210)).r-.5);
+ *  What is above the water is above.ts. */
+const sky = `${GLASS}${AIR}${LINE}
+void main(){if(line(p)>=0.)discard;vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,d=max(dot(r,sun),0.);vec3 c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
+  if(y>.006){float t=max(.05,UP-cam.y)/(y+.02);vec2 w=place(cam+r*t);float f=exp(-t*.0125*thin)*smoothstep(.006,.07,y),e=.55+t*.012,a=swell(w),kz=(a-swell(w+e*vec2(-face.y,face.x)))/e,kx=.9*(nz(w*vec2(.060,.090)+vec2(T*.0110,T*.0210)).r-.5);
    vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);float dd=max(dot(rr,sun),0.),win=smoothstep(.22,.50,y+.17*smoothstep(.86,1.,dd)+kz*.30*f+a*.035);
    float open=smoothstep(.12,.95,kz*1.55+a*.10),dark=smoothstep(.05,.95,-kz*1.45-a*.06);
    vec3 mir=c*mix(vec3(1.),vec3(.50,.66,.78),(.35+.65*dark)*f)+(lit*.26+top*.24)*open*f,air_=mix(top,lit,.42)*(.82+.14*a+.34*open-.20*dark)+sunc*.07;vec3 g=mix(mir,air_,win*f);
@@ -109,19 +112,8 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,d=max(dot(r,sun),0.);v
    c=mix(c,g,sqrt(f));}
   c+=sunc*(pow(d,60.)*.10+pow(d,400.)*.16);
   vec3 s=V*sun;vec2 at_=s.xy/max(.2,-s.z)*F+vec2(.04,.75),k=p-at_;float a=atan(k.x,-k.y)+spin*.6,l=length(k),b=nb(vec2(a*.36+T*.0022+.010*sin(T*.78),.31+T*.0010)).b*.60+L0(vec2(a*1.02-T*.0036+.012*sin(T*.55+1.),.72)).r*.46;
-  c+=mix(sunc,lit,.35)*smoothstep(.46,.86,b)*exp(-l*.60)*smoothstep(.15,1.,l)*smoothstep(1.3,.2,abs(a-spin*.6))*.30*(1.-.55*night)*(1.-.7*kel);}
- else{float u=max(y,0.),h=exp(-u*7.);vec3 blue=mix(top*.75+lit*.10,mix(top,lit,.72),h);vec2 w=abroad(r.xz/(u+.12))*.05+T*.0006;float n=nb(w).r*.6+nb(w*2.3+.4).r*.4;c=mix(blue,lit*.95+sunc*.10,smoothstep(.50,.82,n)*smoothstep(.0,.16,u)*.75);c+=sunc*(pow(d,8.)*.25+pow(d,90.)*.5+pow(d,900.)*1.6);if(y<0.)c=mix(c,DEEP,smoothstep(0.,-.02,y));}
+  c+=mix(sunc,lit,.35)*smoothstep(.46,.86,b)*exp(-l*.60)*smoothstep(.15,1.,l)*smoothstep(1.3,.2,abs(a-spin*.6))*.30*(1.-.55*night)*(1.-.7*kel);
  c=c/(1.+max(0.,max(c.r,max(c.g,c.b))-.92)*.9);o=vec4(c+(texture(N,gl_FragCoord.xy/256.).a-.5)/150.,1);}`;
-
-/** The skin of the sea from above, laid over what lies below it: the sky in it, the sun in it, the leaves of the forest, and white where it breaks over the shallows. */
-const skin = `in vec2 uv,p;out vec4 o;uniform mat3 V;uniform vec3 cam;uniform float asp,F;${COMMON}${AIR}
-float crowns(vec2 q){vec2 j=(nz(q*.007).rg-.5)*46.,k=q+j;return nz(vec2(k.x*.019+k.y*.013,k.y*.019-k.x*.013)).r*.46+nz(vec2(k.x*.031-k.y*.022,k.y*.031+k.x*.022)).g*.30+nz(q*.005+.3).b*.24;}
-void main(){vec3 r=normalize(vec3(p/F,-1.))*V;if(cam.y<UP||r.y>-.004)discard;float t=(cam.y-UP)/-r.y;vec2 q=place(cam+r*t);float fine=exp(-t*.010),e=.4+t*.010,a=swell(q);
- vec2 k=vec2(a-swell(q+vec2(e,0.)),a-swell(q+vec2(0.,e)))/e*mix(.25,.8,fine);k=inward(k);vec3 g=normalize(vec3(k.x*.5,1.,k.y*.5));float f=.02+.98*pow(1.-max(0.,dot(-r,g)),5.);vec3 m=reflect(r,g);m.y=abs(m.y);float s=max(0.,dot(m,normalize(sun+vec3(0.,.25,0.))));
- vec3 c=mix(top,lit,.55)*f+sunc*(pow(s,60.)*.5+pow(s,600.)*2.)*(.3+.7*fine);float A=f*.9;
- float w=wood(q);if(w>.02){vec2 z=q+vec2(surge(q).x*.55,0.);float far=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,far),l=smoothstep(mix(.46,.28,far),mix(.62,.66,far),h+mix(.16,.26,far)*(lane(q)-.72))*w*(1.-.12*far);vec3 leaf=mix(mix(vec3(.13,.13,.03),vec3(.17,.25,.08),far),vec3(.66,.50,.13),mix(L0(z*.43).b,clamp(.5+(big-crowns(q+vec2(2.4,-1.8)))*5.,0.,1.),.75*far))*(lit*.7+sunc*.3);c=mix(c,leaf,l*.85);A=mix(A,1.,l*.85);}
- // Far out it ends in the sky.
- float edge=exp(-max(0.,t-cam.y*1.9)*.0024);o=vec4(mix(mix(top,lit,.72),c,edge),mix(1.,A,edge));}`;
 
 /** Small fish by the hundred, three triangles each, in one sheet that turns as one. `mid`: its middle. */
 const fry: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform mat3 V;uniform float asp,F,salt,size,scare;uniform vec3 mid,wide,ahead;out vec3 w;out vec2 b;out float flash;
@@ -158,8 +150,5 @@ void main(){vec2 p=q*4.2;float a=atan(p.y,p.x);p*=1.+.030*sin(p.y*5.+T*1.3)+.022
 
 export const SHADERS: Record<string, [string, string]> = {
   sky: [`out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`, sky],
-  skin: [`out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`, skin],
   floor, prop, blade, stem, fry, stream, ribbon, orb,
 };
-/** For the animals: the skin shader of the ride, in this water. */
-export const PELT = body(AIR, .2);
