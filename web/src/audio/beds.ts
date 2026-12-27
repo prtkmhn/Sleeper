@@ -5,6 +5,7 @@
 import { keys } from '../dsp/score';
 import type { BedPlan } from '../dsp/bed';
 import { bedId, readFeedback, type Vote } from '../core/auditions';
+import { CHOSEN, clashOf, CROSS, crossing, makeup } from './cross';
 
 export interface BedPiece {
   file: string;
@@ -21,12 +22,16 @@ export interface BedPiece {
   mend?: number[];
   /** Where it falls into four parts, in Hz: a touch on the animal that carries the song lifts one of them. */
   cuts?: number[];
+  /** dB it loses without what lies above 320, 640, 1280 and 2560 Hz (audio/cross.ts). */
+  dark?: number[];
 }
 export interface BedSong { key: string; tempo: number; pieces: BedPiece[] }
 export interface BedFile { version: number; songs: Record<string, BedSong> }
 
 /** Seconds: two pieces overlap, the first one comes in, a song left behind goes out, a piece is decoded ahead of its start, the band waits for a first piece, half of a join that is left goes out. */
 export const JOIN = 10, OPEN = 3, LEAVE = 3, AHEAD = 25, PATIENCE = 4, QUICK = 0.4;
+/** Seconds: a song you swam out of stays ready for so long, and so long it is remembered where it was. */
+const READY = 10, REMEMBERED = 300;
 
 /** Where pieces come from. Tests bring their own. */
 export interface BedHost {
@@ -42,7 +47,7 @@ const base = `${import.meta.env?.BASE_URL ?? '/'}beds/`;
 function stamp(piece: BedPiece) {
   let h = 0;
   // Where its parts lie and what it goes with say nothing about the file.
-  for (const c of JSON.stringify({ ...piece, cuts: undefined, rub: undefined, mend: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify({ ...piece, cuts: undefined, rub: undefined, mend: undefined, dark: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
 /** Where a piece lies. The list of what is kept without internet (night/offline.ts) uses the same address. */
@@ -152,6 +157,7 @@ interface Voice {
   src?: AudioBufferSourceNode; gain?: GainNode; cut?: GainNode;
 }
 interface Playing {
+  id: string;
   spec: BedSong; order: Shuffle; stop: AbortController;
   bus?: GainNode;
   voices: Voice[];
@@ -160,6 +166,10 @@ interface Playing {
   failed: number; retryAt: number;
   /** Pieces already asked for. */
   asked: Set<BedPiece>;
+  /** Only where songs blend: how bright and how loud it is in the crossing. */
+  side?: { tone: BiquadFilterNode; level: GainNode };
+  /** What it begins with, and from which second. */
+  first?: { piece: BedPiece; second: number };
 }
 
 export class Beds {
@@ -175,6 +185,22 @@ export class Beds {
   private heldAt = -1;
   /** Fetching or decoding: one thing at a time, also across songs, so a quick swipe never piles up decoded music. */
   private busy = false;
+  // ---- two places at once (near)
+  /** The song of the place beside this one, while you are near it or it is still going. */
+  private guest?: Playing;
+  /** How much of what is heard is the guest, 0..1, and where that is going. */
+  private lean = 0;
+  private want = 0;
+  private pace = CROSS;
+  private clash = 0;
+  private crossed = 0;
+  private alone = 0;
+  private said = -1;
+  private places = new Map<string, { file: string; second: number; at: number }>();
+  /** Songs blend into each other here: the one ocean. The Sea and the ride change over as they always did. */
+  blends = false;
+  /** Told while you cross, about ten times a second: which other song is heard, and how much of it. */
+  onLean?: (song: string, share: number) => void;
 
   constructor(private tell: (plan: BedPlan) => void, private host: BedHost = web, private random: () => number = Math.random, private vote: (file: string) => Vote | undefined = said) {}
 
@@ -197,27 +223,137 @@ export class Beds {
 
   choose(id: string): void {
     if (id === this.id) return;
+    if (this.blends && this.playing && this.id) return this.trade(id);
     this.id = id;
-    const old = this.song, now = this.ctx?.currentTime ?? 0;
-    if (old) {
-      old.stop.abort();
-      old.ready = old.data = undefined;
-      if (this.playing && old.voices.length && old.bus) {
-        // Out over three seconds, on its own gain, so it never touches a fade that is running.
-        const upcoming = old.voices.filter(v => v.in[0] > now);
-        for (const v of upcoming) this.end(v);
-        old.voices = old.voices.filter(v => !upcoming.includes(v));
-        old.bus.gain.setValueAtTime(1, now);
-        old.bus.gain.linearRampToValueAtTime(0, now + LEAVE);
-        const [a, b] = old.voices, early = b && (now > (b.in[0] + b.in[1]) / 2 ? a : b);
-        if (early?.cut) { early.cut.gain.setValueAtTime(1, now); early.cut.gain.linearRampToValueAtTime(0, now + QUICK); }
-        this.leaving.push({ song: old, until: now + LEAVE + 0.1, early });
-      } else this.silence(old);
-    }
-    const spec = this.wanted(id);
-    this.song = spec?.pieces.length && keys[spec.key] !== undefined
-      ? { spec, order: this.deal(spec), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
+    if (this.guest) this.dismiss();
+    if (this.song) this.leave(this.song);
+    this.song = this.make(id);
     this.report(PATIENCE);
+  }
+  /** A song begins, not yet heard. */
+  private make(id: string): Playing | undefined {
+    const spec = this.wanted(id);
+    return spec?.pieces.length && keys[spec.key] !== undefined
+      ? { id, spec, order: this.deal(id, spec), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
+  }
+  /** Out over three seconds, wherever it is. */
+  private leave(old: Playing): void {
+    const now = this.ctx?.currentTime ?? 0;
+    old.stop.abort();
+    old.ready = old.data = undefined;
+    if (this.playing && old.voices.length && old.bus) {
+      // On its own gain, so it never touches a fade that is running.
+      const upcoming = old.voices.filter(v => v.in[0] > now);
+      for (const v of upcoming) this.end(v);
+      old.voices = old.voices.filter(v => !upcoming.includes(v));
+      old.bus.gain.setValueAtTime(1, now);
+      old.bus.gain.linearRampToValueAtTime(0, now + LEAVE);
+      const [a, b] = old.voices, early = b && (now > (b.in[0] + b.in[1]) / 2 ? a : b);
+      if (early?.cut) { early.cut.gain.setValueAtTime(1, now); early.cut.gain.linearRampToValueAtTime(0, now + QUICK); }
+      this.leaving.push({ song: old, until: now + LEAVE + 0.1, early });
+    } else this.silence(old);
+  }
+  // ---- two places at once
+  /** You are near the place of another song, or not any more (0). Asked several times a second. `share`: how much of what you hear is that song. */
+  near(id: string, share: number): void {
+    if (!this.blends || !this.playing) return;
+    if (!share || id === this.id) { this.want = 0; return; }
+    if (this.guest?.id !== id) {
+      // A third place: first the second one goes.
+      if (this.guest && this.lean > .02) { this.want = 0; return; }
+      const next = this.make(id);
+      if (!next) { this.want = 0; return; }
+      if (this.guest) this.dismiss();
+      this.invite(next);
+      this.lean = 0;
+      this.guest = next;
+    }
+    this.pace = CROSS;
+    this.want = Math.min(1, share);
+  }
+  /** Another song is the one that plays now. The one before goes on until the new one is heard, and then goes under it. */
+  private trade(id: string): void {
+    const beside = this.guest?.id === id;
+    if (beside) { [this.song, this.guest] = [this.guest, this.song]; this.lean = 1 - this.lean; this.want = 1 - this.want; }
+    else {
+      const next = this.make(id), old = this.song;
+      // One that nobody has heard yet is forgotten; the one before it is still there.
+      if (old?.voices.length && this.now >= old.voices[0].in[0]) { if (this.guest) this.dismiss(); this.guest = old; this.lean = 1; }
+      else { if (old) this.silence(old); old?.stop.abort(); if (!this.guest) this.lean = 0; }
+      if (next) this.invite(next);
+      this.song = next;
+      this.want = 0;
+      this.pace = CHOSEN;
+    }
+    this.id = id;
+    this.alone = 0;
+    this.report(PATIENCE);
+    this.mixes(true);
+  }
+  private get now() { return this.ctx?.currentTime ?? 0; }
+  /** What it begins with: where you left it a moment ago, or the piece that goes best with what is heard. */
+  private invite(s: Playing): void {
+    const kept = this.places.get(s.id), again = kept && this.now - kept.at < REMEMBERED ? s.spec.pieces.find(p => p.file === kept.file) : undefined;
+    if (again && kept!.second < again.end - JOIN * 2) { s.first = { piece: again, second: kept!.second }; return; }
+    const voice = this.song?.voices[0] ?? this.guest?.voices[0], mine = this.song?.voices[0] ? this.song : this.guest;
+    if (!voice || !mine) return;
+    const cost = s.spec.pieces.map(p => this.clashOf(mine, voice, s, p, p.start) + (p.beat ? .12 : 0) + this.random() * .15);
+    const piece = s.spec.pieces[cost.indexOf(Math.min(...cost))];
+    s.first = { piece, second: piece.start };
+  }
+  private clashOf(a: Playing, v: Voice, b: Playing, p: BedPiece, second: number) { return clashOf(v.piece, keys[a.spec.key], this.now - v.zero, p, keys[b.spec.key], second); }
+  /** The guest goes now. It is remembered where it was. */
+  private dismiss(): void {
+    const g = this.guest!, v = g.voices[0];
+    if (v && this.lean < .5) this.places.set(g.id, { file: v.piece.file, second: this.now - v.zero, at: this.now });
+    this.leave(g);
+    this.guest = undefined;
+    this.lean = this.want = 0;
+  }
+  /** Moves from one to the other, never faster than its pace, and only towards a song that sounds. */
+  private cross(): void {
+    const now = this.now, dt = Math.min(.5, now - this.crossed);
+    this.crossed = now;
+    if (!this.guest) { if (this.lean) { this.lean = this.want = 0; this.mixes(true); } return; }
+    const to = this.want > this.lean ? this.guest : this.song, first = to?.voices[0];
+    if (this.want !== this.lean && (!to || first && now >= first.in[0])) {
+      if (!this.lean || this.lean === 1) this.meets();
+      this.lean += Math.max(-dt / this.pace, Math.min(dt / this.pace, this.want - this.lean));
+      if (Math.abs(this.lean - this.want) < 1e-4) this.lean = this.want;
+      this.mixes();
+    }
+    if (this.lean || this.want) this.alone = now; else if (now - this.alone > READY) { this.dismiss(); this.report(); }
+  }
+  /** Measured once as they begin to sound together, so nothing changes its mind on the way. */
+  private meets(): void {
+    const a = this.song?.voices[0], b = this.guest?.voices[0];
+    this.clash = a && b ? this.clashOf(this.song!, a, this.guest!, b.piece, this.now - b.zero) : 0;
+  }
+  private mixes(all = false): void {
+    const now = this.now, [a, b] = crossing(this.lean, this.clash);
+    for (const [s, h] of [[this.song, a], [this.guest, b]] as const) if (s?.side) {
+      s.side.level.gain.setTargetAtTime(h.level * makeup(s.voices[0]?.piece.dark, h.cut), now, .12);
+      s.side.tone.frequency.setTargetAtTime(Math.min(h.cut, this.ctx!.sampleRate / 2), now, .12);
+    }
+    const share = Math.round(this.lean * 25) / 25;
+    if (all || share !== this.said) { this.said = share; this.onLean?.(this.guest?.id ?? '', this.guest ? this.lean : 0); }
+  }
+  /** Songs blend from here on: what plays now gets the two knobs a crossing turns, and nothing about it changes. */
+  blend(on: boolean): void {
+    if (on === this.blends) return;
+    this.blends = on;
+    if (!on) { if (this.guest) { if (this.lean > .5) { this.lean = 0; } this.dismiss(); this.mixes(true); this.report(); } return; }
+    if (this.song?.bus && this.song.bus.context === this.ctx) { this.song.bus.disconnect(); this.knobs(this.song); }
+  }
+  private knobs(s: Playing): void {
+    const ctx = this.ctx!, tone = ctx.createBiquadFilter(), level = ctx.createGain(), [a, b] = crossing(this.lean, this.clash), h = s === this.guest ? b : a;
+    tone.type = 'lowpass';
+    // Two gentle slopes and no bump: open, it lets everything through as it is.
+    tone.Q.value = -6.02;
+    tone.frequency.value = Math.min(h.cut, ctx.sampleRate / 2);
+    level.gain.value = h.level * makeup(s.voices[0]?.piece.dark, h.cut);
+    s.bus!.connect(tone); tone.connect(level); level.connect(this.out!);
+    s.side = { tone, level };
   }
 
   /** The pieces of a song as you want them: what you hate is out, what you love comes twice a round. */
@@ -229,8 +365,8 @@ export class Beds {
     const pieces = loose.length ? loose : some;
     return { ...all, pieces: pieces.length > 2 ? [...pieces, ...pieces.filter(p => votes.get(p) === 'Love')] : pieces };
   }
-  private deal({ pieces }: BedSong): Shuffle {
-    const all = this.songs?.[this.id]?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
+  private deal(id: string, { pieces }: BedSong): Shuffle {
+    const all = this.songs?.[id]?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
     return new Shuffle(pieces.length, this.random, (a, b) => how[a][b], (a, b) => pieces[a] === pieces[b]);
   }
   /** Nothing is left that you do not hate. A song never goes silent, so then all of it plays. */
@@ -246,7 +382,7 @@ export class Beds {
     const swap = !fine(heir) && this.playing && heir.in[0] > this.ctx!.currentTime + 4;
     if (fine(head) && (fine(heir) || swap)) {
       s.spec = spec;
-      s.order = this.deal(spec);
+      s.order = this.deal(id, spec);
       if (!fine(s.data)) s.data = undefined;
       if (!fine(s.ready)) s.ready = undefined;
       if (swap) {
@@ -273,8 +409,9 @@ export class Beds {
   play(): void {
     if (!this.ctx || this.playing) return;
     this.playing = true;
-    const s = this.song, shift = this.ctx.currentTime - this.heldAt;
-    if (s) {
+    const shift = this.ctx.currentTime - this.heldAt;
+    this.crossed = this.ctx.currentTime;
+    for (const s of this.both) {
       s.retryAt = 0;
       if (this.heldAt >= 0) for (const v of s.voices) {
         v.zero += shift;
@@ -295,8 +432,10 @@ export class Beds {
     for (const l of this.leaving) this.silence(l.song);
     this.leaving = [];
     this.heldAt = this.ctx.currentTime;
-    for (const v of this.song?.voices ?? []) this.end(v);
+    for (const s of this.both) for (const v of s.voices) this.end(v);
   }
+  /** The song, and the one beside it. */
+  private get both(): Playing[] { return [this.song, this.guest].filter((s): s is Playing => !!s); }
 
   /** Called with every message from the engine, thirty times a second: unlike a timer, that is not slowed down in a pocket. */
   tick(): void {
@@ -304,12 +443,15 @@ export class Beds {
     const now = this.ctx.currentTime;
     if (this.leaving.length && now >= this.leaving[0].until) this.silence(this.leaving.shift()!.song);
     for (const l of this.leaving) if (l.early && now >= l.until - LEAVE - 0.1 + QUICK) { this.end(l.early); l.song.voices = l.song.voices.filter(v => v !== l.early); l.early = undefined; }
-    const s = this.song;
-    if (!s || !this.playing) return;
+    if (!this.playing) return;
+    if (this.blends) this.cross();
+    for (const s of this.both) this.tend(s, now);
+  }
+  private tend(s: Playing, now: number): void {
     while (s.voices.length && now >= s.voices[0].out[1]) this.end(s.voices.shift()!);
     if (!s.voices.length && s.ready) {
-      const { piece, buffer } = s.ready, at = now + 0.05, zero = at - piece.start;
-      s.ready = undefined;
+      const { piece, buffer } = s.ready, at = now + 0.05, zero = at - (s.first?.piece === piece ? s.first.second : piece.start);
+      s.ready = s.first = undefined;
       s.voices = [{ piece, buffer, zero, in: [at, at + OPEN], out: [zero + piece.end - JOIN, zero + piece.end], again: false }];
       this.sound(s, s.voices[0]);
       this.follow(s, piece, buffer, true);
@@ -341,8 +483,8 @@ export class Beds {
     const head = s.voices[0];
     if (this.busy || s.ready || now < s.retryAt || (head && s.spec.pieces.length === 1)) return;
     const work = !s.data ? this.fetch(s)
-      : (!head || now > head.out[0] - AHEAD) && this.buffers().size < 2 ? this.decode(s) : undefined;
-    if (!work) { if (head) this.keep(s); return; }
+      : (!head || now > head.out[0] - AHEAD) && this.buffers().size < (this.guest ? 3 : 2) ? this.decode(s) : undefined;
+    if (!work) { if (head && s === this.song) this.keep(s); return; }
     this.busy = true;
     void work.then(() => { s.failed = 0; }, () => {
       s.data = undefined;
@@ -360,16 +502,16 @@ export class Beds {
     void this.host.fetch(piece, s.stop.signal).catch(() => { /* asked again when its turn comes */ }).finally(() => { this.busy = false; });
   }
   private async fetch(s: Playing): Promise<void> {
-    let piece = s.spec.pieces[s.order.next()];
+    let piece = s.first && s.spec.pieces.includes(s.first.piece) ? s.first.piece : s.spec.pieces[s.order.next()];
     // A piece you love lies in the round twice: never right after itself.
     if (piece === s.voices.at(-1)?.piece) piece = s.spec.pieces[s.order.next()];
     s.asked.add(piece);
     const bytes = await this.host.fetch(piece, s.stop.signal);
-    if (s === this.song && s.spec.pieces.includes(piece)) s.data = { piece, bytes };
+    if (this.both.includes(s) && s.spec.pieces.includes(piece)) s.data = { piece, bytes };
   }
   private async decode(s: Playing): Promise<void> {
     const { piece, bytes } = s.data!, buffer = await this.host.decode(bytes, piece.rate ?? 48000);
-    if (s !== this.song || !s.spec.pieces.includes(piece)) return;
+    if (!this.both.includes(s) || !s.spec.pieces.includes(piece)) return;
     if (piece.mend) mend(buffer, piece.mend);
     s.ready = { piece, buffer };
     s.data = undefined;
@@ -378,7 +520,7 @@ export class Beds {
   private sound(s: Playing, v: Voice): void {
     const ctx = this.ctx!, now = ctx.currentTime;
     if (now >= v.out[1]) return;
-    if (!s.bus || s.bus.context !== ctx) { s.bus = ctx.createGain(); s.bus.connect(this.out!); }
+    if (!s.bus || s.bus.context !== ctx) { s.bus = ctx.createGain(); if (this.blends) this.knobs(s); else s.bus.connect(this.out!); }
     v.gain = ctx.createGain();
     v.gain.gain.value = 0;
     v.cut = ctx.createGain();
@@ -417,25 +559,25 @@ export class Beds {
   private silence(s: Playing): void {
     for (const v of s.voices) this.end(v);
     s.bus?.disconnect();
+    s.side?.tone.disconnect(); s.side?.level.disconnect();
     s.voices = [];
   }
 
   /** Tell the engine what sounds when, and what fits it. */
   private report(wait = 0): void {
     const s = this.song, now = this.ctx?.currentTime ?? 0;
-    const key = s ? keys[s.spec.key] : 0;
     this.tell({
       tempo: s?.spec.tempo ?? 0,
       wait: s && !s.voices.length ? now + wait : 0,
-      cues: (s?.voices ?? []).map(v => ({
+      cues: this.both.flatMap(p => { const key = keys[p.spec.key], guest = p === this.guest; return p.voices.map(v => ({ ...(guest && { guest }),
         zero: v.zero, from: v.in[0], to: v.out[1], beat: v.piece.beat ?? null, cuts: v.piece.cuts,
         notes: v.piece.notes.map(list => list.map(n => (key + n) % 12)),
-      })),
+      })); }),
     });
   }
 
   private buffers(): Set<AudioBuffer> {
-    const all = [this.song, ...this.leaving.map(l => l.song)];
+    const all = [...this.both, ...this.leaving.map(l => l.song)];
     return new Set(all.flatMap(s => s ? [...s.voices.map(v => v.buffer), ...(s.ready ? [s.ready.buffer] : [])] : []));
   }
   /** For the lead's checks: what plays, where in the file, and how much decoded sound is held. */
@@ -444,6 +586,7 @@ export class Beds {
     return {
       song: this.id, bed: !!this.song, piece: v?.piece.file, second: v && this.ctx ? this.ctx.currentTime - v.zero : 0,
       next: this.song?.voices[1]?.piece.file, decoded: held.length,
+      beside: this.guest?.id, lean: this.lean, clash: this.clash,
       megabytes: held.reduce((sum, b) => sum + b.length * b.numberOfChannels * 4, 0) / 1e6,
     };
   }

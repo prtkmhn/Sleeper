@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { modeById } from '../../../core/modes';
-import { stageFor, STAGE_IDS } from '../../../core/stage';
+import { OCEAN_SONGS, stageFor } from '../../../core/stage';
 import { onPhone } from '../../../state/phone';
 import { setAlarm } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
@@ -25,7 +25,7 @@ export function Alarm({ open = false }: { open?: boolean }) {
   };
   const song = stageFor(st.wakeSong)?.name ?? 'Wake Up';
   if (songs) return <Step back={() => setSongs(false)}><Sheet title="Wake me with" door="time" scroll><Lines name="The song that wakes you">
-    {['', ...STAGE_IDS.filter((id) => id !== 'wake')].map((id) => <Line key={id} on={st.wakeSong === id} small={modeById(id || 'wake').tagline} onClick={() => { settings.set({ wakeSong: id }); setSongs(false); }}>{id ? stageFor(id)!.name : 'Wake Up'}</Line>)}
+    {['', ...OCEAN_SONGS.filter((id) => id !== 'wake')].map((id) => <Line key={id} on={st.wakeSong === id} small={modeById(id || 'wake').tagline} onClick={() => { settings.set({ wakeSong: id }); setSongs(false); }}>{id ? stageFor(id)!.name : 'Wake Up'}</Line>)}
   </Lines></Sheet></Step>;
   return <Sheet title="Alarm" door="time" bare more={[
     { label: a.on ? 'On' : 'Off', on: a.on, onClick: () => { keep(m, !a.on); navigator.vibrate?.(14); } },

@@ -6,12 +6,13 @@ import { player } from '../audio/player';
 import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
+import { oceanMode } from '../core/worlds';
 import { sessionById } from '../core/sessions';
 import { stageFor, stagesIn, WORLD_NAME, STAGE_IDS, STAGES, STAGE_WORLDS } from '../core/stage';
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { endSession, getSession, nextSong, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -259,7 +260,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const speciesKey = voices.join(',');
   const oceanLevel = isStage ? .5 : st.ocean;
   useEffect(() => {
-    player.setOcean({ amount: oceanLevel, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: mode.id });
+    player.setOcean({ amount: oceanLevel, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: (st.whole && oceanMode(mode).home) || mode.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [band, speciesKey, oceanLevel, mode.id]);
 
@@ -280,6 +281,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   };
   const step = (dir: 1 | -1) => {
     // In the sea the next song lives in the same water. The ride is one sky for all sixteen.
+    if (api?.ride && isOcean(api.ride)) { setShowGuide(false); navigator.vibrate?.(6); return nextSong(dir); }
     const id = getSession().modeId, list = ride ? STAGE_IDS : stagesIn(stageFor(id)?.world ?? realmOf(id));
     if (!list.length) return;
     const i = list.indexOf(id);

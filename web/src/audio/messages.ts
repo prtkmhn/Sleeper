@@ -28,6 +28,8 @@ export type ToEngine =
   | { type: 'ambience'; a: number }
   | { type: 'call' }
   | { type: 'bed'; plan: BedPlan }
+  | { type: 'beside'; id: string; share: number; mix?: import('../core/mix').SongMix; trims?: LayerTrims }
+  | { type: 'bends'; on: boolean }
   | { type: 'conduct'; cmd: import('../core/stage').ConductCmd };
 
 export type FromEngine = { type: 'telemetry'; t: EngineTelemetry; silent: boolean };
@@ -56,6 +58,8 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'ambience': e.setAmbience(m.a); break;
     case 'call': e.callAnimal(); break;
     case 'bed': e.setBed(m.plan); break;
+    case 'beside': e.setBeside(m.id, m.share, m.mix, m.trims); break;
+    case 'bends': e.setBends(m.on); break;
     case 'conduct': e.conduct(m.cmd); break;
   }
 }

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { player } from '../../../audio/player';
 import { keepFeedback, keepNotes, nameOf, readFeedback, readNotes, withReview, type Vote } from '../../../core/auditions';
-import { STAGES } from '../../../core/stage';
+import { OCEAN_SONGS, stageFor } from '../../../core/stage';
 import { autoPick, startAuto, useSession } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
 import { catalogue, Listen, saveVotes, type Catalogue, type Status } from '../../music/listen';
@@ -55,7 +55,7 @@ export const Piece = memo(({ item, shape, on, status, vote, loop, listen, hand }
     <button type="button" className="piece-play" aria-label={`${busy ? 'Pause' : 'Play'} ${item.title}, ${item.by}, ${clock(item.seconds)}`} onClick={() => hand.tap(item)}>
       <span className="piece-orb"><Glyph name={busy ? 'pause' : 'play'} size={21} /></span>
       <span className="piece-name">{item.title}<small role={on ? 'status' : undefined}>{on && status === 'loading' ? 'One moment' : on && status === 'error' ? 'It could not be played. Tap to try again.' : on ? <Time listen={listen} item={item} /> : `${clock(item.seconds)}, ${by}`}</small></span>
-      <Wave shape={shape} tempo={STAGES[item.song].tempo.start} />
+      <Wave shape={shape} tempo={stageFor(item.song)!.tempo.start} />
     </button>
     <button type="button" className="piece-heart" aria-label={`Love ${item.title}`} aria-pressed={vote === 'Love'} onClick={() => hand.vote(item, 'Love')}><Glyph name="heart" size={25} solid={vote === 'Love'} /></button>
     {on && <Tools item={item} vote={vote} loop={loop} hand={hand} />}
@@ -78,13 +78,13 @@ const SAID: Record<Vote, string> = { Love: 'You will hear it more often.', Like:
 
 /** What a page with recordings needs: the list, what you think of each, and the one that plays alone while your song waits. */
 export function usePieces(first: Partial<Filter> = {}) {
-  const { say } = useRide(), { volume } = useSettings(), { playing, endingAt, alarmFiredDay, onBreak } = useSession();
+  const { say } = useRide(), { volume, whole } = useSettings(), { playing, endingAt, alarmFiredDay, onBreak } = useSession();
   const [all, setAll] = useState<Catalogue>(), [failed, setFailed] = useState(false), [filter, setFilter] = useState<Filter>({ song: '', maker: '', loved: false, ...first });
   const [votes, setVotes] = useState(readFeedback), [unsaved, setUnsaved] = useState(false), [loop, setLoop] = useState(false), [many, setMany] = useState(SOME), [ways, setWays] = useState(false);
   const [, changed] = useState(0), [listen] = useState(() => new Listen(() => changed((n) => n + 1)));
   const { item, status } = listen, busy = status === 'playing' || status === 'loading', list = useRef<HTMLDivElement>(null), end = useRef<HTMLLIElement>(null);
 
-  useEffect(() => { let here = true; catalogue().then((c) => { if (here) setAll(c); }, () => { if (here) setFailed(true); }); return () => { here = false; listen.close(); }; }, [listen]);
+  useEffect(() => { let here = true; catalogue(whole ? OCEAN_SONGS : undefined).then((c) => { if (here) setAll(c); }, () => { if (here) setFailed(true); }); return () => { here = false; listen.close(); }; }, [listen, whole]);
   useEffect(() => { listen.audio.volume = volume; }, [listen, volume]);
   useEffect(() => { listen.audio.loop = loop; }, [listen, loop, status]);
   // A timer, a break or the alarm of the app goes first.
@@ -195,7 +195,7 @@ function Ways({ main, back, open, words, save }: { main: Act; back(): void; open
     window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
   });
   return <Page title="More ways" scroll main={main} left={{ icon: 'chevron-left', label: 'Back', onClick: back }}>
-    <Switch icon="sun" on={auto} small={`Now: ${STAGES[day.mode]?.name ?? ''}`} onChange={(on) => { if (on) { startAuto(); say(`${day.why}: ${STAGES[day.mode]?.name ?? 'the song'} for now.`); } else settings.set({ auto: false }); }}>Let the day choose</Switch>
+    <Switch icon="sun" on={auto} small={`Now: ${stageFor(day.mode)?.name ?? ''}`} onChange={(on) => { if (on) { startAuto(); say(`${day.why}: ${stageFor(day.mode)?.name ?? 'the song'} for now.`); } else settings.set({ auto: false }); }}>Let the day choose</Switch>
     <Door icon="pencil" small="A mood, a length, a guided session" onClick={words}>Ask in your words</Door>
     <Door icon="heart" small={n ? `${n} ${n === 1 ? 'song' : 'songs'}` : 'Songs you gave a heart'} onClick={() => open('favorites')}>Your favorites</Door>
     <Door icon="sparkles" small="What fits your day, hour by hour" onClick={() => open('energy')}>Energy</Door>

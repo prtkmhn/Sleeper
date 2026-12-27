@@ -1,6 +1,7 @@
 import { voiceLead } from './voice-leading';
 import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
-import { Bed, type BedPlan } from './bed';
+import { LiveSongs } from './live-song';
+import { Bed, type BedCue, type BedPlan } from './bed';
 import { Friends, type Pace } from './friends';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
@@ -302,6 +303,7 @@ export class LullEngine {
     this.composer = new Composer(seed);
     this.bed = new Bed(sr);
     this.friends = new Friends(sr, seed);
+    this.songs = new LiveSongs(sr, () => new LullEngine(sr, seed));
     this.mixLpL = new Svf(sr);
     this.mixLpR = new Svf(sr);
   }
@@ -311,7 +313,9 @@ export class LullEngine {
     // while sounding, the old soundscape's tempo, light, density and layers glide into the new one
     this.blendFrom = !first && this.gateTarget > 0 ? this.params : null;
     this.blendLeft = this.blendFrom ? BLEND_SECONDS : 0;
-    const stage = stageFor(mode.id);
+    const own = this.composing ? undefined : stageFor(mode.id), live = !own && !this.composing && !!mode.home, stage = own ?? (live ? stageFor(mode.home!) : undefined);
+    if (this.isSilent) this.songs.cut();
+    if (live) this.songs.start(mode, params); else this.songs.leave();
     this.outgoing = this.blendFrom && stage ? this.band : undefined;
     this.band = stage ? new StageBand(stage, this.sr, this.telemetry) : undefined;
     this.mode = mode;
@@ -339,12 +343,16 @@ export class LullEngine {
   /** Hand the moment to the band: how far the hour, the weather, the body and a session move it from the song as written. */
   private lean(): void {
     if (!this.band || !this.mode) return;
-    this.band.lean = leanOf(this.mode, this.goal);
+    const lean = this.band.lean = leanOf(this.mode, this.goal);
+    // A song composed live has its own way down into the night.
+    if (this.mode.home && !stageFor(this.mode.id)) lean.level = 1;
+    this.friends.lean = this.bed.bends ? lean : { tempo: 1, energy: 0 };
     this.ocean.setRain(this.goal.layers.rain - this.mode.layers.rain);
   }
 
   setParams(p: SoundParams): void {
     this.goal = p;
+    this.songs.setParams(p);
     this.lean();
     if (!this.blendFrom) this.params = p;
   }
@@ -355,6 +363,44 @@ export class LullEngine {
   /** Recorded instruments. Until they arrive the engine plays its synth voices in their place. */
   setBank(bank: SampleBank): void {
     this.bank = { ...this.bank, ...bank };
+    this.songs.setBank(bank);
+  }
+
+  /** Songs composed while they play, for the one ocean. */
+  private readonly songs: LiveSongs;
+  /** This engine is one of those: it only composes, and flute and clarinet may play. */
+  private composing = false;
+  /** Another song, from nothing. Its chances are its own, so you know it again. */
+  begin(mode: ModeSpec, params: SoundParams): void {
+    this.composing = true;
+    const seed = [...mode.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
+    this.rng = new Rng(seed); this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
+    for (const pool of [this.pads, this.hums, this.kicks, this.shakers, this.drops, this.crackles, this.samplers]) for (const v of pool) v.active = false;
+    this.reverb = new FdnReverb(this.sr); this.reverb.setDamping(2600);
+    for (const k of LAYER_NAMES) this.sm[k].y = 0;
+    this.noteQueue.length = 0; this.voiced = []; this.busGain.fill(0);
+    this.smGate.y = this.gateTarget = this.telemetry.notes = this.telemetry.beats = this.lastMelody = 0;
+    this.opened = ''; this.mode = undefined!;
+    this.setMode(mode, params);
+    this.play();
+    this.from = undefined;
+  }
+  private turns = 0;
+  private from?: { at: number; turn: number; seen: number; cue: BedCue };
+  /** What it plays now, written like the notes of a recording: this chord as long as it lasts, then what is sure to fit. */
+  asCue(time: number): BedCue {
+    const old = this.from;
+    if (old && old.turn === this.turns && time - old.seen < .5) { old.seen = time; return old.cue; }
+    const pcs = (a: number[]) => [...new Set(a.map((n) => ((n % 12) + 12) % 12))], m = this.mode, root = m.rootMidi + this.keyShift;
+    const now = pcs(this.voiced.length ? this.voiced : [root]), home = pcs(chordNotes(root + 12, m.scale, m.progression[0], 4)), stays = now.filter((n) => home.includes(n));
+    const { tempo } = this.params, beats = (this.tick - this.samplesToTick / Math.max(1, this.tickLength())) / 4;
+    const cue: BedCue = {
+      zero: time, from: old?.at ?? time, to: Infinity,
+      notes: [...Array<number[]>(Math.max(1, Math.min(40, Math.floor(this.chordTimer / this.sr / 2)))).fill(now), stays.length ? stays : [root % 12]],
+      beat: m.layers.pulse > .05 || m.layers.arp > .05 ? { bpm: tempo, first: -beats * 60 / tempo } : null,
+    };
+    this.from = { at: cue.from, turn: this.turns, seen: time, cue };
+    return cue;
   }
 
   get hasSamples(): boolean {
@@ -442,12 +488,23 @@ export class LullEngine {
     if (this.band) this.tintNoise(color);
   }
 
+  /** The one ocean is on the screen: see Bed.bends. */
+  setBends(on: boolean): void { this.bed.bends = on; this.lean(); }
+  /** How strong it is now against how it is written: the night and falling asleep make it softer. */
+  get strength(): number { return this.smIntensity.y / Math.max(.1, this.mode.intensity.base); }
   private readonly turn = new Turn();
   /** Your head turned: the music stays where it was. Radians, 0 is straight on. */
   setTurn(angle: number): void { this.turn.target = Math.max(-.6, Math.min(.6, angle)); }
 
   /** Which recordings sound when, or none. Their sound itself comes in with process(). */
   setBed(plan: BedPlan): void { this.bed.plan(plan); }
+  /** You are between two places: how much of what is heard is the song `id` of the other one, and how the listener has set it. */
+  setBeside(id: string, share: number, mix?: SongMix, trims: LayerTrims = {}): void {
+    this.bed.lean = share;
+    this.beside = { ambience: share ? stageFor(id)?.ambience ?? {} : {}, share };
+    this.ocean.between(id, share, mix, trims);
+  }
+  private beside: { ambience: Record<string, number>; share: number } = { ambience: {}, share: 0 };
 
   play(): void {
     if (!this.gateTarget && this.mode) {
@@ -484,7 +541,7 @@ export class LullEngine {
   /** Round 5: a conductor's gesture (core/stage.ts ConductCmd). */
   conduct(cmd: import('../core/stage').ConductCmd): void {
     if (cmd.kind === 'tide') this.tide = Math.max(0, Math.min(1, cmd.amount));
-    else if (cmd.kind === 'carry') this.bed.strands.carry(cmd.on);
+    else if (cmd.kind === 'carry') { this.bed.strands.carry(cmd.on); if (cmd.on) this.songs.ready(); }
     else if (cmd.kind === 'strand') this.bed.strands.ask(cmd);
     else if (cmd.kind === 'friend') this.friends.ask(cmd);
     else if (cmd.kind === 'figure') this.friends.figure(cmd);
@@ -670,6 +727,7 @@ export class LullEngine {
 
   private newChord(): void {
     const m = this.mode;
+    this.turns++;
     // After a long stretch in one key the music moves to a neighbouring one and arrives on its home chord.
     // Not in tones modes, and not once a sleep session has settled.
     let moved = false;
@@ -797,6 +855,7 @@ export class LullEngine {
     attack: number, hold: number, release: number, pan: number, widthMs: number, delay: number, bus: number,
   ): void {
     const i = this.freeSampler();
+    if (this.composing) { attack = Math.max(attack, inst === 'piano' ? .12 : .18); if (inst === 'flute' || inst === 'clarinet') vel *= .7; }
     midi = songMidi(midi);
     this.samplers[i].start(inst, pickZone(zones, midi), midi, vel, attack, hold, release, pan, this.bright, widthMs, delay);
     this.samplerBus[i] = bus;
@@ -960,7 +1019,7 @@ export class LullEngine {
       const inst = this.legacyVoice(q.inst ?? o.melody);
       const z = this.bank[inst];
       if (z) {
-        const sustained = inst === 'strings';
+        const sustained = inst !== 'piano';
         this.playSample(inst, z, q.midi, q.vel, sustained ? 0.15 : 0.075, q.hold ?? 2, sustained ? 1.8 : 1.6, q.pan, width, 0, bus);
       } else {
         this.playHum(q.midi, 2.4, q.vel * 0.9, q.pan, bus);
@@ -972,7 +1031,7 @@ export class LullEngine {
     const zones = this.bank[inst];
     const bus = BUS_MELODY;
     if (zones) {
-      const sustained = inst === 'strings';
+      const sustained = inst !== 'piano';
       const hold = sustained ? 1.2 + (1 - density) * 1.5 : 2.5 + (1 - density) * 3;
       const attack = sustained ? 0.12 : 0.075;
       const release = sustained ? 1.4 : 1.6;
@@ -985,7 +1044,8 @@ export class LullEngine {
   }
 
   // Old saved worlds can request retired instruments. Only Nature's stage plays flute.
-  private legacyVoice(name: InstrumentName): 'strings' | 'piano' {
+  private legacyVoice(name: InstrumentName): InstrumentName {
+    if (this.composing && (name === 'flute' || name === 'clarinet')) return this.bank[name] ? name : 'strings';
     return name === 'strings' ? 'strings' : 'piano';
   }
 
@@ -1149,9 +1209,24 @@ export class LullEngine {
     b.lives = this.lives;
     b.trims = this.trims;
     b.mixer.target = this.songMix;
-    const bed = this.bed;
+    const bed = this.bed, { songs } = this;
+    // A song composed live comes in where the recording comes in, and stands still while nothing plays.
+    bed.live = songs.on ? songs.cue(bed.time) : undefined;
+    if (bed.live) bed.tempo = this.goal.tempo;
+    if (!this.isSilent && songs.render(n, bed.recorded)) {
+      const { left, right } = songs;
+      if (bedL) for (let i = 0; i < n; i++) { left[i] += bedL[i]; right[i] += bedR![i]; }
+      bedL = left; bedR = right;
+    }
     const nature = b.stage.id === 'nature';
-    const put = (k: 'wind' | 'fire' | 'crickets') => lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
+    const put = (k: 'wind' | 'fire' | 'crickets') => {
+      // The wind over the ice and the glow of the vents belong to those songs.
+      const { ambience, share } = this.beside, written = (b.stage.ambience[k] ?? 0) * (1 - share) + (ambience[k] ?? 0) * share;
+      // A storm outside brings its wind.
+      const storm = k === 'wind' && bed.bends ? 2.5 * Math.max(0, this.goal.layers.wind - this.mode.layers.wind) : 0;
+      if (written || storm) return lift((this.trims[k] ?? 1) * this.songMix.weather) * (written + storm);
+      return lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
+    };
     const wind = put('wind'), fire = put('fire'), night = put('crickets');
     b.bed = bed.on ? bed : undefined;
     b.tide = this.tide;
@@ -1546,7 +1621,12 @@ export class LullEngine {
       }
 
       // Deeper water muffles the light and the sound alike; the tide opens it a little as it rises
-      if (this.ocean.active) {
+      if (this.composing) {
+        // As dark as the recordings are: nothing sharp above the players.
+        if (updateFilter) { this.mixLpL.set(2800, 0.6); this.mixLpR.set(2800, 0.6); }
+        this.mixLpL.tick(L); this.mixLpR.tick(R);
+        L = this.mixLpL.lp; R = this.mixLpR.lp;
+      } else if (this.ocean.active) {
         if (updateFilter) {
           const c = 16000 * Math.pow(0.35, this.oceanDepth) * (0.8 + 0.4 * this.ocean.tide);
           this.mixLpL.set(c, 0.6);

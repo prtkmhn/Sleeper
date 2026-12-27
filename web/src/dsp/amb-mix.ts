@@ -59,6 +59,12 @@ type Slot = {
   dc: number;
 };
 
+/** Where the fader of a sound stands. One the song is not written with has its own, outside the family. */
+export function levelOf(name: BedName, mix: SongMix, trims: LayerTrims, written: Readonly<Record<string, number>>): number {
+  const family = isSea(name) ? mix.sea : mix.weather, own = trims[name as keyof LayerTrims];
+  return lift(own === undefined ? family : name in written ? family * own : own);
+}
+
 export class AmbienceMix {
   private readonly slots: Slot[];
   private readonly dcPole: number;
@@ -88,14 +94,23 @@ export class AmbienceMix {
   setMix(mix: SongMix, trims: LayerTrims, written: Readonly<Record<string, number>> = {}) {
     this.written = written;
     for (const slot of this.slots) {
-      const family = isSea(slot.name) ? mix.sea : mix.weather;
-      const own = trims[slot.name as keyof LayerTrims];
-      // A sound the song is not written with stands on its own fader, outside the family.
-      slot.levelTarget = lift(own === undefined ? family : slot.name in written ? family * own : own);
+      slot.levelTarget = this.held?.[slot.name] ?? levelOf(slot.name, mix, trims, written);
       if (!this.started) slot.level = slot.levelTarget;
     }
     this.thunder.ask((trims.thunder ?? 0) > 0);
   }
+
+  /** Turns the faders to `levels` at once and the sources by as much the other way, so nobody hears it. `k`: what the
+   * gain after this mix changes by. Until it is given back with `keep` off, the faders of the song do not move them. */
+  relevel(levels: Record<string, number>, k: number, keep: boolean): void {
+    this.held = keep ? levels : undefined;
+    for (const slot of this.slots) {
+      const to = levels[slot.name] || 1, by = slot.level / to / k;
+      slot.gain *= by; slot.from *= by; slot.target *= by;
+      slot.level = slot.levelTarget = to;
+    }
+  }
+  private held?: Record<string, number>;
 
   get levels(): Partial<Record<BedName, number>> {
     return Object.fromEntries(this.slots.filter((slot) => slot.gain > 0).map((slot) => [slot.name, slot.gain]));

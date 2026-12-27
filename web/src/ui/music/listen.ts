@@ -2,7 +2,7 @@
 import { loadBank } from '../../audio/bank';
 import { player } from '../../audio/player';
 import { bedId, feedbackJson, type Feedback } from '../../core/auditions';
-import { STAGES } from '../../core/stage';
+import { stageFor } from '../../core/stage';
 import type { SampleBank } from '../../dsp/sampler';
 import { SOLO_SECONDS, songs, type Item, type Song } from './pieces';
 import { wav } from './solo';
@@ -102,7 +102,7 @@ export class Listen {
 /** Your votes as a file. */
 export function saveVotes(votes: Feedback, every: Item[]): void {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([feedbackJson(votes, every.map(i => ({ id: i.id, title: i.title, source: i.by, category: STAGES[i.song].name })))], { type: 'application/json' }));
+  link.href = URL.createObjectURL(new Blob([feedbackJson(votes, every.map(i => ({ id: i.id, title: i.title, source: i.by, category: stageFor(i.song)!.name })))], { type: 'application/json' }));
   link.download = 'lull-music-votes.json';
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
@@ -116,9 +116,13 @@ export const shapeOf = (notes: number[][] = [], n = 14): number[] => {
   return all.map(v => high > low ? .25 + .75 * (v - low) / (high - low) : .6);
 };
 export interface Catalogue { songs: Song[]; /** By the id of the recording. */ shapes: Map<string, number[]> }
-let known: Promise<Catalogue> | undefined;
-/** Every recording there is. Read once; asked again after it failed. */
-export const catalogue = (): Promise<Catalogue> => known ??= fetch(import.meta.env.BASE_URL + 'beds/beds.json').then(r => r.json()).then((beds: Beds): Catalogue => ({
-  songs: songs(beds),
-  shapes: new Map(Object.values(beds.songs).flatMap(s => s.pieces.map(p => [bedId(p.file), shapeOf((p as { notes?: number[][] }).notes)] as const))),
-})).catch(e => { known = undefined; throw e; });
+const known = new Map<readonly string[] | undefined, Promise<Catalogue>>();
+/** Every recording there is, of the sixteen songs or of `ids`. Read once; asked again after it failed. */
+export function catalogue(ids?: readonly string[]): Promise<Catalogue> {
+  let all = known.get(ids);
+  if (!all) known.set(ids, all = fetch(import.meta.env.BASE_URL + 'beds/beds.json').then(r => r.json()).then((beds: Beds): Catalogue => ({
+    songs: songs(beds, ids),
+    shapes: new Map(Object.values(beds.songs).flatMap(s => s.pieces.map(p => [bedId(p.file), shapeOf((p as { notes?: number[][] }).notes)] as const))),
+  })).catch(e => { known.delete(ids); throw e; }));
+  return all;
+}

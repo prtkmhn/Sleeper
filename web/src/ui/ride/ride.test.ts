@@ -52,9 +52,13 @@ describe('the hand on the ride', () => {
     expect(did).toEqual(['ride-touch']);
     expect(settings.get().tide).toBe(.5);
   });
-  it('starts the music with the first touch', () => {
+  it('starts the music as the first touch lifts, once, and not when a call takes the touch away', () => {
     session.playing = false;
-    stroke(200, 600, 200, 600, 60);
+    touchAs('pointerdown', 1, 200, 600, 1000);
+    expect(session.playing).toBe(false);
+    touchAs('pointercancel', 1, 200, 600, 1050);
+    expect(session.playing).toBe(false);
+    stroke(200, 600, 200, 600, 60, pad, 10, 2000);
     expect(session.playing).toBe(true);
   });
   it('plays a held part alone, and gives everything back', () => {

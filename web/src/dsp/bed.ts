@@ -13,6 +13,8 @@ export interface BedCue {
   beat: { bpm: number; first: number } | null;
   /** Where this piece falls into four parts, in Hz, deep to bright. */
   cuts?: number[];
+  /** It belongs to the song of the place beside this one. */
+  guest?: boolean;
 }
 /** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
 export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
@@ -27,6 +29,7 @@ export const LIMITS: Record<string, number> = {
   study: 80, relax: 80, rain: 80, nature: 80,
   focus: 80, deeperfocus: 80, uplift: 80, recovery: 80,
   move: 80, wake: 80, ocean: 80, skipping: 80, journey: 80,
+  ice: 80, fire: 80,
 };
 const ramp = (x: number, a: number, b: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -41,8 +44,16 @@ export class Bed {
   left = 0;
   right = 0;
   tempo = 0;
+  /** How much of what is heard is the song of the place beside, 0..1. */
+  lean = 0;
   /** What fits while the first piece is still on its way. */
   home: number[] = [0];
+  /** The one ocean: the hour, the weather and your body bend a recording too, and in Move your steps have their beat. The Sea and the ride do without. */
+  bends = false;
+  /** They do now. */
+  steps = false;
+  /** A song that is composed while it plays, in place of a recording (live-song.ts). */
+  live?: BedCue;
   private cues: BedCue[] = [];
   private wait = 0;
   private played: number[] = [];
@@ -67,24 +78,47 @@ export class Bed {
 
   /** A piece is playing or about to. When the last one has run out the band plays alone again. */
   get on(): boolean {
-    if (this.time < this.wait) return true;
+    if (this.live || this.time < this.wait) return true;
     for (const c of this.cues) if (this.time < c.to) return true;
     return false;
   }
 
-  private at(t: number): BedCue[] { return this.cues.filter(c => t >= c.from && t < c.to); }
+  /** A recording is heard now, not only expected. */
+  get recorded(): boolean {
+    for (const c of this.cues) if (this.time >= c.from && this.time < c.to) return true;
+    return false;
+  }
+
+  /** The pieces of the song that is heard more, and where they cross, `beside`, those of the other one. */
+  private at(t: number, beside = false): BedCue[] {
+    if (this.live) return beside ? [] : [this.live];
+    const live = this.cues.filter(c => t >= c.from && t < c.to), of = (guest: boolean) => live.filter(c => !!c.guest === guest), front = this.lean > .5;
+    return beside ? of(!front) : (front || this.lean) && of(front).length ? of(front) : this.lean ? live : of(false);
+  }
   /** Which piece is in front, by when it began. A new number is a new piece of music. */
   get piece(): number { return this.front?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
   private get front(): BedCue | undefined {
-    for (let i = this.cues.length - 1; i >= 0; i--) if (this.time >= this.cues[i].from && this.time < this.cues[i].to) return this.cues[i];
-    return undefined;
+    if (this.live) return this.live;
+    let other: BedCue | undefined;
+    for (let i = this.cues.length - 1; i >= 0; i--) {
+      const c = this.cues[i];
+      if (this.time < c.from || this.time >= c.to) continue;
+      if (!!c.guest === this.lean > .5) return c;
+      other ??= c;
+    }
+    // Nobody hears the guest before you lean to it.
+    return this.lean ? other : undefined;
   }
 
   fit(t = this.time): number[] {
-    const live = this.at(t), lists = live.map(c => c.notes[Math.max(0, Math.min(c.notes.length - 1, Math.floor((t - c.zero) / 2)))]);
+    const live = this.at(t), of = (c: BedCue) => c.notes[Math.max(0, Math.min(c.notes.length - 1, Math.floor((t - c.zero) / 2)))], lists = live.map(of);
     if (!lists.length) return this.home;
-    if (lists.length === 1) return lists[0];
+    if (lists.length === 1) {
+      // Between two places the animals keep to what both songs have, as far as there is such a note.
+      const other = this.lean > .2 && this.lean < .8 ? this.at(t, true)[0] : undefined, shared = other && lists[0].filter(n => of(other).includes(n));
+      return shared?.length ? shared : lists[0];
+    }
     // Two pieces sound together for ten seconds: play what fits both, else what fits the louder one.
     const both = lists[0].filter(n => lists[1].includes(n));
     return both.length ? both : lists[t > (live[1].from + live[0].to) / 2 ? 1 : 0];
@@ -134,11 +168,12 @@ export class Bed {
   ease(dt: number, slider: number, band: StageBand) {
     this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
     // Carried by one animal, the song is only the recording.
-    const players = this.strands.on ? 0 : 1;
+    const players = this.strands.on || this.live ? 0 : 1;
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
-    this.beat = this.bass;
+    this.steps = this.bends && band.cadence !== undefined;
+    this.beat = this.steps ? .75 : this.bass;
     // Only the recording is measured, before the slider and the hand change it.
     this.near += (this.sum / (dt * this.sr) - this.near) * Math.min(1, dt / .7);
     this.far += (this.near - this.far) * Math.min(1, dt / 10);
@@ -148,7 +183,7 @@ export class Bed {
     this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);
     this.gain = LEVEL * this.stand * band.pulsing;
     // A little darker when calm, open when full.
-    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * band.fill))) / this.sr);
+    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * (band.fill + (this.bends ? 1.6 * band.lean.light : 0))))) / this.sr);
     this.turn += ((band.stage.spatial ? 1 : 0) - this.turn) * Math.min(1, dt);
     if (this.turn > 0.001) this.rotation.aim(this.time, dt * this.sr);
   }

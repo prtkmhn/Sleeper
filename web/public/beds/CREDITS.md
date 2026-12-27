@@ -73,6 +73,7 @@ AI-generated with ChatGPT for this app, then tuned, timed, softened and checked 
 - Wake · 9 pieces, made with ChatGPT
 - Ocean · 7 pieces, made with ChatGPT
 - Skipping · 5 pieces, made with ChatGPT
+- Ice Cave · 4 pieces and Fire Vents · 4 pieces, composed for Lull (`web/scripts/far-songs.ts`) and played by the CC0 strings, piano, flute and clarinet of `web/public/samples`
 
 ## Listening library
 

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { autoPick, getSession, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
+import { crossTo, followPlaces, getSession, isFollowing, play, setTimer, setTrim, soundingModeId, suggestion, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
+import { stageFor } from '../../core/stage';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
@@ -83,7 +84,17 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { ride.levels(levels); });
   // The rain, the waves and the voices of the sea look as loud as they are, also when a fader or another song changed them.
   useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.mixes, st.trims]);
-  useEffect(() => { ride.onPlace = (id) => { navigator.vibrate?.(12); act.current.onSong(id); }; return () => { ride.onPlace = undefined; }; }, [ride]);
+  // Every place has its song, and between two places you hear both. A song you picked yourself stays, until you want the places again.
+  useEffect(() => {
+    let last = ride.at;
+    const hear = () => {
+      const { at } = ride, moved = at !== last; last = at;
+      if (moved && !isFollowing() && getSession().playing && at !== getSession().modeId) setNote({ text: `${stageFor(at)?.name ?? 'Another song'} lives here`, more: { label: 'Play it', onClick: () => { followPlaces(true, ride.at); navigator.vibrate?.(12); setNote(null); } } });
+      if (moved && isFollowing()) navigator.vibrate?.(12);
+      crossTo(at, ride.near);
+    }, t = window.setInterval(hear, 220); hear(); ride.onPlace = hear;
+    return () => { clearInterval(t); ride.onPlace = undefined; crossTo(null); };
+  }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
   useEffect(() => {
     const send = (touched = -1) => document.hidden ? undefined : ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });
@@ -168,7 +179,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride, world]);
 
 
-  const words = greets && !away && !dark && !sounds, day = useMemo(() => autoPick().mode, [s.modeId, Math.floor(now / 6e4)]);
+  const words = greets && !away && !dark && !sounds, day = useMemo(() => suggestion(), [s.modeId, Math.floor(now / 6e4)]);
   let line: ReactNode = null;
   if (!away && !dark && !words) {
     if (note) line = <>{note.text}{note.more && <button type="button" onClick={note.more.onClick}>{note.more.label}</button>}</>;
@@ -190,7 +201,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     <h1 ref={name} className="ocean-name" data-on={!words && pulling === null && !out && (named || open || !sounds && !dark) || undefined}><span>{title}</span><button type="button" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
     {held && <Held ride={ride} held={held} />}
     {flow !== null && <p className="ocean-flow" role="status">{word(flow)}</p>}
-    {words && <StartOcean words={hello} song={title} picked={day === s.modeId && !s.sessionId} now={now} onBegin={() => void play(s.modeId, true)} />}
+    {words && <StartOcean words={hello} song={title} picked={day.id === s.modeId && !s.sessionId} why={day.why} now={now} onBegin={() => void play(s.modeId, true)} />}
     {move && <span ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
     <p key={typeof line === 'string' ? line : note?.text ?? 'none'} className="ocean-line" role="status">{line}</p>
     <div ref={five} className="ocean-five" data-on={open || undefined} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}><Five off={!open} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>

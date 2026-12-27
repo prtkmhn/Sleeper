@@ -1,5 +1,5 @@
 import type { Part } from '../../core/types';
-import { STAGES, stagesIn, STAGE_WORLDS, WORLD_NAME } from '../../core/stage';
+import { stageFor, stagesIn, STAGE_WORLDS, WORLD_NAME } from '../../core/stage';
 import { CELL } from '../../core/voices';
 import { animalName } from '../fish';
 import { bedId, type Feedback } from '../../core/auditions';
@@ -18,14 +18,14 @@ const ROWS = [['High', CELL], ['Middle', 0], ['Low', -CELL]] as const;
 const number = (file: string) => +(/-(\d+)\.\w+$/.exec(file)?.[1] ?? 0);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** The 16 songs from the surface down, each with its recordings in number order and its animals. */
-export function songs(beds: { songs: Record<string, { pieces: Bed[] }> }): Song[] {
-  return STAGE_WORLDS.flatMap(stagesIn).map(id => {
-    const { name, world, cast } = STAGES[id];
+/** The 16 songs from the surface down, each with its recordings in number order and its animals. The one ocean asks for its own list, OCEAN_SONGS. */
+export function songs(beds: { songs: Record<string, { pieces: Bed[] }> }, ids: readonly string[] = STAGE_WORLDS.flatMap(stagesIn)): Song[] {
+  return ids.map(id => {
+    const { name, world, cast } = stageFor(id)!;
     const pieces = [...(beds.songs[id]?.pieces ?? [])].sort((a, b) => number(a.file) - number(b.file)).map((p): Item => {
       const n = number(p.file), ai = n >= 21;
       return { id: bedId(p.file), song: id, title: `${name} ${n}`, maker: ai ? 'chatgpt' : 'person', seconds: p.seconds,
-        by: ai ? 'ChatGPT' : p.from.split(/, (?=\d+-\d+ s)/)[0].replace(/^HoliznaCC0, (.*)$/, '$1 by HoliznaCC0').replace(/Â·/g, '·'),
+        by: ai ? 'ChatGPT' : p.from.split(/, (?=\d+-\d+ s)| \(web\//)[0].replace(/^HoliznaCC0, (.*)$/, '$1 by HoliznaCC0').replace(/Â·/g, '·'),
         url: import.meta.env.BASE_URL + 'beds/' + p.file };
     });
     // Two animals on one part sound the same, so they share a line.

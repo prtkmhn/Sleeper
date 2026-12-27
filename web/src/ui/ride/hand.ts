@@ -35,7 +35,7 @@ interface Acts { step(dir: 1 | -1): void; did(move: Move): void; height(v: numbe
 /** `el` is all of the picture. The lantern is a button on top of it: a tap opens the menu, any other move started there is a move on the whale. */
 export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, zoom: (to?: number) => number, acts: Acts) {
   const contacts = new Map<number, Sample>();
-  let path: Sample[] = [], at: Touched | undefined, doing: '' | 'lift' | 'steer' | 'draw' | 'alone' | 'done' = '', timer = 0, from = 0, onLamp = false;
+  let path: Sample[] = [], at: Touched | undefined, doing: '' | 'lift' | 'steer' | 'draw' | 'alone' | 'done' = '', timer = 0, from = 0, onLamp = false, wakes = false;
   let pair: { span: number; reach: number; moved: boolean; done: boolean } | undefined, tapped: Sample | undefined, sounded = 0;
   const norm = (p: Sample) => [2 * p.x / el.clientWidth - 1, 1 - 2 * p.y / el.clientHeight] as const;
   const point = (e: PointerEvent): Sample => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -86,7 +86,8 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     const [x, y] = norm(p);
     at = onLamp ? { on: 'whale', band: 0 } : ride.pick(x, y);
     const s = getSession();
-    if (!onLamp && !s.playing && !s.starting) void play(s.modeId, true);
+    // The music begins as the finger lifts: before that some phones let no sound start.
+    wakes = !onLamp && !s.playing && !s.starting;
     // It answers as the finger lands, before anyone knows what the finger will do.
     if (onLamp) buzz(5);
     else if (at.on === 'whale') { ride.touched(at, x, y); strand(at.band, 1, { for: 1.6, x }); buzz(8); }
@@ -134,6 +135,7 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
 
   function up(e: PointerEvent) {
     if (!contacts.delete(e.pointerId)) return;
+    if (wakes) { wakes = false; const s = getSession(); if (!s.playing && !s.starting) void play(s.modeId, true); }
     if (pair) { if (!contacts.size) { clearTimeout(timer); pair = undefined; } return; }
     const p = point(e), first = path[0], where = at, was = doing, whole = [...path, p];
     if (was === 'lift') lift(p);
@@ -156,7 +158,7 @@ export function hold(el: HTMLElement, lamp: HTMLElement | null, ride: RideView, 
     if (where.on === 'calf') { const joined = ride.join(where); buzz(joined ? 16 : 6); if (joined) acts.did('ride-calf'); }
     else { ride.touched(where, x, y); buzz(8); strand(where.band, .7, { for: 1.2, x }); acts.did('ride-cloud'); }
   }
-  const cancel = () => { contacts.clear(); pair = undefined; end(); };
+  const cancel = () => { contacts.clear(); pair = undefined; wakes = false; end(); };
   const wheel = (e: WheelEvent) => { if (!e.deltaY) return; e.preventDefault(); zoom(zoom() + clamp(e.deltaY * (e.deltaMode ? 16 : 1), -160, 160) / 700); };
   const on = [el, lamp].filter((x): x is HTMLElement => !!x), moves = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel } as const;
   for (const x of on) for (const [name, run] of Object.entries(moves)) x.addEventListener(name, run as EventListener);

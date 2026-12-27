@@ -42,6 +42,8 @@ export interface WorldSceneInput {
   realm?: string;
   /** Round 5: the stage (sound) id, the mode id; see core/stage.ts. Picks the cast, look and props. */
   mode?: string;
+  /** The song itself, when the old Sea shows it in the water of another one (core/garden.ts). */
+  song?: string;
   /** The weather outside, where it is known. */
   weather?: WeatherCondition;
 }

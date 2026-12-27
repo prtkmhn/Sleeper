@@ -4,6 +4,7 @@ import data from '../../../shared/garden.json';
 import legacyMusic from '../state/legacy-world-music.json';
 import { MODES, composedMode, composedModes, modeById, registerMode, replacementModeId } from './modes';
 import { RECIPE_KEYS, type Recipe, recipeToMode } from './recipe';
+import { FAR_STAGES } from './far-stages';
 import { STAGE_IDS, STAGE_WORLDS, WORLD_NAME, stageFor, stagesIn, type StageWorld } from './stage';
 import type { LayerName, LayerTrims, WeatherCondition } from './types';
 
@@ -34,6 +35,9 @@ const STAGE_GARDENS = new Map<string, GardenMode>(STAGE_IDS.map((id) => {
   }];
 }));
 const FOCUS_GARDEN = STAGE_GARDENS.get('focus')!;
+/** The old Sea has no ice and no fire. Their songs play there in the water that is most like theirs. */
+const SEEN_AS: Record<string, string> = { ice: 'recovery', fire: 'hibernation' };
+for (const [id, as] of Object.entries(SEEN_AS)) STAGE_GARDENS.set(id, { ...STAGE_GARDENS.get(as)!, why: FAR_STAGES[id].line });
 
 /** How each band feels, shown as the depth marks on the side of the screen. */
 export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady', deep: 'Calm', floor: 'Asleep' };
@@ -115,6 +119,8 @@ for (const [r, list] of Object.entries(SEEDS)) {
   SONG_IDS[r] = list.map((s) => { const c = recipeToMode(songRecipe(r, s)); registerMode(c); return c.mode.id; });
 }
 
+/** The songs a world was given (shared/garden.json), without what grew there or was made from words. */
+export const ownSongsOf = (r: string): string[] => SONG_IDS[r] ?? [];
 /** Everything that plays in a world: its soundscapes, its own songs, then the ones grown or composed there. */
 export function songsInRealm(r: string): string[] {
   const own = [...modesInRealm(r), ...(SONG_IDS[r] ?? [])];
@@ -198,6 +204,8 @@ export interface GardenScene {
   rain: number; tempo: number; species: Animal[]; seed: number; realm: Realm;
   /** Round 5: the stage id (the mode id). */
   mode: string;
+  /** The song itself, when the old Sea shows it in the water of another one. */
+  song?: string;
   /** The weather outside, where it is known. */
   weather?: WeatherCondition;
 }
@@ -206,7 +214,7 @@ export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCo
 
 /** What the 3D garden shows for a soundscape: its depth and place, today's animal, night, rain and the mood colour. */
 export function sceneFor(id: string, inp: SceneInputs): GardenScene {
-  const mode = replacementModeId(id);
+  const mode = SEEN_AS[id] ?? replacementModeId(id);
   const g = gardenMode(mode), m = modeById(mode), band = g.band;
   const stage = stageFor(mode);
   const ambience = stage?.ambience ?? m.layers;
@@ -220,7 +228,7 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
     tint: waterTint(hexToRgb(stage?.look.palette[1] ?? m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     weather: inp.weather ?? undefined, tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
-    realm: g.realm, mode,
+    realm: g.realm, mode, ...(SEEN_AS[id] && { song: id }),
   };
 }
 

@@ -1,12 +1,17 @@
 // The live session: which mode plays, the timer, and the context the sound adapts to.
 import { useSyncExternalStore } from 'react';
-import { smartPick, understand, type Pick } from '../core/smartpick';
+import { smartPick, understand, type Pick, type PickInputs } from '../core/smartpick';
+import { keepFeedback, readFeedback, STORAGE, withReview, type Feedback } from '../core/auditions';
+import { nextOf, remember, slept, songsAt, suggest, suggested, type Run, type Suggestion, type Wants } from '../core/habits';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
 import { journeyMusic } from '../core/garden';
-import { STAGE_IDS, stageFor } from '../core/stage';
+import { OCEAN_SONGS, STAGE_IDS, stageFor } from '../core/stage';
 import { VOICES } from '../core/voices';
 import { modeById, replacementModeId } from '../core/modes';
+import { oceanMode } from '../core/worlds';
+// The songs you made come back before anything asks for them.
+import './compose';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
 import { NATURE_LAYERS } from '../core/types';
@@ -35,13 +40,15 @@ function myTaste(): Taste {
 export function rateNight(rating: number): void {
   const last = settings.get().lastSleep;
   const r = nightReward({ rating, listenedMin: last?.minutes });
-  settings.set({ taste: r === null ? myTaste() : learn(myTaste(), r), lastSleep: null });
+  settings.set((s) => ({ taste: r === null ? myTaste() : learn(myTaste(), r), lastSleep: null, habits: last?.song ? slept(s.habits, last.song, rating) : s.habits }));
 }
 
 export type TimerKind = 'none' | 'fixed' | 'intervals';
 
 export interface SessionState {
   modeId: string;
+  /** Somebody asked for this very song, so it stays wherever you swim. Otherwise the places bring theirs. */
+  chosen: boolean;
   playing: boolean;
   starting: boolean;
   audioError: boolean;
@@ -87,6 +94,7 @@ function initialPick() {
 const initialMode = modeById(settings.get().lastMode || replacementModeId(initialPick().mode)).id;
 let state: SessionState = {
   modeId: initialMode,
+  chosen: false,
   playing: false, starting: false, audioError: false,
   startedAt: 0,
   timerKind: 'none',
@@ -170,16 +178,18 @@ function contextInputs(): ContextInputs {
   return inp;
 }
 
+/** What the engine plays: in the one ocean the songs of the worlds are handled like recordings. */
+const heardMode = (id: string) => inOcean() ? oceanMode(modeById(id)) : modeById(id);
 function recompute(sendMode = false): void {
   // A paused Journey keeps its place through periodic context updates.
   if (!state.playing && state.sessionPhase && state.sessionId && sessionById(state.sessionId)?.journey) return;
   const before = soundingModeId();
-  const base = computeSoundParams(modeById(before), contextInputs());
+  const base = computeSoundParams(heardMode(before), contextInputs());
   const shaped = shapeParams(base, before);
   set({ sessionPhase: shaped.phase, sessionProgress: shaped.progress });
   const now = soundingModeId();
   if (now !== before) sendMode = true; // a session handed over to its outro mode
-  const mode = modeById(now);
+  const mode = heardMode(now);
   const params = now === before ? shaped.params : shapeParams(computeSoundParams(mode, contextInputs()), now).params;
   set({ params, now: Date.now() });
   if (!player.ready) return;
@@ -243,11 +253,12 @@ export async function toggleHeart(): Promise<void> {
   if (c) { stopHeart = c.stop; set({ heartDevice: c.name }); }
 }
 
-function finishRun(): void {
+function finishRun(how: Run['how'] = 'ended'): void {
   if (!state.playing || !state.startedAt) return;
   const minutes = (Date.now() - state.startedAt) / 60000;
   logSession(state.modeId, state.startedAt, minutes, state.sessionId ?? undefined);
-  if (SLEEPY.has(state.modeId) && minutes >= 5) settings.set({ lastSleep: { at: Date.now(), minutes } });
+  settings.set((s) => ({ habits: remember(s.habits, { id: state.modeId, at: Date.now(), hour: hourNow(new Date(state.startedAt)), minutes, how: state.sessionId ? 'ended' : how, place: state.chosen ? place : null }) }));
+  if (SLEEPY.has(state.modeId) && minutes >= 5) settings.set({ lastSleep: { at: Date.now(), minutes, song: state.modeId } });
 }
 
 /** Starts a timed session: its mode, its length and its arc. */
@@ -280,13 +291,62 @@ export async function startPrompt(text: string): Promise<void> {
   if (wish.minutes) setTimer('fixed', wish.minutes);
 }
 
+/** In the one ocean every place has its song, and Lull learns which ones you like. The Sea and the ride go by the day alone. */
+const inOcean = () => { const { look, whole } = settings.get(); return look === 'ride' && whole; };
+const inputs = (s: SessionState): PickInputs => {
+  const hour = hourNow();
+  return { hour, daylight: daylightAt(hour, s.sunrise, s.sunset), weather: s.weather?.condition, cadence: s.cadence, heartRate: s.heartRate, restingHeartRate: settings.get().restingHeartRate };
+};
 /** The sound that fits this moment. */
 export function autoPick(s: SessionState = state): Pick {
-  const hour = hourNow();
-  return smartPick({
-    hour, daylight: daylightAt(hour, s.sunrise, s.sunset), weather: s.weather?.condition,
-    cadence: s.cadence, heartRate: s.heartRate, restingHeartRate: settings.get().restingHeartRate,
-  });
+  if (!inOcean()) return smartPick(inputs(s));
+  const { id, why } = suggestion(s);
+  return { mode: id, why };
+}
+
+// ---- what you love, what you never want again, and what Lull learns from it
+let said: { raw: string | null; votes: Feedback } | undefined;
+/** Read again only when somebody has said something new: this is asked several times a second. */
+function votes(): Feedback {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(STORAGE); } catch { /* private */ }
+  if (!said || said.raw !== raw) said = { raw, votes: readFeedback() };
+  return said.votes;
+}
+/** "All of it" on the page How is it?, and the heart. */
+const wants = (): Wants => {
+  const said = votes(), { favorites } = settings.get();
+  return {
+    loved: (id) => favorites.includes('m:' + id) || said.get('engine:' + id)?.vote === 'Love', never: (id) => said.get('engine:' + id)?.vote === 'Pass',
+    pieces: (id) => { let n = 0; for (const [key, { vote }] of said) if (key.startsWith(`bed:${id}-`)) n += vote === 'Love' ? 1 : vote === 'Pass' ? -1 : 0; return Math.max(-1, Math.min(1, n / 3)); },
+  };
+};
+export const isNever = (id: string): boolean => wants().never(id);
+/** Never this song again, or yes, after all. While it plays, another one comes. */
+export function setNever(id: string, on: boolean): void {
+  const said = readFeedback(), now = said.get('engine:' + id)?.vote === 'Pass';
+  if (now !== on) keepFeedback(withReview(said, 'engine:' + id, 'Pass'));
+  if (on && settings.get().favorites.includes('m:' + id)) settings.set((s) => ({ favorites: s.favorites.filter((k) => k !== 'm:' + id) }));
+  if (on && id === state.modeId) nextSong();
+}
+/** The songs of a place: its own, and a few that go with it and with you. */
+export const sceneSongs = (at: string): string[] => songsAt(at, settings.get().habits, wants().never);
+let kept: { key: string; now: Suggestion } | undefined;
+/** One song for this minute, and why, in plain words. It stays the same until the hour, the weather, your body or your wishes change. */
+export function suggestion(s: SessionState = state): Suggestion {
+  const inp = inputs(s), { habits, favorites } = settings.get(), w = wants(), never = OCEAN_SONGS.filter(w.never), base = smartPick(inp);
+  const key = JSON.stringify([base, Math.floor(inp.hour), favorites, never, OCEAN_SONGS.filter(w.loved)]);
+  if (kept?.key !== key) kept = { key, now: suggest(OCEAN_SONGS, habits, inp, Date.now(), w) };
+  return kept.now;
+}
+/** Lull opens: with this song, or with the one it suggests. Nobody chose it, so the places bring theirs as soon as you swim on. */
+export function openWith(id?: string): void {
+  const { auto } = settings.get(), pick = id ?? suggestion().id;
+  if (!id) settings.set((s) => ({ habits: suggested(s.habits, pick) }));
+  selectMode(pick);
+  // Whether the day may choose later stays as it was.
+  settings.set({ auto });
+  set({ chosen: false });
 }
 
 /** Follow the day until you choose a sound yourself. */
@@ -301,7 +361,7 @@ function followDay(now: number): void {
   if (!settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
   const { mode } = autoPick();
   // Never pull anyone out of a sound they may have fallen asleep to.
-  if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) void play(mode);
+  if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) { if (inOcean()) settings.set((q) => ({ habits: suggested(q.habits, mode) })); void play(mode); }
 }
 
 let playRequest = 0;
@@ -311,11 +371,12 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   if (state.journeyReturning) settleJourneyReturn();
   if (!keepSession && (modeId !== state.modeId || !state.playing) && (state.sessionId || state.label)) {
     // Log the guided run under its session before the session is cleared.
-    if (state.playing && modeId !== state.modeId) { finishRun(); set({ startedAt: 0 }); }
+    if (state.playing && modeId !== state.modeId) { finishRun('left'); set({ startedAt: 0 }); }
     if (state.sessionId && state.timerKind !== 'none') set({ timerKind: 'none' });
     set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
   }
   if (!keepSession && modeId !== state.modeId) addRecent(`m:${modeId}`);
+  if (modeId !== state.modeId) set({ chosen: true });
   window.clearTimeout(fadeTimer);
   if (SLEEPY.has(modeId)) settings.set({ taste: planNight(myTaste()) });
   player.seed = nightSeed(myTaste());
@@ -332,7 +393,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
   if (request !== playRequest) return;
   player.setVolume(settings.get().volume);
   const changed = modeId !== state.modeId || !state.playing || state.onBreak;
-  if (modeId !== state.modeId) finishRun();
+  if (modeId !== state.modeId) finishRun('left');
   settings.set({ lastMode: modeId });
   const now = Date.now();
   set({
@@ -599,6 +660,7 @@ export function setHush(level: number, color = settings.get().hushColor): void {
 export function selectMode(id: string): void {
   id = modeById(replacementModeId(id)).id;
   settings.set({ auto: false });
+  set({ chosen: true });
   if (state.playing && state.sessionId && id === state.modeId) {
     finishRun();
     set({ startedAt: Date.now(), sessionProgress: 0 });
@@ -618,9 +680,62 @@ export function selectMode(id: string): void {
   }
 }
 
+// ---- The one ocean: every place has its song
+let crossing = false, place: string | null = null;
+/** You hear where you are. Called several times a second by the screen: `at` is the place you are in, `near` what is heard
+ *  there and how much of it, the nearest first (world/ocean/layers.ts). Null: the ocean is not on the screen any more. */
+export function crossTo(at: string | null, near: readonly { song: string; share: number }[] = []): void {
+  if (!!at !== crossing) { crossing = !!at; player.setBlend(crossing); }
+  const moved = !!place && at !== place;
+  place = at;
+  if (!at) return;
+  if (!isFollowing() || state.sessionId || state.onBreak || state.endingAt) return player.near('', 0);
+  // Where the song is one you never want, the one that plays goes on.
+  if (moved && at !== state.modeId && stageFor(at) && !isNever(at)) arrive(at);
+  const other = near.find((n) => n.song !== state.modeId && !isNever(n.song));
+  player.near(other?.song ?? '', other && near.some((n) => n.song === state.modeId) ? other.share : 0);
+}
+/** You swam into another place: its song is the one that plays now. The timer and everything else goes on. */
+function arrive(id: string): void {
+  finishRun('swam');
+  if (SLEEPY.has(id)) settings.set({ taste: planNight(myTaste()) });
+  settings.set({ lastMode: id });
+  set({ modeId: id, startedAt: state.playing ? Date.now() : 0, label: null, layerAdds: {} });
+  recompute(true);
+  updateMediaSession();
+}
+/** Whether the places bring their songs. A song of the worlds or one of your own lives nowhere, so it stays until you say otherwise. */
+export const isFollowing = (s: SessionState = state): boolean => !s.chosen && OCEAN_SONGS.includes(s.modeId);
+/** On: the place you are in plays its own song again. Off: what plays now stays with you wherever you swim. */
+export function followPlaces(on: boolean, at?: string): void {
+  if (!on) return set({ chosen: true });
+  settings.set({ auto: false });
+  if (state.sessionId) endSession();
+  if (at && isNever(at)) at = sceneSongs(at)[0];
+  set({ chosen: false });
+  if (at && at !== state.modeId && stageFor(at)) arrive(at);
+}
+
 // ---- Lock screen / headphone controls
-/** The next of the sixteen songs, or the one before. */
+/** What was heard before the song that plays, for the way back. */
+let trail: string[] = [];
+function nextInOcean(dir: 1 | -1): void {
+  const now = state.modeId, w = wants();
+  if (dir > 0) {
+    const id = nextOf(now, place && stageFor(place) ? place : now, trail, OCEAN_SONGS, settings.get().habits, hourNow(), Date.now(), w);
+    trail = [...trail, now].slice(-40);
+    return selectMode(id);
+  }
+  let back = trail.pop();
+  while (back && (w.never(back) || back === now)) back = trail.pop();
+  if (back) return selectMode(back);
+  const list = OCEAN_SONGS.filter((id) => id === now || !w.never(id)), i = list.indexOf(now);
+  selectMode(list[i < 0 ? 0 : (i - 1 + list.length) % list.length]);
+}
+export const previousSong = (): void => nextSong(-1);
+/** The next song, or the one before: of the sixteen in the Sea and on the ride, in the ocean of all eighteen without the ones you never want. */
 export function nextSong(dir: 1 | -1 = 1): void {
+  if (inOcean()) return nextInOcean(dir);
   const i = STAGE_IDS.indexOf(state.modeId);
   selectMode(STAGE_IDS[i < 0 ? 0 : (i + dir + STAGE_IDS.length) % STAGE_IDS.length]);
 }
@@ -643,6 +758,7 @@ let booted = false;
 export function boot(): void {
   if (booted) return;
   booted = true;
+  player.mixOf = (id) => ({ mix: mixFor(id, settings.get()), trims: settings.get().trims[id] ?? {} });
   updateSun();
   if (settings.get().useLocation) void enableLocation();
   window.setInterval(tick, 1000 * 5);
@@ -657,7 +773,7 @@ export function boot(): void {
       ms.setActionHandler('previoustrack', () => nextSong(-1));
     } catch { /* ignore */ }
   }
-  window.addEventListener('pagehide', finishRun);
+  window.addEventListener('pagehide', () => finishRun());
   player.onWatch = settings.get().alarm.on;
   window.addEventListener('visibilitychange', () => player.carryOn());
   if (onPhone) meetPhone();

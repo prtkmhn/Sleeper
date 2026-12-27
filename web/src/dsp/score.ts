@@ -56,6 +56,8 @@ export const motifs: Record<string, [number[], number[], number[], number[]]> = 
   ocean:       [[8],          [0, 2, 1, 0],       [],          [0, 2, 3, 0]],
   skipping:    [[3, 5],       [0, 3, 4, 2],       [11],        [0, 2, 3, 1]],
   journey:     [[0, 6],       [0, 1, 3, 2, 4],    [10, 13],    [0, 3, 2, 0]],
+  ice:         [[2],          [4, 2, 3, 1],       [10],        [0, 3, 4, 1]],
+  fire:        [[4],          [2, 1, 0],          [],          [0, 1, 0, 3]],
 };
 
 interface Arrangement {
@@ -90,6 +92,8 @@ export const arrangements: Record<string, Arrangement> = {
   skipping:    { span: 16, sustain: 3, octave:  1, length: 0.7,  pulse: [0, 6] },
   // A heart: two beats close together, then a rest.
   journey:     { span: 16, sustain: 2, octave:  0, length: 2.6,  pulse: [0, 2, 8, 10] },
+  ice:         { span: 16, sustain: 3, octave:  0, length: 3.5,  pulse: [] },
+  fire:        { span: 16, sustain: 4, octave: -1, length: 3.5,  pulse: [] },
 };
 
 export type SongSection = 'start' | 'grow' | 'big' | 'settle';
@@ -99,7 +103,7 @@ type Key = [seconds: number, energy: number, section: SongSection];
  *  fade: minutes over which a loop loses most of its energy, for the songs that end in sleep. */
 interface SongShape { keys: Key[]; loop?: number; fade?: number }
 
-// How each of the 16 songs moves. Energy .5 is the arrangement as written; less thins it, more fills it.
+// How each song moves. Energy .5 is the arrangement as written; less thins it, more fills it.
 export const songs: Record<string, SongShape> = {
   // Only sinks, and never comes back up.
   sleep: { keys: [[0, 0.42, 'start'], [28, 0.58, 'grow'], [80, 0.6, 'big'], [240, 0.42, 'settle'], [900, 0.24, 'settle'], [2400, 0.08, 'settle']] },
@@ -131,6 +135,10 @@ export const songs: Record<string, SongShape> = {
   skipping: { keys: [[0, 0.45, 'start'], [12, 0.6, 'grow'], [26, 1, 'big'], [44, 0.34, 'settle'], [62, 0.6, 'grow']], loop: 1 },
   // The eras shape it (shared/garden.json); this only lets it breathe.
   journey: { keys: [[0, 0.4, 'start'], [30, 0.55, 'grow'], [75, 0.72, 'big'], [120, 0.48, 'settle'], [160, 0.55, 'grow']], loop: 1 },
+  // The light in the ice comes and goes with the clouds far above.
+  ice: { keys: [[0, 0.34, 'start'], [32, 0.5, 'grow'], [84, 0.68, 'big'], [140, 0.4, 'settle'], [190, 0.5, 'grow']], loop: 1 },
+  // An ember: it glows, and it sinks.
+  fire: { keys: [[0, 0.36, 'start'], [36, 0.5, 'grow'], [96, 0.64, 'big'], [160, 0.4, 'settle'], [220, 0.5, 'grow']], loop: 1 },
 };
 
 /** The weather of a song, part by part: 0 clear, 1 the middle of it. The sound and the picture both read this. */

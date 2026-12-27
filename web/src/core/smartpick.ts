@@ -1,6 +1,6 @@
 // Smart pick: the soundscape that fits right now, from the time, the light, the weather and,
 // when you allow them, your steps and heart rate. Mirrored in Swift (LullCore/SmartPick.swift).
-import { STAGE_IDS, STAGES } from './stage';
+import { STAGE_IDS, stageFor } from './stage';
 import { NOISE_COLORS } from './modes';
 import { parsePrompt, SESSIONS } from './sessions';
 import type { LayerName, NoiseColor, WeatherCondition } from './types';
@@ -62,7 +62,10 @@ const moodWords: Record<string, readonly string[]> = {
   wake: ['wake', 'wake up', 'morning', 'sunrise', 'dawn', 'daybreak'],
   ocean: ['ocean', 'sea', 'shore', 'waves', 'surf', 'beach', 'tidal', 'whale song'],
   skipping: ['skipping stones', 'skip stones', 'pebble', 'ripples', 'playful'],
+  ice: ['ice', 'ice cave', 'cave', 'frozen', 'glacier'],
+  fire: ['fire vents', 'vents', 'embers', 'ember', 'volcano'],
 };
+const NAMED = [...STAGE_IDS, 'ice', 'fire'];
 
 const normalizeMood = (value: string): string => value.toLowerCase()
   .normalize('NFKD')
@@ -70,11 +73,11 @@ const normalizeMood = (value: string): string => value.toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-const stageNames = new Map(STAGE_IDS.flatMap((id) => [[normalizeMood(STAGES[id].name), id], [id, id]]));
+const stageNames = new Map(NAMED.flatMap((id) => [[normalizeMood(stageFor(id)!.name), id], ...(id === 'fire' ? [] : [[id, id]])] as [string, string][]));
 
 /** A direct stage name wins. For a description, a specific phrase outweighs broad mood words. */
 export function pickMood(text: string, fallback = 'relax'): string {
-  return moodMatch(text) ?? (STAGE_IDS.includes(fallback) ? fallback : 'relax');
+  return moodMatch(text) ?? (NAMED.includes(fallback) ? fallback : 'relax');
 }
 
 /** The sound the words ask for, or null when they name none. */
@@ -87,7 +90,7 @@ function moodMatch(text: string): string | null {
   let match: string | null = null;
   let best = 0;
   let first = Infinity;
-  for (const id of STAGE_IDS) {
+  for (const id of NAMED) {
     for (const word of moodWords[id] ?? []) {
       const at = query.indexOf(` ${word} `);
       const score = word.split(' ').length * 25 + word.length;

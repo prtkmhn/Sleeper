@@ -249,8 +249,10 @@ export class Friends {
   }
 
   /** The beat runs on by itself and leans towards the recording's own, so it never jumps when a new piece comes in. */
+  /** What this moment asks for (core/lean.ts): how fast they go where the recording has no beat of its own, and how much they play. */
+  lean = { tempo: 1, energy: 0 };
   private keepTime(dt: number, bed: Bed, playing: boolean, tide: number, tempo: number): void {
-    const p = this.pace, to = bed.bpm ?? (bed.tempo || tempo), its = bed.beats;
+    const p = this.pace, to = bed.bpm ?? (bed.steps ? tempo : (bed.tempo || tempo) * this.lean.tempo), its = bed.beats;
     p.bpm = p.beat ? p.bpm + (to - p.bpm) * Math.min(1, dt / 1.2) : to;
     if (playing) {
       let lean = 0;
@@ -258,7 +260,7 @@ export class Friends {
       p.beat += dt * p.bpm / 60 * (1 + clamp(lean * 1.2, -.25, .25));
     }
     // What is strong for this recording is only known once some of it has been heard.
-    const energy = clamp(.15 + .7 * tide + .4 * (playing ? bed.swell * Math.min(1, this.heardFor / 10) : -1));
+    const energy = clamp(.15 + .7 * tide + 1.2 * this.lean.energy + .4 * (playing ? bed.swell * Math.min(1, this.heardFor / 10) : -1));
     p.energy += (energy - p.energy) * Math.min(1, dt / .5);
   }
 
