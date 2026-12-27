@@ -5,7 +5,7 @@ import { settings, useSettings } from '../../../state/store';
 import { useRide } from '../../ride/kit';
 import { Sheet, Word } from '../kit';
 import { SongRow } from './SongRow';
-import { ownSongs, worldSongs } from './worlds';
+import { ownSongs, worldSongs } from './more-songs';
 
 /** More songs: a new one from your words, the long journey, what the day wants, and then the songs of every world. */
 export function Worlds() {

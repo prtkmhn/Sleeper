@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGE_IDS, STAGES } from '../../../core/stage';
-import { halfHigh, homeAt, layNames, settle, type NameAt, type Room } from './names';
+import { halfHigh, homeAt, layNames, settle, type NameAt, type Room } from './laying';
 
 /** As wide as the letters are on that screen. */
 const all = (size: number, h = 22): NameAt[] => STAGE_IDS.map((id) => ({ id, x: 0, y: 0, w: STAGES[id].name.length * size * .23 + 9, h }));

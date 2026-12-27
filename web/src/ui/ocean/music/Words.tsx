@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Glyph } from '../../ride/glyphs';
 import { useRide } from '../../ride/kit';
 import { Sheet } from '../kit';
-import { songFromWords } from './worlds';
+import { songFromWords } from './more-songs';
 
 export const WISHES = ['Rain on a wooden boat', 'Slow piano for a tired evening', 'Bright, for a morning run', 'A lullaby under the ice'];
 /** A new song from your words. It is made here on the device, then it plays, and it stays under More songs. */

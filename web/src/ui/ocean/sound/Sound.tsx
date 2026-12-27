@@ -8,7 +8,7 @@ import { guess, useRide, useUnit, type Box } from '../../ride/kit';
 import { oceanHand } from '../../ride/ocean-hand';
 import { Held, type Holds } from '../Held';
 import { Bow, Sheet } from '../kit';
-import { settle, type NameAt } from '../music/names';
+import { settle, type NameAt } from '../music/laying';
 import { levelOf, setLevel } from './level';
 import './sound.css';
 

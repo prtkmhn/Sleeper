@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { STAGE_IDS, stageFor } from '../../../core/stage';
 import type { OceanView } from '../../../world/ocean/view';
 import { everyFrame } from '../../../world/pace';
-import { halfHigh, layNames, type NameAt, type Room } from './names';
+import { halfHigh, layNames, type NameAt, type Room } from './laying';
 import './music.css';
 
 export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** The song that plays. */ now: string; room: Room; /** The arrow back stands in the corner: no name under it. */ back?: NameAt; onSong(id: string): void }) {
