@@ -32,6 +32,24 @@ export class LullPlayer {
     if (!this.main || !this.ctx) return;
     this.main.gain.setTargetAtTime(active ? 0 : 1, this.ctx.currentTime, active ? .025 : .12);
   }
+  /** The iPhone shell implements vibrate with its soft impact generator.
+   * On Safari a low, filtered breath of noise bypasses the music fade. */
+  tickChoice(): void {
+    if (navigator.vibrate?.(6)) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const sample = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .045), ctx.sampleRate);
+    const data = sample.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < data.length; i++) {
+      low += (Math.random() * 2 - 1 - low) * (1450 / ctx.sampleRate);
+      data[i] = low * .07 * Math.sin(Math.PI * i / data.length) ** 2;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = sample; source.connect(ctx.destination);
+    source.onended = () => source.disconnect();
+    source.start();
+  }
   private node?: AudioWorkletNode | ScriptProcessorNode;
   private fallback?: LullEngine;
   private listeners = new Set<Listener>();

@@ -282,3 +282,23 @@ describe('your votes steer the music', () => {
     }
   }, 60_000);
 });
+
+it('uses the prefetched recording and retires the previous voices before starting it', async () => {
+  const requests: string[] = [];
+  const old = piece('old'), next = piece('new');
+  const s = setup([old], {
+    list: async () => ({ version: 1, songs: { ...list([old]).songs, study: list([next]).songs.focus } }),
+    fetch: async p => { requests.push(p.file); return p.file as unknown as ArrayBuffer; },
+  });
+  await s.start();
+  await s.run(3);
+  await s.beds.neighbours(['study']);
+  expect(await s.beds.prepare('study', () => true)).toBe(true);
+  expect(s.clock.played.some(v => v.file === 'new')).toBe(false);
+  s.beds.choose('study');
+  expect(requests.filter(id => id === 'new')).toHaveLength(1);
+  const start = s.clock.played.find(v => v.file === 'new')!.at;
+  const prior = s.clock.played.filter(v => v.file === 'old');
+  expect(prior.length).toBeGreaterThan(0);
+  expect(prior.every(v => v.until <= start)).toBe(true);
+});

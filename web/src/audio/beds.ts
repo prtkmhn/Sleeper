@@ -2,6 +2,7 @@
 // decoded, and joins each to the next with about ten seconds of both, in whole bars where both have a beat. The sound goes into the engine (dsp/bed.ts), which sets
 // its level with everything else. There is always a next piece on the clock: until the real one is ready, that is the
 // same piece again, so a slow or lost download is never heard as silence.
+import { OCEAN_SONGS } from '../core/stage';
 import { keys } from '../dsp/score';
 import type { BedPlan } from '../dsp/bed';
 import { bedId, readFeedback, type Vote } from '../core/auditions';
@@ -221,7 +222,75 @@ export class Beds {
     this.ctx = this.out = undefined;
   }
 
+  // Keep compressed neighbours only. Decode one selection, never four whole
+  // recordings, and hand its buffer directly to the normal scheduling path.
+  private nearby = new Map<string, { stop: AbortController; piece: BedPiece; bytes: Promise<ArrayBuffer> }>();
+  private selected?: { id: string; current: () => boolean; ready?: Playing['ready'] };
+  private opening(id: string) {
+    const spec = this.wanted(id);
+    const saved = this.nearby.get(id);
+    if (saved && spec?.pieces.includes(saved.piece)) return saved;
+    const piece = spec?.pieces[Math.floor(this.random() * spec.pieces.length)];
+    if (!piece) return;
+    const stop = new AbortController();
+    const item = { stop, piece, bytes: this.host.fetch(piece, stop.signal) };
+    this.nearby.set(id, item);
+    void item.bytes.catch(() => { if (this.nearby.get(id) === item) this.nearby.delete(id); });
+    return item;
+  }
+  private window = 0;
+  async neighbours(ids: string[]) {
+    const version = ++this.window;
+    for (const [id, item] of this.nearby) if (!ids.includes(id)) {
+      item.stop.abort();
+      this.nearby.delete(id);
+    }
+    if (!ids.length) { this.selected = undefined; return; }
+    await this.load();
+    if (version === this.window) for (const id of ids) if (id !== this.id) this.opening(id);
+  }
+  /** Called only after settling. The new recording has no connection to the
+   * output until choose consumes it. A superseded decode is discarded. */
+  async prepare(id: string, current: () => boolean): Promise<boolean> {
+    await this.load();
+    if (!current()) return false;
+    if (!this.songs && OCEAN_SONGS.includes(id)) throw Error('Music list unavailable');
+    const item = this.opening(id);
+    if (!item) {
+      this.selected = { id, current };
+      return true;
+    }
+    const bytes = await item.bytes;
+    if (!current()) return false;
+    const { piece } = item;
+    const buffer = await this.host.decode(bytes.slice(0), piece.rate ?? 48000);
+    if (!current()) return false;
+    if (piece.mend) mend(buffer, piece.mend);
+    this.selected = { id, current, ready: { piece, buffer } };
+    return true;
+  }
+
   choose(id: string): void {
+    const pending = this.selected;
+    this.selected = undefined;
+    if (pending?.id === id && pending.current() && this.id !== id) {
+      // The wheel has faded the output down already. Retire both sides of
+      // any previous blend before connecting the chosen recording.
+      for (const old of this.both) { old.stop.abort(); this.silence(old); }
+      for (const old of this.leaving) this.silence(old.song);
+      this.leaving = [];
+      this.guest = undefined;
+      this.lean = this.want = this.clash = 0;
+      this.id = id;
+      this.song = this.make(id);
+      if (this.song && pending.ready && this.song.spec.pieces.includes(pending.ready.piece)) {
+        this.song.ready = pending.ready;
+        this.song.asked.add(pending.ready.piece);
+      }
+      this.report(PATIENCE);
+      this.tick();
+      return;
+    }
     if (id === this.id) return;
     if (this.blends && this.playing && this.id) return this.trade(id);
     this.id = id;
