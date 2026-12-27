@@ -1,0 +1,16 @@
+/* The morning page and the night's lines in Settings. Words on the water, nothing else. */
+.morning { position:absolute; left:0; right:0; top:calc(var(--y0) - 6 * var(--u)); bottom:var(--y1); display:flex; flex-direction:column; align-items:center; padding:0 24px; text-align:center; text-shadow:var(--shadow); }
+.morning p { margin:0; } .morning-asks { font:700 calc(21 * var(--u))/1.3 var(--sans); }
+.morning-says { display:flex; flex-wrap:wrap; justify-content:center; gap:0 calc(30 * var(--u)); margin-top:calc(26 * var(--u)); } .morning-says .word { min-height:72px; padding:0 6px; } .morning-says .word b { font-size:calc(42 * var(--u)); transition:color .3s; }
+.morning-says .word:active { transform:scale(.95); }
+.morning-tells { max-width:calc(330 * var(--u)); margin-top:calc(16 * var(--u)) !important; font:500 calc(18.5 * var(--u))/1.4 var(--sans); text-wrap:balance; }
+.morning-more, .night-say { min-height:48px; padding:0 4px; color:var(--on,#ffd98a); font:700 calc(18 * var(--u,1px))/1.25 var(--sans); text-align:inherit; text-shadow:var(--shadow); touch-action:manipulation; }
+.morning-tonight { margin-top:auto; padding-bottom:calc(8 * var(--u)); animation:morning-in 1.2s both; } @keyframes morning-in { from { opacity:0; } }
+@media (max-height:480px) and (orientation:landscape) { .morning-says { margin-top:0; } .morning-tells { margin-top:0 !important; max-width:none; } .morning-says .word { min-height:52px; } }
+
+.night-line { width:100%; padding:calc(10 * var(--u,1px)) 0; text-align:left; color:var(--cream,#fbf3e2); text-shadow:var(--shadow); }
+.night-line > button[role=switch] { display:flex; justify-content:space-between; align-items:baseline; gap:18px; width:100%; min-height:48px; color:inherit; text-align:left; text-shadow:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.night-line b { font:400 calc(28 * var(--u,1px))/1.15 var(--serif); } .night-line i { font:700 calc(19 * var(--u,1px))/1 var(--sans); font-style:normal; } .night-line [aria-checked=true] i { color:var(--on,#ffd98a); }
+.night-line p { margin:2px 0 0; font:500 calc(17 * var(--u,1px))/1.4 var(--sans); opacity:.94; }
+.night-says { display:flex; flex-wrap:wrap; gap:0 22px; }
+.night-tide { display:block; height:3px; margin:10px 0 8px; border-radius:2px; background:rgba(251,243,226,.3); overflow:hidden; } .night-tide > span { display:block; height:100%; border-radius:2px; background:var(--on,#ffd98a); transform-origin:left; transition:transform .6s; }

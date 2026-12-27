@@ -224,7 +224,17 @@ export class LullPlayer {
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
   setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
-  setHush(level: number, color: NoiseColor): void { this.send({ type: 'hush', level, color }); }
+  private hushed: { level: number; color: NoiseColor } = { level: 0, color: 'pink' };
+  private cover = 0;
+  setHush(level: number, color: NoiseColor): void { this.hushed = { level, color }; this.sendHush(); }
+  /** Soft noise over snoring (night/snore.ts), on top of what you set yourself and without changing it: 0 none, 1 all of it. */
+  setCover(k: number): void { if (k !== this.cover) { this.cover = k; this.sendHush(); } }
+  private sendHush(): void {
+    const { level, color } = this.hushed, k = this.cover;
+    this.send({ type: 'hush', level: level + (Math.max(.5, Math.min(1, level + .15)) - level) * k, color: k && !level ? 'brown' : color });
+  }
+  /** How far the head is turned, in radians (night/head.ts). */
+  setTurn(angle: number): void { this.send({ type: 'turn', angle }); }
   // On cold launch, shader compilation can outlast the entire solo. Open
   // the audio context in the gesture but hold its first downbeat for the reef.
   private waitingForWater = 0;

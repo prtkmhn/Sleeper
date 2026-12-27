@@ -1,3 +1,4 @@
+import { resting } from '../../night/rest';
 import { controls, everyFrame } from '../../world/pace';
 import { TIDE_DROPS, TIDE_N, type TideLook } from '../../world/tide';
 import type { V3 } from '../../world/math';
@@ -164,9 +165,11 @@ export function pour(): () => void {
   controls.look = look;
   // Where the sea cannot be drawn there are no pictures to move along with, so the water keeps its own time.
   let raf = 0;
-  const alone = () => { raf = requestAnimationFrame(alone); frame(performance.now()); };
+  // Hidden, or asleep in the dark, there is nothing to see and nothing is drawn.
+  const unseen = () => document.hidden || resting.on;
+  const alone = () => { raf = unseen() ? 0 : requestAnimationFrame(alone); if (raf) frame(performance.now()); };
   const drawn = (ms: number) => { cancelAnimationFrame(raf); raf = 0; frame(ms); };
-  const watch = setInterval(() => { if (!raf && performance.now() - last > 600) alone(); }, 600);
+  const watch = setInterval(() => { if (!raf && !unseen() && performance.now() - last > 600) alone(); }, 600);
   everyFrame.add(drawn);
   return () => { clearInterval(watch); cancelAnimationFrame(raf); everyFrame.delete(drawn); if (controls.look === look) controls.look = null; };
 }

@@ -21,6 +21,7 @@ import { Visual } from './Visual';
 import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZOOM_STEP, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
+import { resting } from '../night/rest';
 import { Down } from './icons';
 import { Tools, type ToolId } from './Tools';
 import { Coach, DID } from './guide/Coach';
@@ -83,7 +84,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
-      })).then((w) => { sh.world = w; w.setMaxFps?.(30); w.start?.(); return w; }); // still water at 30, touches at 60
+      })).then((w) => { sh.world = w; w.setMaxFps?.(30); if (!document.hidden) w.start?.(); return w; }); // still water at 30, touches at 60
       shared = sh;
     }
     const sh = shared;
@@ -93,7 +94,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
-    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop?.(); else w.start?.(); };
+    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden || resting.on) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
       dead = true; document.removeEventListener('visibilitychange', vis);
@@ -190,7 +191,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   const stage = stageFor(s.modeId);
   const title = s.label ?? sp?.name ?? stage?.name ?? base.name;
-  useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
+  // Nobody looks at a hidden page, so it does not count the seconds.
+  useEffect(() => {
+    const count = () => { if (!document.hidden) setNow(Date.now()); }, i = window.setInterval(count, 1000);
+    document.addEventListener('visibilitychange', count); return () => { window.clearInterval(i); document.removeEventListener('visibilitychange', count); };
+  }, []);
 
   // The controls are water too: same light, same colours, same wind.
   useEffect(() => pour(), []);
@@ -280,9 +285,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Opened while the sea was still loading: show it as soon as there is one.
   useEffect(()=>{ if(mapOn) api?.zoom?.(1); },[api]);
   useEffect(()=>{
-    const map=()=>openMap(true), tools=()=>ride?setPage('more'):setMenu(true), how=()=>ride?setPage('help'):setHelp(true);
-    window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools); window.addEventListener('lull-help',how);
-    return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); window.removeEventListener('lull-help',how); };
+    const map=()=>openMap(true), tools=()=>ride?setPage('more'):setMenu(true), how=()=>ride?setPage('help'):setHelp(true), any=(e:Event)=>{ if(ride) setPage((e as CustomEvent<PageId>).detail); };
+    window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools); window.addEventListener('lull-help',how); window.addEventListener('lull-page',any);
+    return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); window.removeEventListener('lull-help',how); window.removeEventListener('lull-page',any); };
   },[api,ride]);
   const peekRealm = (id:string) => api?.mapHover?.(id);
   const pickRealm = (id:string) => {
@@ -437,7 +442,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const timerLeft = s.timerEndsAt && s.timerMinutes ? (s.timerEndsAt - now) / (s.timerMinutes * 60000) : 1;
   // The morning after a sleep sound, one tap teaches tonight's music.
   const woke = st.lastSleep ? (now - st.lastSleep.at) / 3600000 : Infinity;
-  const morning = !mapOn && !era && date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
+  const morning = !mapOn && !era && !(ride && st.whole) && /* the ocean has its own page for it (night/Morning.tsx) */ date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const list = stagesIn(stage?.world ?? realm);
   const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]

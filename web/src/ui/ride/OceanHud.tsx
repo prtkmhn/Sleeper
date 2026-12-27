@@ -10,6 +10,7 @@ import { homeOf, nightAt } from '../../world/ride/realms';
 import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
 import { countdown } from '../format';
 import { want } from '../water/tide';
+import { useRest } from '../../night/rest';
 import { useAsleep } from './asleep';
 import { crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
@@ -51,6 +52,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // ---- asleep: the timer has ended and the music is gone; only a touch brings it back
   const asleep = useRef(false), ended = () => { const { playing, starting } = getSession(); return asleep.current && !playing && !starting; }, [covered, setCovered] = useState(false), under = useRef(false), [lit, setLit] = useState(true), dark = ended() && !lit;
   useAsleep(dark, () => { asleep.current = false; setLit(true); }, () => { asleep.current = true; setLit(false); });
+  useRest(world, dark);
   // The strand folds up by itself, and the name of a place goes again.
   useEffect(() => { if (!open) return; const t = window.setTimeout(() => { if (!document.activeElement?.matches('.ocean-knot :focus-visible')) setOpen(false); }, REST); return () => clearTimeout(t); }, [open, s.playing]);
   useEffect(() => { setNamed(true); const t = window.setTimeout(() => setNamed(false), 5200); return () => clearTimeout(t); }, [title, away]);
@@ -66,7 +68,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { ride.onPlace = (id) => { navigator.vibrate?.(12); act.current.onSong(id); }; return () => { ride.onPlace = undefined; }; }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
   useEffect(() => {
-    const send = (touched = -1) => ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });
+    const send = (touched = -1) => document.hidden ? undefined : ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });
     send(); const t = window.setInterval(send, 220);
     ride.onJoin = (slot) => send(slot);
     return () => { clearInterval(t); ride.onJoin = undefined; noCrew(ride); for (let i = 0; i < 5; i++) player.friend(i, null, 0); };

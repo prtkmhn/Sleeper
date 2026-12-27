@@ -11,8 +11,8 @@ export const can: Readonly<Partial<Record<Skill, boolean>>> = { ...(globalThis a
 /** Last night as Health has it, in minutes. */
 export interface Slept { asleep: number; deep: number; rem: number }
 
-/** The phone's microphone listens for snoring, or stops. False: it may not, or not from behind the lock screen. */
-export const listenOnPhone = async (on: boolean): Promise<boolean> => !!can.snore && await tellPhone('snore', { on }) === true;
+/** The phone's microphone listens for snoring, or stops. no: it may not. later: not from behind the lock screen. */
+export const listenOnPhone = async (on: boolean): Promise<'on' | 'no' | 'later'> => { const said = can.snore ? await tellPhone('snore', { on }) : null; return said === 'on' || said === 'no' ? said : 'later'; };
 /** AirPods tell how the head turns, or stop. */
 export const followHead = async (on: boolean): Promise<boolean> => !!can.head && await tellPhone('head', { on }) === true;
 /** The screen stays on, or may go dark again. */

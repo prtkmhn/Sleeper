@@ -17,6 +17,7 @@ import type { LayerName, LayerTrims, ModeSpec, NoiseColor, SoundParams } from '.
 import { LAYER_NAMES } from '../core/types';
 import type { Lives, Parts, Voice } from '../core/voices';
 import { PARTS, VOICES } from '../core/voices';
+import { Turn } from './turn';
 import { ColoredNoise, FdnReverb, OnePole, Svf, TWO_PI, panGains, softClip } from './primitives';
 import { HumVoice, BurstVoice, Drift, DropVoice, KickVoice, PadVoice } from './voices';
 import { Extras } from './extras';
@@ -440,6 +441,10 @@ export class LullEngine {
     this.hushColor = color;
     if (this.band) this.tintNoise(color);
   }
+
+  private readonly turn = new Turn();
+  /** Your head turned: the music stays where it was. Radians, 0 is straight on. */
+  setTurn(angle: number): void { this.turn.target = Math.max(-.6, Math.min(.6, angle)); }
 
   /** Which recordings sound when, or none. Their sound itself comes in with process(). */
   setBed(plan: BedPlan): void { this.bed.plan(plan); }
@@ -1136,6 +1141,7 @@ export class LullEngine {
   // ---------------------------------------------------------------- audio
 
   private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number, bedL?: Float32Array, bedR = bedL) {
+    const turn = this.turn; turn.begin(n);
     b.bank = this.bank;
     b.rates = this.targetRate;
     b.parts = this.parts;
@@ -1235,6 +1241,7 @@ export class LullEngine {
       }
       mix.tick(a, c);
       a = mix.left; c = mix.right;
+      if (turn.on) { turn.tick(a, c); a = turn.left; c = turn.right; }
       if (this.hushGain > 1e-4) {
         a += this.noiseL.tick() * this.hushGain;
         c += this.noiseR.tick() * this.hushGain;
@@ -1256,6 +1263,7 @@ export class LullEngine {
     if (this.band) return this.renderBand(this.band, outL, outR, frames, bedL, bedR);
     const m = this.mode;
     const sr = this.sr;
+    const turn = this.turn; turn.begin(frames);
     const lv = this.lv;
     const { birds, thunder, crickets } = this.extras.hits;
     const sea = this.ocean.hits;
@@ -1557,8 +1565,9 @@ export class LullEngine {
       this.dcR.x = R;
       this.dcR.y = yr;
       const g = this.gain * 1.8;
-      const ol = softClip(yl * g);
-      const or = softClip(yr * g);
+      if (turn.on) turn.tick(yl, yr);
+      const ol = softClip((turn.on ? turn.left : yl) * g);
+      const or = softClip((turn.on ? turn.right : yr) * g);
       outL[n] = ol;
       outR[n] = or;
       if (updateFilter) this.telemetry.level = this.smLevel.tick(Math.abs(ol) + Math.abs(or));
