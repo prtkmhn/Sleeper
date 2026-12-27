@@ -1,16 +1,19 @@
 import { useEffect } from 'react';
 import type { World } from '../world';
+import './rest.css';
 
 /** The sea is asleep and dark: not one picture is drawn until somebody wakes it. */
 export const resting = { on: false };
 /** So long the sea needs to go dark. */
 const FADE = 12000;
-/** Draws nothing more once the timer has ended and it is dark (ui/ride/asleep.ts). The first touch, and the sea moves again. */
+/** Draws nothing more once the timer has ended and it is dark (ui/ride/asleep.ts), or somebody chose the dark (ui/ocean/gear/Night.tsx). The first touch, and the sea moves again. */
 export function useRest(world: World, dark: boolean): void {
   useEffect(() => {
     if (!dark) return;
-    const t = window.setTimeout(() => { resting.on = true; world.stop?.(); }, FADE);
-    return () => { clearTimeout(t); if (!resting.on) return; resting.on = false; if (!document.hidden) world.start?.(); };
+    // From now on it is black behind the picture, so nothing shines through while it comes and goes.
+    document.documentElement.dataset.slept = '';
+    const t = window.setTimeout(() => { resting.on = true; world.stop?.(); document.documentElement.dataset.still = ''; }, FADE);
+    return () => { clearTimeout(t); if (!resting.on) return; resting.on = false; delete document.documentElement.dataset.still; if (!document.hidden) world.start?.(); };
   }, [world, dark]);
 }
 
@@ -19,3 +22,7 @@ export const dawnAt = (progress: number): number => { const t = Math.min(1, Math
 /** How high the light stands for a hand in the dark: enough to find the lantern. */
 export const DIM = .1;
 export const isNight = (now: number): boolean => { const h = new Date(now).getHours(); return h >= 21 || h < 5; };
+/** Woken in the night, the whole picture stays dim too, until music plays or the day comes. */
+export function useDim(on: boolean): void {
+  useEffect(() => { document.documentElement.toggleAttribute('data-dim', on); return () => document.documentElement.removeAttribute('data-dim'); }, [on]);
+}

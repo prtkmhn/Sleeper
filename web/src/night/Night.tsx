@@ -12,7 +12,7 @@ import { goOn, resume } from './offline';
 
 /** Opens a page of the ocean from anywhere (ui/Garden.tsx). */
 export const openPage = (page: string): void => { window.dispatchEvent(new CustomEvent('lull-page', { detail: page })); };
-const asleep = () => document.documentElement.dataset.asleep !== undefined;
+const DARK = ['data-asleep', 'data-dusk'], asleep = () => DARK.some((a) => document.documentElement.hasAttribute(a));
 
 /** Writes a note every minute and at the end, so a page that dies in the night is remembered too. */
 function useNotes(playing: boolean, song: string) {
@@ -59,7 +59,7 @@ function useScreen(on: boolean, ocean: boolean, playing: boolean, ending: boolea
       clearTimeout(t); hold(left > 0); if (left > 0) t = window.setTimeout(see, left * 1000 + 200);
     };
     const touch = () => { touched = Date.now(); see(); }, back = () => { if (!document.hidden) touched = Date.now(); see(); };
-    const dark = new MutationObserver(see); dark.observe(document.documentElement, { attributes: true, attributeFilter: ['data-asleep'] });
+    const dark = new MutationObserver(see); dark.observe(document.documentElement, { attributes: true, attributeFilter: DARK });
     // At the end of a touch: a browser gives the screen only to a finger that has let go, and a long swim counts to its end.
     for (const n of ['pointerup', 'keydown']) addEventListener(n, touch, true); document.addEventListener('visibilitychange', back); see();
     return () => { dark.disconnect(); clearTimeout(t); for (const n of ['pointerup', 'keydown']) removeEventListener(n, touch, true); document.removeEventListener('visibilitychange', back); hold(false); };
@@ -79,7 +79,7 @@ function useMorning(ocean: boolean) {
     };
     // Let the sea come up first. A sleeping one is woken by a touch, and then it is morning.
     const soon = () => { clearTimeout(t); t = window.setTimeout(look, 900); }; let t = 0; soon();
-    const woken = new MutationObserver(() => { if (!asleep()) soon(); }); woken.observe(document.documentElement, { attributes: true, attributeFilter: ['data-asleep'] });
+    const woken = new MutationObserver(() => { if (!asleep()) soon(); }); woken.observe(document.documentElement, { attributes: true, attributeFilter: DARK });
     document.addEventListener('visibilitychange', soon);
     return () => { clearTimeout(t); woken.disconnect(); document.removeEventListener('visibilitychange', soon); };
   }, [ocean]);

@@ -15,7 +15,7 @@ import { Names } from '../ocean/music/Names';
 import { levelOf, setLevel } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
 import { want } from '../water/tide';
-import { dawnAt, DIM, isNight, useRest } from '../../night/rest';
+import { dawnAt, DIM, isNight, useDim, useRest } from '../../night/rest';
 import { useAsleep } from './asleep';
 import { crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
@@ -59,7 +59,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // Woken in the night there is only a dim light, until music plays again. The alarm brings the sun up, and after it nobody is put to sleep.
   const woken = useRef(false), dawn = s.sessionId === 'wakeup';
   useAsleep(dark, () => { asleep.current = false; woken.current = true; setLit(true); }, () => { asleep.current = true; setLit(false); });
-  useRest(world, dark);
+  useRest(world, dark); useDim(woken.current && !s.playing && isNight(now));
   // The words go again by themselves, unless the keys stand on one of them. The name of a song comes with the song.
   useEffect(() => { if (!open) return; const t = window.setTimeout(() => { if (!five.current?.querySelector(':focus-visible')) setOpen(false); }, REST); return () => clearTimeout(t); }, [open, sounds]);
   const last = useRef(''); useEffect(() => { if (!sounds || away || last.current === title) return; last.current = title; setNamed(true); const t = window.setTimeout(() => setNamed(false), 5200); return () => { clearTimeout(t); setNamed(false); }; }, [title, away, sounds]);
