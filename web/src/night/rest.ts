@@ -26,3 +26,12 @@ export const isNight = (now: number): boolean => { const h = new Date(now).getHo
 export function useDim(on: boolean): void {
   useEffect(() => { document.documentElement.toggleAttribute('data-dim', on); return () => document.documentElement.removeAttribute('data-dim'); }, [on]);
 }
+/** At night, with nobody touching it for a minute, the sea moves like a film: 24 pictures a second instead of 30. The first touch and it is as quick as ever. */
+export function useNightPace(world: World, night: boolean): void {
+  useEffect(() => {
+    if (!night) return;
+    let t = 0; const still = () => { clearTimeout(t); world.setMaxFps?.(30); t = window.setTimeout(() => world.setMaxFps?.(24), 60e3); };
+    still(); addEventListener('pointerdown', still, true); addEventListener('keydown', still, true);
+    return () => { clearTimeout(t); world.setMaxFps?.(30); removeEventListener('pointerdown', still, true); removeEventListener('keydown', still, true); };
+  }, [world, night]);
+}
