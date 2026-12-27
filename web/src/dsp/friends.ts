@@ -10,6 +10,9 @@ import { MAX_MIDI } from './soft';
 export type FriendVoice = 'piano' | 'strings' | 'flute' | 'clarinet';
 /** `level`: how loud, 0..4, 1 as ever; it follows softly. `now`: play at once, a finger asked. */
 export interface FriendAsk { slot: number; voice: FriendVoice | null; pan: number; level?: number; now?: boolean }
+/** What somebody makes an animal play besides its long notes. `taps`: a rhythm it learns, seconds from the first tap. `with`: the slot of another one, the two
+ *  take turns for so many `seconds`. `up`: a finger leads it, -1 low .. 1 high, null: it lets go. All of it on notes of the chord, as loud as its other notes. */
+export interface Figure { slot: number; taps?: readonly number[]; with?: number; seconds?: number; up?: number | null }
 /** `beat`: beats of music so far. It only ever goes forward, on the recording's own beat where it has one. `energy` 0..1. */
 export interface Pace { bpm: number; beat: number; energy: number }
 
@@ -28,6 +31,12 @@ const QUIET = .4;
 /** Two notes never begin closer together than this, unless a finger asked. */
 const APART = .12;
 const VOICES = 4, STEP = 8;
+/** A rhythm it was taught comes again this often, then it goes back to its own ways. Its notes stand no closer than this, and there are no more of them. */
+const AGAIN = 10, CLOSEST = .11, TAPS = 12;
+/** How a little line rises and falls, in half steps; every note of it still goes to the nearest one of the chord. */
+const LINE = [0, 3, 7, 4, 0, 5, 9, 5], CALL = [0, 4, 7, 3], REPLY = [7, 4, 0, 4];
+/** Seconds between two notes while a finger leads it, and how far it has to be led for a new one. */
+const LED = .26, LEAP = 2;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 /** From a song for sleep to one for running. */
 const slowToFast = (bpm: number, slow: number, fast: number) => slow + (fast - slow) * clamp((bpm - 48) / 72);
@@ -78,6 +87,10 @@ class Friend {
   now = false;
   run = false;
   waits = 0;
+  /** A little line it plays: when its notes begin, in seconds from its start; which one is next; how high they lie; how long until it comes again, and how often. */
+  line: number[] = []; from = 0; at = 0; shape = LINE; base = 60; round = 0; left = 0;
+  /** Where a finger holds it, -1..1, and when it last got a new note. */
+  up: number | null = null; led = -9;
   tones: Tone[];
   cur?: Tone;
   heard = 0;
@@ -141,6 +154,7 @@ export class Friends {
     f.due = clamp(level, 0, 4);
     if (voice && voice === f.voice && now) { f.now = true; f.next = this.clock; }
     if (voice === f.voice) return;
+    f.line = []; f.up = null;
     f.voice = voice; if (f.here <= 0) f.size = f.due;
     if (!voice) return;
     if (f.here <= 0) f.midi = -1;
@@ -153,6 +167,30 @@ export class Friends {
     let k = 1;
     for (const o of this.all) if (o !== f && o.voice && !o.now) { o.run = true; o.next = this.clock + gap * k++; }
   }
+
+  /** Teaches one a rhythm, lets two of them take turns, or leads one up and down. */
+  figure({ slot, taps, with: other, seconds = 16, up }: Figure): void {
+    const f = this.all[slot], o = other === undefined ? undefined : this.all[other], { bpm } = this.pace; if (!f?.voice) return;
+    if (up !== undefined) {
+      f.up = up === null ? null : clamp(up, -1, 1); if (up === null) return;
+      f.line = []; if (f.midi < 0 || Math.abs(this.led(f) - f.midi) > LEAP && this.clock - f.led > LED) { f.now = true; f.next = f.led = this.clock; }
+    }
+    if (taps && taps.length > 1) {
+      const line: number[] = []; for (const t of taps) if (line.length < TAPS && (!line.length || t - taps[0] - line[line.length - 1] >= CLOSEST)) line.push(t - taps[0]);
+      this.sing(f, slot, line, LINE, 0, Math.max(line[line.length - 1] + 2.6, 8 * 60 / bpm), AGAIN);
+    }
+    if (o?.voice) {
+      // One asks, the other answers in the same steps, and the last note they play together.
+      const e = bpm < 84 ? 30 / bpm : 60 / bpm, round = 8 * e, times = Math.max(1, Math.round(seconds / round));
+      if (o === f) this.sing(f, slot, [0, e, 2 * e, 3 * e, 4 * e, 6 * e], LINE, 0, round, times);
+      else { this.sing(f, slot, [0, e, 2 * e, 6 * e], CALL, 0, round, times); this.sing(o, other!, [3 * e, 4 * e, 5 * e, 6 * e + .03], REPLY, 0, round, times); }
+    }
+  }
+  private sing(f: Friend, slot: number, line: number[], shape: number[], wait: number, round: number, times: number): void {
+    const [min, max] = REACH[f.voice!], [lo, hi] = PLACE[slot]; f.line = line; f.shape = shape; f.at = 0; f.from = this.clock + wait; f.round = round; f.left = times; f.base = clamp((lo + hi) / 2 - 3, min, max - 8); f.up = null; f.run = false;
+  }
+  /** The height a finger asks for, on this instrument. */
+  private led(f: Friend): number { const [min, max] = REACH[f.voice!]; return min + (max - min) * ((f.up ?? 0) + 1) / 2; }
 
   /** The recording as it is heard, to stand under it. */
   hear(l: number, r: number): void {
@@ -240,7 +278,9 @@ export class Friends {
         cur.s.stop();
         if (!f.run) f.next = Math.min(f.next, this.clock + this.rng.range(.03, .3));
       } else if (cur && cur.swells && this.clock >= cur.until) cur.s.stop();
-      if (!playing || !f.voice || this.clock < f.next) continue;
+      if (!playing || !f.voice) continue;
+      if (f.line.length) { if (live) this.sings(i, f, bed, bank); continue; }
+      if (this.clock < f.next) continue;
       if (!live && !f.now && !f.run) continue;
       if (!f.now) {
         if (this.clock - this.lastAttack < APART) continue;
@@ -252,6 +292,17 @@ export class Friends {
       }
       this.play(i, f, bed, bank);
     }
+  }
+
+  /** The next note of its little line, exactly when it is due: the steps between them stay as they were tapped. */
+  private sings(i: number, f: Friend, bed: Bed, bank: SampleBank): void {
+    if (this.clock < f.from + f.line[f.at]) return;
+    const next = f.at + 1 < f.line.length ? f.line[f.at + 1] - f.line[f.at] : 1.9;
+    this.play(i, f, bed, bank, Math.max(.16, next * .92), f.base + f.shape[f.at % f.shape.length]);
+    if (++f.at < f.line.length) return;
+    f.at = 0; if (--f.left <= 0) { f.line = []; f.next = this.clock + 2.4; return; }
+    // It begins again on the beat.
+    const { bpm, beat } = this.pace, wait = f.from + f.round - this.clock, late = beat + wait * bpm / 60; f.from = this.clock + wait + (f.shape === LINE ? (Math.ceil(late - .05) - late) * 60 / bpm : 0);
   }
 
   /** The note everything else stands on: the one with the fullest chord above it. */
@@ -271,9 +322,9 @@ export class Friends {
     return most;
   }
 
-  private choose(i: number, voice: FriendVoice, bed: Bed, need: number): [midi: number, rings: number] {
+  private choose(i: number, voice: FriendVoice, bed: Bed, need: number, wish?: number): [midi: number, rings: number] {
     const set = bed.fit(), root = this.rootOf(set, bed.home[0]), f = this.all[i], [min, max] = REACH[voice];
-    let [lo, hi] = PLACE[i];
+    let [lo, hi] = wish === undefined ? PLACE[i] : [wish - 5, wish + 5];
     // An instrument that does not reach down there plays higher.
     while (Math.min(hi, max) - Math.max(lo, min) < 8 && hi < max + 5) { lo += 5; hi += 5; }
     lo = Math.max(lo, min); hi = Math.min(hi, max);
@@ -284,8 +335,8 @@ export class Friends {
         const pc = m % 12;
         if (!set.includes(pc)) continue;
         let cost = TASTE[i][kind((pc - root + 12) % 12)] + .05 * Math.abs(m - (lo + hi) / 2) + 6 * (1 - ring.get(pc)! / need);
-        if (f.midi >= 0) { const leap = Math.abs(m - f.midi); cost += .35 * leap + (leap > 7 ? 1 : 0); }
-        if (m === f.midi && i > 1) cost += .5 * Math.max(0, f.again - 1);
+        if (wish !== undefined) cost = .9 * Math.abs(m - wish) + 4 * (1 - ring.get(pc)! / need); else if (f.midi >= 0) { const leap = Math.abs(m - f.midi); cost += .35 * leap + (leap > 7 ? 1 : 0); }
+        if (m === f.midi && i > 1 && wish === undefined) cost += .5 * Math.max(0, f.again - 1);
         for (let k = 0; k < SLOTS; k++) {
           const o = this.all[k];
           if (k === i || !o.voice || o.midi < 0 || !set.includes(o.midi % 12)) continue;
@@ -302,22 +353,23 @@ export class Friends {
     }
   }
 
-  private play(i: number, f: Friend, bed: Bed, bank: SampleBank): void {
+  /** `short`: so many seconds, a note of a little line. `wish`: about so high. */
+  private play(i: number, f: Friend, bed: Bed, bank: SampleBank, short?: number, wish = f.up === null ? undefined : this.led(f)): void {
     const voice = f.voice!, zones = bank[voice];
     // Never a made-up sound in its place: it waits for its instrument.
     if (!zones?.length) return;
     const { bpm, energy } = this.pace, piano = voice === 'piano';
-    const long = piano ? 1.4 : slowToFast(bpm, 8.5, 4) * (1.2 - .4 * energy) * this.rng.range(.9, 1.1);
-    const [midi, rings] = this.choose(i, voice, bed, long), t = f.tones.find(o => !o.s.active);
+    const long = short ?? (piano ? 1.4 : slowToFast(bpm, 8.5, 4) * (1.2 - .4 * energy) * this.rng.range(.9, 1.1));
+    const [midi, rings] = this.choose(i, voice, bed, long, wish), t = f.tones.find(o => !o.s.active);
     if (!t) return;
     // Where the harmony is about to turn, a long note would be cut short: rest until it has.
-    if (!piano && !f.now && !f.run && rings < slowToFast(bpm, 3.2, 1.8) && f.waits < 8) { f.waits++; f.next = this.clock + .4; return; }
+    if (short === undefined && !piano && !f.now && !f.run && rings < slowToFast(bpm, 3.2, 1.8) && f.waits < 8) { f.waits++; f.next = this.clock + .4; return; }
     // A held note is on its way out before the harmony leaves it.
-    const hold = piano ? Math.min(2.4, Math.max(.5, rings - .1)) : clamp(rings - .45, .5, long);
+    const hold = short !== undefined ? clamp(rings - .1, .14, short) : piano ? Math.min(2.4, Math.max(.5, rings - .1)) : clamp(rings - .45, .5, long);
     if (f.cur?.s.active && !f.cur.s.releasing) f.cur.s.stop();
     const zone = pickZone(zones, midi), m = measure(zone, piano);
-    t.s.start(voice, zone, midi, .86, piano ? .06 : f.now ? .06 : f.run ? .16 : Math.min(hold * .45, voice === 'strings' ? 1.5 : .8),
-      hold, piano ? 1.5 : hold < long * .6 ? 1 : 1.7, f.pan, piano ? .45 : .5, 7, 0);
+    t.s.start(voice, zone, midi, .86, piano || f.now || short !== undefined ? .06 : f.run ? .16 : Math.min(hold * .45, voice === 'strings' ? 1.5 : .8),
+      hold, piano ? 1.5 : short !== undefined ? .5 : hold < long * .6 ? 1 : 1.7, f.pan, piano ? .45 : .5, 7, 0);
     if (!piano) t.s.skip(m.skip);
     t.swells = !piano;
     t.midi = midi; t.from = this.clock; t.until = this.clock + hold;
@@ -327,6 +379,7 @@ export class Friends {
     f.again = midi === f.midi ? f.again + 1 : 0;
     f.midi = midi; f.cur = t; f.waits = 0;
     this.begun?.(i, midi, bed.time);
+    if (short !== undefined) { this.lastAttack = this.clock; f.now = f.run = false; return; }
     // When it sounds again: a bow turns, a breath is taken, a hand waits.
     const eighth = 30 / bpm;
     if (piano) {

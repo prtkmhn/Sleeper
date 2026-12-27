@@ -3,6 +3,7 @@ import type { RideView } from '../ride';
 import type { Voice } from '../ride/realm';
 import type { Stick } from './drive';
 import type { Home } from './layers';
+import type { Tune } from './play';
 
 export interface Heard { voice: Voice; pan: number; /** 0..1 */ close: number; name: string }
 /** A thing in the sea or in the sky that sounds, and that a finger can pull: down or closer is more of it, up or away is less. */
@@ -54,12 +55,16 @@ export interface OceanView extends RideView {
   readonly mounts?: readonly Mount[]; readonly mine?: string;
   /** The one you sit on swims off and another one comes up under you. */
   mount?(id: string): void;
+  /** Others pass by than those of this place, by the names of their kinds, for as long as an age or a weather wants it. Null: those of this place again. */
+  guests?(list: readonly string[] | null): void;
   /** A finger leads one animal over the glass (-1..1); null: it lets go. */
   tow?(who: number, x: number | null, y?: number): void;
   /** Two of them find each other: they circle, and play together. False: they cannot. */
   pair?(a: number, b: number): boolean;
   /** An animal learns what you tapped on it: seconds from the first tap. It plays it back, and then in its own time again and again. */
   teach?(who: number, taps: readonly number[]): void;
+  /** What is to be heard of all this: whoever plays the music sets it (player.figure). */
+  onTune?: ((tune: Tune) => void) | undefined;
   /** It swims off for good, with a last look. Its part stays; another one of its kind may come when you call. */
   free?(who: number): void;
 

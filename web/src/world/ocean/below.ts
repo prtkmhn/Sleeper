@@ -85,7 +85,7 @@ export function under(g: Ground, x: number, y: number, z: number, to: V3): numbe
 
 /** The ice above you, drawn like the floor: in rings, each twice as coarse as the one inside it. */
 const roof: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,cell;uniform mat3 V;out vec3 w,n;out vec2 q;
-void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,o=floor(hub/(cell*2.))*2.,m=abs(o+g-hub/cell);float e=max(abs(g.x),abs(g.y)),t=smoothstep(.62,.90,max(m.x,m.y)/R);
+void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,o=floor(midst/(cell*2.))*2.,m=abs(o+g-midst/cell);float e=max(abs(g.x),abs(g.y)),t=smoothstep(.62,.90,max(m.x,m.y)/R);
  g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=min(roof(q),UP+2.),s=max(.22,cell*.5);n=vec3(h-min(roof(q+vec2(s,0.)),UP+2.),s,h-min(roof(q+vec2(0.,s)),UP+2.));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
 `in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;${COMMON}${AIR}
@@ -152,6 +152,8 @@ export class Depths {
     for (const n of names) if (!this.paint[n]) { all = false; if (!this.asked.has(n)) { this.asked.add(n); compile<string>(this.gl, { [n]: LATER[n] }).then((p) => { this.paint[n] = p[n]; }, (e) => { if (!this.gl.isContextLost()) console.warn('ride', n, e); }); } }
     return all;
   }
+  /** The shaders for everything made of glass, once they are there: the animals of glass are drawn with them too (glass.ts). */
+  glassy(): Record<string, Paint> | undefined { return this.need('jelly', 'chain', 'stem') ? this.paint as Record<string, Paint> : undefined; }
   /** What is solid: the ice. */
   solid(f: Below, laid: ReturnType<typeof ringsOf>): void {
     const { gl } = this; if (Math.hypot(...wayTo('ice', f.x, f.z)) > 120 || f.y < -26 || !this.need('roof')) return;

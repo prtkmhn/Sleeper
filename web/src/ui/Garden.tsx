@@ -79,6 +79,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       sh.promise = open.then((create) => create(el, {
         scene: getSessionScene(),
         level: urlLevel(),
+        mount: settings.get().mount, onMount: (mount) => settings.set({ mount }),
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),

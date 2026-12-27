@@ -51,6 +51,8 @@ export interface WorldHost {
   progress?: (message: string, fraction: number) => void;
   onReefFrame?: () => void;
   onLost?: (message: string) => void;
+  /** The one ocean: who carries you, by the name of its kind; null is the animal of the first song. And told when you choose another one. */
+  mount?: string | null; onMount?: (id: string) => void;
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
 }

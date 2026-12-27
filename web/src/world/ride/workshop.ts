@@ -135,5 +135,7 @@ export class Workshop {
       n -= b.bytes; this.bodies.delete(id); this.free(b);
     }
   }
+  /** Nobody needs this one any more: its memory is given back now. */
+  drop(id: string): void { const b = this.bodies.get(id); if (b) { this.bodies.delete(id); this.free(b); } }
   stop(): void { this.dead = true; this.jobs = []; this.waiting = []; this.shelf.clear(); clearBench(this.gl); }
 }

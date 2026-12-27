@@ -13,7 +13,7 @@ export const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `realm`: the depth the light is meant for, and how much of all this is the deep, the ice and the fire (below.ts).
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-export const SEA = `uniform float dusk;uniform vec2 at,face,hub;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
+export const SEA = `uniform float dusk;uniform vec2 at,face,midst;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -68,14 +68,14 @@ const FLOORS = swap(REEF.floor!, ['vec3 floor_(', 'vec3 sandy('], ['smoothstep(1
 
 /** The floor in rings around you, each twice as coarse as the one inside it. Where two rings meet, the finer one lies down on the other. */
 export const RING = 24;
-/** Those rings, the finest first. `hub`: the middle of them. `steep`: at the walls of the canyon there is one more, twice as fine, so that a wall does not break into long strips before the eye. */
-export function ringsOf(dist: number, tier: number, hub: readonly number[], steep: boolean): { ends: number; cell: number; hole: number[] }[] {
+/** Those rings, the finest first. `midst`: the middle of them. `steep`: at the walls of the canyon there is one more, twice as fine, so that a wall does not break into long strips before the eye. */
+export function ringsOf(dist: number, tier: number, midst: readonly number[], steep: boolean): { ends: number; cell: number; hole: number[] }[] {
   const first = Math.max(0, Math.floor(Math.log2(dist / 14))), more = steep && !first ? 1 : 0, cell0 = .4 * 2 ** (first - more), n = (tier > 1 ? 4 : 5) + more;
-  return Array.from({ length: n }, (_, i) => { const cell = cell0 * 2 ** i; return { ends: RING * cell0 * 2 ** (n - 1), cell, hole: i ? [Math.floor(hub[0] / cell) * cell, Math.floor(hub[1] / cell) * cell, RING * cell / 2, 0] : [0, 0, -1, 0] }; });
+  return Array.from({ length: n }, (_, i) => { const cell = cell0 * 2 ** i; return { ends: RING * cell0 * 2 ** (n - 1), cell, hole: i ? [Math.floor(midst[0] / cell) * cell, Math.floor(midst[1] / cell) * cell, RING * cell / 2, 0] : [0, 0, -1, 0] }; });
 }
 const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,cell;uniform mat3 V;out vec3 w,n;out vec2 q;
 void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
- vec2 o=floor(hub/(cell*2.))*2.;m=abs(o+g-hub/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
+ vec2 o=floor(midst/(cell*2.))*2.;m=abs(o+g-midst/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
 `in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
