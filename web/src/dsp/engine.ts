@@ -482,6 +482,7 @@ export class LullEngine {
     else if (cmd.kind === 'carry') this.bed.strands.carry(cmd.on);
     else if (cmd.kind === 'strand') this.bed.strands.ask(cmd);
     else if (cmd.kind === 'friend') this.friends.ask(cmd);
+    else if (cmd.kind === 'figure') this.friends.figure(cmd);
     else this.band?.conduct(cmd);
   }
   /** Outlives a change of song. */

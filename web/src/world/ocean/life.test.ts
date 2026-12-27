@@ -30,7 +30,7 @@ describe('they swim, nobody pulls them on a string', () => {
   it('goes where it looks through the stream that carries you too, never jumps, and turns no faster than it can', () => {
     const { life, env } = start(); let turn = 0, jump = 0, sideways = 0;
     run(life, 40, env, (a, w) => {
-      if (!w || !swims(a)) return; const dx = a.p[0] - w.p[0], dz = a.p[2] - w.p[2], along = Math.sin(env.way) * dx - Math.cos(env.way) * dz, across = Math.cos(env.way) * dx + Math.sin(env.way) * dz;
+      if (!w || !swims(a)) return; const dx = a.p[0] - w.p[0], dz = a.p[2] - w.p[2], across = Math.cos(env.way) * dx + Math.sin(env.way) * dz;
       jump = Math.max(jump, Math.hypot(dx, dz) - (a.speed + env.speed) * .033); const at = seen(a.p, env); if (a.hit < 0 && !a.leaving && a.mate < 0 && Math.abs(at[0]) < .28 * (4.6 - at[2]) && at[2] < .7) sideways = Math.max(sideways, Math.abs(across - Math.sin(a.way - env.way) * Math.cos(a.climb + a.loop) * a.speed * .033));
       let d = Math.abs(a.way - w.way); if (d > 3) d = 2 * Math.PI - d; turn = Math.max(turn, d / .033 / a.kind.agile);
     });
