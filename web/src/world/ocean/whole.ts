@@ -101,7 +101,7 @@ void main(){vec2 g=vec2(uv.x,1.-uv.y),m=view.xy+(g-view.zw)*zoom,u=vec2(m.x*asp,
  float line_=${SEA.toFixed(3)}+.0026*sin(u.x*21.+T*.42)+.0014*sin(u.x*47.-T*.63)+(nz(vec2(u.x*1.3+T*.004,.3)).r-.5)*.006,dp=u.y-line_,e=.0012*zoom+.0004;vec3 c;
  if(dp<e){c=heaven(u,S);
   // Its skin seen from above, a narrow strip with the glitter of the sun.
-  float back=smoothstep(-.020,-.016,dp);if(back>0.){float n=nz(vec2(u.x*1.6/(.45+30.*max(0.,dp+.020)),dp*46.+T*.012)).r,gl_=exp(-pow((u.x-S.x)*(5.-60.*max(0.,dp+.018)),2.));vec3 s=mix(mix(Sk[1],Sk[0],.45)*.82,mix(Ke[1],Re[1],smoothstep(.35,.65,m.x))*.8,smoothstep(-.020,.004,dp)*.75);s+=Sk[2]*(gl_*.75+.10)*smoothstep(.48,.66,n);c=mix(c,s,back);}
+  float back=smoothstep(-.020,-.016,dp);if(back>0.){float n=nz(vec2(u.x*1.6/(.45+30.*max(0.,dp+.020)),dp*46.+T*.012)).r,glit=exp(-pow((u.x-S.x)*(5.-60.*max(0.,dp+.018)),2.));vec3 s=mix(mix(Sk[1],Sk[0],.45)*.82,mix(Ke[1],Re[1],smoothstep(.35,.65,m.x))*.8,smoothstep(-.020,.004,dp)*.75);s+=Sk[2]*(glit*.75+.10)*smoothstep(.48,.66,n);c=mix(c,s,back);}
  }
  if(dp>-e){vec3 w=water(u,m.x,max(dp,0.),S,line_);c=mix(c,w,smoothstep(-e,e,dp));}
  c+=(Sk[3]*.42+Sk[2]*.20)*exp(-dp*dp/(e*e*2.6))*.55;

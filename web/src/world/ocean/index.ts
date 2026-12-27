@@ -82,7 +82,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let little: Lens | undefined;
   // What is above the water is made ready while you still swim below it.
   const above = new Above(gl, none, half), making = above.load(); if (layerOf(at) === 'sky') await making; else making.catch(() => {});
-  const whole = new Whole(gl, none); making.then(() => whole.load()).catch(() => {});
+  const whole = new Whole(gl, none); making.then(() => whole.load()).catch((e) => console.error('whole', String(e)));
   let sight_: Sight = sightOf(0, [.5, .5], [.5, .55]);
 
   // ---- who and what has to be made, the nearest first
