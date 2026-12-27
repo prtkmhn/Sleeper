@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { STAGE_IDS, STAGES } from '../../../core/stage';
+import { OCEAN_SONGS, stageFor } from '../../../core/stage';
 import { minutesByMode, streak, useStats, weekInsights } from '../../../state/store';
 import { clock } from '../../format';
 import { publicStage } from '../../sounds';
@@ -13,7 +13,7 @@ export function Week() {
   const sessions = useStats().sessions.filter((x) => publicStage(x.mode)), [open, setOpen] = useState<number>();
   if (!sessions.length) return <Sheet title="Your week" door="calm"><div className="middle"><Note>Nothing yet. When you have listened a while, your week stands here.</Note></div></Sheet>;
   const ins = weekInsights(sessions), week = minutesByMode(sessions, Date.now() - 7 * DAY), total = Math.round(Object.values(week).reduce((a, b) => a + b, 0)), top = Math.max(1, ...ins.days), days = streak(sessions), more = ins.minutes - ins.lastWeekMinutes;
-  const songs = STAGE_IDS.filter((id) => week[id]).sort((a, b) => week[b] - week[a]), most = Math.max(1, ...Object.values(week)), shown = open ?? ins.days.indexOf(Math.max(...ins.days)), name = (i: number) => new Date(Date.now() - (6 - i) * DAY).toLocaleDateString(undefined, { weekday: 'long' });
+  const songs = OCEAN_SONGS.filter((id) => week[id]).sort((a, b) => week[b] - week[a]), most = Math.max(1, ...Object.values(week)), shown = open ?? ins.days.indexOf(Math.max(...ins.days)), name = (i: number) => new Date(Date.now() - (6 - i) * DAY).toLocaleDateString(undefined, { weekday: 'long' });
   const said = [
     `${days} ${days === 1 ? 'day' : 'days'} in a row, ${sessions.length} ${sessions.length === 1 ? 'time' : 'times'} in all.`,
     ins.lastWeekMinutes > 0 && more !== 0 && `${Math.abs(more)} minutes ${more > 0 ? 'more' : 'less'} than the week before.`,
@@ -24,6 +24,6 @@ export function Week() {
     <div className="days" role="group" aria-label="Minutes for each day">{ins.days.map((m, i) => <button key={i} type="button" data-on={i === shown || undefined} aria-label={`${name(i)}, ${Math.round(m)} minutes`} onClick={() => setOpen(i)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(i); }}>
       <em>{i === shown ? Math.round(m) : ''}</em><i style={{ height: `calc(${(m / top * 96).toFixed(1)} * var(--u) + 3px)` }} /><span>{ins.dayLabels[i]}</span></button>)}</div>
     {said.map((line) => <Note key={line as string}>{line}</Note>)}
-    {songs.length > 0 && <><h3 className="group-word">What you heard</h3><ul className="heard-week">{songs.map((id) => <li key={id}><span>{STAGES[id].name}</span><em>{Math.max(1, Math.round(week[id]))} min</em><i style={{ width: `${(week[id] / most * 100).toFixed(1)}%` }} /></li>)}</ul></>}
+    {songs.length > 0 && <><h3 className="group-word">What you heard</h3><ul className="heard-week">{songs.map((id) => <li key={id}><span>{stageFor(id)!.name}</span><em>{Math.max(1, Math.round(week[id]))} min</em><i style={{ width: `${(week[id] / most * 100).toFixed(1)}%` }} /></li>)}</ul></>}
   </div></Sheet>;
 }

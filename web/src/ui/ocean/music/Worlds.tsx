@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { autoPick, startAuto, useSession } from '../../../state/session';
-import { STAGES } from '../../../core/stage';
+import { stageFor } from '../../../core/stage';
 import { settings, useSettings } from '../../../state/store';
 import { useRide } from '../../ride/kit';
 import { Sheet, Word } from '../kit';
@@ -16,7 +16,7 @@ export function Worlds() {
     <div className="song-ways">
       <Word onClick={() => go('words')} small="Say what you wish for">A new song from your words</Word>
       <Word onClick={() => go('mood')} small="Four faces, or a few words">How do you feel?</Word>
-      <Word on={auto} onClick={() => { if (auto) settings.set({ auto: false }); else { startAuto(); say(`${day.why}: ${STAGES[day.mode]?.name ?? 'the song'} for now.`); } }} small={auto ? `On. Now: ${STAGES[day.mode]?.name ?? ''}` : 'It picks for the hour and the weather'}>Let the day choose</Word>
+      <Word on={auto} onClick={() => { if (auto) settings.set({ auto: false }); else { startAuto(); say(`${day.why}: ${stageFor(day.mode)?.name ?? 'the song'} for now.`); } }} small={auto ? `On. Now: ${stageFor(day.mode)?.name ?? ''}` : 'It picks for the hour and the weather'}>Let the day choose</Word>
       <Word onClick={() => tool('journey')} small="One long song, from the first cells to you">Journey of Life</Word>
     </div>
     {[...(mine.length ? [{ world: 'mine', name: 'Yours', songs: mine }] : []), ...worlds].map((w) => <section key={w.world} className="song-world" aria-label={w.name}><h3 className="sheet-part">{w.name}</h3><ul>{w.songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} />)}</ul></section>)}

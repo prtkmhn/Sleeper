@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { STAGE_IDS, STAGES } from '../../../core/stage';
-import { useSession } from '../../../state/session';
+import { OCEAN_SONGS, stageFor } from '../../../core/stage';
+import { isNever, setNever, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { saveVotes, type Listen } from '../../music/listen';
 import { clock, minutes, type Item } from '../../music/pieces';
@@ -48,15 +48,17 @@ export function AllMusic() {
 
 /** What you gave a heart: songs, and single recordings. */
 export function Loved() {
-  const p = usePieces({ loved: true }), { song, close, title, favorite, onFavorite } = useRide(), s = useSession(), { favorites } = useSettings(), { list, lines, item, listen, busy } = p;
+  const p = usePieces({ loved: true }), { song, close, say, title, favorite, onFavorite } = useRide(), s = useSession(), { favorites } = useSettings(), { list, lines, item, listen, busy } = p;
   // The hearts stay in their places while you are here, also the ones you take back.
-  const [songs] = useState(() => { const known = new Map<string, SongLine>([...STAGE_IDS.map((id): SongLine => ({ id, name: STAGES[id].name, why: '' })), ...worldSongs().flatMap((w) => w.songs), ...ownSongs()].map((x) => [x.id, x])); return favorites.filter((k) => k.startsWith('m:')).flatMap((k) => { const x = known.get(k.slice(2)); return x ? [x] : []; }); });
+  const [songs] = useState(() => { const known = new Map<string, SongLine>([...OCEAN_SONGS.map((id): SongLine => ({ id, name: stageFor(id)!.name, why: '' })), ...worldSongs().flatMap((w) => w.songs), ...ownSongs()].map((x) => [x.id, x])); return favorites.filter((k) => k.startsWith('m:')).flatMap((k) => { const x = known.get(k.slice(2)); return x ? [x] : []; }); });
+  const [never, setNevers] = useState(() => OCEAN_SONGS.filter(isNever)), refuse = (id: string, on: boolean) => { setNever(id, on); setNevers(OCEAN_SONGS.filter(isNever)); say(on ? `${title} never plays again.` : `${stageFor(id)!.name} may play again.`); };
   const play = (id: string) => { listen.stop(); if (id === s.modeId && s.playing) close(); else song(id); };
-  return <Sheet title="Loved" door="music" more={[{ label: favorite ? `${title} is loved` : `Love ${title}`, on: favorite, onClick: onFavorite }]}>{(box) => <>
+  return <Sheet title="Loved" door="music" more={[{ label: favorite ? `${title} is loved` : `Love ${title}`, on: favorite, onClick: onFavorite }, ...(OCEAN_SONGS.includes(s.modeId) ? [{ label: `Never play ${title}`, onClick: () => refuse(s.modeId, true) }] : [])]}>{(box) => <>
     {item && <div className="all-top" style={{ top: box.y0 - 10 * box.u }}><Now listen={listen} item={item} busy={busy} /></div>}
     <div ref={list} className="pieces plain" tabIndex={-1} style={{ top: box.y0 + (item ? 48 : 0) * Math.max(1, box.u) }}>
       {songs.length > 0 && <ul className="song-world">{songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} />)}</ul>}
       {!songs.length && !lines.length && p.all && <p className="page-note">Nothing here yet. Touch a heart, and it comes here.</p>}
       {lines.length > 0 && <><h3 className="sheet-part">Recordings</h3><Pieces of={p} /></>}
+      {never.length > 0 && <><h3 className="sheet-part">Never again</h3><ul className="song-world">{never.map((id) => <li key={id} className="song-row"><button type="button" className="word" onClick={() => refuse(id, false)}><b>{stageFor(id)!.name}</b><small>Touch it, and it may play again.</small></button></li>)}</ul></>}
     </div></>}</Sheet>;
 }

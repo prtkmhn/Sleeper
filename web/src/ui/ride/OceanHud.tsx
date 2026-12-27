@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { autoPick, crossTo, followPlaces, getSession, isFollowing, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
+import { crossTo, followPlaces, getSession, isFollowing, play, setTimer, setTrim, soundingModeId, suggestion, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
 import { stageFor } from '../../core/stage';
 import type { World } from '../../world';
@@ -175,7 +175,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride, world]);
 
 
-  const words = greets && !away && !dark && !sounds, day = useMemo(() => autoPick().mode, [s.modeId, Math.floor(now / 6e4)]);
+  const words = greets && !away && !dark && !sounds, day = useMemo(() => suggestion(), [s.modeId, Math.floor(now / 6e4)]);
   let line: ReactNode = null;
   if (!away && !dark && !words) {
     if (note) line = <>{note.text}{note.more && <button type="button" onClick={note.more.onClick}>{note.more.label}</button>}</>;
@@ -197,7 +197,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     <h1 ref={name} className="ocean-name" data-on={!words && pulling === null && !out && (named || open || !sounds && !dark) || undefined}><span>{title}</span><button type="button" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
     {held && <Held ride={ride} held={held} />}
     {flow !== null && <p className="ocean-flow" role="status">{word(flow)}</p>}
-    {words && <StartOcean words={hello} song={title} picked={day === s.modeId && !s.sessionId} now={now} onBegin={() => void play(s.modeId, true)} />}
+    {words && <StartOcean words={hello} song={title} picked={day.id === s.modeId && !s.sessionId} why={day.why} now={now} onBegin={() => void play(s.modeId, true)} />}
     {move && <span ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
     <p key={typeof line === 'string' ? line : note?.text ?? 'none'} className="ocean-line" role="status">{line}</p>
     <div ref={five} className="ocean-five" data-on={open || undefined} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}><Five off={!open} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>

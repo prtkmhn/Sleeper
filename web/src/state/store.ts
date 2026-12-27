@@ -79,7 +79,9 @@ export interface Settings {
   /** What Lull has learned about you (null until the first sleep). */
   taste: Taste | null;
   /** The last sleep listen, until the morning card scores it. */
-  lastSleep: { at: number; minutes: number } | null;
+  lastSleep: { at: number; minutes: number; song?: string } | null;
+  /** What you hear when, and what you leave: core/habits.ts. It never leaves this device. */
+  habits: import('../core/habits').Habits;
 }
 
 export interface Session { mode: string; start: number; minutes: number; session?: string }
@@ -127,6 +129,7 @@ const DEFAULTS: Settings = {
   ambience: 0.25,
   taste: null,
   lastSleep: null,
+  habits: { songs: {}, places: {}, last: [] },
 };
 
 function load<T>(key: string, def: T): T {
@@ -170,6 +173,7 @@ function migratedEntries(saved: unknown): string[] {
 
 export const settings = createStore<Settings>('lull.settings', DEFAULTS, (saved) => ({
   ...saved,
+  habits: saved.habits?.songs && saved.habits.places && Array.isArray(saved.habits.last) ? saved.habits : { songs: {}, places: {}, last: [] },
   mixes: saved.mixes && typeof saved.mixes === 'object' ? saved.mixes : {},
   kept: saved.kept && typeof saved.kept === 'object' ? saved.kept : {},
   lastMode: typeof saved.lastMode === 'string' ? replacementModeId(saved.lastMode) : '',

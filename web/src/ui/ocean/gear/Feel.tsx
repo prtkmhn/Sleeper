@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { player } from '../../../audio/player';
 import { feedbackText, keepFeedback, keepNotes, nameOf, readFeedback, readNotes, VOTES, withReview, type Vote } from '../../../core/auditions';
-import { STAGES } from '../../../core/stage';
-import { useSession } from '../../../state/session';
+import { modeById } from '../../../core/modes';
+import { stageFor } from '../../../core/stage';
+import { nextSong, useSession } from '../../../state/session';
 import { hand } from '../../Feedback';
 import { Sheet } from '../kit';
 import { Main, Note, Pick } from '../parts';
@@ -11,7 +12,7 @@ const MEANS: Record<Vote, string> = { Love: 'You will hear it more often.', Like
 
 /** Love it, like it or hate it, and your own words. What it does is the same as on the old page (ui/Feedback.tsx). */
 export function Feel() {
-  const song = useSession().modeId, name = STAGES[song]?.name ?? song, [votes, setVotes] = useState(readFeedback), [notes, setNotes] = useState(readNotes), [text, setText] = useState(''), [told, setTold] = useState(''), [plain, setPlain] = useState('');
+  const { modeId } = useSession(), [song] = useState(modeId), name = stageFor(song)?.name ?? modeById(song).name, [votes, setVotes] = useState(readFeedback), [notes, setNotes] = useState(readNotes), [text, setText] = useState(''), [told, setTold] = useState(''), [plain, setPlain] = useState('');
   // What played when you opened this stays on the list, also after you sent it away.
   const [piece, setPiece] = useState(() => player.beds.current);
   useEffect(() => { if (piece) return; const t = window.setInterval(() => setPiece(player.beds.current), 500); return () => clearInterval(t); }, [piece]);
@@ -21,8 +22,8 @@ export function Feel() {
   const draft = useRef(withDraft); draft.current = withDraft;
   useEffect(() => () => { const all = draft.current(); if (all.length > readNotes().length) keepNotes(all); }, []);
   const vote = (id: string, v: Vote) => {
-    const next = withReview(votes, id, v), on = next.get(id)?.vote, kept = keepFeedback(next); setVotes(next); if (id === piece) player.beds.judge();
-    setTold(!kept ? 'This browser cannot keep your votes.' : !on ? 'Taken back.' : id !== piece ? 'Noted.' : v === 'Pass' && player.beds.allHated ? 'You hate every piece of this song, so they all stay. Try another song.' : MEANS[v]);
+    const next = withReview(votes, id, v), on = next.get(id)?.vote, kept = keepFeedback(next); setVotes(next); if (id === piece) player.beds.judge(); if (id === 'engine:' + modeId && on === 'Pass') nextSong();
+    setTold(!kept ? 'This browser cannot keep your votes.' : !on ? 'Taken back.' : id !== piece ? id.startsWith('engine:') && v !== 'Like' ? MEANS[v] : 'Noted.' : v === 'Pass' && player.beds.allHated ? 'You hate every piece of this song, so they all stay. Try another song.' : MEANS[v]);
   };
   const send = async () => { const words = feedbackText(votes, keep()), how = await hand(words); setPlain(how ? '' : words); setTold(how === 'shared' ? 'Sent.' : how === 'copied' ? 'Copied. Paste it to Claude.' : how ? '' : 'Copy the text below.'); };
   const rows: [string, string, string][] = [...(piece ? [[piece, 'This music', nameOf(piece)] as [string, string, string]] : []), ['animals:' + song, 'The animals', 'Their notes and how they move'], ['look:' + song, 'The picture', 'The sea of ' + name], ['engine:' + song, 'All of it', name]];

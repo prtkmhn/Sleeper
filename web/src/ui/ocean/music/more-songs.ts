@@ -2,7 +2,7 @@
 import { modeById, type ComposedMode } from '../../../core/modes';
 import { REALM_NAMES, songsInRealm, whyOf } from '../../../core/garden';
 import { recipeToMode } from '../../../core/recipe';
-import { STAGE_IDS } from '../../../core/stage';
+import { OCEAN_SONGS } from '../../../core/stage';
 import * as compose from '../../../state/compose';
 
 export interface SongLine { id: string; name: string; why: string }
@@ -13,7 +13,7 @@ const line = (id: string): SongLine => ({ id, name: modeById(id).name, why: whyO
 export function worldSongs(): World[] {
   if (made) return made();
   const mine = new Set(ownSongs().map((s) => s.id));
-  return (Object.keys(REALM_NAMES) as (keyof typeof REALM_NAMES)[]).map((world) => ({ world, name: REALM_NAMES[world], songs: songsInRealm(world).filter((id) => !STAGE_IDS.includes(id) && !mine.has(id)).map(line) })).filter((w) => w.songs.length);
+  return (Object.keys(REALM_NAMES) as (keyof typeof REALM_NAMES)[]).map((world) => ({ world, name: REALM_NAMES[world], songs: songsInRealm(world).filter((id) => !OCEAN_SONGS.includes(id) && !mine.has(id)).map(line) })).filter((w) => w.songs.length);
 }
 /** The songs made from your words, the newest first. */
 export const ownSongs = (): SongLine[] => compose.composedRecipes().map((r) => { const { mode }: ComposedMode = recipeToMode(r); return { id: mode.id, name: mode.name, why: r.tagline }; });
