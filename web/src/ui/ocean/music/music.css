@@ -1,0 +1,25 @@
+/* The names over the whole ocean: large, in the letters of the titles, the one that plays in gold. */
+.sea-names { position:absolute; inset:0; pointer-events:none; animation:names-in .7s .1s both; }
+.sea-names button { position:absolute; left:0; top:0; height:var(--high,44px); padding:0 9px; border:0; background:none; white-space:nowrap; color:var(--cream,#fbf3e2); font:400 calc(28 * var(--u))/1 var(--serif); text-shadow:0 1px 2px rgba(3,14,26,.85),0 0 9px rgba(3,14,26,.6),0 1px 18px rgba(3,14,26,.6); pointer-events:auto; touch-action:manipulation; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:color .3s; will-change:transform; }
+.sea-names button[aria-pressed=true] { color:var(--on,#ffd98a); } .sea-names button:active { color:var(--on,#ffd98a); } .sea-names button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; border-radius:10px; }
+@keyframes names-in { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .sea-names { animation-duration:.01s; } }
+
+.music-water { position:absolute; inset:0; touch-action:none; }
+
+/* songs in rows: the name large, a quiet line why, a heart */
+.song-ways { display:grid; justify-items:start; text-align:left; gap:calc(10 * var(--u)); padding-bottom:calc(8 * var(--u)); } .song-ways .word { text-align:left; } .song-ways .word b { font-size:calc(31 * var(--u)); }
+.song-world { list-style:none; margin:0; padding:0; } section.song-world { content-visibility:auto; contain-intrinsic-size:auto 640px; } .song-world ul { list-style:none; margin:0; padding:0; }
+.song-row { display:grid; grid-template-columns:1fr 48px; align-items:center; gap:8px; padding:calc(5 * var(--u)) 0; } .song-row .word { justify-items:start; text-align:left; } .song-row .word b { font-size:calc(29 * var(--u)); }
+.song-heart { display:grid; place-items:center; width:48px; height:52px; margin-right:-8px; color:var(--cream); opacity:.8; filter:drop-shadow(0 1px 4px rgba(3,14,26,.7)); } .song-heart[aria-pressed=true] { color:var(--on); opacity:1; } .song-heart:active { transform:scale(.86); }
+.ready-mixes { display:grid; grid-template-columns:1fr 1fr; gap:calc(16 * var(--u)) calc(12 * var(--u)); align-content:center; min-height:100%; justify-items:center; text-align:center; } .ready-mixes .word b { font-size:calc(29 * var(--u)); }
+.wish > div:first-child { position:relative; } .wish > div:first-child button { position:absolute; right:4px; top:4px; width:48px; height:48px; display:grid; place-items:center; color:var(--on); } .wish .page-note { margin:calc(20 * var(--u)) 0 calc(8 * var(--u)); } .wish .page-note b { color:var(--on); }
+.wishes { display:grid; justify-items:center; text-align:center; gap:calc(8 * var(--u)); } .wishes .word b { font-size:calc(28 * var(--u)); }
+
+/* every recording, in the plain look of the ocean: no rings, no boxes */
+.all-top { position:absolute; left:0; right:0; z-index:1; display:grid; justify-items:center; } .all-top .also { flex-wrap:nowrap; padding:0; gap:0; } .all-top .also button { padding:0 calc(9 * var(--u)); }
+.now-plays { display:flex; align-items:center; gap:14px; height:48px; } .now-plays button { width:48px; height:48px; display:grid; place-items:center; color:var(--on); filter:drop-shadow(0 1px 4px rgba(3,14,26,.7)); }
+.all-song { position:relative; display:flex; align-items:center; height:48px; color:var(--cream); } .all-song select { appearance:none; -webkit-appearance:none; height:48px; padding:0 30px 0 12px; border:0; background:none; color:inherit; font:700 max(17px,calc(19 * var(--u)))/1 var(--sans); text-shadow:var(--shadow); cursor:pointer; } .all-song option { color:#12283c; } .all-song .glyph { position:absolute; right:4px; pointer-events:none; }
+.pieces.plain .piece-orb { background:none; box-shadow:none; color:inherit; } .pieces.plain .piece[data-on] .piece-orb { background:none; box-shadow:none; color:var(--on); } .pieces.plain .piece[data-on] .piece-name { color:var(--on); }
+.pieces.plain .piece-play { grid-template-columns:calc(34 * var(--u)) 1fr calc(62 * var(--u)); } .pieces.plain .piece-orb { width:calc(34 * var(--u)); justify-items:start; } .pieces.plain .piece-wave { stroke:var(--cream); stroke-opacity:.7; } .pieces.plain .piece[data-on] .piece-wave { stroke:var(--on); stroke-opacity:1; }
+.pieces.plain .piece-name { font-weight:700; } .pieces.plain .piece-name small { font-weight:500; font-size:max(16px,calc(17 * var(--u))); opacity:.94; color:var(--cream); } .pieces.plain :is(.piece-heart,.piece-sign)[aria-pressed=true] { color:var(--on); } .pieces.plain .piece-heart .glyph { opacity:.85; }

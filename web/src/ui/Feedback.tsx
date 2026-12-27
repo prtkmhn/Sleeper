@@ -8,7 +8,7 @@ import { Sheet } from './Sheet';
 const MEANS: Record<Vote, string> = { Love: 'You will hear it more often.', Like: 'It stays.', Pass: 'It never plays again. Another one comes in.' };
 
 /** What the text can be handed to: the phone's own share menu, else the clipboard. False when neither works. */
-async function hand(text: string): Promise<'shared' | 'copied' | 'left' | false> {
+export async function hand(text: string): Promise<'shared' | 'copied' | 'left' | false> {
   if (navigator.share && matchMedia('(pointer:coarse)').matches) {
     try { await navigator.share({ text }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'left'; }
   }

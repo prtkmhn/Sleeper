@@ -274,6 +274,8 @@ export class LullPlayer {
     if (voice) this.friends.set(slot, { voice, pan, level }); else this.friends.delete(slot);
     this.conduct({ kind: 'friend', slot, voice, pan, level, ...(now && { now }) });
   }
+  /** What an animal beside you plays because you asked it: a rhythm it learned, turns with another one, or up and down after your finger. */
+  figure(f: import('../dsp/friends').Figure): void { this.conduct({ kind: 'figure', ...f }); }
   private friends = new Map<number, { voice: FriendVoice; pan: number; level: number }>();
 
   /** Round 5: a conductor's gesture to the band (core/stage.ts ConductCmd). */

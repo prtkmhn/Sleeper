@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../../core/stage';
 import { formOf } from './forms';
+import { WILD } from './forms-wild';
 import { sculpt } from './sculpt';
 import { SCHOOLS, SPECIES } from './species';
 
@@ -27,6 +28,14 @@ describe('modelled animals', () => {
     const near = check(id, .58), far = check(id, .08);
     expect(near.triangles).toBeGreaterThan(3000); expect(near.triangles).toBeLessThan(26000);
     expect(far.triangles).toBeLessThan(6500); expect(near.reach).toBeLessThan(1.35);
+  });
+  it.each(Object.keys(WILD))('%s, whom only the whole ocean knows, is whole too, and keeps a thin tail when it is small', (id) => {
+    const near = check(id, .58), form = formOf(id)!, far = sculpt(form, .22, { most: 6000, along: .8, below: .5, slim: 2.2 });
+    expect(near.triangles).toBeGreaterThan(3000); expect(near.triangles).toBeLessThan(26000); expect(near.reach).toBeLessThan(1.35);
+    // No hole along its length: every twentieth of it has skin of its own, not only fins.
+    const have = new Set<number>(); let lo = 9, hi = -9; for (let i = 0; i < far.pos.length; i += 3) if (far.uv[i / 3 * 2 + 1] < 2) { const x = far.pos[i]; have.add(Math.floor(x * 20)); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    for (let k = Math.floor(lo * 20); k <= Math.floor(hi * 20); k++) expect(have.has(k), `${id} at ${k / 20}`).toBe(true);
+    expect(far.idx.length / 3).toBeLessThan(9000);
   });
   it('the shoals are built of very few triangles', () => {
     let n = 0;

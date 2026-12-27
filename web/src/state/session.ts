@@ -52,6 +52,7 @@ export interface SessionState {
   endingAt: number;           // when the closing fade began; the animals leave one by one during it
   onBreak: boolean;           // focus intervals
   phaseEndsAt: number;        // end of current work or break block
+  round: number;              // the how-manieth block of work this is, from 1
   place: Place | null;
   sunrise?: number;
   sunset?: number;
@@ -94,6 +95,7 @@ let state: SessionState = {
   endingAt: 0,
   onBreak: false,
   phaseEndsAt: 0,
+  round: 1,
   place: cachedPlace(),
   weather: null,
   cadence: 0,
@@ -251,7 +253,7 @@ function finishRun(): void {
 /** Starts a timed session: its mode, its length and its arc. */
 let journeyReturnMode = '';
 
-export async function startSession(id: string, minutes?: number, extra?: { layers?: Partial<Record<LayerName, number>>; label?: string }): Promise<void> {
+export async function startSession(id: string, minutes?: number, extra?: { layers?: Partial<Record<LayerName, number>>; label?: string; /** Another song than its own. */ mode?: string }): Promise<void> {
   const sp = sessionById(id);
   if (!sp) return;
   if (sp.journey && !sessionById(state.sessionId ?? '')?.journey) journeyReturnMode = state.modeId;
@@ -265,7 +267,7 @@ export async function startSession(id: string, minutes?: number, extra?: { layer
     timerKind: sp.intervals ? 'intervals' : 'fixed', timerMinutes: mins, timerEndsAt: 0, phaseEndsAt: 0, onBreak: false,
   });
   addRecent(`s:${id}`);
-  await play(sp.mode, true);
+  await play(extra?.mode || sp.mode, true);
 }
 
 /** "Calm rainy reading for 45 min": understood on the device, no AI service. */
@@ -406,7 +408,7 @@ function armTimer(): void {
   const now = Date.now();
   if (!state.playing) return;
   if (state.timerKind === 'fixed') set({ timerEndsAt: now + state.timerMinutes * 60000, phaseEndsAt: 0, onBreak: false });
-  else if (state.timerKind === 'intervals') set({ timerEndsAt: 0, phaseEndsAt: now + settings.get().focusWork * 60000, onBreak: false });
+  else if (state.timerKind === 'intervals') set({ timerEndsAt: 0, phaseEndsAt: now + settings.get().focusWork * 60000, onBreak: false, round: 1 });
   else set({ timerEndsAt: 0, phaseEndsAt: 0, onBreak: false });
 }
 
@@ -465,7 +467,7 @@ function checkAlarm(now: number): void {
   const key = dayKey(wake);
   if (now >= from && now < wake.getTime() + 30 * 60000 && state.alarmFiredDay !== key) {
     set({ alarmFiredDay: key });
-    void startSession('wakeup', 30);
+    void startSession('wakeup', 30, { mode: settings.get().wakeSong });
   }
 }
 
@@ -484,7 +486,9 @@ function tick(): void {
   if (s.playing && s.phaseEndsAt && now >= s.phaseEndsAt) {
     const st = settings.get();
     const onBreak = !s.onBreak;
-    set({ onBreak, phaseEndsAt: now + (onBreak ? st.focusBreak : st.focusWork) * 60000 });
+    // As many rounds as you chose. After the last work there is no rest to wait for: the music just plays on.
+    if (onBreak && st.focusRounds && s.round >= st.focusRounds) setTimer('none');
+    else set({ onBreak, round: s.round + (onBreak ? 0 : 1), phaseEndsAt: now + (onBreak ? st.focusBreak : st.focusWork) * 60000 });
     player.chime();
     recompute(true);
     updateMediaSession();

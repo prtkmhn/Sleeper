@@ -1,4 +1,4 @@
-import { look } from './ride/enter';
+import { dive, knowsOcean, look } from './ride/enter';
 import { useState } from 'react';
 import { modeById, NOISE_COLORS } from '../core/modes';
 import { LAYER_NAMES, NATURE_LAYERS, type LayerName } from '../core/types';
@@ -288,6 +288,7 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
       <h3>Where you are</h3>
       <div className="chips" role="group" aria-label="Where you are">
         {([['sea', 'In the sea'], ['ride', 'The ride · new']] as const).map(([where, name]) => <button key={where} type="button" className={`chip ${st.look === where ? 'on' : ''}`} aria-pressed={st.look === where} onClick={() => { if (st.look !== where) sink(() => { onClose(); look(where); }); }}>{name}</button>)}
+        {knowsOcean() && <button type="button" className="chip" onClick={() => sink(() => { onClose(); dive('ocean'); })}>One ocean</button>}
       </div>
       <p className="hint">{st.look === 'ride' ? 'You ride through four places: above the clouds, over a reef, through a forest of kelp, and in the quiet deep. Every song has its own. The sea is one tap away.' : 'New: ride an animal above the clouds, over a reef, through a forest of kelp and in the quiet deep. You can come back here any time.'}</p>
       <h3>How Lull looks</h3>

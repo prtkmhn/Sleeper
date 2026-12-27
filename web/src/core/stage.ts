@@ -108,5 +108,7 @@ export type ConductCmd =
   | { kind: 'strand'; band: number; amount: number; for?: number; after?: number; hold?: boolean; alone?: boolean; x?: number }
   /** An animal joins the one that carries the song, or leaves it (null). It plays one note of the chord on a recorded instrument. `slot` 0 deep to 4 high. */
   | { kind: 'friend'; slot: number; voice: import('../dsp/friends').FriendVoice | null; pan: number; level?: number; now?: boolean }
+  /** Two animals take turns, one learns a rhythm, or a finger leads one up and down (dsp/friends.ts). */
+  | { kind: 'figure' } & import('../dsp/friends').Figure
   /** A tap on open water: a soft accent on the next beat. */
   | { kind: 'accent'; x: number; y: number; material?: 'kelp'|'coral'|'anemone'|'sponge'|'rock'|'sand'|'crystal'|'surface'|'water'; strength?:number };

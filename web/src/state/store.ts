@@ -22,9 +22,13 @@ export interface Settings {
   useLocation: boolean;
   focusWork: number;
   focusBreak: number;
+  /** So many rounds of work; 0: as many as you like. */
+  focusRounds: number;
   breathGuide: boolean;
   /** How you like to breathe on the ride: one of PACES in ui/ride/pages/Breathe.tsx. */
   pace: string;
+  /** So many minutes the sea breathes with you; 0: until you stop. */
+  breathFor: number;
   restingHeartRate: number;
   lastMode: string;
   /** Let the hour, the light, the weather, your steps and heart choose the sound. */
@@ -35,6 +39,8 @@ export interface Settings {
   nature: Record<string, number>;
   /** Wake-up alarm: Sleep turns into Wake Up around this time. */
   alarm: { on: boolean; hour: number; minute: number };
+  /** The song the alarm wakes you with, rising as slowly as Wake Up does; '' is Wake Up itself. */
+  wakeSong: string;
   /** 'm:<mode>' or 's:<session>'. */
   favorites: string[];
   recents: string[];
@@ -48,6 +54,8 @@ export interface Settings {
   look: 'sea' | 'ride';
   /** The ride is one whole ocean: you swim where you like, without a wall between the places. Tried out first, asked for with `?ocean`. */
   whole: boolean;
+  /** Which animal carries you through the whole ocean (world/ocean/kinds.ts). Null: the one of the first song. */
+  mount: string | null;
   /** The simple look: big words, the easy choices first, and a screen that rests. Off is the look before it. */
   easy: boolean;
   /** In the simple look, whisper a new move now and then. */
@@ -90,14 +98,17 @@ const DEFAULTS: Settings = {
   useLocation: false,
   focusWork: 25,
   focusBreak: 5,
+  focusRounds: 0,
   breathGuide: true,
   pace: 'calm',
+  breathFor: 5,
   restingHeartRate: 62,
   lastMode: '',
   auto: false,
   tune: {},
   nature: {},
   alarm: { on: false, hour: 7, minute: 0 },
+  wakeSong: '',
   favorites: [],
   recents: [],
   gardenHints: false,
@@ -105,6 +116,7 @@ const DEFAULTS: Settings = {
   touch: 1,
   look: 'sea',
   whole: false,
+  mount: null,
   easy: true,
   tips: false,
   dive: true,

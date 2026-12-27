@@ -145,3 +145,36 @@ describe('friends in the engine', () => {
     const away = play(9, (e, t) => { if (t === 1 || t === 5) for (let slot = 0; slot < 4; slot++) e.conduct({ kind: 'friend', slot, voice: VOICES[slot], pan: 0, level: t === 1 ? 3 : .2 }); }).out; let jump = 0; for (let i = Math.round(4.95 * SR); i < 5.3 * SR; i++) jump = Math.max(jump, Math.abs((away[i] - plain[i]) - (away[i - 1] - plain[i - 1]))); expect(jump).toBeLessThan(.05); expect(size(away, 7, 9)).toBeLessThan(size(away, 2, 4) * .35);
   });
 });
+
+describe('playing with them', () => {
+  const taps = [0, .31, .62, 1.24, 1.55];
+  const taught = (id: string) => swim(planOf(id, 2), 60, (() => { let done = false; return (f: Friends, t: number) => { if (t < 2) join([[1, 2, 'flute']])(f, t); if (t > 4 && !done) { done = true; f.figure({ slot: 2, taps }); } }; })(), { sr: 6000 });
+  it('one that was taught a rhythm plays it back at once, and again, and every step stays as it was tapped', () => {
+    for (const id of ['focus', 'move', 'sleep']) {
+      const { notes } = taught(id), mine = notes.filter((n) => n.slot === 2 && n.t > 4 - .001); expect(mine[0].t - 4, id).toBeLessThan(.08);
+      let rounds = 0; for (let k = 0; k + 5 <= mine.length; k += 5) { rounds++; for (let i = 0; i < 5; i++) expect(Math.abs(mine[k + i].t - mine[k].t - taps[i]), `${id} ${k + i}`).toBeLessThan(.05); }
+      expect(rounds, id).toBeGreaterThan(3); expect(notes.filter((n) => !n.fits), id).toEqual([]);
+    }
+  });
+  it('goes back to its long notes after a while', () => {
+    const { notes } = swim(steady, 100, (() => { let done = false; return (f: Friends, t: number) => { if (t < 2) join([[1, 1, 'clarinet']])(f, t); if (t > 4 && !done) { done = true; f.figure({ slot: 1, taps }); } }; })(), { sr: 6000 });
+    const late = notes.filter((n) => n.t > 85); expect(late.length).toBeGreaterThan(0); for (let i = 1; i < late.length; i++) expect(late[i].t - late[i - 1].t).toBeGreaterThan(1.5);
+  });
+  it('two of them take turns, on notes of the chord, and end by themselves', () => {
+    for (const id of STAGE_IDS.slice(0, 6)) {
+      let done = false; const { notes } = swim(planOf(id, 2), 40, (f, t) => { if (t < 2) join([[1, 0, 'strings'], [1.2, 3, 'piano']])(f, t); if (t > 5 && !done) { done = true; f.figure({ slot: 0, with: 3, seconds: 12 }); } }, { sr: 6000 });
+      const both = notes.filter((n) => n.t > 5 && n.t < 16); expect(both.filter((n) => n.slot === 0).length, id).toBeGreaterThan(6); expect(both.filter((n) => n.slot === 3).length, id).toBeGreaterThan(6);
+      const first = both.slice(0, 7).map((n) => n.slot); expect(first.slice(0, 6), id).toEqual([0, 0, 0, 3, 3, 3]); expect(notes.filter((n) => !n.fits), id).toEqual([]);
+      expect(notes.filter((n) => n.t > 28 && n.t < 38).length, id).toBeLessThan(both.length);
+    }
+  });
+  it('one that a finger leads goes up and down with it', () => {
+    let n = 0; const { notes } = swim(steady, 12, (f, t) => { if (t < 2) join([[1, 2, 'strings']])(f, t); if (t > 3 && Math.floor(t * 20) > n) { n = Math.floor(t * 20); f.figure({ slot: 2, up: t < 11 ? -Math.cos((t - 3) * Math.PI / 4) : null }); } }, { sr: 6000 });
+    const at = (a: number, b: number) => { const m = notes.filter((x) => x.t > a && x.t < b).map((x) => x.midi); return m.reduce((p, q) => p + q, 0) / m.length; };
+    expect(at(6, 8)).toBeGreaterThan(at(3, 4) + 10); expect(at(6, 8)).toBeGreaterThan(at(10, 11) + 8); expect(notes.filter((x) => !x.fits)).toEqual([]); for (const x of notes) { expect(x.midi).toBeLessThan(TOP); expect(x.midi).toBeGreaterThanOrEqual(40); }
+  });
+  it('none of this is louder than its other notes', () => {
+    const loud = (f_?: (f: Friends) => void) => { let done = false; const { out } = swim(steady, 20, (f, t) => { if (t < 2) join([[1, 1, 'strings'], [1.1, 2, 'clarinet']])(f, t); if (t > 5 && !done) { done = true; f_?.(f); } }); return { mid: rms(out, 6, 18), top: Math.max(...Array.from({ length: 24 }, (_, i) => rms(out, 6 + i / 2, 6.5 + i / 2))) }; };
+    const as = loud(); for (const f of [(q: Friends) => q.figure({ slot: 1, taps: [0, .12, .24, .36, .48, .6] }), (q: Friends) => q.figure({ slot: 1, with: 2, seconds: 14 })]) { const now = loud(f); expect(now.mid).toBeLessThan(as.mid * 1.4); expect(now.top).toBeLessThan(as.top * 1.5); expect(now.mid).toBeGreaterThan(as.mid * .15); }
+  });
+});
