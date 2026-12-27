@@ -96,6 +96,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => {
     if (pulling !== null) return;
     if (s.endingAt) asleep.current = true; else if (s.playing) asleep.current = false;
+    if (s.endingAt && lit) setLit(false); // the next time it ends it is night again, also after it was woken once
     if (asleep.current || covered) ride.sun(0, false, true); else ride.sun(left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current);
     first.current = false;
   }, [ride, pulling, covered, left, now, s.endingAt, s.playing, dark]);
