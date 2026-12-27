@@ -138,6 +138,8 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
   // ---- what lives and glimmers
   motes(1, v.fire * .55, 70, .034, [1.5, 1.1, .5], { late: [.92, .24, .06] });
   motes(2, v.crickets * .60, 420, .058, by([1.25, 1.5, .62], .7 + .3 * night));
+  // No bird comes down here. What calls in the deep are small lights in the open water, three and then a pause.
+  motes(2, deep * Math.max(v.birds, v.gulls) * .55, 300, .046, [.62, 1.05, 1.35], { foot: 0 });
   motes(3, v.reef * .60, 460, .052, by([1.2, 1.35, 1.4], 1.25));
   if (!high) motes(4, v.stream * .54, 260, .050, by(pale, 1.3));
   motes(6, v.whaleClicks * .5 > FAINT ? 1 : 0, 27, .12, by([.60, 1.05, 1.3], Math.min(1, v.whaleClicks * .75)));

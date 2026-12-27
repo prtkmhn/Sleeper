@@ -141,10 +141,10 @@ export class Weather {
     };
   }
   /** The clouds over the sea (above.ts): more of them and heavier when it is dull outside or it rains, lower in fog. */
-  clouds(own: readonly number[]): number[] { const dull = clamp(this.real.dim * .8 + .30 * this.seen('rain') + .35 * this.seen('thunder')); return [own[0] * (1 + .15 * dull), own[1] - .20 * dull, own[2] + .5 * Math.min(1, this.seen('wind')) - 2 * this.real.fog, own[3]]; }
+  clouds(own: readonly number[]): number[] { const dull = clamp(this.real.dim * .8 + .30 * this.seen('rain') + .60 * this.seen('thunder')); return [own[0] * (1 + .15 * dull), own[1] - .20 * dull, own[2] + .5 * Math.min(1, this.seen('wind')) - 2 * this.real.fog, own[3]]; }
   /** The colour of all light: warm or clear, under clouds, in a breath, at night. `airy`: how far you are out of the water, where it is bright enough already. */
   light(P: Palette, airy = 0): Palette {
-    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .28 * this.v.rain + .22 * this.v.thunder), wide = this.breath * (1 - .65 * airy), open = 1 + .25 * wide, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = (1 - .16 * this.dusk) * (1 - .13 * this.v.crickets);
+    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .28 * this.v.rain + .42 * this.v.thunder), wide = this.breath * (1 - .65 * airy), open = 1 + .25 * wide, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = (1 - .16 * this.dusk) * (1 - .13 * this.v.crickets);
     const sun = [(1 + .15 * w) * (1 - .34 * dim), (1 + .02 * w) * (1 - .30 * dim), (1 - .25 * w) * (1 - .24 * dim)], air = [(1 + .12 * w) * (1 - .20 * dim), (1 + .01 * w) * (1 - .14 * dim), (1 - .10 * w) * (1 - .10 * dim)];
     const by = (c: V3, k: number[], n: number, add = 0): V3 => [c[0] * k[0] * n + add * .8, c[1] * k[1] * n + add * .9, c[2] * k[2] * n + add];
     return { sunc: by(P.sunc, sun, open * dark), lit: by(P.lit, sun, open * dark, glow), top: by(P.top, air, (1 + .17 * wide) * dark, glow * 1.4), hor: by(P.hor, air, (1 + .10 * wide) * hum), shade: by(P.shade, air, 2 - hum) };
