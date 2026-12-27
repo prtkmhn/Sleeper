@@ -1,3 +1,4 @@
+import { tidePosition } from './aside';
 import { INSTRUMENTS } from '../../world/ocean/ensemble';
 import { useLayoutEffect, useRef } from 'react';
 import type { OceanView } from '../../world/ocean/view';
@@ -58,15 +59,14 @@ export function TideThread({ ride, value, show, teach }: { ride: OceanView; valu
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!show) return;
+    let left = false;
     const put = () => {
       const el = root.current;
       if (!el) return;
-      const w = guess().x1, h = innerHeight, { x, y } = ride.lantern;
-      const left = x > (el.dataset.side === 'left' ? -.35 : .35);
+      const pos = tidePosition(innerWidth, innerHeight, guess().x1, ride.lantern, left);
+      left = pos.left;
       el.dataset.side = left ? 'left' : 'right';
-      const cx = clamp((1 + x) * innerWidth / 2 + (left ? -1 : 1) * Math.min(112, w * .29), 49, w - 49);
-      const cy = clamp((1 - y) * h / 2, h < 510 ? 86 : 140, h - Math.min(240, h * .37));
-      el.style.transform = `translate(${cx}px,${cy}px)`;
+      el.style.transform = `translate(${pos.x}px,${pos.y}px)`;
     };
     put(); everyFrame.add(put); return () => { everyFrame.delete(put); };
   }, [ride, show]);

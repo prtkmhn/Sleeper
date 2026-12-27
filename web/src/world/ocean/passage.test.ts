@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { clouds, type GL } from '../ride/gl';
-import { slide } from './below';
+import { Eye, slide } from './below';
 import { Drive } from './drive';
-import { Ground, ROUND } from './ground';
+import { around, Ground, KINDS, ROUND } from './ground';
 import { CLOUDS, layerOf, PLACES, UP } from './layers';
 import { cruiseAt, Voyage } from './passage';
 
@@ -81,6 +81,37 @@ describe('a chosen ocean', () => {
 });
 
 describe('clearance and the local floor on both sides of a repeat', () => {
+  it('enters the ice hall from the map without squeezing the camera into the animal', () => {
+    floor.world = 'ice';
+    const d = new Drive(), eye = new Eye();
+    d.way = 1.8;
+    d.enter('ice', floor);
+    let least = 5;
+    for (let i = 0; i < 240; i++) {
+      d.step(.05, { stick: null, cruise: 2, size: 3.2, beat: 1, song: 'ice', floor, pillars: [], still: 1 });
+      slide(floor, d, 3.2, .05);
+      eye.step(.05, floor, d, d.y, 5, .4, false);
+      const a = .4 + eye.rise, l = 5 * eye.tight;
+      const at = eye.held(floor, d, d.y + .3, [0, Math.sin(a) * l, Math.cos(a) * l]);
+      least = Math.min(least, at[2]);
+    }
+    expect(least).toBeGreaterThan(3);
+    expect(d.z).toBeLessThan(PLACES.ice.z - 15);
+  });
+  it('leaves room behind the mount on every heading into Odyssey', () => {
+    floor.world = 'odyssey';
+    const { x, z } = PLACES.odyssey;
+    for (const k of KINDS) {
+      if (k.id !== 'deep-arch' && !k.thick) continue;
+      const rocks = around(floor, k, x, z, 32);
+      if (k.id === 'deep-spire') expect(rocks.length).toBeGreaterThanOrEqual(4);
+      for (const q of rocks) {
+        if (q.s <= 2) continue;
+        const clearance = Math.hypot(q.x - x, q.z - z) - q.s * (k.thick ?? .67);
+        expect(clearance, k.id).toBeGreaterThanOrEqual(18);
+      }
+    }
+  });
   it('keeps the sight line under a lintel and between the supports', () => {
     const g = new Ground(new Float32Array(4), 1);
     g.arches.push({ x: 0, y: -48, z: 0, a: 0, t: 0, s: 18, id: 1 });

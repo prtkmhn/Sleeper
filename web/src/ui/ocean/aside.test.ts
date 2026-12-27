@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { aside, swimLane, type Sun } from './aside';
+import { aside, swimLane, tidePosition, type Sun } from './aside';
 
 const sun = (x: number, y: number, time = 0): Sun => ({ x, y, r: 40, time });
 it('the name of the song stands on top, and goes below the sun and its time when the sun is there', () => {
@@ -19,4 +19,20 @@ it('shows steering clear of the animal in the middle and the sun', () => {
   expect(lane.y).toBeLessThan(h*.56);
   expect(lane.x - 68).toBeGreaterThan(0);
   expect(lane.x + 68).toBeLessThan(w);
+});
+
+it('reserves both ends of the thread on a short screen and keeps its side through a turn', () => {
+  for (const [w, h, right] of [[320,568,320], [390,844,390], [667,375,550], [844,390,723]]) {
+    let left = false;
+    for (const x of [0, .4, .15, 0, -.2, -.4]) {
+      const pos = tidePosition(w, h, right, { x, y: -.4 }, left);
+      left = pos.left;
+      expect(pos.y - pos.half).toBeGreaterThan(0);
+      expect(pos.y + pos.half).toBeLessThan(h);
+      expect(pos.x - 30).toBeGreaterThan(0);
+      expect(pos.x + 30).toBeLessThan(right);
+      if (x === .4 || x === -.2) expect(left).toBe(true);
+      if (x === -.4) expect(left).toBe(false);
+    }
+  }
 });

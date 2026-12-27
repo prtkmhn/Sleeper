@@ -49,7 +49,7 @@ const visit = { begun: false, tip: false };
 
 /** The one ocean, and almost nothing on it: the sun is the clock, and one small light at the bottom holds everything that is not in the water. */
 export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, onStep, onPage, onSong }: Props) {
-  const { ride } = world, s = useSession(), st = useSettings(), kind = homeOf(ride.at), u = useUnit(), night = nightAt(s.modeId), body = night ? 'moon' : 'sun', sounds = s.playing || s.starting;
+  const { ride } = world, s = useSession(), st = useSettings(), kind = homeOf(ride.at), u = useUnit(), night = nightAt(ride.at), body = night ? 'moon' : 'sun', sounds = s.playing || s.starting;
   const [pulling, setPulling] = useState<number | null>(null), [flow, setFlow] = useState<number | null>(null), [open, setOpen] = useState(false), [named, setNamed] = useState(false), [out, setOut] = useState(false), [there, setThere] = useState(false);
   const [held, setHeld] = useState<Holds | null>(null), [note, setNote] = useState<{ text: string; more?: { label: string; onClick(): void } } | null>(null), [greets, setGreets] = useState(() => !visit.begun && !sounds);
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);

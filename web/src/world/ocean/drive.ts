@@ -29,6 +29,13 @@ export class Drive {
   enter(world: string, floor: Floor) {
     this.local(world);
     this.settle(world, floor);
+    // The cave mouth faces the landing. A map arrival from the vents
+    // must not carry an old bank or heading into a closed wall.
+    if (world === 'ice') {
+      this.way = .08;
+      this.rate = 0;
+      this.helm = new Helm();
+    }
     this.leaping = false;
     this.climb = this.tilt[0] = this.tilt[1] = 0;
     this.idle = 0;
@@ -51,7 +58,7 @@ export class Drive {
   way = 0; climb = 0;
   /** How fast the way turns now, radians a second, and how fast you are, metres a second. */
   rate = 0; speed = 1.6;
-  readonly helm = new Helm();
+  helm = new Helm();
   /** Where it goes by itself: a place in the water, or the place of a song somebody chose. */
   goal: { x: number; z: number; y: number } | null = null;
   going: string | null = null;

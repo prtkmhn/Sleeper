@@ -11,7 +11,7 @@ export const ROUND = 1000;
 /** Half as wide as the canyon is at its edge, and how many metres one of its walls takes to come down. */
 const HALF = 38, WALL = 24, ICE = PLACES.ice, FIRE = PLACES.fire;
 /** The cave in the ice: where its middle lies from the place of the song, and its gates, as directions from there. The first one looks home. */
-const CAVE = [1, -17], GATES = [.05, 2.3, 4.1].map((a) => [Math.sin(a), Math.cos(a)]);
+const CAVE = [1, -17], GATES = [-.06, 2.3, 4.1].map((a) => [Math.sin(a), Math.cos(a)]);
 /** The bergs that hang from the floes: metres east and south of the place of the song, how wide they are, how far they reach down, how they are turned. */
 const BERGS = [[-13, -3, 5.6, 7.6, .3], [14, -5, 5, 6.4, 1.1], [12, 11, 6, 8.6, .6], [-9, 13, 4.6, 5.6, .2], [2, 22, 5.6, 7.8, .9], [-23, 9, 6.4, 8.8, .5], [24, 3, 6, 8.2, .1], [-22, -17, 6.4, 8.4, 1.2], [22, -20, 6, 7.4, .8], [-15, 27, 6, 8, .4], [19, 27, 6.4, 8.8, 1], [34, -8, 6, 7.2, .3], [-36, -4, 6.6, 8.4, .7], [36, 14, 6, 8, .5], [-1, -38, 6.4, 7.6, .2]].map(([x, z, r, d, a]) => ({ x, z, r, d, c: Math.cos(a), s: Math.sin(a) }));
 const f4 = (v: number) => v.toFixed(4);
@@ -49,7 +49,7 @@ float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;vec2 p=q-vec2(${
 float roof(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 99.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
  float a=L0(q*.017+.2).g-.5,b=L0(q*.047+.31).b,c=L0(q*.103+.6).b,h=mix(UP+1.2,UP-.35-1.1*b-.4*c,leads(q,l)),s,t;vec2 o;
  ${BERGS.map((B) => `o=p-vec2(${f4(B.x)},${f4(B.z)});if(dot(o,o)<90.){o=abs(vec2(o.x*${f4(B.c)}+o.y*${f4(B.s)},o.y*${f4(B.c)}-o.x*${f4(B.s)}));s=max(max(o.x,o.y),(o.x+o.y)*.7071)+2.4*(b-.4)+3.*a;t=clamp(1.-s*${f4(1 / B.r)},0.,1.);h=min(h,UP+.2-${f4(B.d)}*(.68*smoothstep(0.,.20,t)+.32*t)+.6*(c-.4)*smoothstep(0.,.1,t));}`).join('\n ')}
- p-=vec2(${f4(CAVE[0])},${f4(CAVE[1])});l=length(p);if(l>24.)return h;s=l+4.*a;float free=max(8.6-s,s-11.6);${GATES.map(([s, c]) => `if(p.x*${f4(s)}+p.y*${f4(c)}>0.)free=max(free,4.6-abs(p.x*${f4(c)}-p.y*${f4(s)}+5.*a));`).join('')}
+ p-=vec2(${f4(CAVE[0])},${f4(CAVE[1])});l=length(p);if(l>24.)return h;s=l+4.*a;float free=max(8.6-s,s-11.6);${GATES.map(([s, c]) => `if(p.x*${f4(s)}+p.y*${f4(c)}>0.)free=max(free,7.0-abs(p.x*${f4(c)}-p.y*${f4(s)}+5.*a));`).join('')}
  t=clamp(free*.16,0.,1.);h=mix(UP+1.2,h,smoothstep(1.2,2.6,l+2.*(b-.4)));return min(h,-4.8+(9.4+1.6*b)*sqrt(t*(2.-t))+.5*c*t+max(0.,free-6.25)*1.3);}
 `;
 
@@ -153,7 +153,7 @@ export class Ground {
       h = Math.min(h, UP + .2 - B.d * (.68 * step(0, .20, t) + .32 * t) + .6 * (c - .4) * step(0, .1, t));
     }
     const px = X - CAVE[0], pz = Z - CAVE[1], d = Math.hypot(px, pz); if (d > 24) return h;
-    const r = d + 4 * a; let free = Math.max(8.6 - r, r - 11.6); for (const [s, c] of GATES) if (px * s + pz * c > 0) free = Math.max(free, 4.6 - Math.abs(px * c - pz * s + 5 * a));
+    const r = d + 4 * a; let free = Math.max(8.6 - r, r - 11.6); for (const [s, c] of GATES) if (px * s + pz * c > 0) free = Math.max(free, 7.0 - Math.abs(px * c - pz * s + 5 * a));
     const t = clamp(free * .16); h = mix(UP + 1.2, h, step(1.2, 2.6, d + 2 * (b - .4)));
     return Math.min(h, -4.8 + (9.4 + 1.6 * b) * Math.sqrt(t * (2 - t)) + .5 * c * t + Math.max(0, free - 6.25) * 1.3);
   }
@@ -219,8 +219,8 @@ export const KINDS: Kind[] = [
   { id: 'ledge-wall', as: 'kelp-ledge', home: 'kelp', wall: true, cell: 5, size: [1.6, 4.2], on: [0, 1], much: .5, wide: 30, tip: .1, sink: .2, paint: 460, floor: [-24, -4] },
   { id: 'anemone-wall', as: 'kelp-anemones', home: 'kelp', wall: true, cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .5, wide: 20, sink: .06, floor: [-32, -4] },
   // The deep: everywhere old lava and rock, and round each song a garden of its own.
-  { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'], here: [['odyssey', 3, -27, 17, .15], ['hibernation', -2, -20, 13, -.3], ['sleep', -4, 22, 14, 2.9]] },
-  { id: 'deep-spire', home: 'deep', cell: 12.5, size: [7, 19], on: [0, 1], much: .8, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'], here: [['odyssey', -11, -9, 17, 1], ['odyssey', 12, -12, 21, 2.2], ['odyssey', -14, 12, 15, .3], ['odyssey', 13, 9, 13, 4], ['hibernation', -9, -17, 15, 1.8], ['hibernation', 11, 13, 17, .6]] },
+  { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'], here: [['odyssey', 3, -31, 17, .15], ['hibernation', -2, -20, 13, -.3], ['sleep', -4, 22, 14, 2.9]] },
+  { id: 'deep-spire', home: 'deep', cell: 12.5, size: [7, 19], on: [0, 1], much: .8, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'], here: [['odyssey', -18, -14, 17, 1], ['odyssey', 17, -16, 21, 2.2], ['odyssey', -19, 14, 15, .3], ['odyssey', 20, 13, 13, 4], ['hibernation', -9, -17, 15, 1.8], ['hibernation', 11, 13, 17, .6]] },
   { id: 'deep-crag', home: 'deep', cell: 12.5, size: [3, 10], on: [0, 1], much: .8, wide: 44, tip: .12, sink: .10, paint: 560, thick: .36 },
   { id: 'deep-pillow', home: 'deep', cell: 6.25, size: [1.4, 5], on: [0, 1], much: .75, wide: 30, tip: .14, sink: .12, paint: 440 },
   { id: 'whale-bones', home: 'deep', cell: 31.25, size: [13, 17], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .02, paint: 420, by: ['sleep', 'odyssey'], here: [['sleep', 5, -13, 17, .5], ['odyssey', -6, -15, 19, -.7], ['odyssey', 8, 16, 16, 2.3]] },
@@ -286,6 +286,14 @@ export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undef
   if (k.on[0] > 0 || k.on[1] < 1) { const l = g.lane(x, z); if (l < k.on[0] || l > k.on[1]) return undefined; }
   if (Math.max(patch(g, k, salt, x, z), k.by && !k.wall ? .86 * (g.world ? Number(k.by.includes(g.world)) : garden(k.by, x, z, 12, 26)) : 0) < .15 + .8 * dice(a, b, salt + 3)) return undefined;
   const big = dice(a, b, salt + 4) * dice(a, b, salt + 5), s = mix(k.size[0], k.size[1], big), id = dice(a, b, salt + 8), sink = (k.sink ?? .05) * s, round = (dice(a, b, salt + 6) - .5) * (k.face ?? 6.2832), tip = (dice(a, b, salt + 7) - .5) * 2;
+  // Odyssey is entered on the previous heading. Keep its four authored
+  // spires around a clear basin. A second random arch or spire here can
+  // trap the trailing camera against the rider as the map closes.
+  if (g.world === 'odyssey' && (k.id === 'deep-arch' || k.thick && s > 2)) {
+    const [dx, dz] = wayTo(g.world, x, z);
+    const radius = s * (k.thick ?? .67);
+    if (dx * dx + dz * dz < (18 + radius) ** 2) return undefined;
+  }
   let y = k.hang ? g.roof(x, z) : g.land(x, z);
   if (k.floor && (y < k.floor[0] || y > k.floor[1])) return undefined;
   if (k.level && [0, 1, 2, 3].some((q) => g.land(x + (q % 2 ? 0 : 1 - q) * k.level!, z + (q % 2 ? 2 - q : 0) * k.level!) < y - 1.1)) return undefined;

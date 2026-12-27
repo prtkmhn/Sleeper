@@ -1,3 +1,5 @@
+import { tidePosition } from './aside';
+import { guess } from '../ride/kit';
 import { PLAYERS } from '../../world/ocean/ensemble';
 import { useLayoutEffect, useRef } from 'react';
 import type { OceanView } from '../../world/ocean/view';
@@ -14,18 +16,23 @@ export function AnimalNames({ ride, held, open, always, hidden, thread }: {
   state.current = { held, open, always, hidden, thread };
   useLayoutEffect(() => {
     const node = root.current!, spans = new Map<string, HTMLSpanElement>();
-    let sea = '', until = 0;
+    let sea = '', until = 0, left = false;
     const draw = (ms: number) => {
       if (sea !== ride.at) {
         if (!ride.labels?.length) return;
         sea = ride.at; until = ms + 8000;
       }
       const { held, open, always, hidden, thread } = state.current;
+      const wire = !hidden && thread && tidePosition(innerWidth, innerHeight, guess().x1, ride.lantern, left);
+      left = wire && wire.left;
       const visible = !hidden && (!!held || open || always || ms < until);
       node.style.opacity = visible ? '1' : '0';
       if (!visible) return;
       const w = innerWidth, h = innerHeight, used: [number, number][] = [];
       const seen = new Set<string>();
+      const lx = (1 + ride.lantern.x) * w / 2;
+      const sun = ride.sunAt, sx = (1 + sun.x) * w / 2, sy = (1 - sun.y) * h / 2;
+      const radius = Math.max(sun.r * h * .75, 30);
       const candidates = ride.labels ?? [];
       // First look directly under every school member. Only displace a
       // word if we found no clear space anywhere in that school.
@@ -36,12 +43,11 @@ export function AnimalNames({ ride, held, open, always, hidden, thread }: {
         let x = Math.max(45, Math.min(w - 45, ax));
         let y = (1 - t.y + t.r) * h / 2 + 9;
         if (y < 80 || y > h - (open ? 146 : 72)) continue;
-        const lamp = ride.lantern, lx = (1 + lamp.x) * w / 2;
-        const wire = Math.max(49, Math.min(w - 49, lx + (lamp.x > .35 ? -1 : 1) * Math.min(112, w * .29)));
         const conflicts = () =>
           (Math.abs(x - lx) < 58 && y > h * .50) ||
-          (thread && Math.abs(x - wire) < 72 && y > h * .39 && y < h * .82) ||
-          used.some(([a,b]) => Math.abs(a-x) < 76 && Math.abs(b-y) < 19);
+          (wire && Math.abs(x - wire.x) < 74 && Math.abs(y + 9 - wire.y) < wire.half + 16) ||
+          (Math.abs(x - sx) < radius + 42 && y > sy - radius - 20 && y < sy + radius + 28) ||
+          used.some(([a,b]) => Math.abs(a-x) < 84 && Math.abs(b-y) < 21);
         if (conflicts()) {
           if (pass === 0) continue;
           const start = y;

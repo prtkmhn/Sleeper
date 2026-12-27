@@ -23,3 +23,17 @@ export function swimLane(w: number, h: number, animals: readonly { x: number; y:
   }
   return { x, y };
 }
+
+/** Shared by the thread and the names that make room for it. A little
+ * hysteresis keeps the thread on one side through a gentle turn. */
+export function tidePosition(w: number, h: number, right: number, lamp: { x: number; y: number }, wasLeft: boolean) {
+  const left = lamp.x > (wasLeft ? -.35 : .35);
+  const x = (1 + lamp.x) * w / 2 + (left ? -1 : 1) * Math.min(112, right * .29);
+  const y = (1 - lamp.y) * h / 2;
+  return {
+    left,
+    x: Math.max(49, Math.min(right - 49, x)),
+    y: Math.max(h <= 510 ? 86 : 140, Math.min(h - Math.min(240, h * .37), y)),
+    half: h <= 510 ? 76 : 116,
+  };
+}

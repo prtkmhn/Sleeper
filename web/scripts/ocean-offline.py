@@ -6,7 +6,13 @@ from playwright.sync_api import sync_playwright
 
 def check(browser, origin):
     context = browser.new_context(viewport={'width': 320, 'height': 568}, is_mobile=True, has_touch=True)
+    # Open a same-origin, script-free document before registering the
+    # worker. It can inspect storage after the player has been closed.
+    storage = context.new_page()
+    storage.goto(origin + '/beds/beds.json')
     page = context.new_page()
+    cdp = context.new_cdp_session(page)
+    cdp.send('Network.setCacheDisabled', {'cacheDisabled': True})
     page.set_default_timeout(90000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -32,15 +38,26 @@ def check(browser, origin):
     page.wait_for_function("!!navigator.serviceWorker.controller")
     page.wait_for_function("async () => (await (await caches.open('lull-songs')).keys()).length > 0")
     context.set_offline(True)
+    # Close the active downloader first. Its HTTP cache is disabled
+    # so the test measures the worker's saved files in isolation.
+    page.close()
+    assert not storage.evaluate('navigator.onLine')
     # Simulate a disconnect halfway through a first visit, retaining just
     # one piece in this temporary, isolated browser profile.
-    kept = page.evaluate("""async () => {
+    kept = storage.evaluate("""async () => {
       const c = await caches.open('lull-songs'), [first, ...rest] = await c.keys();
       await Promise.all(rest.map(k => c.delete(k)));
       return first.url;
     }""")
+    storage.close()
+    page = context.new_page()
+    page.set_default_timeout(90000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
     visit('lullaby')
-    assert playing() in kept
+    piece = playing()
+    remaining = page.evaluate("async () => (await (await caches.open('lull-songs')).keys()).map(k => k.url)")
+    assert remaining == [kept], (remaining, kept)
+    assert piece in kept, (piece, kept)
     hits = page.evaluate("performance.getEntriesByName('model-cache-hit').length")
     print(hits, 'model cache hits', flush=True)
     assert hits >= 1
