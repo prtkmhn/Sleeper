@@ -3,6 +3,7 @@ import type { RideView } from '../ride';
 import type { Voice } from '../ride/realm';
 import type { Stick } from './drive';
 import type { Home } from './layers';
+import type { Tune } from './play';
 
 export interface Heard { voice: Voice; pan: number; /** 0..1 */ close: number; name: string }
 /** A thing in the sea or in the sky that sounds, and that a finger can pull: down or closer is more of it, up or away is less. */
@@ -60,6 +61,8 @@ export interface OceanView extends RideView {
   pair?(a: number, b: number): boolean;
   /** An animal learns what you tapped on it: seconds from the first tap. It plays it back, and then in its own time again and again. */
   teach?(who: number, taps: readonly number[]): void;
+  /** What is to be heard of all this: whoever plays the music sets it (player.figure). */
+  onTune?: ((tune: Tune) => void) | undefined;
   /** It swims off for good, with a last look. Its part stays; another one of its kind may come when you call. */
   free?(who: number): void;
 

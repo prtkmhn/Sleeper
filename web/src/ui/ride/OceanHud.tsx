@@ -84,8 +84,8 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => {
     const send = (touched = -1) => ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });
     send(); const t = window.setInterval(send, 220);
-    ride.onJoin = (slot) => send(slot);
-    return () => { clearInterval(t); ride.onJoin = undefined; noCrew(ride); for (let i = 0; i < 5; i++) player.friend(i, null, 0); };
+    ride.onJoin = (slot) => send(slot); ride.onTune = (tune) => player.figure(tune);
+    return () => { clearInterval(t); ride.onJoin = ride.onTune = undefined; noCrew(ride); for (let i = 0; i < 5; i++) player.friend(i, null, 0); };
   }, [ride]);
 
   // ---- help, only while nobody does anything: three moves, one at a time, each gone once it is done; one more on a later visit

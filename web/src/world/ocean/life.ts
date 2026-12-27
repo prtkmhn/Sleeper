@@ -41,8 +41,8 @@ export interface Animal {
   hand: V3 | null;
   /** The one it swims with, and for how long still, in seconds. */
   mate: number; round: number;
-  /** So many seconds it still dives before it swims off. */
-  dive: number;
+  /** So many seconds it still dives before it swims off; so many it looks at you; and a small hop in the time of a rhythm, 1 now .. 0. */
+  dive: number; looks: number; nudge: number;
   /** For the shader: written anew with every picture, never made anew. */
   m: Moves; u: Record<string, Value> & { C: V3; M: number[]; arc: V3; lift: number[]; ph: number };
 }
@@ -78,6 +78,8 @@ export class Life {
   /** Seconds a family stays right beside you, because it was called. */
   private called = [0, 0, 0, 0];
   private pull = [0, 0, 0, 0];
+  /** How many of each family you have let go, and how long nobody comes in their place. */
+  private freed = [0, 0, 0, 0]; private alone = [0, 0, 0, 0];
   private count = 0; private wait = 0; private time = 0; private near = 0; private fright = 0;
   /** One goes after another; and one comes to look at you. */
   private game: { a: number; b: number; until: number } | null = null; private next = 14;
@@ -92,7 +94,7 @@ export class Life {
     const cast = CAST[song] ?? CAST.focus;
     this.strangers = GUESTS[song] ?? NOBODY;
     if (cast === this.cast) return;
-    this.cast = cast; this.called.fill(0); this.pause = Math.min(this.pause, 14);
+    this.cast = cast; this.called.fill(0); this.freed.fill(0); this.pause = Math.min(this.pause, 14);
     const seen = [0, 0, 0, 0];
     for (const a of this.all) { if (a.guest) continue; const band = cast.findIndex((q) => q.kind === a.kind.id); if (band < 0) a.leaving = true; else { a.band = band; a.nth = seen[band]++; } }
   }
@@ -101,7 +103,7 @@ export class Life {
   /** Who comes past next: its body has to be made before. */
   get coming(): string | undefined { const l = this.ages ?? this.strangers; return l.length ? l[this.turnOf % l.length] : undefined; }
   /** Everybody comes close, or darts away. */
-  gather(): void { this.near = 9; this.fright = 0; }
+  gather(): void { this.near = 9; this.fright = 0; this.freed.fill(0); }
   scatter(): void { this.fright = 1; this.near = 0; for (const a of this.all) if (a.hit < 0 && (a.kind.answer === 'dart' || a.kind.answer === 'school')) { a.hit = 0; a.dir = Math.random() < .5 ? -1 : 1; } }
   /** A finger drags a family closer (1) or away (-1): for as long as it lies on it. */
   lure(band: number, by: number): void { if (band >= 0) this.pull[band] = clamp(by, -1, 1); }
@@ -111,7 +113,7 @@ export class Life {
     const a = this.of(id);
     if (!a || a.leaving) return undefined;
     if (a.hit < 0 || !WHOLE.has(a.kind.answer) && a.hit > LASTS[a.kind.answer] * .6) { a.hit = 0; a.dir = -a.dir; }
-    a.glow = 1; a.light = 0; if (a.guest) this.stranger.stay = 9; else this.called[a.band] = 30;
+    a.glow = 1; a.light = 0; this.call(a);
     // Its own kind notices, one after the other. A school turns as one: the turn runs through it from the one you touched.
     const { answer } = a.kind;
     if (answer === 'dart' || answer === 'school' || answer === 'ink' || answer === 'pulse') for (const b of this.all) if (b !== a && b.kind === a.kind && b.hit < 0) {
@@ -120,12 +122,16 @@ export class Life {
     }
     return a;
   }
+  /** Its family comes close, and stays for a while. */
+  call(a: Animal): void { if (a.guest) this.stranger.stay = 9; else this.called[a.band] = 30; }
+  /** It swims off for good. Nobody takes its place for so many seconds, unless you call. */
+  letGo(a: Animal, seconds: number): void { a.leaving = true; a.looks = 0; if (!a.guest) { this.freed[a.band]++; this.alone[a.band] = seconds; } }
   /** Two of them swim round each other for so many seconds. */
   circle(a: Animal, b: Animal, seconds: number): void { a.mate = b.id; b.mate = a.id; a.round = b.round = seconds; }
 
   private make(kind: Species, band: number, nth: number, guest: boolean, p: V3, way: number, speed: number): Animal {
     const id = this.count++, seed = (id * .618) % 1, m: Moves = { gait: gaitOf(kind.gait), K: [0, 0, kind.side, 0], wave: kind.wave, act: [0, 0, 0, 0], hub: kind.hub ?? hubsOf(kind.body, kind.gait), ph: seed * 6.28 }, lift = [0, 0, 0, 0];
-    const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, m,
+    const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, m,
       u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size, lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: 0 } };
     this.all.push(a); return a;
   }
@@ -145,14 +151,14 @@ export class Life {
     this.time += dt; this.near = Math.max(0, this.near - dt); this.fright *= Math.exp(-dt * .5); this.wait -= dt;
     const s = Math.sin(o.way), c = Math.cos(o.way), hold = this.near > 0 ? 1 : 0;
     for (let b = 0; b < 4; b++) {
-      this.called[b] = Math.max(0, this.called[b] - dt);
+      this.called[b] = Math.max(0, this.called[b] - dt); if (this.freed[b] && (this.alone[b] -= dt) < 0) this.freed[b] = 0;
       const lv = clamp(o.levels[b] ?? 1, 0, 2), drift = .13 * Math.sin(this.time * (.075 + .013 * b) + b * 1.9);
       const to = clamp((lv <= 1 ? .74 * lv : .74 + .22 * (lv - 1)) + (lv > .05 ? drift : 0) + .34 * hold + (this.called[b] > 0 && lv > .02 ? .30 : 0) + .5 * this.pull[b] - .6 * this.fright);
       this.close[b] += (to - this.close[b]) * Math.min(1, dt * (Math.abs(this.pull[b]) > 0 ? 3 : .7));
     }
     // More or fewer of them: one after the other, never all at once.
     if (this.wait <= 0) for (let b = 0; b < this.cast.length; b++) {
-      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = amount(o.levels[b] ?? 1, kind.many);
+      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = Math.max(0, amount(o.levels[b] ?? 1, kind.many) - this.freed[b]);
       if (mine < want) { this.arrive(b, o); this.wait = this.time < 2 ? 0 : kind.many > 2 ? .35 : 1.1; break; }
       if (mine > want) { let last: Animal | undefined; for (const a of this.all) if (a.band === b && !a.leaving && !a.guest && (!last || a.nth >= last.nth)) last = a; last!.leaving = true; this.wait = .4; break; }
     }
@@ -278,13 +284,15 @@ export class Life {
     // Nobody swims into your animal, and no tail hides you: whoever is that near keeps to one side.
     const clear = .72 + .28 * kind.size; if (Math.abs(I.x) < clear && I.z > -1.6 - .5 * kind.size && I.z < 2.2 && I.y < 1.35 + .14 * kind.size) I.x = Math.sign(I.x || STATION[a.band].at[0]) * clear;
     // ---- where that is in the world. The stream carries everybody: only a part of your pace is left for them to swim, by how quick they are.
-    const w_ = o.turn ?? 0; let carry = clamp(1 - .62 * kind.pace / Math.max(.3, o.speed)); carry = mix(carry, 1, still ? 1 : I.slow);
+    const w_ = o.turn ?? 0; let carry = clamp(1 - .62 * kind.pace / Math.max(.3, o.speed)); carry = mix(carry, 1, still ? 1 : I.slow); a.nudge *= Math.exp(-dt * 5);
     const mate = a.mate >= 0 ? this.of(a.mate) : undefined;
     if (a.mate >= 0) {
       a.round -= dt; if (!mate || mate.leaving || a.leaving || a.round <= 0) a.mate = -1;
       // They circle in the open water before you, each with the other in its eye.
       else if (q < 0 && !a.hand) { const first = a.id < mate.id, r = .30 + .30 * (kind.size + mate.kind.size), w = t * clamp(Math.min(kind.pace, mate.kind.pace) * 1.1 / r, .45, 1.7) + (first ? 0 : Math.PI), e = ease(clamp(a.round)) ; I.x = mix(I.x, r * Math.cos(w), e); I.y = mix(I.y, 1.15 + .3 * Math.sin(w * .5 + (first ? 0 : 2)), e); I.z = mix(I.z, -3.1 - .5 * r + r * Math.sin(w), e); I.push = 1.3; I.quick *= 1.6; carry = mix(carry, 1, e); I.roll += .35 * e; }
     }
+    // Before it goes it turns to you once more.
+    if (a.looks > 0) { a.looks -= dt; I.face = Math.atan2(o.x - s * -3 - p[0], p[2] - o.z - c * 3); I.slow = 1; I.push = .5; I.quick = kind.agile * 2; carry = 1; }
     if (a.hand) { I.x = a.hand[0]; I.y = a.hand[1]; I.z = a.hand[2]; I.push = 2.4; I.quick = kind.agile * 1.8; I.face = NaN; I.loop = I.roll = 0; }
     let lx = I.x, ly = I.y, lz = I.z;
     let tx = o.x + c * lx - s * lz, ty = o.y + ly, tz = o.z + s * lx + c * lz; const vx = s * o.speed - w_ * (s * lx + c * lz), vz = -c * o.speed + w_ * (c * lx - s * lz), sx = s * o.speed * carry, sz = -c * o.speed * carry;
@@ -318,7 +326,7 @@ export class Life {
       // ---- and there it is
       a.bank += (clamp(-a.rate * (.35 + .16 * a.speed), -1.05, 1.05) - a.bank) * Math.min(1, dt * 3);
       a.loop = kind.answer === 'loop' ? I.loop : a.loop + (I.loop - a.loop) * Math.min(1, dt * 7);
-      const up = a.climb + a.loop, f = Math.cos(up) * a.speed * dt; p[0] += Math.sin(a.way) * f + sx * dt; p[2] += -Math.cos(a.way) * f + sz * dt; p[1] += Math.sin(up) * a.speed * dt;
+      const up = a.climb + a.loop, f = Math.cos(up) * a.speed * dt; p[0] += Math.sin(a.way) * f + sx * dt; p[2] += -Math.cos(a.way) * f + sz * dt; p[1] += (Math.sin(up) * a.speed + 1.1 * a.nudge) * dt;
       if (!a.leaving && (!a.guest || I.slow > .02)) {
         // What it shows, it shows inside your picture, wherever it was when you touched it, and it comes along when you turn. And whoever has
         // swum out of the picture finds a helpful stream there that nobody sees.
@@ -339,7 +347,7 @@ export class Life {
     const { kind, p } = a, k = Math.min(1, dt * 1.4), v = a.hand ? 3 : a.leaving ? kind.dash : 9, l = Math.hypot(wx, wz), e = Math.min(1, v / Math.max(.01, l)), beat = Math.max(0, Math.sin(a.stroke)) ** 2;
     // Here speed is only what lies under the pulse: its way is kept in `rate` and `tail`, metres a second east and south.
     a.rate += (wx * e - a.rate) * k; a.tail += (wz * e - a.tail) * k; a.speed += (Math.min(kind.dash, Math.abs(wy)) + .10 * beat - a.speed) * k; a.climb += (clamp(wy, -kind.dash, kind.dash) + (beat - .32) * .22 * kind.size - a.climb) * Math.min(1, dt * 2);
-    p[0] += a.rate * dt; p[2] += a.tail * dt; p[1] += a.climb * dt; a.effort = u >= 0 ? 1.5 : .6; a.way = wrap(a.way + dt * .12 * a.dir);
+    p[0] += a.rate * dt; p[2] += a.tail * dt; p[1] += (a.climb + 1.1 * a.nudge) * dt; a.effort = u >= 0 ? 1.5 : .6; a.way = wrap(a.way + dt * .12 * a.dir);
   }
   /** Whoever stands on the ground only sways, and curls up under a finger. You swim past it. */
   private stand(a: Animal, dt: number, o: Around, s: number, c: number): void {

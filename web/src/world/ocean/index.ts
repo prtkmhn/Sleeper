@@ -27,6 +27,7 @@ import { Glass } from './glass';
 import { HOME_RIDE, RIDES, type Species } from './kinds';
 import { type Animal, CAST, dress, KIND, Life, pose, seen } from './life';
 import { dayAt, duskAt, evening, lightUnder, moonlit } from './light';
+import { Play } from './play';
 import { Rider } from './rider';
 import { between, Steed } from './steed';
 import type { OceanView } from './view';
@@ -76,6 +77,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const [shared, noise, paint] = await Promise.all([compile(gl, ENDLESS), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...SHADERS, body: [GAIT_VS, PELT], hollow: [GAIT_VS, 'void main(){}'] })]);
   say('Diving in…', .7);
   const ground = new Ground(grain), drive = new Drive(), life = new Life(), swim = new Pace(), spray = new Spray(gl), depths = new Depths(gl), glassy = new Glass(gl, gl.createVertexArray()!, () => depths.glassy());
+  const play = new Play(life, (t) => ocean.onTune?.(t));
   drive.settle(at, ground); life.play(at);
   const edged = !soft || host.level != null, lens = new Lens(gl, shared, half, edged), none = gl.createVertexArray()!, mist = new Mist(gl, shared, none), calmly = matchMedia('(prefers-reduced-motion: reduce)');
   let little: Lens | undefined;
@@ -271,6 +273,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (Math.abs(turned_) < 1) { spray.shift(-rx, -rz, turned_); const q = Math.cos(turned_), w = Math.sin(turned_), a = ring[0] - rx, b = ring[1] - rz; ring[0] = q * a + w * b; ring[1] = q * b - w * a; }
     spray.step(dt, 0);
     bubbles(dt);
+    // The finger holds an animal at the depth it swims at, or a little nearer.
+    play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
     life.step(dt, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
@@ -495,7 +499,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
 
   const floorAt = (x: number, y: number): V3 | undefined => { const r = ray(x, y); if (r[1] > -.02) return undefined; const s = Math.sin(drive.way), c = Math.cos(drive.way); for (let t = 1; t < 40; t += .5) { const p = [cam[0] + r[0] * t, cam[1] + r[1] * t, cam[2] + r[2] * t] as V3; if (p[1] < ground.land(drive.x + c * p[0] - s * p[2], drive.z + s * p[0] + c * p[2])) return p; } return undefined; };
   const ocean: OceanView = {
-    ocean: true, onPlace: undefined, onJoin: undefined,
+    ocean: true, onPlace: undefined, onJoin: undefined, onTune: undefined,
     lead(to) { if (to || stick) wake(); stick = to && { x: clamp(to.x, -1, 1), y: clamp(to.y, -1, 1) }; if (!to) hold = { x: hold.x, y: hold.y }; },
     get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
     get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: a ? life.close[b] : 0, name: KIND[c.kind].name }; }); },
@@ -532,6 +536,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
       const p = seen(a.p, drive); spray.burst(JOY, p, 14, .8, .25, .9); ocean.onJoin?.(a.band, (CAST[at] ?? CAST.focus)[a.band].voice, clamp(p[0] / 2.4, -1, 1));
       return true;
     },
+    tow(who, x, y) { wake(); play.tow(who, x, y); }, pair(a, b) { wake(); return play.pair(a, b); }, teach(who, taps) { wake(); play.teach(who, taps); }, free(who) { wake(); play.free(who); },
     where(who) { const a = life.of(who); if (!a) return undefined; const c = glass(seen(a.p, drive)); return [c[0] / asp, c[1]]; },
     get with() { return ocean.heard.flatMap((h, slot) => h.close > .05 ? [{ slot, voice: h.voice, pan: h.pan }] : []); },
     gather() { wake(); life.gather(); restGo = 0; }, scatter() { wake(); life.scatter(); for (const q of sheets) q.scare = 1; }, settle() { wake(); restGo = 1; },
