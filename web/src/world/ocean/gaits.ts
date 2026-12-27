@@ -75,6 +75,8 @@ vec3 go(vec3 p){
   else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-act.y)*(.5+.5*sin(ph))-.20*act.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*act.y*t;}
  }
  else if(${upTo('root')}){float h=max(0.,p.y+.05);p.xz+=h*(.3+h)*K.x*vec2(sin(ph+p.z*2.),.8*cos(f+p.x*2.));p.xz*=1.-.55*act.x*smoothstep(.0,.5,h);p.y*=1.-.35*act.x;return p;}
+ // A sail on the back folds down.
+ if(part==3.&&gait<.5&&act.z>0.)p.y*=1.-.86*act.z*smoothstep(.030,.075,p.y);
  // Soft tips come after the stem, on flukes as on the fin of a fish.
  if(part==1.)lag=mix(abs(p.z)*2.6,abs(p.y)*1.7,K.z);
  float b=wag(bx,lag),d=(wag(bx+.01,lag)-b)*100.;b+=d*(p.x-bx);p.x-=d*mix(p.y,p.z,K.z);p.y+=b*(1.-K.z);p.z+=b*K.z;

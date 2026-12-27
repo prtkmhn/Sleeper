@@ -85,7 +85,7 @@ void paint(Spot s,inout Coat o){
   float hide=ridge(p*vec3(22.,22.,10.)); c*=.76+.30*hide; c=mix(c,ink(206.,206.,196.),.35*scars(p,9.,.35,0.));
   if(s.part>.5){ c=mix(ink(96.,108.,116.),ink(130.,138.,140.),big)*(.8+.25*hide); c*=1.-.28*smoothstep(.5,1.,s.t); if(s.part>1.5&&s.part<2.5) c*=.9; }
   if(p.x>.44&&s.part<.5) c=mix(c,ink(92.,84.,82.),smoothstep(.455,.485,p.x)); 
-  c*=.86+.24*fine; o.c=c; o.high=.0014*hide+.0006*fine; o.thin=step(.5,s.part)*.12*smoothstep(.6,1.,s.c);
+  c*=.52+.24*fine+.10*big; o.c=c; o.high=.0014*hide+.0006*fine; o.thin=step(.5,s.part)*.12*smoothstep(.6,1.,s.c);
 }` };
 }
 

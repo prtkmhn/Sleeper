@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { V3 } from '../math';
 import { type Around, Life, seen } from './life';
 import { ALONE, Play, TOGETHER, type Tune } from './play';
 
+// The same chances every time.
+beforeEach(() => { let n = 7; vi.spyOn(Math, 'random').mockImplementation(() => (n = n * 16807 % 2147483647) / 2147483647); });
+afterEach(() => vi.restoreAllMocks());
 const start = (song = 'study') => {
   const env: Around = { x: 0, y: -.4, z: 0, way: 0, climb: 0, speed: 1.6, wide: .285, levels: [1, 1, 1, 1], notes: [0, 0, 0, 0], full: .5, rest: 0, still: 1, floor: { land: () => -5 }, has: () => false };
   const life = new Life(), told: Tune[] = [], play = new Play(life, (t) => { told.push(t); }), at: V3 = [0, 0, 0]; life.play(song);
@@ -23,7 +26,8 @@ describe('playing with the animals', () => {
     const { play, told, run, one } = start('ice'), a = one(0), b = one(2); expect(play.pair(a.id, b.id)).toBe(true); expect(play.pair(a.id, a.id)).toBe(false); expect(play.pair(a.id, 999)).toBe(false);
     expect(told).toContainEqual({ slot: 0, with: 2, seconds: TOGETHER }); run(5); let most = 0, round = 0, was = Math.atan2(a.p[2] - b.p[2], a.p[0] - b.p[0]);
     run(6, () => { most = Math.max(most, far(a.p, b.p)); const w = Math.atan2(a.p[2] - b.p[2], a.p[0] - b.p[0]); let d = w - was; d -= 2 * Math.PI * Math.round(d / 2 / Math.PI); round += d; was = w; });
-    expect(most).toBeLessThan(6.5); expect(Math.abs(round)).toBeGreaterThan(1.5); run(TOGETHER); expect(a.mate).toBe(-1); expect(b.mate).toBe(-1);
+    expect(most).toBeLessThan(6.5); expect(Math.abs(round)).toBeGreaterThan(1.5); // Later they may find each other again of their own accord: here only that it ends counts.
+    let apart = false; run(TOGETHER, () => { apart ||= a.mate < 0 && b.mate < 0; }); expect(apart).toBe(true);
   });
   it('one that learns a rhythm shows every tap', () => {
     const { play, told, run, one } = start(), a = one(3), taps = [0, .3, .9]; play.teach(a.id, taps); expect(told).toContainEqual({ slot: 3, taps }); let hops = 0, had = 0; run(1.4, () => { if (a.nudge > had + .2) hops++; had = a.nudge; }); expect(hops).toBe(3); run(3); expect(a.nudge).toBeLessThan(.01);

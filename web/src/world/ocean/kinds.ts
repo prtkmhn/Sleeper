@@ -28,12 +28,14 @@ export interface Species {
   /** 0..1: how much of the time it only glides. */
   glide: number;
   answer: Answer;
+  /** It has a sail on its back, and folds it when it is fast. */
+  sail?: true;
   /** 0..1: how strongly its own lamps burn in the dark. */
   lamps?: number;
   /** Its fins or arms, where the body does not say it itself: two times x, y, z and length. */
   hub?: number[];
 }
-type Rest = Partial<Pick<Species, 'body' | 'glass' | 'way' | 'side' | 'lamps' | 'hub'>>;
+type Rest = Partial<Pick<Species, 'body' | 'glass' | 'way' | 'side' | 'lamps' | 'hub' | 'sail'>>;
 const sp = (id: string, name: string, size: number, gait: Gait, swim: V4, wave: V4, [pace, dash, agile]: V3, flex: V3, many: number, glide: number, answer: Answer, more: Rest = {}): Species => ({ id, name, size, body: id, way: 'swim', side: 0, gait, swim, wave, pace, dash, agile, flex, many, glide, answer, ...more });
 
 // ---- one wave runs down each body: how long it is, where it begins, how suddenly it grows, how much the head goes against it
@@ -66,7 +68,7 @@ export const KIND: Record<string, Species> = Object.fromEntries([
   sp('plesiosaur', 'plesiosaur', 2.9, 'four', [.012, .72, 1.1, 1.15], STIFF, [1.4, 4.2, .7], [.10, .85, .20], 1, .35, 'bow', { body: wild('plesiosaur') }),
   // ---- hunters of the open water
   sp('hammerhead', 'hammerhead shark', 2.0, 'cruise', [.120, .12, 1.75, 0], SHARK, [1.6, 5.2, 1.2], [.06, .36, .46], 2, .15, 'pass', { side: 1, body: wild('hammerhead') }),
-  sp('sailfish', 'sailfish', 1.9, 'cruise', [.080, .16, 4.2, 0], TUNA, [2.8, 9.0, 1.3], [.05, .08, .28], 1, .30, 'swoop', { side: 1 }),
+  sp('sailfish', 'sailfish', 1.9, 'cruise', [.080, .16, 4.2, 0], TUNA, [2.8, 9.0, 1.3], [.05, .08, .28], 1, .30, 'swoop', { side: 1, sail: true }),
   sp('ichthyosaur', 'ichthyosaur', 2.1, 'cruise', [.115, .26, 2.9, 0], TUNA, [2.3, 7.0, 1.2], [.04, .14, .36], 2, .30, 'breach', { side: 1, body: wild('ichthyosaur') }),
   sp('mola', 'ocean sunfish', 1.7, 'mola', [.012, .62, .8, 1.15], STIFF, [.7, 1.8, .55], [0, .10, .16], 1, .15, 'tilt', { side: 1, body: wild('mola') }),
   // ---- fish of the reef and the forest: they row with their fins, and the tail only when it matters
@@ -120,15 +122,15 @@ export const GUESTS: Record<string, readonly string[]> = {
 export const ANCIENT = ['cell', 'anomalocaris', 'dunkleosteus', 'coelacanth', 'tiktaalik', 'ammonite', 'ichthyosaur', 'plesiosaur'] as const;
 
 /** An animal you can ride: how large it is under you, where you sit from tail to head, and where the hand of its rider finds it at home. */
-export interface Ride { id: string; name: string; home: Home; size: number; seat: number; /** How high the back is there, where the body cannot say it. */ back?: number; /** It carries you a little higher in the picture. */ lift?: number }
+export interface Ride { id: string; name: string; home: Home; size: number; seat: number; /** How high the back is there, where the body cannot say it. */ back?: number }
 const ride = (id: string, home: Home, size: number, seat: number, more: Partial<Ride> = {}): Ride => ({ id, name: KIND[id].name, home, size, seat, ...more });
 export const RIDES: readonly Ride[] = [
   ride('manta', 'reef', 3, .08), ride('eagleRay', 'reef', 3.2, .10), ride('whaleShark', 'reef', 4, .15), ride('turtle', 'reef', 3, .04), ride('hammerhead', 'reef', 3.5, .10),
   ride('seal', 'kelp', 3.1, .06), ride('divingOtter', 'kelp', 3.1, .06), ride('seaLion', 'kelp', 3.1, .04), ride('batRay', 'kelp', 3.1, .10),
-  ride('humpback', 'sky', 3.7, .16), ride('dolphin', 'sky', 3.1, .12), ride('flyingFish', 'sky', 3.2, .10), ride('babyHumpback', 'sky', 3.2, .14), ride('sailfish', 'sky', 3.6, .10),
+  ride('humpback', 'sky', 3.7, .16), ride('dolphin', 'sky', 3.1, .12), ride('flyingFish', 'sky', 3.2, .10), ride('babyHumpback', 'sky', 3.2, .14), ride('sailfish', 'sky', 3.9, .235, { back: .068 }),
   ride('spermWhale', 'deep', 4, .14), ride('blueWhale', 'deep', 5, .10), ride('siphonophore', 'deep', 4.6, .10, { back: .05 }),
   ride('narwhal', 'ice', 3.4, .06), ride('beluga', 'ice', 3.2, .06), ride('orca', 'ice', 3.6, .10),
-  ride('octopus', 'fire', 3.0, .20), ride('mola', 'fire', 2.7, .06), ride('ichthyosaur', 'fire', 3.4, .12), ride('plesiosaur', 'fire', 4.2, -.06),
+  ride('octopus', 'fire', 3.0, .20), ride('ichthyosaur', 'fire', 3.4, .12), ride('plesiosaur', 'fire', 4.2, -.06),
 ];
 export const rideOf = (id: string | null | undefined): Ride | undefined => RIDES.find((r) => r.id === id);
 /** Your animal in the place of a song, until you choose one. */

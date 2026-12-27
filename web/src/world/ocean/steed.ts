@@ -36,16 +36,16 @@ export class Steed {
     const { m, kind } = this, [tail, fin, rt, rf] = kind.swim, fins = FINS.has(kind.gait); let on = o.stroke - this.had; if (on < 0) on += TAU * 64; if (on > 3) on = 0; this.had = o.stroke;
     this.stroke = (this.stroke + (fins ? on * rt / rf : on)) % (TAU * 512); this.beat = (this.beat + (fins ? on : on * rf / rt)) % (TAU * 512);
     const hard = o.reach * (.8 + .45 * o.full + .25 * Math.abs(o.turn)) * (1 - .45 * o.rest), k = Math.min(1, dt * 3), f = this.beat / TAU % 1, jet = kind.way === 'jet';
-    this.laid += (clamp((o.speed - 3.2) / 3.5) * (kind.gait === 'cruise' ? .7 : .45) - this.laid) * k; this.spread += ((kind.gait === 'sail' && o.sky ? 1 : jet && f > .6 ? .45 * Math.sin(Math.PI * (f - .6) / .4) : 0) - this.spread) * Math.min(1, dt * 5); this.squeeze += ((jet && f < .3 ? Math.sin(Math.PI * f / .3) : 0) - this.squeeze) * Math.min(1, dt * 12);
+    this.laid += (clamp((o.speed - 3.2) / 3.5) * (kind.gait === 'cruise' ? .7 : .45) - this.laid) * k; this.spread += ((kind.sail || kind.gait === 'sail' && o.sky ? 1 : jet && f > .6 ? .45 * Math.sin(Math.PI * (f - .6) / .4) : 0) - this.spread) * Math.min(1, dt * 5); this.squeeze += ((jet && f < .3 ? Math.sin(Math.PI * f / .3) : 0) - this.squeeze) * Math.min(1, dt * 12);
     m.K[0] = tail * hard; m.K[1] = fin * Math.min(1.15, .30 + .62 * hard); m.K[3] = this.beat; m.ph = this.u.ph = this.stroke; m.act[0] = this.laid; m.act[1] = this.squeeze; m.act[2] = this.spread; m.act[3] = clamp(o.turn, -1, 1);
     if (this.up < 1) {
-      this.up = Math.min(1, this.up + dt / CHANGE); const e = 1 - ease(clamp((this.up - .06) / .84));
+      this.up = Math.min(1, this.up + dt / CHANGE); const e = 1 - ease(clamp(this.up / .74));
       this.off[0] = this.side * 1.1 * Math.sin(Math.PI * e) * e; this.off[1] = -1.9 * e; this.off[2] = 5.2 * e * e; this.nod = .55 * Math.sin(Math.PI * clamp(e * 1.15));
     }
   }
   /** How much of your seat is already on this one, and how high you float meanwhile. */
-  get seated(): number { return ease(clamp((this.up - .45) / .45)); }
-  get float(): number { return .22 * Math.sin(Math.PI * clamp((this.up - .05) / .9)); }
+  get seated(): number { return ease(clamp((this.up - .36) / .38)); }
+  get float(): number { return .22 * Math.sin(Math.PI * clamp(this.up / .8)); }
   /** Where a point of its skin is now, in body lengths. `fin`: the end of a fin. */
   at(p: readonly number[], arc: readonly number[], fin = false): V3 { return skin(p, this.m, arc, fin); }
 }

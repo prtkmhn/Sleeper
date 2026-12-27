@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANCIENT, GUESTS } from './kinds';
 import { amount, type Animal, type Around, CAST, KIND, LASTS, Life, pose, seen } from './life';
 
+// The same chances every time, so that a test never fails only now and then.
+beforeEach(() => { let n = 7; vi.spyOn(Math, 'random').mockImplementation(() => (n = n * 16807 % 2147483647) / 2147483647); });
+afterEach(() => vi.restoreAllMocks());
 const floor = { land: () => -3 };
 const o = (more: Partial<Around> = {}): Around => ({ x: 0, y: -.4, z: 0, way: 0, climb: 0, speed: 1.6, wide: .285, levels: [1, 1, 1, 1], notes: [0, 0, 0, 0], full: .5, rest: 0, still: 1, floor, ...more });
 /** Swims along with you, and calls `each` with every animal, before and after. */
@@ -73,6 +76,15 @@ describe('a touch', () => {
   it('turns a whole school', () => { const { life, env } = start('deeperfocus'), a = life.all.find((q) => q.kind.id === 'tang')!; life.touch(a.id); run(life, 1, env); for (const b of life.all) if (b.kind === a.kind) expect(b.hit).toBeGreaterThan(0); });
 });
 describe('who passes by', () => {
+  it('answers a touch where you can see it, every kind there is', () => {
+    for (const id of Object.keys(KIND)) {
+      if (KIND[id].way === 'stand') continue;
+      const { life, env } = start('focus', o({ has: () => true })); life.guests([id]); let g: Animal | undefined;
+      for (let t = 0; t < 90 && !g; t += .1) { run(life, .1, env); g = life.all.find((a) => a.guest && !a.leaving); } if (!g) { expect(CAST.focus.map((c) => c.kind)).toContain(id); continue; }
+      run(life, 10, env); expect(life.touch(g.id), id).toBe(g); let gone = 0;
+      for (let t = 0; t < LASTS[KIND[id].answer]; t += .1) { run(life, .1, env); const [x, , z] = seen(g.p, env); if (z > 3 || z < -16 || Math.abs(x) > .285 * (4.7 - z) + .3 * g.kind.size) gone += .1; } expect(gone, id).toBeLessThan(1.3);
+    }
+  });
   it('comes one after the other, never without a body, and swims off again', () => {
     const { life, env } = start('focus'), met: string[] = []; let most = 0; env.has = () => false; run(life, 60, env, (a) => { if (a.guest) met.push(a.kind.id); }); expect(met).toEqual([]);
     env.has = () => true; run(life, 240, env, () => { const now = new Set(life.all.filter((a) => a.guest && !a.leaving).map((a) => a.kind.id)); most = Math.max(most, now.size); for (const id of now) if (!met.includes(id)) met.push(id); });

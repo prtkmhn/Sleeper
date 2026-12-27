@@ -55,6 +55,8 @@ export interface OceanView extends RideView {
   readonly mounts?: readonly Mount[]; readonly mine?: string;
   /** The one you sit on swims off and another one comes up under you. */
   mount?(id: string): void;
+  /** Others pass by than those of this place, by the names of their kinds, for as long as an age or a weather wants it. Null: those of this place again. */
+  guests?(list: readonly string[] | null): void;
   /** A finger leads one animal over the glass (-1..1); null: it lets go. */
   tow?(who: number, x: number | null, y?: number): void;
   /** Two of them find each other: they circle, and play together. False: they cannot. */

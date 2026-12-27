@@ -43,6 +43,8 @@ export interface Animal {
   mate: number; round: number;
   /** So many seconds it still dives before it swims off; so many it looks at you; and a small hop in the time of a rhythm, 1 now .. 0. */
   dive: number; looks: number; nudge: number;
+  /** It is above the skin of the sea, or of the clouds. */
+  over: boolean;
   /** For the shader: written anew with every picture, never made anew. */
   m: Moves; u: Record<string, Value> & { C: V3; M: number[]; arc: V3; lift: number[]; ph: number };
 }
@@ -87,6 +89,8 @@ export class Life {
   private was = [0, 0, 0, 0];
   /** Who passes by here, who does so now, and since when. */
   private strangers: readonly string[] = NOBODY; private ages: readonly string[] | null = null; private turnOf = 0; private pause = 16;
+  /** Where you were a moment ago. */
+  private eye = { x: 0, z: 0, way: 0 };
   private stranger = { t: 0, side: 1, late: false, stay: 0 };
 
   /** Another song: whoever has a part in it stays and takes it, the others swim off. */
@@ -112,7 +116,10 @@ export class Life {
   touch(id: number): Animal | undefined {
     const a = this.of(id);
     if (!a || a.leaving) return undefined;
-    if (a.hit < 0 || !WHOLE.has(a.kind.answer) && a.hit > LASTS[a.kind.answer] * .6) { a.hit = 0; a.dir = -a.dir; }
+    if (a.hit < 0 || !WHOLE.has(a.kind.answer) && a.hit > LASTS[a.kind.answer] * .6) {
+      // Whoever breaks away does it across your picture, not out of it.
+      const { x, z, way } = this.eye, off = (a.p[0] - x) * Math.cos(way) + (a.p[2] - z) * Math.sin(way); a.hit = 0; a.dir = Math.abs(off) > .4 ? -Math.sign(off) : -a.dir;
+    }
     a.glow = 1; a.light = 0; this.call(a);
     // Its own kind notices, one after the other. A school turns as one: the turn runs through it from the one you touched.
     const { answer } = a.kind;
@@ -131,7 +138,7 @@ export class Life {
 
   private make(kind: Species, band: number, nth: number, guest: boolean, p: V3, way: number, speed: number): Animal {
     const id = this.count++, seed = (id * .618) % 1, m: Moves = { gait: gaitOf(kind.gait), K: [0, 0, kind.side, 0], wave: kind.wave, act: [0, 0, 0, 0], hub: kind.hub ?? hubsOf(kind.body, kind.gait), ph: seed * 6.28 }, lift = [0, 0, 0, 0];
-    const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, m,
+    const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, m,
       u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size, lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: 0 } };
     this.all.push(a); return a;
   }
@@ -148,7 +155,7 @@ export class Life {
   private many(band: number): number { let n = 0; for (const a of this.all) if (a.band === band && !a.leaving && !a.guest) n++; return n; }
 
   step(dt: number, o: Around): void {
-    this.time += dt; this.near = Math.max(0, this.near - dt); this.fright *= Math.exp(-dt * .5); this.wait -= dt;
+    this.time += dt; this.near = Math.max(0, this.near - dt); this.fright *= Math.exp(-dt * .5); this.wait -= dt; this.eye.x = o.x; this.eye.z = o.z; this.eye.way = o.way;
     const s = Math.sin(o.way), c = Math.cos(o.way), hold = this.near > 0 ? 1 : 0;
     for (let b = 0; b < 4; b++) {
       this.called[b] = Math.max(0, this.called[b] - dt); if (this.freed[b] && (this.alone[b] -= dt) < 0) this.freed[b] = 0;
@@ -239,7 +246,7 @@ export class Life {
       // It snaps round and is gone, thinks better of it, and comes to look at you.
       case 'dart': if (u < .22) { I.face = o.way + dir * 1.25; I.push = 3.4; I.quick *= 3; I.laid = 1; } else { I.x *= .62; I.z = mix(I.z, -1.5, wave); I.push = 1.5; } break;
       // All of them at once, like one hand that turns over, and round in a wide bow.
-      case 'school': if (u < .30) { I.face = o.way + dir * 1.9; I.push = 3; I.quick *= 2.4; I.laid = .8; } else { const w = dir * (1.9 - (u - .3) * 7); I.x += 1.5 * Math.sin(w); I.z -= 1.0 * Math.cos(w); I.push = 1.8; I.quick *= 1.5; } break;
+      case 'school': if (u < .20) { I.face = o.way + dir * 1.7; I.push = 3; I.quick *= 2.4; I.laid = .8; } else { const w = dir * (1.9 - (u - .2) * 6.2); I.x += 1.5 * Math.sin(w); I.z -= 1.0 * Math.cos(w); I.push = 1.8; I.quick *= 1.5; } break;
       // One great backward loop, its white belly to the light.
       case 'loop': I.loop = TAU * ease(u); I.push = 1.25; I.quick *= .3; I.slow = Math.sqrt(wave); break;
       case 'swoop': I.y += 1.9 * wave - .7 * Math.sin(TAU * u); I.x += dir * 1.2 * Math.sin(TAU * u); I.push = 1.9; I.quick *= 1.5; break;
@@ -254,11 +261,11 @@ export class Life {
       // The great one comes over you, and its shade with it.
       case 'pass': I.x *= .3; I.y = 1.55 + .22 * kind.size; I.z = mix(I.z, -1.5 - .35 * kind.size, wave); I.push = 1.6; break;
       // Up on end with strong strokes, over onto its side, and it falls back.
-      case 'breach': { const up = ease(clamp(u * 5)) * (1 - ease(clamp((u - .30) * 4.6))), over = Math.sin(Math.PI * clamp((u - .24) * 1.6)); I.loop = 1.15 * up - .85 * over * clamp((u - .40) * 5); I.roll = 1.5 * dir * over; I.push = u < .34 ? 1.2 + .8 / kind.size : .9; I.quick *= .5; I.slow = clamp(u * 5) * clamp((1 - u) * 4); I.laid = over; I.x *= .7; break; }
+      case 'breach': { const up = ease(clamp(u * 5)) * (1 - ease(clamp((u - .30) * 4.6))), over = Math.sin(Math.PI * clamp((u - .24) * 1.6)); I.loop = 1.15 * up - .85 * over * clamp((u - .40) * 5); I.roll = 1.5 * dir * over; I.push = u < .34 ? (1.4 + .38 * kind.size) / kind.pace : .9; I.quick *= u < .45 ? .5 : 1.5; I.slow = clamp(u * 5) * clamp((1 - u) * 4); I.laid = over; I.x *= .7; break; }
       // It stands on its tail, turns, and looks at you.
       case 'spyhop': { const up = ease(clamp(u * 4)) * ease(clamp((1 - u) * 4)); I.loop = 1.32 * up; I.slow = up; I.push = .5; I.face = a.way + dir * .22; I.quick *= .5; I.x = side * (.75 + .2 * kind.size); I.y = .7 + .1 * kind.size; I.z = -1.6 - .3 * kind.size; break; }
       // A cloud of ink, one strong jet, and from further off it looks whether you are still there.
-      case 'ink': if (u < .26) { I.face = o.way + dir * 1.5; I.push = 4; I.quick *= 3; I.squeeze = 1 - u * 2; I.slow = 1; } else { I.x *= 1.1; I.y += .5 * wave; I.spread = .75 * wave; I.push = 1.2; } break;
+      case 'ink': if (u < .17) { I.face = o.way + dir * .85; I.push = 2.6; I.quick *= 3; I.squeeze = 1 - u * 3; I.slow = 1; } else { I.x *= .7; I.y += .5 * wave; I.spread = .75 * wave; I.push = 1.2; } break;
       case 'pulse': I.y += .9 * wave; I.push = 2; break;
       // It rolls itself up, waits, and opens again.
       case 'curl': I.curl = ease(clamp(u * 5)) * (1 - ease(clamp((u - .55) * 3))); I.laid = I.curl; I.push = .4; I.slow = I.curl; I.x *= .8; I.z = mix(I.z, -1.9, wave); break;
@@ -331,7 +338,7 @@ export class Life {
         // What it shows, it shows inside your picture, wherever it was when you touched it, and it comes along when you turn. And whoever has
         // swum out of the picture finds a helpful stream there that nobody sees.
         const x = (p[0] - o.x) * c + (p[2] - o.z) * s, z = (p[2] - o.z) * c - (p[0] - o.x) * s, k = I.slow, wide = Math.max(.35, o.wide * (5.2 - z) - .45 * kind.size), out = Math.abs(x) - Math.max(.5, o.wide * (4.6 - z) + .22 * kind.size);
-        const slip = ((clamp(x, -wide, wide) - x) * 2.4 * k - w_ * z * k - (out > 0 ? Math.sign(x) * Math.min(1.6, out * 2.4) : 0)) * dt, back = ((Math.min(z, -1) - z) * 2 * k + w_ * x * k - clamp(z - .8) * 1.2) * dt;
+        const slip = ((clamp(x, -wide, wide) - x) * 2.4 * k - w_ * z * k - (out > 0 ? Math.sign(x) * Math.min(1.6 + .25 * kind.size, out * 3) : 0)) * dt, back = ((Math.min(z, -1) - z) * 2 * k + w_ * x * k - clamp(z - .8 + (out > 0 ? .3 * kind.size : 0)) * 1.2) * dt;
         p[0] += c * slip - s * back; p[2] += s * slip + c * back;
       }
     }
@@ -363,6 +370,7 @@ export class Life {
     let laid = I.laid, squeeze = I.squeeze, spread = I.spread;
     if (gait === 'row' || gait === 'fly' || gait === 'four' || gait === 'cross') laid = Math.max(laid, clamp((fast - 1.7) / 1.3) * (gait === 'row' ? 1 : .6)); else if (gait === 'lion') laid = Math.max(laid, clamp(1 - e * 1.7) * .8); else if (gait === 'cruise') laid = Math.max(laid, clamp((fast - 1.2) / 2) * .6);
     a.stroke += dt * rt * (.42 + .55 * Math.min(2.4, fast)) * (.45 + .6 * e); a.beat += dt * rf * (.40 + .60 * Math.min(1.8, fast)) * (.40 + .62 * e);
+    if (kind.sail) spread = a.hit >= 0 ? 0 : clamp(fast - .8);
     if (kind.way === 'jet') { const f = a.beat / TAU % 1; squeeze = Math.max(squeeze, f < .28 ? Math.sin(Math.PI * f / .28) * Math.min(1, .4 + e) : 0); spread = Math.max(spread, (f > .62 ? Math.sin(Math.PI * (f - .62) / .38) * .42 : .05) * (1 - squeeze)); }
     a.laid = near(a.laid, laid); a.squeeze = near(a.squeeze, squeeze, Math.min(1, dt * 14)); a.spread = near(a.spread, spread, Math.min(1, dt * 5)); a.curl = near(a.curl, I.curl);
     // Turned about by the finger: the free fins of a fish keep rowing, the wings of a ray lie still in a glide.

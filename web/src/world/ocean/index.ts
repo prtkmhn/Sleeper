@@ -43,6 +43,7 @@ const QUARTER = [.36, .10, -.16, -.42];
 /** Pixels per point of the scene, how far things stand, how many small ones swim, pixels per point of the glass. */
 const TIERS = [[2, 58, 1, 2], [1.8, 50, .8, 1.8], [1.35, 40, .55, 2], [1, 32, .35, 1.7]] as const;
 const BUDGET = [150e6, 80e6, 60e6, 40e6];
+const INK: Trail = { bit: 'puff', c: [.05, .045, .075], size: .27, life: 3, rise: .02, solid: .62 }, GLINT = stirOf([0, 1, 0, 0])!;
 const JOY: Trail = { bit: 'spark', c: [1, .70, .32], size: .045, life: 2.4, rise: .10 };
 /** The short side of the clouds, in pixels, by how well the device keeps up. */
 const CLOUDY = [340, 300, 235, 165];
@@ -272,7 +273,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const mx = drive.x - x0, mz = drive.z - z0, s0 = Math.sin(way0), c0 = Math.cos(way0), rx = c0 * mx + s0 * mz, rz = c0 * mz - s0 * mx;
     if (Math.abs(turned_) < 1) { spray.shift(-rx, -rz, turned_); const q = Math.cos(turned_), w = Math.sin(turned_), a = ring[0] - rx, b = ring[1] - rz; ring[0] = q * a + w * b; ring[1] = q * b - w * a; }
     spray.step(dt, 0);
-    bubbles(dt);
+    bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
     life.step(dt, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
@@ -301,8 +302,18 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (!skin || far > .2 || drive.dry && (high < -4 || high > 2.5)) return;
     owed += dt * (3 + 26 * full * full + 10 * swim.fast + 14 * Math.max(0, drive.speed - 3)) * (.45 + 1.1 * Math.max(0, swim.push)) * (1 - .8 * Math.max(rest, calm)) * (best > 1 ? .5 : 1);
     while (owed > 1) { owed--; const p = skinAt(skin.tips[Math.random() < .42 ? 0 : Math.random() < .72 ? 1 : 2], true); spray.add(from, p.map((v) => v + (Math.random() - .5) * .10), [(Math.random() - .5) * .3, (Math.random() - .5) * .2, .2], 1, .55 + .45 * Math.random()); }
-    // A seal that turns about itself lets a string of silver go.
-    for (const a of life.all) if (a.hit >= 0 && a.hit < 2.4 && (a.kind.answer === 'spin' || a.kind.answer === 'chase' || a.kind.answer === 'dart' && a.hit < .5) && Math.random() < dt * 26) spray.add(from, seen(a.p, drive), [0, 0, 0], .8, .8);
+  }
+
+  /** What an answer leaves in the water: a string of silver, a cloud of ink or, from those who glow, of light, and a white crown where somebody breaks through. */
+  function traces(dt: number) {
+    const air = realm[1] > .5 ? stirOf(realm)! : REEF.trail!;
+    for (const a of life.all) {
+      const { answer, size } = a.kind, was = a.over, up = a.over = a.p[1] > (drive.aloft ? CLOUDS : UP); if (a.hit < 0) continue;
+      if (answer === 'ink') { if (a.hit < .7 && Math.random() < dt * (a.kind.lamps ? 14 : 40)) spray.add(a.kind.lamps ? GLINT : INK, seen(a.p, drive), [(Math.random() - .5) * .7, (Math.random() - .3) * .5, (Math.random() - .5) * .7], a.kind.lamps ? 1 : .5 + .5 * size, .8); }
+      else if (answer === 'breach') {
+        if (up !== was) if (drive.aloft) spray.burst(SKY.trail!, seen(a.p, drive), 14, .9 + .3 * size, .4, 1.2); else { above.hit(a.p[0], a.p[2], up ? 4.5 : -3.5, size, a.way, a.speed); if (!up) spray.burst(REEF.trail!, seen(a.p, drive), 16, .8 + .2 * size, .2, 1.2); }
+      } else if (!drive.dry && a.hit < 2.4 && (answer === 'spin' || answer === 'chase' || answer === 'dart' && a.hit < .5) && Math.random() < dt * 26) spray.add(air, seen(a.p, drive), [0, 0, 0], .8, .8);
+    }
   }
 
   /** Back in the water it takes a cloud of air down with it. */
@@ -536,6 +547,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
       const p = seen(a.p, drive); spray.burst(JOY, p, 14, .8, .25, .9); ocean.onJoin?.(a.band, (CAST[at] ?? CAST.focus)[a.band].voice, clamp(p[0] / 2.4, -1, 1));
       return true;
     },
+    guests(list) { life.guests(list); want(); },
     tow(who, x, y) { wake(); play.tow(who, x, y); }, pair(a, b) { wake(); return play.pair(a, b); }, teach(who, taps) { wake(); play.teach(who, taps); }, free(who) { wake(); play.free(who); },
     where(who) { const a = life.of(who); if (!a) return undefined; const c = glass(seen(a.p, drive)); return [c[0] / asp, c[1]]; },
     get with() { return ocean.heard.flatMap((h, slot) => h.close > .05 ? [{ slot, voice: h.voice, pan: h.pan }] : []); },
