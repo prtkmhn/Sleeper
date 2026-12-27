@@ -207,6 +207,11 @@ export class Ocean {
     const added = BED_NAMES.filter((name) => trims[name as keyof LayerTrims]).join();
     const changed = this.added !== added;
     this.added = added;
+    if (this.beside) {
+      // In the middle of a crossing the new song's mix comes before its place does.
+      if (this.stage && this.beside.stage.id !== this.stage.id) { this.balance(); this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, .12); }
+      return;
+    }
     this.stageBed.setMix(mix, trims, this.stage?.ambience);
     if (this.stage && (changed || !!previous?.sea !== !!mix.sea || !!previous?.weather !== !!mix.weather))
       this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, .12);

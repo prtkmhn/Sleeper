@@ -99,6 +99,9 @@ async function ocean(song = 'focus', slow = 0) {
 const sum = (by: Record<string, number>) => Object.values(by).reduce((a, b) => a + b, 0);
 
 describe('swimming from place to place', () => {
+  it('knows of every recording how much quieter it gets without its bright half', () => {
+    for (const { pieces } of Object.values(real.songs)) for (const p of pieces) { expect(p.dark).toHaveLength(4); for (let i = 0; i < 3; i++) expect(p.dark![i]).toBeGreaterThanOrEqual(p.dark![i + 1]); }
+  });
   it('lets the next song in slowly, makes it the song that plays, and is never louder, softer or sudden', async () => {
     const o = await ocean(), from = o.clock.currentTime;
     let share = 0;
