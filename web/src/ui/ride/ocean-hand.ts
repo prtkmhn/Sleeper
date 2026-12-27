@@ -12,7 +12,7 @@ import { flickUp, HOLD_MS, slash, type Sample } from '../gestures';
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** The first three are shown to everybody, one at a time. The others whisper, one on a visit. */
 export const OCEAN_MOVES = [
-  { id: 'ocean-swim', text: 'Drag anywhere to swim', move: 'Drag on the water', does: 'You swim there: left, right, up, down, all the way round. Every place has its song.' },
+  { id: 'ocean-swim', text: 'Drag to swim', move: 'Drag on the water', does: 'Steer in any direction. Lift your finger to glide on in the same sea.' },
   { id: 'ocean-pull', text: 'Pull an animal to you', move: 'Pull an animal to you', does: 'Its part gets louder, and more of its kind come. Push it away: softer, and fewer.' },
   { id: 'ocean-tap', text: 'Touch the light', move: 'Touch the light, or tap the water', does: 'Five words rise: pause, music, sound, time, calm. Everything else stands behind them.' },
   { id: 'ocean-flow', text: 'Push your {animal} forward', move: 'Push your {animal} up or down', does: 'Up: the stream gets strong, the fish and you go faster, the music is full. Down: all of it gets calm.' },

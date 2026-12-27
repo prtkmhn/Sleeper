@@ -1,7 +1,6 @@
-// How you swim, leap and fly. A finger says where: to a side, up, down, for as long as it stays. Up goes on through the skin of the sea
-// and into the clouds, down goes on through it again and into the deep: no wall anywhere. Left alone, your animal looks for its own way
-// through the place of the song, over the gardens, over the clouds or along the floor of the deep, and never leaves it.
-// It is heavy: it leans first, then it turns, and the view comes after. Nothing here can jump, but it can leap.
+// A chosen world has its own endless floor. The open atlas still supports
+// travelling between layers for scripted journeys.
+import { Passage } from './passage';
 import { agility, Helm, spring } from '../ride/helm';
 import { clamp, mix } from '../ride/sky';
 import { CLOUDS, DEEP_FROM, layerAt, layerOf, PLACES, SKY_FROM, UP, wayTo } from './layers';
@@ -23,6 +22,30 @@ const DECK = CLOUDS - .9, FALLING = CLOUDS - 3;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Drive {
+  readonly passage = new Passage();
+  private world = '';
+  private leaping = false;
+  /** Enter a world from the whole-ocean view. Only the map changes it. */
+  enter(world: string, floor: Floor) {
+    this.local(world);
+    this.settle(world, floor);
+    this.leaping = false;
+    this.climb = this.tilt[0] = this.tilt[1] = 0;
+    this.idle = 0;
+  }
+  local(world: string) { this.world = world; this.passage.reset(world); }
+  /** Contact with a wall may redirect motion but cannot add speed. */
+  limitStep(x: number, y: number, z: number, dt: number) {
+    if (this.leaping) return;
+    const dx = this.x - x, dy = this.y - y, dz = this.z - z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d > 4 * dt) {
+      const k = 4 * dt / d;
+      this.x = x + k * dx; this.y = y + k * dy; this.z = z + k * dz;
+    }
+  }
+  get place() { return this.world; }
+  get jumping() { return this.leaping; }
   x = 0; y = -.6; z = 0;
   /** Which way: 0 north, a quarter round east. How steeply up. */
   way = 0; climb = 0;
@@ -51,16 +74,25 @@ export class Drive {
   /** Goes to the place of a song, however far, and through whatever lies between. */
   go(song: string | null): void { this.going = song && PLACES[song] ? song : null; this.goal = null; this.idle = 9; }
   /** One strong burst up: out of the water in an arc, if the surface is near. */
-  leap(): void { this.burst = this.aloft ? .7 : this.y > UP - 11 ? 4.5 : 2.4; this.speed = Math.min(MOST, this.speed + 2.4); }
+  leap(): void { if (this.leaping) return; this.leaping = !!this.world; this.burst = this.aloft ? .7 : this.y > UP - 11 ? 4.5 : 2.4; this.speed = Math.min(MOST, this.speed + 2.4); }
 
   /** `cruise`: metres a second the music swims. `song`: whose place this is. */
   step(dt: number, o: { stick: Stick | null; cruise: number; size: number; beat: number; song: string; floor: Floor; pillars: readonly Pillar[]; still: number }): void {
     const { floor } = o, quick = agility(o.size, o.beat), dry = this.dry;
     let sx = 0, sy = 0, hurry = 0, goal = o.cruise;
+    const world = this.world;
+    const point = world ? this.passage.guide(dt, world, floor, this.x, this.z, this.way, goal, !!o.stick) : undefined;
     if (o.stick) {
       this.going = null; this.goal = null; this.idle = 0;
       // A little is gentle, all of it is a tight turn.
       sx = o.stick.x * (.45 + .55 * Math.abs(o.stick.x)); sy = o.stick.y; hurry = Math.hypot(o.stick.x, o.stick.y);
+    } else if (world) {
+      this.idle += dt;
+      const route = this.passage.drift(world, this.x, this.z, this.way, point);
+      const glide = clamp((this.idle - 1.5) / 3);
+      sx = route.turn * glide * o.still;
+      sy = point ? clamp((route.y - this.y) * .20, -.48, .48) * glide : 0;
+      goal *= route.slow;
     } else {
       this.idle += dt; this.since += dt;
       const to = this.aim(o.song, floor), dx = to.x - this.x, dz = to.z - this.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, -dz) - this.way), high = to.y - this.y;
@@ -75,8 +107,8 @@ export class Drive {
     // A flick pushes on for a moment after the water has let you go.
     if (this.burst > 0) { this.burst -= dt; sy = 1; if (dry && !this.aloft) this.burst = Math.min(this.burst, .1); }
     // ---- which layer it is on its way to
-    const up = sy > THROUGH, sink = sy < -THROUGH;
-    if (up && this.y > SKY_FROM) this.aloft = true;
+    const up = world ? this.burst > 0 : sy > THROUGH, sink = !world && sy < -THROUGH;
+    if (!world && up && this.y > SKY_FROM) this.aloft = true;
     if (this.y < (sink ? FALLING : UP) || this.going && layerOf(this.going) !== 'sky' && this.idle > 1.2) this.aloft = false;
 
     // What stands in the way is passed on its nearer side, in good time.
@@ -109,7 +141,7 @@ export class Drive {
 
     // ---- up and down
     // Whoever is led swims quicker than the music glides: it answers you.
-    goal = Math.max(goal, hurry * (2.6 + 1.9 * clamp(o.cruise / 4)));
+    if (!world) goal = Math.max(goal, hurry * (2.6 + 1.9 * clamp(o.cruise / 4)));
     let gain = 1.1;
     if (dry && !this.aloft && !up) {
       // A leap: from here on only the sea draws you, and your nose follows the arc.
@@ -117,7 +149,9 @@ export class Drive {
       this.climb = Math.atan2(v, h); this.speed = Math.min(MOST, Math.hypot(v, h)); this.tilt = [this.climb, (this.climb - was) / Math.max(dt, .001)];
     } else {
       let steep = sy * STEEP;
-      if (dry) {
+      if (world && this.aloft) {
+        steep = clamp(steep, clamp((CLOUDS + 1 - this.y) * .55, -STEEP, .5), clamp((THIN - this.y) * .55, -.5, STEEP));
+      } else if (dry) {
         // Between the sea and the clouds it goes one way or the other, never on the spot.
         if (up) steep = Math.max(steep, mix(.42, LEAP, clamp(sy)) * clamp((CLOUDS + 1.5 - this.y) / 6)); else if (sink) steep = Math.min(steep, -mix(.36, 1, clamp(-sy)));
         else if (this.y < DECK) steep = Math.max(steep, clamp((DECK - this.y) * .16, 0, .8));
@@ -132,14 +166,22 @@ export class Drive {
         steep = Math.max(steep, clamp((least - this.y) * .8, -STEEP, wall > .8 ? 1.15 : STEEP));
       }
       spring(this.tilt, steep, (dry ? 2.2 : 2.6) * Math.sqrt(quick), dt); this.climb = this.tilt[0];
-      if (!dry) goal *= 1 + .22 * clamp(-this.climb) - .10 * clamp(this.climb);
+      if (!world && !dry) goal *= 1 + .22 * clamp(-this.climb) - .10 * clamp(this.climb);
       this.speed += (Math.min(MOST, goal) - this.speed) * Math.min(1, dt * (goal > this.speed ? gain : dry ? .5 : .75));
+    }
+    if (world) {
+      if (this.leaping && this.burst <= 0 && !dry && (this.aloft || this.climb <= 0)) this.leaping = false;
+      if (this.aloft && this.burst <= 0) this.leaping = false;
+      if (!this.leaping) this.speed = Math.min(this.speed, 4);
     }
     const flat = Math.cos(this.climb) * this.speed * dt, dx = Math.sin(this.way) * flat, dz = -Math.cos(this.way) * flat, y = this.y + Math.sin(this.climb) * this.speed * dt, foot = (k: number) => Math.min(TOP, floor.land(this.x + dx * k, this.z + dz * k) + CLEAR * .8);
     // Against a wall you do not stop: you slide up it, and go on only as far as you have risen.
     const high = Math.max(y, this.y + MOST * dt * .9); let k = 1, h = foot(1);
     if (h > high) { let a = 0, b = 1; for (let i = 0; i < 6; i++) { k = (a + b) / 2; if (foot(k) > high) b = k; else a = k; } k = a; h = foot(a); }
     this.x += dx * k; this.z += dz * k; this.y = Math.max(y, Math.min(h, high));
+    if (world && !this.leaping) {
+      this.y = this.aloft ? clamp(this.y, CLOUDS + .25, THIN) : Math.min(TOP, this.y);
+    }
     if (this.going) { const [dx, dz] = wayTo(this.going, this.x, this.z); if (Math.hypot(dx, dz) < 9 && layerAt(this.y) === layerOf(this.going) && Math.abs(this.climb) < .5) this.going = null; }
   }
 

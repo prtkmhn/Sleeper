@@ -32,8 +32,8 @@ const blend = (a: Palette, b: Palette, t: number): Palette => t <= 0 ? a : t >= 
 const DEEPS = Object.keys(NIGHT);
 
 /** What the shaders are told of the place you are in (`realm`): the depth your light is meant for, and how much of all this is the deep, the ice and the fire, 0..1. */
-export const realmOf = (x: number, y: number, z: number): [number, number, number, number] => {
-  const [ice, fire] = isles(x, z), deep = ease(clamp((-9 - y) / 21));
+export const realmOf = (x: number, y: number, z: number, ground?: Ground): [number, number, number, number] => {
+  const [ice, fire] = ground?.islands(x, z) ?? isles(x, z), deep = ease(clamp((-9 - y) / 21));
   return [mix(-1.2, Math.min(-1.2, y + 2), deep), deep, ice * (1 - deep), fire * deep];
 };
 /** The light where you are: that of the shelf (`shelf`) as far as you are up there. `light`: 0 the time is up .. 1. */
@@ -70,7 +70,7 @@ export function slide(g: Ground, d: { x: number; y: number; z: number; way: numb
 }
 /** How much of the way from you back to the eye is open water, 0..1. `aside, up, back`: the eye, in metres from you, as you look. `wide`: how much room it wants beside it. `from`: how far aside you are yourself. */
 export function open(g: Ground, d: { x: number; z: number; way: number }, y: number, aside: number, up: number, back: number, wide = .5, from = 0): number {
-  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return h > g.land(x, z) + .3 && h < g.roof(x, z) - .4; };
+  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return h > g.land(x, z) + .3 && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
   const all = (f: number) => free(f, 0) && (f < .4 || free(f, wide) && free(f, -wide));
   for (let i = 3; i <= 12; i++) if (!all(i / 12)) { let a = (i - 1) / 12, b = i / 12; for (let k = 0; k < 3; k++) { const m = (a + b) / 2; if (all(m)) a = m; else b = m; } return a; }
   return 1;
@@ -181,7 +181,7 @@ export class Depths {
   glassy(): Record<string, Paint> | undefined { return this.need('jelly', 'chain', 'stem') ? this.paint as Record<string, Paint> : undefined; }
   /** What is solid: the ice. */
   solid(f: Below, laid: ReturnType<typeof ringsOf>): void {
-    const { gl } = this; if (Math.hypot(...wayTo('ice', f.x, f.z)) > 120 || f.y < -26 || !this.need('roof')) return;
+    const { gl } = this; if ((f.ground.world ? f.ground.home !== 'ice' : Math.hypot(...wayTo('ice', f.x, f.z)) > 120) || f.y < -26 || !this.need('roof')) return;
     gl.bindVertexArray(this.none);
     for (const r of laid) { use(gl, this.paint.roof!, f.com, r); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (RING * 2 + 1) * 2, RING * 2); }
   }

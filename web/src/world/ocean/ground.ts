@@ -23,42 +23,78 @@ const f4 = (v: number) => v.toFixed(4);
  *  leads: 0 where the water is open between the floes, 1 under the ice; `l` metres from its middle. floes: the same, anywhere.
  *  roof: how low the ice above you hangs, more than UP where there is none: floes with open water between them, bergs that reach far down, and one that
  *  stands on the ground. Inside it is a hall with a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
-export const GROUND = `const float UP=${UP.toFixed(2)},BED=${BED.toFixed(2)};
+// 0 is the geographical atlas. For a ride, repeat just one habitat.
+// The same discriminator is sent to every water program.
+const BASIN: Record<Home, number> = { reef: 1, kelp: 2, deep: 3, ice: 4, fire: 5, sky: 6 };
+export const groundSource = (declaration: string) => `${declaration}
+const float UP=${UP.toFixed(2)},BED=${BED.toFixed(2)};
 #define L0(u) textureLod(N,u,0.)
-float wood(vec2 q){return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+1.4*(L0(q*.004+.1).r-.5));}
-float rift(vec2 q){float m=floor(q.x*.004+.5),x=q.x-250.*m;vec2 a=L0(q*.013+.4).rg;float d=${HALF.toFixed(1)}+5.*sin(q.y*.025132741-1.37)-abs(x-8.*sin(q.y*.075398224+.603))+9.*(a.r-.5)+3.6*(L0(q*.037+.17).b-.4);
+float wood(vec2 q){if(basin>0.)return (abs(basin-2.)<.5)?1.:0.;return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+1.4*(L0(q*.004+.1).r-.5));}
+float rift(vec2 q){
+ if(basin>0.){
+  if((abs(basin-3.)<.5)||(abs(basin-5.)<.5))return 1.28+.16*(L0(q*.006).r-.5);
+  return (abs(basin-4.)<.5)?-1.:-.55+.79*smoothstep(.54,.91,L0(q*.006+.34).r);
+ }float m=floor(q.x*.004+.5),x=q.x-250.*m;vec2 a=L0(q*.013+.4).rg;float d=${HALF.toFixed(1)}+5.*sin(q.y*.025132741-1.37)-abs(x-8.*sin(q.y*.075398224+.603))+9.*(a.r-.5)+3.6*(L0(q*.037+.17).b-.4);
  if(mod(m,2.)>.5){float z=q.y${ICE.z < 0 ? '+' + -ICE.z : '-' + ICE.z}.;z-=250.*floor(z*.004+.5);d=min(d,length(vec2(x,z))-33.+8.*(a.g-.5));}return d*${(1 / WALL).toFixed(8)};}
 float stairs(float u,float j){return .05*clamp(u,0.,1.)+.27*smoothstep(.02,.23,u)+.30*smoothstep(.36+j,.58+j,u)+.27*smoothstep(.72-j*.6,.94,u)+.11*smoothstep(.45,1.30,u);}
 float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);float u=rift(q);return max(smoothstep(.026,.110,abs(L0(q*.008+vec2(.37,.11)).r-.5)+.06*(L0(q*.031+.55).g-.5))*(1.-smoothstep(.62,.76,L0(q*.005+vec2(.71,.23)+o).g)),smoothstep(-.42,-.08,u)*(1.-smoothstep(.04,.2,u)));}
 float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(q))):0.;}
-vec2 isles(vec2 q){vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
+vec2 isles(vec2 q){if(basin>0.)return vec2((abs(basin-4.)<.5)?1.:0.,(abs(basin-5.)<.5)?1.:0.);vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(.70,1.10,u)+smoothstep(-.1,.7,-cos(q.y*.100530965)));}
 float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
  if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u)-50.*isles(q).y);}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
-float floes(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
-float roof(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
+float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
+float roof(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 99.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
  float a=L0(q*.017+.2).g-.5,b=L0(q*.047+.31).b,c=L0(q*.103+.6).b,h=mix(UP+1.2,UP-.35-1.1*b-.4*c,leads(q,l)),s,t;vec2 o;
  ${BERGS.map((B) => `o=p-vec2(${f4(B.x)},${f4(B.z)});if(dot(o,o)<90.){o=abs(vec2(o.x*${f4(B.c)}+o.y*${f4(B.s)},o.y*${f4(B.c)}-o.x*${f4(B.s)}));s=max(max(o.x,o.y),(o.x+o.y)*.7071)+2.4*(b-.4)+3.*a;t=clamp(1.-s*${f4(1 / B.r)},0.,1.);h=min(h,UP+.2-${f4(B.d)}*(.68*smoothstep(0.,.20,t)+.32*t)+.6*(c-.4)*smoothstep(0.,.1,t));}`).join('\n ')}
  p-=vec2(${f4(CAVE[0])},${f4(CAVE[1])});l=length(p);if(l>24.)return h;s=l+4.*a;float free=max(8.6-s,s-11.6);${GATES.map(([s, c]) => `if(p.x*${f4(s)}+p.y*${f4(c)}>0.)free=max(free,4.6-abs(p.x*${f4(c)}-p.y*${f4(s)}+5.*a));`).join('')}
  t=clamp(free*.16,0.,1.);h=mix(UP+1.2,h,smoothstep(1.2,2.6,l+2.*(b-.4)));return min(h,-4.8+(9.4+1.6*b)*sqrt(t*(2.-t))+.5*c*t+max(0.,free-6.25)*1.3);}
 `;
 
+export const GROUND = groundSource('const float basin=0.;');
 const step = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const stairs = (u: number, j: number) => .05 * clamp(u) + .27 * step(.02, .23, u) + .30 * step(.36 + j, .58 + j, u) + .27 * step(.72 - j * .6, .94, u) + .11 * step(.45, 1.30, u);
 /** How much this is the ice, and the fire, 0..1. */
 export const isles = (x: number, z: number): [number, number] => [1 - step(40, 58, Math.hypot(...wayTo('ice', x, z))), 1 - step(24, 46, Math.hypot(...wayTo('fire', x, z)))];
 /** The same grain the shaders read, and the same floor. */
 export class Ground {
+  world = '';
+  // The terrain height field cannot represent a hollow arch. Keep nearby
+  // lintels and supports in local coordinates for the camera's sight line.
+  readonly arches: Stand[] = [];
+  readonly columns: { x: number; z: number; r: number; top: number }[] = [];
+  clear(x: number, y: number, z: number): boolean {
+    for (const p of this.columns) {
+      if (y < p.top && (x - p.x) ** 2 + (z - p.z) ** 2 < p.r ** 2) return false;
+    }
+    for (const p of this.arches) {
+      const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s;
+      const c = Math.cos(p.a), s = Math.sin(p.a);
+      const across = Math.abs(c * dx - s * dz), through = Math.abs(s * dx + c * dz);
+      const height = (y - p.y) / p.s;
+      if (through < .21 && across < .67 && height < .77 && (across > .26 || height > .41)) return false;
+    }
+    return true;
+  }
+  get home() { return PLACES[this.world]?.home; }
+  get basin() { return BASIN[this.home] ?? 0; }
+  islands(x: number, z: number): [number, number] {
+    return this.world ? [Number(this.home === 'ice'), Number(this.home === 'fire')] : isles(x, z);
+  }
   constructor(private a: Float32Array, private n = 256) {}
   /** As a texture that repeats: `c` 0 and 1 soft clouds, 2 round puffs. */
   grain(u: number, v: number, c: number): number {
     const { a, n } = this, x = u * n - .5, y = v * n - .5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, m = n - 1, X = i & m, Y = (j & m) * n, X1 = (i + 1) & m, Y1 = ((j + 1) & m) * n;
     return (a[(Y + X) * 4 + c] * (1 - f) + a[(Y + X1) * 4 + c] * f) * (1 - g) + (a[(Y1 + X) * 4 + c] * (1 - f) + a[(Y1 + X1) * 4 + c] * f) * g;
   }
-  wood(x: number, z: number): number { return step(-.42, .42, -1.5 * Math.sin(x * .012566371) + 1.4 * (this.grain(x * .004 + .1, z * .004 + .1, 0) - .5)); }
+  wood(x: number, z: number): number { if (this.world) return Number(this.home === 'kelp'); return step(-.42, .42, -1.5 * Math.sin(x * .012566371) + 1.4 * (this.grain(x * .004 + .1, z * .004 + .1, 0) - .5)); }
   rift(x: number, z: number): number {
+    if (this.world) {
+      if (this.home === 'deep' || this.home === 'fire') return 1.28 + .16 * (this.grain(x * .006, z * .006, 0) - .5);
+      return this.home === 'ice' ? -1 : -.55 + .79 * step(.54, .91, this.grain(x * .006 + .34, z * .006 + .34, 0));
+    }
     const m = Math.floor(x * .004 + .5), X = x - 250 * m, at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
     let d = HALF + 5 * Math.sin(z * .025132741 - 1.37) - Math.abs(X - 8 * Math.sin(z * .075398224 + .603)) + 9 * (at(.013, .4, 0) - .5) + 3.6 * (at(.037, .17, 2) - .4);
     if (m & 1) { const Z = z - ICE.z; d = Math.min(d, Math.hypot(X, Z - 250 * Math.floor(Z * .004 + .5)) - 33 + 8 * (at(.013, .4, 1) - .5)); }
@@ -73,9 +109,9 @@ export class Ground {
   land(x: number, z: number): number {
     const k = this.wood(x, z), s = this.lane(x, z), at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
     const r = .34 * at(.022, 0, 0) + .05 * at(.120, .4, 1) + s * (.20 + .95 * at(.031, .2, 2) + .5 * at(.071, .6, 2)), f = .40 * at(.021, 0, 0) + s * (1.4 * step(.42, .78, at(.043, .2, 2)) + .32 * at(.127, 0, 2));
-    const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), isles(x, z)[0]);
+    const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), this.islands(x, z)[0]);
     if (u <= 0) return h; const y = mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
-    return u < .28 || u > 1.2 ? y : Math.max(y, this.needle(x, z, u) - 50 * isles(x, z)[1]);
+    return u < .28 || u > 1.2 ? y : Math.max(y, this.needle(x, z, u) - 50 * this.islands(x, z)[1]);
   }
   needle(x: number, z: number, u: number): number {
     const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .275 + .37, j * .275 + .37, c);
@@ -84,7 +120,9 @@ export class Ground {
   }
   leads(x: number, z: number, l: number): number { const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), b = at(.047, .31, 2) - .4; return step(.024, .054, Math.min(Math.abs(at(.011, .7, 0) - .5), Math.abs(at(.009, .13, 1) - .5) + .012) + .020 * b) * step(5.0, 7.4, l + 4 * b) * step(-.5, .5, 49 - l + 18 * (at(.015, .45, 1) - .5)); }
   roof(x: number, z: number): number {
-    const [X, Z] = wayTo('ice', x, z).map((v) => -v), l = Math.hypot(X, Z); if (l > 60) return 99;
+    if (this.world && this.home !== 'ice') return 99;
+    const tile = (v: number) => v - 125 * Math.floor(v / 125 + .5);
+    const [X, Z] = this.world ? [tile(x - ICE.x), tile(z - ICE.z)] : wayTo('ice', x, z).map((v) => -v), l = Math.hypot(X, Z); if (l > 60) return 99;
     const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), a = at(.017, .2, 1) - .5, b = at(.047, .31, 2), c = at(.103, .6, 2);
     let h = mix(UP + 1.2, UP - .35 - 1.1 * b - .4 * c, this.leads(x, z, l));
     for (const B of BERGS) {
@@ -211,11 +249,11 @@ const patch = (g: Ground, k: Kind, salt: number, x: number, z: number) => {
 const garden = (by: readonly string[], x: number, z: number, from: number, to: number) => Math.max(...by.map((id) => 1 - step(from, to, Math.hypot(...wayTo(id, x, z)))));
 /** How much this is its home, 0..1: towards a border fewer and fewer of them, until the others take over. */
 function homely(g: Ground, k: Kind, x: number, z: number): number {
-  const u = g.rift(x, z), [ice, fire] = isles(x, z), low = step(.6, .95, u);
+  const u = g.rift(x, z), [ice, fire] = g.islands(x, z), low = step(.6, .95, u);
   if (k.wall) { if (u < 0 || u > 1.1) return 0; } else if (k.home === 'deep' || k.home === 'fire' ? low <= 0 : u > .05) return 0;
   if (k.home === 'ice') return ice;
   if (k.home === 'fire') return fire * low;
-  if (k.home === 'deep') return (k.wall ? 1 : low) * (1 - fire) * (k.by ? .28 + .72 * garden(k.by, x, z, 20, 40) : 1);
+  if (k.home === 'deep') return (k.wall ? 1 : low) * (1 - fire) * (k.by ? .28 + .72 * (g.world ? Number(k.by.includes(g.world)) : garden(k.by, x, z, 20, 40)) : 1);
   const w = g.wood(x, z);
   return (k.home === 'kelp' ? w : 1 - w) * (1 - ice);
 }
@@ -224,7 +262,7 @@ export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undef
   const n = Math.round(ROUND / k.cell), a = ((i % n) + n) % n, b = ((j % n) + n) % n, salt = saltOf(k.id), x = (i + .08 + .84 * dice(a, b, salt)) * k.cell, z = (j + .08 + .84 * dice(a, b, salt + 1)) * k.cell;
   if (homely(g, k, x, z) < .25 + .6 * dice(a, b, salt + 2)) return undefined;
   if (k.on[0] > 0 || k.on[1] < 1) { const l = g.lane(x, z); if (l < k.on[0] || l > k.on[1]) return undefined; }
-  if (Math.max(patch(g, k, salt, x, z), k.by && !k.wall ? .86 * garden(k.by, x, z, 12, 26) : 0) < .15 + .8 * dice(a, b, salt + 3)) return undefined;
+  if (Math.max(patch(g, k, salt, x, z), k.by && !k.wall ? .86 * (g.world ? Number(k.by.includes(g.world)) : garden(k.by, x, z, 12, 26)) : 0) < .15 + .8 * dice(a, b, salt + 3)) return undefined;
   const big = dice(a, b, salt + 4) * dice(a, b, salt + 5), s = mix(k.size[0], k.size[1], big), id = dice(a, b, salt + 8), sink = (k.sink ?? .05) * s, round = (dice(a, b, salt + 6) - .5) * (k.face ?? 6.2832), tip = (dice(a, b, salt + 7) - .5) * 2;
   let y = k.hang ? g.roof(x, z) : g.land(x, z);
   if (k.floor && (y < k.floor[0] || y > k.floor[1])) return undefined;
@@ -245,6 +283,7 @@ const foot = (g: Ground, x: number, z: number, s: number) => Math.min(...[0, 1, 
 /** What can be seen from here: the homes, the nearest first, and with ' wall' what grows on the walls of the canyon. From the sky the sea is one far picture, and nothing in it has to be made. */
 export function homesFrom(g: Ground, x: number, y: number, z: number): string[] {
   if (y > UP + 8) return [];
+  if (g.world) return g.home === 'fire' ? ['fire', 'deep'] : [g.home, g.home + ' wall'];
   const round = [0, 1, 2, 3, 4, 5].map((k) => [x + Math.sin(k * 1.047) * 42, z + Math.cos(k * 1.047) * 42]), all = round.filter(([a, b]) => g.rift(a, b) < .35).map(([a, b]) => g.wood(a, b)), wood = g.wood(x, z), u = g.rift(x, z), out: string[] = [], near = (id: string, r: number) => Math.hypot(...wayTo(id, x, z)) < r;
   const first = wood > .5 ? 'kelp' : 'reef', both = all.some((w) => first === 'kelp' ? w < .6 : w > .4) ? [first, first === 'kelp' ? 'reef' : 'kelp'] : [first], low = y < -12 && u > -.2;
   if (low) out.push(...near('fire', 34) ? ['fire'] : [], 'deep', 'deep wall', ...near('fire', 85) && !near('fire', 34) ? ['fire'] : []);
@@ -258,7 +297,7 @@ export const isOf = (k: Kind, homes: readonly string[]) => homes.includes(k.wall
 /** Everything of one kind around a point. */
 export function around(g: Ground, k: Kind, x: number, z: number, r: number, out: Stand[] = []): Stand[] {
   out.length = 0;
-  for (const [song, east, south, s, turn] of k.here ?? []) { const [dx, dz] = wayTo(song, x, z), X = x + dx + east, Z = z + dz + south; if (Math.hypot(X - x, Z - z) < r) out.push({ x: X, z: Z, y: foot(g, X, Z, s) - (k.sink ?? .05) * s, s, a: turn, t: 0, id: dice(Math.round(east), Math.round(south), 3) }); }
+  for (const [song, east, south, s, turn] of k.here ?? []) { if (g.world && song !== g.world) continue; const [dx, dz] = wayTo(song, x, z), X = x + dx + east, Z = z + dz + south; if (Math.hypot(X - x, Z - z) < r) out.push({ x: X, z: Z, y: foot(g, X, Z, s) - (k.sink ?? .05) * s, s, a: turn, t: 0, id: dice(Math.round(east), Math.round(south), 3) }); }
   for (let i = Math.floor((x - r) / k.cell); i <= (x + r) / k.cell; i++) for (let j = Math.floor((z - r) / k.cell); j <= (z + r) / k.cell; j++) { const s = standIn(g, k, i, j); if (s && Math.hypot(s.x - x, s.z - z) < r) out.push(s); }
   return out;
 }

@@ -6,7 +6,7 @@ import { realm as KELP } from '../ride/realms/kelp';
 import { realm as REEF } from '../ride/realms/reef';
 import { body } from '../ride/shaders';
 import { ABYSS, BEDS, EMBER } from './beds';
-import { GROUND } from './ground';
+import { groundSource } from './ground';
 import { GUST, STIR } from './weather';
 
 /** The ride sees a hundred metres far, the ocean to its edge: the same shaders with a depth that never ends. */
@@ -14,7 +14,7 @@ export const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `realm`: the depth the light is meant for, and how much of all this is the deep, the ice and the fire (below.ts).
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-export const SEA = `uniform float dusk;uniform vec2 at,face,midst;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
+export const SEA = `uniform float dusk;uniform vec2 at,face,midst;uniform float kel,thin,spin,flow;uniform vec4 realm;${groundSource('uniform float basin;')}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}

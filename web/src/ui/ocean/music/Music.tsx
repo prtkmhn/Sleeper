@@ -9,7 +9,7 @@ import { Names } from './Names';
 export function Music() {
   const { world, ride, song, step, close, go, say } = useRide(), session = useSession(), { modeId } = session, sea = isOcean(ride) ? ride : undefined, two = useRef(new Map<number, [number, number]>()), from = useRef(0);
   useEffect(() => { world.reach?.(1); return () => { world.reach?.(0); }; }, [world]);
-  const swim = (id: string) => { navigator.vibrate?.(8); if (id === modeId) ride.go(id); song(id); close(); };
+  const swim = (id: string) => { navigator.vibrate?.(8); song(id); close(); };
   const span = () => { const [a, b] = [...two.current.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   return <Sheet title="Music" bare door="music" more={[...(sea && !isFollowing(session) ? [{ label: 'Songs of the places', onClick: () => { followPlaces(true, sea.at); say('Every place plays its own song again.'); close(); } }] : []), { label: 'Next', onClick: () => { step(1); close(); } }, { label: 'All music', onClick: () => go('all') }, { label: 'Loved', onClick: () => go('loved') }, { label: 'Ready mixes', onClick: () => go('ready') }, { label: 'More songs', onClick: () => go('worlds') }]}>{(box) => <>
     {/* Open water between the names: a touch, or two fingers apart, and you are back where you were. */}

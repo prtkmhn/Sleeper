@@ -20,7 +20,7 @@
 .ocean-line .wait { animation:ocean-come .6s .9s both; }
 .ocean-line button { display:block; min-height:48px; margin:2px auto -10px; padding:0 18px; color:var(--on); font:700 max(17px,calc(20 * var(--u)))/1.2 var(--sans); text-shadow:var(--shadow); pointer-events:auto; touch-action:manipulation; }
 @keyframes ocean-come { from { opacity:0; } }
-.ocean-finger { position:absolute; left:0; top:0; animation:ocean-come 1s .3s both; } .ocean-finger i { position:absolute; left:calc(-15 * var(--u)); top:calc(-4 * var(--u)); color:var(--cream); filter:drop-shadow(0 1px 5px rgba(3,14,26,.75)); animation:finger-swims 3.4s ease-in-out infinite; } .ocean-finger svg { stroke-width:1.5; }
+.ocean-finger { position:absolute; left:0; top:0; transform:translate(50vw,36vh); animation:ocean-come 1s .3s both; } .ocean-finger i { position:absolute; left:calc(-15 * var(--u)); top:calc(-4 * var(--u)); color:var(--cream); filter:drop-shadow(0 1px 5px rgba(3,14,26,.75)); animation:finger-swims 3.4s ease-in-out infinite; } .ocean-finger svg { stroke-width:1.5; }
 .ocean-finger[data-how=ocean-pull] i { animation-name:finger-pulls; } .ocean-finger:is([data-how=ocean-tap],[data-how=ocean-touch]) i { animation:finger-taps 1.9s ease-in-out infinite; }
 @keyframes finger-swims { 0% { opacity:0; transform:translateX(-62px); } 16% { opacity:1; transform:translateX(-62px) scale(.94); } 72% { opacity:1; transform:translateX(62px) scale(.94); } 88%,100% { opacity:0; transform:translateX(66px); } }
 @keyframes finger-pulls { 0% { opacity:0; transform:none; } 16% { opacity:1; transform:scale(.94); } 72% { opacity:1; transform:translateY(120px) scale(.94); } 88%,100% { opacity:0; transform:translateY(126px); } }
@@ -43,3 +43,9 @@
 .ocean :focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:12px; }
 @media (max-height:480px) and (orientation:landscape) { .ocean-hello h1 { font-size:calc(52 * var(--u)); } .ocean-begin { bottom:14px; font-size:calc(34 * var(--u)); } .ocean-line { bottom:88px; font-size:calc(28 * var(--u)); } .ocean-five { padding-bottom:6px; } .ocean .lamp { bottom:4px; } }
 @media (prefers-reduced-motion:reduce) { .ocean-name,.ocean-hello { transition-duration:.01s; } :is(.ocean-five .ocean-five-nav button,.ocean-five[data-on] .ocean-five-nav button) { transform:none; transition:opacity .2s; } .ocean-finger i,.ocean-begin { animation:none !important; } }
+
+.ocean-finger[data-how=ocean-swim] + .ocean-line {
+  top:max(25%,calc(env(safe-area-inset-top) + 64px));
+  bottom:auto;
+  font-size:calc(27 * var(--u));
+}

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { crossTo, followPlaces, getSession, isFollowing, play, setTimer, setTrim, soundingModeId, suggestion, toggle, useSession } from '../../state/session';
+import { crossTo, getSession, play, setTimer, setTrim, soundingModeId, suggestion, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
-import { stageFor } from '../../core/stage';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
@@ -84,16 +83,11 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { ride.levels(levels); });
   // The rain, the waves and the voices of the sea look as loud as they are, also when a fader or another song changed them.
   useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.mixes, st.trims]);
-  // Every place has its song, and between two places you hear both. A song you picked yourself stays, until you want the places again.
+  // Only arriving at a place chosen on the map can bring its song.
   useEffect(() => {
-    let last = ride.at;
-    const hear = () => {
-      const { at } = ride, moved = at !== last; last = at;
-      if (moved && !isFollowing() && getSession().playing && at !== getSession().modeId) setNote({ text: `${stageFor(at)?.name ?? 'Another song'} lives here`, more: { label: 'Play it', onClick: () => { followPlaces(true, ride.at); navigator.vibrate?.(12); setNote(null); } } });
-      if (moved && isFollowing()) navigator.vibrate?.(12);
-      crossTo(at, ride.near);
-    }, t = window.setInterval(hear, 220); hear(); ride.onPlace = hear;
-    return () => { clearInterval(t); ride.onPlace = undefined; crossTo(null); };
+    crossTo(ride.at);
+    ride.onPlace = (id) => { crossTo(id); navigator.vibrate?.(8); };
+    return () => { ride.onPlace = undefined; crossTo(null); };
   }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
   useEffect(() => {
@@ -119,6 +113,12 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 9000); return () => clearTimeout(t); }, [tip]);
   const [quiet, setQuiet] = useState(false), told = useRef(next?.id);
   useEffect(() => { if (told.current === next?.id) return; told.current = next?.id; setQuiet(true); const t = window.setTimeout(() => setQuiet(false), 5000); return () => clearTimeout(t); }, [next?.id]);
+  // Let the first demonstration rest even if the listener never steers.
+  useEffect(() => {
+    if (!idle || !there || !s.playing || next?.id !== 'ocean-swim') return;
+    const timer = window.setTimeout(() => setQuiet(true), 6500);
+    return () => clearTimeout(timer);
+  }, [idle, there, s.playing, next?.id]);
   const busy = open || out || flow !== null || held !== null || pulling !== null || !!note || away || dark, move = s.playing && there && idle && !busy ? next && !quiet ? next : tip && !st.tried.includes(tip.id) ? tip : undefined : undefined, shows = useRef<string>(); shows.current = move?.id;
 
   // ---- all that hangs in the picture lies exactly where the picture has it
@@ -137,7 +137,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       if (y1 !== q.name) { q.name = y1; name.current?.style.setProperty('--y', y1.toFixed(0) + 'px'); } if (y2 !== q.hello) { q.hello = y2; hello.current?.style.setProperty('--y', y2.toFixed(0) + 'px'); }
       // The hand that shows how: on the nearest animal when it is about animals, else in the open water.
       if (finger.current && shows.current) {
-        let x = w, y = h * .92; const m = shows.current;
+        let x = w, y = h * .78; const m = shows.current;
         if (m === 'ocean-tap') { x = w + 6 * g.u; y = 2 * h - 46 * g.u; }
         else if (m === 'ocean-pull' || m === 'ocean-touch') {
           if (ms - q.looked > 1200 && !ride.where(q.who)) { q.looked = ms; q.who = -1; let best = 9; for (let i = -4; i <= 4; i++) for (let j = -2; j <= 7; j++) { const t = ride.pick(i * .2, j * .1), d = Math.hypot(i * .2, j * .1 - .22); if (t.on === 'calf' && t.who !== undefined && d < best) { best = d; q.who = t.who; } } }
@@ -188,7 +188,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     else if (move) line = 'night' in move && night ? move.night : say(move.text, ride.place);
   }
   return <div className="ride ocean" data-away={away || undefined} style={{ ...kindVars(kind), '--u': u + 'px' } as CSSProperties}>
-    {out && !away && <Names ride={ride} now={s.modeId} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => { onSong(id); if (id === s.modeId) ride.go(id); if (!sounds) void play(id, true); world.reach!(0); navigator.vibrate?.(8); }} />}
+    {out && !away && <Names ride={ride} now={ride.at} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => ride.visit(id)} />}
     <div ref={sun} className="ride-sun" data-on role="slider" tabIndex={0} aria-label="Timer" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={480} aria-valuenow={Math.round(left ?? 0)} aria-valuetext={left === null ? 'No end' : sayMinutes(Math.max(1, Math.round(left)))} title={`Pull the ${body}: the timer`}
       onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { y: e.clientY, h: ride.clock, moved: false }; }}
       onPointerMove={(e) => { const g = grab.current; if (!g) return; if (Math.abs(e.clientY - g.y) > 4) g.moved = true; if (!g.moved) return; const h = at(e.clientY); if (pulling !== null && minutesAt(h) !== minutesAt(pulling)) navigator.vibrate?.(4); ride.sun(h, true); setPulling(h); }}
