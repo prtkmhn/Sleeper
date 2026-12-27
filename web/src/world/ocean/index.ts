@@ -228,7 +228,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     rocks();
     drive.step(dt, { stick: calmGo ? { x: 0, y: 0 } : stick ? hold : null, cruise: swim.speed * stream * flows, size: small, beat: me.rate, song: at, floor: ground, pillars, still });
     if (drive.dry === wet) { wet = !wet; above.hit(drive.x, drive.z, Math.sin(drive.climb) * drive.speed, small, drive.way, drive.speed); if (wet) plunge(); }
-    slide(ground, drive, small, dt);
+    slide(ground, drive, small, dt, slidX);
     const speed = drive.speed, helm = drive.helm, turned_ = wrap(drive.way - way0);
     go = (go + dt * speed) % 1000; run += dt * speed * (1.2 + 1.5 * full);
     kel = toward(kel, ground.leaves(drive.x, drive.z), dt * 1.2);
@@ -265,7 +265,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
     const lofty = ease(clamp((drive.y - UP - 3) / 14)), near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(mix(23, 27, lofty) * DEG - drive.climb * mix(.55, .06, lofty), 34 * DEG, out); if (!lift) lift = from;
     lift = toward(lift, from, dt * 2.4); roll = toward(roll, -helm.view * .075 * k * close, dt * 3);
-    gaze.step(dt, ground, drive, drive.y, dist / gaze.tight, lift, far > .1 || drive.dry);
+    gaze.step(dt, ground, drive, drive.y, dist / gaze.tight, lift, far > .1 || drive.dry, slidX);
     const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift + gaze.rise) * near;
     // A breath lifts you in the picture; the eye comes along only half of the way.
     const lifted_ = bob * calm;
@@ -276,7 +276,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam = [tilt[0] * 1.6 - .25 * helm.view * still * close, Math.max(under - .2, eyeY), cz];
     // Whatever moves here: the eye is never in the rock or the ice, and never behind it.
-    if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz]); if (at[2] !== cz) { cam = [at[0], body.C[1] + .3 + at[1], at[2]]; eyeY = cam[1]; } }
+    if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz], slidX); if (at[2] !== cz) { cam = [at[0], body.C[1] + .3 + at[1], at[2]]; eyeY = cam[1]; } }
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
     const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cam[2]) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
     V = viewOf(down + .010 * Math.sin(time * .23) * still - tilt[1] * .3, roll + .005 * Math.sin(time * .37) * still, tilt[0] * .25);
