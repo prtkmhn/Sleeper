@@ -10,7 +10,7 @@ const o = (more: Partial<Around> = {}): Around => ({ x: 0, y: -.4, z: 0, way: 0,
 /** Swims along with you, and calls `each` with every animal, before and after. */
 const run = (life: Life, seconds: number, env: Around, each?: (a: Animal, was: Animal | undefined) => void) => {
   for (let t = 0; t < seconds; t += .033) {
-    env.x += Math.sin(env.way) * env.speed * .033; env.z -= Math.cos(env.way) * env.speed * .033;
+    const flat = Math.cos(env.climb) * env.speed * .033; env.x += Math.sin(env.way) * flat; env.z -= Math.cos(env.way) * flat; env.y += Math.sin(env.climb) * env.speed * .033;
     const was = each && new Map(life.all.map((a) => [a.id, { ...a, p: [...a.p] as Animal['p'] }])); life.step(.033, env); if (each) for (const a of life.all) each(a, was!.get(a.id));
   }
   return env;
@@ -55,6 +55,18 @@ describe('they swim, nobody pulls them on a string', () => {
   it('keeps out of the sand and of each other', () => {
     const { life, env } = start('relax', o({ y: -1.7 })); let low = 9; run(life, 40, env, (a) => { low = Math.min(low, a.p[1]); }); expect(low).toBeGreaterThan(-3);
     let hit = 0, n = 0; run(life, 20, env, (a) => { for (const b of life.all) if (b !== a) { n++; if (Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) < .16 * (a.kind.size + b.kind.size)) hit++; } }); expect(hit / n).toBeLessThan(.02);
+  });
+  it('stays in the open water beside a wall of rock, where you can see it', () => {
+    // A canyon: rock to the right of you, and a wall across far ahead that comes nearer.
+    const env = o({ y: -44, floor: { land: (x, z) => x > 2.6 || z < -70 ? -20 : -47 } }), { life } = start('fire', env); let inside = 0, all = 0, seen_ = 0;
+    run(life, 30, env, (a) => { if (a.leaving || a.guest) return; all++; const [x, , z] = seen(a.p, env); if (env.floor.land(a.p[0], a.p[2]) > a.p[1] + 1) inside++; else if (z < 3 && Math.abs(x) < .285 * (4.7 - z) + .4 * a.kind.size) seen_++; });
+    expect(inside / all).toBeLessThan(.06); expect(seen_ / all).toBeGreaterThan(.8);
+  });
+  it('comes along up a steep way and down again', () => {
+    for (const climb of [.7, -.6]) {
+      const env = o({ y: climb > 0 ? -60 : -20, climb, speed: 2.4, floor: { land: () => -90 } }), { life } = start('focus', env); let near = 0, all = 0;
+      run(life, 14, env, (a) => { if (a.leaving || a.guest) return; const [x, y, z] = seen(a.p, env), up = y - env.y + z * Math.tan(climb) * .7; all++; if (Math.abs(up) < 3.4 && z < 3 && Math.abs(x) < .285 * (4.7 - z) + .4 * a.kind.size) near++; }); expect(near / all, String(climb)).toBeGreaterThan(.85);
+    }
   });
   it('sometimes works and sometimes glides', () => { const { life, env } = start(); const e: number[] = []; run(life, 30, env, (a) => { if (a.band === 1) e.push(a.effort); }); expect(Math.min(...e)).toBeLessThan(.35); expect(Math.max(...e)).toBeGreaterThan(.55); });
   it('shows its side as well as its back', () => { const { life, env } = start('ice'); let most = 0; run(life, 40, env, (a) => { if (a.band === 0 && !a.guest) most = Math.max(most, Math.abs(Math.sin(a.way - env.way))); }); expect(most).toBeGreaterThan(.5); });
