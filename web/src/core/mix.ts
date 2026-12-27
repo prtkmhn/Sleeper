@@ -2,6 +2,12 @@ import { stageFor } from './stage';
 import { lerp } from './context';
 import { LAYER_NAMES, type LayerTrims, type ModeSpec, type SoundParams } from './types';
 
+// A live score inherits its home arrangement. Keep this registry separate
+// from stageFor so these scores are never mistaken for recordings.
+const arrangements = new Map<string, string>();
+export function registerArrangement(id: string, home: string) { arrangements.set(id, home); }
+export const arrangement = (id: string) => stageFor(arrangements.get(id) ?? id);
+
 /** Levels are multipliers. Warmth, complexity and adaptation are fractions. */
 export const DEFAULT_MIX = {
   /** The animals start at half: they play with the recording, never over it. */
@@ -38,7 +44,7 @@ export const lift = (v: number) => (v <= 1 ? v : v ** 2.3);
 
 /** How far up a sound of nature is, 0..2: its own fader, within the family it was written in. */
 export function natureLevel(id: string, name: NatureName, mix: SongMix, trims: LayerTrims): number {
-  const written = Object.keys(stageFor(id)?.ambience ?? {});
+  const written = Object.keys(arrangement(id)?.ambience ?? {});
   const family = isSea(name) ? mix.sea : mix.weather, own = trims[name as keyof LayerTrims];
   if (written.includes(name)) return Math.min(2, family * (own ?? 1));
   if (own !== undefined) return own;
@@ -47,14 +53,14 @@ export function natureLevel(id: string, name: NatureName, mix: SongMix, trims: L
 
 /** Surf stands in for the sea, and rain for the weather, in a song written without any. */
 function standsIn(id: string, name: NatureName): boolean {
-  const written = Object.keys(stageFor(id)?.ambience ?? {});
+  const written = Object.keys(arrangement(id)?.ambience ?? {});
   return name === 'waves' ? !written.some(isSea) : name === 'rain' && written.every(isSea);
 }
 
 export interface Mixed { mix: Partial<SongMix>; trims: LayerTrims }
 /** The same sound with every sound of nature on its own fader, so one can move without its family. */
 export function unfold(id: string, saved: Partial<SongMix>, mix: SongMix, trims: LayerTrims): Mixed {
-  const written = Object.keys(stageFor(id)?.ambience ?? {}), own: Record<string, number> = {};
+  const written = Object.keys(arrangement(id)?.ambience ?? {}), own: Record<string, number> = {};
   for (const n of NATURE_NAMES) {
     const v = natureLevel(id, n, mix, trims);
     if (v || written.includes(n) || standsIn(id, n)) own[n] = v;
@@ -80,7 +86,7 @@ export function readyMix(id: string, name: string): Mixed {
   if (!only && !Object.keys(nature).length) return { mix, trims: {} };
   const plain = unfold(id, {}, songMix({ sea: SOFT, weather: SOFT }), {});
   const trims: Record<string, number> = {};
-  for (const [k, v] of Object.entries(plain.trims)) trims[k] = only || !Object.keys(stageFor(id)?.ambience ?? {}).includes(k) ? 0 : v!;
+  for (const [k, v] of Object.entries(plain.trims)) trims[k] = only || !Object.keys(arrangement(id)?.ambience ?? {}).includes(k) ? 0 : v!;
   return { mix: { ...mix, sea: 1, weather: 1 }, trims: { ...trims, ...nature } as LayerTrims };
 }
 
@@ -100,7 +106,7 @@ export function soften<T extends Partial<Mixed>>(saved: T): T {
 export function mixFor(id: string, st: {
   mixes: Record<string, Partial<SongMix>>; ocean: number; ambience: number;
 }): SongMix {
-  const stage = stageFor(id);
+  const stage = arrangement(id);
   const names = Object.keys(stage?.ambience ?? {});
   return songMix({
     ambience: st.ambience * 4,

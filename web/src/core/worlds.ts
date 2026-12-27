@@ -1,3 +1,4 @@
+import { registerArrangement } from './mix';
 // The songs of the worlds: 67 that live in the garden's places and in the first seas (shared/garden.json), and the 18 of the
 // ice cave and the fire vents, which were lost for a while. All of them are composed while they play (dsp/live-song.ts), by
 // piano, strings, flute and clarinet.
@@ -59,6 +60,10 @@ const WORLDS: World[] = Object.keys(PLACES).map((world) => {
   if (!far) for (const id of ids) where.set(id, { world, base: composedMode(id)!.base });
   return { world, name: PLACES[world][0], songs: ids.map((id) => ({ id, name: modeById(id).name, why: whyOf(id) })) };
 });
+function homeOf(at: { base: string; world: string }) {
+  return STILL.includes(at.base) && !FAR[at.world as keyof typeof FAR] ? at.base : PLACES[at.world]?.[1] ?? 'recovery';
+}
+for (const [id, at] of where) registerArrangement(id, homeOf(at));
 /** All 85, by the place they belong to. */
 export const worldSongs = (): World[] => WORLDS;
 
@@ -72,9 +77,10 @@ export function oceanMode(mode: ModeSpec): ModeSpec {
   if (stageFor(mode.id)) return mode;
   const own = composedMode(mode.id), at = where.get(mode.id) ?? (own && { world: own.realm, base: own.base });
   if (!at) return mode;
+  if (own) registerArrangement(mode.id, homeOf(at));
   let live = known.get(mode);
   if (!live) known.set(mode, live = {
-    ...mode, home: STILL.includes(at.base) && !FAR[at.world as keyof typeof FAR] ? at.base : PLACES[at.world]?.[1] ?? 'recovery',
+    ...mode, home: homeOf(at),
     // Where the textures led, the players do now.
     layers: { ...Object.fromEntries(Object.entries(mode.layers).map(([k, v]) => [k, v * (LESS[k as keyof typeof LESS] ?? 1)])) as ModeSpec['layers'], pad: Math.max(.36, mode.layers.pad), bells: Math.max(.16, mode.layers.bells) },
     orchestra: { ...mode.orchestra, melody: WINDS[mode.name] ?? (own && !where.has(mode.id) ? yours(mode) : mode.orchestra.melody), pad: 'strings', padBlend: 0 },

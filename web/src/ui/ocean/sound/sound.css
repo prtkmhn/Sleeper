@@ -15,3 +15,18 @@
 .mix-where button::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--cream); opacity:.6; box-shadow:0 1px 4px rgba(3,14,26,.8); transition:transform .2s; } .mix-where button[aria-pressed=true]::before { background:var(--on); opacity:1; transform:scale(1.9); }
 .noise { display:grid; justify-items:center; gap:calc(6 * var(--u)); min-height:100%; align-content:center; } .noise-colours { display:grid; grid-template-columns:repeat(3,1fr); justify-items:center; text-align:center; gap:calc(18 * var(--u)) 4px; width:min(100%,430px); margin-top:calc(22 * var(--u)); }
 @media (max-height:480px) and (orientation:landscape) { .noise-colours { grid-template-columns:repeat(5,1fr); width:min(100%,680px); gap:6px; margin-top:4px; } }
+
+.sound-masters { position:absolute; left:50%; transform:translateX(-50%); width:min(96%,440px); display:grid; grid-template-columns:repeat(4,1fr); z-index:1; }
+.sound-masters > span { display:grid; place-items:center; padding:8px 0; gap:10px; touch-action:none; color:var(--cream); text-shadow:var(--shadow); font:700 clamp(15px,4.4vw,19px)/1.3 var(--sans); }
+.sound-masters i { position:relative; width:3px; background:#fff8e05e; border-radius:3px; box-shadow:0 1px 4px #00163299; }
+.sound-masters i span { position:absolute; bottom:0; width:100%; border-radius:3px; background:var(--on); }
+.sound-masters i span::before { content:''; position:absolute; left:50%; transform:translate(-50%,-50%); width:11px; height:11px; border-radius:50%; background:var(--on); box-shadow:0 1px 5px #001632aa; }
+.sound-masters > span[data-live] { color:var(--on); }
+.sound-masters > span[data-live] i span::before { width:15px; height:15px; }
+.sound-masters > span[aria-valuenow="0"] i span::before { background:#e4e8ee; }
+.sound-masters i span::before { transition:width .2s,height .2s,background .2s; }
+.sound-masters > span:focus-visible { outline-offset:-4px; }
+.sound-masters > span { cursor:ns-resize; }
+.sound-masters ~ .things .thing b { font-size:clamp(19px,calc(27 * var(--u)),28px); }
+.sound-masters ~ .things .thing[data-off] { opacity:.66; }
+.sound-masters ~ .things[data-mixing] .thing[data-off] { opacity:.12; }

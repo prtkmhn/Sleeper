@@ -74,6 +74,10 @@ class Tone {
 class Friend {
   voice: FriendVoice | null = null;
   pan = 0;
+  side = 0;
+  lowL = 0;
+  lowR = 0;
+  pole = 1;
   /** How loud it is, and how loud it is to be. */
   size = 1;
   due = 1;
@@ -99,6 +103,9 @@ class Friend {
 }
 
 export class Friends {
+  spatial = false;
+  referenceL = 0;
+  referenceR = 0;
   /** An animal carries the song. */
   on = false;
   /** The Animals fader. */
@@ -221,9 +228,13 @@ export class Friends {
     let any = false;
     for (let i = 0; i < SLOTS; i++) {
       const f = this.all[i];
-      f.here = clamp(f.here + (f.voice ? dt / .05 : -dt / LEAVE));
+      f.here = clamp(f.here + (f.voice ? dt / (this.spatial ? .24 : .05) : -dt / (this.spatial ? .32 : LEAVE)));
       if (f.here <= 0 || this.open <= 0) for (const t of f.tones) t.s.active = false;
-      f.size += (f.due - f.size) * Math.min(1, dt / .25);
+      f.size += (f.due - f.size) * Math.min(1, dt / (this.spatial ? .075 : .25));
+      if (this.spatial) {
+        f.side += (f.pan - f.side) * Math.min(1, dt / .075);
+        f.pole = 1 - Math.exp(-2 * Math.PI * (650 + 8700 * Math.min(1, f.size / 2.8) ** 2) / this.sr);
+      }
       let sounds = false;
       for (const t of f.tones) {
         if (!t.s.active) continue;
@@ -371,7 +382,7 @@ export class Friends {
     if (f.cur?.s.active && !f.cur.s.releasing) f.cur.s.stop();
     const zone = pickZone(zones, midi), m = measure(zone, piano);
     t.s.start(voice, zone, midi, .86, piano || f.now || short !== undefined ? .06 : f.run ? .16 : Math.min(hold * .45, voice === 'strings' ? 1.5 : .8),
-      hold, piano ? 1.5 : short !== undefined ? .5 : hold < long * .6 ? 1 : 1.7, f.pan, piano ? .45 : .5, 7, 0);
+      hold, piano ? 1.5 : short !== undefined ? .5 : hold < long * .6 ? 1 : 1.7, this.spatial ? 0 : f.pan, piano ? .45 : .5, 7, 0);
     if (!piano) t.s.skip(m.skip);
     t.swells = !piano;
     t.midi = midi; t.from = this.clock; t.until = this.clock + hold;
@@ -393,7 +404,7 @@ export class Friends {
   }
 
   tick(): void {
-    let l = 0, r = 0;
+    let l = 0, r = 0, refL = 0, refR = 0;
     for (let i = 0; i < SLOTS; i++) {
       const f = this.all[i];
       if (f.here <= 0) continue;
@@ -408,9 +419,19 @@ export class Friends {
       }
       f.sum += (a * a + b * b) * .5;
       const h = f.here * f.here * f.size;
+      if (this.spatial) {
+        f.lowL += (a - f.lowL) * f.pole;
+        f.lowR += (b - f.lowR) * f.pole;
+        a = f.lowL * Math.sqrt(1 - f.side);
+        b = f.lowR * Math.sqrt(1 + f.side);
+        refL += a; refR += b;
+      }
       l += a * h; r += b * h;
     }
     const g = this.gain * this.open * Math.min(1.5, this.touch);
+    const ref = this.gain * this.open * .62 * 2.398;
+    this.referenceL = refL * ref;
+    this.referenceR = refR * ref;
     l *= g; r *= g;
     this.send += (l + r) * .25;
     if ((this.odd = !this.odd)) { this.room.tick(this.send, this.wet); this.send = 0; }

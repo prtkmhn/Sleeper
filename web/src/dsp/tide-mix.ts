@@ -7,6 +7,7 @@ export class TideMix {
   target: SongMix = DEFAULT_MIX;
   /** No recording plays yet: the animals are all of the music, so their half is not taken from them. */
   alone = true;
+  ocean = false;
   fish = 1;
   movement = 0;
   ambience = 1;
@@ -32,7 +33,7 @@ export class TideMix {
   }
 
   advance(dt: number, tide: number, bpm: number) {
-    const k = this.started ? 1 - Math.exp(-dt * 38) : 1;
+    const k = this.started ? 1 - Math.exp(-dt * (this.ocean ? 15 : 38)) : 1;
     this.started = true;
     const m = this.target;
     // Rises fast at first, so the animals are heard as soon as the slider lets them in.
@@ -44,7 +45,9 @@ export class TideMix {
     this.melody += (m.melody - this.melody) * k;
     this.bass += (m.bass - this.bass) * k;
     this.rhythm += (m.rhythm - this.rhythm) * k;
-    this.ambience += (m.ambience * (.55 + .45 * Math.min(1, tide * 2)) - this.ambience) * k;
+    // More headroom above the midpoint so nature can stand in front.
+    const ambience = this.ocean && m.ambience > 1 ? m.ambience ** 2 : m.ambience;
+    this.ambience += (ambience * (.55 + .45 * Math.min(1, tide * 2)) - this.ambience) * k;
     // Calm is the music and the water, a little softer and darker, never dull or dry. Open the upper register as
     // the animals enter, and let the listener independently shade its tone.
     const warmth = 2 ** ((.5 - m.warmth) * 2.6);

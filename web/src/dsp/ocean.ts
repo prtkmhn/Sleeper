@@ -139,6 +139,14 @@ export class Ocean {
   tide = 0.5;
   /** Level of the water's rumble and swish (the background control); 1 as composed. */
   bedGain = 1;
+  get balanced() { return this.stageBed.balanced; }
+  set balanced(on: boolean) {
+    this.stageBed.balanced = on;
+    if (this.stage && this.mix) {
+      this.stageBed.setMix(this.mix, this.trims, this.stage.ambience);
+      this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, .3);
+    }
+  }
 
   constructor(sr: number, seed: number) {
     this.sr = sr;
@@ -260,6 +268,17 @@ export class Ocean {
     // Any other sound the listener has put in.
     const added = BED_NAMES.filter((name) => !(name in bed) && trims[name as keyof LayerTrims]);
     if (added.length) bed = { ...bed, ...Object.fromEntries(added.map((name) => [name, NATURE[name] * lift])) };
+    if (this.balanced) {
+      const levels: Record<string, number> = {};
+      for (const name of BED_NAMES) {
+        const original = stage.ambience[name] ?? 0;
+        const v = bed[name] ?? 0;
+        if (v || original) levels[name] = original && trims[name as keyof LayerTrims] === undefined
+          ? Math.min(1.25, Math.sqrt(v / original)) : 1;
+      }
+      if (this.rain) levels.rain = Math.max(levels.rain ?? 0, this.rain * 2.5);
+      return levels;
+    }
     if (stage.id === 'nature' && trims.rain !== undefined) return { ...bed, rain: .52 };
     return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
@@ -346,7 +365,7 @@ export class Ocean {
     // transition so a song change cannot switch the level in one sample.
     const target = FORWARD[this.stage?.id ?? ''] ?? 1;
     if (!this.beside) this.foreground += (target - this.foreground) * 2 / sr;
-    this.stageBed.tick(out, Math.min(1.6, this.amountS * this.bedGain * this.foreground));
+    this.stageBed.tick(out, this.balanced ? this.amountS : Math.min(1.6, this.amountS * this.bedGain * this.foreground));
     const legacyGain = this.stageBed.legacyGain;
     if (legacyGain > 0) this.tickLegacy(out, swell, this.amountS * legacyGain);
   }

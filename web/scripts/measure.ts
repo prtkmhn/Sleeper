@@ -13,7 +13,7 @@ export function above(x: Float32Array, hz: number, sr: number, q = Math.SQRT1_2)
   return biquad(x, [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0], [-2 * c / a0, (1 - al) / a0]);
 }
 /** The shelf and the high pass of ITU-R BS.1770, for any sample rate. */
-function weighted(x: Float32Array, sr: number): Float32Array {
+export function weighted(x: Float32Array, sr: number): Float32Array {
   const w = 2 * Math.PI * 1681.97 / sr, A = 10 ** (4 / 40), c = Math.cos(w), al = Math.sin(w) / 2 / .7072, r = 2 * Math.sqrt(A) * al, a0 = A + 1 - (A - 1) * c + r;
   return above(biquad(x, [A * (A + 1 + (A - 1) * c + r) / a0, -2 * A * (A - 1 + (A + 1) * c) / a0, A * (A + 1 + (A - 1) * c - r) / a0], [2 * (A - 1 - (A + 1) * c) / a0, (A + 1 - (A - 1) * c - r) / a0]), 38.1, sr, .5);
 }

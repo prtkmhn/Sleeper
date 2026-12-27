@@ -1,3 +1,4 @@
+import { natureGain } from './balance';
 import { isSea, lift, type SongMix } from '../core/mix';
 import type { LayerTrims } from '../core/types';
 import type { StageWorld } from '../core/stage';
@@ -66,6 +67,7 @@ export function levelOf(name: BedName, mix: SongMix, trims: LayerTrims, written:
 }
 
 export class AmbienceMix {
+  balanced = false;
   private readonly slots: Slot[];
   private readonly dcPole: number;
   private readonly glide: number;
@@ -94,7 +96,8 @@ export class AmbienceMix {
   setMix(mix: SongMix, trims: LayerTrims, written: Readonly<Record<string, number>> = {}) {
     this.written = written;
     for (const slot of this.slots) {
-      slot.levelTarget = this.held?.[slot.name] ?? levelOf(slot.name, mix, trims, written);
+      const v = this.held?.[slot.name] ?? levelOf(slot.name, mix, trims, written);
+      slot.levelTarget = this.balanced ? natureGain(slot.name, Math.min(1, v), written, this.sr) * .25 : v;
       if (!this.started) slot.level = slot.levelTarget;
     }
     this.thunder.ask((trims.thunder ?? 0) > 0);
@@ -137,7 +140,7 @@ export class AmbienceMix {
       slot.target = levels[slot.name] ?? 0;
       slot.filterFrom = slot.filter;
       // Preserve the departing source's perspective until it is inaudible.
-      slot.filterTarget = world && slot.target > 0 ? pole(slot.name in this.written ? bedCutoff(world, depth, slot.name) : Math.max(ADDED_CUTOFF, bedCutoff(world, depth, slot.name)), this.sr) : slot.filter;
+      slot.filterTarget = world && slot.target > 0 ? pole(!this.balanced && slot.name in this.written ? bedCutoff(world, depth, slot.name) : Math.max(ADDED_CUTOFF, bedCutoff(world, depth, slot.name)), this.sr) : slot.filter;
       if (!this.started) slot.gain = slot.target;
       // A previously silent source starts in the destination perspective.
       if (slot.from === 0) slot.filter = slot.filterFrom = slot.filterTarget;
@@ -176,7 +179,7 @@ export class AmbienceMix {
       slot.fast += (input - slot.fast) * slot.filter;
       slot.slow += (slot.fast - slot.slow) * slot.filter;
       slot.dc += (slot.slow - slot.dc) * this.dcPole;
-      slot.level += (slot.levelTarget - slot.level) * 32 / this.sr;
+      slot.level += (slot.levelTarget - slot.level) * (this.balanced ? 15 : 32) / this.sr;
       const dry = (slot.slow - slot.dc) * slot.gain * slot.level;
       const pan = slot.source.pan;
       left += dry * (1 - Math.max(0, pan) * 0.67);

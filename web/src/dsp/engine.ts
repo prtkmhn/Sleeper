@@ -1,3 +1,4 @@
+import { Balance, natureGain, NoiseFader } from './balance';
 import { voiceLead } from './voice-leading';
 import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { LiveSongs } from './live-song';
@@ -53,8 +54,6 @@ interface QueuedNote { at: number; midi: number; vel: number; pan: number; kind:
 const SUB = 32; // samples per control update
 /** The faders of the band that set the recording's four parts while one animal carries it. */
 const CARRIERS: Voice[] = ['bass', 'pad', 'bells', 'arp'];
-/** Loudness of the plain noise with its slider all the way up. */
-const HUSH = 0.4;
 
 export interface EngineTelemetry {
   waiting?: Part[];
@@ -82,6 +81,9 @@ export interface EngineTelemetry {
 }
 
 export class LullEngine {
+  /** Optional offline meters, before common tone and master gain. Nothing is
+   * copied during playback. Channels are stereo pairs in mixer order. */
+  stems?: Float32Array[];
   readonly sr: number;
   private rng: Rng;
   /** Its own stream for phrasing, key changes and arp shapes, so the rest of the music keeps its sequence. */
@@ -249,6 +251,7 @@ export class LullEngine {
       this.samplerBus.push(0);
       this.samplerMidi.push(-1);
     }
+    this.mask = new NoiseFader(sr, seed);
     this.noiseL = new ColoredNoise(sr, seed * 7 + 1);
     this.noiseR = new ColoredNoise(sr, seed * 7 + 2);
     this.rainNoise = new ColoredNoise(sr, seed * 7 + 3);
@@ -317,6 +320,7 @@ export class LullEngine {
     if (this.isSilent) this.songs.cut();
     if (live) this.songs.start(mode, params); else this.songs.leave();
     this.outgoing = this.blendFrom && stage ? this.band : undefined;
+    this.balance = stage ? new Balance(this.sr) : undefined;
     this.band = stage ? new StageBand(stage, this.sr, this.telemetry) : undefined;
     this.mode = mode;
     this.goal = params;
@@ -479,17 +483,21 @@ export class LullEngine {
   }
 
   private hush = 0;
+  private mask: NoiseFader;
+  private bandGain = 0;
+  private balance?: Balance;
   private hushGain = 0;
   private hushColor: NoiseColor = 'pink';
   /** A steady coloured noise under any song, to cover the sounds around you. 0 is off. */
   setHush(level: number, color: NoiseColor): void {
     this.hush = Math.max(0, Math.min(1, level));
     this.hushColor = color;
+    this.mask.choose(color);
     if (this.band) this.tintNoise(color);
   }
 
   /** The one ocean is on the screen: see Bed.bends. */
-  setBends(on: boolean): void { this.bed.bends = on; this.lean(); }
+  setBends(on: boolean): void { this.bed.bends = on; this.ocean.balanced = on; this.lean(); }
   /** How strong it is now against how it is written: the night and falling asleep make it softer. */
   get strength(): number { return this.smIntensity.y / Math.max(.1, this.mode.intensity.base); }
   private readonly turn = new Turn();
@@ -1209,6 +1217,7 @@ export class LullEngine {
     b.lives = this.lives;
     b.trims = this.trims;
     b.mixer.target = this.songMix;
+    b.mixer.ocean = this.bed.bends;
     const bed = this.bed, { songs } = this;
     // A song composed live comes in where the recording comes in, and stands still while nothing plays.
     bed.live = songs.on ? songs.cue(bed.time) : undefined;
@@ -1218,12 +1227,20 @@ export class LullEngine {
       if (bedL) for (let i = 0; i < n; i++) { left[i] += bedL[i]; right[i] += bedR![i]; }
       bedL = left; bedR = right;
     }
+    // The quiet garden scores have a sparse opening. Keep the instruments
+    // another half dB back there before the running estimate has settled.
+    const accompaniment = this.mode.home === 'recovery' ? .91 : .975;
+    const stems = this.stems;
     const nature = b.stage.id === 'nature';
     const put = (k: 'wind' | 'fire' | 'crickets') => {
       // The wind over the ice and the glow of the vents belong to those songs.
       const { ambience, share } = this.beside, written = (b.stage.ambience[k] ?? 0) * (1 - share) + (ambience[k] ?? 0) * share;
       // A storm outside brings its wind.
       const storm = k === 'wind' && bed.bends ? 2.5 * Math.max(0, this.goal.layers.wind - this.mode.layers.wind) : 0;
+      if (bed.bends) {
+        const v = written || storm ? (this.trims[k] ?? 1) * this.songMix.weather : this.trims[k] ?? 0;
+        return natureGain(k, Math.min(1, v), b.stage.ambience) * (storm && !written ? storm : 1);
+      }
       if (written || storm) return lift((this.trims[k] ?? 1) * this.songMix.weather) * (written + storm);
       return lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
     };
@@ -1235,7 +1252,8 @@ export class LullEngine {
     this.telemetry.strands = bed.strands.on ? bed.strands.level : undefined;
     const friends = this.friends, together = bed.strands.on || friends.active;
     friends.on = bed.strands.on;
-    friends.touch = this.songMix.animals;
+    friends.spatial = bed.bends;
+    if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
     this.telemetry.pace = friends.on ? friends.pace : undefined;
     if (!b.bed) this.telemetry.layers = undefined;
@@ -1249,13 +1267,17 @@ export class LullEngine {
       if (this.sampleClock++ % SUB === 0) {
         this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
         this.seaGain += ((this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
-        this.hushGain += (this.hush * this.hush * HUSH - this.hushGain) * 3 * SUB / this.sr;
+        this.hushGain += (this.hush * this.hush - this.hushGain) * 15 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
         bed.ease(SUB / this.sr, this.tide, b);
         if (together) friends.ease(SUB, bed, this.bank, !!this.gateTarget, this.tide, b.bpm);
         // Nature's optional textures share the original wind, fire and insect
         // generators. Leave them idle unless the listener brings them in.
-        const glide = Math.min(1, 32 * SUB / this.sr);
+        const glide = Math.min(1, (bed.bends ? 15 : 32) * SUB / this.sr);
+        if (bed.bends) {
+          this.bandGain += (this.songMix.animals * 1.24 * accompaniment - this.bandGain) * glide;
+          friends.touch = this.bandGain;
+        }
         this.gardenWind += (wind - this.gardenWind) * glide;
         this.gardenFire += (fire - this.gardenFire) * glide;
         this.insects.crickets += (night - this.insects.crickets) * glide;
@@ -1287,6 +1309,19 @@ export class LullEngine {
       }
       if (friends.active) {
         friends.tick();
+        if (bed.bends && this.balance) {
+          this.balance.tick(bed.left, bed.right, friends.referenceL, friends.referenceR);
+          friends.left *= this.balance.gain;
+          friends.right *= this.balance.gain;
+        }
+      }
+      if (stems) {
+        stems[0][i] = a * b.mixer.music;
+        stems[1][i] = c * b.mixer.music;
+        stems[2][i] = friends.active ? friends.left * b.mixer.music : 0;
+        stems[3][i] = friends.active ? friends.right * b.mixer.music : 0;
+      }
+      if (friends.active) {
         a += friends.left;
         c += friends.right;
       }
@@ -1312,6 +1347,7 @@ export class LullEngine {
           this.ex[1] += texture;
         }
         const sea = this.seaGain * mix.ambience * b.behind;
+        if (stems) { stems[4][i] = this.ex[0] * sea; stems[5][i] = this.ex[1] * sea; }
         a += this.ex[0] * sea;
         c += this.ex[1] * sea;
       }
@@ -1319,8 +1355,10 @@ export class LullEngine {
       a = mix.left; c = mix.right;
       if (turn.on) { turn.tick(a, c); a = turn.left; c = turn.right; }
       if (this.hushGain > 1e-4) {
-        a += this.noiseL.tick() * this.hushGain;
-        c += this.noiseR.tick() * this.hushGain;
+        this.mask.tick(this.hushGain);
+        const nl = this.mask.left, nr = this.mask.right;
+        if (stems) { stems[6][i] = nl; stems[7][i] = nr; }
+        a += nl; c += nr;
       }
       L[i] = 0.85 * softClip(a * this.gain * 1.5);
       R[i] = 0.85 * softClip(c * this.gain * 1.5);
