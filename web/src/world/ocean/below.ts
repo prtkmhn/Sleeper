@@ -56,23 +56,48 @@ export const stirOf = ([, deep, ice, fire]: readonly number[]): Trail | undefine
 /** Keeps you out of the ice: below the floes, and along its walls, never against them. */
 export function slide(g: Ground, d: { x: number; y: number; z: number; way: number }, size: number, dt: number): void {
   if (d.y > UP + .3 || g.roof(d.x, d.z) > 50) return;
-  const gap = (x: number, z: number) => Math.min(g.roof(x, z), UP + 2) - g.land(x, z), need = 2.6 + size * .35, e = 1.2, s = Math.sin(d.way), c = Math.cos(d.way);
-  // It feels the wall a little ahead of itself, and turns along it in good time.
-  for (const far of [0, 1.2 + size * .5, 3.5 + size * .6]) {
-    const x = d.x + s * far, z = d.z - c * far, less = need - gap(x, z); if (less <= 0) continue;
-    const gx = gap(x + e, z) - gap(x - e, z), gz = gap(x, z + e) - gap(x, z - e), l = Math.hypot(gx, gz) || 1, off = Math.atan2(gx, -gz) - d.way, away = off - 2 * Math.PI * Math.round(off / (2 * Math.PI)), t = clamp(less / 2);
-    if (!far) { d.x += gx / l * t * dt * 4.5; d.z += gz / l * t * dt * 4.5; }
-    if (Math.abs(away) > 1.2) d.way += Math.sign(away) * t * dt * .9;
+  const s = Math.sin(d.way), c = Math.cos(d.way), body = .9 + size * .22, solid = (x: number, z: number) => { const r = g.roof(x, z), l = g.land(x, z); return clamp((d.y + .5 - r) / 1.2 + .5) + clamp((l + .2 - d.y) / 1.2) + clamp((2.2 - (r - l)) / 1.2) > .5; };
+  // It feels what is solid at its own depth all round itself: close by it is kept off, further out it turns along the wall in good time.
+  let px = 0, pz = 0, left = 0, right = 0;
+  for (const [far, much] of [[body, 1], [body * 2, .45], [body * 3.4, .16]]) for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, ahead = Math.cos(a), beside = Math.sin(a); if (far > body * 3 && ahead < .4) continue;
+    if (!solid(d.x + (s * ahead + c * beside) * far, d.z + (s * beside - c * ahead) * far)) continue;
+    px -= (s * ahead + c * beside) * much; pz -= (s * beside - c * ahead) * much; if (ahead > -.3) { const n = much * (.4 + .6 * Math.max(0, ahead)); if (beside > .01) right += n; else if (beside < -.01) left += n; }
   }
+  const l = Math.hypot(px, pz); if (l > .05) { const push = Math.min(1, l * .5) * dt * 5.5 / l; d.x += px * push; d.z += pz * push; }
+  if (left + right > .1) d.way += (left > right ? 1 : -1) * Math.min(1, Math.abs(left - right) * .8 + .15) * dt * 1.1;
   const top = g.roof(d.x, d.z) - .5 - size * .16; if (d.y > top) d.y = Math.max(top, d.y - Math.max(.6, (d.y - top) * 4) * dt);
 }
-/** How far back the eye may stay, 1 or less: a wall of the canyon or of the ice may be right behind you. */
-export function snug(g: Ground, d: { x: number; z: number; way: number }, y: number, dist: number, lift: number): number {
-  // Nothing solid where the eye is, and nothing on the way from there to you.
-  for (let k = 1; k > .45; k -= .11) {
-    if ([1, .7, .4].every((f) => { const r = Math.cos(lift) * dist * k * f, h = y + (.32 + Math.sin(lift) * dist * k) * f, x = d.x - Math.sin(d.way) * r, z = d.z + Math.cos(d.way) * r, low = g.land(x, z), roof = g.roof(x, z); return low < h && roof > low + 1.6 && roof > h + .2; })) return k;
+/** How much of the way from you back to the eye is open water, 0..1. `aside, up, back`: the eye, in metres from you, as you look. `wide`: how much room it wants beside it. */
+export function open(g: Ground, d: { x: number; z: number; way: number }, y: number, aside: number, up: number, back: number, wide = .5): number {
+  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = aside * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return h > g.land(x, z) + .3 && h < g.roof(x, z) - .4; };
+  const all = (f: number) => free(f, 0) && (f < .4 || free(f, wide) && free(f, -wide));
+  for (let i = 3; i <= 12; i++) if (!all(i / 12)) { let a = (i - 1) / 12, b = i / 12; for (let k = 0; k < 3; k++) { const m = (a + b) / 2; if (all(m)) a = m; else b = m; } return a; }
+  return 1;
+}
+/** The eye behind you among walls: it comes nearer, or looks from higher up or further down, in time and never with a jump, so that nothing solid is where it is or between it and you. */
+export class Eye {
+  /** How near it is, 1 as far as it likes, and how much higher it looks from, radians. */
+  tight = 1; rise = 0;
+  private v = 0;
+  step(dt: number, g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, free: boolean): void {
+    let near = 1, best = 0;
+    if (!free) { near = this.room(g, d, y, dist, lift); if (near < .85) for (const r of [.35, -.3, .75]) { const n = this.room(g, d, y, dist, lift + r); if (n > near + .12) { near = n; best = r; } } }
+    this.rise += (best - this.rise) * Math.min(1, dt * 2.2);
+    // Now it looks from where it really is, on the way there.
+    if (!free && Math.abs(best - this.rise) > .05) near = Math.min(near, this.room(g, d, y, dist, lift + this.rise));
+    const to = near < this.tight ? -Math.min(1.7, (this.tight - near) * 9) : Math.min(.35, (near - this.tight) * 1.2); this.v += (to - this.v) * Math.min(1, dt * 14); this.tight = clamp(this.tight + this.v * dt, .3);
   }
-  return .45;
+  /** Where it is, `aside, up, back` from you, if the way there is not open: as far as it is. */
+  held(g: Ground, d: { x: number; z: number; way: number }, y: number, at: V3): V3 { const f = open(g, d, y, at[0], at[1], at[2], .35); if (f < 1) { this.tight = Math.max(.3, this.tight * f); this.v = 0; } return f < 1 ? [at[0] * f, at[1] * f, at[2] * f] : at; }
+  private room(g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number): number {
+    const up = Math.sin(lift) * dist, back = Math.cos(lift) * dist; let near = 1, { x, z, way } = d;
+    for (const [t, wide] of [[0, .6], [.45, .9], [.6, 1.2]]) {
+      const far = (d.speed ?? 2) * t; way += (d.rate ?? 0) * t; x += Math.sin(way) * far; z -= Math.cos(way) * far;
+      near = Math.min(near, open(g, { x, z, way }, y + .3, 0, up, back, wide));
+    }
+    return near;
+  }
 }
 
 /** How much ice or rock stands between the eye and the light, 0..1. `to`: towards the light, east, up and south. */

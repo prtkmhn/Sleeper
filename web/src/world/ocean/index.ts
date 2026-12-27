@@ -21,7 +21,7 @@ import { Above, PELT } from './above';
 import { Ages, ageOf, STAGE } from './ages';
 import { BODIES, paintRain, paintWeather } from './bodies';
 import { Drive, type Pillar, type Stick } from './drive';
-import { Depths, realmOf, slide, snug, stirOf, tones, under } from './below';
+import { Depths, Eye, realmOf, slide, stirOf, tones, under } from './below';
 import { around, Ground, homesFrom, isOf, type Kind, KINDS, PLACES, PLANT, songAt, type Stand, UP, wayTo } from './ground';
 import { CLOUDS, layerOf, sharesAt } from './layers';
 import { GAIT_VS, gaitOf, hubsOf } from './gaits';
@@ -117,12 +117,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   above.over(heavens(), true);
   const greens = () => { const id = homeAt(at) === 'kelp' ? at : Object.keys(PLACES).filter((k) => PLACES[k].home === 'kelp').sort((a, b) => Math.hypot(...wayTo(a, drive.x, drive.z)) - Math.hypot(...wayTo(b, drive.x, drive.z)))[0]; return KELP.places[id].stops ?? KELP.stops; };
   let last = 0, asp = 1, maxFps = 30, awake = -9, sunH = .56, sunGo = .56, dark = 0, darkGo = 0, drift = 0, stick: Stick | null = null, hold: Stick = { x: 0, y: 0 };
+  const gaze = new Eye();
   let go = 0, run = 0, full = .5, fullGo = .5, far = 0, V = viewOf(PITCH, 0), roll = 0, kel = ground.leaves(drive.x, drive.z), look = [0, 0, 0, 0], arrive = 0, eyeY = 2, down = PITCH, lift = 0, wet = !drive.dry, day = dayAt(new Date().getHours()), dayGo = day, hour = new Date().getHours(), looked = 0;
   let watched: Animal | undefined, watchedTo = 0;
   let arc: V3 = [0, 0, 0], sit = { M: turn(Math.PI / 2, 0, 0), bow: [0, 0] as readonly number[] }, slidX = 0;
   let calm = 0, calmGo = 0, breath = 0, rest = 0, restGo = 0, ring = [0, 0, 0, 0], tilt = [0, 0], tiltGo = [0, 0], light = .56, beat: Beat | undefined, levels: readonly number[] = [1, 1, 1, 1];
   let menu = 0, menuFrom = 0, menuGo = 0, menuT = 1, owed = 0, tint = greens(), tintOld = tint, blend = 1;
-  let realm = realmOf(0, 0, 0), tight = 1, iced = 0;
+  let realm = realmOf(0, 0, 0), iced = 0;
   const glow = [0, 0, 0, 0], music = [0, 0, 0, 0], notes = [0, 0, 0, 0, 0], trail: { x: number; y: number; t: number }[] = [];
   let finger: [number, number] | null = null, lantern: Spot = { x: 0, y: -.2, r: .1 }, sunAt: Spot = { x: .3, y: .5, r: .2 }, cam: V3 = [0, 1.95, 5.1], body = { C: [0, -.42, 0] as V3, M: turn(Math.PI / 2, 0, 0), S: small };
   // A page that holds the sun: where, and how firmly, 0..1.
@@ -203,7 +204,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
 
   const toward = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, k);
   /** Metres from you to the eye: close behind you, or so far out that the whole sea lies below. */
-  const distOf = () => (4.75 + .9 * swim.fast + .5 * full + .12 * swim.push * (1 - swim.fast)) * (far > 0 ? Math.exp(far * 4.3) : 1 + .30 * far) * tight;
+  const distOf = () => (4.75 + .9 * swim.fast + .5 * full + .12 * swim.push * (1 - swim.fast)) * (far > 0 ? Math.exp(far * 4.3) : 1 + .30 * far) * gaze.tight;
 
   function move(dt: number) {
     time += dt; blend = Math.min(1, blend + dt / 5);
@@ -264,18 +265,20 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
     const lofty = ease(clamp((drive.y - UP - 3) / 14)), near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(mix(23, 27, lofty) * DEG - drive.climb * mix(.55, .06, lofty), 34 * DEG, out); if (!lift) lift = from;
     lift = toward(lift, from, dt * 2.4); roll = toward(roll, -helm.view * .075 * k * close, dt * 3);
-    tight = toward(tight, far > .1 || drive.dry ? 1 : snug(ground, drive, drive.y, dist / tight, lift), dt * 2.4);
-    const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift) * near;
+    gaze.step(dt, ground, drive, drive.y, dist / gaze.tight, lift, far > .1 || drive.dry);
+    const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift + gaze.rise) * near;
     // A breath lifts you in the picture; the eye comes along only half of the way.
     const lifted_ = bob * calm;
-    let y = body.C[1] - lifted_ * .5 + .32 + Math.sin(lift) * near;
-    const ex = drive.x - s * cz, ez = drive.z + c * cz, under = ground.land(ex, ez) + .7; if (y < under) y = under;
+    let y = body.C[1] - lifted_ * .5 + .32 + Math.sin(lift + gaze.rise) * near;
+    const ex = drive.x - s * cz, ez = drive.z + c * cz, /* over a stone, never up a whole wall */ under = Math.min(ground.land(ex, ez) + .7, y + 1.2 * close + 40 * (1 - close)); if (y < under) y = under;
     // It goes through the surface with you, quickly, and never stays in it.
     y = drive.dry && above.ready ? Math.max(y, UP + 1) : Math.min(y, UP - .75, Math.max(under, ground.roof(ex, ez) - .5));
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam = [tilt[0] * 1.6 - .25 * helm.view * still * close, Math.max(under - .2, eyeY), cz];
+    // Whatever moves here: the eye is never in the rock or the ice, and never behind it.
+    if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz]); if (at[2] !== cz) { cam = [at[0], body.C[1] + .3 + at[1], at[2]]; eyeY = cam[1]; } }
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
-    const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cz) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
+    const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cam[2]) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
     V = viewOf(down + .010 * Math.sin(time * .23) * still - tilt[1] * .3, roll + .005 * Math.sin(time * .37) * still, tilt[0] * .25);
     above.step(dt, cam[1], drive.y, Math.sin(drive.climb) * speed);
 
@@ -581,7 +584,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     get near() { return sharesAt(drive.x, drive.y, drive.z); },
     put(to) {
       drive.x = to.x ?? drive.x; drive.z = to.z ?? drive.z; drive.way = to.way ?? drive.way; drive.y = to.y ?? drive.y; drive.rest(); wet = !drive.dry; hour = new Date().getHours(); day = dayGo = dayAt(hour); if (to.far !== undefined) far = farGo = to.far;
-      at = song = songAt(drive.x, drive.z, undefined, drive.y); life.play(at); kel = ground.leaves(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; tight = 1; above.over(heavens(), true); want(); surveyAll(TIERS[pace.tier][1], distOf()); wake();
+      at = song = songAt(drive.x, drive.z, undefined, drive.y); life.play(at); kel = ground.leaves(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; gaze.tight = 1; gaze.rise = 0; above.over(heavens(), true); want(); surveyAll(TIERS[pace.tier][1], distOf()); wake();
     },
     go(to) { if (to === song && (to === at || drive.going === to)) return; wake(); song = to; if (PLACES[to] && to !== at && !ages.on) drive.go(to); },
     get place() { return { song, name: me.kind.name, ground: drive.dry ? 'the clouds' : kel > .5 ? 'the leaves' : 'the sand', friends: (CAST[at] ?? CAST.focus).map((c) => KIND[c.kind].name), night: light < .2, sky: drive.dry }; },
