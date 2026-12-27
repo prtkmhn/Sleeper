@@ -22,7 +22,7 @@ import { Spray, type Trail } from '../ride/spray';
 import { type Body, type Need, Workshop } from '../ride/workshop';
 import { Above, PELT } from './above';
 import { Drive, type Pillar, type Stick } from './drive';
-import { Depths, realmOf, slide, snug, stirOf, tones } from './below';
+import { Depths, realmOf, slide, snug, stirOf, tones, under } from './below';
 import { around, Ground, homesFrom, isOf, type Kind, KINDS, PLACES, PLANT, songAt, type Stand, UP, wayTo } from './ground';
 import { CLOUDS, layerOf, sharesAt } from './layers';
 import { bendOf, CAST, KIND, Life, pose, seen, strokeOf } from './life';
@@ -117,7 +117,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let arc: V3 = [0, 0, 0], sit = { M: turn(Math.PI / 2, 0, 0), bow: [0, 0] as readonly number[] }, slidX = 0;
   let calm = 0, calmGo = 0, breath = 0, rest = 0, restGo = 0, ring = [0, 0, 0, 0], tilt = [0, 0], tiltGo = [0, 0], light = .56, beat: Beat | undefined, levels: readonly number[] = [1, 1, 1, 1];
   let menu = 0, menuFrom = 0, menuGo = 0, menuT = 1, owed = 0, tint = greens(), tintOld = tint, blend = 1;
-  let realm = realmOf(0, 0, 0), tight = 1;
+  let realm = realmOf(0, 0, 0), tight = 1, iced = 0;
   const glow = [0, 0, 0, 0], music = [0, 0, 0, 0], notes = [0, 0, 0, 0, 0], trail: { x: number; y: number; t: number }[] = [];
   let finger: [number, number] | null = null, lantern: Spot = { x: 0, y: -.2, r: .1 }, sunAt: Spot = { x: .3, y: .5, r: .2 }, cam: V3 = [0, 1.95, 5.1], body = { C: [0, -.42, 0] as V3, M: turn(Math.PI / 2, 0, 0), S: me.size };
   // A page that holds the sun: where, and how firmly, 0..1.
@@ -389,6 +389,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (grip > 0) { const e = ease(grip), to = ray(hung.x * asp, hung.y); ox = mix(ox, hung.x * asp, e); oy = mix(oy, hung.y, e); sun.forEach((v, i) => { sun[i] = mix(v, to[i], e); }); }
     sunAt = { x: ox / asp, y: oy, r: R };
     if (!stands.size) surveyAll(sight, dist);
+    // Behind the ice there is only a soft light where the sun stands.
+    iced = realm[2] < .01 ? 0 : toward(iced, under(ground, drive.x + Math.cos(drive.way) * cam[0] - Math.sin(drive.way) * cam[2], cam[1], drive.z + Math.sin(drive.way) * cam[0] + Math.cos(drive.way) * cam[2], [Math.cos(drive.way) * sun[0] - Math.sin(drive.way) * sun[2], sun[1], Math.sin(drive.way) * sun[0] + Math.cos(drive.way) * sun[2]]), .12);
     const thin = 1 / (1 + Math.max(0, dist - 6) * .20), stroke = swim.stroke, seat = skinAt([me.seat, backOf() - .006, 0]), of = (p: readonly number[]) => apply(sit.M, curves(p, NONE3, sit.bow).map((v) => v * YOU)).map((v, i) => v + seat[i]), flame = of(FLAME), lamp = glass(flame), head = glass(of([0, .55, 0]));
     const wx = ((drive.x % 1000) + 1000) % 1000, wz = ((drive.z % 1000) + 1000) % 1000;
     Object.assign(com, P, { asp, V, cam, T: time, go, night, sun, song: ring, lamp: flame, sat: seat, look, snd: music, fine: pace.tier < 2 && !room ? 1 : 0, at: [wx, wz], face: [Math.cos(drive.way), Math.sin(drive.way)], kel, thin, dusk: duskAt(light), spin: drive.way, flow: full, realm, lamps: realm[1] * .9 }, above.common(cam, slidX));
@@ -431,7 +433,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (watery) { gl.depthMask(false); draw(paint.sky, com); }
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
     if (!high) {
-      cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .45 * realm[1]) * (1 - realm[3]) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .93 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       // What stands close passes before it; the haze far off never cuts it in half.
       orb(1 - .2 / 30, 1); depths.clear(below); gl.disable(gl.DEPTH_TEST); orb(0, mix(.42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .42) / .3)), ease(grip)));
     }

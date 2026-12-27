@@ -21,8 +21,10 @@ vec3 cliff(vec3 w,vec2 q,inout vec3 g,float far,float k){
  vec3 bank_=mix(vec3(.30,.40,.52),vec3(.74,.70,.60),rich);al=mix(al,bank_*(.72+.5*b.r),up*smoothstep(.75,.35,c.b*.6+d.b*.4+.3*b.g));
  vec3 along=normalize(vec3(-g.z,0.,g.x)+1e-4);g=normalize(g+(along*(c.r-.5+.6*(b.r-.5))+vec3(0.,1.,0.)*(c.g-.5+.5*(b.g-.5)-.35*edge)+along*(d.r-.5)*.5+vec3(0.,1.,0.)*(d.g-.5)*.4)*1.5*(.25+.75*near));return al;}
 vec3 frosty(vec3 w,vec2 q,inout vec3 g,float far){vec4 a=nz(q*.047),b=nz(q*mat2(.143,.096,-.096,.143)+.3),c=nz(q*mat2(.431,-.290,.290,.431)),d=nz(q*mat2(1.071,.771,-.771,1.071)+.6);float near=exp(-max(0.,far-4.)*.07),snow=smoothstep(.40,.62,a.r*.5+b.g*.5+.25*(g.y-.8)+.12*(c.r-.5));
- vec3 al=mix(vec3(.20,.27,.37),vec3(.46,.54,.64),b.b)*(.6+.8*smoothstep(.15,.55,c.b));al=mix(al,vec3(.42,.36,.56),smoothstep(.56,.70,a.g)*.5);al=mix(al,vec3(.74,.85,.95)*(.86+.24*c.r),snow);
- g=normalize(g+vec3(c.r-.5+.6*(d.r-.5),0.,c.g-.5+.6*(d.g-.5))*mix(.9,.35,snow)*near);return al*(1.+.16*(d.a-.5)*near);}
+ vec3 al=mix(vec3(.36,.46,.58),vec3(.60,.70,.78),smoothstep(.2,.6,b.b*.6+c.b*.4));al=mix(al,vec3(.52,.50,.72),smoothstep(.56,.70,a.g)*.35);al=mix(al,vec3(.80,.90,.97)*(.90+.18*c.r),snow);
+ // The stream has combed the snow into low waves.
+ float comb=sin(q.x*.892212+q.y*2.136283+6.*(b.r-.5)+3.*(a.g-.5));al*=1.+.07*comb*snow*near;g.xz+=vec2(.05,.12)*cos(q.x*.892212+q.y*2.136283+6.*(b.r-.5)+3.*(a.g-.5))*snow*near;
+ g=normalize(g+vec3(c.r-.5+.6*(d.r-.5),0.,c.g-.5+.6*(d.g-.5))*mix(.7,.30,snow)*near);return al*(1.+.16*(d.a-.5)*near);}
 // Lava that has long been cold on top: plates of black crust that lie on something warm. Where two of them part it glows, here a hair wide, there a hand,
 // and the warmth wanders from seam to seam as slowly as a sleeper breathes.
 vec2 seam(vec2 u){vec2 k=floor(u),f=u-k,near_=vec2(0.);float a=9.,e=9.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(i,j),c=k+g,o=fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453),r=g+o*.86+.07-f;float d=dot(r,r);if(d<a){e=a;a=d;near_=c;}else if(d<e)e=d;}
@@ -33,7 +35,7 @@ vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=
  float dome=smoothstep(.0,.55,r),ash=smoothstep(.52,.74,a.g+.3*(c.g-.5)+.15*big.y);
  vec3 al=mix(vec3(.058,.056,.066),vec3(.21,.195,.20),clamp(.25+.9*(b.b-.3)+.7*rough+.35*(big.y-.5),0.,1.));al*=(.55+.60*dome)*(.78+.5*c.b);al=mix(al,vec3(.34,.255,.17),ash*.5*dome);
  float slow=.70+.30*sin(T*.21+a.r*11.+q.x*.35)*sin(T*.13+a.g*9.),width=mix(.05,.24,warm)*(.6+.9*b.g),line=smoothstep(width,.0,r+.10*rough),fine_=smoothstep(.13*warm+.02,.0,s+.10*rough)*smoothstep(.45,.85,warm)*smoothstep(26.,9.,far),wide=exp(-r*mix(9.,3.4,warm)),core=line*line*smoothstep(.45,.95,warm);
- hot=(vec3(.50,.052,.010)*line+vec3(.95,.34,.060)*core*.9+vec3(.42,.060,.012)*fine_*.8+vec3(.30,.055,.014)*wide*.75)*(.12+1.25*warm)*slow*1.35;
+ hot=(vec3(.46,.078,.016)*line+vec3(.80,.40,.12)*core*.9+vec3(.38,.075,.016)*fine_*.8+vec3(.25,.070,.022)*wide*.75)*(.12+1.25*warm)*slow*1.2;
  g=normalize(g+vec3(rough,0.,c.g-.5+.6*(d.g-.5))*1.1*near);al*=1.+.4*(dome-.5)*near;return al;}`;
 
 /** What stands round the fire: paint that is almost pure red burns, slowly, like coals nobody stirs, and the glow of the ground lies on the foot of everything. */

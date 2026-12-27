@@ -75,6 +75,14 @@ const blocks = (): Form => {
   const field: Field = (x, y, z) => { const wear = .012 * sin(x * 11 + z * 9) * sin(y * 13 + x * 5) + .007 * abs(sin(x * 23 + y * 17 + z * 19)); let d = 9; for (const b of f) d = melt(d, b(x + .3 * z, y, z), .012); return d + wear; };
   return { box: [-.62, .56, -.08, .80, .36], field, fine: 38, least: 10, blades: [], skin: ICE };
 };
+/** An arch of ice, worn round by the water below and sharp above, wide enough to swim through. */
+const archway = (): Form => {
+  const f = [block(-.40, .18, 0, .125, .36, .15, .10, .05, .03), block(.41, .16, .02, .14, .34, .16, -.13, -.06, .03), block(-.26, .56, 0, .17, .12, .14, -.62, .04, .03), block(.25, .58, 0, .19, .12, .13, .50, 0, .03), block(.01, .68, -.01, .22, .10, .125, -.06, 0, .03), block(-.50, .02, .08, .13, .11, .16, .3, 0, .03), block(.54, .03, .03, .12, .13, .15, -.4, 0, .03), block(.10, .82, .0, .10, .09, .08, .35, .2, .02)];
+  const field: Field = (x, y, z) => { let d = 9; for (const b of f) d = melt(d, b(x, y, z), .055); d = carve(d, egg(0, .20, 0, .25, .36, .6)(x, y, z), .05);
+    // Spooned out by slow water, with a skirt of icicles under the bow.
+    return d + .010 * sin(x * 17 + z * 7) * sin(y * 15 + z * 11) + .006 * abs(sin(x * 31 + y * 23)); };
+  return { box: [-.72, .72, -.1, .98, .30], field, fine: 64, least: 16, blades: [], skin: ICE, more: (tube, detail) => { const n = detail < .3 ? 6 : 15; for (let i = 0; i < n; i++) { const x = -.21 + .42 * (i + .5 * dice(i)) / n, y = .20 + .36 * Math.sqrt(max(0, 1 - (x / .25) ** 2)) + .02, l = .05 + .13 * dice(i + 3) ** 2, z = (dice(i + 8) - .5) * .16; tube([[x, y, z], [x + .004, y - l * .5, z], [x, y - l, z]], (t) => .014 * (1 - .92 * t), 0, detail < .3 ? 3 : 5); } } };
+};
 /** Splinters of clear ice, all grown from one place. Turned over they hang from the roof. */
 const shards = (): Form => {
   const f: Field[] = [];
@@ -130,5 +138,5 @@ const worms = (): Form => ({
 });
 
 export const BELOW_PROPS: Record<string, () => Form> = {
-  'weed-fall': weed, grass, 'whale-bones': bones, 'ice-blocks': blocks, 'ice-shards': shards, 'fire-chimney': chimney, 'fire-pillow': pillow, 'fire-worms': worms,
+  'weed-fall': weed, grass, 'whale-bones': bones, 'ice-blocks': blocks, 'ice-arch': archway, 'ice-shards': shards, 'fire-chimney': chimney, 'fire-pillow': pillow, 'fire-worms': worms,
 };

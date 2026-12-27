@@ -72,6 +72,12 @@ export function snug(g: Ground, d: { x: number; z: number; way: number }, y: num
   return .45;
 }
 
+/** How much ice hangs between the eye and the light, 0..1. `to`: towards the light, east, up and south. */
+export function under(g: Ground, x: number, y: number, z: number, to: V3): number {
+  let n = 0; for (let i = 1; i < 7; i++) { const t = (UP - y) / Math.max(.12, to[1]) * i / 6.4; if (g.roof(x + to[0] * t, z + to[2] * t) < y + to[1] * t) n += .5; }
+  return Math.min(1, n);
+}
+
 // ---- what is drawn besides the floor and what stands on it
 
 /** The ice above you, drawn like the floor: in rings, each twice as coarse as the one inside it. */
@@ -82,17 +88,19 @@ void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID
 `in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;${COMMON}${AIR}
 vec4 side(vec3 p,float s,float e,float f){vec4 a=nz(p.xz*s);return f>.99?a:mix(mix(nz(p.xy*s),nz(p.zy*s+.37),e),a,f);}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z||w.y>UP+.1)discard;vec3 g=-normalize(n),v=w-cam;float far=length(v);v/=far;vec3 G=vec3(abroad(g.xz),g.y).xzy,p=vec3(q.x,w.y,q.y);
- float f=smoothstep(.55,.85,-G.y),e=smoothstep(.38,.62,abs(G.x)/(abs(G.x)+abs(G.z)+.001)),near=exp(-max(0.,far-5.)*.06),deep=UP-w.y;vec4 a=side(p,.043,e,f),b=side(p,.137,e,f),c=side(p,.411,e,f),d=side(p,1.273,e,f);
- // Hollows as if by a spoon, old layers, and fine white cracks that go a long way in.
- float cup=b.b*.6+c.b*.4,layer=nz(vec2(w.y*.11+.05*a.r,.7)).r,crack=smoothstep(.030,.0,abs(b.r-.5))*smoothstep(.45,.60,a.g)+.6*smoothstep(.022,.0,abs(c.g-.5))*smoothstep(.50,.62,b.g);
- // Thin at its edges and near the light, it lets the day through.
- float open=smoothstep(.16,.02,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)),thin=clamp(exp(-deep*.20)*(.55+.6*open)+.22*(1.-f)*smoothstep(.30,.60,cup),0.,1.);
- vec3 blue=mix(vec3(.050,.170,.390),vec3(.13,.46,.70),smoothstep(.30,.70,layer+.35*(cup-.4))),al=mix(blue,vec3(.50,.83,.95),thin*thin*.9);al=mix(al,vec3(.36,.34,.72),smoothstep(.54,.70,a.b+.25*(layer-.5))*.42);al*=.62+.62*smoothstep(.15,.62,cup);al=mix(al,vec3(.80,.93,.99),crack*(.25+.35*near));
- vec3 along=normalize(vec3(-G.z,0.,G.x)+1e-4),up_=cross(along,G);G=normalize(G+(along*(b.r-.5+.7*(c.r-.5)+.5*(d.r-.5)*near)+up_*(b.g-.5+.7*(c.g-.5)+.5*(d.g-.5)*near))*.9);g=vec3(inward(G.xz),G.y).xzy;
- float up=.5+.5*g.y,rim=pow(1.-abs(dot(g,v)),2.5),s=max(0.,dot(v,sun));vec3 day_=mix(shade*1.5+hor*.25,mix(top,lit,.5),.30+.70*max(up,thin));
- vec3 col=al*day_*(.80+.55*thin)+al*mix(top,lit,.4)*thin*(.35+.5*open)+mix(top,hor,.4)*rim*.22+al*sunc*pow(s,6.)*thin*1.1;
+ float f=smoothstep(.62,.90,-G.y),e=smoothstep(.38,.62,abs(G.x)/(abs(G.x)+abs(G.z)+.001)),near=exp(-max(0.,far-6.)*.05),deep=max(0.,UP-w.y);vec4 a=side(p,.031,e,f),b=side(p,.113,e,f),c=side(p,.367,e,f),d=side(p,1.273,e,f);
+ // The sides are fluted from top to bottom, where meltwater ran, with old layers across; from below it is spooned out into soft hollows.
+ float x=mix(p.x,p.z,e),flute=mix(nz(vec2(x*.173,w.y*.013+.3)).b*.6+nz(vec2(x*.419,w.y*.031)).r*.4,b.b*.55+c.b*.45,f),layer=nz(vec2(w.y*.083+.03*a.r+.02*a.g,.7)).r,rib=smoothstep(.28,.62,flute);
+ // Where it is thin, at its edges and next to open water, it lets the day through: white and green there, blue where it is thick, darkest at the foot.
+ float lead=min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012),open=smoothstep(.10,.02,lead),snow_=smoothstep(.42,.62,nz(q*.019+.6).r*.6+nz(q*.061).g*.4),thin=mix(exp(-deep*.24)*(.75+.35*rib),(.26+.60*open)*(1.-.45*snow_)*exp(-max(0.,deep-1.)*.30),f);
+ vec3 al=mix(vec3(.030,.150,.330),vec3(.10,.42,.62),clamp(thin*1.5+.35*(rib-.5)+.4*(layer-.5),0.,1.));al=mix(al,vec3(.62,.90,.95),smoothstep(.42,1.05,thin+.16*(rib-.5)));al=mix(al,vec3(.26,.27,.60),smoothstep(.50,.72,a.b*.7+.3*layer)*.40*(1.-thin));al*=.80+.36*rib;
+ // White veins of old air, few and long.
+ float vein=smoothstep(.020,.0,abs(a.r-.5+.10*(c.r-.5)))*smoothstep(.46,.60,a.g);al=mix(al,vec3(.74,.90,.96),vein*.40*near);
+ vec3 along=normalize(vec3(-G.z,0.,G.x)+1e-4),up_=cross(along,G);G=normalize(G+along*((flute-.45)*1.1*(1.-f)+(c.r-.5)*.5+(d.r-.5)*.35*near)+up_*((c.g-.5)*.4+(d.g-.5)*.35*near));g=vec3(inward(G.xz),G.y).xzy;
+ float up=.5+.5*g.y,rim=pow(clamp(1.-abs(dot(g,v)),0.,1.),2.2),s=max(0.,dot(v,sun)),df=max(0.,dot(g,normalize(sun+vec3(0.,.8,.3)))),high=exp(-deep*.13);vec3 light=mix(top,lit,.55);
+ vec3 col=al*(mix(shade*1.7+hor*.35,light,.25+.55*up)*(.55+.45*high)+light*df*.55*high)+al*light*thin*(.55+.8*open)+light*rim*mix(.12,.34,high)*(.5+.5*rib)+(sunc*.6+light*.2)*al*pow(s,5.)*(.25+.9*thin);
  // Slow glitter: here and there a face of it finds the light, and lets it go again.
- float star=smoothstep(.80,.97,d.a)*pow(.5+.5*sin(T*.45+d.r*40.+c.g*30.+dot(v,vec3(9.,7.,5.))),8.);col+=mix(lit,vec3(.80,.86,1.),.4)*star*near*.55*(.3+thin);
+ float star=smoothstep(.80,.97,d.a)*pow(.5+.5*sin(T*.45+d.r*40.+c.g*30.+dot(v,vec3(9.,7.,5.))),8.);col+=mix(lit,vec3(.80,.86,1.),.4)*star*near*.5*(.3+thin);
  float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);col+=al*exp(-i*i)*song.w*.6;vec3 L=lamp-w;col+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);o=air(col,w,cam,1.);}`];
 
 /** Specks that belong to the water and not to you: snow that falls, embers that rise, glitter under the ice, and the small lights that sleep
