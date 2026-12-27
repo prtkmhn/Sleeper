@@ -40,7 +40,7 @@ it.each(FAR)('%s has recordings of its own, all in its key, and every animal has
     expect(p.notes.length).toBeGreaterThanOrEqual(Math.floor(p.end / 2));
     expect(p.cuts).toHaveLength(3);
   }
-  for (const c of stage.cast) for (const tune of Object.values(tunesFor(stage, c.part, CARDS[c.species]))) expect(tune.steps.length).toBeGreaterThan(1);
+  for (const c of stage.cast) for (const tune of Object.values(tunesFor(stage, c.part, CARDS[c.species]))) expect(tune.halves[0].notes.length).toBeGreaterThan(1);
   expect(songs(beds, OCEAN_SONGS).find((s) => s.id === id)!.pieces[0].by).toBe('Composed for Lull');
 });
 
