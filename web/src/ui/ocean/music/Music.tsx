@@ -15,6 +15,6 @@ export function Music() {
     {/* Open water between the names: a touch, or two fingers apart, and you are back where you were. */}
     <div className="music-water" aria-hidden="true" onClick={(e) => { if (e.detail) close(); }} onPointerDown={(e) => { two.current.set(e.pointerId, [e.clientX, e.clientY]); if (two.current.size === 2) from.current = span(); }}
       onPointerMove={(e) => { if (!two.current.has(e.pointerId)) return; two.current.set(e.pointerId, [e.clientX, e.clientY]); if (two.current.size === 2 && span() > from.current + 50) { two.current.clear(); close(); } }} onPointerUp={(e) => two.current.delete(e.pointerId)} onPointerCancel={(e) => two.current.delete(e.pointerId)} />
-    {sea && <Names ride={sea} now={modeId} room={{ x0: 10, x1: box.w - 10, y0: (box.h < 480 ? 8 : 50) * box.u, y1: box.y1 }} back={{ id: '', x: 34, y: box.h < 480 ? 32 : 80 * box.u, w: 30, h: 28 }} onSong={swim} />}
+    {sea && <Names ride={sea} now={modeId} room={{ x0: 10, x1: box.w - 10, y0: (box.h < 480 ? 8 : 50) * box.u, y1: box.y1 - 6 }} back={{ id: '', x: 34, y: box.h < 480 ? 32 : 80 * box.u, w: 30, h: 28 }} onSong={swim} />}
   </>}</Sheet>;
 }

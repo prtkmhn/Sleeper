@@ -17,7 +17,7 @@
 .wishes { display:grid; justify-items:center; text-align:center; gap:calc(8 * var(--u)); } .wishes .word b { font-size:calc(28 * var(--u)); }
 
 /* every recording, in the plain look of the ocean: no rings, no boxes */
-.all-top { position:absolute; left:0; right:0; z-index:1; display:grid; justify-items:center; } .all-top .also { flex-wrap:nowrap; }
+.all-top { position:absolute; left:0; right:0; z-index:1; display:grid; justify-items:center; } .all-top .also { flex-wrap:nowrap; padding:0; gap:0; } .all-top .also button { padding:0 calc(9 * var(--u)); }
 .now-plays { display:flex; align-items:center; gap:14px; height:48px; } .now-plays button { width:48px; height:48px; display:grid; place-items:center; color:var(--on); filter:drop-shadow(0 1px 4px rgba(3,14,26,.7)); }
 .all-song { position:relative; display:flex; align-items:center; height:48px; color:var(--cream); } .all-song select { appearance:none; -webkit-appearance:none; height:48px; padding:0 30px 0 12px; border:0; background:none; color:inherit; font:700 max(17px,calc(19 * var(--u)))/1 var(--sans); text-shadow:var(--shadow); cursor:pointer; } .all-song option { color:#12283c; } .all-song .glyph { position:absolute; right:4px; pointer-events:none; }
 .pieces.plain .piece-orb { background:none; box-shadow:none; color:inherit; } .pieces.plain .piece[data-on] .piece-orb { background:none; box-shadow:none; color:var(--on); } .pieces.plain .piece[data-on] .piece-name { color:var(--on); }

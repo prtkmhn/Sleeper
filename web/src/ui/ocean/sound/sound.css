@@ -1,13 +1,13 @@
 /* Mixing: a name and a thin bow where the thing is, and plain rows for everything that has a fader. */
 .sound-pad { position:absolute; inset:0; touch-action:none; }
-.things { position:absolute; inset:0; pointer-events:none !important; } .thing { position:absolute; left:0; top:0; display:grid; justify-items:start; will-change:transform; transition:opacity .3s; } .thing[data-off] b { opacity:.72; }
+.things { position:absolute; inset:0; pointer-events:none !important; } .thing { position:absolute; left:0; top:0; display:grid; justify-items:start; will-change:transform; transition:opacity .3s; } .thing[data-off] b { opacity:.86; }
 .thing b { padding:0 7px; font:400 calc(33 * var(--u))/1 var(--serif); text-shadow:var(--shadow); pointer-events:none; } .thing .bow { margin-top:-4px; pointer-events:auto; touch-action:none; }
 .sheet-part { margin:calc(26 * var(--u)) 0 calc(4 * var(--u)); font:400 calc(36 * var(--u))/1.1 var(--serif); text-shadow:var(--shadow); } .sheet-part:first-child { margin-top:0; }
 .mix-says { margin-bottom:calc(6 * var(--u)); }
 .mix-list { list-style:none; margin:0; padding:0; }
 .mix-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; min-height:max(50px,calc(54 * var(--u))); } .mix-row > .bow { flex:none; }
 .mix-name { flex:1; min-width:0; min-height:48px; display:flex; flex-direction:column; justify-content:center; text-align:left; color:var(--cream); font:700 max(17px,calc(21 * var(--u)))/1.15 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; } .mix-name small { font-weight:500; font-size:max(16px,calc(17 * var(--u))); opacity:.92; } .mix-name[data-on], .mix-row[data-open] > .mix-name { color:var(--on); }
-.mix-row[data-off] > .mix-name { opacity:.74; }
+.mix-row[data-off] > .mix-name { opacity:.86; }
 .mix-more { flex:1 0 100%; padding-bottom:calc(14 * var(--u)); animation:sheet-in .3s both; } .mix-more .also { justify-content:flex-start; padding:0; } .mix-more .also button:first-child { padding-left:0; }
 .mix-where { display:flex; align-items:center; justify-content:space-between; } .mix-where [role=group] { display:grid; grid-template-columns:repeat(3,1fr); } .mix-where button { min-height:44px; display:grid; place-items:center; touch-action:manipulation; }
 .mix-where button::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--cream); opacity:.6; box-shadow:0 1px 4px rgba(3,14,26,.8); transition:transform .2s; } .mix-where button[aria-pressed=true]::before { background:var(--on); opacity:1; transform:scale(1.9); }
