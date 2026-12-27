@@ -54,7 +54,9 @@ export function LetGo() {
     const p = shown.current;
     if (p && typed) {
       const style = getComputedStyle(p), size = parseFloat(style.fontSize), font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, spans = [...p.querySelectorAll<HTMLElement>('i')], g = document.createElement('canvas').getContext('2d'); if (g) g.font = font;
-      const up = g?.measureText('M').fontBoundingBoxAscent ?? size * .95, found: Letter[] = spans.map((e) => { const r = e.getBoundingClientRect(); return { ch: e.textContent!, x: r.left, y: r.top + up }; });
+      const m = g?.measureText('M'), over = m?.fontBoundingBoxAscent ?? size * .95, under = m?.fontBoundingBoxDescent ?? size * .3;
+      // A letter stands in the middle of its line, whose height is not that of the font.
+      const found: Letter[] = spans.map((e) => { const r = e.getBoundingClientRect(); return { ch: e.textContent!, x: r.left, y: r.top + (r.height - over - under) / 2 + over }; });
       const from = Math.min(...found.map((l) => l.x)), to = Math.max(...found.map((l) => l.x + size * .4));
       spans.forEach((e, i) => { e.style.setProperty('--turn', String(turnOf(found[i].x, from, to, GROUPS))); e.style.setProperty('--n', String((i * 7919) % 11 / 10)); });
       const half = innerWidth / 2; for (const [x, y] of pointsOf(found, font, size, 760)) lights?.put(x / half - 1, (innerHeight / 2 - y) / half, turnOf(x, from, to, GROUPS));
@@ -72,8 +74,8 @@ export function LetGo() {
   const going = stage === 'going', drawn = stage === 'some' && !typed;
   return <Sheet title="Let go" bare five={false}>
     <div className="pad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { if (!wrote.current) field.current?.focus(); }} onContextMenu={(e) => e.preventDefault()} />
-    <svg className="trail" aria-hidden="true" data-going={going || undefined}><path ref={trail} /></svg>
-    <div className="mind" style={{ '--size': sizeFor(text) } as CSSProperties} data-calm={calm || undefined}>
+    <svg className="trail" aria-hidden="true" data-going={going || stage === 'gone' || undefined}><path ref={trail} /></svg>
+    <div className="mind" style={{ '--size': sizeFor(text) } as CSSProperties} data-calm={calm || undefined} data-light={!!lights || undefined}>
       {going ? typed && <p ref={shown} aria-hidden="true">{typed.split(/(\s+)/).map((w, k) => /\s/.test(w) ? w.includes('\n') ? <br key={k} /> : ' ' : <span key={k}>{[...w].map((ch, i) => <i key={i}>{ch}</i>)}</span>)}</p>
         : stage !== 'gone' && !drawn && <textarea ref={field} value={text} rows={1} maxLength={140} autoComplete="off" spellCheck={false} enterKeyHint="go" aria-label="What is on your mind?" placeholder="What is on your mind?"
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (typed) letGo(); } }} />}

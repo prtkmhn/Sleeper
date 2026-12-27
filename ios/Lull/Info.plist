@@ -29,10 +29,10 @@
 	<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 	<key>UIUserInterfaceStyle</key><string>Dark</string>
 	<key>NSSupportsLiveActivities</key><true/>
-	<key>NSMicrophoneUsageDescription</key><string>Only if you turn on snore listening: Lull listens on your iPhone for snoring and coughing to soften the night and count them for your morning. Nothing is recorded.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Only if you turn on snore listening: Lull listens on your iPhone for snoring while music plays, lays soft noise over it and counts it for your morning. Nothing is recorded or sent.</string>
 	<key>NSAlarmKitUsageDescription</key><string>A backup alarm rings at your wake time, even if Lull was closed overnight.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Lull uses your rough location for sunrise, sunset and the weather outside, so the sound follows your day. It stays on your iPhone.</string>
-	<key>NSMotionUsageDescription</key><string>Lull uses your step pace so Move mode keeps time with you.</string>
+	<key>NSMotionUsageDescription</key><string>Lull uses your step pace so Move mode keeps time with you, and how your head turns with AirPods so the music stays in the room. It stays on your iPhone.</string>
 	<key>NSHealthShareUsageDescription</key><string>Lull reads your heart rate, resting heart rate, steps and sleep so it can pick the right sound and the tempo can follow your body. Nothing leaves your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key><string>Lull can save focus and relax sessions as Mindful Minutes.</string>
 </dict>

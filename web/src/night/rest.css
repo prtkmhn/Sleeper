@@ -1,0 +1,4 @@
+/* Asleep, and no picture is drawn any more: the last one goes nearly black. Woken in the night: a dim light, never the full one. */
+:root:is([data-asleep],[data-dusk])[data-still]:has(.ride.ocean) .garden-gl { opacity:.07; transition:opacity 12s ease; }
+:root[data-dim]:not([data-asleep]):has(.ride.ocean) .garden-gl { opacity:.42; transition:opacity 3s ease; }
+:root[data-slept]:has(.ride.ocean) :has(> .garden-gl) { background:#01030a; }

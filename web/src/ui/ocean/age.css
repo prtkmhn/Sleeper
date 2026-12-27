@@ -1,0 +1,12 @@
+/* The words of an age stand in the open water between the light and you, and never over you. */
+.age-words { position:absolute; z-index:2; left:8%; right:8%; top:27%; color:#fbf3e2; text-align:center; text-wrap:balance; text-shadow:0 1px 3px rgba(3,14,26,.62),0 1px 16px rgba(3,14,26,.6); pointer-events:none; animation:age-words 9s ease-in-out both; }
+.age-words b { display:block; font:400 clamp(34px,11vw,54px)/1.05 var(--serif); }
+.age-words span { display:block; margin:5px 0 12px; font:700 17px/1.2 var(--sans); }
+.age-words p { margin:0 auto; max-width:23em; font:600 18px/1.35 var(--sans); }
+@keyframes age-words { 0%,100% { opacity:0; } 14%,82% { opacity:1; } }
+@media (max-height:560px) { .age-words { top:15%; } }
+/* The last words of the Journey, in the same hand. */
+.garden[data-look=ride] .journey-closing { top:27%; color:#fbf3e2; text-wrap:balance; text-shadow:0 1px 3px rgba(3,14,26,.62),0 1px 16px rgba(3,14,26,.6); }
+.garden[data-look=ride] .journey-closing::before { content:none; }
+.garden[data-look=ride] .journey-closing p:first-child { margin:0 0 10px; font:400 clamp(28px,8.6vw,42px)/1.1 var(--serif); }
+.garden[data-look=ride] .journey-closing p:last-child { font:600 18px/1.35 var(--sans); color:inherit; }

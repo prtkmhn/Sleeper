@@ -1,3 +1,4 @@
+import { AwakeRow, MorningRow, OfflineRow, SnoreRow } from '../../../night/rows';
 import { settings, useSettings } from '../../../state/store';
 import { dive, lookNow, type Look } from '../../ride/enter';
 import { useRide } from '../../ride/kit';
@@ -27,6 +28,10 @@ export function Settings() {
       <OnOff on={st.breathGuide} onChange={(breathGuide) => settings.set({ breathGuide })} small="The numbers while you breathe">Breathing guide</OnOff>
       {tiltSupported() && <OnOff on={st.tilt} onChange={(on) => void tilt(on)} small="Move the phone to look around">Tilt to look</OnOff>}
     </Lines>
+    <h3 className="group-word">In the night</h3>
+    <Lines name="In the night"><SnoreRow /><MorningRow /><AwakeRow /></Lines>
+    <h3 className="group-word">Without internet</h3>
+    <Lines name="Without internet"><OfflineRow /></Lines>
     <h3 className="group-word">From above</h3>
     <Lines name="From above">
       <Line onClick={() => { close(); window.setTimeout(() => world.reach?.(1), 200); }} small="Every place, from far out">See the whole ocean</Line>

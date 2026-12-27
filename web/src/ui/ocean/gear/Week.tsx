@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { OCEAN_SONGS, stageFor } from '../../../core/stage';
+import { SleptRow } from '../../../night/rows';
 import { minutesByMode, streak, useStats, weekInsights } from '../../../state/store';
 import { clock } from '../../format';
 import { publicStage } from '../../sounds';
@@ -24,6 +25,7 @@ export function Week() {
     <div className="days" role="group" aria-label="Minutes for each day">{ins.days.map((m, i) => <button key={i} type="button" data-on={i === shown || undefined} aria-label={`${name(i)}, ${Math.round(m)} minutes`} onClick={() => setOpen(i)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(i); }}>
       <em>{i === shown ? Math.round(m) : ''}</em><i style={{ height: `calc(${(m / top * 96).toFixed(1)} * var(--u) + 3px)` }} /><span>{ins.dayLabels[i]}</span></button>)}</div>
     {said.map((line) => <Note key={line as string}>{line}</Note>)}
+    <SleptRow />
     {songs.length > 0 && <><h3 className="group-word">What you heard</h3><ul className="heard-week">{songs.map((id) => <li key={id}><span>{stageFor(id)!.name}</span><em>{Math.max(1, Math.round(week[id]))} min</em><i style={{ width: `${(week[id] / most * 100).toFixed(1)}%` }} /></li>)}</ul></>}
   </div></Sheet>;
 }

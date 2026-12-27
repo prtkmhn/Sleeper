@@ -9,6 +9,7 @@ import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import { body } from '../ride/shaders';
 import { CLOUDS, UP } from './layers';
 import { swap } from './swap';
+import { rained } from './weather';
 import { AIR, LINE, SEA } from './water';
 
 /** The clouds, and how much of them lies between two points. `cloud`: how high the heaps tower, how much is open, the wind (below 0: mist), nothing.
@@ -142,7 +143,7 @@ export class Above {
   constructor(private gl: GL, private none: WebGLVertexArrayObject, private half: boolean) {}
 
   /** Its shaders are made while you still swim. */
-  load(): Promise<void> { return this.from ??= compile(this.gl, PROGRAMS).then((p) => { this.paint = p; this.ready = true; }); }
+  load(): Promise<void> { return this.from ??= compile(this.gl, rained(PROGRAMS)).then((p) => { this.paint = p; this.ready = true; }); }
   /** The song whose clouds these are: the nearest one in the sky. */
   over(song: string, now = false): void { if (song === this.song || !SONGS.includes(song)) return; this.old = this.song || song; this.song = song; this.blend = now ? 1 : 0; if (now) this.cloud = [...SKY.places[song].look]; }
   /** Something goes through the skin of the sea. `up`: metres a second. */

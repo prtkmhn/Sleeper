@@ -16,12 +16,16 @@ import { endSession, getSession, nextSong, rateNight, recoverAudio, selectMode, 
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
+import { seaMix } from '../world/ocean/heard';
+import { writtenAt } from './ocean/sound/level';
+import { AgeWords } from './ocean/Age';
 import { conductGesture } from './gestures';
 import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
 import { GhostGuide, STEPS, MORE_STEPS, CLOSE_STEPS, ZOOM_STEP, ZoneCard, type Step } from './GardenControls';
 import { Dock, Line, Names } from './water/Controls';
 import { palette, pour, push, sweep, want } from './water/tide';
+import { resting } from '../night/rest';
 import { Down } from './icons';
 import { Tools, type ToolId } from './Tools';
 import { Coach, DID } from './guide/Coach';
@@ -85,7 +89,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
         onArrive: (realm) => sh.arrive(realm),
-      })).then((w) => { sh.world = w; w.setMaxFps?.(30); w.start?.(); return w; }); // still water at 30, touches at 60
+      })).then((w) => { sh.world = w; w.setMaxFps?.(30); if (!document.hidden) w.start?.(); return w; }); // still water at 30, touches at 60
       shared = sh;
     }
     const sh = shared;
@@ -95,7 +99,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
       .catch((e) => { if (import.meta.env.DEV) console.warn('world', e); if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
-    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop?.(); else w.start?.(); };
+    const vis = () => { const w = sh.world; if (!w) return; if (document.hidden || resting.on) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
       dead = true; document.removeEventListener('visibilitychange', vis);
@@ -145,8 +149,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The ride has one sky so far. The ocean map and the Journey of Life open in the sea they were made for.
   // A phone can take the picture away. It is drawn anew, and if that fails too the sea, with its buttons, takes over for this visit.
   const [falls, setFalls] = useState(0);
+  // The one ocean shows its ages itself.
   // Back on the ride while the Journey still plays: nothing is lost, and Tools leads down to it again.
-  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || !era && !closingJourney);
+  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || st.whole || !era && !closingJourney);
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
   useRideRoot(ride, homeOf(s.modeId));
@@ -192,7 +197,11 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   const stage = stageFor(s.modeId);
   const title = s.label ?? sp?.name ?? stage?.name ?? base.name;
-  useEffect(() => { const i = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(i); }, []);
+  // Nobody looks at a hidden page, so it does not count the seconds.
+  useEffect(() => {
+    const count = () => { if (!document.hidden) setNow(Date.now()); }, i = window.setInterval(count, 1000);
+    document.addEventListener('visibilitychange', count); return () => { window.clearInterval(i); document.removeEventListener('visibilitychange', count); };
+  }, []);
 
   // The controls are water too: same light, same colours, same wind.
   useEffect(() => pour(), []);
@@ -243,6 +252,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const alive = era && Object.fromEntries(VOICES.filter(v => era.music.sings[v]).map(v => [v, 1]));
     api?.setMix?.(alive ?? { ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
   }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
+  // The one ocean shows every sound by itself.
+  const heard = JSON.stringify(seaMix(mode.id, mix, st.trims[mode.id] ?? {}, (n) => writtenAt(n, mode.id, st)));
+  useEffect(() => { api?.hear?.(JSON.parse(heard)); }, [api, heard]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -283,9 +295,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // Opened while the sea was still loading: show it as soon as there is one.
   useEffect(()=>{ if(mapOn) api?.zoom?.(1); },[api]);
   useEffect(()=>{
-    const map=()=>openMap(true), tools=()=>ride?setPage('more'):setMenu(true), how=()=>ride?setPage('help'):setHelp(true);
-    window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools); window.addEventListener('lull-help',how);
-    return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); window.removeEventListener('lull-help',how); };
+    const map=()=>openMap(true), tools=()=>ride?setPage('more'):setMenu(true), how=()=>ride?setPage('help'):setHelp(true), any=(e:Event)=>{ if(ride) setPage((e as CustomEvent<PageId>).detail); };
+    window.addEventListener('lull-map',map); window.addEventListener('lull-tools',tools); window.addEventListener('lull-help',how); window.addEventListener('lull-page',any);
+    return ()=>{ window.removeEventListener('lull-map',map); window.removeEventListener('lull-tools',tools); window.removeEventListener('lull-help',how); window.removeEventListener('lull-page',any); };
   },[api,ride]);
   const peekRealm = (id:string) => api?.mapHover?.(id);
   const pickRealm = (id:string) => {
@@ -440,7 +452,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const timerLeft = s.timerEndsAt && s.timerMinutes ? (s.timerEndsAt - now) / (s.timerMinutes * 60000) : 1;
   // The morning after a sleep sound, one tap teaches tonight's music.
   const woke = st.lastSleep ? (now - st.lastSleep.at) / 3600000 : Infinity;
-  const morning = !mapOn && !era && date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
+  const morning = !mapOn && !era && !(ride && st.whole) && /* the ocean has its own page for it (night/Morning.tsx) */ date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
   const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
   const list = stagesIn(stage?.world ?? realm);
   const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]
@@ -513,8 +525,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           <p>The Journey is complete. Stay with the water a little longer.</p>
         </section>
       )}
-      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
-      {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
+      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && (ride && st.whole ? <AgeWords name={zone.name} when={zone.feel} line={zone.line} stamp={zone.stamp} /> : <ZoneCard {...zone} />)}
+      {era && !closingJourney && !mapOn && !(ride && st.whole) && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
         {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}
           style={{['--light' as string]:STAGES[stagesIn(w)[0]].look.palette[3]}}>{WORLD_NAME[w]}</button>)}

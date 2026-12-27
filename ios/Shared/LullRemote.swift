@@ -20,7 +20,7 @@ public struct LullToggleIntent: LiveActivityIntent {
 
 public struct LullNextIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Next song in Lull"
-    public static var description = IntentDescription("Plays the next of the sixteen songs.")
+    public static var description = IntentDescription("Plays the next song.")
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult {
         await LullRemote.handle?("next")

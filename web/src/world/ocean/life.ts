@@ -15,7 +15,7 @@ export { type Answer, CAST, type Family, KIND, type Species } from './kinds';
 export const PART = ['deep', 'soft', 'bells', 'bright'] as const;
 
 /** How many of a kind there are at a level of 0..2. Turned all the way down one stays, far off, so that it can be called back. */
-export const amount = (level: number, many: number) => Math.max(1, Math.round(many * (level <= 1 ? level : 1 + (level - 1) * 1.6)));
+export const amount = (level: number, many: number) => level < 0 ? 0 : Math.max(1, Math.round(many * (level <= 1 ? level : 1 + (level - 1) * 1.6)));
 
 /** Where a family keeps, seen from you: side, up, behind (ahead is below 0), close by; how far it swims about there; and how many seconds one round takes. */
 const STATION: { at: V3; wide: V3; round: number }[] = [

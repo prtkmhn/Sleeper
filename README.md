@@ -1,45 +1,70 @@
 # Lull
 
-A calm sea you listen to, and can gently conduct. Endless music for focus, relax and sleep, made on your device. Free, no account, no tracking.
+One calm ocean you swim through on the back of an animal. Every place in it has a song, every animal plays a part, and what you touch changes both the picture and the music. For sleep, rest and focus. Free, no account, no tracking.
 
-Every animal is an instrument. Rest a finger on the water and they come to you; tap one and it swims to the middle and plays a solo while the others back it. Leave it alone and the song plays itself, never the same twice.
+## The songs
 
-| World | Songs |
+| Where | Songs |
 |---|---|
-| Glowing Abyss | Sleep · Lullaby · Hibernation · 8D Odyssey |
-| Kelp Forest | Study · Relax · Rainy Outside · Nature |
-| Sunlit Reef | Focus · Deeper Focus · Uplift · Recovery |
-| The Surface | Move · Wake Up · Ocean · Skipping Stones |
+| Clouds | Move · Wake Up · Ocean · Skipping Stones |
+| Reef | Focus · Deeper Focus · Uplift · Recovery |
+| Kelp forest | Study · Relax · Rainy Outside · Nature Elements |
+| The deep | Sleep · Lullaby · Hibernation · 8D Odyssey |
 
-**Controls, the same in all 16, made for one thumb**
+Far out in the ocean lie an ice cave and fire vents.
+
+## What your hand can do
+
+One thumb is enough, and nothing has to be done: left alone, the song plays itself. A swipe to the side never changes the song or the page.
 
 | Do | Get |
 |---|---|
-| Nothing | The song tells its own story: start, grow, big moment, settle |
-| Rest or move a finger slowly | Animals look, come and follow; the music stays the same |
-| Tap an animal | It plays a solo |
-| Slide the Tide, calm to full | More animals, light and movement, and richer music, together |
-| Quick swipe | Next song |
-| Sounds · Play · Timer | The only three buttons |
+| Drag anywhere | You swim there, from song to song |
+| Pull an animal to you | Its part gets louder and more of its kind come. Pushed away, it gets softer |
+| Touch an animal | It plays and answers in its own way |
+| Hold an animal | Its part plays alone until you let go |
+| Lead one animal to another | They circle each other and play together |
+| Push your own animal up or down | The stream, the animals and the music get fuller, or calmer |
+| Pull the rain, the wind or the waves | More or less of it, to see and to hear |
+| Pull the sun or the moon down | The timer: when it sets, the music ends |
+| Two fingers together | Out, until you see the whole ocean. Touch a place and you swim there |
+| Touch the light | Five words: pause, music, sound, time, calm. Everything else is behind them |
 
-Also in it: a pick for right now from your time of day and weather, typed wishes, 17 guided sessions, focus intervals, sleep timer, wake alarm, noise colours, a mix sheet, step pace for Move, and heart rate on iPhone. It works offline.
+## The night
 
-The sea and every animal are drawn by Lull's own code (WebGL2, no model files). The music is played by real instruments (strings, upright piano, harp, glockenspiel, flute, marimba, bells) recorded by Versilian Studios and Ivy Audio and released for free use; see `web/public/samples/CREDITS.md`. Several short loops of different lengths drift against each other over slow, voice-led chords, so the music keeps changing.
+- When the timer ends, the screen goes dark and nothing more is drawn. One touch brings a dim light.
+- The alarm comes with a sunrise. In the morning Lull can ask how you slept. Your answer stays on your device.
+- If you want, soft noise covers snoring beside you. Lull asks for the microphone first. It counts, it records nothing and sends nothing. It works in the iPhone app and on a computer, not in a phone's browser.
+- All songs can be kept on your device to play without internet. You see the size first, and nothing is downloaded before you say so. In the iPhone app they are already inside.
 
-- `shared/` songs, casts and test fixtures
-- `web/` the app (Vite + React, WebGL2, AudioWorklet engine, installable as a PWA)
-- `ios/` the iPhone app: the same web app carried inside, plus Lock Screen controls, haptics, heart rate, system alarm, widgets and Siri
-- `notes/` what the app should be, and the decisions behind it
+There are also guided sessions, focus intervals, breathing, noise colours and a mix of your own.
 
-## Web
+## Three looks
+
+You choose in Settings, or in the address: the one ocean (`?ocean`), the ride with its four places (`?ride`) and the first sea (`?sea`).
+
+## How it is made
+
+Everything you see is drawn by Lull's own code in WebGL2: no pictures, no 3D files. The instruments that play live are recordings of real strings, flute, clarinet and an upright piano ([credits](web/public/samples/CREDITS.md)). They play over recorded music, some of it made with AI, some in the public domain ([credits](web/public/beds/CREDITS.md)).
+
+- `web/` the app: React, WebGL2 and a music engine in an AudioWorklet
+- `ios/` the iPhone app: the same pages carried inside, plus what only a phone can do: Lock Screen buttons, widgets, Siri, the system alarm, heart rate and sleep from Health, and music that stays in the room when you turn your head with AirPods
+- `shared/` the songs and the numbers both sides test against
+- `notes/` what Lull should be, and why
+
+## Run it
+
+Needs Node 20 or newer.
 
 ```
-cd web && npm install && npm run dev
+cd web
+npm install
+npm run dev
 ```
 
-`npm test` runs the tests, `npm run build` makes the site.
+`npm test` runs the tests, `npm run build` makes the site. In a browser on a phone, "Add to Home Screen" installs it.
 
-## iPhone
+## Put it on an iPhone
 
 On a Mac with Xcode, with your iPhone plugged in:
 
@@ -47,4 +72,4 @@ On a Mac with Xcode, with your iPhone plugged in:
 ios/install.sh
 ```
 
-That builds, signs with your Apple ID and installs. Step by step, and what to do if it stops: [INSTALL.md](INSTALL.md).
+It builds, signs with your Apple ID and installs. Step by step, and what to do if it stops: [INSTALL.md](INSTALL.md).

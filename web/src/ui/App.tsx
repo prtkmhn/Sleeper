@@ -15,6 +15,7 @@ import { SoundPicker } from './picker/SoundPicker';
 import { stageFor } from '../core/stage';
 import { publicStage, stageFromSearch } from './sounds';
 import { useDeliberateTaps } from './taps';
+import { Night } from '../night/Night';
 import { Start } from './water/Start';
 import { askTilt, tiltNeedsAsk, tiltSupported } from './tilt';
 
@@ -93,6 +94,7 @@ export function App() {
     <>
       <div {...asleep}><GardenScreen onSheet={setSheet} /></div>
       {!onboarded && <Onboarding />}
+      <Night />
       {(sheet === 'library' || sheet === 'describe') && (
         <SoundPicker onClose={close} onChoose={chooseSound} onNavigate={setSheet} focusMood={sheet === 'describe'}
           onAuto={() => { startAuto(); close(); }} onAsk={(words) => { void startPrompt(words); close(); }} />

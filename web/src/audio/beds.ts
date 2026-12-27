@@ -50,10 +50,12 @@ function stamp(piece: BedPiece) {
   for (const c of JSON.stringify({ ...piece, cuts: undefined, rub: undefined, mend: undefined, dark: undefined })) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
+/** Where a piece lies. The list of what is kept without internet (night/offline.ts) uses the same address. */
+export const bedUrl = (piece: BedPiece) => `${base}${piece.file}?v=${stamp(piece)}`;
 const web: BedHost = {
   async list() { return (await fetch(`${base}beds.json`)).json(); },
   async fetch(piece, signal) {
-    const res = await fetch(`${base}${piece.file}?v=${stamp(piece)}`, { signal });
+    const res = await fetch(bedUrl(piece), { signal });
     if (!res.ok) throw new Error(`bed ${piece.file}: ${res.status}`);
     return res.arrayBuffer();
   },

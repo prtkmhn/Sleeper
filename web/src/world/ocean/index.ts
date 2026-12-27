@@ -1,6 +1,6 @@
 // The one ocean: the forest in the west, the reef in the east, the light above, the hollows below, and no wall anywhere between them.
 // You ride through it as you like. It plugs in where the ride does (World, RideView), so the music, the timer and every page stay the same.
-import type { World, WorldHost, WorldLights } from '../index';
+import type { World, WorldHost, WorldLights, WorldSceneInput } from '../index';
 import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
 import { controls, everyFrame, FramePace } from '../pace';
@@ -18,6 +18,8 @@ import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import { Spray, type Trail } from '../ride/spray';
 import { type Body, type Need, Workshop } from '../ride/workshop';
 import { Above, PELT } from './above';
+import { Ages, ageOf, STAGE } from './ages';
+import { BODIES, paintRain, paintWeather } from './bodies';
 import { Drive, type Pillar, type Stick } from './drive';
 import { Depths, realmOf, slide, snug, stirOf, tones, under } from './below';
 import { around, Ground, homesFrom, isOf, type Kind, KINDS, PLACES, PLANT, songAt, type Stand, UP, wayTo } from './ground';
@@ -31,6 +33,9 @@ import { Play } from './play';
 import { Rider } from './rider';
 import { between, Steed } from './steed';
 import type { OceanView } from './view';
+import { isSound } from './heard';
+import { type Box, Names, rained, Weather } from './weather';
+import { WORDS, Words } from './words';
 import { endless, PLANTS, RING, ringsOf, SHADERS } from './water';
 import { CROSS, crossing, onGlass, share, type Sight, sightOf, SPOTS, spotAt, Whole } from './whole';
 
@@ -47,10 +52,10 @@ const INK: Trail = { bit: 'puff', c: [.05, .045, .075], size: .27, life: 3, rise
 const JOY: Trail = { bit: 'spark', c: [1, .70, .32], size: .045, life: 2.4, rise: .10 };
 /** The short side of the clouds, in pixels, by how well the device keeps up. */
 const CLOUDY = [340, 300, 235, 165];
-const YOU = .50, WORDS = 9000, VEIL = .35, QUIET = 24;
+const YOU = .50, VEIL = .35, QUIET = 24;
 /** How far the eye really goes back; further out the whole ocean comes into the picture (whole.ts). */
 const PULLED = 21;
-const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0];
+const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0], /** In the first ages none of today's families is there yet (amount() in life.ts). */ UNBORN = [-1, -1, -1, -1];
 /** Seen from far out nothing smaller than this is planted, in half-heights of the glass. */
 const SPECK = .010;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -75,7 +80,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let me = new Steed(host.mount ?? HOME_RIDE[at]), chosen = '', small = me.ride.size, smallWas = small, needed: ReadonlySet<string> = new Set(), seat0: V3 | null = null; const spent = new Set<string>(), rider = new Rider();
 
   let grain!: Float32Array;
-  const [shared, noise, paint] = await Promise.all([compile(gl, ENDLESS), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...SHADERS, body: [GAIT_VS, PELT], hollow: [GAIT_VS, 'void main(){}'] })]);
+  const [shared, noise, paint] = await Promise.all([compile(gl, ENDLESS), clouds(gl, (a) => { grain = a; }), compile<string>(gl, { ...rained(SHADERS), ...BODIES, ...WORDS, body: [GAIT_VS, PELT], hollow: [GAIT_VS, 'void main(){}'] })]);
   say('Diving in…', .7);
   const ground = new Ground(grain), drive = new Drive(), life = new Life(), swim = new Pace(), spray = new Spray(gl), depths = new Depths(gl), glassy = new Glass(gl, gl.createVertexArray()!, () => depths.glassy());
   const play = new Play(life, (t) => ocean.onTune?.(t));
@@ -151,31 +156,32 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const sheets = [0, 1, 2].map((i) => ({ p: [drive.x + (i - 1) * 9, .8 + i * .7, drive.z - 12 - i * 9] as V3, way: i * 2.1, seed: i * 1.7, scare: 0 }));
 
   // ---- words of light
-  const words = new Float32Array(WORDS * 4), wordBuffer = gl.createBuffer(), wordsVa = gl.createVertexArray()!;
-  gl.bindVertexArray(wordsVa); gl.bindBuffer(gl.ARRAY_BUFFER, wordBuffer); gl.bufferData(gl.ARRAY_BUFFER, words.byteLength, gl.DYNAMIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
-  let count = 0, sent = 0, groups: { id: number; u: number; v: number; n: number }[] = [], leaving: { at: number; id: number; u: number; v: number }[] = [], told: ((group: number, u: number, v: number) => void) | undefined, gone = 0;
-  const NEVER = 1e6, EACH = 3;
-  const lights: WorldLights = {
-    put(u, v, group, wait = 0) {
-      if (count + EACH > WORDS) return;
-      wake();
-      const g = groups.find((x) => x.id === group) ?? (groups.push({ id: group, u: 0, v: 0, n: 0 }), groups[groups.length - 1]);
-      g.u += u; g.v += v; g.n++;
-      for (let i = 0; i < EACH; i++, count++) words.set([u * asp, v * asp, time + wait, NEVER + group], count * 4);
-    },
-    wipe() { count = sent = 0; groups = []; leaving = []; told = undefined; },
-    letGo(tell) {
-      wake(); told = tell;
-      const step = Math.min(.16, 1.5 / Math.max(1, groups.length));
-      leaving = groups.map((g, i) => ({ at: time + .1 + i * step, id: g.id, u: g.u / g.n, v: g.v / g.n }));
-      const when = new Map(leaving.map((l) => [l.id, l.at]));
-      for (let i = 0; i < count; i++) { const w = words[i * 4 + 3]; if (w >= NEVER) words[i * 4 + 3] = when.get(w - NEVER) ?? time; }
-      sent = 0; gone = time + .1 + groups.length * step + 2.2;
-    },
+  const words = new Words(gl), lights: WorldLights = {
+    put(u, v, group, wait = 0) { wake(); words.put(u, v, group, time + wait, asp, 2 / Math.max(1, canvas.clientHeight)); },
+    wipe() { words.wipe(); }, letGo(tell) { wake(); words.letGo(time, tell); },
     breathe(b) { calmGo = b === null ? 0 : 1; if (b !== null) breath = b; wake(); },
     sink() {},
   };
+  // ---- the sea is the mix (weather.ts), and the Journey of Life (ages.ts)
+  const weather = new Weather(), names = new Names(), ages = new Ages();
+  /** The clock of the water: it stands nearly still while a breath is held. */
+  let tide = 0, stirs = 1, breathed = 0, morning = 0, taken: Box[] = [];
+  function scene_(s: WorldSceneInput): void {
+    const age = ageOf(s.mode); weather.outside(age < 0 ? s.weather : undefined, age < 0 ? clamp(((s.night ?? 0) - .25) / .6) : 0); morning = age < 0 ? 0 : clamp((.92 - (s.night ?? .92)) / .75);
+    if (!ages.set(age, Math.hypot(drive.x - STAGE.x, drive.z - STAGE.z, drive.y))) return;
+    wake(); (ocean as { guests?(list: readonly string[] | null): void }).guests?.(ages.guests); if (age < 0) { home = s.realm ?? null; return; }
+    drive.goal = null; drive.going = null; host.onArrive?.(s.realm ?? '', ages.name ?? '');
+  }
+  /** Back in your own sea: said once the last of the Journey has gone out of the picture. */
+  let home: string | null = null;
+  function live(dt: number): void {
+    const rate = Math.abs(breath - breathed) / dt; breathed = breath; stirs = toward(stirs, mix(1, clamp(.10 + rate * 5), calm), dt * 3); tide = (tide + dt * stirs) % 3600;
+    weather.step(dt, { music, beat: beat?.beat, calm, breath });
+    if (ages.step(dt, morning)) { const mine_ = song; ocean.put!({ x: STAGE.x, z: STAGE.z, y: STAGE.y, way: STAGE.way }); song = mine_; }
+    if (home && ages.much <= 0) { host.onArrive?.(home, ''); home = null; if (PLACES[song] && song !== at) drive.go(song); }
+    if (words.any) words.step(time);
+    names.step(dt, weather, PLACES[at].home, [canvas.clientWidth, canvas.clientHeight], taken);
+  }
   // ---- the water under an open page
   const ink = new TideInk(gl), scene = gl.createTexture()!, pool = { prog: shared.pool.p, u: Object.fromEntries(Object.entries(shared.pool.u).map(([k, [a]]) => [k, a])), use() { gl.useProgram(shared.pool.p); } };
   let sceneSize = 0;
@@ -212,12 +218,14 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     rest = toward(rest, restGo, dt * .7); if (restGo && rest > .97) restGo = 0;
     for (let i = 0; i < 4; i++) glow[i] *= Math.exp(-dt * .9);
     tilt = tilt.map((v, i) => toward(v, tiltGo[i], dt * 5)); ring[2] += dt * 4.2; ring[3] *= Math.exp(-dt * .55);
-    swim.step(dt, beat, me.rate * (.75 + .5 * full), Math.max(rest, calm * .7));
+    // While a breath is held everything rests in the water.
+    const flows = mix(1, .12 + .88 * stirs, calm);
+    swim.step(dt * flows, beat, me.rate * (.75 + .5 * full), Math.max(rest, calm * .7));
     // The stream carries you: hardly at all when it is calm, and full it is a ride.
     const stream = mix(.62, 1.9, full), x0 = drive.x, z0 = drive.z, way0 = drive.way;
     hold.x = toward(hold.x, stick?.x ?? 0, dt * 9); hold.y = toward(hold.y, stick?.y ?? 0, dt * 9);
     rocks();
-    drive.step(dt, { stick: calmGo ? { x: 0, y: 0 } : stick ? hold : null, cruise: swim.speed * stream, size: small, beat: me.rate, song: at, floor: ground, pillars, still });
+    drive.step(dt, { stick: calmGo ? { x: 0, y: 0 } : stick ? hold : null, cruise: swim.speed * stream * flows, size: small, beat: me.rate, song: at, floor: ground, pillars, still });
     if (drive.dry === wet) { wet = !wet; above.hit(drive.x, drive.z, Math.sin(drive.climb) * drive.speed, small, drive.way, drive.speed); if (wet) plunge(); }
     slide(ground, drive, small, dt);
     const speed = drive.speed, helm = drive.helm, turned_ = wrap(drive.way - way0);
@@ -230,14 +238,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
       at = now; life.play(at); asked = ''; above.over(heavens());
       const t = greens(); if (t !== tint) { tintOld = tint; tint = t; blend = 0; }
       // Music from another water that you chose yourself stays with you.
-      if (at !== song && PLACES[song]) { song = at; ocean.onPlace?.(at); }
+      if (at !== song && PLACES[song] && !ages.on) { song = at; ocean.onPlace?.(at); }
     }
     want();
     // The sun stays behind when you turn, and then comes after you: it is never lost.
     drift = clamp((drift + turned_) * Math.exp(-dt / 2.6), -.9, .9);
     while (trail.length && time - trail[0].t > .9) trail.shift();
-    while (leaving.length && time >= leaving[0].at) { const l = leaving.shift()!; told?.(l.id, l.u, l.v); }
-    if (told && !leaving.length && time > gone) { const t = told; lights.wipe(); t(-1, 0, 0); }
+    live(dt);
 
     // ---- your animal: it leans first, then it turns, and slides to that side of the picture
     const bob = mix(.09 * Math.sin(time * .55) * still, (breath - .45) * .95, calm), sway = Math.sin(time * .32) * still, k = calmly.matches ? .5 : 1, sharp = agility(small, me.rate), [mid, headFar, tailFar] = me.kind.flex;
@@ -251,6 +258,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // You lean before it does, bend low when it is fast, and look after whoever you touched.
     const base = -helm.bank * (.30 + .24 * sharp) * k, face = watched && time < watchedTo ? life.of(watched.id) : undefined, to = face && seen(face.p, drive);
     rider.step(dt, { ask: stick ? hold.x : helm.head, lies: helm.bank, speed, fast: swim.fast, full, climb: drive.climb, push: swim.push, rest: Math.max(rest, calm), still, look: to ? [Math.atan2(to[0] - body.C[0], -to[2]) - turned, -Math.atan2(to[1] - body.C[1] - .9, Math.hypot(to[0] - body.C[0], to[2]))] : null, turn: drive.rate });
+    rider.wear.bow[1] += weather.leans(drive.way);
     sit = { M: pose(turned + rider.yaw, drive.climb * .8 - .02 + rider.nod, base + rider.roll), bow: rider.wear.bow };
 
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
@@ -258,14 +266,16 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     lift = toward(lift, from, dt * 2.4); roll = toward(roll, -helm.view * .075 * k * close, dt * 3);
     tight = toward(tight, far > .1 || drive.dry ? 1 : snug(ground, drive, drive.y, dist / tight, lift), dt * 2.4);
     const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift) * near;
-    let y = body.C[1] + .32 + Math.sin(lift) * near;
+    // A breath lifts you in the picture; the eye comes along only half of the way.
+    const lifted_ = bob * calm;
+    let y = body.C[1] - lifted_ * .5 + .32 + Math.sin(lift) * near;
     const ex = drive.x - s * cz, ez = drive.z + c * cz, under = ground.land(ex, ez) + .7; if (y < under) y = under;
     // It goes through the surface with you, quickly, and never stays in it.
     y = drive.dry && above.ready ? Math.max(y, UP + 1) : Math.min(y, UP - .75, Math.max(under, ground.roof(ex, ez) - .5));
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam = [tilt[0] * 1.6 - .25 * helm.view * still * close, Math.max(under - .2, eyeY), cz];
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
-    const see = Math.atan2(cam[1] - body.C[1], cz) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
+    const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cz) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
     V = viewOf(down + .010 * Math.sin(time * .23) * still - tilt[1] * .3, roll + .005 * Math.sin(time * .37) * still, tilt[0] * .25);
     above.step(dt, cam[1], drive.y, Math.sin(drive.climb) * speed);
 
@@ -276,7 +286,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
-    life.step(dt, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
+    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
@@ -329,12 +339,12 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   gl.bindBuffer(gl.ARRAY_BUFFER, spots); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
   function plant(k: Kind, b: Body | undefined, { all: list, from }: { all: readonly Stand[]; from: number }, sight: number, dist: number, closest: number) {
     if (!b) return;
-    const s = Math.sin(drive.way), c = Math.cos(drive.way), side = Math.hypot(1, asp / F), r = reachOf(k, sight, dist), grown = ease((time - Math.max(b.born, from)) / 2.5); let near = 0, far_ = MOST;
+    const s = Math.sin(drive.way), c = Math.cos(drive.way), side = Math.hypot(1, asp / F), r = reachOf(k, sight, dist), grown = ease((time - Math.max(b.born, from)) / 2.5), alive = ages.size(k.id); if (alive < .02) return; let near = 0, far_ = MOST;
     for (const q of list) {
       const dx = q.x - drive.x, dz = q.z - drive.z, z = c * dz - s * dx, x = k === PLANT ? part(q.id, c * dx + s * dz, z) : c * dx + s * dz, flat = Math.hypot(dx, dz); if (flat > r || near >= far_) continue;
       // Only what stands before the eye, with some room for what is large.
       const v = apply(V, [x - cam[0], q.y + q.s * .4 - cam[1], z - cam[2]]), ahead = -v[2], room = q.s * .9; if (ahead < -room || Math.abs(v[0]) > Math.max(0, ahead) * asp / F + room * side || Math.abs(v[1]) > Math.max(0, ahead) / F + room * 1.2) continue;
-      const size = q.s * grown * ease((r - flat) / (r * .16)), i = (Math.hypot(...v) < closest * (.6 + q.s * .25) ? near++ : --far_) * 8;
+      const size = q.s * grown * alive * ease((r - flat) / (r * .16)), i = (Math.hypot(...v) < closest * (.6 + q.s * .25) ? near++ : --far_) * 8;
       data[i] = x; data[i + 1] = q.y; data[i + 2] = z; data[i + 3] = size; data[i + 4] = q.a + drive.way; data[i + 5] = q.t; data[i + 6] = q.id; data[i + 7] = 0;
     }
     for (const [m, first, n] of [[b.mesh, 0, near], [b.low ?? b.mesh, far_, MOST - far_]] as const) {
@@ -405,6 +415,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // In the water, out of it, or for a moment both: then a line runs across the glass.
     realm = realmOf(drive.x, drive.y, drive.z);
     const P = lightOf(), night = Math.max(1 - ease(light / .34), realm[1] * .85), dist = Math.min(distOf(), PULLED), high = cam[1] > UP, airy = above.ready && cam[1] > UP - .62, watery = !airy || cam[1] < UP + .62, through = high ? clamp(1 - (cam[1] - UP - 1) / 4.5) : 1, sunken = through > 0;
+    Object.assign(P, weather.light(ages.light(P, light), above.airy));
     // The sun or the moon. It hangs in the water ahead of you, whichever way you look, and its height is the time.
     const el = mix(14.6, 29.5, sunH) * DEG, az = Math.atan(.30 * asp / F) - drift, sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
     const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(sy, high ? -.95 : .10, .72);
@@ -420,8 +431,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // The finest of the floor lies between you and the eye.
     const midst = [wx - Math.sin(drive.way) * dist * .45, wz + Math.cos(drive.way) * dist * .45], brink = ground.rift(drive.x, drive.z), laid = ringsOf(dist, pace.tier, midst, brink > -.6 && brink < 1.3);
     Object.assign(com, P, { midst, asp, V, cam, T: time, go, night, sun, song: ring, lamp: flame, sat: seat, look, snd: music, fine: pace.tier < 2 && !room ? 1 : 0, at: [wx, wz], face: [Math.cos(drive.way), Math.sin(drive.way)], kel, thin, dusk: duskAt(light), spin: drive.way, flow: full, realm, lamps: realm[1] * .9 }, above.common(cam, slidX));
+    const fog = Math.max(weather.real.fog * .9, ages.haze * ages.much); Object.assign(com, weather.told(ages.bare * ages.much), { T: tide, thin: thin * (1 + 1.7 * fog), flow: full + .45 * Math.min(1.5, weather.seen('wind')) * (.8 + .2 * Math.sin(time * .7)), cloud: weather.clouds(com.cloud as number[]) });
     const lifted = glow.map((v, i) => Math.min(1.5, v + .30 * music[i] * (.4 + .6 * night)));
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]);
+    const brush = { gl, paint, use, none, com, cam, high, crowd, tall: h, focus, asp, y: drive.y, floor: ground.land(drive.x, drive.z), lamp: flame as V3, P, night, time: tide };
+    // Nothing that has a name lies over you or over the sun.
+    { const a = canvas.clientWidth / 2, b = canvas.clientHeight / 2, tall = head[2] * YOU * b; taken = [[(1 + (head[0] + lamp[0]) / 2 / asp) * a, (1 - head[1]) * b + tall * .35, 24, tall * .75], [(1 + ox / asp) * a, (1 - oy) * b, R * b, R * b]]; }
     const w_ = whole.ready ? share(far) : 0; sight_ = sightOf(far, spotAt(drive.x, drive.y, drive.z), [.5 + lamp[0] / asp / 2, .5 - lamp[1] / 2]);
     if (airy && w_ < 1) above.prepare(com, w, h, CLOUDY[pace.tier] * (room ? .5 : 1));
     eyes.begin(w, h, pace.tier);
@@ -451,9 +467,9 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     // ---- small fish
     {
       const orange: V3 = [.86, .50, .26], silver: V3 = [.72, .80, .82], blue: V3 = [.34, .56, .76];
-      for (const q of sheets) { use(gl, paint.fry, com, { salt: q.seed, size: .19, scare: q.scare, mid: seen(q.p, drive), wide: [2.4, .6, 1.5], ahead: [Math.sin(q.way), 0, -Math.cos(q.way)], tone: silver }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.round((40 + 150 * full) * crowd)); }
+      for (const q of sheets) { use(gl, paint.fry, com, { salt: q.seed, size: .19, scare: q.scare, mid: seen(q.p, drive), wide: [2.4, .6, 1.5], ahead: [Math.sin(q.way), 0, -Math.cos(q.way)], tone: silver }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.round((40 + 150 * full) * crowd * ages.fish)); }
       const homes = [...stands.get('pinnacle')?.all ?? [], ...stands.get('boulder')?.all ?? [], ...stands.get('kelp-boulder')?.all ?? [], ...stands.get('bommie')?.all ?? []].filter((q) => q.s > 2.2 && Math.hypot(q.x - drive.x, q.z - drive.z) < 26).slice(0, 9);
-      for (const q of homes) { const n = Math.round((8 + 26 * full) * crowd * (.6 + q.id)); use(gl, paint.fry, com, { salt: q.id * 40, size: .11 + .05 * q.id, scare: 0, mid: seen([q.x, q.y + q.s * .72, q.z], drive), wide: [q.s * .5, q.s * .22, q.s * .5], ahead: [Math.sin(time * .1 + q.id * 9), 0, Math.cos(time * .1 + q.id * 9)], tone: q.id < .4 ? orange : q.id < .7 ? blue : silver }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, n); }
+      for (const q of homes) { const n = Math.round((8 + 26 * full) * crowd * (.6 + q.id) * ages.fish); use(gl, paint.fry, com, { salt: q.id * 40, size: .11 + .05 * q.id, scare: 0, mid: seen([q.x, q.y + q.s * .72, q.z], drive), wide: [q.s * .5, q.s * .22, q.s * .5], ahead: [Math.sin(time * .1 + q.id * 9), 0, Math.cos(time * .1 + q.id * 9)], tone: q.id < .4 ? orange : q.id < .7 ? blue : silver }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, n); }
     }
     }
     if (watery) { gl.depthMask(false); draw(paint.sky, com); }
@@ -465,37 +481,37 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
       glassy.draw(life.all, { com, tall: h, tier: pace.tier, cam }, me.kind.glass && present() ? { C: body.C.map((v, i) => v + me.off[i]) as V3, M: body.M, S: me.ride.size, lift: lifted } : undefined);
       gl.disable(gl.DEPTH_TEST); orb(0, mix(.42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .42) / .3)), ease(grip)));
     }
+    const sounds = () => paintWeather(weather, brush, ages.spring * ages.much, ages.fish > .3);
+    if (!high) sounds();
     gl.depthMask(true);
     if (airy) {
       above.draw(com, through, [wx - drive.x, wz - drive.z]); cover();
       // Depth first, then light: their feet fade into the clouds, and no far fin shines through a near one.
       gl.colorMask(false, false, false, false); shape = paint.hollow; all(true); gl.colorMask(true, true, true, true); shape = paint.body; all(true);
+      if (high) sounds();
     }
     }
     if (w_ > 0) cutThrough(w_);
-    const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]), rush = full * full * .8 * clamp(drive.speed / 5);
+    const rush = full * full * .8 * clamp(drive.speed / 5);
     eyes.end({ focus, sharp: 1.5 + .28 * body.S + Math.max(0, dist - 7) * 4, near: 1 - w_, far: mix(.72, .24, above.airy) * (1 - w_), glow: mix(.3, .5, above.airy), shade: .2, dim: (1 - .15 * ease(menu / .9)) * above.dazzle, speed: rush * (calmly.matches ? 0 : 1), centre: [clamp(-drive.helm.view * -.25, -.4, .4), .12] }, room);
     gl.disable(gl.DEPTH_TEST);
-    const shown = ease(arrive), burn = .8 + .12 * Math.sin(time * 5) * Math.sin(time * 3.1) + menu * .5;
+    const shown = ease(arrive), burn = .8 + .12 * Math.sin(time * 5) * Math.sin(time * 3.1) + menu * .5 + .45 * weather.v.fire;
     if (!high && w_ < 1) {
       const d = REEF.dust!, bright = d.c.map((v, i) => v * mix(1, P.lit[i], .6) * (1 - w_) * (1 + 1.3 * realm[1])); add();
       use(gl, paint.stream, com, { c: bright.map((v) => v * (1 + .7 * full)), size: d.size, run: Math.max(.002, drive.speed * (.012 + .085 * full * full)), focus, blur: .10, least: 1.6 / H }); gl.bindVertexArray(none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((120 + 240 * full) * (.4 + .6 * crowd)));
       const strong = ease((full - .30) / .7) * (1 - clamp(far * 4)); if (strong > .01) { use(gl, paint.ribbon, com, { run, c: P.lit.map((v, i) => (v * .10 + P.sunc[i] * .05) * strong) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 42, 18); }
     }
+    if (w_ < .5) paintRain(weather, brush);
     if (w_ > 0) { lamp[0] = (2 * sight_.s[0] - 1) * asp; lamp[1] = 1 - 2 * sight_.s[1]; }
     const small = clamp(6 / dist, .12, 1);
-    shine(lamp[0], lamp[1], (.10 + .10 * night + .08 * menu) * Math.max(.45, small), [burn * shown, .62 * burn * shown, .26 * burn * shown]);
+    shine(lamp[0], lamp[1], (.10 + .10 * night + .08 * menu + .06 * weather.v.fire + .10 * weather.wider) * Math.max(.45, small), [burn * shown, .62 * burn * shown, .26 * burn * shown]);
     lantern = { x: lamp[0] / asp, y: Math.max(-.9, lamp[1]), r: Math.max(.05, YOU * .5 * head[2]) };
     cover(); spray.draw(shared.spray, { asp, tint: P.lit.map((v, i) => .12 + .62 * v + .3 * P.hor[i]), F, V, cam, focus, blur: .05, least: 1.3 / H });
     for (const p of trail) { const a = 1 - (time - p.t) / .9; shine(p.x * asp, p.y, .02 + .035 * a, [a * a * .5, a * a * .38, a * a * .2]); }
     if (finger) shine(finger[0] * asp, finger[1], .11, [.9, .68, .36]);
     // Through the skin of the sea: white water, and drops that run down the glass.
     if (w_ < .5) { cover(); above.splash(com, P, 260 * crowd + 120, 1 / H, (p) => seen(p, drive), (d) => { const q = seen([drive.x + d[0], 0, drive.z + d[1]], drive); return [q[0], q[2]]; }); above.glass(asp, P); }
-    if (count) {
-      add(); gl.bindVertexArray(wordsVa);
-      if (sent !== count) { gl.bindBuffer(gl.ARRAY_BUFFER, wordBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, sent * 16, words, sent * 4, (count - sent) * 4); sent = count; }
-      use(gl, shared.smoke, { asp, T: time, px: (room ? h : H) / 900, to: [ox * .4, .22], c: P.lit.map((v) => v * .55 + .4) }); gl.bindVertexArray(wordsVa); gl.drawArrays(gl.POINTS, 0, count);
-    }
+    if (words.any) words.draw(paint, com, none, room?.fb ?? null, room ? w : W, room ? h : H, canvas.clientHeight, half, time);
     if (soft_ > 0) mist.lay(soft_, !!room);
     page(W, H);
     gl.bindVertexArray(null);
@@ -561,12 +577,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     parts(l, friends, now) { for (let i = 0; i < 4; i++) music[i] += ((l?.[i] ?? 0) - music[i]) * .22; for (let i = 0; i < 5; i++) notes[i] += ((friends?.[i] ?? 0) - notes[i]) * .4; beat = now; },
     mounts: RIDES.map(({ id, name, home }) => ({ id, name, home })), get mine() { return chosen || me.ride.id; },
     mount(id) { if (!RIDES.some((q) => q.id === id) || id === (chosen || me.ride.id)) return; wake(); chosen = id === me.ride.id ? '' : id; want(); host.onMount?.(id); },
+    get things() { return names.list; }, pullThing(id, level) { if (isSound(id)) { wake(); weather.pull(id, level); } }, get age() { return ages.name; },
     get near() { return sharesAt(drive.x, drive.y, drive.z); },
     put(to) {
       drive.x = to.x ?? drive.x; drive.z = to.z ?? drive.z; drive.way = to.way ?? drive.way; drive.y = to.y ?? drive.y; drive.rest(); wet = !drive.dry; hour = new Date().getHours(); day = dayGo = dayAt(hour); if (to.far !== undefined) far = farGo = to.far;
       at = song = songAt(drive.x, drive.z, undefined, drive.y); life.play(at); kel = ground.leaves(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; tight = 1; above.over(heavens(), true); want(); surveyAll(TIERS[pace.tier][1], distOf()); wake();
     },
-    go(to) { if (to === song && (to === at || drive.going === to)) return; wake(); song = to; if (PLACES[to] && to !== at) drive.go(to); },
+    go(to) { if (to === song && (to === at || drive.going === to)) return; wake(); song = to; if (PLACES[to] && to !== at && !ages.on) drive.go(to); },
     get place() { return { song, name: me.kind.name, ground: drive.dry ? 'the clouds' : kel > .5 ? 'the leaves' : 'the sand', friends: (CAST[at] ?? CAST.focus).map((c) => KIND[c.kind].name), night: light < .2, sky: drive.dry }; },
     get light() { return light; }, get sunAt() { return sunAt; }, get lantern() { return lantern; }, get there() { return present(); }, get settled() { return arrive >= 1 && shop.done; },
     later(seconds, unseen) { if (shop.tick(1)) forget(gl); for (let t = 0; t < seconds - 1e-6; t += .05) move(Math.min(.05, seconds - t)); if (!unseen) picture(); },
@@ -575,8 +592,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const world: World & { ride: OceanView } = {
     ride: ocean, lights, groups: [], animals: ['humpback', 'dolphin'], realm: 'ride',
     get stage() { return song; }, get level() { return pace.tier; }, zoomed: 0, veiled: 0,
-    setScene() {}, setLevel() {}, stir() {}, touch: () => null, drag() {}, inspect() {}, focus() {}, zoom() {}, mapHit: () => '', mapHover() {}, diveInto() {},
-    groupAt: () => -1, lead() {}, hold() {}, hover() {}, cues() {}, note() {}, groupScreen: () => null, groupFlash: () => 0, groupMood: () => 'roam', routePaths: () => [], lives: () => ({}), setMix() {},
+    setScene(s) { scene_(s); }, setLevel() {}, stir() {}, touch: () => null, drag() {}, inspect() {}, focus() {}, zoom() {}, mapHit: () => '', mapHover() {}, diveInto() {},
+    groupAt: () => -1, lead() {}, hold() {}, hover() {}, cues() {}, note() {}, groupScreen: () => null, groupFlash: () => 0, groupMood: () => 'roam', routePaths: () => [], lives: () => ({}), setMix() {}, hear(now) { weather.set(now); },
     call() { ocean.gather(); return KIND[life.cast[0]?.kind]?.name ?? ''; },
     look(yaw, tip) { tiltGo = [clamp(yaw, -.6, .6), clamp(tip, -.4, .4)]; },
     reach(to, now) { if (to !== undefined) { farGo = clamp(to, -1, 1); if (now) far = farGo; want(); wake(); } return farGo; },
@@ -587,6 +604,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     destroy() { running = false; cancelAnimationFrame(raf); lost = true; shop.stop(); lens.free(); little?.free(); mist.free(); spray.free(); above.free(); delete document.documentElement.dataset.veil; gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
   if (lost) throw new Error('lost');
+  if (host.scene) scene_(host.scene);
   move(.016); picture();
   if (mist.room()) document.documentElement.dataset.veil = '1';
   host.onReefFrame?.();

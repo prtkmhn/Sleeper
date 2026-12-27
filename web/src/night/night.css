@@ -1,0 +1,14 @@
+/* The morning page and the night's lines in Settings. Words on the water, nothing else. */
+.ocean-sheet:has(.morning) .sheet-title { font-size:calc(50 * var(--u)); white-space:nowrap; }
+.morning { position:absolute; left:0; right:0; top:calc(var(--y0) - 4 * var(--u)); bottom:var(--y1); display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:0 24px; text-align:center; text-shadow:var(--shadow); pointer-events:none !important; } .morning button { pointer-events:auto; }
+.morning p { margin:0; } .morning-low { display:grid; justify-items:center; } [data-ocean] .morning-asks { outline:none !important; font:700 calc(20 * var(--u))/1.3 var(--sans); }
+.morning-says { display:flex; flex-wrap:wrap; justify-content:center; gap:0 calc(26 * var(--u)); } .morning-says .word { min-height:64px; padding:0 8px; } .morning-says .word b { font-size:calc(42 * var(--u)); transition:color .3s; } .morning-says .word:active { transform:scale(.95); }
+.morning-tells { max-width:calc(330 * var(--u)); font:700 calc(18 * var(--u))/1.35 var(--sans); text-wrap:balance; }
+.morning-more { display:block; min-height:48px; margin:0 auto; padding:0 4px; color:var(--on,#ffd98a); font:700 calc(18 * var(--u,1px))/1.25 var(--sans); text-align:inherit; text-shadow:var(--shadow); touch-action:manipulation; }
+.morning-tonight { margin-top:calc(10 * var(--u)); opacity:0; transition:opacity 1.2s; } .morning-tonight[data-on] { opacity:1; } .morning-tonight .word { justify-items:center; }
+@media (max-height:480px) and (orientation:landscape) { .morning-tells { max-width:none; } .morning-says .word { min-height:52px; } .morning-tonight { margin-top:0; } }
+
+.night-tide { grid-column:1 / -1; display:block; height:3px; margin:10px 0 8px; border-radius:2px; background:rgba(251,243,226,.3); overflow:hidden; } .night-tide > i { display:block; height:100%; border-radius:2px; background:var(--on,#ffd98a); transform-origin:left; transition:transform .6s; }
+.night-says:empty { display:none; }
+.slept-week li { gap:0 12px !important; } .slept-week small { grid-column:1 / -1; font:500 max(15px,calc(17.5 * var(--u)))/1.34 var(--sans); }
+.say-lines > .quiet-note { margin:0; padding:0 0 calc(8 * var(--u)); text-align:left; text-wrap:pretty; }

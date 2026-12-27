@@ -17,9 +17,10 @@ struct LullWebView: UIViewRepresentable {
 @MainActor
 final class LullWeb: NSObject {
     static let shared = LullWeb()
-    /// The first time, the app opens on the ride. After that the page remembers the look you chose.
+    /// The first time, the app opens on the ride, or in the one ocean where that is chosen (web/src/ui/ride/enter.ts).
+    /// After that the page remembers the look you chose.
     private static var home: URL {
-        URL(string: "\(LullFiles.scheme)://localhost/" + (UserDefaults.standard.bool(forKey: "rideShown") ? "" : "?ride"))!
+        URL(string: "\(LullFiles.scheme)://localhost/" + (UserDefaults.standard.bool(forKey: "rideShown") ? "" : "?app"))!
     }
 
     private(set) lazy var view = makeView()
@@ -34,6 +35,7 @@ final class LullWeb: NSObject {
 
     private let place = LocationProvider()
     private let heart = HeartSource()
+    private let night = LullNight()
     private let touch = UIImpactFeedbackGenerator(style: .soft)
     private var silence: AVAudioPlayer?
     private var activity: Activity<LullActivityAttributes>?
@@ -68,8 +70,16 @@ final class LullWeb: NSObject {
 
     private func carryOn() {
         guard playing else { return }
+        listenAgain()
         stayAwake(true)
         ask("carryOn")
+    }
+
+    /// Something took the microphone away while it listened for snoring. If it does not come back, the page tries later.
+    func listenAgain() {
+        guard !night.reopen() else { return }
+        stayAwake(playing || starting)
+        ask("deaf")
     }
 
     private func unplugged() {
@@ -85,7 +95,7 @@ final class LullWeb: NSObject {
         config.preferences.inactiveSchedulingPolicy = .none
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "lull")
         config.userContentController.addUserScript(
-            WKUserScript(source: Self.fillIns, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            WKUserScript(source: LullNight.can + Self.fillIns, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addUserScript(
             WKUserScript(source: Self.noZoom, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
@@ -203,6 +213,16 @@ final class LullWeb: NSObject {
             guard await heart.requestAccess() else { return (false, nil) }
             heart.start { bpm in Task { @MainActor in LullWeb.shared.ask("heart", bpm.rounded()) } }
             return (true, nil)
+        case "snore":
+            let said = await night.listen(body["on"] as? Bool == true)
+            stayAwake(playing || starting)
+            return (said, nil)
+        case "head":
+            return (night.follow(body["on"] as? Bool == true), nil)
+        case "night":
+            return (await night.lastNight(ask: body["ask"] as? Bool == true), nil)
+        case "awake":
+            night.holdScreen(body["on"] as? Bool == true)
         case "alarm":
             guard body["on"] as? Bool == true, let h = body["hour"] as? Int, let m = body["minute"] as? Int else {
                 WakeAlarm.cancel()
@@ -226,8 +246,12 @@ final class LullWeb: NSObject {
     /// is made by the page. So while it plays, the app plays silence beside it.
     private func stayAwake(_ on: Bool) {
         guard on else { silence?.stop(); return }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        if night.listening {
+            LullNight.makeRoom()
+        } else {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
         if silence == nil {
             silence = try? AVAudioPlayer(data: Self.quietSecond)
             silence?.numberOfLoops = -1
@@ -291,6 +315,7 @@ extension LullWeb: WKNavigationDelegate, WKUIDelegate {
     /// within a minute of starting stays quiet, or it could go round and round all night.
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
         let was = now
+        night.rest()
         ready = false
         playing = false
         now = nil
