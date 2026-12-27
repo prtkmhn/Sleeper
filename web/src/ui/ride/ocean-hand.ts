@@ -13,25 +13,27 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** The first three are shown to everybody, one at a time. The others whisper, one on a visit. */
 export const OCEAN_MOVES = [
   { id: 'ocean-swim', text: 'Drag to swim', move: 'Drag on the water', does: 'Steer in any direction. Lift your finger to glide on in the same sea.' },
-  { id: 'ocean-pull', text: 'Pull an animal to you', move: 'Pull an animal to you', does: 'Its part gets louder, and more of its kind come. Push it away: softer, and fewer.' },
+  { id: 'ocean-pull', text: 'Slide an animal up', move: 'Slide an animal up or down', does: 'Up brings it closer and louder. Down takes it farther away and softer.' },
   { id: 'ocean-tap', text: 'Touch the light', move: 'Touch the light, or tap the water', does: 'Five words rise: pause, music, sound, time, calm. Everything else stands behind them.' },
   { id: 'ocean-flow', text: 'Push your {animal} forward', move: 'Push your {animal} up or down', does: 'Up: the stream gets strong, the fish and you go faster, the music is full. Down: all of it gets calm.' },
   { id: 'ocean-touch', text: 'Touch an animal', move: 'Touch an animal', does: 'It plays, and answers in its own way: a seal spins, a manta loops, a turtle comes to look at you.' },
   { id: 'ocean-far', text: 'Two fingers together: see it all', move: 'Two fingers together or apart', does: 'Out, until you see the whole ocean. Touch a place and you swim there.' },
   { id: 'ocean-sun', text: 'Pull the sun down', night: 'Lift the moon', move: 'Pull the sun or moon', does: 'The timer. When it sets, the music ends. Tap it for alarm and more.' },
-  { id: 'ocean-thing', text: 'Pull the rain down, or the waves', move: 'Pull the rain, the wind, the waves', does: 'Down: more of it, in the picture and in the sound. Up: less.' },
-  { id: 'ocean-pair', text: 'Lead one animal to another', move: 'Lead one animal onto another', does: 'They circle each other and play together.' },
+  { id: 'ocean-thing', text: 'Lift the rain or the waves', move: 'Pull the rain, the wind, the waves', does: 'Up is louder and closer. Down is softer and farther away.' },
+  { id: 'ocean-pair', text: 'Hold, then lead to another', move: 'Hold for a second, then lead to another', does: 'They circle each other and play together.' },
   { id: 'ocean-teach', text: 'Tap a rhythm on an animal', move: 'Tap a rhythm on an animal', does: 'Three taps or more: it learns them, and plays them back.' },
   { id: 'ocean-alone', text: 'Hold an animal', move: 'Hold an animal', does: 'Its part plays alone until you let go.' },
   { id: 'ocean-gather', text: 'Hold a finger on the water', move: 'Hold a finger on the water', does: 'Everybody comes close, and the whole song swells.' },
   { id: 'ocean-leap', text: 'Flick your {animal} forward', move: 'Flick your {animal} up', does: 'One strong burst.' },
-  { id: 'ocean-free', text: 'Throw an animal off to the side', move: 'Throw an animal off to the side', does: 'It swims free. You can call it back.' },
+  { id: 'ocean-free', text: 'Hold, then toss to the side', move: 'Throw an animal off to the side', does: 'It swims free. You can call it back.' },
   { id: 'ocean-scatter', text: 'Swipe down fast', move: 'Swipe down fast', does: 'They dart away, and come back.' },
   { id: 'ocean-calm', text: 'Rest two fingers', move: 'Rest two fingers', does: 'Everything settles and gets softer.' },
 ] as const;
 export type OceanMove = (typeof OCEAN_MOVES)[number]['id'];
 
 export interface OceanActs {
+  /** A vertical mixer shows the locked subject even before it moves. */
+  preview?(subject: { who: number; band: number; level: number; to?: number } | { id: string; level: number } | null): void;
   did(move: OceanMove): void;
   /** A tap on open water: the five words come, or go. */ tap(): void;
   /** Calm to full, while a finger is on your animal; null when it lifts. */ flow(v: number | null): void;
@@ -60,6 +62,10 @@ const NEAR = 34, STAYS = 380;
 
 /** `el` is all of the picture; the light at the bottom is a button on top of it. `zoom`: -1 close, 0 as ever, 1 all of the ocean. */
 export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: OceanView, zoom: (to?: number) => number, acts: OceanActs): () => void {
+  // Older ride controls use a radial pull. Both ocean surfaces use the
+  // upright mixer, with a one-second solo as the only entry to a duet.
+  const vertical = !!acts.preview;
+  let solo = false;
   const contacts = new Map<number, Sample>();
   let path: Sample[] = [], at: Touched | undefined, doing: '' | 'swim' | 'flow' | 'pull' | 'thing' | 'alone' | 'done' = '', timer = 0, from = 0, flow = .5, onLamp = false, wakes = false, led = false, towed = false, sounded = 0, tapped: Sample | undefined;
   let pair: { span: number; reach: number; moved: boolean; done: boolean } | undefined;
@@ -76,8 +82,11 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
   function end() {
     clearTimeout(timer);
     if (doing === 'swim') { ride.finger(null); strand(0, 0, { hold: true }); }
-    if (doing === 'alone') strand(0, 0, { hold: true });
+    if (doing === 'alone' || solo) strand(0, 0, { hold: true });
     if (doing === 'flow') { settings.set({ tide: flow }); acts.flow(null); }
+    if (at?.on === 'whale' && vertical && doing !== 'flow') acts.flow(null);
+    if (at) acts.preview?.(null);
+    solo = false;
     if (led) ride.lead(null);
     if (towed) ride.tow?.(at!.who!, null);
     if (doing === 'pull' && at) { ride.lure(ride.bandOf(at.who!), 0); acts.pull(null, 0, 0); }
@@ -92,12 +101,12 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     sounded = p.t; const [x] = norm(p); strand(Math.round(clamp(.5 + (path[0].y - p.y) / k * .5) * 3), .7, { hold: true, x });
   }
   function stream(p: Sample) {
-    led = true; ride.lead({ x: clamp((p.x - path[0].x) / (unit() * .34), -1, 1), y: 0 }); if (doing !== 'flow') return;
+    if (doing !== 'flow') return;
     flow = clamp(from + (path[0].y - p.y) / (el.clientHeight * .26)); ride.height(flow); player.setTide(flow); acts.flow(flow);
   }
   /** The animals around a point of the glass. */
   const around = (p: Sample, r: number, found: (who: number, band: number) => void) => { for (let i = 0; i < 9; i++) { const a = i * Math.PI / 4, q = ride.pick(...norm(i ? { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r } : p)); if (q.on === 'calf' && q.who !== undefined && q.who !== at?.who) found(q.who, q.band); } };
-  /** Onto another animal: sideways it counts at once, from above or below only when the finger stays there. So pulling closer never pairs by accident. */
+  /** Once a duet is armed, onto another animal: sideways it counts at once, from above or below only when the finger stays there. So pulling closer never pairs by accident. */
   function meet(p: Sample) {
     if (!ride.pair || p.t - looked < 50) return; looked = p.t;
     let other = -1; around(p, NEAR, (who) => { if (!mates.has(who) && (other < 0 || who === meets?.who)) other = who; });
@@ -108,15 +117,27 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
   const met = (p: Sample) => !!meets && (Math.abs(p.x - path[0].x) > .9 * Math.abs(p.y - path[0].y) || p.t - meets.since > STAYS);
   /** Towards you is down to where you sit, in the lower middle, also for one that swims right beside you. */
   function pull(p: Sample) {
+    if (vertical && !solo) {
+      if (doing !== 'pull') return;
+      const { who, band } = at!;
+      const by = (path[0].y - p.y) / (unit() * .34);
+      ride.lure(band, clamp(by, -1, 1));
+      acts.pull(who!, band, clamp(from + by, 0, 2));
+      return;
+    }
     ride.tow?.(at!.who!, ...norm(p)); towed = true; if (doing !== 'pull') return;
     const X = (1 + ride.lantern.x) * el.clientWidth / 2 - path[0].x, Y = Math.max(el.clientHeight * .95 - path[0].y, el.clientHeight * .25), l = Math.hypot(X, Y);
     const by = ((p.x - path[0].x) * X + (p.y - path[0].y) * Y) / l / (unit() * .38), band = ride.bandOf(at!.who!); if (band < 0) return;
     const had = met(p); meet(p); const now = met(p); if (now && !had) buzz(12);
+    if (vertical) {
+      acts.preview?.({ who: at!.who!, band, level: from, to: now ? meets!.who : undefined });
+      return;
+    }
     // Over another one it is a visit, not a level: its part stands again where it was.
     ride.lure(band, now ? 0 : clamp(by * 1.4, -1, 1)); acts.pull(at!.who!, band, now ? from : clamp(from + by * 1.3, 0, 2), now ? meets!.who : undefined);
   }
-  /** Rain falls down, waves come down, a voice comes closer: down is always more. */
-  function heap(p: Sample) { const v = clamp(from + (p.y - path[0].y) / (el.clientHeight * .20), 0, 2); ride.pullThing?.(thing!.id, v); acts.thing?.(thing!.id, v); }
+  /** The same vertical scale applies to every sound. */
+  function heap(p: Sample) { const v = clamp(from + (vertical ? -1 : 1) * (p.y - path[0].y) / (el.clientHeight * .20), 0, 2); ride.pullThing?.(thing!.id, v); acts.thing?.(thing!.id, v); }
   const thingAt = (p: Sample) => {
     let best: Thing | undefined, least = 1; const [x, y] = norm(p), w = el.clientWidth / 2, h = el.clientHeight / 2;
     for (const t of ride.things ?? []) { const d = Math.hypot((t.x - x) * w, (t.y - y) * h) / clamp(t.r * h, 26, 64); if (t.on && d < least) { least = d; best = t; } }
@@ -130,6 +151,7 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
 
   function down(e: PointerEvent) {
     if (e.button !== 0 || contacts.size >= 2) return;
+    if (vertical && contacts.size && (doing === 'pull' || doing === 'flow' || doing === 'thing' || solo)) return;
     const p = point(e); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); contacts.set(e.pointerId, p);
     if (contacts.size === 2) {
       end(); wakes = false; acts.dragged(true); pair = { span: span(), reach: zoom(), moved: false, done: false };
@@ -147,11 +169,17 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     if (at.on === 'whale') { ride.touched(at, x, y); strand(at.band, 1, { for: 1.6, x }); buzz(8); }
     else if (at.on === 'calf') { ride.touched(at, x, y, .7); buzz(6); if (beats) strand(at.band, .9, { for: .3, x }); }
     else thing = thingAt(p);
+    if (vertical) {
+      if (at.on === 'whale') acts.flow(settings.get().tide);
+      else if (at.on === 'calf' && at.who !== undefined) acts.preview?.({ who: at.who, band: at.band, level: acts.level(at.band) });
+      else if (thing) acts.preview?.({ id: thing.id, level: thing.level });
+    }
     timer = window.setTimeout(() => {
-      if (!at || doing) return;
+      if (!at || doing || vertical && (thing || at.on === 'whale')) return;
+      solo = vertical && at.on === 'calf';
       if (at.on === 'whale' || at.on === 'calf') { doing = 'alone'; strand(at.band, 1, { hold: true, alone: true, x }); ride.touched(at, x, y, 1.2); buzz(20); acts.did('ocean-alone'); }
       else { doing = 'done'; ride.gather(); buzz(14); acts.did('ocean-gather'); for (let b = 0; b < 4; b++) strand(b, .8, { after: b * .45, for: 4.5 - b * .45 }); }
-    }, HOLD_MS);
+    }, vertical && at.on === 'calf' ? 1000 : HOLD_MS);
   }
   function move(e: PointerEvent) {
     if (!contacts.has(e.pointerId)) return;
@@ -166,12 +194,12 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     if (path.length < 600) path.push(p); else path[path.length - 1] = p;
     const dx = p.x - path[0].x, dy = p.y - path[0].y, far = Math.hypot(dx, dy), who = at.on === 'calf' && at.who !== undefined && ride.bandOf(at.who) >= 0 ? at.who : undefined;
     if (far > 12) { clearTimeout(timer); if (onLamp) acts.dragged(true); }
-    if (doing === 'alone' && far > 26) { doing = ''; strand(0, 0, { hold: true }); }
-    if (!doing && far > 12) {
+    if (doing === 'alone' && far > 26) { doing = ''; if (!solo) strand(0, 0, { hold: true }); }
+    if (!doing && far > (vertical && (at.on === 'whale' || who !== undefined || thing) ? 3 : 12)) {
       beats = undefined;
       if (at.on === 'whale') { doing = 'flow'; from = flow = settings.get().tide; acts.did('ocean-flow'); }
       else if (who !== undefined) { doing = 'pull'; from = acts.level(ride.bandOf(who)); acts.did('ocean-pull'); mates = new Set(); for (const r of [NEAR, 2 * NEAR]) around(path[0], r, (other) => mates.add(other)); }
-      else if (thing && ride.pullThing && Math.abs(dy) > 1.4 * Math.abs(dx)) { doing = 'thing'; from = thing.level; acts.did('ocean-thing'); }
+      else if (thing && ride.pullThing && (vertical || Math.abs(dy) > 1.4 * Math.abs(dx))) { doing = 'thing'; from = thing.level; acts.did('ocean-thing'); }
       else { doing = 'swim'; acts.did('ocean-swim'); }
       buzz(5);
     }
@@ -190,8 +218,8 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     if (was === 'pull' && where?.who !== undefined) {
       const who = where.who, band = ride.bandOf(who), other = met(p) ? meets?.who : undefined;
       // Thrown or led to another one, it was never a matter of loud or soft: that stands where it stood.
-      if (ride.free && thrown(whole, el.clientWidth)) { acts.pull(who, band, from); end(); ride.free(who); buzz(14); acts.did('ocean-free'); acts.freed?.(who, band); return; }
-      if (other !== undefined) { acts.pull(who, band, from); end(); if (ride.pair?.(who, other)) { buzz(20); acts.did('ocean-pair'); acts.paired?.(who, other); } return; }
+      if ((!vertical || solo) && ride.free && thrown(whole, el.clientWidth)) { acts.pull(who, band, from); end(); ride.free(who); buzz(14); acts.did('ocean-free'); acts.freed?.(who, band); return; }
+      if ((!vertical || solo) && other !== undefined) { if (!vertical) acts.pull(who, band, from); end(); if (ride.pair?.(who, other)) { buzz(20); acts.did('ocean-pair'); acts.paired?.(who, other); } return; }
     }
     end();
     if (!first || !where) return;

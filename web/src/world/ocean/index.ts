@@ -127,6 +127,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let last = 0, asp = 1, maxFps = 30, awake = -9, sunH = .56, sunGo = .56, dark = 0, darkGo = 0, drift = 0, stick: Stick | null = null, hold: Stick = { x: 0, y: 0 };
   const gaze = new Eye();
   let go = 0, run = 0, full = .5, fullGo = .5, far = 0, V = viewOf(PITCH, 0), roll = 0, kel = ground.leaves(drive.x, drive.z), look = [0, 0, 0, 0], arrive = 0, eyeY = 2, down = PITCH, lift = 0, wet = !drive.dry, day = dayAt(new Date().getHours()), dayGo = day, hour = new Date().getHours(), looked = 0;
+  let highlighted: number | null = null;
   let watched: Animal | undefined, watchedTo = 0;
   let arc: V3 = [0, 0, 0], sit = { M: turn(Math.PI / 2, 0, 0), bow: [0, 0] as readonly number[] }, slidX = 0;
   let calm = 0, calmGo = 0, breath = 0, rest = 0, restGo = 0, ring = [0, 0, 0, 0], tilt = [0, 0], tiltGo = [0, 0], light = .56, beat: Beat | undefined, levels: readonly number[] = [1, 1, 1, 1];
@@ -351,7 +352,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
-    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
+    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
@@ -508,7 +509,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     eyes.begin(w, h, pace.tier);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (w_ < 1) {
-    for (const a of life.all) dress(a, drive, .16 + .22 * kel + (a.guest ? 0 : .9 * (notes[a.band] ?? 0) * life.close[a.band]));
+    for (const a of life.all) dress(a, drive, (a.id === highlighted ? 1.1 : .16) + .22 * kel + (a.guest ? 0 : .9 * (notes[a.band] ?? 0) * life.close[a.band]));
     /** You and everybody else: first those in the water, and over the clouds, softly, those in the air. */
     const all = (dry: boolean) => {
     if (present() && dry === (airy && body.C[1] > UP)) {
@@ -597,6 +598,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const ocean: OceanView = {
     ocean: true, onPlace: undefined, onJoin: undefined, onTune: undefined,
     lead(to) { if (to || stick) wake(); stick = to && { x: clamp(to.x, -1, 1), y: clamp(to.y, -1, 1) }; if (!to) hold = { x: hold.x, y: hold.y }; },
+    highlight(who) { highlighted = who; wake(); },
     get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
     get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: a ? life.close[b] : 0, name: KIND[c.kind].name }; }); },
     bandOf: (who) => { const a = life.of(who); return a && !a.guest ? a.band : -1; },

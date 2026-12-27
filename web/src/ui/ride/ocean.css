@@ -8,12 +8,6 @@
 .ocean-name[data-on] { opacity:1; transition-duration:.5s,.9s; } .ocean-name:not([data-on]) button { visibility:hidden; }
 .ocean-name button { flex:none; display:grid; place-items:center; width:52px; height:52px; margin:2px -26px 0 -4px; color:var(--cream); pointer-events:auto; touch-action:manipulation; filter:drop-shadow(0 1px 5px rgba(3,14,26,.7)); -webkit-tap-highlight-color:transparent; } .ocean-name button[aria-pressed=true] { color:var(--on); } .ocean-name button:active { transform:scale(.86); }
 
-/* what a finger holds: its name, and a thin bow that says how much */
-.ocean-tag { position:absolute; left:0; top:0; width:0; height:0; }
-.ocean-tag > * { position:absolute; bottom:0; } .ocean-tag b { bottom:18px; font:400 calc(32 * var(--u))/1.1 var(--serif); text-transform:capitalize; white-space:nowrap; } .ocean-tag b::first-letter { text-transform:capitalize; }
-.ocean-tag .bow-line { bottom:-10px; } .ocean-tag small { bottom:-34px; font:600 17px/1.2 var(--sans); }
-.ocean-tag[data-side=right] > * { left:52px; } .ocean-tag[data-side=left] > * { right:52px; }
-.ocean-flow { position:absolute; left:0; right:0; top:34%; margin:0; text-align:center; font:400 calc(50 * var(--u))/1 var(--serif); }
 
 /* one line above the light: a word of help, or what just happened */
 .ocean-line { position:absolute; left:8%; right:8%; bottom:calc(max(calc(18 * var(--u)),env(safe-area-inset-bottom)) + 92px); margin:0; text-align:center; text-wrap:balance; font:400 calc(31 * var(--u))/1.12 var(--serif); animation:ocean-come .8s both; } .ocean-line:empty { display:none; }

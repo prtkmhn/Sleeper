@@ -127,3 +127,53 @@ it('says every move in the words of the place', async () => {
   const { OCEAN_MOVES } = await import('./ocean-hand'), { say } = await import('./hand');
   for (const m of OCEAN_MOVES) for (const text of [m.text, m.move, m.does]) expect(say(text, { name: 'manta', ground: 'the sand' })).not.toMatch(/[{}]/);
 });
+
+describe('upright mixer on the ride and Sound page', () => {
+  async function mixer() {
+    off();
+    const { oceanHand } = await import('./ocean-hand');
+    const log = (name: string) => (...args: unknown[]) => { calls.push([name, ...args]); return true; };
+    const ride = {
+      pick: (x: number) => x < -.9 ? spot : { on: 'calf', band: 1, who: x < -.4 ? 2 : x < .3 ? 3 : 4 },
+      touched: log('touch'), lead: log('lead'), lure: log('lure'), tow: log('tow'), pair: log('pair'),
+      height: log('height'), bandOf: (who: number) => who === 1 ? 0 : 1,
+      lantern: { x: 0, y: -.25, r: .1 },
+    } as unknown as OceanView;
+    spot = { on: 'calf', who: 1, band: 0 };
+    off = oceanHand(pad as unknown as HTMLElement, null, ride, () => 0, {
+      preview: log('preview'), level: () => 1, pull: (...a) => pulls.push(a), flow: v => flows.push(v),
+      did() {}, tap() {}, dragged() {},
+    });
+  }
+  it('crosses three others without pairing, towing, steering or changing their levels', async () => {
+    await mixer();
+    stroke(12, 410, 360, 330, 800);
+    expect(pulls.length).toBeGreaterThan(3);
+    expect(pulls.filter(([who]) => who !== null).every(([who, band, level]) => who === 1 && band === 0 && level > 1)).toBe(true);
+    for (const action of ['pair', 'tow', 'lead']) expect(names()).not.toContain(action);
+    stroke(12, 410, 360, 490, 800);
+    expect(pulls[pulls.length - 2][2]).toBeLessThan(1);
+  });
+  it('arms a duet only after one second of solo, and releases the hold', async () => {
+    await mixer();
+    touch('pointerdown', 1, 12, 410, 0);
+    vi.advanceTimersByTime(999);
+    expect(sent).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(sent[0]).toMatchObject({ alone: true, band: 0 });
+    touch('pointermove', 1, 340, 410, 1800);
+    touch('pointerup', 1, 340, 410, 2000);
+    expect(last('pair')).toEqual(['pair', 1, 4]);
+    expect(sent[sent.length - 1]).toMatchObject({ amount: 0 });
+  });
+  it('keeps intermediate tide settings and both endpoints without steering', async () => {
+    await mixer();
+    spot = { on: 'whale', band: 1 };
+    for (const value of [0, .18, .43, .78, 1, .5]) {
+      stroke(12, 440, 135, 440 - (value - settings.get().tide) * 208, 700);
+      expect(settings.get().tide).toBeCloseTo(value);
+      expect(tides[tides.length - 1]).toBeCloseTo(value);
+    }
+    expect(names()).not.toContain('lead');
+  });
+});

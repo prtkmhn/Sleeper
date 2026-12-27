@@ -6,8 +6,8 @@ import { everyFrame } from '../../../world/pace';
 import { crewOf } from '../../ride/crew';
 import { guess, useRide, useUnit, type Box } from '../../ride/kit';
 import { oceanHand } from '../../ride/ocean-hand';
-import { Held, type Holds } from '../Held';
-import { Bow, Sheet } from '../kit';
+import { Held, TideThread, type Holds } from '../Held';
+import { Sheet } from '../kit';
 import { settle, type NameAt } from '../music/laying';
 import { levelOf, setLevel } from './level';
 import './sound.css';
@@ -16,7 +16,7 @@ import './sound.css';
 export const STAND_IN: readonly Thing[] = [['rain', 'Rain', .30, .74], ['wind', 'Wind', -.50, .60], ['waves', 'Waves', .34, .40], ['melody', 'Melody', .40, .02], ['bass', 'Bass', -.44, -.26]].map(([id, name, x, y]) => ({ id, name, x, y, r: .14, on: true, level: 1 }) as Thing);
 const PARTS = ['bass', 'pad', 'bells', 'arp'] as const;
 
-/** You mix by touching the real thing: pull the rain down and it rains. The animals are pulled here just as outside. */
+/** You mix by touching the real thing: lift the rain and it rains. The animals are pulled here just as outside. */
 export function Sound() {
   const { ride, world, go, back } = useRide(), sea = isOcean(ride) ? ride : undefined;
   return <Sheet title="Sound" bare door="sound" more={[{ label: 'Every slider', onClick: () => go('mix') }, { label: 'Nature', onClick: () => go('nature') }, { label: 'Noise', onClick: () => go('noise') }, { label: 'Ready mixes', onClick: () => go('ready') }]}>{(box) =>
@@ -24,15 +24,22 @@ export function Sound() {
 }
 function Mixes({ ride, zoom, box, back }: { ride?: OceanView; zoom(to?: number): number; box: Box; back(): void }) {
   useSession(); const st = useSettings(), song = soundingModeId(), u = useUnit(), wide = Math.round(Math.max(118, 134 * u)), pad = useRef<HTMLDivElement>(null), refs = useRef(new Map<string, HTMLDivElement>()), [held, setHeld] = useState<Holds | null>(null), [seen, setSeen] = useState('');
+  const active = useRef<{ id: string; pointer: number; y: number; value: number }>();
+  const [flow, setFlow] = useState<number | null>(null);
   const all = useRef<readonly Thing[]>(STAND_IN), room = useRef(box); room.current = box; all.current = ride?.things?.length ? ride.things : STAND_IN;
-  const pull = (id: string, v: number) => { ride?.pullThing?.(id, v); setLevel(id, v); };
+  const pull = (id: string, v: number) => {
+    const level = Math.max(0, Math.min(2, v));
+    ride?.pullThing?.(id, level);
+    setLevel(id, level);
+    if (active.current) setHeld({ id, level });
+  };
   // The same hand as outside. The picture answers it behind this page: animals come closer, the rain gets thick, and open water still takes you along.
   useEffect(() => {
     if (!ride) return;
     const level = (band: number) => { const s = soundingModeId(); return levelOf(PARTS[band], s); };
-    return oceanHand(pad.current!, null, crewOf(ride) as OceanView, zoom, { did() {}, tap: back, flow() {}, dragged() {}, level,
+    return oceanHand(pad.current!, null, crewOf(ride) as OceanView, zoom, { preview: setHeld, did() {}, tap: back, flow: setFlow, dragged() {}, level,
       pull(who, band, v, to) { if (who === null) { setHeld(null); return; } setHeld({ who, band, level: v, to }); setTrim(PARTS[band], Math.round(v * 50) / 50); },
-      thing(id, v) { setHeld(null); if (id !== null) setLevel(id, v); } });
+      thing(id, v) { setHeld(id === null ? null : { id, level: v }); if (id !== null) setLevel(id, v); } });
   }, [ride]);
   // Each name stands at its thing and goes along with it; two never lie on each other.
   useEffect(() => {
@@ -47,7 +54,28 @@ function Mixes({ ride, zoom, box, back }: { ride?: OceanView; zoom(to?: number):
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
   }, [wide, seen]);
   return <><div ref={pad} className="sound-pad" aria-hidden="true" />
-    <div className="things" role="group" aria-label="What sounds here">{all.current.filter((t) => !seen || seen.split(',').includes(t.id)).map((t) => { const v = levelOf(t.id, song, st);
-      return <div key={t.id} ref={(el) => { if (el) refs.current.set(t.id, el); else refs.current.delete(t.id); }} className="thing" data-off={v < .02 || undefined}><b aria-hidden="true">{t.name}</b><Bow name={t.name} value={v / 2} rest={.5} wide={wide} says={v < .02 ? 'off' : Math.abs(v - 1) < .03 ? 'as written' : v < 1 ? 'softer' : 'louder'} onChange={(x) => pull(t.id, x * 2)} /></div>; })}</div>
+    <div className="things" data-mixing={!!held || flow !== null || undefined} role="group" aria-label="What sounds here">{all.current.filter((t) => !seen || seen.split(',').includes(t.id)).map((t) => { const v = levelOf(t.id, song, st);
+      return <div key={t.id} ref={(el) => { if (el) refs.current.set(t.id, el); else refs.current.delete(t.id); }} className="thing" data-off={v < .02 || undefined}
+        role="slider" tabIndex={0} aria-label={t.name} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={2} aria-valuenow={v}
+        aria-valuetext={v < .02 ? 'off' : Math.abs(v - 1) < .03 ? 'as written' : v < 1 ? 'softer' : 'louder'}
+        onKeyDown={e => {
+          const next = { ArrowUp: v + .05, ArrowDown: v - .05, Home: 0, End: 2 }[e.key];
+          if (next !== undefined) { e.preventDefault(); pull(t.id, next); }
+        }}
+        onPointerDown={e => {
+          if (active.current || !e.isPrimary) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          active.current = { id: t.id, y: e.clientY, value: v, pointer: e.pointerId };
+          setHeld({ id: t.id, level: v });
+        }}
+        onPointerMove={e => {
+          const a = active.current;
+          if (a?.pointer === e.pointerId) pull(a.id, a.value + (a.y - e.clientY) / (innerHeight * .20));
+        }}
+        onLostPointerCapture={e => {
+          if (active.current?.pointer === e.pointerId) { active.current = undefined; setHeld(null); }
+        }}>
+        <b>{t.name}</b><i aria-hidden="true"><span style={{ height: v * 50 + '%' }} /></i></div>; })}</div>
+    {ride && <TideThread ride={ride} show={flow !== null} value={flow ?? st.tide} teach={false} />}
     {held && ride && <Held ride={ride} held={held} />}</>;
 }

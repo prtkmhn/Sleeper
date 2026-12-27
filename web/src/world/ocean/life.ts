@@ -57,6 +57,7 @@ const WHOLE = new Set<Answer>(['loop', 'spin', 'breach', 'back', 'spyhop']);
 export interface Around {
   x: number; y: number; z: number; way: number; climb: number; speed: number; /** How fast you turn, radians a second. */ turn?: number; /** 0..1: so much grows here that they keep closer. */ dense?: number;
   /** Half of what you see to the sides, in metres for every metre ahead. */ wide: number;
+  /** School size follows the stream independently of the player trim. */ density?: number;
   /** 0..2, how loud each part is. */ levels: readonly number[];
   /** 0..1, how strongly each family's own notes sound now. */ notes: readonly number[];
   /** 0 calm .. 1 full; 0..1 everybody rests; 1 or less for those who want little motion. */ full: number; rest: number; still: number;
@@ -172,7 +173,7 @@ export class Life {
     }
     // More or fewer of them: one after the other, never all at once.
     if (this.wait <= 0) for (let b = 0; b < this.cast.length; b++) {
-      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = Math.max(0, amount(o.levels[b] ?? 1, kind.many) - this.freed[b]);
+      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = Math.max(0, amount(o.levels[b] ?? 1, kind.many * (o.density ?? 1)) - this.freed[b]);
       if (mine < want) { this.arrive(b, o); this.wait = this.time < 2 ? 0 : kind.many > 2 ? .35 : 1.1; break; }
       if (mine > want) { let last: Animal | undefined; for (const a of this.all) if (a.band === b && !a.leaving && !a.guest && (!last || a.nth >= last.nth)) last = a; last!.leaving = true; this.wait = .4; break; }
     }

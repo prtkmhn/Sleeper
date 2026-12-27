@@ -25,6 +25,7 @@ export interface OceanView extends RideView {
   /** The song whose place this is, and told when you swim into another one. */
   readonly at: string;
   visit(id: string): void;
+  highlight?(who: number | null): void;
   onPlace: ((song: string) => void) | undefined;
   /** How loud each of the four parts is, 0..2: so many of each family come. */
   levels(now: readonly number[]): void;
