@@ -177,7 +177,7 @@ export const KINDS: Kind[] = [
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.
-  { id: 'ice-arch', home: 'ice', cell: 31.25, size: [9, 12], on: [0, 1], much: .5, wide: 60, tip: .03, sink: .06, paint: 620, here: [['ice', -7.5, -6.5, 12, .5], ['ice', 8, 3, 10.5, -.9], ['ice', -14, 8, 11, 1.2]] },
+  { id: 'ice-arch', home: 'ice', cell: 31.25, size: [9, 12], on: [0, 1], much: .5, wide: 60, tip: .03, sink: .06, paint: 620, here: [['ice', 21, -9, 11, .4], ['ice', 8, 3, 10.5, -.9], ['ice', -14, 8, 11, 1.2]] },
   { id: 'ice-blocks', home: 'ice', cell: 8, size: [1.4, 4.4], on: [0, 1], much: .6, wide: 30, tip: .2, sink: .12, paint: 460, thick: .36 },
   { id: 'ice-shards', home: 'ice', cell: 4, size: [.8, 2.4], on: [0, 1], much: .5, wide: 20, tip: .16, sink: .10, paint: 360 },
   { id: 'ice-teeth', as: 'ice-shards', home: 'ice', hang: true, cell: 4, size: [.8, 2.6], on: [0, 1], much: .62, wide: 20, sink: .08, paint: 360 },
