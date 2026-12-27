@@ -342,7 +342,10 @@ export class LullEngine {
   /** Hand the moment to the band: how far the hour, the weather, the body and a session move it from the song as written. */
   private lean(): void {
     if (!this.band || !this.mode) return;
-    this.band.lean = leanOf(this.mode, this.goal);
+    const lean = this.band.lean = leanOf(this.mode, this.goal);
+    // A song composed live has its own way down into the night.
+    if (this.mode.home && !stageFor(this.mode.id)) lean.level = 1;
+    this.friends.lean = this.bed.bends ? lean : { tempo: 1, energy: 0 };
     this.ocean.setRain(this.goal.layers.rain - this.mode.layers.rain);
   }
 
@@ -484,6 +487,10 @@ export class LullEngine {
     if (this.band) this.tintNoise(color);
   }
 
+  /** The one ocean is on the screen: see Bed.bends. */
+  setBends(on: boolean): void { this.bed.bends = on; this.lean(); }
+  /** How strong it is now against how it is written: the night and falling asleep make it softer. */
+  get strength(): number { return this.smIntensity.y / Math.max(.1, this.mode.intensity.base); }
   /** Which recordings sound when, or none. Their sound itself comes in with process(). */
   setBed(plan: BedPlan): void { this.bed.plan(plan); }
   /** You are between two places: how much of what is heard is the song `id` of the other one, and how the listener has set it. */
@@ -1209,7 +1216,9 @@ export class LullEngine {
     const put = (k: 'wind' | 'fire' | 'crickets') => {
       // The wind over the ice and the glow of the vents belong to those songs.
       const { ambience, share } = this.beside, written = (b.stage.ambience[k] ?? 0) * (1 - share) + (ambience[k] ?? 0) * share;
-      if (written) return lift((this.trims[k] ?? 1) * this.songMix.weather) * written;
+      // A storm outside brings its wind.
+      const storm = k === 'wind' && bed.bends ? 2.5 * Math.max(0, this.goal.layers.wind - this.mode.layers.wind) : 0;
+      if (written || storm) return lift((this.trims[k] ?? 1) * this.songMix.weather) * (written + storm);
       return lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
     };
     const wind = put('wind'), fire = put('fire'), night = put('crickets');

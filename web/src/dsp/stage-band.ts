@@ -244,7 +244,8 @@ export class StageBand {
   private get carried() { return !!this.bed?.strands.on; }
 
   private note(s: Seat, midi: number, vel: number, pan: number, hold: number, drum = 0, sustain = false, direct = false, color?: StageInstrument) {
-    if (this.carried) return;
+    // Only the soft beat under your steps goes on in the one ocean.
+    if (this.carried && !(this.bed!.steps && s.inst === 'beat')) return;
     if (s.inst !== 'beat' && !color && hold !== Infinity) return this.voiced(s, s.card.voice, this.within(s, midi), vel, pan, hold, undefined, direct);
     if (s.active >= s.pool.length || (!this.trimsEnabled(s) && this.clock >= s.auditionUntil)) return;
     const life = this.lives[s.part as Voice];
@@ -827,7 +828,7 @@ export class StageBand {
     this.bpm = tempoAt(this.stage, t, this.scale * lift * pace, this.cadence);
     // A recording with its own beat leads; the animals and the drummer keep its time.
     const beat = bed?.eighths(this.stage.swing);
-    if (bed) this.bpm = beat === undefined ? this.bpm * (bed.tempo || this.stage.tempo.start) / this.stage.tempo.start : bed.bpm!;
+    if (bed && !bed.steps) this.bpm = beat === undefined ? this.bpm * (bed.tempo || this.stage.tempo.start) / this.stage.tempo.start : bed.bpm!;
     // Match the energy of held notes to the gesture even when the next
     // subdivision is seconds away. Never retune a running pitched sample.
     this.tempoLift = Math.sqrt(this.bpm / tempoAt(this.stage, t, pace, this.cadence));

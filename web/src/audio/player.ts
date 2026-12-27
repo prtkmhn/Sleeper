@@ -48,7 +48,8 @@ export class LullPlayer {
   mixOf?: (id: string) => { mix: import('../core/mix').SongMix; trims: LayerTrims };
   constructor() { this.beds.onLean = (id, share) => this.send({ type: 'beside', id, share, ...(id && this.mixOf?.(id)) }); }
   /** The one ocean: songs blend as you cross from place to place. Off, they change over as in the Sea and on the ride. */
-  setBlend(on: boolean): void { this.beds.blend(on); }
+  setBlend(on: boolean): void { this.lastBlend = on; this.beds.blend(on); this.send({ type: 'bends', on }); }
+  private lastBlend = false;
   /** So much of what you hear here belongs to the song of the place beside. */
   near(id: string, share: number): void { this.beds.near(id, share); }
 
@@ -173,6 +174,7 @@ export class LullPlayer {
     this.send({ type: 'ambience', a: this.lastAmbience });
     this.setTide(this.lastTide);
     if (this.lastCarry) this.setCarry(true);
+    if (this.lastBlend) this.send({ type: 'bends', on: true });
     for (const [slot, { voice, pan, level }] of this.friends) this.conduct({ kind: 'friend', slot, voice, pan, level });
     loadBank((bank, buffers) => {
       if (ctx !== this.ctx) return;

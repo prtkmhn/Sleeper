@@ -82,9 +82,9 @@ export class LiveSongs {
         const g = s.gain * Math.sin(s.now * Math.PI / 2);
         this.left[i] += l[i] * g; this.right[i] += r[i] * g;
       }
-      // The mean of the whole song up to now, later of the last minute and a half: quiet passages stay quiet.
+      // The mean of the whole song up to now, later of the last minute and a half: quiet passages stay quiet, and so does the night.
       const dt = n / this.sr;
-      s.heard += dt; s.power += (sum / n - s.power) * dt / Math.min(90, TRUST + s.heard);
+      s.heard += dt; s.power += (sum / n / Math.max(.05, s.engine.strength ** 2) - s.power) * dt / Math.min(90, TRUST + s.heard);
       if (!s.goal && s.now <= 0) { s.id = ''; s.engine.pause(); }
     }
     return any;

@@ -48,6 +48,10 @@ export class Bed {
   lean = 0;
   /** What fits while the first piece is still on its way. */
   home: number[] = [0];
+  /** The one ocean: the hour, the weather and your body bend a recording too, and in Move your steps have their beat. The Sea and the ride do without. */
+  bends = false;
+  /** They do now. */
+  steps = false;
   /** A song that is composed while it plays, in place of a recording (live-song.ts). */
   live?: BedCue;
   private cues: BedCue[] = [];
@@ -168,7 +172,8 @@ export class Bed {
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
-    this.beat = this.bass;
+    this.steps = this.bends && band.cadence !== undefined;
+    this.beat = this.steps ? .75 : this.bass;
     // Only the recording is measured, before the slider and the hand change it.
     this.near += (this.sum / (dt * this.sr) - this.near) * Math.min(1, dt / .7);
     this.far += (this.near - this.far) * Math.min(1, dt / 10);
@@ -178,7 +183,7 @@ export class Bed {
     this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);
     this.gain = LEVEL * this.stand * band.pulsing;
     // A little darker when calm, open when full.
-    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * band.fill))) / this.sr);
+    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * (band.fill + (this.bends ? 1.6 * band.lean.light : 0))))) / this.sr);
     this.turn += ((band.stage.spatial ? 1 : 0) - this.turn) * Math.min(1, dt);
     if (this.turn > 0.001) this.rotation.aim(this.time, dt * this.sr);
   }
