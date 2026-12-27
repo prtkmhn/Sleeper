@@ -72,3 +72,11 @@ describe('iOS copies of shared files', () => {
     }
   });
 });
+
+// A Mac takes Names.tsx and names.ts for one module, and the app cannot be built there.
+it('no two modules differ only in capitals', () => {
+  const src = join(__dirname, '..', 'src'), all = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => f.replace(/\.tsx?$/, ''));
+  const seen = new Map<string, string>(), twice: string[] = [];
+  for (const f of all) { const was = seen.get(f.toLowerCase()); if (was && was !== f) twice.push(`${was} and ${f}`); seen.set(f.toLowerCase(), f); }
+  expect(twice).toEqual([]);
+});

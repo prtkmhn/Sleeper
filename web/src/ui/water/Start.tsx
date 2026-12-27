@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { settings } from '../../state/store';
 import { Play } from '../icons';
 import { Glyph } from '../ride/glyphs';
@@ -22,8 +22,22 @@ function word(): [number, number][] {
 interface Props { onStart(): void; onDone(): void }
 /** The first screen, in the world where Lull opens. */
 export function Start(props: Props) {
-  const [ride] = useState(() => settings.get().look === 'ride');
-  return ride ? <StartRide {...props} /> : <StartSea {...props} />;
+  const [{ look, whole }] = useState(settings.get);
+  if (look === 'ride' && whole) return <Already onDone={props.onDone} />;
+  return look === 'ride' ? <StartRide {...props} /> : <StartSea {...props} />;
+}
+
+/** In the ocean there is no first screen: you are already there, and it greets you itself. */
+function Already({ onDone }: Pick<Props, 'onDone'>) { const done = useRef(onDone); done.current = onDone; useEffect(() => done.current(), []); return null; }
+/** The ocean greets you by the hour. */
+export const hello = (hour: number) => hour < 5 || hour >= 22 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+/** 7:10, as clocks here write it; morning or evening is already said. */
+const hourOf = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s*[AP]\.?M\.?$/i, '');
+/** What it says while nothing has sounded yet: a greeting, the song it picked for this minute, and what to do. A touch anywhere begins; the line itself is a button for the keys and for a voice. */
+export function StartOcean({ song, picked, now, onBegin, words }: { song: string; /** It chose the song itself. */ picked: boolean; now: number; onBegin(): void; words: Ref<HTMLDivElement> }) {
+  const d = new Date(now);
+  return <section className="ocean-open" aria-label="Lull"><div ref={words} className="ocean-hello"><h1>{hello(d.getHours())}</h1><p>{song}{picked ? `, picked for ${hourOf(d)}` : ''}</p></div>
+    <button type="button" className="ocean-begin" onClick={onBegin}>Touch to begin</button></section>;
 }
 
 /** On the ride: its name, one line, one button where the middle button will always be. The picture is all the rest. */

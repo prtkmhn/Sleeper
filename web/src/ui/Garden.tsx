@@ -15,6 +15,9 @@ import { endSession, getSession, rateNight, recoverAudio, selectMode, SLEEPY, so
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
+import { seaMix } from '../world/ocean/heard';
+import { writtenAt } from './ocean/sound/level';
+import { AgeWords } from './ocean/Age';
 import { conductGesture } from './gestures';
 import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
@@ -80,6 +83,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       sh.promise = open.then((create) => create(el, {
         scene: getSessionScene(),
         level: urlLevel(),
+        mount: settings.get().mount, onMount: (mount) => settings.set({ mount }),
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),
         onReefFrame: () => sh.reef(),
         onLost: () => sh.listen({ state: 'flat', text: '', f: 1 }),
@@ -93,7 +97,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.reef = () => { if (!dead) setReefVisible(true); };
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
-      .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
+      .catch((e) => { if (import.meta.env.DEV) console.warn('world', e); if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
     const vis = () => { const w = sh.world; if (!w) return; if (document.hidden || resting.on) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
@@ -144,8 +148,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The ride has one sky so far. The ocean map and the Journey of Life open in the sea they were made for.
   // A phone can take the picture away. It is drawn anew, and if that fails too the sea, with its buttons, takes over for this visit.
   const [falls, setFalls] = useState(0);
+  // The one ocean shows its ages itself.
   // Back on the ride while the Journey still plays: nothing is lost, and Tools leads down to it again.
-  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || !era && !closingJourney);
+  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || st.whole || !era && !closingJourney);
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
   useRideRoot(ride, homeOf(s.modeId));
@@ -246,6 +251,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const alive = era && Object.fromEntries(VOICES.filter(v => era.music.sings[v]).map(v => [v, 1]));
     api?.setMix?.(alive ?? { ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
   }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
+  // The one ocean shows every sound by itself.
+  const heard = JSON.stringify(seaMix(mode.id, mix, st.trims[mode.id] ?? {}, (n) => writtenAt(n, mode.id, st)));
+  useEffect(() => { api?.hear?.(JSON.parse(heard)); }, [api, heard]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
@@ -515,8 +523,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
           <p>The Journey is complete. Stay with the water a little longer.</p>
         </section>
       )}
-      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
-      {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
+      {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && (ride && st.whole ? <AgeWords name={zone.name} when={zone.feel} line={zone.line} stamp={zone.stamp} /> : <ZoneCard {...zone} />)}
+      {era && !closingJourney && !mapOn && !(ride && st.whole) && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
         {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}
           style={{['--light' as string]:STAGES[stagesIn(w)[0]].look.palette[3]}}>{WORLD_NAME[w]}</button>)}

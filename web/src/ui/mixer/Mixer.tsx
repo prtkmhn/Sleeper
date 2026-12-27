@@ -9,6 +9,7 @@ import {
   chooseMix, freePart, hearOnly, keepMix, resetTrims, setHush, setMixLevel, setNature, setPart, setTrim, setTune, setVolume, soundingModeId, useSession,
 } from '../../state/session';
 import { useSettings } from '../../state/store';
+import { aloneMix } from './alone';
 import { animalName } from '../fish';
 import { Heart, Undo } from '../icons';
 import { More, Sheet } from '../Sheet';
@@ -21,10 +22,10 @@ import './mixer.css';
 
 const ROLE: Partial<Record<Part, string>> = { bells: 'sings the melody', arp: 'plays the light, quick notes', pad: 'holds the long chords', bass: 'carries the low notes', pulse: 'keeps the beat' };
 const SCENERY: Record<string, { name: string; icon: ReactNode }> = { kelpStalks: { name: 'kelp', icon: KELP_ICON }, reefPulse: { name: 'reef', icon: REEF_ICON }, stones: { name: 'stones', icon: STONES_ICON } };
-const nameOf = (species: string) => SCENERY[species]?.name ?? animalName(species);
+export const nameOf = (species: string) => SCENERY[species]?.name ?? animalName(species);
 const GROUPS = ['Players', 'Nature', 'Whole song'] as const;
 type Group = (typeof GROUPS)[number];
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const same = (a: Mixed, b: Mixed) => JSON.stringify([songMix(a.mix), a.trims]) === JSON.stringify([songMix(b.mix), b.trims]);
 
 /** The mixing station of a song: everything that sounds in it, and every sound of nature that could. */
@@ -65,16 +66,7 @@ export function Mixer({ onClose, noiseFirst }: { onClose(): void; noiseFirst?: b
   const faders = lists[group], on = faders.find((f) => f.id === chosen[group]) ?? faders[group === 'Players' ? 1 : 0];
 
   // One sound alone, for as long as it is being listened to.
-  const aloneMix = (what: string): Mixed & { hush?: number } => {
-    const none: Record<string, number> = {}, own = (v: number) => v || 1;
-    for (const n of NATURE_NAMES) none[n] = 0;
-    if (what === 'noise') return { mix: { music: 0 }, trims: none, hush: own(st.hush) };
-    if (what in NATURE_LOOK) return { mix: { music: 0, sea: 1, weather: 1 }, trims: { ...none, [what]: own(natureLevel(id, what as never, mix, trims)) } };
-    const quiet = { ...none, ...Object.fromEntries(parts.map((p) => [p, p === what ? own(trims[p] ?? 1) : 0])) };
-    // An animal in front of everyone sings much louder than in the song; alone it should be as loud as the song was.
-    return { mix: { ...st.mixes[id], music: own(mix.music), recording: what === 'recording' ? own(mix.recording) : 0, animals: own(mix.animals) * ALONE, rhythm: what === 'rhythm' ? own(mix.rhythm) : what === 'recording' ? 0 : 1 }, trims: quiet };
-  };
-  useEffect(() => { if (alone) hearOnly(aloneMix(alone)); }, [alone, id, st.mixes, st.trims, st.hush, st.hushColor]);
+  useEffect(() => { if (alone) hearOnly(aloneMix(alone, id, st)); }, [alone, id, st.mixes, st.trims, st.hush, st.hushColor]);
   useEffect(() => () => hearOnly(null), []);
   const lead = parts.find((p) => p === alone);
   // Alone it keeps playing: no rests while the others would have had their turn.
@@ -159,7 +151,6 @@ function Crew({ mates }: { mates: ReturnType<typeof useCrew> }) {
   </section>;
 }
 
-const ALONE = .45;
 const ABOUT: Record<string, string> = {
   recording: 'The recorded piece underneath everything.', rhythm: 'The low pulse and the beat.', volume: 'How loud Lull is.',
   music: 'The recording and the animals together.', animals: 'Every animal at once.', ambience: 'All the sea and weather.',

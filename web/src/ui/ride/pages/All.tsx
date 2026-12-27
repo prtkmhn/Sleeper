@@ -49,7 +49,7 @@ function Tools({ item, vote, loop, hand }: { item: Item; vote?: Vote; loop: bool
 }
 
 /** One recording. Only the one that is open changes while it plays. */
-const Piece = memo(({ item, shape, on, status, vote, loop, listen, hand }: { item: Item; shape: number[]; on: boolean; status?: Status; vote?: Vote; loop: boolean; listen: Listen; hand: Hand }) => {
+export const Piece = memo(({ item, shape, on, status, vote, loop, listen, hand }: { item: Item; shape: number[]; on: boolean; status?: Status; vote?: Vote; loop: boolean; listen: Listen; hand: Hand }) => {
   const busy = on && (status === 'playing' || status === 'loading'), by = item.by.replace(/^.* by /, '');
   return <li className="piece" data-on={on || undefined} data-never={vote === 'Pass' || undefined} aria-current={on || undefined}>
     <button type="button" className="piece-play" aria-label={`${busy ? 'Pause' : 'Play'} ${item.title}, ${item.by}, ${clock(item.seconds)}`} onClick={() => hand.tap(item)}>
@@ -63,7 +63,7 @@ const Piece = memo(({ item, shape, on, status, vote, loop, listen, hand }: { ite
 });
 const HEIGHT = ['High', 'Middle', 'Low'];
 /** One animal alone, at its three heights. */
-function Animal({ who, song, items, open, status, votes, loop, listen, hand }: { who: string; song: string; items: Item[]; open?: Item; status: Status; votes: ReturnType<typeof readFeedback>; loop: boolean; listen: Listen; hand: Hand }) {
+export function Animal({ who, song, items, open, status, votes, loop, listen, hand }: { who: string; song: string; items: Item[]; open?: Item; status: Status; votes: ReturnType<typeof readFeedback>; loop: boolean; listen: Listen; hand: Hand }) {
   const on = items.find((i) => i.id === open?.id), busy = status === 'playing' || status === 'loading';
   return <li className="piece animal" data-on={!!on || undefined} aria-current={!!on || undefined}>
     <span className="piece-name">{who}<small role={on ? 'status' : undefined}>{!on ? song : status === 'loading' ? 'One moment' : status === 'error' ? 'It could not be played. Tap to try again.' : <Time listen={listen} item={on} />}</small></span>
@@ -76,10 +76,10 @@ function Animal({ who, song, items, open, status, votes, loop, listen, hand }: {
 const SOME = 18;
 const SAID: Record<Vote, string> = { Love: 'You will hear it more often.', Like: 'It stays.', Pass: 'It never plays again.' };
 
-/** Every recording in the app. Each plays alone while your song waits. */
-export function All() {
-  const { sheet, go, say } = useRide(), song = usePause(), { volume } = useSettings(), { playing, endingAt, alarmFiredDay, onBreak } = useSession();
-  const [all, setAll] = useState<Catalogue>(), [failed, setFailed] = useState(false), [filter, setFilter] = useState<Filter>({ song: '', maker: '', loved: false });
+/** What a page with recordings needs: the list, what you think of each, and the one that plays alone while your song waits. */
+export function usePieces(first: Partial<Filter> = {}) {
+  const { say } = useRide(), { volume } = useSettings(), { playing, endingAt, alarmFiredDay, onBreak } = useSession();
+  const [all, setAll] = useState<Catalogue>(), [failed, setFailed] = useState(false), [filter, setFilter] = useState<Filter>({ song: '', maker: '', loved: false, ...first });
   const [votes, setVotes] = useState(readFeedback), [unsaved, setUnsaved] = useState(false), [loop, setLoop] = useState(false), [many, setMany] = useState(SOME), [ways, setWays] = useState(false);
   const [, changed] = useState(0), [listen] = useState(() => new Listen(() => changed((n) => n + 1)));
   const { item, status } = listen, busy = status === 'playing' || status === 'loading', list = useRef<HTMLDivElement>(null), end = useRef<HTMLLIElement>(null);
@@ -125,6 +125,13 @@ export function All() {
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [listen, hand]);
+
+  return { all, failed, filter, show, votes, setVotes, unsaved, loop, many, ways, setWays, listen, item, status, busy, list, end, lines, every, tapes, volume, hand };
+}
+
+/** Every recording in the app. Each plays alone while your song waits. */
+export function All() {
+  const { sheet, go } = useRide(), song = usePause(), { all, failed, filter, show, votes, setVotes, unsaved, loop, many, ways, setWays, listen, item, status, busy, list, end, lines, every, tapes, volume, hand } = usePieces();
 
   // The line is the piece you hear: where the light stands you are, and you can pull it.
   const at = (box: Box) => { const y = box.y0 + 4 + Math.max(44, 42 * box.u) + 16 * box.u, x0 = 30 * box.u, x1 = box.x1 - 30 * box.u; return { y, x0, x1 }; }, far = () => { const { audio, item: i } = listen; return i && listen.status !== 'loading' ? Math.min(1, audio.currentTime / (audio.duration || i.seconds)) : 0; };

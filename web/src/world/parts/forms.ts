@@ -4,6 +4,7 @@ import { type Blade, type Field, type Form, carve, egg, limb, melt, trunk } from
 import type { V3 } from '../math';
 import { angler, FISHES, shoalFish } from './forms-fish';
 import { manta, eagleRay, batRay, whaleShark } from './forms-rays';
+import { WILD } from './forms-wild';
 import { orca, beluga, narwhal, seal, seaLion, seaOtter, dolphin, humpback, blueWhale, spermWhale } from './forms-mammals';
 
 const { sin, cos, exp, max, min, hypot } = Math;
@@ -114,7 +115,7 @@ void paint(Spot s,inout Coat o){
 }` };
 }
 
-const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter: () => seaOtter(), divingOtter: () => seaOtter(true), dolphin, humpback: () => humpback(), babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS };
+const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter: () => seaOtter(), divingOtter: () => seaOtter(true), dolphin, humpback: () => humpback(), babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS, ...WILD };
 const made = new Map<string, Form>();
 export function formOf(id: string): Form | undefined {
   let f = made.get(id);

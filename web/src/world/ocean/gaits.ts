@@ -1,0 +1,124 @@
+// How everybody swims. Not one formula for all of them: a whale rolls its whole weight through a slow wave, a turtle flies with its
+// flippers, a ray curls its wings, a fish rows and then snaps its tail, an octopus closes its arms like an umbrella. The body shader
+// of the ocean knows each of these strokes; the skin, the light and the shapes are the same as on the ride.
+import { formOf } from '../parts/forms';
+import type { V3 } from '../math';
+import { YOU_VS } from './rider';
+
+/** cruise: fins held, the body does the work. row: fins like oars. fly: front flippers beat like wings. lion: one strong pull, then folded away.
+ *  four: two pairs of wings. cross: left and right by turns, as if walking. sail: wings folded, or spread to glide. wing: a ray. ribbon: a wave
+ *  runs down a row of lobes. mola: a fin above and one below scull to the same side. arms: eight arms, open and shut. squid: a rippling hem and arms.
+ *  root: it stands on the ground. you: the one who rides. */
+export const GAITS = ['cruise', 'row', 'fly', 'lion', 'four', 'cross', 'sail', 'wing', 'ribbon', 'mola', 'arms', 'squid', 'root', 'you'] as const;
+export type Gait = (typeof GAITS)[number];
+export type V4 = readonly [number, number, number, number];
+/** What the shader is told about somebody's movement right now. */
+export interface Moves {
+  gait: number;
+  /** How far the tail swings, how far the fins beat, 0 up and down .. 1 from side to side, where the fins are in their stroke. */
+  K: number[];
+  /** Radians of the wave from nose to tail, where along the body it begins (0 nose .. 1 tail), how suddenly it grows, how much the head goes against it. */
+  wave: V4;
+  /** 0..1: fins laid back, the squeeze of a jet, arms or wings spread; and -1..1 how hard it turns to the right. */
+  act: number[];
+  /** Where the front and the hind pair of fins grow out of the body: x, y, z, and how long they are. */
+  hub: number[];
+  /** Where the body is in its stroke. */
+  ph: number;
+}
+
+const V = GAITS.reduce((o, g, i) => ({ ...o, [g]: i }), {}) as Record<Gait, number>;
+export const gaitOf = (g: Gait): number => V[g];
+const upTo = (g: Gait) => `gait<${V[g]}.5`;
+
+export const GAIT_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;
+uniform mat3 M,V;uniform vec3 C,cam,arc,turnHead;uniform float S,asp,ph,F,gait;uniform vec2 bow;uniform vec4 K,wave,act,hub[2];out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
+float part,root;
+void rot(inout vec2 a,float w){float c=cos(w),s=sin(w);a=vec2(c*a.x-s*a.y,s*a.x+c*a.y);}
+// The wave that runs down the body: nothing at the shoulder, all of it at the tail, and the head gives way a little to the other side.
+float wag(float x,float lag){float t=clamp(.5-x,-.1,1.2),e=max(0.,(t-wave.y)/(1.-wave.y));return K.x*(pow(e,wave.z)*sin(ph-wave.x*t-lag)+wave.w*(1.-t)*(1.-t)*sin(ph-wave.x*.45));}
+// An arc of the length s that begins at the angle a and curls by k: how far up, how far out, and the angle at its end.
+vec3 curl(float a,float k,float s){float e=a+k*s;if(abs(k)<.02)return vec3(s*sin(a),s*cos(a),e);return vec3((cos(a)-cos(e))/k,(sin(e)-sin(a))/k,e);}
+// Eight arms, or ten, that trail behind: they open from the mouth outwards, curl, and a wave runs down each of them in its own time.
+void arms(inout vec3 p,vec4 h,float w){float s=h.x-p.x;if(s<=0.)return;vec2 r=vec2(p.y-h.y,p.z);float a=(floor(atan(r.y,r.x)/w)+.5)*w,u=clamp(s/h.w,0.,1.);vec2 o=vec2(cos(a),sin(a)),t=vec2(-o.y,o.x);float d=dot(r,o)-h.z,m=dot(r,t);
+ float k=(-1.5*act.z+.95*K.y*sin(K.w-u*3.1+a*2.)+.5*act.z*sin(a*5.))/h.w,w_=act.z*(1.15+.25*sin(a*3.+1.));vec3 g=curl(w_*.55,k+w_*.9/h.w,s*.35),e=curl(g.z,k*1.4,s*.65);
+ p.x=h.x-g.y-e.y+d*sin(e.z);p.yz=vec2(h.y,0.)+o*(h.z*(1.-.35*act.y)+g.x+e.x+d*cos(e.z))+t*m;}
+vec3 you(vec3 p);
+vec3 go(vec3 p){
+ if(gait>${V.you - .5})return you(p);
+ float sg=p.z<0.?-1.:1.,bx=p.x,A=K.y,f=K.w,lag=0.;
+ if(${upTo('sail')}){if(part==2.){
+  vec4 h=abs(root-hub[0].x)<=abs(root-hub[1].x)?hub[0]:hub[1];bool hind=h.x==hub[1].x;vec3 q=vec3(p.xy,p.z*sg)-h.xyz;
+  float s=min(length(q)/h.w,1.2),L=.9*s,a,b,c;A*=1.-.45*act.w*sg;
+  if(${upTo('cruise')}){a=A*.5*sin(ph-1.-L)-.30*act.x;b=act.x*(hind?.4:.8);c=A*.35*cos(ph-1.)-.25*act.w*sg;}
+  else if(${upTo('row')}){a=hind?A*.25*sin(f-.6):A*.60*sin(f-1.3-L);b=hind?0.:mix(.62*A*sin(f)-.25*A,.30,act.x);c=hind?0.:A*.6*cos(f);}
+  else if(${upTo('fly')}){a=hind?A*.20*sin(f+2.2-L):A*(sin(f-L)+.10)-.12*(1.-A);b=hind?.35*act.w*sg:A*.34*cos(f-.2)+act.x*1.05;c=hind?0.:A*.72*cos(f-.3);}
+  else if(${upTo('lion')}){float g=.5-.5*cos(f);a=hind?.16*sin(ph-2.):mix(.32-1.25*A*g,-.85,act.x);b=hind?0.:mix(-.30+1.15*g*min(1.,A*1.3),.95,act.x);c=hind?0.:A*.8*max(0.,sin(f))*(1.-act.x);}
+  else if(${upTo('four')}){float g=hind?f-1.9:f;a=A*(sin(g-L)+.08);b=A*.30*cos(g-.2)+act.x*.8;c=A*.7*cos(g-.3);}
+  else if(${upTo('cross')}){float g=f+(sg>0.?0.:3.14159)+(hind?2.8:0.);a=A*.75*sin(g-L);b=A*.50*cos(g)+act.x*.6;c=A*.6*cos(g-.4);}
+  else{a=mix(.05,.10+.05*sin(f-L*2.),act.z);b=mix(hind?.8:1.30,0.,act.z);c=0.;}
+  float soft=mix(.25,1.,smoothstep(0.,.24,s));rot(q.xy,-c*soft);rot(q.zy,a*soft*(.62+.5*s));rot(q.xz,b*soft);p=h.xyz+q;p.z*=sg;bx=h.x;
+ }}
+ else if(${upTo('wing')}){
+  // A wing is one long muscle: it lifts at the shoulder first, the tip comes after it and curls, and the front edge leads.
+  float L=hub[0].w,l=.30*L,z0=min(hub[0].z,.05),s=max(0.,abs(p.z)-z0),g=f+(p.x-.1)*1.5;A*=1.-.30*act.w*sg;
+  float a=A*(.72*sin(g)+.10),k=(A*1.05*sin(g-1.15)-.10*A)/(L-l);vec3 i=curl(0.,a/l,min(s,l)),e=s>l?curl(i.z,k,s-l):vec3(0.,0.,i.z);
+  float y=p.y;p.y=i.x+e.x+y*cos(e.z)-.09*A*sin(g);if(s>0.)p.z=sg*(z0+i.y+e.y-y*sin(e.z));
+ }
+ else if(${upTo('ribbon')}){float s=max(0.,abs(p.z)-hub[0].z);if(part==2.){float g=f+p.x*wave.x*1.6;p.y+=A*s*sin(g);p.x-=A*s*.45*cos(g);}}
+ else if(${upTo('mola')}){if(part==3.){vec4 h=p.y>0.?hub[0]:hub[1];vec3 q=p-h.xyz;float s=min(length(q.xy)/h.w,1.2),soft=smoothstep(0.,.3,s),a=A*sin(f-1.2*s)*soft,v=sign(q.y);
+  rot(q.xz,A*.45*cos(f-.3)*soft);p.z=h.z+q.z+abs(q.y)*sin(a)*(.6+.4*s);p.y=h.y+q.y*cos(a);p.x=h.x+q.x;}}
+ else if(${upTo('squid')}){
+  bool hem=gait>${V.arms}.5&&part==2.&&p.x>hub[1].x+.02;vec4 h=gait>${V.arms}.5?hub[1]:hub[0];
+  if(hem){float s=max(0.,abs(p.z)-hub[0].z);p.y+=A*s*1.1*sin(f+p.x*17.);p.x-=A*s*.2*cos(f+p.x*17.);}
+  else if(part==2.)arms(p,h,gait>${V.arms}.5?.6283185:.7853982);
+  else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-act.y)*(.5+.5*sin(ph))-.20*act.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*act.y*t;}
+ }
+ else if(${upTo('root')}){float h=max(0.,p.y+.05);p.xz+=h*(.3+h)*K.x*vec2(sin(ph+p.z*2.),.8*cos(f+p.x*2.));p.xz*=1.-.55*act.x*smoothstep(.0,.5,h);p.y*=1.-.35*act.x;return p;}
+ // A sail on the back folds down.
+ if(part==3.&&gait<.5&&act.z>0.)p.y*=1.-.86*act.z*smoothstep(.030,.075,p.y);
+ // Soft tips come after the stem, on flukes as on the fin of a fish.
+ if(part==1.)lag=mix(abs(p.z)*2.6,abs(p.y)*1.7,K.z);
+ float b=wag(bx,lag),d=(wag(bx+.01,lag)-b)*100.;b+=d*(p.x-bx);p.x-=d*mix(p.y,p.z,K.z);p.y+=b*(1.-K.z);p.z+=b*K.z;
+ // It bends into a turn, the head first and the tail later.
+ float u=max(0.,p.x-arc.z),v=max(0.,arc.z-p.x),k=2.*(arc.x*u-arc.y*v);return vec3(p.x-k*p.z,p.y,p.z+arc.x*u*u+arc.y*v*v);
+}
+${YOU_VS}
+void main(){part=floor(U.y+.001);root=.5-U.x;q=P;vec3 a=go(P),t=normalize(cross(Q,abs(Q.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(Q,t);
+ // The light follows the bent skin: two small steps beside every corner say how it lies now.
+ vec3 m=normalize(cross(go(P+t*.004)-a,go(P+b*.004)-a)+Q*1e-7);w=M*(a*S)+C;n=M*m;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}`;
+
+/** The same wave for the page: where a point on the back of an animal is now. */
+export function wag(m: Moves, x: number): number {
+  const [far, , , ] = m.K, [waves, from, power, head] = m.wave, t = Math.min(1.2, Math.max(-.1, .5 - x)), e = Math.max(0, (t - from) / (1 - from));
+  return far * (e ** power * Math.sin(m.ph - waves * t) + head * (1 - t) ** 2 * Math.sin(m.ph - waves * .45));
+}
+/** Where a point of the skin has gone: the back, where you sit, and the ends of fins and tail, where the bubbles come from. */
+export function skin(p: readonly number[], m: Moves, arc: readonly number[], fin = false): V3 {
+  let [x, y, z] = p; const side = m.K[2], sg = Math.sign(z), [hx, hy, hz, long] = m.hub;
+  if (m.gait === V.wing) y += -.09 * m.K[1] * Math.sin(m.K[3] + (x - .1) * 1.5) + (Math.abs(z) > .1 ? (Math.abs(z) - .05) * Math.sin(m.K[1] * .9 * Math.sin(m.K[3] - .5)) : 0);
+  else if (fin && Math.abs(z) > .1 && m.gait <= V.sail && long > 0) {
+    // Close enough for a bubble: the fin swings about its root.
+    const a = m.gait === V.lion ? .32 - 1.25 * m.K[1] * (.5 - .5 * Math.cos(m.K[3])) : m.gait === V.fly || m.gait === V.four ? m.K[1] * Math.sin(m.K[3] - .9) : m.K[1] * .5 * Math.sin(m.ph - 1.9);
+    const b = m.act[0] * .8, qy = y - hy, qz = Math.abs(z) - hz, z1 = qz * Math.cos(a) - qy * Math.sin(a), qx = x - hx; y = hy + qz * Math.sin(a) + qy * Math.cos(a); x = hx + qx * Math.cos(b) - z1 * Math.sin(b); z = sg * (hz + qx * Math.sin(b) + z1 * Math.cos(b));
+  }
+  const b = wag(m, x), d = (wag(m, x + .01) - b) * 100; x -= d * (side ? z : y); y += b * (1 - side); z += b * side;
+  const u = Math.max(0, x - arc[2]), v = Math.max(0, arc[2] - x);
+  return [x - 2 * (arc[0] * u - arc[1] * v) * z, y, z + arc[0] * u * u + arc[1] * v * v];
+}
+
+const NONE: V4 = [9, 9, 9, 1], hubs = new Map<string, number[]>();
+/** Where the fins of a body grow, read from the way it was modelled: the longest pair, and the next one that sits somewhere else. */
+export function hubsOf(id: string, gait: Gait): number[] {
+  const key = id + gait; let h = hubs.get(key);
+  if (!h) {
+    const all = (formOf(id)?.blades ?? []).filter((b) => gait === 'mola' ? b.part === 3 : b.part === 2 && !b.pair).map((b): V4 => [b.root[0], b.root[1], Math.abs(b.root[2]), b.fan ? Math.max(...b.edge.map((e) => e[2])) : b.long]).sort((a, b) => b[3] - a[3]);
+    const first = gait === 'mola' ? all.find((b) => b[1] > 0) : all[0], next = gait === 'mola' ? all.find((b) => b[1] < 0) : all.find((b) => first && Math.abs(b[0] - first[0]) > .06);
+    h = [...first ?? NONE, ...next ?? NONE];
+    // Arms stand in a ring: its middle, how wide it is, and how long the longest arm is. A squid has its hem before them.
+    const arms = gait === 'arms' || gait === 'squid' ? (formOf(id)?.blades ?? []).filter((b) => b.flow && b.span[0] === -1) : [];
+    if (arms.length) { const y = arms.reduce((n, b) => n + b.root[1], 0) / arms.length, ring: V4 = [arms[0].root[0], y, Math.hypot(arms[0].root[1] - y, arms[0].root[2]), Math.max(...arms.map((b) => b.long))], hem = all.find((b) => b[0] > ring[0] + .1); h = gait === 'arms' ? [...ring, ...NONE] : [...hem ?? NONE, ...ring]; }
+    hubs.set(key, h);
+  }
+  return h;
+}

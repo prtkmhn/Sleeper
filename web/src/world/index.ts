@@ -26,7 +26,7 @@ import type { Rows } from './parts/places';
 import { Creatures, type Disturbance, type Group, routeAt } from './parts/creatures';
 import type { Parts } from '../core/voices';
 import { type SongSection, weatherAt } from '../dsp/score';
-import type { Part, LayerTrims } from '../core/types';
+import type { Part, LayerTrims, WeatherCondition } from '../core/types';
 import { STAGE_WORLDS, STAGES, WORLD_NAME, stagesIn } from '../core/stage';
 import { Scenery, type RealmLook } from './parts/scenery';
 import { Fx, type FxLook } from './parts/fx';
@@ -42,6 +42,8 @@ export interface WorldSceneInput {
   realm?: string;
   /** Round 5: the stage (sound) id, the mode id; see core/stage.ts. Picks the cast, look and props. */
   mode?: string;
+  /** The weather outside, where it is known. */
+  weather?: WeatherCondition;
 }
 
 export interface WorldHost {
@@ -51,6 +53,8 @@ export interface WorldHost {
   progress?: (message: string, fraction: number) => void;
   onReefFrame?: () => void;
   onLost?: (message: string) => void;
+  /** The one ocean: who carries you, by the name of its kind; null is the animal of the first song. And told when you choose another one. */
+  mount?: string | null; onMount?: (id: string) => void;
   /** Called when the world moves into a new realm, with its name, once the dive arrives. */
   onArrive?: (realm: string, name: string) => void;
 }
@@ -175,6 +179,8 @@ export interface World {
   lives(): import('../core/voices').Lives;
   /** The soundscape's layer levels and your trims: which part each group plays and how loud (dim when silent). */
   setMix(layers: LayerTrims, trims: LayerTrims, parts?: Parts): void;
+  /** Where every fader stands, for a world that shows each sound by itself (ocean/weather.ts). */
+  hear?(now: import('./ocean/heard').SeaMix): void;
   destroy(): void;
 }
 
