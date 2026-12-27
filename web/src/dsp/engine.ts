@@ -443,6 +443,13 @@ export class LullEngine {
 
   /** Which recordings sound when, or none. Their sound itself comes in with process(). */
   setBed(plan: BedPlan): void { this.bed.plan(plan); }
+  /** You are between two places: how much of what is heard is the song `id` of the other one, and how the listener has set it. */
+  setBeside(id: string, share: number, mix?: SongMix, trims: LayerTrims = {}): void {
+    this.bed.lean = share;
+    this.beside = { ambience: share ? stageFor(id)?.ambience ?? {} : {}, share };
+    this.ocean.between(id, share, mix, trims);
+  }
+  private beside: { ambience: Record<string, number>; share: number } = { ambience: {}, share: 0 };
 
   play(): void {
     if (!this.gateTarget && this.mode) {
@@ -1147,7 +1154,7 @@ export class LullEngine {
     const nature = b.stage.id === 'nature';
     const put = (k: 'wind' | 'fire' | 'crickets') => {
       // The wind over the ice and the glow of the vents belong to those songs.
-      const written = b.stage.ambience[k];
+      const { ambience, share } = this.beside, written = (b.stage.ambience[k] ?? 0) * (1 - share) + (ambience[k] ?? 0) * share;
       if (written) return lift((this.trims[k] ?? 1) * this.songMix.weather) * written;
       return lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
     };

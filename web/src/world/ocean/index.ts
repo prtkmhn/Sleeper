@@ -69,7 +69,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   const info = gl.getExtension('WEBGL_debug_renderer_info'), soft = /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
   const phone = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 700;
   const best = clamp(Math.round(host.level ?? (soft ? 3 : phone ? 1 : 0)), 0, 3), pace = new FramePace(best, host.level != null), lattice = noiseLattice(gl);
-  let time = 0, song = host.scene?.mode ?? 'focus', at = PLACES[song] ? song : 'focus';
+  let time = 0, song = host.scene?.song ?? host.scene?.mode ?? 'focus', at = PLACES[song] ? song : 'focus';
   const shop = new Workshop(gl, { twice: best < 2, budget: BUDGET[best], clock: () => time, live: () => running }), bodies = shop.bodies;
   // The animal you sit on is yours: it takes you everywhere, until you choose another one.
   let me = new Steed(host.mount ?? HOME_RIDE[at]), chosen = '', small = me.ride.size, smallWas = small, needed: ReadonlySet<string> = new Set(), seat0: V3 | null = null; const spent = new Set<string>(), rider = new Rider();

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { autoPick, getSession, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
+import { autoPick, crossTo, followPlaces, getSession, isFollowing, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
+import { stageFor } from '../../core/stage';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
@@ -79,7 +80,17 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { ride.levels(levels); });
   // The rain, the waves and the voices of the sea look as loud as they are, also when a fader or another song changed them.
   useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.mixes, st.trims]);
-  useEffect(() => { ride.onPlace = (id) => { navigator.vibrate?.(12); act.current.onSong(id); }; return () => { ride.onPlace = undefined; }; }, [ride]);
+  // Every place has its song, and between two places you hear both. A song you picked yourself stays, until you want the places again.
+  useEffect(() => {
+    let last = ride.at;
+    const hear = () => {
+      const { at } = ride, moved = at !== last; last = at;
+      if (moved && !isFollowing() && getSession().playing && at !== getSession().modeId) setNote({ text: `${stageFor(at)?.name ?? 'Another song'} lives here`, more: { label: 'Play it', onClick: () => { followPlaces(true, ride.at); navigator.vibrate?.(12); setNote(null); } } });
+      if (moved && isFollowing()) navigator.vibrate?.(12);
+      crossTo(at, ride.near);
+    }, t = window.setInterval(hear, 220); hear(); ride.onPlace = hear;
+    return () => { clearInterval(t); ride.onPlace = undefined; crossTo(null); };
+  }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
   useEffect(() => {
     const send = (touched = -1) => ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });

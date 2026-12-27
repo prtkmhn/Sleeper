@@ -8,7 +8,7 @@ import type { LayerTrims } from '../core/types';
 import { MAX_HZ, MIN_ATTACK } from './soft';
 import { Rng } from '../core/rng';
 import { type Stage, stageFor, type StageWorld } from '../core/stage';
-import { AmbienceMix, BED_NAMES } from './amb-mix';
+import { AmbienceMix, BED_NAMES, levelOf } from './amb-mix';
 import { ColoredNoise, Svf, TWO_PI } from './primitives';
 import { type SongSection, weatherBed } from './score';
 
@@ -107,6 +107,7 @@ const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
 /** These two songs are played far forward (see tick), so a sound put into them starts lower. */
 const LIFT: Record<string, number> = { rain: .09, ocean: .2 };
+const FORWARD: Record<string, number> = { rain: 10, ocean: 5 };
 
 export class Ocean {
   private rng: Rng;
@@ -177,14 +178,15 @@ export class Ocean {
     if (stage?.id !== this.stage?.id) this.section = 'start';
     this.stage = stage;
     if (this.mix) this.stageBed.setMix(this.mix, this.trims, stage?.ambience);
-    this.setBedMix(stage ? this.bed(stage) : {}, stage?.world ?? null);
+    if (this.beside) this.balance();
+    this.setBedMix(stage ? this.water(stage) : {}, stage?.world ?? null);
   }
 
   /** The song has moved on, and its weather with it. */
   moveOn(section: SongSection): void {
     if (section === this.section || !this.stage) return;
     this.section = section;
-    this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, 8);
+    this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, 8);
   }
 
   /** When it rains where you are, it rains softly here too. */
@@ -192,7 +194,7 @@ export class Ocean {
     const rain = Math.round(Math.max(0, Math.min(0.4, amount * 1.3)) * 100) / 100;
     if (rain === this.rain) return;
     this.rain = rain;
-    if (this.stage) this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, 8);
+    if (this.stage) this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, 8);
   }
   private rain = 0;
   private mix?: SongMix;
@@ -207,22 +209,53 @@ export class Ocean {
     this.added = added;
     this.stageBed.setMix(mix, trims, this.stage?.ambience);
     if (this.stage && (changed || !!previous?.sea !== !!mix.sea || !!previous?.weather !== !!mix.weather))
-      this.stageBed.set(this.bed(this.stage), this.stage.world, this.depth, .12);
+      this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, .12);
   }
-  private bed(stage: Stage): Readonly<Record<string, number>> {
+  /** Between two places you hear the water of both. `mix`, `trims`: how the listener has set that other song. */
+  between(id: string, share: number, mix?: SongMix, trims: LayerTrims = {}): void {
+    const stage = share > 0 ? stageFor(id) : null, before = this.beside;
+    this.beside = stage ? { stage, share, mix, trims } : undefined;
+    // As you cross the middle the two change their names; the page says so in two messages, and only then do they fit.
+    if (!this.stage || !before && !stage || stage?.id === this.stage.id) return;
+    this.balance();
+    this.stageBed.set(this.water(this.stage), this.stage.world, this.depth, 1);
+  }
+  private beside?: { stage: Stage; share: number; mix?: SongMix; trims: LayerTrims };
+  /** Rain and surf stand far forward in their own songs. While one of them is near, both songs are held to that, and the change is not heard. */
+  private balance(): void {
+    const stage = this.stage, b = this.beside;
+    if (!stage || !this.mix || b?.stage.id === stage.id) return;
+    const to = Math.max(FORWARD[stage.id] ?? 1, b ? FORWARD[b.stage.id] ?? 1 : 0), levels: Record<string, number> = {};
+    for (const name of BED_NAMES) levels[name] = Math.max(levelOf(name, this.mix, this.trims, stage.ambience), b?.mix ? levelOf(name, b.mix, b.trims, b.stage.ambience) : 0);
+    this.stageBed.relevel(levels, this.behind(to) / this.behind(this.foreground), !!b);
+    this.foreground = to;
+  }
+  private behind(forward: number) { return Math.min(1.6, this.amountS * this.bedGain * forward) || forward; }
+  private water(stage: Stage): Readonly<Record<string, number>> {
+    const own = this.bed(stage), b = this.beside;
+    if (!b || b.stage.id === stage.id || !this.mix) return own;
+    const other = this.bed(b.stage, b.mix, b.trims), out: Record<string, number> = {}, full = this.behind(this.foreground), mine = this.behind(FORWARD[stage.id] ?? 1) / full, its = this.behind(FORWARD[b.stage.id] ?? 1) / full;
+    for (const name of BED_NAMES) {
+      const x = (own[name] ?? 0) * levelOf(name, this.mix, this.trims, stage.ambience) * mine, y = b.mix ? (other[name] ?? 0) * levelOf(name, b.mix, b.trims, b.stage.ambience) * its : 0;
+      const level = Math.max(levelOf(name, this.mix, this.trims, stage.ambience), b.mix ? levelOf(name, b.mix, b.trims, b.stage.ambience) : 0) || 1;
+      if (x || y) out[name] = Math.hypot(x * Math.sqrt(1 - b.share), y * Math.sqrt(b.share)) / level;
+    }
+    return out;
+  }
+  private bed(stage: Stage, mix = this.mix, trims = this.trims): Readonly<Record<string, number>> {
     const lift = LIFT[stage.id] ?? 1;
     let bed = weatherBed(stage.id, stage.ambience, this.section);
     // A song with no weather or sea starts with that fader down. Raising
     // it brings in actual rain or surf without replacing the authored bed.
-    if (this.mix) {
+    if (mix) {
       const names = Object.keys(stage.ambience);
-      if (this.mix.sea && !names.some(isSea)) bed = { ...bed, waves: NATURE.waves * lift };
-      if (this.mix.weather && names.every(isSea)) bed = { ...bed, rain: NATURE.rain * lift };
+      if (mix.sea && !names.some(isSea)) bed = { ...bed, waves: NATURE.waves * lift };
+      if (mix.weather && names.every(isSea)) bed = { ...bed, rain: NATURE.rain * lift };
     }
     // Any other sound the listener has put in.
-    const added = BED_NAMES.filter((name) => !(name in bed) && this.trims[name as keyof LayerTrims]);
+    const added = BED_NAMES.filter((name) => !(name in bed) && trims[name as keyof LayerTrims]);
     if (added.length) bed = { ...bed, ...Object.fromEntries(added.map((name) => [name, NATURE[name] * lift])) };
-    if (stage.id === 'nature' && this.trims.rain !== undefined) return { ...bed, rain: .52 };
+    if (stage.id === 'nature' && trims.rain !== undefined) return { ...bed, rain: .52 };
     return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
   get strikes(): number { return this.stageBed.strikes; }
@@ -306,8 +339,8 @@ export class Ocean {
     const swell = 0.6 + 0.4 * this.tide;
     // Bring rain and surf forward through the same gain controls. Ease the
     // transition so a song change cannot switch the level in one sample.
-    const target = this.stage?.id === 'rain' ? 10 : this.stage?.id === 'ocean' ? 5 : 1;
-    this.foreground += (target - this.foreground) * 2 / sr;
+    const target = FORWARD[this.stage?.id ?? ''] ?? 1;
+    if (!this.beside) this.foreground += (target - this.foreground) * 2 / sr;
     this.stageBed.tick(out, Math.min(1.6, this.amountS * this.bedGain * this.foreground));
     const legacyGain = this.stageBed.legacyGain;
     if (legacyGain > 0) this.tickLegacy(out, swell, this.amountS * legacyGain);

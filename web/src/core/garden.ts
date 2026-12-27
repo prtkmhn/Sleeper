@@ -202,6 +202,8 @@ export interface GardenScene {
   rain: number; tempo: number; species: Animal[]; seed: number; realm: Realm;
   /** Round 5: the stage id (the mode id). */
   mode: string;
+  /** The song itself, when the old Sea shows it in the water of another one. */
+  song?: string;
 }
 
 export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCondition | null; tempoBpm?: number; playing?: boolean }
@@ -222,7 +224,7 @@ export function sceneFor(id: string, inp: SceneInputs): GardenScene {
     tint: waterTint(hexToRgb(stage?.look.palette[1] ?? m.palette[1])), tintAmt: 0.1 + 0.12 * deepness,
     rain: band === 'floor' ? 0 : Math.min(1, Math.max(wet, rainLayer * 0.8)),
     tempo, species: animalsFor(id, inp.date), seed: dayOfYear(inp.date) * 31 + MODES.findIndex((x) => x.id === id) + 1,
-    realm: g.realm, mode,
+    realm: g.realm, mode, ...(SEEN_AS[id] && { song: id }),
   };
 }
 

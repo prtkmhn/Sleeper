@@ -4,7 +4,7 @@ import { smartPick, understand, type Pick } from '../core/smartpick';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
 import { journeyMusic } from '../core/garden';
-import { STAGE_IDS, stageFor } from '../core/stage';
+import { OCEAN_SONGS, STAGE_IDS, stageFor } from '../core/stage';
 import { VOICES } from '../core/voices';
 import { modeById, replacementModeId } from '../core/modes';
 import { dayOfYear, sunTimes } from '../core/solar';
@@ -42,6 +42,8 @@ export type TimerKind = 'none' | 'fixed' | 'intervals';
 
 export interface SessionState {
   modeId: string;
+  /** Somebody asked for this very song, so it stays wherever you swim. Otherwise the places bring theirs. */
+  chosen: boolean;
   playing: boolean;
   starting: boolean;
   audioError: boolean;
@@ -87,6 +89,7 @@ function initialPick() {
 const initialMode = modeById(settings.get().lastMode || replacementModeId(initialPick().mode)).id;
 let state: SessionState = {
   modeId: initialMode,
+  chosen: false,
   playing: false, starting: false, audioError: false,
   startedAt: 0,
   timerKind: 'none',
@@ -316,6 +319,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
   }
   if (!keepSession && modeId !== state.modeId) addRecent(`m:${modeId}`);
+  if (modeId !== state.modeId) set({ chosen: true });
   window.clearTimeout(fadeTimer);
   if (SLEEPY.has(modeId)) settings.set({ taste: planNight(myTaste()) });
   player.seed = nightSeed(myTaste());
@@ -599,6 +603,7 @@ export function setHush(level: number, color = settings.get().hushColor): void {
 export function selectMode(id: string): void {
   id = modeById(replacementModeId(id)).id;
   settings.set({ auto: false });
+  set({ chosen: true });
   if (state.playing && state.sessionId && id === state.modeId) {
     finishRun();
     set({ startedAt: Date.now(), sessionProgress: 0 });
@@ -616,6 +621,40 @@ export function selectMode(id: string): void {
     });
     recompute();
   }
+}
+
+// ---- The one ocean: every place has its song
+let crossing = false, place: string | null = null;
+/** You hear where you are. Called several times a second by the screen: `at` is the place you are in, `near` what is heard
+ *  there and how much of it, the nearest first (world/ocean/layers.ts). Null: the ocean is not on the screen any more. */
+export function crossTo(at: string | null, near: readonly { song: string; share: number }[] = []): void {
+  if (!!at !== crossing) { crossing = !!at; player.setBlend(crossing); }
+  const moved = !!place && at !== place;
+  place = at;
+  if (!at) return;
+  if (!isFollowing() || state.sessionId || state.onBreak || state.endingAt) return player.near('', 0);
+  if (moved && at !== state.modeId && stageFor(at)) arrive(at);
+  const other = near.find((n) => n.song !== state.modeId);
+  player.near(other?.song ?? '', other && near.some((n) => n.song === state.modeId) ? other.share : 0);
+}
+/** You swam into another place: its song is the one that plays now. The timer and everything else goes on. */
+function arrive(id: string): void {
+  finishRun();
+  if (SLEEPY.has(id)) settings.set({ taste: planNight(myTaste()) });
+  settings.set({ lastMode: id });
+  set({ modeId: id, startedAt: state.playing ? Date.now() : 0, label: null, layerAdds: {} });
+  recompute(true);
+  updateMediaSession();
+}
+/** Whether the places bring their songs. A song of the worlds or one of your own lives nowhere, so it stays until you say otherwise. */
+export const isFollowing = (s: SessionState = state): boolean => !s.chosen && OCEAN_SONGS.includes(s.modeId);
+/** On: the place you are in plays its own song again. Off: what plays now stays with you wherever you swim. */
+export function followPlaces(on: boolean, at?: string): void {
+  if (!on) return set({ chosen: true });
+  settings.set({ auto: false });
+  if (state.sessionId) endSession();
+  set({ chosen: false });
+  if (at && at !== state.modeId && stageFor(at)) arrive(at);
 }
 
 // ---- Lock screen / headphone controls
@@ -643,6 +682,7 @@ let booted = false;
 export function boot(): void {
   if (booted) return;
   booted = true;
+  player.mixOf = (id) => ({ mix: mixFor(id, settings.get()), trims: settings.get().trims[id] ?? {} });
   updateSun();
   if (settings.get().useLocation) void enableLocation();
   window.setInterval(tick, 1000 * 5);

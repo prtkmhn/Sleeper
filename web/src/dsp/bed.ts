@@ -13,6 +13,8 @@ export interface BedCue {
   beat: { bpm: number; first: number } | null;
   /** Where this piece falls into four parts, in Hz, deep to bright. */
   cuts?: number[];
+  /** It belongs to the song of the place beside this one. */
+  guest?: boolean;
 }
 /** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
 export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
@@ -42,6 +44,8 @@ export class Bed {
   left = 0;
   right = 0;
   tempo = 0;
+  /** How much of what is heard is the song of the place beside, 0..1. */
+  lean = 0;
   /** What fits while the first piece is still on its way. */
   home: number[] = [0];
   private cues: BedCue[] = [];
@@ -73,19 +77,34 @@ export class Bed {
     return false;
   }
 
-  private at(t: number): BedCue[] { return this.cues.filter(c => t >= c.from && t < c.to); }
+  /** The pieces of the song that is heard more, and where they cross, `beside`, those of the other one. */
+  private at(t: number, beside = false): BedCue[] {
+    const live = this.cues.filter(c => t >= c.from && t < c.to), of = (guest: boolean) => live.filter(c => !!c.guest === guest), front = this.lean > .5;
+    return beside ? of(!front) : (front || this.lean) && of(front).length ? of(front) : this.lean ? live : of(false);
+  }
   /** Which piece is in front, by when it began. A new number is a new piece of music. */
   get piece(): number { return this.front?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
   private get front(): BedCue | undefined {
-    for (let i = this.cues.length - 1; i >= 0; i--) if (this.time >= this.cues[i].from && this.time < this.cues[i].to) return this.cues[i];
-    return undefined;
+    let other: BedCue | undefined;
+    for (let i = this.cues.length - 1; i >= 0; i--) {
+      const c = this.cues[i];
+      if (this.time < c.from || this.time >= c.to) continue;
+      if (!!c.guest === this.lean > .5) return c;
+      other ??= c;
+    }
+    // Nobody hears the guest before you lean to it.
+    return this.lean ? other : undefined;
   }
 
   fit(t = this.time): number[] {
-    const live = this.at(t), lists = live.map(c => c.notes[Math.max(0, Math.min(c.notes.length - 1, Math.floor((t - c.zero) / 2)))]);
+    const live = this.at(t), of = (c: BedCue) => c.notes[Math.max(0, Math.min(c.notes.length - 1, Math.floor((t - c.zero) / 2)))], lists = live.map(of);
     if (!lists.length) return this.home;
-    if (lists.length === 1) return lists[0];
+    if (lists.length === 1) {
+      // Between two places the animals keep to what both songs have, as far as there is such a note.
+      const other = this.lean > .2 && this.lean < .8 ? this.at(t, true)[0] : undefined, shared = other && lists[0].filter(n => of(other).includes(n));
+      return shared?.length ? shared : lists[0];
+    }
     // Two pieces sound together for ten seconds: play what fits both, else what fits the louder one.
     const both = lists[0].filter(n => lists[1].includes(n));
     return both.length ? both : lists[t > (live[1].from + live[0].to) / 2 ? 1 : 0];

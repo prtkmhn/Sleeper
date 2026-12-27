@@ -44,6 +44,14 @@ export class LullPlayer {
   /** Recorded music, for the songs that have it. */
   readonly beds = new Beds((plan) => this.send({ type: 'bed', plan }));
 
+  /** How the listener has set another song than the one that plays, for the way between two places (state/session.ts). */
+  mixOf?: (id: string) => { mix: import('../core/mix').SongMix; trims: LayerTrims };
+  constructor() { this.beds.onLean = (id, share) => this.send({ type: 'beside', id, share, ...(id && this.mixOf?.(id)) }); }
+  /** The one ocean: songs blend as you cross from place to place. Off, they change over as in the Sea and on the ride. */
+  setBlend(on: boolean): void { this.beds.blend(on); }
+  /** So much of what you hear here belongs to the song of the place beside. */
+  near(id: string, share: number): void { this.beds.near(id, share); }
+
   private lastFrame = 0;
   private forceFallback = false;
   private failed = false;
