@@ -40,7 +40,8 @@ export function Breathe() {
       // The music rests: so does the sea, right where it is.
       if (!going.current) return;
       const b = beat.current!.step(dt), k = full.current = b.full;
-      lights?.breathe(k); ride.hold?.(getSession().endingAt ? null : { x: 0, y: .62 + .17 * k, light: Math.max(0, light - .10) + .26 * k });
+      // The sea opens its own light with the breath. The hour hardly moves with it, and at night it stays night.
+      lights?.breathe(k); ride.hold?.(getSession().endingAt ? null : { x: 0, y: .62 + .17 * k, light: Math.max(0, light * .92 - .01) + (.012 + .10 * light) * k });
       if (words.current && !calm) words.current.style.transform = `translateY(${(-16 * k).toFixed(1)}px) scale(${(1 + .07 * k).toFixed(4)})`;
       if (b.part !== was) { if (b.part === 0 || b.part === 2) navigator.vibrate?.(b.part ? 7 : 14); was = b.part; setPart(b.part); }
       if (b.count !== n) { n = b.count; setCount(n); }

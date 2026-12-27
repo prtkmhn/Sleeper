@@ -254,7 +254,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     arc = [headFar * helm.head * 1.25, tailFar * helm.tail * 1.35, mid];
     body = { C: [sway * .10 + slidX, drive.y + bob - .30 * rest + .035 * swim.push * (1 - .6 * swim.fast), (1 - ease(arrive)) * 7], M: pose(turned, nod, lie), S: me.size };
     const base = -helm.bank * (.30 + .24 * sharp) * k;
-    sit = { M: pose(turned + .16 * helm.head + .05 * Math.sin(time * .31), drive.climb * .8 - .04 - .10 * swim.fast - .08 * full + .02 * Math.sin(time * .9), base), bow: [-drive.climb * .22 + .05 * swim.push * full, base * .20 - helm.drift * .05 * k] };
+    sit = { M: pose(turned + .16 * helm.head + .05 * Math.sin(time * .31), drive.climb * .8 - .04 - .10 * swim.fast - .08 * full + .02 * Math.sin(time * .9), base), bow: [-drive.climb * .22 + .05 * swim.push * full, base * .20 - helm.drift * .05 * k + weather.leans(drive.way)] };
 
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
     const lofty = ease(clamp((drive.y - UP - 3) / 14)), near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(mix(23, 27, lofty) * DEG - drive.climb * mix(.55, .06, lofty), 34 * DEG, out); if (!lift) lift = from;

@@ -23,8 +23,8 @@ vec3 rainOn(vec2 q,float far){vec3 s=vec3(0.);float px=far*.0030;if(wx.x+wx.w<.0
   float p=exp(-x*x)+.4*exp(-y*y)-.55*exp(-(x+1.7)*(x+1.7))+.7*exp(-l*l/(c*c*.0036))*smoothstep(.35,0.,a);s+=vec3(d/l*x*exp(-x*x)*1.3,p)*e*on*min(1.,.032/w);
   if(wx.w>.01){float m=.045*c+px;s.z+=.75*exp(-l*l/(m*m))*sin(3.1416*a)*step(g.z,.55*wx.w);}}
  return s*smoothstep(46.,9.,far);}
-// Higher waves push more, and a breath carries everything out and in again. Wind makes the small waves run, all one way.
-vec2 stirred(vec2 q){return surge(q)*(.45+.55*wx.z)+vec2(wy.z*1.7,0.);}
+// Higher waves push more, wind bends what grows its own way, and a breath carries everything out and in again. Wind makes the small waves run, all one way.
+vec2 stirred(vec2 q){return surge(q)*(.45+.55*wx.z)+vec2(wy.z*1.7+.62*min(1.6,wx.y)*(.9+.5*sin(T*.9-dot(q,vec2(.119381,.163363)))),0.);}
 float running(vec2 u){float s=swell(u)*wx.z;if(wx.y>.01){vec2 v=u-vec2(.62,.78)*wy.x;s+=min(1.4,wx.y)*(.50*(nz(vec2(v.x*.78-v.y*.62,v.x*.62+v.y*.78)*vec2(.055,.300)).r-.5)+.26*(nz(v*vec2(.390,.330)).g-.5));}return s;}
 #define surge stirred
 #define swell running
@@ -126,6 +126,8 @@ export class Weather {
   breath = 0;
   /** 0..1, how much wider the lantern shines. */
   wider = 0;
+  /** How far the wind bends whoever sits upright and looks this way, to the right. The gusts come and go. */
+  leans(way: number): number { return .11 * Math.min(1.6, this.seen('wind')) * (.7 + .3 * Math.sin(this.time * .9)) * (.62 * Math.cos(way) + .78 * Math.sin(way)); }
   /** Lets it thunder now, for a picture. */
   rumble(): void { this.roll = 1.1; }
 
@@ -142,10 +144,10 @@ export class Weather {
   clouds(own: readonly number[]): number[] { const dull = clamp(this.real.dim * .8 + .30 * this.seen('rain') + .35 * this.seen('thunder')); return [own[0] * (1 + .15 * dull), own[1] - .20 * dull, own[2] + .5 * Math.min(1, this.seen('wind')) - 2 * this.real.fog, own[3]]; }
   /** The colour of all light: warm or clear, under clouds, in a breath, at night. `airy`: how far you are out of the water, where it is bright enough already. */
   light(P: Palette, airy = 0): Palette {
-    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .28 * this.v.rain + .22 * this.v.thunder), wide = this.breath * (1 - .65 * airy), open = 1 + .30 * wide, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = (1 - .16 * this.dusk) * (1 - .13 * this.v.crickets);
+    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .28 * this.v.rain + .22 * this.v.thunder), wide = this.breath * (1 - .65 * airy), open = 1 + .25 * wide, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = (1 - .16 * this.dusk) * (1 - .13 * this.v.crickets);
     const sun = [(1 + .15 * w) * (1 - .34 * dim), (1 + .02 * w) * (1 - .30 * dim), (1 - .25 * w) * (1 - .24 * dim)], air = [(1 + .12 * w) * (1 - .20 * dim), (1 + .01 * w) * (1 - .14 * dim), (1 - .10 * w) * (1 - .10 * dim)];
     const by = (c: V3, k: number[], n: number, add = 0): V3 => [c[0] * k[0] * n + add * .8, c[1] * k[1] * n + add * .9, c[2] * k[2] * n + add];
-    return { sunc: by(P.sunc, sun, open * dark), lit: by(P.lit, sun, open * dark, glow), top: by(P.top, air, (1 + .22 * wide) * dark, glow * 1.4), hor: by(P.hor, air, (1 + .10 * wide) * hum), shade: by(P.shade, air, 2 - hum) };
+    return { sunc: by(P.sunc, sun, open * dark), lit: by(P.lit, sun, open * dark, glow), top: by(P.top, air, (1 + .17 * wide) * dark, glow * 1.4), hor: by(P.hor, air, (1 + .10 * wide) * hum), shade: by(P.shade, air, 2 - hum) };
   }
 }
 
