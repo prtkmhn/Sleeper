@@ -135,11 +135,11 @@ export class Drive {
       if (!dry) goal *= 1 + .22 * clamp(-this.climb) - .10 * clamp(this.climb);
       this.speed += (Math.min(MOST, goal) - this.speed) * Math.min(1, dt * (goal > this.speed ? gain : dry ? .5 : .75));
     }
-    const flat = Math.cos(this.climb) * this.speed * dt, x = this.x + Math.sin(this.way) * flat, z = this.z - Math.cos(this.way) * flat, y = this.y + Math.sin(this.climb) * this.speed * dt, foot = Math.min(TOP, floor.land(x, z) + CLEAR * .8);
-    // Against a wall you do not stop: you slide up it.
-    const most = MOST * dt, lift = foot - y;
-    if (lift > most) { this.y = Math.max(y, this.y + most * .8); const stay = clamp(1 - lift / 3); this.x += (x - this.x) * stay; this.z += (z - this.z) * stay; }
-    else { this.x = x; this.z = z; this.y = Math.max(y, foot); }
+    const flat = Math.cos(this.climb) * this.speed * dt, dx = Math.sin(this.way) * flat, dz = -Math.cos(this.way) * flat, y = this.y + Math.sin(this.climb) * this.speed * dt, foot = (k: number) => Math.min(TOP, floor.land(this.x + dx * k, this.z + dz * k) + CLEAR * .8);
+    // Against a wall you do not stop: you slide up it, and go on only as far as you have risen.
+    const high = Math.max(y, this.y + MOST * dt * .9); let k = 1, h = foot(1);
+    if (h > high) { let a = 0, b = 1; for (let i = 0; i < 6; i++) { k = (a + b) / 2; if (foot(k) > high) b = k; else a = k; } k = a; h = foot(a); }
+    this.x += dx * k; this.z += dz * k; this.y = Math.max(y, Math.min(h, high));
     if (this.going) { const [dx, dz] = wayTo(this.going, this.x, this.z); if (Math.hypot(dx, dz) < 9 && layerAt(this.y) === layerOf(this.going) && Math.abs(this.climb) < .5) this.going = null; }
   }
 

@@ -14,9 +14,9 @@ import { AIR, LINE, SEA } from './water';
 /** The clouds, and how much of them lies between two points. `cloud`: how high the heaps tower, how much is open, the wind (below 0: mist), nothing.
  *  `gate`: around which point, as you see it, they open; how wide, and how softly. Metres everywhere, height 0 where you glide. */
 const DECK = `uniform vec4 cloud,gate;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
-float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-2.6)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.6));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
- cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(1.+.16*sin(T*.10+a.g*9.));
- return -2.3+cov*(.40+1.30*b+heap*(3.6+3.4*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
+float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-1.7)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
+ cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(.42+.95*m.g)*(1.+.16*sin(T*.10+a.g*9.));
+ return -2.3+cov*(.40+1.30*b+heap*(3.7+1.9*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
 float seen(vec3 a,vec3 w){float s=1.;lod=1.;for(int i=0;i<6;i++){float f=1.-.018*exp2(float(i)*.95);if(w.y<CL-2.3&&i<3)f=(CL-2.1+.45*float(i)-a.y)/min(-.01,w.y-a.y);vec3 k=mix(a,w,clamp(f,0.,1.));float h=k.y-CL,d=min(deck(k)-h,(h+2.3)*1.6)-(1.-cov)*.7;s*=1.-.9*smoothstep(-.35,.45,d);}return s;}
 `;
 const LIGHT = `vec3 soften(vec3 c){float m=max(c.r,max(c.g,c.b));return m<.84?c:c*(.84+.18*(1.-exp(-(m-.84)/.18)))/m;}
@@ -77,7 +77,7 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(line(p)<0.)return;
  float st=.4+t*.02;
  for(int i=0;i<48;i++){if(t>end)break;vec3 w=cam+r*t,q=vec3(w.x,w.y-CL,w.z);lod=log2(max(1.,t*.075));
   float h=deck(w),d=min(h-q.y,(q.y+2.3)*1.6)-(1.-cov)*.7,amp=.55+.75*min(heap,1.);
-  if(d>-amp){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);d+=(f-.42)*amp*1.9;}
+  if(d>-amp){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);f=mix(f,.46,smoothstep(34.,120.,t)*.8);d+=(f-.42)*amp*1.9;}
   if(d>0.){if(was<0.){float back=st*d/(d-was);t-=back;q-=r*back;d=.03;lit_=0;}was=1.;st=max(.07,t*.017)*(1.+2.*A);float a=1.-exp(-(d+.02)*st*24.);
    if(lit_==0||lit_==3){float l1=deck(w+sun*1.2)-q.y-sun.y*1.2,l2=deck(w+sun*4.6)-q.y-sun.y*4.6;Z=exp(-max(0.,l1+.55)*1.7-max(0.,l2+.3)*.5);}lit_++;
    float up=clamp((q.y+2.3)/1.7,0.,1.),ao=.50+.50*smoothstep(.05,.62,f);vec3 c=mix(shade*.66,shade*1.02+top*.26,up)*ao+(lit*.62+sunc*(.18+1.2*pow(sd,5.)))*Z*(.30+.70*ao);

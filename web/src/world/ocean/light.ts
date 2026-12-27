@@ -12,7 +12,7 @@ export function dayAt(hour: number): number {
 /** The light under a sun at `height`: all that the hour has while it rests or stands higher, a third of it when the time is up. */
 export const lightUnder = (day: number, height: number, hour: number): number => day * mix(.34, 1, ease(clamp(height / restAt(Math.floor(hour)))));
 /** 0 by day and at night, 1 when the sun is low. */
-export const duskAt = (light: number): number => ease(clamp((light - .16) / .16)) * (1 - ease(clamp((light - .46) / .30)));
+export const duskAt = (light: number): number => ease(clamp((light - .05) / .14)) * (1 - ease(clamp((light - .46) / .30)));
 
 const MOON = { top: 1.9, hor: 1.75, sunc: 1.35, lit: 1.55, shade: 1.9 };
 /** The light of the moon: the blue of the night, bright enough that everybody can still be seen. `awake`: 0 when the sea has gone dark for sleep. */

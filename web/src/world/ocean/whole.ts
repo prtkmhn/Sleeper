@@ -17,7 +17,7 @@ export const SPOTS: Record<string, readonly [number, number]> = {
   wake: [.24, .085], ocean: [.69, .075], skipping: [.34, .150], move: [.78, .200],
   study: [.20, .315], relax: [.32, .375], rain: [.24, .437], nature: [.30, .500],
   focus: [.70, .305], uplift: [.80, .365], deeperfocus: [.68, .427], recovery: [.78, .490],
-  ice: [.18, .570], fire: [.82, .575], sleep: [.29, .640], lullaby: [.71, .650], hibernation: [.38, .705], odyssey: [.70, .735],
+  ice: [.18, .570], fire: [.82, .575], sleep: [.29, .640], lullaby: [.71, .650], hibernation: [.38, .705], odyssey: [.72, .735],
 };
 /** How high the sea stands in the picture. */
 const SEA = .262;
