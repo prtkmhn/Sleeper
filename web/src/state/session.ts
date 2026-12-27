@@ -314,7 +314,13 @@ function votes(): Feedback {
   return said.votes;
 }
 /** "All of it" on the page How is it?, and the heart. */
-const wants = (): Wants => { const said = votes(), { favorites } = settings.get(); return { loved: (id) => favorites.includes('m:' + id) || said.get('engine:' + id)?.vote === 'Love', never: (id) => said.get('engine:' + id)?.vote === 'Pass' }; };
+const wants = (): Wants => {
+  const said = votes(), { favorites } = settings.get();
+  return {
+    loved: (id) => favorites.includes('m:' + id) || said.get('engine:' + id)?.vote === 'Love', never: (id) => said.get('engine:' + id)?.vote === 'Pass',
+    pieces: (id) => { let n = 0; for (const [key, { vote }] of said) if (key.startsWith(`bed:${id}-`)) n += vote === 'Love' ? 1 : vote === 'Pass' ? -1 : 0; return Math.max(-1, Math.min(1, n / 3)); },
+  };
+};
 export const isNever = (id: string): boolean => wants().never(id);
 /** Never this song again, or yes, after all. While it plays, another one comes. */
 export function setNever(id: string, on: boolean): void {

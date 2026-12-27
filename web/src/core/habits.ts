@@ -55,16 +55,17 @@ const AWAKE = ['wake', 'move', 'skipping', 'uplift', 'focus', 'deeperfocus'];
 /** Sleep songs come from eight in the evening until five, lively ones never at night. */
 const fits = (id: string, hour: number, body: boolean) => { const h = ((hour % 24) + 24) % 24, late = h >= 20 || h < 5; return SLEEPY.includes(id) ? late : body || !AWAKE.includes(id) || h >= 5 && h < 21; };
 
-export interface Wants { loved(id: string): boolean; never(id: string): boolean }
+/** `pieces`: more of its recordings loved than sent away, -1..1. */
+export interface Wants { loved(id: string): boolean; never(id: string): boolean; pieces?(id: string): number }
 export interface Suggestion { id: string; name: string; why: string }
 const WHEN = ['at night', 'in the morning', 'during the day', 'in the evening'];
 interface Scored { score: number; why?: string }
 /** How much you want this one now, apart from the hour itself: never more than 2.5 either way. */
-export function liking(h: Habits, id: string, hour: number, now: number, loved: boolean): Scored {
+export function liking(h: Habits, id: string, hour: number, now: number, wants: Wants): Scored {
   const s = h.songs[id] && faded(h.songs[id], now), part = partOf(hour), here = s ? s.at[part] : 0, all = s ? s.at.reduce((a, b) => a + b, 0) : 0;
   const often = Math.min(1.6, here / 60), says: [number, string][] = [
     [often, part === 0 && SLEEPY.includes(id) ? 'You often fall asleep to this' : `You often hear this ${WHEN[part]}`],
-    [loved ? 1.1 : 0, 'You love this one'],
+    [(wants.loved(id) ? 1.1 : 0) + .5 * (wants.pieces?.(id) ?? 0), 'You love this one'],
     [part === 0 && s ? Math.max(0, s.rest) * .35 : 0, 'You slept well after this'],
   ];
   const best = says.reduce((a, b) => b[0] > a[0] ? b : a), sum = says.reduce((a, [v]) => a + v, 0) + Math.min(.4, all / 600) - (s ? s.left * .55 + Math.max(0, -s.rest) * .35 : 0);
@@ -77,7 +78,7 @@ export function suggest(songs: readonly string[], h: Habits, inp: PickInputs, no
   const list = songs.filter((id) => !wants.never(id)), able = list.filter((id) => fits(id, inp.hour, body)), from = able.length ? able : list.length ? list : [day.mode];
   let best = from[0], top = -Infinity, why = '';
   for (const id of from) {
-    const like = liking(h, id, inp.hour, now, wants.loved(id)), again = h.last.filter((x) => x === id).length;
+    const like = liking(h, id, inp.hour, now, wants), again = h.last.filter((x) => x === id).length;
     // What the body says now comes before any habit.
     const score = (id === day.mode ? body ? 6 : 1.5 : kinOf(day.mode).includes(id) ? .5 : 0) + like.score - [0, .3, .9, 2, 3.5, 5][again];
     if (score > top + 1e-9) { top = score; best = id; why = id === day.mode && body ? day.why : like.why ?? (id === day.mode ? day.why : `${day.why}, and something new`); }
@@ -112,6 +113,6 @@ export function songsAt(place: string, h: Habits, never: (id: string) => boolean
 export function nextOf(now: string, place: string, trail: readonly string[], songs: readonly string[], h: Habits, hour: number, at: number, wants: Wants): string {
   const all = songs.filter((id) => id !== now && !wants.never(id)); if (!all.length) return now;
   const been = new Set(trail.slice(-(all.length - 1))), left = all.filter((id) => !been.has(id)), from = left.length ? left : all, home = songsAt(place, h, wants.never), start = Math.max(0, songs.indexOf(now));
-  const cost = (id: string) => { const steps = (songs.indexOf(id) - start + songs.length) % songs.length; return steps - (home.includes(id) ? 7 : 0) - 1.6 * liking(h, id, hour, at, wants.loved(id)).score + (fits(id, hour, false) ? 0 : 9) + (stageFor(now) ? 1.5 * apart(now, id) : 0); };
+  const cost = (id: string) => { const steps = (songs.indexOf(id) - start + songs.length) % songs.length; return steps - (home.includes(id) ? 7 : 0) - 1.6 * liking(h, id, hour, at, wants).score + (fits(id, hour, false) ? 0 : 9) + (stageFor(now) ? 1.5 * apart(now, id) : 0); };
   return from.reduce((a, b) => cost(b) < cost(a) ? b : a);
 }

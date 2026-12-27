@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apart, kinOf, nextOf, NO_HABITS, remember, SLEEPY, slept, songsAt, suggest, suggested, type Habits, type Wants } from './habits';
+import { apart, kinOf, liking, nextOf, NO_HABITS, remember, SLEEPY, slept, songsAt, suggest, suggested, type Habits, type Wants } from './habits';
 import { OCEAN_SONGS } from './stage';
 
 const DAY = 864e5, T0 = Date.UTC(2026, 0, 5), at = (day: number, hour: number) => T0 + day * DAY + hour * 36e5;
@@ -48,6 +48,10 @@ describe('what Lull learns in a week', () => {
     expect(h.songs.skipping.left).toBeGreaterThan(3);
     expect(pick(h, 7, 15, wants(['skipping'])).id).not.toBe('skipping');
     expect(pick(h, 200, 9).why).not.toContain('often');
+  });
+  it('counts what you said about its recordings', () => {
+    const with_ = (n: number): Wants => ({ ...wants(), pieces: (id) => id === 'ocean' ? n : 0 }), score = (n: number) => liking(NO_HABITS, 'ocean', 14, T0, with_(n)).score;
+    expect(score(1)).toBeGreaterThan(score(0)); expect(score(-1)).toBeLessThan(score(0));
   });
   it('listens to your body first', () => { expect(pick(h, 7, 19, wants(), { cadence: 150 }).id).toBe('move'); });
   it('stays small', () => {
