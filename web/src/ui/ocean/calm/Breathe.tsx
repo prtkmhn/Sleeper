@@ -29,7 +29,9 @@ export function Breathe() {
   const change = (next: { pace?: string; breathFor?: number }) => { settings.set(next); const now = settings.get(); beat.current = breathing(paceOf(now.pace), now.breathFor, full.current); touched.current = performance.now(); };
 
   useEffect(() => {
-    let raf = 0, last = performance.now(), was = -1, n = -1, heard = -1, idle = false, light = restAt(new Date().getHours()), before = 0;
+    let raf = 0, last = performance.now(), was = -1, n = -1, heard = -1, idle = false, light = 0, before = 0;
+    // As bright as the hour and the timer have it: whoever is on the way to sleep gets no day in the eyes.
+    const bright = () => Math.min(restAt(new Date().getHours()), ride.clock ?? 1); light = bright();
     touched.current = last;
     const run = (now: number) => {
       raf = requestAnimationFrame(run);
@@ -38,11 +40,11 @@ export function Breathe() {
       // The music rests: so does the sea, right where it is.
       if (!going.current) return;
       const b = beat.current!.step(dt), k = full.current = b.full;
-      lights?.breathe(k); ride.hold?.(getSession().endingAt ? null : { x: 0, y: .62 + .17 * k, light: light - .10 + .26 * k });
+      lights?.breathe(k); ride.hold?.(getSession().endingAt ? null : { x: 0, y: .62 + .17 * k, light: Math.max(0, light - .10) + .26 * k });
       if (words.current && !calm) words.current.style.transform = `translateY(${(-16 * k).toFixed(1)}px) scale(${(1 + .07 * k).toFixed(4)})`;
       if (b.part !== was) { if (b.part === 0 || b.part === 2) navigator.vibrate?.(b.part ? 7 : 14); was = b.part; setPart(b.part); }
       if (b.count !== n) { n = b.count; setCount(n); }
-      if (b.breaths !== before) { before = b.breaths; breaths.current++; light = restAt(new Date().getHours()); }
+      if (b.breaths !== before) { before = b.breaths; breaths.current++; light = bright(); }
       if (b.done) { setAfter(breaths.current + 1); return; }
       // The music breathes too, never louder than you set it. When the timer lets it fade, it is left alone.
       if (!getSession().playing || getSession().endingAt) return;

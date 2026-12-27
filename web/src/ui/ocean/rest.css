@@ -70,7 +70,7 @@
 /* what is on your mind */
 .mind { position:absolute; left:0; right:0; top:19%; padding:0 calc(24 * var(--u)); text-align:center; pointer-events:none !important; }
 .mind :is(textarea,p) { display:block; width:100%; margin:0; padding:0; border:0; background:none; resize:none; overflow:hidden; color:var(--cream); caret-color:var(--on); text-align:center; font:400 calc(var(--size) * var(--u))/1.16 var(--serif); letter-spacing:normal; text-shadow:var(--soft); overflow-wrap:break-word; }
-.mind textarea { min-height:calc(110 * var(--u)); pointer-events:auto; outline:none !important; transition:font-size .25s; } .mind textarea::placeholder { color:var(--cream); opacity:.8; font-size:calc(44 * var(--u)); }
+.mind textarea { min-height:calc(110 * var(--u)); outline:none !important; transition:font-size .25s; } .mind textarea::placeholder { color:var(--cream); opacity:.8; font-size:calc(44 * var(--u)); }
 .mind p { overflow:visible; } .mind p span { display:inline-block; } .mind p i { display:inline-block; font-style:normal; animation:lift .95s calc(var(--turn,0) * .15s + var(--n,0) * .1s) cubic-bezier(.5,0,.8,.6) both; }
 @keyframes lift { 0% { opacity:1; filter:none; } 25% { opacity:.92; } 100% { opacity:0; filter:blur(5px); transform:translate(calc(18px + var(--n,0) * 34px),calc(-16px - var(--n,0) * 36px)) rotate(calc(-9deg + var(--n,0) * 26deg)) scale(.9); } }
 .mind[data-calm] p i { animation-name:soft-goes; } .mind .is-gone { animation:soft-comes 1s both; }

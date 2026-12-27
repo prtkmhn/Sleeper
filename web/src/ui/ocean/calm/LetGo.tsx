@@ -20,7 +20,7 @@ type Stage = 'empty' | 'some' | 'going' | 'gone';
 export function LetGo() {
   const { world } = useRide(), lights = world.lights, calm = useMemo(stillness, []), covered = useKeys();
   const [stage, setStage] = useState<Stage>('empty'), [text, setText] = useState(''), typed = text.trim();
-  const field = useRef<HTMLTextAreaElement>(null), shown = useRef<HTMLParagraphElement>(null), trail = useRef<SVGPathElement>(null), way = useRef(''), timers = useRef<number[]>([]), writing = useRef(false);
+  const field = useRef<HTMLTextAreaElement>(null), shown = useRef<HTMLParagraphElement>(null), trail = useRef<SVGPathElement>(null), way = useRef(''), timers = useRef<number[]>([]), writing = useRef(false), start = useRef<{ clientX: number; clientY: number } | null>(null), wrote = useRef(false);
   const hand = useMemo(() => lights && pen(lights, (n) => Math.floor(n / SHOAL) % GROUPS), [lights]);
   const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
   const clean = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; hand?.wipe(); writing.current = false; way.current = ''; trail.current?.setAttribute('d', ''); }, [hand]);
@@ -31,15 +31,20 @@ export function LetGo() {
   useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = '0'; f.style.height = f.scrollHeight + 'px'; } }, [text, stage]);
 
   const ink = (x: number, y: number, first?: boolean) => { way.current += `${first ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`; if (first) way.current += `l.1 0`; trail.current?.setAttribute('d', way.current); };
+  // A finger that moves writes. One that only taps wants the keyboard.
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !hand || writing.current || stage === 'going' || stage === 'gone') return;
-    field.current?.blur(); e.currentTarget.setPointerCapture(e.pointerId); writing.current = true; hand.down(e); ink(e.clientX, e.clientY, true); setStage('some');
+    wrote.current = false; if (e.button !== 0 || writing.current || stage === 'going' || stage === 'gone') return;
+    e.currentTarget.setPointerCapture(e.pointerId); start.current = { clientX: e.clientX, clientY: e.clientY };
   };
-  const move = (e: PointerEvent) => { if (writing.current) for (const q of e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]) { hand!.move(q); ink(q.clientX, q.clientY); } };
-  const up = () => { writing.current = false; hand?.up(); };
+  const move = (e: PointerEvent) => {
+    const from = start.current;
+    if (from && hand && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 6) { start.current = null; field.current?.blur(); writing.current = wrote.current = true; hand.down(from); ink(from.clientX, from.clientY, true); setStage('some'); }
+    if (writing.current) for (const q of e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]) { hand!.move(q); ink(q.clientX, q.clientY); }
+  };
+  const up = () => { start.current = null; writing.current = false; hand?.up(); };
   const again = () => { clean(); setText(''); setStage('empty'); };
 
-  const some = stage === 'some' || !!typed, letGo = () => {
+  const some = (stage !== 'empty' && stage !== 'gone') || !!typed, letGo = () => {
     if (!some) { field.current?.focus(); return; }
     field.current?.blur(); up(); setStage('going'); navigator.vibrate?.(10);
   };
@@ -66,7 +71,7 @@ export function LetGo() {
 
   const going = stage === 'going', drawn = stage === 'some' && !typed;
   return <Sheet title="Let go" bare five={false}>
-    <div className="pad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} />
+    <div className="pad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { if (!wrote.current) field.current?.focus(); }} onContextMenu={(e) => e.preventDefault()} />
     <svg className="trail" aria-hidden="true" data-going={going || undefined}><path ref={trail} /></svg>
     <div className="mind" style={{ '--size': sizeFor(text) } as CSSProperties} data-calm={calm || undefined}>
       {going ? typed && <p ref={shown} aria-hidden="true">{typed.split(/(\s+)/).map((w, k) => /\s/.test(w) ? w.includes('\n') ? <br key={k} /> : ' ' : <span key={k}>{[...w].map((ch, i) => <i key={i}>{ch}</i>)}</span>)}</p>

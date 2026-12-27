@@ -6,14 +6,14 @@ import { setAlarm } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
 import { DAY, five, partOfDay, sayClock, sunOf, timeOf } from '../../ride/pages/Alarm';
 import { Sheet } from '../kit';
-import { arcIn, Below, lightFor, Line, Lines, Note, Soft, Step, SunWay, useVeil } from '../parts';
+import { arcIn, Below, lightFor, Line, Lines, Note, Soft, Step, SunWay, useSea, useVeil } from '../parts';
 
 const early = (m: number) => sayClock((m - 20 + DAY) % DAY);
 
 /** The sun comes up out of the sea at the hour you wake. You turn it with the thumb; over the right foot it comes up again on the left,
  *  so every hour of the day can be had. */
 export function Alarm({ open = false }: { open?: boolean }) {
-  const st = useSettings(), a = st.alarm, [m, setM] = useState(a.hour * 60 + a.minute), [at, setAt] = useState<number | null>(null), [songs, setSongs] = useState(open), near = useRef(m), wheel = useRef<HTMLInputElement>(null);
+  const ride = useSea(), st = useSettings(), a = st.alarm, [m, setM] = useState(a.hour * 60 + a.minute), [at, setAt] = useState<number | null>(null), [songs, setSongs] = useState(open), near = useRef(m), wheel = useRef<HTMLInputElement>(null);
   useVeil(songs ? .6 : 0);
   const keep = (time: number, on: boolean) => setAlarm({ on, hour: Math.floor(time / 60), minute: time % 60 });
   // Who turns the time wants to wake then: it is on, without a button that could be forgotten.
@@ -33,7 +33,7 @@ export function Alarm({ open = false }: { open?: boolean }) {
   ]}>{(box) => {
     const p = arcIn(box, true);
     return <>
-      <SunWay place={p} at={at ?? sunOf(m) * 2 - 1} round light={(v) => lightFor(.26 + .6 * (1 - Math.abs(v)))} name="Wake-up time" says={`${sayClock(m)} ${partOfDay(m)}`} now={m} max={DAY - 5}
+      <SunWay place={p} at={at ?? sunOf(m) * 2 - 1} round light={(v) => Math.min(lightFor(.26 + .6 * (1 - Math.abs(v))), Math.max(.3, ride.clock ?? 1))} name="Wake-up time" says={`${sayClock(m)} ${partOfDay(m)}`} now={m} max={DAY - 5}
         onPull={(v) => { const next = turn(v); if (next !== m) navigator.vibrate?.(4); setAt(v); setM(next); }} onDrop={(v) => take(turn(v))}
         onNudge={(by) => { if (Math.abs(by) < 99) take(five(m + (Math.abs(by) === 4 ? by * 15 : by * 5))); }} />
       <Below box={box} place={p} aside>
