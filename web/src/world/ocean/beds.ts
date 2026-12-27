@@ -9,17 +9,18 @@ vec3 lights(vec2 u,float far,float wake){vec2 k=floor(u),j=fract(sin(vec2(dot(k,
  return mix(vec3(.10,.46,.72),id<.2?vec3(.46,.30,.86):vec3(.14,.70,.56),j.x)*exp(-d*d)*step(.62,id)*(.30+1.1*b*b+1.6*wake)*exp(-far*.018);}
 vec4 side(vec3 p,float s,float e){return e<.02?nz(p.xy*s):e>.98?nz(p.zy*s+.37):mix(nz(p.xy*s),nz(p.zy*s+.37),e);}
 vec3 cliff(vec3 w,vec2 q,inout vec3 g,float far,float k){
- // Painted from the side, so that nothing is drawn out long on a steep wall.
- vec3 p=vec3(q.x,w.y,q.y);float e=smoothstep(.38,.62,abs(g.x)/(abs(g.x)+abs(g.z)+.001)),near=exp(-max(0.,far-5.)*.055);vec4 a=side(p,.057,e),b=side(p,.193,e),c=side(p,.631,e),d=side(p,1.87,e);
- float t=w.y*.62+5.*(a.r-.5)+1.1*(b.g-.5),bank=nz(vec2(t*.083,.31)).b,edge=smoothstep(.10,.02,abs(fract(t)-.5)*(.6+a.g)),rough=b.b*.55+c.b*.45,up=smoothstep(.55,.82,g.y);
- vec3 al=mix(vec3(.17,.18,.19),vec3(.62,.60,.55),clamp(.15+.95*(rough-.25)+.65*(bank-.35),0.,1.));al=mix(al,al*vec3(.96,.92,.74),k);al*=(.55+.75*smoothstep(.18,.55,rough))*(1.-.45*edge*near)*(1.+.30*(d.g-.5)*near);
- // It is grown over from top to bottom, and the deeper, the paler and the fewer.
- float rich=smoothstep(-40.,-9.,w.y),n=b.r*.6+c.b*.5+.25*(a.b-.4),grow_=smoothstep(.50,.62,n+.10*rich-.06),kin=fract(a.g*4.1+b.b*1.3);
- vec3 one=kin<.3?vec3(.66,.24,.34):kin<.5?vec3(.80,.42,.16):kin<.72?vec3(.46,.44,.18):kin<.86?vec3(.46,.28,.52):vec3(.76,.62,.30),weed=kin<.45?vec3(.30,.27,.09):kin<.75?vec3(.42,.20,.20):vec3(.36,.36,.14);
- one=mix(one,weed,k*.55);one=mix(vec3(.34,.40,.48),one,.25+.75*rich);al=mix(al,one*(.45+.85*c.b)*(.8+.5*d.b),grow_*(.35+.65*rich));
+ // Painted from the side, so that nothing is drawn out long on a steep wall. The large shapes carry it, the small ones only show close by.
+ vec3 p=vec3(q.x,w.y,q.y);float e=smoothstep(.38,.62,abs(g.x)/(abs(g.x)+abs(g.z)+.001)),near=exp(-max(0.,far-5.)*.075),mid=exp(-max(0.,far-9.)*.030);vec4 o_=side(p,.021,e),a=side(p,.057,e),b=side(p,.193,e),c=side(p,.631,e),d=side(p,1.87,e);
+ // Ribs and gullies from top to bottom, cut by ledges that run round the whole wall: light lies on them, and under each it is dark.
+ float x=mix(p.x,p.z,e),t=w.y*.31+3.4*(o_.r-.5)+1.3*(a.g-.5),step_=fract(t),ledge=smoothstep(.80,.97,step_)*(1.-smoothstep(.97,1.,step_)),under=smoothstep(.0,.10,step_)*smoothstep(.62,.06,step_),rib=nz(vec2(x*.071+.05*(a.r-.5),w.y*.011+.5)).b*.62+nz(vec2(x*.173+.1*(b.r-.5),w.y*.027)).r*.38,rough=b.b*.55+c.b*.45,up=smoothstep(.55,.82,g.y);
+ float body_=clamp(.5+1.7*(rib-.40)+.55*(rough-.40)*mid,0.,1.);vec3 al=mix(vec3(.21,.225,.245),vec3(.64,.615,.56),body_);al=mix(al,al*vec3(.96,.92,.74),k);al*=(1.-.38*under*(.4+.6*mid))*(1.+.30*(d.g-.5)*near);
+ // It is grown over in large gardens with bare rock between them, and the deeper, the paler and the fewer.
+ float rich=smoothstep(-40.,-9.,w.y),n=a.b*.62+b.r*.38+.22*(c.b-.4)*mid,grow_=smoothstep(.44,.60,n+.12*rich-.05+.10*ledge),kin=fract(o_.g*3.7+a.r*2.3);
+ vec3 one=mix(mix(vec3(.62,.27,.34),vec3(.74,.43,.20),smoothstep(.25,.40,kin)),mix(vec3(.44,.40,.20),vec3(.48,.30,.50),smoothstep(.70,.85,kin)),smoothstep(.48,.62,kin)),weed=mix(vec3(.31,.29,.10),vec3(.40,.24,.17),smoothstep(.4,.7,kin));
+ one=mix(one,weed,k*.60);one=mix(vec3(.32,.38,.45),one,.20+.80*rich);al=mix(al,one*mix(.72,.42+.95*c.b,mid)*(1.+.5*(d.b-.4)*near)*(1.-.35*under),grow_*(.35+.55*rich));
  // Sand and silt on every ledge.
- vec3 bank_=mix(vec3(.30,.40,.52),vec3(.74,.70,.60),rich);al=mix(al,bank_*(.72+.5*b.r),up*smoothstep(.75,.35,c.b*.6+d.b*.4+.3*b.g));
- vec3 along=normalize(vec3(-g.z,0.,g.x)+1e-4);g=normalize(g+(along*(c.r-.5+.6*(b.r-.5))+vec3(0.,1.,0.)*(c.g-.5+.5*(b.g-.5)-.35*edge)+along*(d.r-.5)*.5+vec3(0.,1.,0.)*(d.g-.5)*.4)*1.5*(.25+.75*near));return al;}
+ vec3 bank_=mix(vec3(.30,.40,.52),vec3(.74,.70,.60),rich);al=mix(al,bank_*(.72+.5*b.r),max(up*smoothstep(.75,.35,c.b*.6+d.b*.4+.3*b.g),ledge*.55*smoothstep(.62,.40,b.b)));al*=mix(1.75,1.12,smoothstep(-30.,-6.,w.y));
+ vec3 along=normalize(vec3(-g.z,0.,g.x)+1e-4);g=normalize(g+along*(rib-.40)*2.2+vec3(0.,1.,0.)*(ledge*.9-under*.35)+(along*((c.r-.5)*mid+.6*(b.r-.5))+vec3(0.,1.,0.)*((c.g-.5)*mid+.5*(b.g-.5)))*1.1+(along*(d.r-.5)*.5+vec3(0.,1.,0.)*(d.g-.5)*.4)*1.5*near);return al;}
 vec3 frosty(vec3 w,vec2 q,inout vec3 g,float far){vec4 a=nz(q*.047),b=nz(q*mat2(.143,.096,-.096,.143)+.3),c=nz(q*mat2(.431,-.290,.290,.431)),d=nz(q*mat2(1.071,.771,-.771,1.071)+.6);float near=exp(-max(0.,far-4.)*.07),snow=smoothstep(.40,.62,a.r*.5+b.g*.5+.25*(g.y-.8)+.12*(c.r-.5));
  vec3 al=mix(vec3(.36,.46,.58),vec3(.60,.70,.78),smoothstep(.2,.6,b.b*.6+c.b*.4));al=mix(al,vec3(.52,.50,.72),smoothstep(.56,.70,a.g)*.35);al=mix(al,vec3(.80,.90,.97)*(.90+.18*c.r),snow);
  // The stream has combed the snow into low waves.

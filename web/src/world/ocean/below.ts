@@ -72,9 +72,9 @@ export function snug(g: Ground, d: { x: number; z: number; way: number }, y: num
   return .45;
 }
 
-/** How much ice hangs between the eye and the light, 0..1. `to`: towards the light, east, up and south. */
+/** How much ice or rock stands between the eye and the light, 0..1. `to`: towards the light, east, up and south. */
 export function under(g: Ground, x: number, y: number, z: number, to: V3): number {
-  let n = 0; for (let i = 1; i < 7; i++) { const t = (UP - y) / Math.max(.12, to[1]) * i / 6.4; if (g.roof(x + to[0] * t, z + to[2] * t) < y + to[1] * t) n += .5; }
+  let n = 0; for (let i = 1; i < 7; i++) { const t = (UP - y) / Math.max(.12, to[1]) * i / 6.4; const X = x + to[0] * t, Y = y + to[1] * t, Z = z + to[2] * t; if (g.roof(X, Z) < Y || g.land(X, Z) > Y) n += .5; }
   return Math.min(1, n);
 }
 
@@ -98,7 +98,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z||w.y>UP+.1)discard;v
  float vein=smoothstep(.020,.0,abs(a.r-.5+.10*(c.r-.5)))*smoothstep(.46,.60,a.g);al=mix(al,vec3(.74,.90,.96),vein*.40*near);
  vec3 along=normalize(vec3(-G.z,0.,G.x)+1e-4),up_=cross(along,G);G=normalize(G+along*((flute-.45)*1.1*(1.-f)+(c.r-.5)*.5+(d.r-.5)*.35*near)+up_*((c.g-.5)*.4+(d.g-.5)*.35*near));g=vec3(inward(G.xz),G.y).xzy;
  float up=.5+.5*g.y,rim=pow(clamp(1.-abs(dot(g,v)),0.,1.),2.2),s=max(0.,dot(v,sun)),df=max(0.,dot(g,normalize(sun+vec3(0.,.8,.3)))),high=exp(-deep*.13);vec3 light=mix(top,lit,.55);
- vec3 col=al*(mix(shade*1.7+hor*.35,light,.25+.55*up)*(.55+.45*high)+light*df*.55*high)+al*light*thin*(.55+.8*open)+light*rim*mix(.12,.34,high)*(.5+.5*rib)+(sunc*.6+light*.2)*al*pow(s,5.)*(.25+.9*thin);
+ vec3 col=al*(mix(shade*1.7+hor*.35,light,.25+.55*up)*(.55+.45*high)+light*df*.55*high)+al*light*thin*(.55+.8*open)+light*rim*mix(.12,.34,high)*(.5+.5*rib)+(sunc*.6+light*.2)*al*pow(s,5.)*(.25+.9*thin);col=mix(vec3(dot(col,vec3(.3,.5,.2))),col,.80);
  // Slow glitter: here and there a face of it finds the light, and lets it go again.
  float star=smoothstep(.80,.97,d.a)*pow(.5+.5*sin(T*.45+d.r*40.+c.g*30.+dot(v,vec3(9.,7.,5.))),8.);col+=mix(lit,vec3(.80,.86,1.),.4)*star*near*.5*(.3+thin);
  float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);col+=al*exp(-i*i)*song.w*.6;vec3 L=lamp-w;col+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);o=air(col,w,cam,1.);}`];

@@ -18,7 +18,7 @@ const weed = (): Form => ({
   box: [-.12, .12, -.06, .09, .12], field: all(.03, egg(0, 0, 0, .10, .06, .10), egg(.05, .02, .04, .05, .04, .05)), fine: 26, least: 10, blades: [],
   skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*30.),h=grain(s.p*9.+2.);o.c=mix(mix(ink(70.,64.,22.),ink(150.,118.,40.),g),ink(120.,60.,34.),smoothstep(.5,.62,h));o.high=.008*g;o.thin=.35;}`,
   more: (tube, detail) => {
-    const n = detail < .3 ? 7 : 17, steps = detail < .3 ? 4 : 8;
+    const n = detail < .3 ? 9 : 17, steps = detail < .3 ? 6 : 8;
     for (let i = 0; i < n; i++) {
       const a = (dice(i) - .5) * 2.5, l = .45 + .6 * dice(i + 20), out = .16 + .20 * dice(i + 40), x = -cos(a), z = sin(a), line: V3[] = [];
       // Out in the direction it leans to (-x), and over.

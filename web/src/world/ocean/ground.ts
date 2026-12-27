@@ -18,7 +18,8 @@ const f4 = (v: number) => v.toFixed(4);
 /** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow.
  *  rift: how far into the canyon, below 0 on the shelf, 0 at its edge, 1 at the foot of its walls, more out on its floor. One canyon lies between
  *  forest and reef, and one far out where the two meet again; there the ice stands in its way on a table of rock.
- *  stairs: how far down that is, 0..1: it falls from ledge to ledge. leaves: where the forest is a roof over you. isles: how much this is the ice, and the fire.
+ *  stairs: how far down that is, 0..1: it falls from ledge to ledge. needle: the head of a rock that stands free before the wall, below everything where there is none.
+ *  leaves: where the forest is a roof over you. isles: how much this is the ice, and the fire.
  *  leads: 0 where the water is open between the floes, 1 under the ice; `l` metres from its middle. floes: the same, anywhere.
  *  roof: how low the ice above you hangs, more than UP where there is none: floes with open water between them, bergs that reach far down, and one that
  *  stands on the ground. Inside it is a hall with a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
@@ -32,8 +33,9 @@ float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);float u=rift(q);return max(smoo
 float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(q))):0.;}
 vec2 isles(vec2 q){vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
+float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.28125+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(1.0,1.55,u));}
 float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
- return u<=0.?h:mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));}
+ if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.55?h:max(h,needle(q,u));}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
 float floes(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
 float roof(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
@@ -72,7 +74,13 @@ export class Ground {
     const k = this.wood(x, z), s = this.lane(x, z), at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
     const r = .34 * at(.022, 0, 0) + .05 * at(.120, .4, 1) + s * (.20 + .95 * at(.031, .2, 2) + .5 * at(.071, .6, 2)), f = .40 * at(.021, 0, 0) + s * (1.4 * step(.42, .78, at(.043, .2, 2)) + .32 * at(.127, 0, 2));
     const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), isles(x, z)[0]);
-    return u <= 0 ? h : mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
+    if (u <= 0) return h; const y = mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
+    return u < .28 || u > 1.55 ? y : Math.max(y, this.needle(x, z, u));
+  }
+  needle(x: number, z: number, u: number): number {
+    const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .28125 + .37, j * .28125 + .37, c);
+    const d = Math.hypot(x - 25 * (i + .5) - 13 * (at(0) - .5), z - 25 * (j + .5) - 13 * (at(1) - .5)) + 2.6 * (this.grain(x * .071 + .2, z * .071 + .2, 0) - .5) + 1.2 * (this.grain(x * .167 + .5, z * .167 + .5, 2) - .4);
+    return mix(-27, -6.5, step(.26, .56, at(2))) - .10 * d * d - 6 * Math.max(0, d - 3) - 34 * (step(.84, .28, u) + step(1.0, 1.55, u));
   }
   leads(x: number, z: number, l: number): number { const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), b = at(.047, .31, 2) - .4; return step(.024, .054, Math.min(Math.abs(at(.011, .7, 0) - .5), Math.abs(at(.009, .13, 1) - .5) + .012) + .020 * b) * step(5.0, 7.4, l + 4 * b) * step(-.5, .5, 49 - l + 18 * (at(.015, .45, 1) - .5)); }
   roof(x: number, z: number): number {
