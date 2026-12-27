@@ -46,29 +46,36 @@ float fb(vec2 u){return nz(u).r*.50+nz(u*2.07+.31).g*.27+nz(u*4.3+.7).r*.15+nz(u
 vec3 soften(vec3 c){float m=max(c.r,max(c.g,c.b));return m<.84?c:c*(.84+.18*(1.-exp(-(m-.84)/.18)))/m;}
 // ---- the sky
 /** How much of a heap of clouds is at u. \`b\`: where its flat foot is, \`t\`: how high it towers. */
-float heap(vec2 u,float b,float t,float seed){float up=(b-u.y)/t,m=smoothstep(.34,.70,nz(vec2(u.x*.55+seed,seed*.7)).r*.75+nz(vec2(u.x*1.7+seed*2.,seed)).g*.25),puff=1.-abs(2.*nb(u*vec2(1.5,1.7)+seed).b-1.);
- float d=m*1.30-up*.95+(puff-.5)*.42+(nz(u*4.1+seed*3.).b-.5)*.34+(nz(u*9.7+seed).b-.5)*.15-.18;return min(d,(up+.05+(nz(u*3.1+seed).g-.5)*.14)*5.);}
-void clouds(inout vec3 c,vec2 u,vec2 S,float b,float t,float seed,float dim,float hazy){vec2 q=vec2(u.x+T*.0011*(1.+seed*.3),u.y);if(u.y<b-t*1.6||u.y>b+.03)return;float d=heap(q,b,t,seed),a=smoothstep(.0,.16,d);if(a<.004)return;
- vec2 l=normalize(S-u+vec2(0.,-.02));float d2=heap(q+l*t*.16,b,t,seed),lit_=clamp(.52+(d-d2)*1.5,0.,1.),up=clamp((b-u.y)/t,0.,1.),near=exp(-dot(S-u,S-u)*16.);
- vec3 k=mix(Sk[4]*.80+Sk[0]*.22,Sk[3]*.72+Sk[2]*.42,lit_*(.35+.65*up));k+=Sk[2]*(.55*near+.12)*exp(-max(d,0.)*7.)*smoothstep(.0,.5,lit_);c=mix(c,mix(k*dim,Sk[1],hazy),a*(1.-hazy*.4));}
+float dome_(vec2 v,float n){float i=floor(v.x),d=0.;for(float k=-1.;k<=1.;k++){float r=h1(i+k+n),w=.62+.34*r;vec2 q=vec2(v.x-i-k-.5-(r-.5)*.5,v.y-(r-.6)*.5);d=max(d,1.-length(q/vec2(w,w*1.05)));}return d;}
+float heap(vec2 u,float b,float t,float seed){float up=(b-u.y)/t,m=smoothstep(.36,.68,nb(vec2(u.x*.55+seed,seed*.7)).r*.8+nb(vec2(u.x*1.5+seed*2.,seed)).g*.2);vec2 v=vec2(u.x,b-u.y)/t+(nb(u*2.6+seed).rg-.5)*.34;
+ float d=max(dome_(v*vec2(1.25,1.)+vec2(seed,-m*.42),seed),max(dome_(v*2.3+vec2(seed*2.,-m*1.45),seed+20.)*.62,dome_(v*4.1+vec2(seed*3.,-m*2.9),seed+40.)*.42))-(1.-m)*.75;
+ d+=(nb(u*5.2+seed*3.).b-.5)*.20+(nb(u*11.+seed).b-.5)*.07;return min(d,(up+.03+(nb(u*2.2+seed).g-.5)*.16)*3.2);}
+void clouds(inout vec3 c,vec2 u,vec2 S,float b,float t,float seed,float dim,float hazy){vec2 q=vec2(u.x+T*.0011*(1.+seed*.3),u.y);if(u.y<b-t*1.9||u.y>b+.03)return;float d=heap(q,b,t,seed);
+ // Before the sun they are thin: it is always found.
+ float near=exp(-dot(S-u,S-u)*16.),a=smoothstep(.0,.20,d)*(1.-.82*smoothstep(disc.w*2.3,disc.w*.9,length(S-u)));if(a<.004)return;
+ vec2 l=normalize(S-u+vec2(0.,-.05));float d2=heap(q+l*t*.20,b,t,seed),up=clamp((b-u.y)/t,0.,1.),lit_=clamp(.50+(d-d2)*.62+up*.20,0.,1.);
+ vec3 k=mix(mix(Sk[4]*.80+Sk[0]*.30,Sk[1],.30),Sk[3]*.76+Sk[2]*.36,smoothstep(.10,.95,lit_)*(.40+.60*smoothstep(0.,.8,up)));k+=Sk[2]*(.42*near+.10)*exp(-max(d,0.)*6.)*lit_;c=mix(c,mix(k*dim,Sk[1],hazy),a*(1.-hazy*.4));}
 vec3 heaven(vec2 u,vec2 S){float v=clamp(u.y/${SEA.toFixed(3)},-.6,1.);vec3 c=mix(Sk[0],Sk[1],smoothstep(-.25,.92,v));float R=length((u-S)*vec2(1.,1.12));
  c+=Sk[2]*(1.-c*.6)*(.34*exp(-R*R*34.)+.24*exp(-R*7.));float ci=smoothstep(.42,.78,fb(u*vec2(.55,2.6)+vec2(T*.0006,.2)));c+=(Sk[3]*.5+Sk[2]*.25*exp(-R*5.))*ci*.30*(1.-c)*(1.-.7*night);
  if(night>.02){vec2 g=u*95.,i=floor(g),f=fract(g)-.5;float s=h2(i);f+=(vec2(h2(i+7.),h2(i+3.))-.5)*.6;c+=night*step(.93,s)*exp(-dot(f,f)*70.)*(.55+.45*sin(T*1.3+s*99.))*(1.-ci*.7)*smoothstep(1.,.5,v);}
  float r=length(u-S)/disc.w,on=smoothstep(1.,.80,r);vec3 day=mix(vec3(1.,.80,.50),vec3(1.,.97,.86),smoothstep(.45,.9,Sk[2].g));c=mix(soften(c),mix(day,vec3(.97,.95,.88)*(.82+.24*nz((u-S)*5.).r),disc.z),on*(1.-.35*ci));
- clouds(c,u,S,.246,.050,3.1,1.02,.42);clouds(c,u,S,.236,.085,1.7,1.,.20);clouds(c,u,S,.262,.120,5.3,.92,.0);return c;}
+ clouds(c,u,S,.250,.034,3.1,1.02,.46);clouds(c,u,S,.246,.058,1.7,1.,.22);clouds(c,u,S,.266,.074,5.3,.94,.0);return c;}
 // ---- under water
 /** The edge of the land under water, near and far, by how far it lies back. */
-float shelf(float x,float X,float k){float h=abs(x-.5)*2.,side=step(.5,x),n=(nz(vec2(X*.9+k*3.7,k)).r-.5)*.070+(nz(vec2(X*2.9+k,k*2.)).g-.5)*.034+(nz(vec2(X*8.5,k+.4)).r-.5)*mix(.008,.020,side);return mix(1.04,.548-.030*k,smoothstep(.10-.05*k,.50+.06*k,h+n*2.2))+n-(1.-side)*.004;}
+float shelf(float x,float X,float k){float h=abs(x-.5)*2.,side=step(.5,x),n=(nb(vec2(X*.9+k*3.7,k)).r-.5)*.075+(nb(vec2(X*2.9+k,k*2.)).g-.5)*.040+(nz(vec2(X*8.5,k+.4)).r-.5)*mix(.008,.018,side);return .552-.032*k+n+.58*pow(smoothstep(.74-.13*k,.02,h+n*1.6),1.7);}
 /** The great plants: stems from the floor to the light, with a leaf to the left and one to the right all the way up. */
-vec4 kelp(vec2 u,float x,float dp,float n,float seed,float soft,float low){float id=floor(u.x*n+seed),r=h1(id+seed*7.);float at_=(id+.5+(r-.5)*.45-seed)/n;if(at_/asp>.49-.10*r||r<.12)return vec4(0);
- float X=u.x-at_-(sin(u.y*13.+T*.33+r*9.)*.0040+sin(u.y*5.-T*.21+r*4.)*.0050),y=u.y*n*1.75+r*9.+T*.004*n*.1,k=fract(y),s=mod(floor(y),2.)*2.-1.,wl=.44/n*(.75+.5*h1(floor(y)+id))*smoothstep(-.02,.05,dp),e=soft+.0007;
- float g=X*s,leaf=smoothstep(e,-e,abs(g-k*wl)-.17*wl*sin(3.14159*k)*(1.2-.4*k))*step(-e,g),stem=smoothstep(e,-e,abs(X)-.028/n),a=max(leaf,stem)*smoothstep(low+.012,low-.004,u.y)*smoothstep(-.004,.006,dp-.010*r);
- float shine=.45+.55*sin(3.14159*k)*(.6+.4*s);return vec4(vec3(shine,k,r),a);}
+vec4 kelp(vec2 u,float x,float dp,float n,float seed,float soft,float low){vec4 all_=vec4(0);float id=floor(u.x*n+seed);
+ for(float j=-1.;j<=1.;j++){float i=id+j,r=h1(i+seed*7.),at_=(i+.5+(r-.5)*.8-seed)/n;if(at_/asp>.50-.13*r||r<.10)continue;
+  float X=u.x-at_-(sin(u.y*11.+T*.33+r*9.)*.0060+sin(u.y*27.-T*.41+r*4.)*.0016+(u.y-.4)*(r-.5)*.12),e=soft+.0005;
+  for(float s=-1.;s<=1.;s+=2.){float y=u.y*n*(2.0+r*.8)+r*9.+s*.27,c=floor(y),k=fract(y),v=h1(c+i*3.+s),wl=(.22+.46*v)*step(.22,h1(c*3.+i+s*5.))/n*smoothstep(-.03,.06,dp),g=X*s,bend_=wl*(1.-pow(1.-k,2.4))*(.8+.2*sin(T*.8+c+r*7.)),th=.115*wl*pow(sin(3.14159*pow(k,.75)),.9)*(1.3-.5*k)+.0002;
+   float leaf=smoothstep(e,-e*.6,abs(g-bend_)-th)*step(-e,g);if(leaf>all_.a*.8)all_=mix(all_,vec4(.35+.75*v*(1.-.5*k)+.25*s*(.5-r),k,r,1.),leaf);}
+  float stem=smoothstep(e,-e*.6,abs(X)-.018/n);all_=mix(all_,vec4(.30,0.,r,1.),stem*.9*(1.-all_.a*.6));}
+ all_.a*=smoothstep(low+.012,low-.004,u.y)*smoothstep(-.004,.010,dp);return all_;}
 /** The land, lit from above: olive and gold where the forest stands, corals to the right. */
 vec3 land_(vec2 u,float x,float e,float k){float side=smoothstep(.40,.60,x);vec4 a=nz(u*vec2(5.1,6.3)+k),b=nz(u*vec2(13.,15.)+k*2.);vec3 moss=mix(vec3(.16,.19,.07),vec3(.50,.40,.13),smoothstep(.35,.7,a.r*.6+b.g*.4));
  vec3 coral=mix(mix(vec3(.20,.24,.22),vec3(.86,.44,.38),smoothstep(.52,.70,a.g)),vec3(.90,.68,.32),smoothstep(.55,.72,b.r)*.7);coral=mix(coral,vec3(.52,.36,.62),smoothstep(.60,.75,a.b)*.6);
- vec3 L=mix(Ke[3]*.85+Ke[2]*.55,Re[3]*.95+Re[2]*.45,side),A=mix(Ke[1],Re[1],side);return mix(moss,coral,side)*(L*(.95*exp(-e*34.)+.10)*(.55+.9*b.r)+A*.55*exp(-e*9.));}
-vec3 deep_(vec2 u,float x){float v=clamp((u.y-.50)/.50,0.,1.);vec3 c=mix(De[1]*.80+vec3(.0,.006,.016),De[4]*.42,smoothstep(.05,.75,v));c*=.86+.34*fb(u*vec2(.7,1.6)+vec2(T*.0009,-T*.0006));return c;}
+ vec3 L=exp(-max(0.,u.y-.60)*7.)*mix(Ke[3]*.85+Ke[2]*.55,Re[3]*.95+Re[2]*.45,side),A=mix(Ke[1],Re[1],side);return mix(moss,coral,side)*(L*(.95*exp(-e*34.)+.10)*(.55+.9*b.r)+A*.55*exp(-e*9.));}
+vec3 deep_(vec2 u,float x){float v=clamp((u.y-.50)/.50,0.,1.);vec3 c=mix(De[1]*.95+De[0]*.15+vec3(.0,.010,.030),De[4]*.75+vec3(.002,.008,.022),smoothstep(.10,.85,v));c*=.86+.34*fb(u*vec2(.7,1.6)+vec2(T*.0009,-T*.0006));return c;}
 vec3 water(vec2 u,float x,float dp,vec2 S,float line_){
  float w=(fb(vec2(u.x*.9+.3,u.y*1.4+T*.0008))-.5)*.34,b=smoothstep(.36,.64,x+w);
  vec3 K=mix(mix(Ke[0],Ke[3],.28)+Ke[2]*.10,Ke[1],smoothstep(.0,.13,dp)),B=mix(mix(Re[0],Re[3],.30)+Re[2]*.06,Re[1]*.95+Re[0]*.08,smoothstep(.0,.15,dp)),c=mix(K,B,b);
@@ -79,16 +86,17 @@ vec3 water(vec2 u,float x,float dp,vec2 S,float line_){
  float m=smoothstep(.40,.74,nz(vec2(u.x*1.1/(dp*9.+.25)+T*.002,dp*17./(dp*5.+.2)-T*.006)).r);c+=mix(Ke[3]*.34+Ke[2]*.2,Re[3]*.42+Re[2]*.12,b)*m*exp(-dp*24.);
  vec3 far=c;
  // ---- the land lies back in the haze first, and then nearer
- float down=smoothstep(.19,.40,dp+w*.12),f2=shelf(x,u.x,2.),f1=shelf(x,u.x,1.),f0=shelf(x,u.x,0.);
+ float down=smoothstep(.19,.40,dp+w*.12),lx=((nb(vec2(u.y*1.35,.2+step(.5,x)*.4)).r-.5)*.34+(nb(vec2(u.y*4.3,.7+step(.5,x)*.2)).g-.5)*.10+(nz(vec2(u.y*12.,u.x)).b-.5)*.022)*smoothstep(.54,.64,u.y)*smoothstep(.03,.24,abs(x-.5)),X2=u.x+lx,x2=x+lx*2.,f2=shelf(x2,X2,2.),f1=shelf(x2,X2,1.),f0=shelf(x2,X2,0.);
  if(x<.60){vec4 p=kelp(u,x,dp,30.,.3,.0022,f2+.02);c=mix(c,mix(far*.62,vec3(.50,.36,.10)*Ke[3]+Ke[2]*vec3(.30,.18,.03)*p.x,.30*exp(-dp*6.)),p.a*.55);}
  c=mix(c,mix(far,land_(u,x,u.y-f2,.7),.30),smoothstep(-.003,.004,u.y-f2)*.85);
  if(x<.58){vec4 p=kelp(u+vec2(.013,0.),x,dp,19.,.8,.0013,f1+.02);c=mix(c,mix(far*.50,vec3(.62,.42,.10)*Ke[3]*.9+Ke[2]*vec3(.55,.33,.05)*p.x,.62*exp(-dp*4.5)),p.a*.80);}
  c=mix(c,mix(far*.8,land_(u,x,u.y-f1,.3),.60),smoothstep(-.002,.003,u.y-f1));
- // Small fish, a few hundred, that hold together.
- {vec2 q=u*vec2(150.,190.)+vec2(-T*.55,sin(u.x*30.+T*.4)*1.2),i=floor(q),f=fract(q)-.5;float r=h2(i),herd=smoothstep(.56,.70,nz(vec2(u.x*1.5-T*.0050,u.y*2.3+.1)).b)*smoothstep(.02,.05,dp)*smoothstep(.27,.20,dp);f+=(vec2(r,h2(i+5.))-.5)*.5;c+=(mix(Ke[3],Re[3],b)*.42)*herd*step(.45,r)*smoothstep(1.,.3,length(f*vec2(3.0,8.)))*(.4+.6*h2(i+9.));}
+ // Small fish, a few hundred, that hold together and turn as one.
+ for(float j=0.;j<2.;j++){vec2 o=vec2(asp*mix(.62,.86,j)+sin(T*.031+j*2.)*.05,mix(.415,.33,j)+sin(T*.047+j*4.)*.014),q=(u-o)*vec2(1.,1.9);float R=length(q);if(R>.07)continue;vec2 g=u*mix(118.,150.,j)+vec2(-T*.5+j*9.,sin(u.x*40.+T*.4)*.9),i=floor(g),f=fract(g)-.5;float r=h2(i+j*31.),t=.5*sin(T*.3+u.x*30.+j);f+=(vec2(r,h2(i+5.))-.5)*.62;f=vec2(f.x*cos(t)-f.y*sin(t),f.x*sin(t)+f.y*cos(t));
+  c=mix(c,Re[3]*.62+Re[2]*.12,step(.34,r)*smoothstep(1.,.45,length(f*vec2(2.7,9.)))*smoothstep(.070,.030,R)*(.25+.55*h2(i+9.)));}
  c=mix(c,deep_(u,x),down);
  if(x<.52){vec4 p=kelp(u+vec2(.03,0.),x,dp,11.5,.1,.0010,f0+.02);c=mix(c,mix(far*.30,vec3(.78,.48,.10)*Ke[3]+Ke[2]*vec3(.80,.44,.06)*p.x,.85*exp(-dp*4.))*(1.-.8*down),p.a*.92*(1.-.55*down));}
- float e=u.y-f0,rock=smoothstep(-.0015,.002,e);vec3 g=land_(u,x,e,0.)*(1.-.55*down)+deep_(u,x)*.45*(1.-exp(-e*16.));
+ float e=u.y-f0,rock=smoothstep(-.0015,.002,e);vec3 g=land_(u,x,e,0.)*exp(-max(0.,u.y-.56)*8.5)*(1.-.25*down)+deep_(u,x)*(.30+.40*(1.-exp(-e*9.)));
  // ---- under the edge: to the left the ice, to the right the fire
  vec2 i0=(u-vec2(.035*asp/.462,.590))*vec2(1.,1.15),i1=(u-vec2(asp-.040,.612))*vec2(1.,1.1);float a0=length(i0),a1=length(i1),facet=abs(nz(u*vec2(7.,3.1)+vec2(u.y*2.,0.)).r-.5)*2.,vein=nz(u*vec2(4.3,6.1)).b;
  g+=vec3(.42,.78,.92)*(.16+.22*pow(1.-facet,5.)+.16*smoothstep(.5,.8,vein))*exp(-a0*a0*230.)*(.75+.25*sin(T*.3));
@@ -101,12 +109,12 @@ void main(){vec2 g=vec2(uv.x,1.-uv.y),m=view.xy+(g-view.zw)*zoom,u=vec2(m.x*asp,
  float line_=${SEA.toFixed(3)}+.0026*sin(u.x*21.+T*.42)+.0014*sin(u.x*47.-T*.63)+(nz(vec2(u.x*1.3+T*.004,.3)).r-.5)*.006,dp=u.y-line_,e=.0012*zoom+.0004;vec3 c;
  if(dp<e){c=heaven(u,S);
   // Its skin seen from above, a narrow strip with the glitter of the sun.
-  float back=smoothstep(-.020,-.016,dp);if(back>0.){float n=nz(vec2(u.x*1.6/(.45+30.*max(0.,dp+.020)),dp*46.+T*.012)).r,glit=exp(-pow((u.x-S.x)*(5.-60.*max(0.,dp+.018)),2.));vec3 s=mix(mix(Sk[1],Sk[0],.45)*.82,mix(Ke[1],Re[1],smoothstep(.35,.65,m.x))*.8,smoothstep(-.020,.004,dp)*.75);s+=Sk[2]*(glit*.75+.10)*smoothstep(.48,.66,n);c=mix(c,s,back);}
+  float back=smoothstep(-.020,-.016,dp);if(back>0.){float n=nz(vec2(u.x*1.6/(.45+30.*max(0.,dp+.020)),dp*46.+T*.012)).r,glit=exp(-pow((u.x-S.x)*(5.-60.*max(0.,dp+.018)),2.));vec3 s=mix(mix(Sk[1],Sk[0],.35)*.90,mix(Ke[0]+Ke[3]*.16,Re[0]+Re[3]*.16,smoothstep(.35,.65,m.x)),smoothstep(-.020,.002,dp)*.28);s+=Sk[2]*(glit*.75+.10)*smoothstep(.48,.66,n);c=mix(c,s,back);}
  }
  if(dp>-e){vec3 w=water(u,m.x,max(dp,0.),S,line_);c=mix(c,w,smoothstep(-e,e,dp));}
- c+=(Sk[3]*.42+Sk[2]*.20)*exp(-dp*dp/(e*e*2.6))*.55;
+ c+=(Sk[3]*.42+Sk[2]*.20)*exp(-dp*dp/(e*e*2.6))*.40;
  // Down where the words are it is quiet.
- c*=1.-.45*smoothstep(.74,1.,g.y);c=soften(c);c+=(texture(N,gl_FragCoord.xy/256.).a-.5)/170.;o=vec4(c*most,most);}`;
+ c*=1.-.30*smoothstep(.78,1.,g.y);c=soften(c);c+=(texture(N,gl_FragCoord.xy/256.).a-.5)/170.;o=vec4(c*most,most);}`;
 const FILL = `out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`;
 
 /** Who crosses the picture: how long it is there in heights of the glass, how deep it goes, how fast (glasses a second) and from where. */
@@ -125,7 +133,7 @@ export class Whole {
   constructor(private gl: GL, private none: WebGLVertexArrayObject) {}
   load(): Promise<void> { return this.from ??= compile(this.gl, { cut: [FILL, cut] }).then((p) => { this.paint = p; this.ready = true; }); }
   /** Where the sun or the moon stands in the picture: its height is the time, as everywhere. */
-  sun(height: number): [number, number, number] { return [.565, mix(.205, .040, clamp(height)), .0195]; }
+  sun(height: number): [number, number, number] { return [.565, mix(.178, .040, clamp(height)), .0195]; }
   /** Everything but the animals. `most`: how much of it covers what is there. */
   draw(com: Record<string, Value>, sight: Sight, light: number, sun: number, moon: number, most: number): void {
     const { gl, paint } = this; if (!paint) return;

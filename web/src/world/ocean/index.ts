@@ -44,6 +44,8 @@ const JOY: Trail = { bit: 'spark', c: [1, .70, .32], size: .045, life: 2.4, rise
 /** The short side of the clouds, in pixels, by how well the device keeps up. */
 const CLOUDY = [340, 300, 235, 165];
 const YOU = .50, WORDS = 9000, VEIL = .35, QUIET = 24;
+/** Great fins take so many corners that too few are left for a thin tail: these get some more, or the tail comes off. */
+const FINNY: Record<string, number> = { humpback: 13000, dolphin: 4000 };
 /** How far the eye really goes back; further out the whole ocean comes into the picture (whole.ts). */
 const PULLED = 21;
 const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0];
@@ -93,12 +95,12 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     asked = key;
     const high = Math.min(2400, Math.max(canvas.clientWidth, canvas.clientHeight, 400) * Math.min(TIERS[best][0], devicePixelRatio || 1)), metre = F / 4.75 * high / 2, lite = best > 1, { along, below } = { along: .65, below: .5 }, out: Need[] = [];
     const near = (size: number, most: number) => Math.round(clamp(size * metre * 1.05, 110, most));
-    out.push({ id: me.id, details: [.6], fit: { most: lite ? 26000 : 45000, along, below }, wide: Math.round(clamp(me.size * metre * 1.3, 420, 1800)), rough: { id: me.id, details: [.3], fit: { most: 9000, along, below }, wide: 340 } });
+    out.push({ id: me.id, details: [.6], fit: { most: (lite ? 26000 : 45000) + (FINNY[me.id] ?? 0), along, below }, wide: Math.round(clamp(me.size * metre * 1.3, 420, 1800)), rough: { id: me.id, details: [.3], fit: { most: 9000, along, below }, wide: 340 } });
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: { id: 'rider', details: [.4], wide: 110 } });
-    const pals = (CAST[at] ?? CAST.focus).map(({ kind: id }) => { const k = KIND[id], small = k.many > 2; return { id, details: [small ? .10 : .16], fit: { most: small ? lite ? 1800 : 3200 : lite ? 5000 : 9000, along: .8, below }, wide: near(k.size, small ? 260 : 560) }; });
+    const pals = (CAST[at] ?? CAST.focus).map(({ kind: id }) => { const k = KIND[id], small = k.many > 2; return { id, details: [small ? .10 : .16], fit: { most: small ? lite ? 1800 : 3200 : (lite ? 5000 : 9000) + (FINNY[id] ?? 0), along: .8, below }, wide: near(k.size, small ? 260 : 560) }; });
     const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? k.size[1] > 11 ? [.8, .16] : [.42, .09] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
     out.push(...pals.slice(0, 2), ...stands(homes[0] ?? 'reef'), ...pals.slice(2), ...homes.slice(1).flatMap(stands));
-    if (out_) out.push(...CROSS.map((c) => ({ id: c.id, details: [.16], fit: { most: lite ? 5000 : 9000, along: .8, below }, wide: 420 })));
+    if (out_) out.push(...CROSS.map((c) => ({ id: c.id, details: [.16], fit: { most: (lite ? 5000 : 9000) + (FINNY[c.id] ?? 0), along: .8, below }, wide: 420 })));
     shop.want(out); shop.keep(new Set([...out.map((n) => n.id), ...life.all.map((a) => a.kind.id)]));
   };
   want();
