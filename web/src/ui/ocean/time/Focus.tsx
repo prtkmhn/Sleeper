@@ -6,7 +6,7 @@ import { Sheet } from '../kit';
 import { Main, Note, Pick, Soft, StepBow } from '../parts';
 import { shortClock } from './clock';
 
-export const ROUNDS = [2, 3, 4, 6, 0];
+export const ROUNDS = [2, 4, 6, 0];
 
 /** Work and rest by turns. Two numbers with a thin bow under each, and it begins. */
 export function Focus() {
@@ -23,7 +23,7 @@ export function Focus() {
     <StepBow name={name + ', minutes'} value={partOf(list, now)} says={now + ' minutes'} wide={148} onChange={(v) => { const next = lengthAt(list, v); if (next !== settings.get()[key]) { navigator.vibrate?.(4); settings.set({ [key]: next }, true); } }} onNudge={(by) => settings.set({ [key]: nextLength(list, now, by) })} />
   </div>;
   return <Sheet title="Focus" door="time">
-    <div className="middle">
+    <div className="middle focus-page">
       {runs ? <><p className="big-time" aria-hidden="true">{left} min</p>
         <p className="time-line" role="status"><Soft>{`${s.onBreak ? 'Rest' : 'Work'} until ${shortClock(s.phaseEndsAt)}`}</Soft></p>
         <Note>{(rounds ? `Round ${s.round} of ${rounds}. ` : s.round > 1 ? `Round ${s.round}. ` : '') + (s.onBreak ? `Then ${work} minutes of work.` : last ? 'Then the music plays on.' : `Then ${rest} minutes of rest.`)}</Note></>
