@@ -12,9 +12,9 @@ import { swap } from './swap';
 import { AIR, LINE, SEA } from './water';
 
 /** The clouds, and how much of them lies between two points. `cloud`: how high the heaps tower, how much is open, the wind (below 0: mist), nothing.
- *  `rift`: around which point, as you see it, they open; how wide, and how softly. Metres everywhere, height 0 where you glide. */
-const DECK = `uniform vec4 cloud,rift;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
-float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-2.6)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.6));float b=a.b*(2.-a.b),R=length(w.xz-rift.xy),free=smoothstep(rift.z+rift.w,rift.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
+ *  `gate`: around which point, as you see it, they open; how wide, and how softly. Metres everywhere, height 0 where you glide. */
+const DECK = `uniform vec4 cloud,gate;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
+float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-2.6)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.6));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
  cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(1.+.16*sin(T*.10+a.g*9.));
  return -2.3+cov*(.40+1.30*b+heap*(3.6+3.4*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
 float seen(vec3 a,vec3 w){float s=1.;lod=1.;for(int i=0;i<6;i++){float f=1.-.018*exp2(float(i)*.95);if(w.y<CL-2.3&&i<3)f=(CL-2.1+.45*float(i)-a.y)/min(-.01,w.y-a.y);vec3 k=mix(a,w,clamp(f,0.,1.));float h=k.y-CL,d=min(deck(k)-h,(h+2.3)*1.6)-(1.-cov)*.7;s*=1.-.9*smoothstep(-.35,.45,d);}return s;}
@@ -177,7 +177,7 @@ export class Above {
   common(eye: V3, x: number): Record<string, Value> {
     // Low over the water the sky is open around you and the clouds stand far out; the higher you come, the closer they are.
     const low = clamp((CLOUDS - 4 - eye[1]) / (CLOUDS - 4 - UP)), h = ease(this.hole);
-    return { cloud: this.cloud, rift: [x * .5, eye[2] * .45, h * (6 + 42 * low) - .01, h * (7 + 40 * low) + .01] };
+    return { cloud: this.cloud, gate: [x * .5, eye[2] * .45, h * (6 + 42 * low) - .01, h * (7 + 40 * low) + .01] };
   }
 
   /** The clouds first, small, into a picture of their own: before the lens opens. */

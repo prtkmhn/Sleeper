@@ -141,9 +141,9 @@ void main(){float i=float(gl_InstanceID),z=mod(h(i)*50.+go,50.)-46.,s=(mod(i,2.)
   `${COMMON}${WATER}in vec2 q;in float v;out vec4 o;void main(){float x=1.-q.x*q.x,a=x*x*(.45+.55*smoothstep(.0,.9,q.y))*smoothstep(1.,.72,q.y)*smoothstep(0.,.16,q.y);o=vec4(lit*a*v*.075*moon(),0);}`,
 ];
 
-interface Sort { sort: number; shape: number[]; limbs: number[]; tone: number[]; core: number[]; pace: number }
+export interface Sort { sort: number; shape: number[]; limbs: number[]; tone: number[]; core: number[]; pace: number }
 /** shape: width, height, how far it closes, lobes. limbs: threads from the rim, how many, arms this long, threads this long. */
-const SORTS: Record<string, Sort> = {
+export const SORTS: Record<string, Sort> = {
   moonJelly: { sort: 0, shape: [.34, .20, 1.74, 1], limbs: [1, 26, .40, .42], tone: [.66, .84, 1], core: [.86, .64, .98], pace: 1.25 },
   laceJelly: { sort: 1, shape: [.25, .26, 1.84, 1], limbs: [1, 14, 1.30, 1.55], tone: [.98, .80, .78], core: [1, .62, .50], pace: 1.05 },
   combJelly: { sort: 2, shape: [.165, .29, 3.14, 0], limbs: [0, 2, 0, 1.9], tone: [.72, .92, 1], core: [.95, .60, .66], pace: .5 },
@@ -176,7 +176,7 @@ const props: Prop[] = [
   { id: 'deep-lily', near: .3, far: .1, size: [1, 2.1], from: 1.4, to: 5.5, every: 10, turn: .14, sink: .01, sway: .14, paint: 420 },
 ];
 
-const jelly = (f: Frame, k: Sort, at: { C: readonly number[]; M: number[]; S: number }, seed: number, on: number, fine: number, close: boolean, shown: number) => {
+export const jelly = (f: Pick<Frame, 'gl' | 'paint' | 'use' | 'com' | 'time'>, k: Sort, at: { C: readonly number[]; M: number[]; S: number }, seed: number, on: number, fine: number, close: boolean, shown: number) => {
   const { gl, paint } = f, u = paint.jelly.u;
   f.use(paint.jelly, { ...f.com, C: at.C as [number, number, number], M: at.M, S: at.S, ph: f.time * k.pace + seed * 6.283, seed, on, sort: k.sort, shape: k.shape, limbs: k.limbs, tone: k.tone, core: k.core, fine, shown, kind: 0, grid: [9, 20] });
   const part = (kind: number, bands: number, round: number, count: number) => { gl.uniform1f(u.kind[0], kind); gl.uniform2f(u.grid[0], bands, round); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (round + 1) * 2, count); };
