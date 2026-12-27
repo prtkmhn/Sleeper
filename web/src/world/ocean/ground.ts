@@ -103,6 +103,8 @@ export interface Kind {
   hang?: boolean;
   /** The gardens it belongs to: near these songs it grows thickly, elsewhere it is rare. */
   by?: readonly string[];
+  /** And always here: near the place of a song, so many metres east and south of it, this large, turned like this. */
+  here?: readonly (readonly [song: string, east: number, south: number, size: number, turn: number])[];
 }
 /** How many of a kind differ from stretch to stretch: a garden of fans, then tables like stairs, then open sand with one great tower. */
 export const KINDS: Kind[] = [
@@ -136,17 +138,17 @@ export const KINDS: Kind[] = [
   { id: 'ledge-wall', as: 'kelp-ledge', home: 'kelp', wall: true, cell: 5, size: [1.6, 4.2], on: [0, 1], much: .5, wide: 30, tip: .1, sink: .2, paint: 460, floor: [-38, -4] },
   { id: 'anemone-wall', as: 'kelp-anemones', home: 'kelp', wall: true, cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .5, wide: 20, sink: .06, floor: [-40, -4] },
   // The deep: everywhere old lava and rock, and round each song a garden of its own.
-  { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'] },
-  { id: 'deep-spire', home: 'deep', cell: 12.5, size: [5, 15], on: [0, 1], much: .62, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'] },
-  { id: 'deep-crag', home: 'deep', cell: 12.5, size: [2.6, 8], on: [0, 1], much: .6, wide: 44, tip: .12, sink: .10, paint: 560, thick: .36 },
-  { id: 'deep-pillow', home: 'deep', cell: 6.25, size: [1.2, 4.2], on: [0, 1], much: .6, wide: 30, tip: .14, sink: .12, paint: 440 },
-  { id: 'whale-bones', home: 'deep', cell: 31.25, size: [8, 11], on: [0, 1], much: .95, wide: 90, tip: .05, sink: .02, paint: 420, by: ['sleep', 'odyssey'] },
-  { id: 'deep-vase', home: 'deep', cell: 3.125, size: [.8, 2.6], on: [0, 1], much: .62, wide: 26, tip: .14, sink: .03, sway: .02, paint: 420, by: ['sleep'] },
-  { id: 'deep-lily', home: 'deep', cell: 2.5, size: [1, 2.3], on: [0, 1], much: .5, wide: 24, tip: .12, sink: .01, sway: .16, paint: 380, by: ['sleep', 'odyssey'] },
-  { id: 'deep-gum', home: 'deep', cell: 4, size: [1.2, 3.1], on: [0, 1], much: .6, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420, by: ['lullaby'] },
-  { id: 'deep-pen', home: 'deep', cell: 2.5, size: [.8, 2.1], on: [0, 1], much: .6, wide: 20, tip: .12, sink: .02, sway: .15, paint: 380, by: ['lullaby'] },
-  { id: 'deep-bamboo', home: 'deep', cell: 3.125, size: [1.3, 3.4], on: [0, 1], much: .6, wide: 26, tip: .12, sink: .01, sway: .10, paint: 260, by: ['hibernation'] },
-  { id: 'deep-whips', home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .56, wide: 20, tip: .10, sink: .02, sway: .22, paint: 200, by: ['hibernation', 'odyssey'] },
+  { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'], here: [['odyssey', 3, -27, 17, .15], ['hibernation', -2, -20, 13, -.3], ['sleep', -4, 22, 14, 2.9]] },
+  { id: 'deep-spire', home: 'deep', cell: 12.5, size: [7, 19], on: [0, 1], much: .8, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'] },
+  { id: 'deep-crag', home: 'deep', cell: 12.5, size: [3, 10], on: [0, 1], much: .8, wide: 44, tip: .12, sink: .10, paint: 560, thick: .36 },
+  { id: 'deep-pillow', home: 'deep', cell: 6.25, size: [1.4, 5], on: [0, 1], much: .75, wide: 30, tip: .14, sink: .12, paint: 440 },
+  { id: 'whale-bones', home: 'deep', cell: 31.25, size: [13, 17], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .02, paint: 420, by: ['sleep', 'odyssey'], here: [['sleep', 5, -13, 17, .5], ['odyssey', -6, -15, 19, -.7], ['odyssey', 8, 16, 16, 2.3]] },
+  { id: 'deep-vase', home: 'deep', cell: 3.125, size: [1.3, 4], on: [0, 1], much: .8, wide: 26, tip: .14, sink: .03, sway: .02, paint: 420, by: ['sleep'] },
+  { id: 'deep-lily', home: 'deep', cell: 2.5, size: [1.3, 3.2], on: [0, 1], much: .66, wide: 24, tip: .12, sink: .01, sway: .16, paint: 380, by: ['sleep', 'odyssey'] },
+  { id: 'deep-gum', home: 'deep', cell: 4, size: [1.5, 4.6], on: [0, 1], much: .8, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420, by: ['lullaby'] },
+  { id: 'deep-pen', home: 'deep', cell: 2.5, size: [1.1, 3], on: [0, 1], much: .74, wide: 20, tip: .12, sink: .02, sway: .15, paint: 380, by: ['lullaby'] },
+  { id: 'deep-bamboo', home: 'deep', cell: 3.125, size: [1.8, 5.2], on: [0, 1], much: .8, wide: 26, tip: .12, sink: .01, sway: .10, paint: 260, by: ['hibernation'] },
+  { id: 'deep-whips', home: 'deep', cell: 2.5, size: [1.5, 3.8], on: [0, 1], much: .7, wide: 20, tip: .10, sink: .02, sway: .22, paint: 200, by: ['hibernation', 'odyssey'] },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.
@@ -156,9 +158,9 @@ export const KINDS: Kind[] = [
   { id: 'ice-lily', as: 'deep-lily', home: 'ice', cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .45, wide: 20, tip: .14, sink: .01, sway: .18, paint: 380 },
   { id: 'ice-gum', as: 'deep-gum', home: 'ice', cell: 4, size: [.6, 1.4], on: [0, 1], much: .4, wide: 18, tip: .14, sink: .02, sway: .05, paint: 420 },
   // Round the fire.
-  { id: 'fire-chimney', home: 'fire', cell: 12.5, size: [5, 12], on: [0, 1], much: .8, wide: 60, tip: .05, sink: .05, paint: 640, thick: .2 },
-  { id: 'fire-pillow', home: 'fire', cell: 5, size: [1.2, 3.8], on: [0, 1], much: .72, wide: 30, tip: .14, sink: .12, paint: 440 },
-  { id: 'fire-worms', home: 'fire', cell: 3.125, size: [1, 2.6], on: [0, 1], much: .6, wide: 18, tip: .12, sink: .03, sway: .06, paint: 220 },
+  { id: 'fire-chimney', home: 'fire', cell: 12.5, size: [6, 14], on: [0, 1], much: .9, wide: 60, tip: .05, sink: .05, paint: 640, thick: .2, here: [['fire', -3.5, -14, 13, .4], ['fire', 4.5, -18, 10, 2.1], ['fire', 1.2, -25, 15, 4], ['fire', -9, 4, 12, 1.2], ['fire', 10, 1, 9, 5], ['fire', 3, 15, 13, 2.8], ['fire', -6, 19, 9, 3.6]] },
+  { id: 'fire-pillow', home: 'fire', cell: 5, size: [1.5, 5], on: [0, 1], much: .85, wide: 30, tip: .14, sink: .12, paint: 440 },
+  { id: 'fire-worms', home: 'fire', cell: 3.125, size: [1.2, 3.2], on: [0, 1], much: .7, wide: 18, tip: .12, sink: .03, sway: .06, paint: 220 },
   { id: 'fire-gum', as: 'deep-gum', home: 'fire', cell: 5, size: [.9, 1.8], on: [0, 1], much: .35, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420 },
 ];
 /** The great plants, and the foot each of them stands on. */
@@ -209,6 +211,8 @@ export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undef
   if (steep > .8) { if (steep > 1.7 || s > 3.2) return undefined; y -= .22 * s * (steep - .8); }
   return { x, z, y: y - sink, s, a: round, t: tip * (k.tip ?? .1), id };
 }
+/** The lowest ground under something large, so that it stands on all of it. */
+const foot = (g: Ground, x: number, z: number, s: number) => Math.min(...[0, 1, 2, 3, 4].map((i) => g.land(x + (i ? Math.sin(i * 1.571) * s * .3 : 0), z + (i ? Math.cos(i * 1.571) * s * .3 : 0))));
 /** What can be seen from here: the homes, the nearest first, and with ' wall' what grows on the walls of the canyon. */
 export function homesFrom(g: Ground, x: number, y: number, z: number): string[] {
   const all = [0, 1, 2, 3, 4, 5].map((k) => g.wood(x + Math.sin(k * 1.047) * 42, z + Math.cos(k * 1.047) * 42)), wood = g.wood(x, z), u = g.rift(x, z), out: string[] = [], near = (id: string, r: number) => Math.hypot(...wayTo(id, x, z)) < r;
@@ -224,6 +228,7 @@ export const isOf = (k: Kind, homes: readonly string[]) => homes.includes(k.wall
 /** Everything of one kind around a point. */
 export function around(g: Ground, k: Kind, x: number, z: number, r: number, out: Stand[] = []): Stand[] {
   out.length = 0;
+  for (const [song, east, south, s, turn] of k.here ?? []) { const [dx, dz] = wayTo(song, x, z), X = x + dx + east, Z = z + dz + south; if (Math.hypot(X - x, Z - z) < r) out.push({ x: X, z: Z, y: foot(g, X, Z, s) - (k.sink ?? .05) * s, s, a: turn, t: 0, id: dice(Math.round(east), Math.round(south), 3) }); }
   for (let i = Math.floor((x - r) / k.cell); i <= (x + r) / k.cell; i++) for (let j = Math.floor((z - r) / k.cell); j <= (z + r) / k.cell; j++) { const s = standIn(g, k, i, j); if (s && Math.hypot(s.x - x, s.z - z) < r) out.push(s); }
   return out;
 }

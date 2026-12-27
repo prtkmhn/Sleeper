@@ -4,6 +4,9 @@ import { swap } from './swap';
 
 /** The floors below: silt in the deep, the rock of the walls, frost under the ice, lava round the fire. `g` is the normal in the world, east, up and south. */
 export const BEDS = swap(DEEP.floor!, ['vec3 floor_(', 'vec3 silty('], ['q.x*1.6+', 'q.x*1.602212+']) + `
+// Small living lights that sit on the ground and on the walls. Each breathes in its own time, and wakes when the ring of a touch goes by. They never get smaller than you can see.
+vec3 lights(vec2 u,float far,float wake){vec2 k=floor(u),j=fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);float id=fract(j.x*7.3+j.y*3.1),r=max(.030,far*.0021),d=length((fract(u)-.2-.6*j)*1.25)/r,b=.5+.5*sin(T*(.13+.25*j.y)+id*40.);
+ return mix(vec3(.10,.46,.72),id<.2?vec3(.46,.30,.86):vec3(.14,.70,.56),j.x)*exp(-d*d)*step(.62,id)*(.16+.84*b*b+1.6*wake)*exp(-far*.024);}
 vec4 side(vec3 p,float s,float e){return e<.02?nz(p.xy*s):e>.98?nz(p.zy*s+.37):mix(nz(p.xy*s),nz(p.zy*s+.37),e);}
 vec3 cliff(vec3 w,vec2 q,inout vec3 g,float far,float k){
  // Painted from the side, so that nothing is drawn out long on a steep wall.
@@ -24,12 +27,12 @@ vec3 frosty(vec3 w,vec2 q,inout vec3 g,float far){vec4 a=nz(q*.047),b=nz(q*mat2(
 float ridge_(vec2 q){float a=abs(nz(q*.029+.11).r-.5)*7.,b=abs(nz(q*.067+.53).g-.5)*4.6+.25;return min(a,b);}
 vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=(nz(q*.031).rg-.5)*2.2;vec4 a=nz((q+j)*.043+.2),b=nz((q+j)*mat2(.071,.022,-.022,.071)),c=nz(q*.431),d=nz(q*1.371+.3);float near=exp(-max(0.,far-5.)*.06),crease=smoothstep(.40,.16,b.b),r=ridge_(q+j);
  vec3 al=mix(vec3(.052,.050,.056),vec3(.165,.150,.150),clamp(.2+1.2*(b.b-.3)+.5*(c.r-.5),0.,1.));al*=.72+.55*c.b;al=mix(al,vec3(.30,.22,.13),smoothstep(.60,.76,a.g+.2*(c.g-.5))*.55);
- float slow=.74+.26*sin(T*.19+a.r*9.),heat=near_*smoothstep(.40,.66,a.r+.25*(near_-.5)),line=smoothstep(.16,.0,r+.05*(c.g-.5)),wide=smoothstep(.62,.0,r);
- hot=(mix(vec3(.62,.085,.012),vec3(1.,.40,.10),line*line)*line*.85+vec3(.34,.050,.012)*wide*wide*.55)*heat*slow;al*=1.-.5*crease;
+ float slow=.74+.26*sin(T*.19+a.r*9.),heat=near_*smoothstep(.26,.52,a.r+.25*(near_-.5)),line=smoothstep(.20,.0,r+.06*(c.g-.5)),wide=smoothstep(.95,.0,r);
+ hot=(mix(vec3(.62,.085,.012),vec3(1.,.40,.10),line*line)*line*1.25+vec3(.46,.085,.018)*wide*wide*.62)*heat*slow;al*=1.-.5*crease;
  g=normalize(g+vec3(c.r-.5+.5*(d.r-.5),0.,c.g-.5+.5*(d.g-.5))*.9*near);return al;}`;
 
 /** On what stands round the fire, paint that is almost pure red burns: slowly, deeper and lighter, like coals nobody stirs. */
-export const EMBER = `if(realm.w>.01){float f=smoothstep(.45,.95,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1);c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*.95;}`;
+export const EMBER = `if(realm.w>.01){float f=smoothstep(.45,.95,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1);c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.35;c+=al*mix(vec3(1.,.40,.12),vec3(1.,.62,.36),.5+.5*g.y)*exp(-max(0.,w.y+45.)*.20)*(.75-.35*g.y)*realm.w*(.86+.14*s)*1.5;}`;
 /** Far away in the deep: somebody very large who passes once in a while, a curtain of living light that takes many breaths to come and to go,
  *  and wide beams from high above that are almost not there. */
 export const ABYSS = `float egg(vec2 q,vec2 c,vec2 r){return length((q-c)/r)-1.;}

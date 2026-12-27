@@ -156,8 +156,8 @@ export class Depths {
     if (this.need('speck')) {
       const lit = f.com.lit as number[], put = (n: number, box: number[], how: number[], c0: number[], c1: number[]) => { if (n < 1) return; use(gl, this.paint.speck!, f.com, { px: f.tall, box, how, c0, c1 }); gl.drawArrays(gl.POINTS, 0, Math.round(n * many)); };
       const pale = lit.map((v) => .10 + .55 * v);
-      if (deep > .01) { put(420, [20, 14, .085, .020], [.42 * deep * (1 - .6 * fire), .25, 0, 0], pale, pale); put(420 * (1 - .8 * fire), [25, 12, .02, .060], [.20 * deep, .92, .95 * deep, .66], [.10, .42, .66], [.16, .62, .56]); }
-      if (fire > .01) put(300, [25, 11, -.34, .050], [.62 * fire, .7, .5, 1], [.95, .34, .06], [1, .55, .18]);
+      if (deep > .01) { put(520, [20, 14, .085, .026], [.85 * deep * (1 - .6 * fire), .25, 0, 0], pale, pale); put(520 * (1 - .8 * fire), [25, 12, .02, .085], [.62 * deep, .92, 1.1 * deep, .6], [.10, .46, .74], [.16, .70, .60]); }
+      if (fire > .01) put(420, [25, 11, -.34, .060], [.95 * fire, .7, .5, 1], [.95, .34, .06], [1, .55, .18]);
       if (ice > .01) put(420, [20, 12, .035, .030], [.75 * ice, .97, .4, 0], [.62, .84, 1], [.76, .72, 1]);
     }
     over();
@@ -172,14 +172,14 @@ export class Depths {
   }
   /** Jellies that live here, most of them in the garden of the lullaby, and long chains of light in the darkest one. Each keeps its own piece of the sea. */
   private living(f: Below, view: (x: number, z: number) => number[], shown: number, many: number): void {
-    const { gl } = this, CELL = 12.5, R = 30, fine = 1.1 / f.tall, list: { d: number; draw(): void }[] = [], com = { ...f.com, wind: [0, 0, 0] }, garden = (id: string) => 1 - ease(clamp((Math.hypot(...wayTo(id, f.x, f.z)) - 22) / 16));
-    const kinds = Object.values(SORTS), rich = .16 + .55 * garden('lullaby') + .12 * garden('sleep'), paint = this.paint as Record<string, Paint>;
+    const { gl } = this, CELL = 6.25, R = 30, fine = 1.1 / f.tall, list: { d: number; draw(): void }[] = [], com = { ...f.com, wind: [0, 0, 0] }, garden = (id: string) => 1 - ease(clamp((Math.hypot(...wayTo(id, f.x, f.z)) - 22) / 16));
+    const kinds = Object.values(SORTS), rich = .12 + .42 * garden('lullaby') + .10 * garden('sleep'), paint = this.paint as Record<string, Paint>;
     for (let i = Math.floor((f.x - R) / CELL); i <= (f.x + R) / CELL; i++) for (let j = Math.floor((f.z - R) / CELL); j <= (f.z + R) / CELL; j++) {
-      const a = ((i % 80) + 80) % 80, b = ((j % 80) + 80) % 80, r = (k: number) => dice(a, b, 700 + k); if (r(0) > rich) continue;
+      const a = ((i % 160) + 160) % 160, b = ((j % 160) + 160) % 160, r = (k: number) => dice(a, b, 700 + k); if (r(0) > rich) continue;
       const t = f.time * (.035 + .02 * r(1)) + r(2) * 9, x = (i + .15 + .7 * r(3)) * CELL + 1.6 * Math.sin(t), z = (j + .15 + .7 * r(4)) * CELL + 1.6 * Math.cos(t * .8), d = Math.hypot(x - f.x, z - f.z); if (d > R || f.ground.rift(x, z) < .55) continue;
-      const y = f.ground.land(x, z) + 3 + 11 * r(5) * r(6) + .5 * Math.sin(t * 1.7), [vx, vz] = view(x - f.x, z - f.z); if (vz > 4) continue;
+      const y = f.ground.land(x, z) + 2.6 + 15 * r(5) * Math.sqrt(r(6)) + .5 * Math.sin(t * 1.7), [vx, vz] = view(x - f.x, z - f.z); if (vz > 4 || Math.abs(vx) > 4 - vz * 1.2) continue;
       const lean = .25 * Math.sin(t * 1.3), way = r(7) * 6.28 + t * .4, M = [Math.cos(way) * Math.cos(lean), Math.sin(lean), -Math.sin(way) * Math.cos(lean), -Math.cos(way) * Math.sin(lean), Math.cos(lean), Math.sin(way) * Math.sin(lean), Math.sin(way), 0, Math.cos(way)];
-      list.push({ d: -vz, draw: () => jelly({ gl, paint, com, time: f.time, use: (q, v) => use(gl, q, v) }, kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], { C: [vx, y, vz], M, S: .9 + 1.3 * r(9) * r(10) }, r(11), .34 + .4 * (f.music[1] ?? 0), fine, d < 9 && f.tier < 2, shown * ease(clamp((R - d) / 9)) * (1 - ease(clamp((vz - 1) / 3)))) });
+      list.push({ d: -vz, draw: () => jelly({ gl, paint, com, time: f.time, use: (q, v) => use(gl, q, v) }, kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], { C: [vx, y, vz], M, S: 1.1 + 2 * r(9) * r(10) }, r(11), .62 + .4 * (f.music[1] ?? 0), fine, d < 9 && f.tier < 2, shown * ease(clamp((R - d) / 9)) * (1 - ease(clamp((vz - 1) / 3)))) });
     }
     const chains = garden('hibernation');
     if (chains > .01) {
@@ -194,6 +194,6 @@ export class Depths {
         } });
       }
     }
-    list.sort((a, b) => b.d - a.d).slice(-Math.round(10 * many) - 3).forEach((x) => x.draw());
+    list.sort((a, b) => b.d - a.d).slice(-Math.round(16 * many) - 3).forEach((x) => x.draw());
   }
 }
