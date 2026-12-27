@@ -11,3 +11,4 @@
 .night-tide { grid-column:1 / -1; display:block; height:3px; margin:10px 0 8px; border-radius:2px; background:rgba(251,243,226,.3); overflow:hidden; } .night-tide > i { display:block; height:100%; border-radius:2px; background:var(--on,#ffd98a); transform-origin:left; transition:transform .6s; }
 .night-says:empty { display:none; }
 .slept-week li { gap:0 12px !important; } .slept-week small { grid-column:1 / -1; font:500 max(15px,calc(17.5 * var(--u)))/1.34 var(--sans); }
+.say-lines > .quiet-note { margin:0; padding:0 0 calc(8 * var(--u)); text-align:left; text-wrap:pretty; }
