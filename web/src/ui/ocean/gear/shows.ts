@@ -40,6 +40,16 @@ export const SHOWS: Record<OceanMove, Show> = {
   'ocean-leap': { long: 4.5, on: 'mine', tips: down(.12, .22, (k, [x, y]) => [x, y + .5 * k]), ...once(.2, ({ ride }) => ride.breach()) },
   'ocean-scatter': { long: 5, on: 'water', tips: down(.1, .2, (k, [x]) => [x, mix(.45, -.4, k)]), ...once(.18, ({ ride }) => ride.scatter()) },
   'ocean-calm': { long: 5, on: 'water', tips: (k) => k > .08 && k < .8 ? [[-.22, -.1], [.22, -.04]] : [], ...once(.18, ({ ride }) => ride.settle()) },
+  // Only the picture: how loud things are stays as it was.
+  'ocean-thing': (() => { let id: string | undefined, was = 1; return { long: 6, on: 'water', tips: down(.06, .9, (k, [x, y]) => [x, y + .3 - .55 * hill(k)]),
+    // Nothing hangs in the sea yet: then the water answers the finger.
+    start({ ride }, who, at) { const all = Array.isArray(ride.things) ? ride.things as OceanView['things'] : undefined, t = all?.find((t) => t.on) ?? all?.[0]; id = t?.id; was = t?.level ?? 1; if (!id) ride.touched(who, ...at); },
+    run({ ride }, k) { if (id) ride.pullThing?.(id, mix(was, 2, hill((k - .06) / .84))); }, end({ ride }) { if (id) ride.pullThing?.(id, was); } } satisfies Show; })(),
+  'ocean-pair': { long: 6, on: 'animal', tips: down(.06, .5, (k, [x, y]) => [mix(x, -x * .5, ease(k)), y]),
+    run: ({ ride }, k, who, [x, y]) => { if (who.who !== undefined) ride.tow?.(who.who, k > .06 && k < .5 ? mix(x, -x * .5, ease((k - .06) / .44)) : null, y); }, end: ({ ride }, { who }) => { if (who !== undefined) ride.tow?.(who, null); } },
+  'ocean-teach': { long: 6, on: 'animal', tips: (k, at) => [.06, .12, .21].some((t) => k > t && k < t + .035) ? [at] : [], ...once(.3, ({ ride }, who, at) => { ride.touched(who, ...at); if (who.who !== undefined) ride.teach?.(who.who, [0, .36, .9]); }) },
+  'ocean-free': { long: 5, on: 'animal', tips: down(.06, .22, (k, [x, y]) => [mix(x, x < 0 ? -1.05 : 1.05, ease(k)), y]),
+    run: ({ ride }, k, who, [x, y]) => { if (who.who !== undefined) ride.tow?.(who.who, k > .06 && k < .6 ? mix(x, x < 0 ? -1.05 : 1.05, ease((k - .06) / .16)) : null, y); }, end: ({ ride }, { who }) => { if (who !== undefined) ride.tow?.(who, null); } },
 };
 
 /** Something to touch for a show: the animal nearest to the middle, and where it is. Nobody near: the water. */
