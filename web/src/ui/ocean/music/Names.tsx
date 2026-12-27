@@ -20,7 +20,9 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
         if (key !== wide) { wide = key; for (const n of names) n.w = (refs.current.get(n.id)?.offsetWidth ?? 120) / 2; }
         for (const n of names) n.h = halfHigh(r);
         spots.clear(); for (const p of ride.spots) if (Math.abs(p.x) < 1.4 && Math.abs(p.y) < 1.4) spots.set(p.song, { x: (1 + p.x) * w, y: (1 - p.y) * h });
-        layNames(names, spots, r, wall && [wall]);
+        // Nor under the sun, where it can be seen: you pull it, and it is bright.
+        const { x, y, r: size } = ride.sunAt, sun = { id: '', x: (1 + x) * w, y: (1 - y) * h, w: 0, h: 0 }; sun.w = sun.h = Math.min(44, Math.max(24, size * h));
+        layNames(names, spots, r, [...(wall ? [wall] : []), ...(Math.abs(x) < 1 && Math.abs(y) < 1 ? [sun] : [])]);
       }
       // They glide to their places and never jump, also when the picture turns under them.
       const k = 1 - Math.exp(-dt * 7);
@@ -28,5 +30,5 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
     };
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
   }, [ride, ids]);
-  return <div className="names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
+  return <div className="sea-names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
 }
