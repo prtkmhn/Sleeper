@@ -114,6 +114,16 @@ const sheet: Record<string, Partial<Record<Part, Lines>>> = {
     bells: t('5/2 6/2 7/4 8/6 | 8/3 7/2 6/2 5/6', '3/3 2 1/2 2/6 | 3/3 5/2 3/2 2/6', '0/6 1/2 0/8 | -1/6 0/10'),
     bass: t('5/3 6/2 7/3 8/4 10/8 | 8/4 7/3 6/2 5/9', '0/3 1/2 2/3 3/4 5/8 | 5/4 3/3 2/2 0/9', '0/12 -2/10 | -1/12 0/12'),
   },
+  // G A B D E. Three notes down, and the last one is left hanging like a drop.
+  ice: {
+    bells: t('7/3 5/2 6/8 | 8/3 7/2 5/9', '4/4 3/2 1/8 | 2/4 3/2 0/9', '0/8 -1/10 | -2/8 0/10'),
+    pad: t('5/6 7/4 6/10 | 7/6 5/4 4/10', '2/8 0/12 | 3/8 1/12', '0/20 | -2/20'),
+  },
+  // E G A B D. Low and near, two notes that lean on each other.
+  fire: {
+    pad: t('4/8 3/10 | 5/6 4/4 3/10', '1/8 0/12 | 2/6 1/4 0/12', '0/24 | -2/24'),
+    bells: t('5/3 4/2 3/9 | 4/3 3/2 1/9', '2/4 1/2 0/9 | 1/4 0/12', '0/8 -2/10 | -1/8 0/12'),
+  },
 };
 /** The humpback's calf is not a player of its own. It copies her, higher and shorter. */
 const calves: Record<string, Lines> = {

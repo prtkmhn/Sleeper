@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { feedbackText, keepFeedback, keepNotes, nameOf, readFeedback, readNotes, VOTES, withReview, type Vote } from '../core/auditions';
-import { STAGES } from '../core/stage';
+import { stageFor } from '../core/stage';
 import { player } from '../audio/player';
 import { FACE, SendIcon } from './icons';
 import { Sheet } from './Sheet';
@@ -27,7 +27,7 @@ export function FeedbackSheet({ song, onClose }: { song: string; onClose(): void
     return () => window.clearInterval(wait);
   }, [piece]);
 
-  const name = STAGES[song]?.name ?? song, about = piece ? nameOf(piece) : name;
+  const name = stageFor(song)?.name ?? song, about = piece ? nameOf(piece) : name;
   const withDraft = () => text.trim() ? [...notes, { at: Date.now(), about, text: text.trim() }] : notes;
   const keep = () => {
     const all = withDraft();

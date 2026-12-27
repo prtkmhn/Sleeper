@@ -12,7 +12,7 @@ import {
 import { minutesByMode, settings, streak, toggleFavorite, useSettings, useStats, weekInsights } from '../state/store';
 import { Breath, Headphones, Heart, Play, Sun } from './icons';
 import { publicStage } from './sounds';
-import { STAGES, STAGE_IDS } from '../core/stage';
+import { STAGE_IDS, stageFor } from '../core/stage';
 import { Sheet, sink } from './Sheet';
 import { MoonSky } from './water/Moon';
 import { Slide } from './water/Slide';
@@ -139,7 +139,7 @@ export function MixerSheet({ onClose, noiseFirst }: { noiseFirst?: boolean; onCl
   const s = useSession();
   const st = useSettings();
   const mode = modeById(soundingModeId());
-  const stage = STAGES[mode.id];
+  const stage = stageFor(mode.id);
   const mix = mixFor(mode.id, st);
   const trims = st.trims[mode.id] ?? {};
   const fader = (key: MixKey, label: string, hint?: string) => (
@@ -331,7 +331,7 @@ export function SettingsSheet({ onClose, onOutput }: { onClose: () => void; onOu
           {ins.longest > 0 && <li>Longest stretch: {fmtMin(ins.longest)}.</li>}
         </ul>
         <div className="bars">
-          {STAGE_IDS.map((id) => STAGES[id]).filter((m) => week[m.id]).map((m) => (
+          {[...STAGE_IDS, 'ice', 'fire'].map((id) => stageFor(id)!).filter((m) => week[m.id]).map((m) => (
             <div className="bar" key={m.id}>
               <span>{m.name}</span>
               <i style={{ width: `${(week[m.id] / max) * 100}%`, background: `linear-gradient(90deg, ${m.look.palette[1]}, ${m.look.palette[2]})` }} />

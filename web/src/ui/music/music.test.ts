@@ -12,7 +12,7 @@ const pieces = all.flatMap(s => s.pieces);
 describe('the page with every piece of music', () => {
   it('holds every recording of all sixteen songs once, with a file that is there', () => {
     expect(all.map(s => s.id).sort()).toEqual([...STAGE_IDS].sort());
-    expect(pieces.length).toBe(Object.values(beds.songs as Record<string, { pieces: unknown[] }>).reduce((n, s) => n + s.pieces.length, 0));
+    expect(pieces.length).toBe(STAGE_IDS.reduce((n, id) => n + beds.songs[id].pieces.length, 0));
     expect(new Set(all.flatMap(s => [...s.pieces, ...s.animals.flatMap(a => a.items)]).map(i => i.id)).size)
       .toBe(pieces.length + all.reduce((n, s) => n + s.animals.length * 3, 0));
     for (const p of pieces) expect(readFileSync('public' + p.url!).length).toBeGreaterThan(1000);

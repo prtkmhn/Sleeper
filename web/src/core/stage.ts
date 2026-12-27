@@ -1,6 +1,7 @@
 // Round 5 contract: 4 worlds x 4 sounds. A stage is one sound: its own cast of animal players, its own music,
 // its own place. The stage id is the mode id. Data lives in shared/stages.json (owned by Claude; lanes read only).
 import data from '../../../shared/stages.json';
+import { FAR_STAGES } from './far-stages';
 import type { InstrumentId, Part } from './types';
 
 export type StageWorld = 'abyss' | 'kelp' | 'lagoon' | 'coral';
@@ -38,7 +39,7 @@ export interface Stage {
   swing?: number;
   intro: { seconds: number; order: Part[]; line: string };
   cast: CastMember[];
-  /** Ambience bed levels 0..1 by name (waves, rain, thunder, birds, gulls, stream, whaleSong, whaleClicks, deepHum, softHush, reef, vinyl). */
+  /** Ambience bed levels 0..1 by name (waves, rain, thunder, birds, gulls, stream, whaleSong, whaleClicks, deepHum, softHush, reef, vinyl, wind, fire). */
   ambience: Record<string, number>;
   look: StageLook;
   spatial?: string;
@@ -61,8 +62,10 @@ export const WORLD_NAME: Record<StageWorld, string> = Object.fromEntries(
 ) as Record<StageWorld, string>;
 /** The four sounds of a world, in order. */
 export const stagesIn = (w: string): string[] => (data.worlds as Record<string, { stages: string[] }>)[w]?.stages ?? [];
-/** The stage for a mode id, or null when the mode is not one of the 16 or the Journey's own song (a dropped mode, a picture of an era). */
-export const stageFor = (modeId: string): Stage | null => STAGES[modeId] ?? (modeId === JOURNEY.id ? JOURNEY : null);
+/** The stage for a mode id, or null when the mode is not one of the 16, the Journey's own song or one of the two places far out (a dropped mode, a picture of an era). */
+export const stageFor = (modeId: string): Stage | null => STAGES[modeId] ?? FAR_STAGES[modeId] ?? (modeId === JOURNEY.id ? JOURNEY : null);
+/** Every song that has a place in the one ocean, as you would swim past them: over the reef, up through the clouds, down through the forest into the deep, and far out to the fire and the ice. */
+export const OCEAN_SONGS: readonly string[] = ['focus', 'deeperfocus', 'recovery', 'uplift', 'wake', 'skipping', 'move', 'ocean', 'study', 'relax', 'rain', 'nature', 'odyssey', 'lullaby', 'sleep', 'hibernation', 'fire', 'ice'];
 export const isStage = (modeId: string): boolean => modeId in STAGES;
 export const LIMITS = data.limits;
 

@@ -1,4 +1,4 @@
-import { STAGES, WORLD_NAME } from './stage';
+import { STAGES, WORLD_NAME, stageFor } from './stage';
 
 export interface Track {
   id: string;
@@ -90,7 +90,7 @@ const ABOUT: Record<string, string> = { engine: 'all of it', animals: 'the anima
 /** "bed:focus-22" is Focus 22, "look:focus" is Focus, the picture. */
 export function nameOf(id: string): string {
   const [kind, rest = '', ...more] = id.split(':'), [, song, n] = /^(.*?)(?:-(\d+))?$/.exec(rest)!;
-  return [(STAGES[song]?.name ?? rest) + (n ? ' ' + n : ''), ABOUT[kind], ...more].filter(Boolean).join(', ');
+  return [(stageFor(song)?.name ?? rest) + (n ? ' ' + n : ''), ABOUT[kind], ...more].filter(Boolean).join(', ');
 }
 /** Everything you said, as plain words to send to someone. */
 export function feedbackText(feedback: Feedback, notes: Note[]): string {

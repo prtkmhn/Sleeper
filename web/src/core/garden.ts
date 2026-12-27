@@ -4,6 +4,7 @@ import data from '../../../shared/garden.json';
 import legacyMusic from '../state/legacy-world-music.json';
 import { MODES, composedMode, composedModes, modeById, registerMode, replacementModeId } from './modes';
 import { RECIPE_KEYS, type Recipe, recipeToMode } from './recipe';
+import { FAR_STAGES } from './far-stages';
 import { STAGE_IDS, STAGE_WORLDS, WORLD_NAME, stageFor, stagesIn, type StageWorld } from './stage';
 import type { LayerName, LayerTrims, WeatherCondition } from './types';
 
@@ -34,6 +35,9 @@ const STAGE_GARDENS = new Map<string, GardenMode>(STAGE_IDS.map((id) => {
   }];
 }));
 const FOCUS_GARDEN = STAGE_GARDENS.get('focus')!;
+/** The old Sea has no ice and no fire. Their songs play there in the water that is most like theirs. */
+const SEEN_AS: Record<string, string> = { ice: 'recovery', fire: 'hibernation' };
+for (const [id, as] of Object.entries(SEEN_AS)) STAGE_GARDENS.set(id, { ...STAGE_GARDENS.get(as)!, why: FAR_STAGES[id].line });
 
 /** How each band feels, shown as the depth marks on the side of the screen. */
 export const BAND_FEEL: Record<Band, string> = { shallow: 'Awake', mid: 'Steady', deep: 'Calm', floor: 'Asleep' };
@@ -204,7 +208,7 @@ export interface SceneInputs { date: Date; daylight: number; weather?: WeatherCo
 
 /** What the 3D garden shows for a soundscape: its depth and place, today's animal, night, rain and the mood colour. */
 export function sceneFor(id: string, inp: SceneInputs): GardenScene {
-  const mode = replacementModeId(id);
+  const mode = SEEN_AS[id] ?? replacementModeId(id);
   const g = gardenMode(mode), m = modeById(mode), band = g.band;
   const stage = stageFor(mode);
   const ambience = stage?.ambience ?? m.layers;

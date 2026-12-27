@@ -1,8 +1,8 @@
-import { STAGES, STAGE_IDS, type Stage } from '../core/stage';
+import { OCEAN_SONGS, stageFor, type Stage } from '../core/stage';
 
 /** Resolve public IDs without reading prototype properties or legacy modes. */
 export function publicStage(id: string | null): Stage | null {
-  return id !== null && STAGE_IDS.includes(id) ? STAGES[id] : null;
+  return id !== null && OCEAN_SONGS.includes(id) ? stageFor(id) : null;
 }
 
 export function stageFromSearch(search: string): Stage | null {

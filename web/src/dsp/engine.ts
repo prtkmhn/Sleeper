@@ -1144,7 +1144,12 @@ export class LullEngine {
     b.mixer.target = this.songMix;
     const bed = this.bed;
     const nature = b.stage.id === 'nature';
-    const put = (k: 'wind' | 'fire' | 'crickets') => lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
+    const put = (k: 'wind' | 'fire' | 'crickets') => {
+      // The wind over the ice and the glow of the vents belong to those songs.
+      const written = b.stage.ambience[k];
+      if (written) return lift((this.trims[k] ?? 1) * this.songMix.weather) * written;
+      return lift((this.trims[k] ?? 0) * (nature ? this.songMix.weather : 1)) * (nature ? 1 : NATURE[k]);
+    };
     const wind = put('wind'), fire = put('fire'), night = put('crickets');
     b.bed = bed.on ? bed : undefined;
     b.tide = this.tide;
