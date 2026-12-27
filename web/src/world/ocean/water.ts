@@ -46,6 +46,8 @@ vec3 sunk(float y){return exp(-max(0.,realm.x-y)*vec3(.125,.052,.034)+realm.y*cl
 vec2 above(vec3 w){vec3 b=${FALL};return place(w+b/b.y*(UP-w.y));}
 vec3 beam(vec3 w){vec2 q=above(w);float g=mix(.55,gap(q),kel);return mix(sunc,lit,.3)*vec3(1.10,1.,.90)*(.30+g*(.66+1.2*net(q*1.4))*smoothstep(-9.,3.,w.y))*sunk(w.y);}
 vec3 soft(float y){float up=.5+.5*y;vec3 c=mix(shade,hor,.6)*(.45+.55*up)+top*.40*up*up;return mix(vec3(dot(c,vec3(.33))),c,.55);}
+// Where the ground is warm round the fire.
+float heat(vec2 q){return smoothstep(.40,.14,abs(nz(q*.013+.11).r-.5)*2.6+.35*(nz(q*.041+.53).g-.5));}
 vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=${FALL};float df=clamp(dot(g,L)*.82+.18,0.,1.);
  vec2 q=place(vec3(w.xz-L.xz*w.y*.9,0.).xzy);float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave)*exp(min(0.,w.y+5.)*.13);
  // Down there the light falls in slow wide pools.
@@ -82,7 +84,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=norma
   al=mix(al,mix(mix(vec3(.78,.90,.80)*(.85+.3*nz(q*.02).b),r_,s),vec3(.17,.17,.07)*(.6+.9*h1),k),high*.80*(1.-wall)*(1.-cold));}
  g=normalize(mix(g1,g2,k));g.xz=inward(g.xz);
  vec3 c=al*day(w,g,1.);float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-i*i)*song.w*.40;vec3 L=lamp-w;c+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);c+=hot;
- if(realm.y>.01&&wall>.01){float s=smoothstep(.72,.55,g1.y),e=step(abs(g1.x),abs(g1.z)),k_=exp(-i*i)*song.w;vec2 u=s>.5?(e>.5?vec2(q.x,w.y):vec2(q.y,w.y)):q;c+=lights(u*.8,far,k_)*realm.y*wall*(1.-isle.y);c+=al*vec3(1.,.46,.17)*isle.y*realm.y*exp(-max(0.,w.y+45.)*.13)*.62;}
+ if(realm.y>.01&&wall>.01){float s=smoothstep(.72,.55,g1.y),e=step(abs(g1.x),abs(g1.z)),k_=exp(-i*i)*song.w;vec2 u=s>.5?(e>.5?vec2(q.x,w.y):vec2(q.y,w.y)):q;c+=lights(u*.8,far,k_)*realm.y*wall*(1.-isle.y);c+=al*vec3(1.,.46,.17)*isle.y*realm.y*exp(-max(0.,w.y+45.)*.13)*(.35+1.1*heat(q));}
  o=air(c,w,cam,1.);if(cam.y>UP)o.rgb=mix(o.rgb,DEEP,smoothstep(.52,.94,max(abs(w.x),abs(w.z))/ends));}`];
 
 /** What stands on the floor: where and how large comes with every single one. */

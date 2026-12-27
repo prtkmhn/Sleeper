@@ -23,16 +23,22 @@ vec3 cliff(vec3 w,vec2 q,inout vec3 g,float far,float k){
 vec3 frosty(vec3 w,vec2 q,inout vec3 g,float far){vec4 a=nz(q*.047),b=nz(q*mat2(.143,.096,-.096,.143)+.3),c=nz(q*mat2(.431,-.290,.290,.431)),d=nz(q*mat2(1.071,.771,-.771,1.071)+.6);float near=exp(-max(0.,far-4.)*.07),snow=smoothstep(.40,.62,a.r*.5+b.g*.5+.25*(g.y-.8)+.12*(c.r-.5));
  vec3 al=mix(vec3(.20,.27,.37),vec3(.46,.54,.64),b.b)*(.6+.8*smoothstep(.15,.55,c.b));al=mix(al,vec3(.42,.36,.56),smoothstep(.56,.70,a.g)*.5);al=mix(al,vec3(.74,.85,.95)*(.86+.24*c.r),snow);
  g=normalize(g+vec3(c.r-.5+.6*(d.r-.5),0.,c.g-.5+.6*(d.g-.5))*mix(.9,.35,snow)*near);return al*(1.+.16*(d.a-.5)*near);}
-// Lava that has long been cold on top. Between the pillows it still glows, and breathes with the slowness of a sleeper.
-float ridge_(vec2 q){float a=abs(nz(q*.029+.11).r-.5)*7.,b=abs(nz(q*.067+.53).g-.5)*4.6+.25;return min(a,b);}
-vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=(nz(q*.031).rg-.5)*2.2;vec4 a=nz((q+j)*.043+.2),b=nz((q+j)*mat2(.071,.022,-.022,.071)),c=nz(q*.431),d=nz(q*1.371+.3);float near=exp(-max(0.,far-5.)*.06),crease=smoothstep(.40,.16,b.b),r=ridge_(q+j);
- vec3 al=mix(vec3(.052,.050,.056),vec3(.165,.150,.150),clamp(.2+1.2*(b.b-.3)+.5*(c.r-.5),0.,1.));al*=.72+.55*c.b;al=mix(al,vec3(.30,.22,.13),smoothstep(.60,.76,a.g+.2*(c.g-.5))*.55);
- float slow=.74+.26*sin(T*.19+a.r*9.),heat=near_*smoothstep(.26,.52,a.r+.25*(near_-.5)),line=smoothstep(.20,.0,r+.06*(c.g-.5)),wide=smoothstep(.95,.0,r);
- hot=(mix(vec3(.62,.085,.012),vec3(1.,.40,.10),line*line)*line*1.25+vec3(.46,.085,.018)*wide*wide*.62)*heat*slow;al*=1.-.5*crease;
- g=normalize(g+vec3(c.r-.5+.5*(d.r-.5),0.,c.g-.5+.5*(d.g-.5))*.9*near);return al;}`;
+// Lava that has long been cold on top: plates of black crust that lie on something warm. Where two of them part it glows, here a hair wide, there a hand,
+// and the warmth wanders from seam to seam as slowly as a sleeper breathes.
+vec2 seam(vec2 u){vec2 k=floor(u),f=u-k,near_=vec2(0.);float a=9.,e=9.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(i,j),c=k+g,o=fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453),r=g+o*.86+.07-f;float d=dot(r,r);if(d<a){e=a;a=d;near_=c;}else if(d<e)e=d;}
+ return vec2((sqrt(e)-sqrt(a)),fract(sin(dot(near_,vec2(41.3,289.1)))*43758.5453));}
+vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=(nz(q*.047).rg-.5)*2.6+(nz(q*.211).gr-.5)*.7;vec4 a=nz(q*.043+.2),b=nz(q*mat2(.171,.052,-.052,.171)),c=nz(q*.431),d=nz(q*1.371+.3);float near=exp(-max(0.,far-5.)*.06),warm=heat(q)*near_;
+ vec2 big=seam((q+j)*.43),small=seam((q+j*1.3)*1.31+7.);float r=big.x,s=small.x,rough=c.r-.5+.6*(d.r-.5);
+ // Every plate is a pillow: high in its middle, falling to its seams.
+ float dome=smoothstep(.0,.55,r),ash=smoothstep(.52,.74,a.g+.3*(c.g-.5)+.15*big.y);
+ vec3 al=mix(vec3(.058,.056,.066),vec3(.21,.195,.20),clamp(.25+.9*(b.b-.3)+.7*rough+.35*(big.y-.5),0.,1.));al*=(.55+.60*dome)*(.78+.5*c.b);al=mix(al,vec3(.34,.255,.17),ash*.5*dome);
+ float slow=.70+.30*sin(T*.21+a.r*11.+q.x*.35)*sin(T*.13+a.g*9.),width=mix(.05,.24,warm)*(.6+.9*b.g),line=smoothstep(width,.0,r+.10*rough),fine_=smoothstep(.13*warm+.02,.0,s+.10*rough)*smoothstep(.45,.85,warm)*smoothstep(26.,9.,far),wide=exp(-r*mix(9.,3.4,warm)),core=line*line*smoothstep(.45,.95,warm);
+ hot=(vec3(.50,.052,.010)*line+vec3(.95,.34,.060)*core*.9+vec3(.42,.060,.012)*fine_*.8+vec3(.30,.055,.014)*wide*.75)*(.12+1.25*warm)*slow*1.35;
+ g=normalize(g+vec3(rough,0.,c.g-.5+.6*(d.g-.5))*1.1*near);al*=1.+.4*(dome-.5)*near;return al;}`;
 
-/** On what stands round the fire, paint that is almost pure red burns: slowly, deeper and lighter, like coals nobody stirs. */
-export const EMBER = `if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1);c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.35;c*=1.-.45*realm.w;c+=al*vec3(1.,.40,.13)*exp(-max(0.,w.y+45.6)*.42)*(.62-.52*g.y)*realm.w*(.86+.14*s)*1.3;}`;
+/** What stands round the fire: paint that is almost pure red burns, slowly, like coals nobody stirs, and the glow of the ground lies on the foot of everything. */
+export const EMBER = `if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
+ c+=(al*.85+.03)*vec3(1.,.42,.14)*exp(-max(0.,w.y+45.8)*.30)*(.72-.45*g.y)*(.35+1.5*k)*realm.w*(.86+.14*s)*1.7;}`;
 /** Far away in the deep: somebody very large who passes once in a while, a curtain of living light that takes many breaths to come and to go,
  *  and wide beams from high above that are almost not there. */
 export const ABYSS = `float egg(vec2 q,vec2 c,vec2 r){return length((q-c)/r)-1.;}
@@ -41,4 +47,5 @@ vec3 abyss(vec3 r,vec3 c){float y=r.y,az=atan(r.x,-r.z)+spin,cold=1.-realm.w;
   float h=min(egg(q,vec2(.34,.0),vec2(.66,.185)),egg(q,vec2(-.34,.02),vec2(.72,.095)));vec2 k=q-vec2(-1.02,.03+b);h=min(h,egg(vec2(k.x+abs(k.y)*.9,abs(k.y)),vec2(.0,.085),vec2(.055,.13)));vec2 f=q-vec2(.42,-.12);f=vec2(f.x*.8+f.y*.6,f.y*.8-f.x*.6);h=min(h,egg(f,vec2(-.02,-.13),vec2(.055,.19)));c*=1.-.24*o_*smoothstep(.36,-.42,h);}
  float e=pow(max(0.,sin(T*.045+az*.35)),3.)*cold;if(e>.002){float f=nb(vec2(az*.4774648+y*.10+T*.0016,.45)).r*.75+nb(vec2(az*1.4323945-y*.16-T*.0030,.12)).b*.45,g=smoothstep(.42,.98,f)*(.7+.6*nb(vec2(az*3.3422538+T*.002,.8)).r),h=smoothstep(-.06,.05,y-.03*f)*smoothstep(.40,.06,y);c+=vec3(.06,.30,.34)*g*h*e*.34;}
  float up=max(0.,y),b=nb(vec2(az*.6366198+T*.0011,.31+up*.05)).b*.65+nb(vec2(az*1.9098593-T*.0014,.72)).r*.5;c+=lit*smoothstep(.46,.92,b)*smoothstep(-.05,.45,y)*(1.-.5*up)*.17*mix(.35,1.,cold);
+ if(realm.w>.01){float a_=nb(vec2(az*.6366198+.3,.17+T*.0009)).b*.7+nb(vec2(az*1.9098593-T*.0006,.61)).r*.45;c+=vec3(.52,.165,.050)*realm.w*exp(-abs(y+.03)*6.5)*(.25+1.1*smoothstep(.36,.80,a_))*(.88+.12*sin(T*.17+az*3.));}
  return c;}`;
