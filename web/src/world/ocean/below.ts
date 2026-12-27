@@ -8,7 +8,7 @@ import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import type { Trail } from '../ride/spray';
 import { dice, type Ground, isles, type Stand } from './ground';
 import { UP, wayTo } from './layers';
-import { AIR, endless, RING, SEA } from './water';
+import { AIR, endless, RING, type ringsOf, SEA } from './water';
 
 // ---- light
 
@@ -68,7 +68,10 @@ export function slide(g: Ground, d: { x: number; y: number; z: number; way: numb
 }
 /** How far back the eye may stay, 1 or less: a wall of the canyon or of the ice may be right behind you. */
 export function snug(g: Ground, d: { x: number; z: number; way: number }, y: number, dist: number, lift: number): number {
-  for (let k = 1; k > .45; k -= .11) { const r = Math.cos(lift) * dist * k, h = y + .32 + Math.sin(lift) * dist * k, x = d.x - Math.sin(d.way) * r, z = d.z + Math.cos(d.way) * r; if (g.land(x, z) < h && g.roof(x, z) > g.land(x, z) + 1.6) return k; }
+  // Nothing solid where the eye is, and nothing on the way from there to you.
+  for (let k = 1; k > .45; k -= .11) {
+    if ([1, .7, .4].every((f) => { const r = Math.cos(lift) * dist * k * f, h = y + (.32 + Math.sin(lift) * dist * k) * f, x = d.x - Math.sin(d.way) * r, z = d.z + Math.cos(d.way) * r, low = g.land(x, z), roof = g.roof(x, z); return low < h && roof > low + 1.6 && roof > h + .2; })) return k;
+  }
   return .45;
 }
 
@@ -82,7 +85,7 @@ export function under(g: Ground, x: number, y: number, z: number, to: V3): numbe
 
 /** The ice above you, drawn like the floor: in rings, each twice as coarse as the one inside it. */
 const roof: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,cell;uniform mat3 V;out vec3 w,n;out vec2 q;
-void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,o=floor(at/(cell*2.))*2.,m=abs(o+g-at/cell);float e=max(abs(g.x),abs(g.y)),t=smoothstep(.62,.90,max(m.x,m.y)/R);
+void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,o=floor(hub/(cell*2.))*2.,m=abs(o+g-hub/cell);float e=max(abs(g.x),abs(g.y)),t=smoothstep(.62,.90,max(m.x,m.y)/R);
  g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=min(roof(q),UP+2.),s=max(.22,cell*.5);n=vec3(h-min(roof(q+vec2(s,0.)),UP+2.),s,h-min(roof(q+vec2(0.,s)),UP+2.));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
 `in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;${COMMON}${AIR}
@@ -149,11 +152,10 @@ export class Depths {
     return all;
   }
   /** What is solid: the ice. */
-  solid(f: Below, dist: number): void {
-    const { gl } = this, away = Math.hypot(...wayTo('ice', f.x, f.z)), wx = ((f.x % 1000) + 1000) % 1000, wz = ((f.z % 1000) + 1000) % 1000;
-    if (away > 60 + 45 + dist || f.y < -26 || !this.need('roof')) return;
-    const first = Math.max(0, Math.floor(Math.log2(dist / 14))), cell0 = .4 * 2 ** first, rings = f.tier > 1 ? 4 : 5; gl.bindVertexArray(this.none);
-    for (let i = 0; i < rings; i++) { const cell = cell0 * 2 ** i, inner = cell / 2; use(gl, this.paint.roof!, f.com, { cell, hole: i ? [Math.floor(wx / cell) * cell, Math.floor(wz / cell) * cell, RING * inner, 0] : [0, 0, -1, 0] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (RING * 2 + 1) * 2, RING * 2); }
+  solid(f: Below, laid: ReturnType<typeof ringsOf>): void {
+    const { gl } = this; if (Math.hypot(...wayTo('ice', f.x, f.z)) > 120 || f.y < -26 || !this.need('roof')) return;
+    gl.bindVertexArray(this.none);
+    for (const r of laid) { use(gl, this.paint.roof!, f.com, r); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (RING * 2 + 1) * 2, RING * 2); }
   }
   /** What the light goes through, over everything solid: jellies, chains, smoke, beams, snow, sparks, embers. */
   clear(f: Below): void {
