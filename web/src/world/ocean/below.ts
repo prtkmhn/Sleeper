@@ -1,3 +1,4 @@
+import { inView } from './performance';
 import { medusa } from './medusa';
 // Everything below the shelf and far out: the canyon and its walls, the deep with its four gardens, the ice, the fire.
 // The deep is made to fall asleep in: slow, blue and dim. Nothing in it is bright, nothing in it ever flashes.
@@ -71,7 +72,7 @@ export function slide(g: Ground, d: { x: number; y: number; z: number; way: numb
 }
 /** How much of the way from you back to the eye is open water, 0..1. `aside, up, back`: the eye, in metres from you, as you look. `wide`: how much room it wants beside it. `from`: how far aside you are yourself. */
 export function open(g: Ground, d: { x: number; z: number; way: number }, y: number, aside: number, up: number, back: number, wide = .5, from = 0): number {
-  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return h > g.land(x, z) + .3 && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
+  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return g.aboveLand(x,z,h-.3) && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
   const all = (f: number) => free(f, 0) && (f < .4 || free(f, wide) && free(f, -wide));
   for (let i = 3; i <= 12; i++) if (!all(i / 12)) { let a = (i - 1) / 12, b = i / 12; for (let k = 0; k < 3; k++) { const m = (a + b) / 2; if (all(m)) a = m; else b = m; } return a; }
   return 1;
@@ -170,6 +171,8 @@ const LATER: Record<string, [string, string]> = { roof, speck, ray, smoke, jelly
 export interface Below { com: Record<string, Value>; x: number; y: number; z: number; way: number; time: number; tier: number; tall: number; realm: readonly number[]; ground: Ground; music: readonly number[]; stands: (id: string) => readonly Stand[] }
 
 /** Draws all of it. Its shaders are only made when you come near for the first time. */
+const jellyKinds = Object.values(SORTS);
+const calmWind = [0, 0, 0], distantGrid = [5, 14];
 export class Depths {
   private paint: Partial<Record<string, Paint>> = {}; private asked = new Set<string>(); private none: WebGLVertexArrayObject;
   constructor(private gl: GL) { this.none = gl.createVertexArray()!; }
@@ -206,33 +209,49 @@ export class Depths {
       v.forEach(({ q }, i) => { const [x, z] = view(q.x + Math.cos(q.a) * .05 * q.s - f.x, q.z - Math.sin(q.a) * .05 * q.s - f.z); vents.set([x, q.y + q.s * .95, z, q.s], i * 4); });
       if (v.length) { use(gl, this.paint.smoke!, f.com, { vents, puffs }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, puffs * v.length); }
     }
-    if (deep > .01 && this.need('jelly', 'chain', 'stem')) this.living(f, view, deep * (1 - fire), many);
+    if (deep * (1-fire) > .01 && this.need('jelly', 'chain', 'stem')) this.living(f, view, deep * (1 - fire), many);
     gl.depthMask(true);
   }
   /** Jellies that live here, most of them in the garden of the lullaby, and long chains of light in the darkest one. Each keeps its own piece of the sea. */
   private living(f: Below, view: (x: number, z: number) => number[], shown: number, many: number): void {
-    const { gl } = this, CELL = 6.25, R = 30, fine = 1.1 / f.tall, list: { d: number; draw(): void }[] = [], com = { ...f.com, wind: [0, 0, 0] }, garden = (id: string) => 1 - ease(clamp((Math.hypot(...wayTo(id, f.x, f.z)) - 22) / 16));
-    const kinds = Object.values(SORTS), rich = .10 + .24 * garden('lullaby') + .10 * garden('sleep'), paint = this.paint as Record<string, Paint>;
+    const { gl } = this, CELL = 6.25, R = 30, fine = 1.1 / f.tall, list: { d: number; draw(): void }[] = [], com = { ...f.com, wind: [0, 0, 0] }, garden = (id: string) => f.ground.world ? Number(f.ground.world === id) : 1 - ease(clamp((Math.hypot(...wayTo(id, f.x, f.z)) - 22) / 16));
+    const kinds = jellyKinds, rich = .10 + .24 * garden('lullaby') + .10 * garden('sleep'), paint = this.paint as Record<string, Paint>;
     for (let i = Math.floor((f.x - R) / CELL); i <= (f.x + R) / CELL; i++) for (let j = Math.floor((f.z - R) / CELL); j <= (f.z + R) / CELL; j++) {
       const a = ((i % 160) + 160) % 160, b = ((j % 160) + 160) % 160, r = (k: number) => dice(a, b, 700 + k); if (r(0) > rich) continue;
       const t = f.time * (.035 + .02 * r(1)) + r(2) * 9, x = (i + .15 + .7 * r(3)) * CELL + 1.6 * Math.sin(t), z = (j + .15 + .7 * r(4)) * CELL + 1.6 * Math.cos(t * .8), d = Math.hypot(x - f.x, z - f.z); if (d > R || d < 3 || f.ground.rift(x, z) < .55) continue;
-      const y = f.ground.land(x, z) + 2.6 + 15 * r(5) * Math.sqrt(r(6)) + .5 * Math.sin(t * 1.7), [vx, vz] = view(x - f.x, z - f.z); if (vz > 4 || Math.abs(vx) > 4 - vz * 1.2) continue;
+      const y = f.ground.land(x, z) + 2.6 + 15 * r(5) * Math.sqrt(r(6)) + .5 * Math.sin(t * 1.7), [vx, vz] = view(x - f.x, z - f.z); const cam = f.com.cam as number[], size = 1.1 + 2 * r(9) * r(10);
+      if (!inView(f.com.V as number[], vx-cam[0], y-.36*size-cam[1], vz-cam[2], 1.14*size, f.com.asp as number, f.com.F as number)) continue;
       const lean = .25 * Math.sin(t * 1.3), way = r(7) * 6.28 + t * .4, M = [Math.cos(way) * Math.cos(lean), Math.sin(lean), -Math.sin(way) * Math.cos(lean), -Math.cos(way) * Math.sin(lean), Math.cos(lean), Math.sin(way) * Math.sin(lean), Math.sin(way), 0, Math.cos(way)];
-      list.push({ d: -vz, draw: () => jelly({ gl, paint, com, time: f.time, use: (q, v) => use(gl, q, v) }, kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], { C: [vx, y, vz], M, S: 1.1 + 2 * r(9) * r(10) }, r(11), .62 + .4 * (f.music[1] ?? 0), fine, d < 9 && f.tier < 2, shown * ease(clamp((d - 3) / 4)) * ease(clamp((R - d) / 9)) * (1 - ease(clamp((vz - 1) / 3)))) });
+      const k = kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], seed = r(11), on = .62 + .4*(f.music[1] ?? 0);
+      const show = shown * ease((d-3)/4) * ease((R-d)/9) * (1-ease((vz-1)/3));
+      if (show < .002) continue;
+      list.push({ d: -vz, draw: () => {
+        if (d < 5 && f.tier < 2) {
+          jelly({ gl, paint, com, time:f.time, use:(q,v) => use(gl,q,v) }, k, { C:[vx,y,vz], M, S:size }, seed, on, fine, true, show);
+          return;
+        }
+        use(gl,paint.jelly,com,{ wind:calmWind, C:[vx,y,vz], M, S:size, seed, on, fine, shown:show,
+          ph:f.time*k.pace + seed*6.283, sort:k.sort, shape:k.shape, limbs:k.limbs, tone:k.tone, core:k.core, kind:3, grid:distantGrid });
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,30,10 + Math.ceil(k.limbs[1]/3) + (k.limbs[2] ? 4 : 0));
+      } });
+
     }
     const chains = garden('hibernation');
     if (chains > .01) {
       const [hx, hz] = wayTo('hibernation', f.x, f.z);
       for (let i = 0; i < (f.tier > 1 ? 1 : 2); i++) {
         const t = f.time * .013 + i * 3.1, x = hx + 6 * Math.sin(t + i * 2), z = hz - 13 + i * 24 + 5 * Math.cos(t), y = f.ground.land(f.x + x, f.z + z) + 6 + i * 2.4 + Math.sin(t * 3), [vx, vz] = view(x, z), way = -f.way - t + i * 1.9, S = 1.7, M = [Math.cos(way) * S, 0, -Math.sin(way) * S, 0, S, 0, Math.sin(way) * S, 0, Math.cos(way) * S];
-        const u = { ...com, C: [vx, y, vz], M, lift: [0, 0, 0, 0], fine, shown: chains * shown * .9 };
+        const fade = ease((48-Math.hypot(vx,vz))/18);
+        if (!fade) continue;
+        const u = { ...com, C: [vx, y, vz], M, lift: [0, 0, 0, 0], fine, shown: chains * shown * fade * .9 };
         list.push({ d: Math.hypot(vx, vz), draw: () => {
-          use(gl, paint.stem, u, { grid: [22, 24] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 50, 22 + 16 + 56);
-          use(gl, paint.chain, u, { grid: [4, 8], run: [25, .17, 1] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 18, 4 * Math.round(190 * (.5 + .5 * many)));
-          use(gl, paint.chain, u, { grid: [6, 14], run: [0, .17, 1] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 30, 6 * 25);
+          use(gl, paint.stem, u, { grid: [22, 8] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 18, 22 + 16 + 56);
+          use(gl, paint.chain, u, { grid: [3, 6], run: [0, .17, 1] });
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 14, 3 * (25 + Math.round(190 * many)));
         } });
       }
     }
-    list.sort((a, b) => b.d - a.d).slice(-Math.round(16 * many) - 3).forEach((x) => x.draw());
+    list.sort((a, b) => b.d - a.d);
+    for (let j = Math.max(0, list.length - 5); j < list.length; j++) list[j].draw();
   }
 }

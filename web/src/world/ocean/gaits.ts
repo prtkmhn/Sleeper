@@ -33,41 +33,60 @@ const upTo = (g: Gait) => `gait<${V[g]}.5`;
 
 export const GAIT_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;
 uniform mat3 M,V;uniform vec3 C,cam,arc,turnHead;uniform float S,asp,ph,F,gait;uniform vec2 bow;uniform vec4 K,wave,act,hub[2];out vec3 n,q,w,sx;out vec2 su;out mat3 ax;
+// The first pose uses the ordinary uniforms even for a school. Each
+// following instance has eight vec4s. Keep in sync with packFish.
+uniform vec4 lift,school[96];
+flat out vec4 stride,bright;
+flat out vec3 gaze;
+vec4 action;
+vec3 spine,centre;
+float phase,scaleOf;
+mat3 axisOf;
+void loadFish(){
+ if(gl_InstanceID==0){
+  axisOf=M;centre=C;scaleOf=S;phase=ph;stride=K;action=act;spine=arc;bright=lift;gaze=turnHead;
+ }else{
+  int i=(gl_InstanceID-1)*8;
+  vec4 a=school[i],b=school[i+1],c=school[i+2],d=school[i+3],e=school[i+4];
+  axisOf=mat3(a.xyz,b.xyz,c.xyz);centre=vec3(a.w,b.w,c.w);scaleOf=d.w;
+  spine=d.xyz;gaze=e.xyz;phase=e.w;stride=school[i+5];action=school[i+6];bright=school[i+7];
+ }
+}
 float part,root;
 void rot(inout vec2 a,float w){float c=cos(w),s=sin(w);a=vec2(c*a.x-s*a.y,s*a.x+c*a.y);}
 // The wave that runs down the body: nothing at the shoulder, all of it at the tail, and the head gives way a little to the other side.
-float wag(float x,float lag){float t=clamp(.5-x,-.1,1.2),e=max(0.,(t-wave.y)/(1.-wave.y));return K.x*(pow(e,wave.z)*sin(ph-wave.x*t-lag)+wave.w*(1.-t)*(1.-t)*sin(ph-wave.x*.45));}
-// An arc of the length s that begins at the angle a and curls by k: how far up, how far out, and the angle at its end.
+float wag(float x,float lag){float t=clamp(.5-x,-.1,1.2),e=max(0.,(t-wave.y)/(1.-wave.y));return stride.x*(pow(e,wave.z)*sin(phase-wave.x*t-lag)+wave.w*(1.-t)*(1.-t)*sin(phase-wave.x*.45));}
+// An spine of the length s that begins at the angle a and curls by k: how far up, how far out, and the angle at its end.
 vec3 curl(float a,float k,float s){float e=a+k*s;if(abs(k)<.02)return vec3(s*sin(a),s*cos(a),e);return vec3((cos(a)-cos(e))/k,(sin(e)-sin(a))/k,e);}
 // Eight arms, or ten, that trail behind: they open from the mouth outwards, curl, and a wave runs down each of them in its own time.
 void arms(inout vec3 p,vec4 h,float w){float s=h.x-p.x;if(s<=0.)return;vec2 r=vec2(p.y-h.y,p.z);float a=(floor(atan(r.y,r.x)/w)+.5)*w,u=clamp(s/h.w,0.,1.);vec2 o=vec2(cos(a),sin(a)),t=vec2(-o.y,o.x);float d=dot(r,o)-h.z,m=dot(r,t);
- float k=(-1.5*act.z+.95*K.y*sin(K.w-u*3.1+a*2.)+.5*act.z*sin(a*5.))/h.w,w_=act.z*(1.15+.25*sin(a*3.+1.));vec3 g=curl(w_*.55,k+w_*.9/h.w,s*.35),e=curl(g.z,k*1.4,s*.65);
- p.x=h.x-g.y-e.y+d*sin(e.z);p.yz=vec2(h.y,0.)+o*(h.z*(1.-.35*act.y)+g.x+e.x+d*cos(e.z))+t*m;}
+ float k=(-1.5*action.z+.95*stride.y*sin(stride.w-u*3.1+a*2.)+.5*action.z*sin(a*5.))/h.w,w_=action.z*(1.15+.25*sin(a*3.+1.));vec3 g=curl(w_*.55,k+w_*.9/h.w,s*.35),e=curl(g.z,k*1.4,s*.65);
+ p.x=h.x-g.y-e.y+d*sin(e.z);p.yz=vec2(h.y,0.)+o*(h.z*(1.-.35*action.y)+g.x+e.x+d*cos(e.z))+t*m;}
 vec3 you(vec3 p);
 vec3 go(vec3 p){
  if(gait>${V.you - .5})return you(p);
  // A soft jaw and operculum. The hinge is behind the eye.
  if(part<.5 && gait<1.5){
-  float pump=.5+.5*sin(ph*.62+turnHead.z*6.);
+  float pump=.5+.5*sin(phase*.62+gaze.z*6.);
   p.y-=.007*pump*smoothstep(.31,.48,p.x)*(1.-smoothstep(-.045,-.013,p.y));
-  p.z*=1.+.035*pump*exp(-1200.*(p.x-.245)*(p.x-.245))*K.z;
+  p.z*=1.+.035*pump*exp(-1200.*(p.x-.245)*(p.x-.245))*stride.z;
  }
- float sg=p.z<0.?-1.:1.,bx=p.x,A=K.y,f=K.w,lag=0.;
+ float sg=p.z<0.?-1.:1.,bx=p.x,A=stride.y,f=stride.w,lag=0.;
  if(${upTo('sail')}){if(part==2.){
   vec4 h=abs(root-hub[0].x)<=abs(root-hub[1].x)?hub[0]:hub[1];bool hind=h.x==hub[1].x;vec3 q=vec3(p.xy,p.z*sg)-h.xyz;
-  float s=min(length(q)/h.w,1.2),L=.9*s,a,b,c;A*=1.-.45*act.w*sg;
-  if(${upTo('cruise')}){a=A*.5*sin(ph-1.-L)-.30*act.x;b=act.x*(hind?.4:.8);c=A*.35*cos(ph-1.)-.25*act.w*sg+.19*(1.-act.x);}
-  else if(${upTo('row')}){a=hind?A*.25*sin(f-.6):A*.60*sin(f-1.3-L);b=hind?0.:mix(.62*A*sin(f)-.25*A,.30,act.x);c=hind?0.:A*.6*cos(f);}
-  else if(${upTo('fly')}){a=hind?A*.20*sin(f+2.2-L):A*(sin(f-L-.18*sin(f))+.10)-.12*(1.-A);b=hind?.35*act.w*sg:A*.34*cos(f-.2)+act.x*1.05;c=hind?0.:A*.72*cos(f-.3);}
-  else if(${upTo('lion')}){float g=.5-.5*cos(f);a=hind?.16*sin(ph-2.):mix(.32-1.25*A*g,-.85,act.x);b=hind?0.:mix(-.30+1.15*g*min(1.,A*1.3),.95,act.x);c=hind?0.:A*.8*max(0.,sin(f))*(1.-act.x);}
-  else if(${upTo('four')}){float g=hind?f-1.9:f;a=A*(sin(g-L)+.08);b=A*.30*cos(g-.2)+act.x*.8;c=A*.7*cos(g-.3);}
-  else if(${upTo('cross')}){float g=f+(sg>0.?0.:3.14159)+(hind?2.8:0.);a=A*.75*sin(g-L);b=A*.50*cos(g)+act.x*.6;c=A*.6*cos(g-.4);}
-  else{a=mix(.05,.10+.05*sin(f-L*2.),act.z);b=mix(hind?.8:1.30,0.,act.z);c=0.;}
+  float s=min(length(q)/h.w,1.2),L=.9*s,a,b,c;A*=1.-.45*action.w*sg;
+  if(${upTo('cruise')}){a=A*.5*sin(phase-1.-L)-.30*action.x;b=action.x*(hind?.4:.8);c=A*.35*cos(phase-1.)-.25*action.w*sg+.19*(1.-action.x);}
+  else if(${upTo('row')}){a=hind?A*.25*sin(f-.6):A*.60*sin(f-1.3-L);b=hind?0.:mix(.62*A*sin(f)-.25*A,.30,action.x);c=hind?0.:A*.6*cos(f);}
+  else if(${upTo('fly')}){a=hind?A*.20*sin(f+2.2-L):A*(sin(f-L-.18*sin(f))+.10)-.12*(1.-A);b=hind?.35*action.w*sg:A*.34*cos(f-.2)+action.x*1.05;c=hind?0.:A*.72*cos(f-.3);}
+  else if(${upTo('lion')}){float g=.5-.5*cos(f);a=hind?.16*sin(phase-2.):mix(.32-1.25*A*g,-.85,action.x);b=hind?0.:mix(-.30+1.15*g*min(1.,A*1.3),.95,action.x);c=hind?0.:A*.8*max(0.,sin(f))*(1.-action.x);}
+  else if(${upTo('four')}){float g=hind?f-1.9:f;a=A*(sin(g-L)+.08);b=A*.30*cos(g-.2)+action.x*.8;c=A*.7*cos(g-.3);}
+  else if(${upTo('cross')}){float g=f+(sg>0.?0.:3.14159)+(hind?2.8:0.);a=A*.75*sin(g-L);b=A*.50*cos(g)+action.x*.6;c=A*.6*cos(g-.4);}
+  else{a=mix(.05,.10+.05*sin(f-L*2.),action.z);b=mix(hind?.8:1.30,0.,action.z);c=0.;}
   float soft=mix(.25,1.,smoothstep(0.,.24,s));rot(q.xy,-c*soft);rot(q.zy,a*soft*(.62+.5*s));rot(q.xz,b*soft);p=h.xyz+q;p.z*=sg;bx=h.x;
  }}
  else if(${upTo('wing')}){
   // A wing is one long muscle: it lifts at the shoulder first, the tip comes after it and curls, and the front edge leads.
-  float L=hub[0].w,l=.30*L,z0=min(hub[0].z,.05),s=max(0.,abs(p.z)-z0),g=f+(p.x-.1)*1.5;A*=1.-.30*act.w*sg;
+  float L=hub[0].w,l=.30*L,z0=min(hub[0].z,.05),s=max(0.,abs(p.z)-z0),g=f+(p.x-.1)*1.5;A*=1.-.30*action.w*sg;
   float a=A*(.72*sin(g)+.10),k=(A*1.10*sin(g-1.24)-.10*A)/(L-l);vec3 i=curl(0.,a/l,min(s,l)),e=s>l?curl(i.z,k,s-l):vec3(0.,0.,i.z);
   float y=p.y;p.y=i.x+e.x+y*cos(e.z)-.09*A*sin(g);if(s>0.)p.z=sg*(z0+i.y+e.y-y*sin(e.z));
  }
@@ -78,7 +97,7 @@ vec3 go(vec3 p){
   bool hem=gait>${V.arms}.5&&part==2.&&p.x>hub[1].x+.02;vec4 h=gait>${V.arms}.5?hub[1]:hub[0];
   if(hem){float s=max(0.,abs(p.z)-hub[0].z);p.y+=A*s*1.1*sin(f+p.x*17.);p.x-=A*s*.2*cos(f+p.x*17.);}
   else if(part==2.)arms(p,h,gait>${V.arms}.5?.6283185:.7853982);
-  else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-act.y)*(.5+.5*sin(ph))-.20*act.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*act.y*t;}
+  else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-action.y)*(.5+.5*sin(phase))-.20*action.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*action.y*t;}
  }
  else if(${upTo('flight')}){
   if(part==2.){
@@ -86,7 +105,7 @@ vec3 go(vec3 p){
    // the outer primaries open on the slower load-bearing stroke.
    float span=hub[0].w,t=clamp((abs(p.z)-.036)/span,0.,1.12);
    float wrist=smoothstep(.41,.84,t),fold=.5+.5*cos(f-.49);
-   float upper=.10+A*sin(f-.24*t)-act.w*sg*.15;
+   float upper=.10+A*sin(f-.24*t)-action.w*sg*.15;
    float outer=upper-.12+A*(sin(f-1.04)-sin(f))*.82-.22*fold*A;
    float a=min(t,.53)*span,b=max(0.,t-.53)*span;
    float spread=(1.-fold)*A;
@@ -96,27 +115,27 @@ vec3 go(vec3 p){
    p.y+=smoothstep(.06,.65,t)*(.095+.13*A*cos(f))*(p.x-.08);
   }else if(part==1. || p.x<-.30){
    float fan=smoothstep(-.22,-.47,p.x);
-   p.z*=1.+fan*(.13*A+.32*abs(act.w));
-   p.y+=fan*(.022*sin(ph*.71)-.14*act.w*p.z);
+   p.z*=1.+fan*(.13*A+.32*abs(action.w));
+   p.y+=fan*(.022*sin(phase*.71)-.14*action.w*p.z);
   }else if(p.x>.18){
    float neck=smoothstep(.18,.41,p.x);
-   p.z+=.036*neck*turnHead.x;p.y+=neck*.012*sin(ph*.68);
+   p.z+=.036*neck*gaze.x;p.y+=neck*.012*sin(phase*.68);
   }
   return p;
  }
- else if(${upTo('root')}){float h=max(0.,p.y+.05);p.xz+=h*(.3+h)*K.x*vec2(sin(ph+p.z*2.),.8*cos(f+p.x*2.));p.xz*=1.-.55*act.x*smoothstep(.0,.5,h);p.y*=1.-.35*act.x;return p;}
+ else if(${upTo('root')}){float h=max(0.,p.y+.05);p.xz+=h*(.3+h)*stride.x*vec2(sin(phase+p.z*2.),.8*cos(f+p.x*2.));p.xz*=1.-.55*action.x*smoothstep(.0,.5,h);p.y*=1.-.35*action.x;return p;}
  // A sail on the back folds down.
- if(part==3.&&gait<.5&&act.z>0.)p.y*=1.-.86*act.z*smoothstep(.030,.075,p.y);
+ if(part==3.&&gait<.5&&action.z>0.)p.y*=1.-.86*action.z*smoothstep(.030,.075,p.y);
  // Soft tips come after the stem, on flukes as on the fin of a fish.
- if(part==1.)lag=mix(abs(p.z)*2.6,abs(p.y)*1.7,K.z);
- float b=wag(bx,lag),d=(wag(bx+.01,lag)-b)*100.;b+=d*(p.x-bx);p.x-=d*mix(p.y,p.z,K.z);p.y+=b*(1.-K.z);p.z+=b*K.z;
+ if(part==1.)lag=mix(abs(p.z)*2.6,abs(p.y)*1.7,stride.z);
+ float b=wag(bx,lag),d=(wag(bx+.01,lag)-b)*100.;b+=d*(p.x-bx);p.x-=d*mix(p.y,p.z,stride.z);p.y+=b*(1.-stride.z);p.z+=b*stride.z;
  // It bends into a turn, the head first and the tail later.
- float u=max(0.,p.x-arc.z),v=max(0.,arc.z-p.x),k=2.*(arc.x*u-arc.y*v);return vec3(p.x-k*p.z,p.y,p.z+arc.x*u*u+arc.y*v*v);
+ float u=max(0.,p.x-spine.z),v=max(0.,spine.z-p.x),k=2.*(spine.x*u-spine.y*v);return vec3(p.x-k*p.z,p.y,p.z+spine.x*u*u+spine.y*v*v);
 }
 ${YOU_VS}
-void main(){part=floor(U.y+.001);root=.5-U.x;q=P;vec3 a=go(P),t=normalize(cross(Q,abs(Q.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(Q,t);
+void main(){loadFish();part=floor(U.y+.001);root=.5-U.x;q=P;vec3 a=go(P),t=normalize(cross(Q,abs(Q.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(Q,t);
  // The light follows the bent skin: two small steps beside every corner say how it lies now.
- vec3 m=normalize(cross(go(P+t*.004)-a,go(P+b*.004)-a)+Q*1e-7);w=M*(a*S)+C;n=M*m;su=U;sx=X;ax=M;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}`;
+ vec3 m=normalize(cross(go(P+t*.004)-a,go(P+b*.004)-a)+Q*1e-7);w=axisOf*(a*scaleOf)+centre;n=axisOf*m;su=U;sx=X;ax=axisOf;vec3 v=V*(w-cam);gl_Position=vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}`;
 
 /** The same wave for the page: where a point on the back of an animal is now. */
 export function wag(m: Moves, x: number): number {

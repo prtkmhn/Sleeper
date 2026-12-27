@@ -70,17 +70,21 @@ const FLOORS = swap(REEF.floor!, ['vec3 floor_(', 'vec3 sandy('], ['smoothstep(1
   + swap(KELP.floor!, ['vec3 floor_(', 'vec3 rocky(']) + BEDS;
 
 /** The floor in rings around you, each twice as coarse as the one inside it. Where two rings meet, the finer one lies down on the other. */
-export const RING = 24;
+export const RING = 18;
 /** Those rings, the finest first. `midst`: the middle of them. `steep`: at the walls of the canyon there is one more, twice as fine, so that a wall does not break into long strips before the eye. */
 export function ringsOf(dist: number, tier: number, midst: readonly number[], steep: boolean): { ends: number; cell: number; hole: number[] }[] {
-  const first = Math.max(0, Math.floor(Math.log2(dist / 14))), more = steep && !first ? 1 : 0, cell0 = .4 * 2 ** (first - more), n = (tier > 1 ? 4 : 5) + more;
+  const first = Math.max(0, Math.floor(Math.log2(dist / 14))), more = steep && !first ? 1 : 0, cell0 = .5 * 2 ** (first - more), n = (tier > 1 ? 4 : 5) + more;
   return Array.from({ length: n }, (_, i) => { const cell = cell0 * 2 ** i; return { ends: RING * cell0 * 2 ** (n - 1), cell, hole: i ? [Math.floor(midst[0] / cell) * cell, Math.floor(midst[1] / cell) * cell, RING * cell / 2, 0] : [0, 0, -1, 0] }; });
 }
-const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,cell;uniform mat3 V;out vec3 w,n;out vec2 q;
-void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
+const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float asp,F,baseCell;uniform mat3 V;out vec3 w,n;out vec2 q;flat out vec3 hole;
+void main(){const float R=${RING}.;int v=gl_VertexID;
+ // One instanced draw, each group of 2R strips at double the spacing.
+ float row=float(gl_InstanceID),band=floor(row/(2.*R)),cell=baseCell*exp2(band);
+ hole=vec3(floor(midst/cell)*cell,band<.5?-1.:R*cell*.5);
+ float u=mod(row,2.*R),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(midst/(cell*2.))*2.;m=abs(o+g-midst/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine,clearing;${COMMON}${AIR}${FLOORS}
+`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;flat in vec3 hole;uniform float ends,fine,clearing;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
  if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;a=mix(vec3(dot(a,vec3(.33))),a,.86);a.g-=.80*max(0.,a.g-max(a.r*.80,a.b));b.g-=.60*max(0.,b.g-max(b.r*.86,b.b));vec3 al=mix(a,b,k);
  // Where it falls away, and what lies below: rock on the walls, silt on the bed, frost under the ice, lava round the fire.

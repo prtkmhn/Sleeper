@@ -8,10 +8,11 @@ uniform mat3 V,M;
 uniform vec3 C,cam;
 uniform float asp,F,S,ph,kind,seed,fine,sort;
 uniform vec4 shape,limbs;
-uniform vec2 grid;
+uniform vec2 grid,segments;
 out vec3 w,n;
 out vec2 uv;
 out float inside,thin;
+flat out float part;
 float h(float i){return fract(sin(127.1*i+311.*seed)*43758.545);}
 vec4 project(vec3 p){vec3 e=V*(p-cam);return vec4(e.x*F/asp,e.y*F,-e.z-.2,-e.z);}
 float pulse(float u){
@@ -55,8 +56,22 @@ vec3 filament(float i,float s){
 void main(){
  float i=float(gl_InstanceID),k=float(gl_VertexID>>1),edge=float(gl_VertexID&1);
  float u=k/grid.y,side=edge*2.-1.;
+ // At distance the four arms, fringe and double shell all use
+ // the same strip length. Pack them together in back-to-front order.
+ part=kind;
+ if(kind>3.5){
+  part=float(gl_VertexID>>14);
+  i=float((gl_VertexID>>7)&127);
+  k=float((gl_VertexID&127)>>1);
+  u=k/(part>1.5?segments.x:part>.5?segments.y:grid.y);
+ }else if(kind>2.5){
+  float fringe=ceil(limbs.y/3.),arms=limbs.z>0.?4.:0.;
+  if(i<fringe)part=2.;
+  else if(i<fringe+arms){part=1.;i-=fringe;}
+  else{part=0.;i-=fringe+arms;}
+ }
  thin=1.;inside=0.;
- if(kind<.5){
+ if(part<.5){
   inside=step(grid.x,i);
   float v=(mod(i,grid.x)+edge)/grid.x,a=u*6.283185;
   vec3 b=tissue(v,a);
@@ -64,7 +79,7 @@ void main(){
   vec3 dx=tissue(t+.009,a)-tissue(t-.009,a),dz=tissue(t,a+.016)-tissue(t,a-.016);
   n=M*normalize(cross(dz,dx));uv=vec2(v,a);w=drift(b,0.);
   gl_Position=project(w);
- }else if(kind<1.5){
+ }else if(part<1.5){
   float j=mod(i,4.),a=j*1.570796+seed*6.+u*(1.2+.47*h(j));
   float d=u*limbs.z*(.69+.37*h(j+5.)+.21*seed),beat=ph*.54-d*6.+j*1.6;
   vec3 e=vec3(cos(a),0.,sin(a)),b=vec3(-e.z,0.,e.x);
@@ -86,10 +101,11 @@ void main(){
 }`,
   `${COMMON}
 uniform vec3 cam,tone,core;
-uniform float seed,kind,on,sort,shown,ph;
+uniform float seed,on,sort,shown,ph;
 in vec3 w,n;
 in vec2 uv;
 in float inside,thin;
+flat in float part;
 out vec4 o;
 void main(){
  vec3 e=cam-w;float dist=length(e);e/=dist;
@@ -101,7 +117,7 @@ void main(){
  vec3 tissue=mix(tone,pearl,.65);
  vec3 key=vec3(.42,.45,.50)+lit*.41+vec3(1.,.62,.32)*soft*.38;
  vec3 color;float alpha;
- if(kind<.5){
+ if(part<.5){
   float fineDetail=1.-smoothstep(6.,15.,dist);
   float shine=pow(max(0.,dot(g,normalize(e+vec3(.28,1.,.12)))),24.);
   if(sort>1.5){
@@ -129,7 +145,7 @@ void main(){
    alpha=.21+.18*edge+.20*milk+.37*gonad+.065*rim;
    alpha*=1.-inside*.36;
   }
- }else if(kind<1.5){
+ }else if(part<1.5){
   float fringe=smoothstep(.38,.98,abs(a)),fold=.5+.5*sin(v*34.+a*1.46+ph*.32);
   color=mix(tissue,pearl,.4)*key*(.86+.36*fringe+.20*fold);
   alpha=(.31+.20*fold+.10*fringe)*(1.-smoothstep(.64,1.,v));

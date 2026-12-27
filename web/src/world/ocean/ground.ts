@@ -106,12 +106,34 @@ export class Ground {
     return Math.max(step(.026, .110, Math.abs(this.grain(x * .008 + .37, z * .008 + .11, 0) - .5) + .06 * (this.grain(x * .031 + .55, z * .031 + .55, 1) - .5)) * (1 - step(.62, .76, this.grain(x * .005 + .71 + o, z * .005 + .23 + p, 1))), step(-.42, -.08, u) * (1 - step(.04, .2, u)));
   }
   low(x: number, z: number): number { const a = this.grain(x * .004 + .13 + .05 * (this.grain(x * .015, z * .015, 1) - .5), z * .004 + .62 + .05 * (this.grain(x * .015, z * .015, 0) - .5), 0); return -3.1 + 2.1 * step(.55, .78, a) - 6.5 * step(.40, .22, a) + .5 * (this.grain(x * .011 + .21, z * .011 + .21, 0) - .5); }
+  /** Keep camera clearance checks cheap in the deep. Grain channels
+   * have a maximum of one, so silt tops out at BED + 2.6. Even at
+   * u=1.20 the last stair mixes in less than half a metre of shelf. */
+  aboveLand(x: number, z: number, height: number): boolean {
+    if (height > BED + 3.5 && (this.home === 'deep' || this.home === 'fire') && this.rift(x,z) > 1.2) return true;
+    return height > this.land(x,z);
+  }
+  private bed(x: number,z: number) {
+    return BED + 3.4*(this.grain(x*.010+.3,z*.010+.3,0)-.5) + 1.5*this.grain(x*.034+.1,z*.034+.1,2) + .30*this.grain(x*.093+.4,z*.093+.4,1);
+  }
   land(x: number, z: number): number {
-    const k = this.wood(x, z), s = this.lane(x, z), at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
-    const r = .34 * at(.022, 0, 0) + .05 * at(.120, .4, 1) + s * (.20 + .95 * at(.031, .2, 2) + .5 * at(.071, .6, 2)), f = .40 * at(.021, 0, 0) + s * (1.4 * step(.42, .78, at(.043, .2, 2)) + .32 * at(.127, 0, 2));
-    const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), this.islands(x, z)[0]);
-    if (u <= 0) return h; const y = mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
-    return u < .28 || u > 1.2 ? y : Math.max(y, this.needle(x, z, u) - 50 * this.islands(x, z)[1]);
+    const u = this.rift(x,z);
+    if (u >= 1.3) return this.bed(x,z);
+    const island = this.world ? undefined : isles(x,z);
+    let h = 0;
+    const ice = island ? island[0] : Number(this.home === 'ice');
+    if (ice < 1) {
+      const k = this.wood(x,z), s = this.lane(x,z);
+      const r = k===1 ? 0 : .34*this.grain(x*.022,z*.022,0)+.05*this.grain(x*.120+.4,z*.120+.4,1)
+        +s*(.20+.95*this.grain(x*.031+.2,z*.031+.2,2)+.5*this.grain(x*.071+.6,z*.071+.6,2));
+      const f = !k ? 0 : .40*this.grain(x*.021,z*.021,0)
+        +s*(1.4*step(.42,.78,this.grain(x*.043+.2,z*.043+.2,2))+.32*this.grain(x*.127,z*.127,2));
+      h=this.low(x,z)+mix(r,f,k);
+    }
+    if (ice) h=mix(h,-3.4+.9*this.grain(x*.027+.3,z*.027+.3,0)+1.1*this.grain(x*.049+.1,z*.049+.1,2)+.3*this.grain(x*.127,z*.127,2),ice);
+    if (u<=0) return h;
+    const y = mix(h,this.bed(x,z),stairs(u,.24*(this.grain(x*.007+.6,z*.007+.6,0)-.5)));
+    return u<.28 || u>1.2 ? y : Math.max(y,this.needle(x,z,u)-50*(island ? island[1] : Number(this.home==='fire')));
   }
   needle(x: number, z: number, u: number): number {
     const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .275 + .37, j * .275 + .37, c);

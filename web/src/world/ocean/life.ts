@@ -529,7 +529,7 @@ export class Life {
 
   /** Its strokes, as the shader draws them: fins that are laid back when it hurries, arms that open and close, wings that hold still in a glide. */
   private strokes(a: Animal, dt: number): void {
-    const { kind, m, u } = a, [tail, fin, rt, rf] = kind.swim, k = Math.min(1, dt * 7), fast = a.speed / kind.pace, e = a.effort, { gait } = kind, near = (v: number, to: number, r = k) => v + (to - v) * r;
+    const { kind, m, u } = a, [tail, fin, rt, rf] = kind.swim, k = Math.min(1, dt * 7), fast = a.speed / kind.pace, e = a.effort, { gait } = kind;
     let laid = I.laid, squeeze = I.squeeze, spread = I.spread;
     if (gait === 'row' || gait === 'fly' || gait === 'four' || gait === 'cross') laid = Math.max(laid, clamp((fast - 1.7) / 1.3) * (gait === 'row' ? 1 : .6)); else if (gait === 'lion') laid = Math.max(laid, clamp(1 - e * 1.7) * .8); else if (gait === 'cruise') laid = Math.max(laid, clamp((fast - 1.2) / 2) * .6);
     const tempo = 1.08 - .16 * a.seed;
@@ -537,7 +537,7 @@ export class Life {
     a.beat += dt * rf * tempo * (.40 + .60 * Math.min(1.8, fast)) * (.40 + .62 * e);
     if (kind.sail) spread = a.hit >= 0 ? 0 : clamp(fast - .8);
     if (kind.way === 'jet') { const f = a.beat / TAU % 1; squeeze = Math.max(squeeze, f < .28 ? Math.sin(Math.PI * f / .28) * Math.min(1, .4 + e) : 0); spread = Math.max(spread, (f > .62 ? Math.sin(Math.PI * (f - .62) / .38) * .42 : .05) * (1 - squeeze)); }
-    a.laid = near(a.laid, laid); a.squeeze = near(a.squeeze, squeeze, Math.min(1, dt * 14)); a.spread = near(a.spread, spread, Math.min(1, dt * 5)); a.curl = near(a.curl, I.curl);
+    a.laid = mix(a.laid, laid, k); a.squeeze = mix(a.squeeze, squeeze, Math.min(1, dt * 14)); a.spread = mix(a.spread, spread, Math.min(1, dt * 5)); a.curl = mix(a.curl, I.curl, k);
     // Turned about by the finger: the free fins of a fish keep rowing, the wings of a ray lie still in a glide.
     m.K[0] = tail * (gait === 'row' ? .24 + 1.16 * Math.min(1.08, e) + .13 * a.laid : .25 + .95 * e); m.K[1] = fin * (.22 + .80 * Math.min(1.2, e)) * (1 - .6 * a.curl); m.K[3] = a.beat; m.ph = a.stroke;
     m.act[0] = a.laid; m.act[1] = Math.max(a.squeeze, a.curl * .9); m.act[2] = a.spread * (1 - a.curl); m.act[3] = clamp(a.rate / kind.agile, -1, 1) * (kind.way === 'drift' ? 0 : 1);
@@ -546,15 +546,15 @@ export class Life {
       const run = Math.cos(a.age * (.69 + .56 * a.seed) + a.seed * TAU);
       const beating = clamp((run - (kind.glide * 2 - 1) + .22) * 3.5);
       const target = fin * (.065 + (kind.answer === 'soar' ? 1 - I.spread : 1) * .84 * Math.max(beating, kind.answer === 'hover' ? I.spread : 0) + .14 * Math.abs(a.rate) - .047 * lift);
-      m.K[1] = near(a.wing, clamp(target, .025, .97), Math.min(1, dt * 3.2));
+      m.K[1] = mix(a.wing, clamp(target, .025, .97), Math.min(1, dt * 3.2));
       a.wing = m.K[1];
     }
     if (kind.way === 'drift') return;
     // The pupil tracks the observer briefly, longer after a touch.
     const attention = .18 + .72 * a.glow + .15 * Math.sin(a.age * .61 + a.seed * TAU);
     const gaze = u.turnHead as number[];
-    gaze[0] = near(gaze[0], attention * Math.sin(a.way - this.eye.way) * .55);
-    gaze[1] = near(gaze[1], .035 * Math.sin(a.age * .89 + a.seed * 6.) - .1 * attention);
+    gaze[0] = mix(gaze[0], attention * Math.sin(a.way - this.eye.way) * .55, k);
+    gaze[1] = mix(gaze[1], .035 * Math.sin(a.age * .89 + a.seed * 6.) - .1 * attention, k);
     gaze[2] = a.seed;
     const snap = a.hit >= 0 && a.hit < .5 && (kind.answer === 'dart' || kind.answer === 'school') ? 1.5 : 1, [mid, head, tail_] = kind.flex, roll = 1.9 * a.curl * a.dir, arc = u.arc as number[]; arc[0] = head * clamp(a.rate / kind.agile, -1.2, 1.2) * snap + roll; arc[1] = tail_ * clamp(a.tail / kind.agile, -1.2, 1.2) * snap - roll; arc[2] = mid;
   }

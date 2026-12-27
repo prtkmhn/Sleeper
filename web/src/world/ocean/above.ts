@@ -140,7 +140,7 @@ vec4 air(vec3 c,vec3 w,vec3 cam,float A){if(w.y<UP||cam.y<UP){vec4 o=airWet(c,w,
 // never the markings, travels along its back. Reduce unresolved detail.
 const hide = `
  if(dry<.5 && part<3.5){
-  float seed=turnHead.z;
+  float seed=gaze.z;
   float dorsal=smoothstep(-.12,.10,q.y);
   al*=mix(vec3(1.13,1.09,1.04),vec3(.78,.86,.90),dorsal);
   al*=vec3(.96+.10*seed,1.,1.03-.07*seed);
@@ -156,14 +156,16 @@ const hide = `
    float scales=smoothstep(.33,.48,length(cell+vec2(.14,0.)))*(1.-smoothstep(.45,.5,abs(cell.y)));
    float scratch=abs(q.y+.018*sin(q.x*13.+seed*11.)-.04+.08*seed);
    float scar=(1.-smoothstep(.001,.004,scratch))*(1.-smoothstep(.012,.054,abs(q.x+.16-.34*seed)));
-   al*=1.+closeUp*(K.z*.096*(scales-.4)+scar*.31);
+   al*=1.+closeUp*(stride.z*.096*(scales-.4)+scar*.31);
    g=normalize(g+ax*vec3(.028*scales,.015*cell.y,0.)*closeUp);
   }
   thin=max(thin,.29*step(.5,part));
  }`;
 export const PELT = swap(body(BOTH, .2),
-  ['uniform vec3 cam,look3,iris;', 'uniform vec3 cam,look3,iris,turnHead;uniform vec4 K;uniform float gait;'],
-  ['l=normalize(look3*vec3(1.,1.,sign(q.z)))', 'l=normalize(look3*vec3(1.,1.,sign(q.z))+vec3(turnHead.xy,0.))'],
+  ['uniform vec4 lift,eye;', 'flat in vec4 bright;uniform vec4 eye;'],
+  ['exp(-d4*d4)*lift', 'exp(-d4*d4)*bright'],
+  ['uniform vec3 cam,look3,iris;', 'uniform vec3 cam,look3,iris;flat in vec3 gaze;flat in vec4 stride;uniform float gait;'],
+  ['l=normalize(look3*vec3(1.,1.,sign(q.z)))', 'l=normalize(look3*vec3(1.,1.,sign(q.z))+vec3(gaze.xy,0.))'],
   ['if(dry<.5&&dot(u,u)<9.)', `if((dry<.5||gait==${gaitOf('flight')}.0)&&dot(u,u)<9.)`],
   ['vec3 L=lamp-w;', `if(gait==${gaitOf('flight')}.0){
     // Matte coverts. Keep a narrow, translucent edge even in backlight.
