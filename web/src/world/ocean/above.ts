@@ -124,12 +124,6 @@ vec4 air(vec3 c,vec3 w,vec3 cam,float A){if(w.y<UP||cam.y<UP){vec4 o=airWet(c,w,
 `;
 /** The skin of the animals. The threads of light that the waves throw on it end where the water ends. */
 export const PELT = swap(body(BOTH, .2), ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
-/** How much daylight an hour has, 0 night .. 1 noon: the mornings and the evenings are long and golden. */
-export function dayAt(hour: number): number {
-  const all = [[0, .10], [4.2, .10], [6, .48], [8, .66], [10.5, .92], [15.5, .92], [18, .55], [20, .36], [21.8, .12], [24, .10]]; let i = 1;
-  while (all[i][0] < hour && i < all.length - 1) i++;
-  const [a, b] = [all[i - 1], all[i]]; return mix(a[1], b[1], ease((hour - a[0]) / (b[0] - a[0])));
-}
 
 type Stops = [number, Palette][];
 const SONGS = Object.keys(SKY.places);

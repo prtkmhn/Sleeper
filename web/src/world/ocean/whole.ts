@@ -10,6 +10,7 @@ import { realm as REEF } from '../ride/realms/reef';
 import { realm as SKY } from '../ride/realms/clouds';
 import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import { PLACES, wayTo } from './layers';
+import { evening, moonlit } from './light';
 
 /** Where each song is in the picture: from the left and from the top, 0..1. All names fit a phone, and the words below keep their room. */
 export const SPOTS: Record<string, readonly [number, number]> = {
@@ -135,10 +136,10 @@ export class Whole {
   /** Where the sun or the moon stands in the picture: its height is the time, as everywhere. */
   sun(height: number): [number, number, number] { return [.565, mix(.178, .040, clamp(height)), .0195]; }
   /** Everything but the animals. `most`: how much of it covers what is there. */
-  draw(com: Record<string, Value>, sight: Sight, light: number, sun: number, moon: number, most: number): void {
+  draw(com: Record<string, Value>, sight: Sight, light: number, awake: number, sun: number, moon: number, most: number): void {
     const { gl, paint } = this; if (!paint) return;
-    const [x, y, r] = this.sun(sun);
-    use(gl, paint.cut, com, { Sk: five(palette(light, SKY.places.ocean.stops ?? SKY.stops)), Ke: five(palette(light, KELP.stops)), Re: five(palette(light, REEF.stops)), De: five(palette(light, DEEP.stops)), view: [...sight.c, ...sight.s], zoom: sight.zoom, disc: [x, y, moon, r], most });
+    const [x, y, r] = this.sun(sun), by = (p: Palette) => five(moonlit(p, light, awake));
+    use(gl, paint.cut, com, { Sk: by(palette(light, SKY.places.ocean.stops ?? SKY.stops)), Ke: by(evening(palette(light, KELP.stops), light, 1)), Re: by(evening(palette(light, REEF.stops), light, 0)), De: by(palette(light, DEEP.stops)), view: [...sight.c, ...sight.s], zoom: sight.zoom, disc: [x, y, moon, r], most });
     gl.bindVertexArray(this.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** The light an animal has at a height of the picture. */

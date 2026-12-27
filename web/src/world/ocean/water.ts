@@ -13,7 +13,7 @@ export const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `realm`: the depth the light is meant for, and how much of all this is the deep, the ice and the fire (below.ts).
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-export const SEA = `uniform vec2 at,face;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
+export const SEA = `uniform float dusk;uniform vec2 at,face;uniform float kel,thin,spin,flow;uniform vec4 realm;${GROUND}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -37,7 +37,7 @@ float shafts(vec3 r,float t,vec3 from){vec3 b=${FALL};vec2 o=place(from+b/b.y*(U
  for(int i=0;i<3;i++){float R=i==0?4.:i==1?9.:17.,k=R/l;s+=clamp((t-k)*.25+.5,0.,1.)*exp(-k*.055)*smoothstep(.40,.66,L0((o+d*R)*.037+vec2(T*.0008,0.)).b);}float a=atan(d.x,-d.y);
  return s*(.18+.95*smoothstep(.36,.66,L0(vec2(a*.62+T*.0021,.37+T*.0017)).b*.6+L0(vec2(a*1.7-T*.003,.81+T*.002)).r*.4));}
 vec3 water(vec3 r){float u=max(r.y,0.),d=max(dot(r,sun),0.),s=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(sun.x,0.,sun.z))),0.);
- vec3 c=mix(hor,top,1.-exp(-u*u*6.-u*.45));c=mix(c,shade,smoothstep(.03,-.50,r.y)*.70);return c+(sunc*.055+lit*.045)*pow(s,6.)*(1.-.6*smoothstep(0.,-.4,r.y))+sunc*(pow(d,9.)*.13+pow(d,40.)*.12);}
+ vec3 c=mix(hor,top,1.-exp(-u*u*6.-u*.45));c=mix(c,shade,smoothstep(.03,-.50,r.y)*.70);c*=mix(vec3(1.),vec3(.70,.92,1.10),dusk*(1.-s)*.8);return c+(sunc*(.055+.13*dusk)+lit*.045)*pow(s,6.)*(1.-.6*smoothstep(0.,-.4,r.y))+sunc*(pow(d,9.)*.13+pow(d,40.)*.12);}
 vec3 water(vec3 r,float s){s*=s;return water(r)+mix(sunc,lit,.3)*s/(1.+2.2*s)*.60*kel*smoothstep(-.8,.30,r.y)*(.40+.60*max(0.,dot(r,sun)));}
 float net(vec2 q){vec2 a=q*.11+vec2(T*.0060,T*.0043),b=q*.13-vec2(T*.0052,-T*.0061);float l=clamp(1.-abs(L0(a).b+L0(b+.37).b-1.)*5.,0.,1.);return l*l;}
 float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.74*exp(-l*l*150.)+.54*exp(-l*l*20.)-.40)*exp(-max(0.,far-3.5)*.060);}
@@ -52,7 +52,7 @@ vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g
  if(realm.z>.01)cloud=mix(cloud,.40+1.15*(1.-floes(above(w))),realm.z);
  if(realm.y>0.)cloud=mix(cloud,.30+.95*smoothstep(.36,.68,L0(q*.031+vec2(T*.0013,T*.0009)).r),realm.y);
  vec3 sky_=mix(mix(top,lit,.72),vec3(dot(lit,vec3(.34,.33,.33))),.35)*.56,sea=mix(shade*1.15,sky_,up),low_=mix(vec3(.10,.09,.065)*lit,shade,.4)*(1.-up)*.9;
- return ((sea+low_)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55)*df*cloud*(vec3(1.12,1.08,1.02)+n*vec3(.80,.82,.76))*mix(.45,1.,ao))*sunk(w.y)*(1.+1.9*realm.y);}
+ return ((sea+low_)*mix(vec3(1.),vec3(.80,1.,1.22),dusk)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55-.35*dusk)*(1.+.25*dusk)*df*cloud*(vec3(1.12,1.08,1.02)+n*vec3(.80,.82,.76))*mix(.45,1.,ao))*sunk(w.y)*(1.+1.9*realm.y);}
 #define DEEP (mix(hor,top,.6)*vec3(.35,.80,.95)+lit*vec3(.0,.05,.06))
 vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-mix(.95,.34,realm.y))*mix(.70,.85,realm.y);vec3 v=w-cam;float t=length(v),wet=t;v/=t;
  // Only the water in between counts: from above you look through a few metres of it.
@@ -157,8 +157,12 @@ void main(){float i=float(gl_InstanceID),u=float(gl_VertexID>>1)/20.,s=float(gl_
 /** The sun or the moon, seen through the water: it is always there, and it is the clock. */
 const orb: [string, string] = [`uniform vec4 box;uniform float asp;out vec2 q;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c;gl_Position=vec4((box.x+c.x*box.z)/asp,box.y+c.y*box.z,box.w,1);}`,
 `in vec2 q;out vec4 o;uniform vec3 c;uniform float moon,burn;${COMMON}
-void main(){vec2 p=q*4.2;float a=atan(p.y,p.x);p*=1.+.030*sin(p.y*5.+T*1.3)+.022*sin(p.x*7.-T*1.7)+.012*sin(a*5.+T);float d=length(p),e=smoothstep(1.03,.93,d),hal=exp(-max(0.,d-1.)*1.05)*smoothstep(4.2,2.2,d);
- float m=nb(p*.055+.31).b*.6+nb(p*.021+.7).r*.6;vec3 f=mix(c*(1.05+.35*(1.-d*d)),c*(.62+.62*smoothstep(.42,.72,m))*(.75+.25*sqrt(max(0.,1.-d*d))),moon);o=vec4(f*e*burn+c*hal*mix(.30,.20,moon)*burn,e*.92*burn);}`];
+// The waves over it break it: it has no edge of its own, its light is cut into slow bands, and stretches where a swell runs through.
+void main(){vec2 p=q*4.2,u=p*.052;float a=nb(u*vec2(.55,1.25)+vec2(T*.0052,-T*.0085)).r-.5,b=nb(u*vec2(1.5,3.3)+vec2(-T*.0100,T*.0142)+.4).g-.5,R=length(p);
+ p+=vec2(a*1.25+b*.75,a*.70+b*1.05)*mix(1.,.42,moon)*(.45+.35*min(R,2.));float d=length(p*vec2(.94,1.06)),band=.80+.75*(b*.8+a*.5);
+ float core=mix(exp(-pow(d*.94,2.6)),smoothstep(1.10,.70,d),moon),hal=exp(-R*R*.30)*.42+exp(-R*.85)*.40*smoothstep(4.2,2.0,R),m=nb(q*.23+.31).b*.6+nb(q*.09+.7).r*.6;
+ vec3 hot=mix(mix(c,vec3(1.,.985,.93),.55*smoothstep(1.1,.1,d)*smoothstep(.35,.85,c.g)),c*(.66+.55*smoothstep(.42,.72,m)),moon);
+ float e=core*mix(clamp(band+.35*exp(-d*d*2.),.35,1.25),1.,moon),g=hal*mix(.52,.34,moon)*(.72+.56*(a+.5));o=vec4((hot*e*mix(1.18,.98,moon)+c*g)*burn,min(1.,e)*mix(.70,.86,moon)*burn);}`];
 
 export const SHADERS: Record<string, [string, string]> = {
   sky: [`out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`, sky],
