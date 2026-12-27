@@ -17,8 +17,8 @@ export const STIR = `uniform vec4 wx,wy,wz;
 vec3 dice3(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yxz+33.33);return fract((a.xxy+a.yzz)*a.zyx);}
 // Where drops have just fallen: rings that open and are gone, and flakes that lie down and melt. xy: how the skin tilts there, z: its light.
 vec3 rainOn(vec2 q,float far){vec3 s=vec3(0.);float px=far*.0030;if(wx.x+wx.w<.01||far>46.)return s;
- for(int i=0;i<3;i++){float k=float(i),c=i==0?.625:i==1?1.25:2.;vec2 u=q/c+vec2(.37,.61)*k,b=mod(floor(u),1000./c);vec3 h=dice3(b+k*7.3);float t=T*(.50+.24*h.z)+h.x*9.,n=floor(t),a=t-n;vec3 g=dice3(b*1.7+n*.913+k*3.1);vec2 d=(fract(u)-.32-.36*g.xy)*c;
-  float l=length(d)+1e-4,w=.018+.030*c*a+px,e=smoothstep(0.,.06,a)*(1.-a)*(1.-a),r=.31*c*pow(a,.62),x=(l-r)/w,y=(l-r*.52)/w,on=step(g.z,.16+.50*wx.x)*min(1.,wx.x*2.6);
+ for(int i=0;i<3;i++){float k=float(i),c=i==0?.4:i==1?.625:1.;vec2 u=q/c+vec2(.37,.61)*k,b=mod(floor(u),1000./c);vec3 h=dice3(b+k*7.3);float t=T*(.50+.24*h.z)+h.x*9.,n=floor(t),a=t-n;vec3 g=dice3(b*1.7+n*.913+k*3.1);vec2 d=(fract(u)-.32-.36*g.xy)*c;
+  float l=length(d)+1e-4,w=.012+.030*c*a+px,e=smoothstep(0.,.06,a)*(1.-a)*(1.-a),r=.31*c*pow(a,.62),x=(l-r)/w,y=(l-r*.52)/w,on=step(g.z,.16+.50*wx.x)*min(1.,wx.x*2.6);
   float p=exp(-x*x)+.4*exp(-y*y)-.55*exp(-(x+1.7)*(x+1.7))+.7*exp(-l*l/(c*c*.0036))*smoothstep(.35,0.,a);s+=vec3(d/l*x*exp(-x*x)*1.3,p)*e*on*min(1.,.04/w);
   if(wx.w>.01){float m=.045*c+px;s.z+=.75*exp(-l*l/(m*m))*sin(3.1416*a)*step(g.z,.55*wx.w);}}
  return s*smoothstep(46.,9.,far);}
@@ -38,12 +38,12 @@ float gusty(vec2 q){float r=roll(q);if(wx.y>.01)r+=min(1.,wx.y)*4.2*(nz((q-vec2(
  *  and change there; when a line that is needed here is gone, this says so at once. */
 const LAID: Record<string, [string, string][]> = {
   sky: [['vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);', 'vec3 dz=rainOn(w,t);if(dz.z>0.){vec2 l=inward(dz.xy);kx+=l.x*1.3;kz+=l.y*1.5;}vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);'],
-    ['win=smoothstep(.22,.50,y+', 'win=smoothstep(.22,.50,y+.13*wy.z+'], ['g+=sunc*(pow(dd,22.)*.22', 'g+=(lit*.55+top*.30+sunc*.12)*dz.z*sqrt(f);g+=sunc*(pow(dd,22.)*.22']],
+    ['win=smoothstep(.22,.50,y+', 'win=smoothstep(.22,.50,y+.13*wy.z+'], ['g+=sunc*(pow(dd,22.)*.22', 'g+=(lit*(.55+.5*night)+top*.30+sunc*.12)*dz.z*sqrt(f);g+=sunc*(pow(dd,22.)*.22']],
   // The sea from above, and the wind on it.
   dome: [['s*=.70+.30*win;', 's*=.70+.30*win+.45*min(1.4,wx.y);vec3 rn=rainOn(q,t);s+=rn.xy*.55;'], ['c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);', 'c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);c+=(lit*.40+top*.25)*rn.z*.55;']],
   floor: [['exp(-dot(L,L)*.22);', `exp(-dot(L,L)*.22);
  // The bass is a slow wave of light that runs out over the floor; the fire in your lantern lies on it.
- if(wy.y>.005){float b=.5+.5*sin(length(w.xz+vec2(0.,1.5))*.55-T*1.05+2.*nz(q*.012).r);c+=al*mix(sunc,lit,.5)*wy.y*(.25+1.15*b*b*b)*exp(-far*.045);}
+ if(wy.y>.005){float b=.5+.5*sin(length(w.xz+vec2(0.,1.5))*.55-T*1.05+2.*nz(q*.012).r);c+=al*mix(sunc,lit,.5)*wy.y*(.15+1.9*b*b*b)*exp(-far*.045);}
  if(wz.x+wz.y>.005)c+=al*vec3(1.,.56,.20)*(wz.x*.85*exp(-dot(L,L)*.070)+wz.y*.55*exp(-dot(L,L)*.10));`],
     ['vec3 al=mix(a,b,k);', 'vec3 al=mix(a,b,k);if(wz.z>.005){vec3 m=mix(vec3(.20,.18,.16),vec3(.50,.45,.38),nz(q*.047).r*.6+nz(q*.310).g*.4);al=mix(al,m*(.75+.5*nz(q*.900).b),wz.z);}']],
 };
@@ -130,14 +130,14 @@ export class Weather {
     return {
       wx: [Math.min(1.6, this.seen('rain')), Math.min(1.6, this.seen('wind')), waveOf(this.v.waves) + .30 * this.real.wind, this.real.snow],
       wy: [this.blown, .52 * this.v.bass * clamp(.15 + 1.1 * this.low), this.breath, 0],
-      wz: [fire * (.5 + .07 * Math.sin(this.time * 5.1) + .05 * Math.sin(this.time * 8.3)), this.wider, bare, this.flash],
+      wz: [fire * (1.15 + .12 * Math.sin(this.time * 5.1) + .08 * Math.sin(this.time * 8.3)), this.wider, bare, this.flash],
     };
   }
   /** The clouds over the sea (above.ts): more of them and heavier when it is dull outside or it rains, lower in fog. */
   clouds(own: readonly number[]): number[] { const dull = clamp(this.real.dim * .8 + .30 * this.seen('rain') + .35 * this.seen('thunder')); return [own[0] * (1 + .15 * dull), own[1] - .20 * dull, own[2] + .5 * Math.min(1, this.seen('wind')) - 1.1 * this.real.fog, own[3]]; }
   /** The colour of all light: warm or clear, under clouds, in a breath, at night. */
   light(P: Palette): Palette {
-    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .22 * this.v.rain), open = 1 + .30 * this.breath, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = 1 - .16 * this.dusk;
+    const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .22 * this.v.rain), open = 1 + .30 * this.breath, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = (1 - .16 * this.dusk) * (1 - .13 * this.v.crickets);
     const sun = [(1 + .15 * w) * (1 - .34 * dim), (1 + .02 * w) * (1 - .30 * dim), (1 - .25 * w) * (1 - .24 * dim)], air = [(1 + .12 * w) * (1 - .20 * dim), (1 + .01 * w) * (1 - .14 * dim), (1 - .10 * w) * (1 - .10 * dim)];
     const by = (c: V3, k: number[], n: number, add = 0): V3 => [c[0] * k[0] * n + add * .8, c[1] * k[1] * n + add * .9, c[2] * k[2] * n + add];
     return { sunc: by(P.sunc, sun, open * dark), lit: by(P.lit, sun, open * dark, glow), top: by(P.top, air, (1 + .22 * this.breath) * dark, glow * 1.4), hor: by(P.hor, air, (1 + .10 * this.breath) * hum), shade: by(P.shade, air, 2 - hum) };
@@ -163,11 +163,14 @@ export function chosen(home: Home, at: (id: SoundId) => number, had: readonly So
   const own = HERE[home], more = SOUND_IDS.filter((id) => !own.includes(id) && at(id) > (had.includes(id) ? .01 : .05)).sort((a, b) => at(b) - at(a));
   return [...own, ...more].slice(0, MOST);
 }
-/** Gives everybody a place of its own, as near as can be to where it is, and leaves those alone who already have one. Points of the glass; `rider`: x, top and foot of the one who rides. */
-export function layOut(ids: readonly SoundId[], w: number, h: number, rider: readonly [number, number, number], had: ReadonlyMap<SoundId, readonly [number, number]> = new Map()): Map<SoundId, [number, number]> {
+/** Something nobody may lie over: its middle, and half its width and height, in points of the glass. */
+export type Box = readonly [x: number, y: number, w: number, h: number];
+const lies = (x: number, y: number, b: Box, room = 0) => Math.abs(x - b[0]) < ROOM[0] / 2 + b[2] - room && Math.abs(y - b[1]) < ROOM[1] / 2 + b[3] - room;
+/** Gives everybody a place of its own, as near as can be to where it is, and leaves those alone who already have one. In points of the glass. */
+export function layOut(ids: readonly SoundId[], w: number, h: number, taken: readonly Box[], had: ReadonlyMap<SoundId, readonly [number, number]> = new Map()): Map<SoundId, [number, number]> {
   const out = new Map<SoundId, [number, number]>(), [rw, rh] = ROOM, x0 = Math.min(w / 2, rw / 2), y0 = FREE.top + rh / 2, y1 = h - FREE.low - rh / 2;
-  const free = (x: number, y: number) => x >= x0 && x <= w - x0 && y >= y0 && y <= y1 && !(Math.abs(x - rider[0]) < rw / 2 + 24 && y + rh / 2 > rider[1] && y - rh / 2 < rider[2]) && [...out.values()].every(([a, b]) => Math.abs(a - x) >= rw || Math.abs(b - y) >= rh);
-  for (const id of ids) { const p = had.get(id); if (p && free(p[0], p[1])) out.set(id, [p[0], p[1]]); }
+  const free = (x: number, y: number, room = 0) => x >= x0 && x <= w - x0 && y >= y0 && y <= y1 && !taken.some((b) => lies(x, y, b, room)) && [...out.values()].every(([a, b]) => Math.abs(a - x) >= rw || Math.abs(b - y) >= rh);
+  for (const id of ids) { const p = had.get(id); if (p && free(p[0], p[1], NEAR)) out.set(id, [p[0], p[1]]); }
   for (const id of ids) {
     if (out.has(id)) continue;
     const [sx, sy] = SPOT[id], x = clamp((1 + sx) * w / 2, x0, w - x0), y = clamp((1 - sy) * h / 2, y0, Math.max(y0, y1));
@@ -177,13 +180,15 @@ export function layOut(ids: readonly SoundId[], w: number, h: number, rider: rea
   }
   return out;
 }
+/** So far you or the sun may reach into the place of a name before it moves: nothing trembles at the edge. */
+const NEAR = 12;
 /** The names on the glass from picture to picture: they glide to a new place, they never jump. */
 export class Names {
   private at = new Map<SoundId, [number, number]>(); private to = new Map<SoundId, [number, number]>(); private ids: SoundId[] = []; private key = '';
   list: Thing[] = [];
-  step(dt: number, w: Weather, home: Home, size: readonly [number, number], rider: readonly [number, number, number]): void {
-    const ids = chosen(home, (id) => w.at(id), this.ids), [W, H] = size, key = ids.join() + W + '.' + H, off = [...this.to.values()].some(([x, y]) => Math.abs(x - rider[0]) < ROOM[0] / 2 + 6 && y + ROOM[1] / 2 > rider[1] + 12 && y - ROOM[1] / 2 < rider[2]);
-    if (key !== this.key || off) { this.key = key; this.ids = ids; this.to = layOut(ids, W, H, rider, this.to); }
+  step(dt: number, w: Weather, home: Home, [W, H]: readonly [number, number], taken: readonly Box[]): void {
+    const ids = chosen(home, (id) => w.at(id), this.ids), key = ids.join() + W + '.' + H, off = [...this.to.values()].some(([x, y]) => taken.some((b) => lies(x, y, b, NEAR)));
+    if (key !== this.key || off) { this.key = key; this.ids = ids; this.to = layOut(ids, W, H, taken, this.to); }
     this.list = ids.flatMap((id): Thing[] => {
       const to = this.to.get(id); if (!to) return [];
       let p = this.at.get(id); if (!p) this.at.set(id, p = [...to]); const k = 1 - Math.exp(-dt * 3); p[0] += (to[0] - p[0]) * k; p[1] += (to[1] - p[1]) * k;
