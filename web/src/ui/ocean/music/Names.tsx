@@ -1,5 +1,5 @@
 // The names of all songs over the whole ocean, each where it lives. The Music door shows them, and so do two fingers drawn together.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { STAGE_IDS, stageFor } from '../../../core/stage';
 import type { OceanView } from '../../../world/ocean/view';
 import { everyFrame } from '../../../world/pace';
@@ -10,7 +10,7 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
   // The sixteen, and the places far out as soon as they have a song of their own.
   const [ids] = useState(() => [...STAGE_IDS, ...ride.spots.map((p) => p.song).filter((id) => !STAGE_IDS.includes(id) && stageFor(id)?.id === id)]);
   const refs = useRef(new Map<string, HTMLButtonElement>()), at = useRef({ room, back }); at.current = { room, back };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const names: NameAt[] = ids.map((id) => ({ id, x: 0, y: 0, w: 0, h: 22 })), shown = new Map<string, { x: number; y: number }>(), spots = new Map<string, { x: number; y: number }>();
     let last = 0, laid = -1e9, wide = '', there = false;
     const put = (ms: number) => {
@@ -29,6 +29,6 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
       for (const n of names) { let p = shown.get(n.id); if (!p) shown.set(n.id, p = { x: n.x, y: n.y }); p.x += (n.x - p.x) * k; p.y += (n.y - p.y) * k; const el = refs.current.get(n.id); if (el) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; }
     };
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
-  }, [ride, ids]);
+  }, [ride, ids, room.x0, room.x1, room.y0, room.y1]);
   return <div className="sea-names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
 }

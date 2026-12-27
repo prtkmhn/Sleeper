@@ -14,7 +14,9 @@ export function useDeliberateTaps() {
   useEffect(() => {
     let start: { x: number; y: number; id: number; drop?: DOMRect } | undefined;
     let moved = false;
+    const keyboard = () => { delete document.documentElement.dataset.pointer; };
     const down = (e: PointerEvent) => {
+      document.documentElement.dataset.pointer = e.pointerType;
       if (!e.isPrimary) { moved = true; return; }
       // A thumb rolls while it presses. On a round button the tap counts for as long as it stays on that button.
       const drop = e.target instanceof Element ? e.target.closest('.drop, .orb, .tab')?.getBoundingClientRect() : undefined;
@@ -32,12 +34,15 @@ export function useDeliberateTaps() {
       e.preventDefault();
       e.stopPropagation();
     };
+    document.addEventListener('keydown', keyboard, true);
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointermove', track, true);
     document.addEventListener('pointerup', track, true);
     document.addEventListener('pointercancel', track, true);
     document.addEventListener('click', click, true);
     return () => {
+      document.removeEventListener('keydown', keyboard, true);
+      keyboard();
       document.removeEventListener('pointerdown', down, true);
       document.removeEventListener('pointermove', track, true);
       document.removeEventListener('pointerup', track, true);

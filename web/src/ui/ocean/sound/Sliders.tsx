@@ -12,6 +12,6 @@ export function Sliders() {
   const back = () => { listen(); resetTrims(); setHush(0); say('All as it was written.'); };
   return <Sheet title="Every slider" door="sound" scroll more={[{ label: 'All as written', onClick: back }, { label: 'Keep it', onClick: () => { keepMix(); say('Kept. It stands under Ready mixes as My mix.'); } }, { label: 'Ready mixes', onClick: () => go('ready') }]}>
     <p className="page-note mix-says">The small mark: as the song was written.</p>
-    {groups.map((g) => <section key={g.name} aria-label={g.name}><h3 className="sheet-part">{g.name}</h3><ul className="mix-list">{g.list.map((f) => { const key = `${g.name} ${f.id}`; return <Row key={key} f={f} song={id} st={st} open={open === key} onOpen={() => { setOpen(open === key ? undefined : key); if (alone && alone !== f.id) listen(); }} alone={alone} onAlone={listen} />; })}</ul></section>)}
+    {groups.map((g) => <section key={g.name} aria-label={g.name}><h3 className="ocean-part">{g.name}</h3><ul className="mix-list">{g.list.map((f) => { const key = `${g.name} ${f.id}`; return <Row key={key} f={f} song={id} st={st} open={open === key} onOpen={() => { setOpen(open === key ? undefined : key); if (alone && alone !== f.id) listen(); }} alone={alone} onAlone={listen} />; })}</ul></section>)}
   </Sheet>;
 }

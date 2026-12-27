@@ -14,7 +14,7 @@ const DOORS: { id: DoorId; label: string; icon: GlyphName }[] = [{ id: 'music', 
 export function Five({ on, onDoor, onClose, off }: { on?: DoorId; onDoor(id: DoorId): void; onClose?(): void; /** They are folded away: nothing to touch, nothing to read out. */ off?: boolean }) {
   const p = usePause(), [to, setTo] = useState<DoorId>(), gold = to ?? on;
   useEffect(() => { if (off) setTo(undefined); }, [off]);
-  return <nav className="five" aria-label="Controls" aria-hidden={off || undefined}>
+  return <nav className="ocean-five-nav" aria-label="Controls" aria-hidden={off || undefined}>
     <button type="button" tabIndex={off ? -1 : 0} onClick={p.onClick} aria-label={p.label}><Glyph name={p.icon} size={30} /><b>{p.label}</b></button>
     {DOORS.map((d) => <button key={d.id} type="button" tabIndex={off ? -1 : 0} aria-current={d.id === gold ? 'page' : undefined} onClick={() => { if (d.id === on && onClose) onClose(); else { setTo(d.id); onDoor(d.id); } }}><Glyph name={d.icon} size={30} /><b>{d.label}</b></button>)}
   </nav>;
@@ -35,19 +35,25 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
   const { go, back, close } = useRide(), root = useRef<HTMLDivElement>(null), [box, setBox] = useState(guess);
   useLayoutEffect(() => {
     const el = root.current!, lay = () => {
-      const g = guess(), head = el.querySelector<HTMLElement>('.sheet-title')!, foot = el.querySelector<HTMLElement>('.sheet-foot'), top = bare ? g.y0 : head.offsetTop + head.offsetHeight + 14 * g.u, low = foot ? foot.offsetTop - 14 * g.u : g.h - 40 * g.u;
+      const g = guess(), head = el.querySelector<HTMLElement>('.ocean-title')!, foot = el.querySelector<HTMLElement>('.ocean-foot'), top = bare ? g.y0 : head.offsetTop + head.offsetHeight + 14 * g.u, low = foot ? foot.offsetTop - 14 * g.u : g.h - 40 * g.u;
       const next = { ...g, y0: Math.round(top), y1: Math.round(low), x0: 0, x1: g.w };
       setBox((b) => (Object.keys(next) as (keyof Box)[]).every((k) => b[k] === next[k]) ? b : next);
     };
-    lay(); addEventListener('resize', lay); void document.fonts?.ready.then(lay); return () => removeEventListener('resize', lay);
+    // A label wrapping onto a new row changes the space above the controls,
+    // even if the window itself hasn't changed (fonts, settings, translations).
+    const observer = new ResizeObserver(lay);
+    el.querySelectorAll('.ocean-title, .ocean-foot').forEach((node) => observer.observe(node));
+    lay();
+    addEventListener('resize', lay);
+    return () => { observer.disconnect(); removeEventListener('resize', lay); };
   }, [bare, more?.length, five]);
   return <div ref={root} className="page-in ocean-sheet" style={{ '--u': box.u + 'px', '--y0': box.y0 + 'px', '--y1': box.h - box.y1 + 'px' } as CSSProperties}>
-    <button type="button" className="sheet-back" aria-label="Back" onClick={back}><Glyph name="chevron-left" size={30} /></button>
-    {gear && <button type="button" className="sheet-gear" aria-label="Settings and more" onClick={() => go('gear' as PageId)}><Glyph name="settings" size={26} /></button>}
-    <h2 className={bare ? 'sheet-title picker-sr-only' : 'sheet-title'}>{title}</h2>
+    <button type="button" className="ocean-back" aria-label="Back" onClick={back}><Glyph name="chevron-left" size={30} /></button>
+    {gear && <button type="button" className="ocean-gear" aria-label="Settings and more" onClick={() => go('gear' as PageId)}><Glyph name="settings" size={26} /></button>}
+    <h2 className={bare ? 'ocean-title picker-sr-only' : 'ocean-title'}>{title}</h2>
     <div className={scroll ? 'page-body scroll' : 'page-body'}>{typeof children === 'function' ? children(box) : children}</div>
-    {(five || more) && <div className="sheet-foot">
-      {more && <div className="also" role="group" aria-label={`More ${title}`}>{more.map((m) => <button key={m.label} type="button" aria-pressed={m.on} onClick={m.onClick}>{m.label}</button>)}</div>}
+    {(five || more) && <div className="ocean-foot">
+      {more && <div className="ocean-also" role="group" aria-label={`More ${title}`}>{more.map((m) => <button key={m.label} type="button" aria-pressed={m.on} onClick={m.onClick}>{m.label}</button>)}</div>}
       {five && <Five on={door} onDoor={(id) => go(id as PageId)} onClose={close} />}
     </div>}
   </div>;
@@ -71,4 +77,4 @@ export function Bow({ name, value, onChange, onDone, wide = 150, says, rest }: {
 }
 /** A large word on the water that you can touch. */
 export const Word = ({ children, on, onClick, small, name, style }: { children: ReactNode; on?: boolean; onClick(): void; /** A quiet line under it. */ small?: ReactNode; name?: string; style?: CSSProperties }) =>
-  <button type="button" className="word" aria-pressed={on} aria-label={name} onClick={onClick} style={style}><b>{children}</b>{small && <small>{small}</small>}</button>;
+  <button type="button" className="ocean-word" aria-pressed={on} aria-label={name} onClick={onClick} style={style}><b>{children}</b>{small && <small>{small}</small>}</button>;

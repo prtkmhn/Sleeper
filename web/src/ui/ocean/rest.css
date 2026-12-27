@@ -53,8 +53,8 @@
 }
 
 /* four large words */
-.four { position:absolute; left:0; right:0; top:calc(var(--y0) - 4 * var(--u)); display:grid; justify-items:center; gap:calc(14 * var(--u)); text-align:center; } .four .word { justify-items:center; } .four .word b { font-size:calc(45 * var(--u)); }
-.pages[data-ocean] .four .word[aria-pressed=true] small { color:var(--on); }
+.four { position:absolute; left:0; right:0; top:calc(var(--y0) - 4 * var(--u)); display:grid; justify-items:center; gap:calc(14 * var(--u)); text-align:center; } .four .ocean-word { justify-items:center; } .four .ocean-word b { font-size:calc(45 * var(--u)); }
+.pages[data-ocean] .four .ocean-word[aria-pressed=true] small { color:var(--on); }
 
 /* a page you touch all over, and the few words low on it */
 .pad { position:absolute; inset:0; touch-action:none; -webkit-user-select:none; user-select:none; }
@@ -98,7 +98,7 @@
 .pages[data-ocean]:has(.night-touch)::before { opacity:0; } .night-touch { position:absolute; inset:0; width:100%; height:100%; cursor:none; outline:none !important; }
 
 @media (max-height:480px) and (orientation:landscape) {
-  .four { top:var(--y0); bottom:var(--y1); align-content:center; grid-template-columns:auto auto; gap:calc(18 * var(--u)) calc(30 * var(--u)); justify-content:center; } .four .word b { font-size:calc(38 * var(--u)); }
+  .four { top:var(--y0); bottom:var(--y1); align-content:center; grid-template-columns:auto auto; gap:calc(18 * var(--u)) calc(30 * var(--u)); justify-content:center; } .four .ocean-word b { font-size:calc(38 * var(--u)); }
   .breath { top:12%; } .mind { top:14%; } .low { bottom:8px; gap:0; }
 }
 

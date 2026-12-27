@@ -18,6 +18,6 @@ export function Words() {
     <form className="wish" onSubmit={(e) => { e.preventDefault(); void wish(); }}>
       <div><input ref={field} className="page-field" aria-label="What should the song be like?" placeholder="What should it be like?" value={text} maxLength={240} enterKeyHint="go" autoComplete="off" onChange={(e) => setText(e.target.value)} />{text.trim() && <button type="submit" aria-label="Make the song"><Glyph name="play" size={26} /></button>}</div>
       <p className="page-note" role="status">{busy ? 'One moment' : made ? <>It plays now: <b>{made.name}</b></> : 'Or touch one of these:'}</p>
-      <div className="wishes" role="group" aria-label="For example">{WISHES.map((w) => <button key={w} type="button" className="word" onClick={() => { setText(w); void wish(w); }}><b>{w}</b></button>)}</div>
+      <div className="wishes" role="group" aria-label="For example">{WISHES.map((w) => <button key={w} type="button" className="ocean-word" onClick={() => { setText(w); void wish(w); }}><b>{w}</b></button>)}</div>
     </form></Sheet>;
 }

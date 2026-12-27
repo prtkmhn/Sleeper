@@ -34,7 +34,7 @@ export function AllMusic() {
   const p = usePieces(), { sheet } = useRide(), { all, filter, show, votes, unsaved, many, listen, item, busy, list, lines, every, tapes, volume } = p, open = (page: 'listen' | 'energy' | 'feel') => { listen.stop(); sheet(page); };
   return <Sheet title="All music" door="music" more={[{ label: 'Your files', onClick: () => open('listen') }, { label: 'Your day', onClick: () => open('energy') }, { label: 'How is it?', onClick: () => open('feel') }, ...(votes.size ? [{ label: 'Save votes', onClick: () => { void saveVotes(votes, every); } }] : [])]}>{(box) => <>
     <div className="all-top" style={{ top: box.y0 - 8 * box.u } as CSSProperties}>
-      <div className="also" role="group" aria-label="Show">{WHO.map(([id, long, short]) => <button key={short} type="button" aria-label={long} aria-pressed={filter.maker === id && !filter.loved} onClick={() => show({ maker: id, loved: false })}>{short}</button>)}<button type="button" aria-label="Only what you love" aria-pressed={filter.loved} onClick={() => show({ loved: !filter.loved })}>Loved</button></div>
+      <div className="ocean-also" role="group" aria-label="Show">{WHO.map(([id, long, short]) => <button key={short} type="button" aria-label={long} aria-pressed={filter.maker === id && !filter.loved} onClick={() => show({ maker: id, loved: false })}>{short}</button>)}<button type="button" aria-label="Only what you love" aria-pressed={filter.loved} onClick={() => show({ loved: !filter.loved })}>Loved</button></div>
       {item ? <Now listen={listen} item={item} busy={busy} /> : <label className="all-song"><span className="picker-sr-only">Song</span><select value={filter.song} onChange={(e) => show({ song: e.target.value })}><option value="">Every song</option>{all?.songs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><Glyph name="chevron-down" size={20} /></label>}
     </div>
     <div ref={list} className="pieces plain" tabIndex={-1} style={{ top: box.y0 + (box.h < 480 ? 84 : 96) * Math.max(1, box.u) }}>
@@ -58,7 +58,7 @@ export function Loved() {
     <div ref={list} className="pieces plain" tabIndex={-1} style={{ top: box.y0 + (item ? 48 : 0) * Math.max(1, box.u) }}>
       {songs.length > 0 && <ul className="song-world">{songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} />)}</ul>}
       {!songs.length && !lines.length && p.all && <p className="page-note">Nothing here yet. Touch a heart, and it comes here.</p>}
-      {lines.length > 0 && <><h3 className="sheet-part">Recordings</h3><Pieces of={p} /></>}
-      {never.length > 0 && <><h3 className="sheet-part">Never again</h3><ul className="song-world">{never.map((id) => <li key={id} className="song-row"><button type="button" className="word" onClick={() => refuse(id, false)}><b>{stageFor(id)!.name}</b><small>Touch it, and it may play again.</small></button></li>)}</ul></>}
+      {lines.length > 0 && <><h3 className="ocean-part">Recordings</h3><Pieces of={p} /></>}
+      {never.length > 0 && <><h3 className="ocean-part">Never again</h3><ul className="song-world">{never.map((id) => <li key={id} className="song-row"><button type="button" className="ocean-word" onClick={() => refuse(id, false)}><b>{stageFor(id)!.name}</b><small>Touch it, and it may play again.</small></button></li>)}</ul></>}
     </div></>}</Sheet>;
 }

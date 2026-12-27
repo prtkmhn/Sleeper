@@ -20,6 +20,6 @@ export function Worlds() {
       <Word on={auto} onClick={() => { if (auto) settings.set({ auto: false }); else { startAuto(); say(`${day.why}: ${stageFor(day.mode)?.name ?? 'the song'} for now.`); } }} small={auto ? `On. Now: ${stageFor(day.mode)?.name ?? ''}` : 'It picks for the hour and the weather'}>Let the day choose</Word>
       <Word onClick={() => tool('journey')} small="One long song, from the first cells to you">Journey of Life</Word>
     </div>
-    {[...(mine.length ? [{ world: 'mine', name: 'Yours', songs: mine }] : []), ...worlds].map((w) => <section key={w.world} className="song-world" aria-label={w.name}><h3 className="sheet-part">{w.name}</h3><ul>{w.songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} {...(w.world === 'mine' && { onForget: (id: string) => { forgetSong(id); setMine(ownSongs()); say(`${x.name} is gone.`); } })} />)}</ul></section>)}
+    {[...(mine.length ? [{ world: 'mine', name: 'Yours', songs: mine }] : []), ...worlds].map((w) => <section key={w.world} className="song-world" aria-label={w.name}><h3 className="ocean-part">{w.name}</h3><ul>{w.songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} {...(w.world === 'mine' && { onForget: (id: string) => { forgetSong(id); setMine(ownSongs()); say(`${x.name} is gone.`); } })} />)}</ul></section>)}
   </Sheet>;
 }

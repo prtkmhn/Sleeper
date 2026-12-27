@@ -30,10 +30,10 @@
 /* the five words rise out of the light, each to its place, and sink back into it */
 .ocean-five { position:absolute; left:0; right:0; bottom:0; padding:calc(70 * var(--u)) 0 max(calc(26 * var(--u)),env(safe-area-inset-bottom)); display:grid; justify-items:center; visibility:hidden; transition:visibility 0s .4s; }
 .ocean-five::before { content:''; position:absolute; inset:0; background:linear-gradient(rgba(3,12,22,0),rgba(3,12,22,.34) 45%,rgba(3,12,22,.68)); opacity:0; transition:opacity .4s; }
-.ocean-five .five { position:relative; } .ocean-five .five button { opacity:0; transform:translate(var(--dx),22px) scale(.4); transition:transform .3s cubic-bezier(.5,0,.9,.6),opacity .22s; }
+.ocean-five .ocean-five-nav { position:relative; } .ocean-five .ocean-five-nav button { opacity:0; transform:translate(var(--dx),22px) scale(.4); transition:transform .3s cubic-bezier(.5,0,.9,.6),opacity .22s; }
 .ocean-five button:nth-child(1) { --dx:200%; } .ocean-five button:nth-child(2) { --dx:100%; } .ocean-five button:nth-child(3) { --dx:0%; } .ocean-five button:nth-child(4) { --dx:-100%; } .ocean-five button:nth-child(5) { --dx:-200%; }
 .ocean-five[data-on] { visibility:visible; transition-delay:0s; } .ocean-five[data-on]::before { opacity:1; }
-.ocean-five[data-on] .five { pointer-events:auto; } .ocean-five[data-on] .five button { opacity:1; transform:none; transition:transform .52s cubic-bezier(.2,.9,.25,1.04),opacity .34s; } .ocean-five[data-on] .five button:is(:nth-child(1),:nth-child(5)) { transition-delay:.05s; } .ocean-five[data-on] .five button:active { transform:scale(.93); transition:transform .1s; }
+.ocean-five[data-on] .ocean-five-nav { pointer-events:auto; } .ocean-five[data-on] .ocean-five-nav button { opacity:1; transform:none; transition:transform .52s cubic-bezier(.2,.9,.25,1.04),opacity .34s; } .ocean-five[data-on] .ocean-five-nav button:is(:nth-child(1),:nth-child(5)) { transition-delay:.05s; } .ocean-five[data-on] .ocean-five-nav button:active { transform:scale(.93); transition:transform .1s; }
 
 /* nothing has sounded yet: it greets you, and a touch anywhere begins */
 .ocean-open { animation:ocean-come 1.4s .2s both; } .ocean-hello { position:absolute; left:0; right:0; top:0; width:fit-content; max-width:94vw; margin:0 auto; text-align:center; transform:translateY(var(--y,96px)); transition:transform .9s cubic-bezier(.3,0,.2,1); }
@@ -42,4 +42,4 @@
 @keyframes ocean-waits { 0%,100% { opacity:1; } 50% { opacity:.78; } }
 .ocean :focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:12px; }
 @media (max-height:480px) and (orientation:landscape) { .ocean-hello h1 { font-size:calc(52 * var(--u)); } .ocean-begin { bottom:14px; font-size:calc(34 * var(--u)); } .ocean-line { bottom:88px; font-size:calc(28 * var(--u)); } .ocean-five { padding-bottom:6px; } .ocean .lamp { bottom:4px; } }
-@media (prefers-reduced-motion:reduce) { .ocean-name,.ocean-hello { transition-duration:.01s; } :is(.ocean-five .five button,.ocean-five[data-on] .five button) { transform:none; transition:opacity .2s; } .ocean-finger i,.ocean-begin { animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .ocean-name,.ocean-hello { transition-duration:.01s; } :is(.ocean-five .ocean-five-nav button,.ocean-five[data-on] .ocean-five-nav button) { transform:none; transition:opacity .2s; } .ocean-finger i,.ocean-begin { animation:none !important; } }

@@ -4,20 +4,20 @@
 .ocean-sheet { text-shadow:var(--shadow); }
 /* A page comes like light on the water: only its own words fade in and out. The five words below never move. */
 .pages[data-ocean] .ocean-sheet { animation:none !important; }
-.ocean-sheet > :not(.sheet-foot), .ocean-sheet .also { animation:sheet-in .42s ease-out both; }
-.pages[data-going] .ocean-sheet > :not(.sheet-foot), .pages[data-going] .ocean-sheet .also, .pages[data-going=out] .ocean-sheet .five { animation:none; opacity:0; transition:opacity .15s; }
-@keyframes sheet-in { from { opacity:0; } }
-.sheet-title { position:absolute; left:64px; right:64px; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); margin:0; text-align:center; font:400 calc(54 * var(--u))/1.04 var(--serif); letter-spacing:-.005em; text-wrap:balance; }
-.sheet-back, .sheet-gear { position:absolute; z-index:2; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); width:52px; height:52px; display:grid; place-items:center; color:var(--cream); opacity:.9; filter:drop-shadow(0 1px 6px rgba(3,14,26,.8)); }
-.sheet-back { left:8px; } .sheet-gear { right:10px; }
-.sheet-foot { position:absolute; left:0; right:0; bottom:max(calc(26 * var(--u)),env(safe-area-inset-bottom)); display:grid; gap:calc(16 * var(--u)); justify-items:center; }
-.five { display:grid; grid-template-columns:repeat(5,1fr); width:min(100%,calc(430 * var(--u))); padding:0 6px; }
-.five button { display:grid; justify-items:center; gap:5px; min-height:64px; align-content:center; color:var(--cream); font:700 max(16px,calc(17 * var(--u)))/1.1 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:color .25s,transform .2s; }
-.five button b { font-weight:700; } .five button:active { transform:scale(.93); } .five button[aria-current] { color:var(--on); } .five .glyph { filter:drop-shadow(0 1px 5px rgba(3,14,26,.85)); }
-.also { display:flex; flex-wrap:wrap; justify-content:center; gap:0 calc(6 * var(--u)); padding:0 12px; }
-.also button { min-height:44px; padding:0 calc(11 * var(--u)); color:var(--cream); font:700 max(17px,calc(18.5 * var(--u)))/1.1 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; } .also button[aria-pressed=true] { color:var(--on); }
-.word { display:inline-grid; justify-items:inherit; gap:2px; min-height:48px; min-width:48px; align-content:center; color:var(--cream); text-align:inherit; text-shadow:var(--shadow); touch-action:manipulation; }
-.word b { font:400 calc(34 * var(--u))/1.08 var(--serif); } .word small { font:500 max(17px,calc(17.5 * var(--u)))/1.25 var(--sans); opacity:.94; } .word[aria-pressed=true] b { color:var(--on); }
+.ocean-sheet > :not(.ocean-foot), .ocean-sheet .ocean-also { animation:ocean-in .26s ease-in-out both; }
+.pages[data-going] .ocean-sheet > :not(.ocean-foot), .pages[data-going] .ocean-sheet .ocean-also, .pages[data-going=out] .ocean-sheet .ocean-five-nav { animation:none; opacity:0; transition:opacity .18s ease-in-out; }
+@keyframes ocean-in { from { opacity:0; } }
+.ocean-title { position:absolute; left:64px; right:64px; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); margin:0; text-align:center; font:400 calc(54 * var(--u))/1.04 var(--serif); letter-spacing:-.005em; text-wrap:balance; }
+.ocean-back, .ocean-gear { position:absolute; z-index:2; top:max(calc(54 * var(--u)),calc(env(safe-area-inset-top) + 8px)); width:52px; height:52px; display:grid; place-items:center; color:var(--cream); opacity:.9; filter:drop-shadow(0 1px 6px rgba(3,14,26,.8)); }
+.ocean-back { left:8px; } .ocean-gear { right:10px; }
+.ocean-foot { position:absolute; z-index:2; left:0; right:0; bottom:max(calc(26 * var(--u)),env(safe-area-inset-bottom)); display:grid; gap:calc(16 * var(--u)); justify-items:center; }
+.ocean-five-nav { display:grid; grid-template-columns:repeat(5,1fr); width:min(100%,calc(430 * var(--u))); padding:0 6px; }
+.ocean-five-nav button { display:grid; justify-items:center; gap:5px; min-height:64px; align-content:center; color:var(--cream); font:700 max(16px,calc(17 * var(--u)))/1.1 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:color .25s,transform .2s; }
+.ocean-five-nav button b { font-weight:700; } .ocean-five-nav button:active { transform:scale(.93); } .ocean-five-nav button[aria-current] { color:var(--on); } .ocean-five-nav .glyph { filter:drop-shadow(0 1px 5px rgba(3,14,26,.85)); }
+.ocean-also { display:flex; flex-wrap:wrap; justify-content:center; gap:0 calc(6 * var(--u)); padding:0 12px; }
+.ocean-also button { min-height:44px; padding:0 calc(11 * var(--u)); color:var(--cream); font:700 max(17px,calc(18.5 * var(--u)))/1.1 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; } .ocean-also button[aria-pressed=true] { color:var(--on); }
+.ocean-word { display:inline-grid; justify-items:inherit; gap:2px; min-height:48px; min-width:48px; align-content:center; color:var(--cream); text-align:inherit; text-shadow:var(--shadow); touch-action:manipulation; }
+.ocean-word b { font:400 calc(34 * var(--u))/1.08 var(--serif); } .ocean-word small { font:500 max(17px,calc(17.5 * var(--u)))/1.25 var(--sans); opacity:.94; } .ocean-word[aria-pressed=true] b { color:var(--on); }
 /* up and down still scrolls the page, also when the finger lands on a bow */
 .bow { display:inline-block; height:44px; padding:11px 0; touch-action:pan-y; cursor:ew-resize; }
 :is(.bow,.bow-line) svg { display:block; overflow:visible; filter:drop-shadow(0 1px 4px rgba(3,14,26,.7)); } :is(.bow,.bow-line) path { fill:none; stroke-linecap:round; } :is(.bow,.bow-line) circle { fill:var(--on,#ffd98a); transition:r .15s; }
@@ -34,12 +34,18 @@
 @keyframes lamp-lives { 0%,100% { transform:translate(0,.6px) scale(.94,1); } 27% { transform:translate(.7px,-.7px) scale(1,1.05); } 61% { transform:translate(-.6px,0) scale(.97,.98); } }
 .pages[data-ocean] :focus-visible { outline:2px solid var(--cream); outline-offset:3px; border-radius:10px; }
 .ocean-sheet .page-body.scroll { padding-top:calc(8 * var(--u)); }
-@media (max-height:480px) and (orientation:landscape) { .sheet-title { top:10px; font-size:calc(38 * var(--u)); } .sheet-back, .sheet-gear { top:6px; } .sheet-foot { bottom:6px; gap:2px; } .five button { min-height:50px; } }
+@media (max-height:480px) and (orientation:landscape) { .ocean-title { top:10px; font-size:calc(38 * var(--u)); } .ocean-back, .ocean-gear { top:6px; } .ocean-foot { bottom:6px; gap:2px; } .ocean-five-nav button { min-height:50px; } }
 
-@media (prefers-reduced-motion:reduce) { .lamp i { animation:none !important; } .ocean-sheet > *, .ocean-sheet .also { animation-duration:.01s !important; } }
+@media (prefers-reduced-motion:reduce) { .lamp i { animation:none !important; } .ocean-sheet > *, .ocean-sheet .ocean-also { animation-duration:.01s !important; } }
 
 /* What comes from the ride's pages wears the same plain look here: a word is a word, and gold when it is on. */
 .pages[data-ocean] .tab { min-height:44px; background:none; box-shadow:none; font-weight:700; text-shadow:var(--shadow); } .pages[data-ocean] .tab[aria-pressed=true] { background:none; color:var(--on); }
 .pages[data-ocean] .page-field { min-height:56px; padding:0 54px 0 6px; border-radius:0; background:none; box-shadow:0 2px 0 rgba(251,243,226,.6); font:400 calc(27 * var(--u))/1.2 var(--serif); text-shadow:var(--shadow); } .pages[data-ocean] .page-field:focus { box-shadow:0 2px 0 var(--on); outline:none !important; } .pages[data-ocean] .page-field::placeholder { opacity:.86; }
 .pages[data-ocean] .page-note { font-weight:600; font-size:max(17px,calc(18 * var(--u))); }
 .pages[data-ocean] .page-toast { padding:calc(20 * var(--u)) calc(44 * var(--u)); border-radius:0; box-shadow:none; background:radial-gradient(closest-side,rgba(3,14,26,.78),rgba(3,14,26,.5) 55%,#0000); font-weight:700; font-size:max(17px,calc(19 * var(--u))); text-shadow:var(--shadow); }
+
+/* showModal can focus Back even on touch. The next key restores focus styling. */
+[data-pointer] .pages[data-ocean] .ocean-back:focus { outline:none; }
+.ocean-sheet button { -webkit-tap-highlight-color:transparent; }
+.ocean-back, .ocean-gear, .ocean-also button { touch-action:manipulation; transition:color .18s ease-in-out; }
+:is(.ocean-back,.ocean-gear,.ocean-also button):active { color:var(--on); transition:none; }
