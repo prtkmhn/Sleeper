@@ -66,9 +66,10 @@ const bones = (): Form => {
   };
 };
 
-const ICE = `void paint(Spot s,inout Coat o){float g=grain(s.p*8.),f=grain(s.p*31.),r=ridge(s.p*vec3(5.,8.,5.)+2.);vec3 k=plates(s.p*vec3(5.,6.,5.)+.5*g,.95);float crack=1.-smoothstep(.0,.045,k.x),top=smoothstep(.35,.85,s.n.y),band=.5+.5*sin(s.p.y*30.+s.p.x*8.+7.*g);
-  vec3 c=mix(ink(70.,134.,190.),ink(176.,220.,240.),smoothstep(.25,.75,.6*g+.4*k.z));c=mix(c,ink(120.,120.,206.),smoothstep(.52,.70,grain(s.p*4.+5.))*.42);c*=.80+.24*band;c=mix(c,ink(226.,242.,250.),max(crack*.65,top*(.45+.5*f)));c=mix(c,ink(236.,246.,252.),smoothstep(.72,.9,r)*.5);
-  o.c=c;o.high=.010*r+.004*f-.007*crack;o.thin=.55-.35*top;}`;
+// Clear ice: blue where it is thick, white where it is worn or lies open to the light, old layers across it, and a few long veins of air.
+const ICE = `void paint(Spot s,inout Coat o){float g=grain(s.p*5.),f=grain(s.p*31.),h=grain(s.p*vec3(13.,5.,13.)+4.),r=ridge(s.p*vec3(2.2,3.1,2.2)+2.+.35*g),top=smoothstep(.25,.80,s.n.y),band=.5+.5*sin(s.p.y*21.+s.p.x*5.+5.*g),edge=smoothstep(.80,1.,s.ao);
+  vec3 c=mix(ink(64.,140.,186.),ink(168.,218.,234.),smoothstep(.30,.72,.55*g+.45*h));c=mix(c,ink(116.,122.,198.),smoothstep(.54,.72,grain(s.p*3.+5.))*.32);c*=.86+.18*band;c=mix(c,ink(214.,238.,246.),smoothstep(.90,.985,r)*.6);c=mix(c,ink(230.,243.,249.),max(top*(.55+.45*f),edge*.22));
+  o.c=c;o.high=.010*h+.004*f+.006*band;o.thin=.55-.35*top;}`;
 /** Blocks that broke off the floes above and lie on the ground. */
 const blocks = (): Form => {
   const f = [block(-.12, .20, .04, .30, .25, .22, .16, .12), block(.27, .13, .05, .19, .16, .20, -.36, -.1), block(.06, .55, 0, .19, .16, .15, .42, .1), block(-.42, .06, .06, .16, .11, .15, -.22)];
@@ -78,17 +79,17 @@ const blocks = (): Form => {
 /** An arch of ice, worn round by the water below and sharp above, wide enough to swim through. */
 const archway = (): Form => {
   const f = [block(-.40, .18, 0, .125, .36, .15, .10, .05, .03), block(.41, .16, .02, .14, .34, .16, -.13, -.06, .03), block(-.26, .56, 0, .17, .12, .14, -.62, .04, .03), block(.25, .58, 0, .19, .12, .13, .50, 0, .03), block(.01, .68, -.01, .22, .10, .125, -.06, 0, .03), block(-.50, .02, .08, .13, .11, .16, .3, 0, .03), block(.54, .03, .03, .12, .13, .15, -.4, 0, .03), block(.10, .82, .0, .10, .09, .08, .35, .2, .02)];
-  const field: Field = (x, y, z) => { let d = 9; for (const b of f) d = melt(d, b(x, y, z), .055); d = carve(d, egg(0, .20, 0, .25, .36, .6)(x, y, z), .05);
+  const field: Field = (x, y, z) => { let d = 9; for (const b of f) d = melt(d, b(x, y, z), .13); d = carve(d, -egg(0, .20, 0, .25, .36, .6)(x, y, z), .05);
     // Spooned out by slow water, with a skirt of icicles under the bow.
-    return d + .010 * sin(x * 17 + z * 7) * sin(y * 15 + z * 11) + .006 * abs(sin(x * 31 + y * 23)); };
+    return d + .016 * sin(x * 13 + z * 7 + 2 * sin(y * 5)) * sin(y * 11 + z * 9) + .010 * abs(sin(x * 19 + y * 7 + z * 5)); };
   return { box: [-.72, .72, -.1, .98, .30], field, fine: 64, least: 16, blades: [], skin: ICE, more: (tube, detail) => { const n = detail < .3 ? 6 : 15; for (let i = 0; i < n; i++) { const x = -.21 + .42 * (i + .5 * dice(i)) / n, y = .20 + .36 * Math.sqrt(max(0, 1 - (x / .25) ** 2)) + .02, l = .05 + .13 * dice(i + 3) ** 2, z = (dice(i + 8) - .5) * .16; tube([[x, y, z], [x + .004, y - l * .5, z], [x, y - l, z]], (t) => .014 * (1 - .92 * t), 0, detail < .3 ? 3 : 5); } } };
 };
 /** Splinters of clear ice, all grown from one place. Turned over they hang from the roof. */
 const shards = (): Form => {
   const f: Field[] = [];
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + dice(i) * .6, l = i ? .34 + .44 * dice(i + 5) : 1, out = i ? .10 + .26 * dice(i + 11) : .02, r = i ? .045 + .03 * dice(i + 3) : .085; f.push(limb([cos(a) * .10 * +!!i, -.05, abs(sin(a)) * .10 * +!!i], [cos(a) * (.10 + out), l, abs(sin(a)) * (.08 + out)], r, .006)); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + dice(i) * .6, l = i ? .34 + .44 * dice(i + 5) : 1, out = i ? .10 + .26 * dice(i + 11) : .02, r = i ? .062 + .03 * dice(i + 3) : .095; f.push(limb([cos(a) * .10 * +!!i, -.05, abs(sin(a)) * .10 * +!!i], [cos(a) * (.10 + out), l, abs(sin(a)) * (.08 + out)], r, .036)); }
   // Flat faces, like something grown and not like something turned.
-  const field: Field = (x, y, z) => { let d = egg(0, 0, 0, .22, .07, .20)(x, y, z); for (const b of f) d = melt(d, b(x, y, z), .018); return d + .010 * abs(sin(Math.atan2(z, x) * 3 + y * 2)) + .004 * sin(y * 40 + x * 20); };
+  const field: Field = (x, y, z) => { let d = egg(0, 0, 0, .22, .07, .20)(x, y, z); for (const b of f) d = melt(d, b(x, y, z), .018); return d + .003 * sin(y * 26 + x * 20); };
   return { box: [-.48, .48, -.07, 1.02, .42], field, fine: 42, least: 12, blades: [], skin: ICE };
 };
 
@@ -121,8 +122,8 @@ const pillow = (): Form => {
 /** Tube worms: white stalks in a bunch, each with a red plume that it holds into the warm water. */
 const worms = (): Form => ({
   // The very top of the foot is painted red, hidden among the stalks: that is the paint the plumes wear.
-  box: [-.24, .24, -.06, .13, .22], field: all(.03, egg(0, 0, 0, .21, .075, .19), egg(0, .085, 0, .022, .035, .022)), fine: 34, least: 14, blades: [],
-  skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*20.);o.c=s.p.y>.092?vec3(.62,.035,.045):mix(ink(60.,54.,56.),ink(176.,160.,142.),g);o.high=.01*g*step(s.p.y,.09);o.thin=.3;}`,
+  box: [-.24, .24, -.06, .13, .22], field: all(.03, egg(0, 0, 0, .21, .075, .19), egg(0, .10, 0, .055, .06, .055)), fine: 34, least: 14, blades: [],
+  skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*20.);o.c=s.p.y>.098?vec3(.66,.050,.045):mix(ink(60.,54.,56.),ink(176.,160.,142.),g);o.high=.01*g*step(s.p.y,.098);o.thin=.3;}`,
   more: (tube, detail) => {
     const n = detail < .3 ? 11 : 30, steps = detail < .3 ? 3 : 5, sides = detail < .3 ? 3 : 5;
     for (let i = 0; i < n; i++) {
@@ -132,7 +133,7 @@ const worms = (): Form => ({
       const e = line[steps], d = line[steps - 1], up: V3 = [e[0] - d[0], e[1] - d[1], e[2] - d[2]], l = hypot(...up), long = .085 + .05 * dice(i + 13);
       // The first point lies at the red spot, so that it takes its paint from there, and nobody sees it.
       const plume = [0, 0, .12, .34, .62, .85, 1].map((q) => [e[0] + up[0] / l * q * long, e[1] + up[1] / l * q * long, e[2] + up[2] / l * q * long] as V3);
-      tube([[0, .118, 0], ...plume], (t) => t < .2 ? 0 : .0045 + .0185 * sin(Math.PI * min(1, (t - .2) * 1.16 + .05)) ** .8, 0, sides);
+      tube([[0, .16, 0], ...plume], (t) => t < .2 ? 0 : .0045 + .0185 * sin(Math.PI * min(1, (t - .2) * 1.16 + .05)) ** .8, 0, sides);
     }
   },
 });

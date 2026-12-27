@@ -93,7 +93,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z||w.y>UP+.1)discard;v
  float x=mix(p.x,p.z,e),flute=mix(nz(vec2(x*.173,w.y*.013+.3)).b*.6+nz(vec2(x*.419,w.y*.031)).r*.4,b.b*.55+c.b*.45,f),layer=nz(vec2(w.y*.083+.03*a.r+.02*a.g,.7)).r,rib=smoothstep(.28,.62,flute);
  // Where it is thin, at its edges and next to open water, it lets the day through: white and green there, blue where it is thick, darkest at the foot.
  float lead=min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012),open=smoothstep(.10,.02,lead),snow_=smoothstep(.42,.62,nz(q*.019+.6).r*.6+nz(q*.061).g*.4),thin=mix(exp(-deep*.24)*(.75+.35*rib),(.26+.60*open)*(1.-.45*snow_)*exp(-max(0.,deep-1.)*.30),f);
- vec3 al=mix(vec3(.030,.150,.330),vec3(.10,.42,.62),clamp(thin*1.5+.35*(rib-.5)+.4*(layer-.5),0.,1.));al=mix(al,vec3(.62,.90,.95),smoothstep(.42,1.05,thin+.16*(rib-.5)));al=mix(al,vec3(.26,.27,.60),smoothstep(.50,.72,a.b*.7+.3*layer)*.40*(1.-thin));al*=.80+.36*rib;
+ vec3 al=mix(vec3(.050,.225,.360),vec3(.13,.47,.62),clamp(thin*1.5+.35*(rib-.5)+.4*(layer-.5)*(1.-f),0.,1.));al=mix(al,vec3(.62,.90,.95),smoothstep(.42,1.05,thin+.16*(rib-.5)));al=mix(al,vec3(.26,.27,.60),smoothstep(.50,.72,a.b*.7+.3*layer)*.26*(1.-thin));al*=.80+.36*mix(rib,.5+.5*(rib-.5),f);
  // White veins of old air, few and long.
  float vein=smoothstep(.020,.0,abs(a.r-.5+.10*(c.r-.5)))*smoothstep(.46,.60,a.g);al=mix(al,vec3(.74,.90,.96),vein*.40*near);
  vec3 along=normalize(vec3(-G.z,0.,G.x)+1e-4),up_=cross(along,G);G=normalize(G+along*((flute-.45)*1.1*(1.-f)+(c.r-.5)*.5+(d.r-.5)*.35*near)+up_*((c.g-.5)*.4+(d.g-.5)*.35*near));g=vec3(inward(G.xz),G.y).xzy;
