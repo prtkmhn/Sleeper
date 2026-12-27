@@ -26,7 +26,7 @@ export const titled = (name: string) => name.charAt(0).toUpperCase() + name.slic
 export function Mounts() {
   const { say, close } = useRide(), ride = useSea(), own = ride.mounts, [met, setMet] = useState<readonly Mount[]>(own ?? []), here = PLACES[ride.at]?.home ?? 'reef';
   useEffect(() => { let on = true; if (own) setMet(own); else void carriers().then((m) => { if (on) setMet(m); }); return () => { on = false; }; }, [own]);
-  const pick = (m: Mount) => { if (m.id !== ride.mine) ride.mount?.(m.id); say(m.id === ride.mine ? `The ${m.name} carries you` : `The ${m.name} comes`); close(); };
+  const pick = (m: Mount) => { if (m.id !== ride.mine) ride.mount?.(m.id); say(m.id === ride.mine ? `The ${m.name} carries you` : here === 'sky' ? `The ${m.name} will carry you underwater` : `The ${m.name} comes`); close(); };
   return <Sheet title="Your animal" door="calm" scroll>
     {!ride.mount && <Note>Each place has its own. Swim there, and it carries you.</Note>}
     {byPlace(met, here).map(([home, list]) => <section key={home}><h3 className="group-word">{WHERE[home]}{home === here ? ', where you are' : ''}</h3><Lines name={WHERE[home]}>

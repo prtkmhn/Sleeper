@@ -7,6 +7,7 @@ import { CLOUDS, UP } from './layers';
 export function extent(a: Animal, dx: number, dz: number): number {
   if (a.kind.glass) return a.kind.id === 'siphonophore' ? .29 : .48;
   const along = Math.sin(a.way) * dx - Math.cos(a.way) * dz;
+  if (a.kind.gait === 'flight') return .48 + .36 * (1 - along * along);
   const broad = a.kind.gait === 'wing';
   return .29 + .21 * (broad ? 1 - along * along : along * along);
 }
@@ -24,10 +25,11 @@ export function makeRoom(all: Animal[], o: Around, s: number, c: number) {
       const side = Math.abs(dx * c + dz * s), z = dz * c - dx * s;
       // A clear sight line over the rider. A visitor can still pass by
       // either shoulder or swim overhead.
-      if (side < 1.84 && Math.abs(z) < 4.35 && !a.leaving) {
+      const shoulder = o.sky ? 2.57 : 1.84;
+      if (side < shoulder && Math.abs(z) < 4.35 && !a.leaving) {
         // A rounded canopy. Bank up well before the crossing and coast
         // beneath it if the water above is too shallow.
-        const k = clamp((1.84 - side) / 1.28);
+        const k = clamp((shoulder - side) / (shoulder - .56));
         const arc = 2.65 * k * k * (3 - 2 * k) * (1 - z*z / 18.93);
         const rise = Math.max(0, arc);
         if (Math.abs(p[1] - o.y) < rise) {
@@ -40,9 +42,22 @@ export function makeRoom(all: Animal[], o: Around, s: number, c: number) {
         const b = all[j], q = b.p;
         const x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
         const r = a.u.S + b.u.S, d2 = x*x + y*y + z*z;
-        if (d2 >= r*r*.38) continue;
+        const flying = a.kind.gait === 'flight' && b.kind.gait === 'flight';
+        if (d2 >= r*r*(flying ? .72 : .38)) continue;
         const d = Math.max(.00001, Math.sqrt(d2)), ex = x/d, ez = z/d;
         const gap = a.u.S * extent(a, ex, ez) + b.u.S * extent(b, ex, ez);
+        if (flying) {
+          // The projected span can change rapidly during a bank. Separate
+          // along the line of centres so crossing a wing tip never forces
+          // a jump in height. The newest arrival yields to its neighbours.
+          if (d >= gap) continue;
+          const w = a.age < .1 && b.age > a.age ? 1 : .5;
+          const k = (gap - d) / d;
+          p[0] += x*k*w; p[1] += y*k*w; p[2] += z*k*w;
+          q[0] -= x*k*(1-w); q[1] -= y*k*(1-w); q[2] -= z*k*(1-w);
+          contact = true;
+          continue;
+        }
         if (d >= gap * 1.21) continue;
         // Round off the first contact, where a hard sphere would have
         // infinite vertical slope. A newcomer yields to a resident.

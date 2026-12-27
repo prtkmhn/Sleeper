@@ -1,3 +1,4 @@
+import { BIRD_FORMS } from './forms-birds';
 // The animals themselves: how each one is built and how its skin is painted.
 import { PROPS } from './props';
 import { type Blade, type Field, type Form, carve, egg, limb, melt, trunk } from './sculpt';
@@ -115,7 +116,7 @@ void paint(Spot s,inout Coat o){
 }` };
 }
 
-const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter: () => seaOtter(), divingOtter: () => seaOtter(true), dolphin, humpback: () => humpback(), babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS, ...WILD };
+const makers: Record<string, () => Form> = { turtle, seal, seaLion, seaOtter: () => seaOtter(), divingOtter: () => seaOtter(true), dolphin, humpback: () => humpback(), babyHumpback: () => humpback(true), blueWhale, spermWhale, manta, eagleRay, batRay, whaleShark, orca, beluga, narwhal, angler, ...FISHES, ...PROPS, ...BIRD_FORMS, ...WILD };
 const made = new Map<string, Form>();
 export function formOf(id: string): Form | undefined {
   let f = made.get(id);

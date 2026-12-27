@@ -24,6 +24,7 @@ export const amount = (level: number, many: number) => level < 0 ? 0 : Math.max(
 const ENTRY = [-1, 1, -1, 1];
 export interface Animal {
   sound?: SoundAnimal;
+  wing: number;
   id: number; kind: Species; band: number; nth: number;
   /** It only passes by: it has no part, but it plays when you touch it. */
   guest: boolean;
@@ -52,7 +53,7 @@ export interface Animal {
   m: Moves; u: Record<string, Value> & { C: V3; M: number[]; S: number; arc: V3; lift: number[]; ph: number };
 }
 /** How long each answer takes, in seconds. */
-export const LASTS: Record<Answer, number> = { dart: 2.4, loop: 4.4, swoop: 3.4, bow: 4.6, spin: 3.6, chase: 3.8, back: 4.4, pass: 6.5, breach: 4.4, spyhop: 6, ink: 3.6, pulse: 3.4, curl: 3.2, school: 3.4, glide: 4.6, tilt: 5.6, lure: 5 };
+export const LASTS: Record<Answer, number> = { dart: 2.4, loop: 4.4, swoop: 3.4, bow: 4.6, spin: 3.6, chase: 3.8, back: 4.4, pass: 6.5, breach: 4.4, spyhop: 6, ink: 3.6, pulse: 3.4, curl: 3.2, school: 3.4, glide: 4.6, tilt: 5.6, lure: 5, hover: 3.2, soar: 5.6 };
 /** These turn all the way round: another touch meanwhile must not begin them again from the start. */
 const WHOLE = new Set<Answer>(['loop', 'spin', 'breach', 'back', 'spyhop']);
 export interface Around {
@@ -145,8 +146,8 @@ export class Life {
 
   private make(kind: Species, band: number, nth: number, guest: boolean, p: V3, way: number, speed: number): Animal {
     const id = this.count++, seed = (id * .618) % 1, m: Moves = { gait: gaitOf(kind.gait), K: [0, 0, kind.side, 0], wave: kind.wave, act: [0, 0, 0, 0], hub: kind.hub ?? hubsOf(kind.body, kind.gait), ph: seed * 6.28 }, lift = [0, 0, 0, 0];
-    const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, open: 1, free: 1, m,
-      u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size * (.89 + .22 * seed), lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: 0 } };
+    const a: Animal = { wing: .25, id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, open: 1, free: 1, m,
+      u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size * (.89 + .22 * seed), lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: kind.gait === 'flight' ? 1 : 0 } };
     this.all.push(a); return a;
   }
   /** The one that carried you until now, as large as it was: it dives away under you and swims off. */
@@ -208,7 +209,7 @@ export class Life {
       const off = side * (1.7 + .3 * (index % 4)) + .55 * Math.sin(n * 2.4);
       const z = (this.time < 2 ? -6 : -12) + .72 * Math.cos(n * 1.7);
       const a = this.make(kind, index % 4, n, false,
-        [o.x + c * off - s * z, Math.min(o.y + 1.4, o.sky ? CLOUDS + 8 : UP - .5), o.z + s * off + c * z],
+        [o.x + c * off - s * z, kind.gait === 'flight' && !o.sky ? UP + 2.2 : Math.min(o.y + 1.4, o.sky ? CLOUDS + 8 : UP - .5), o.z + s * off + c * z],
         o.way + side * .6, kind.pace);
       a.sound = sound;
     }
@@ -222,6 +223,15 @@ export class Life {
     I.x = side * (2.05 + .65 * Math.sin(t)) + radius * Math.cos(k) * .85;
     I.y = .7 + .9 * Math.sin(t * .82) + (q - .5) * 1.65;
     I.z = -3.5 - 8 * (1 - sound.level / 2) - 1.8 * Math.cos(t) + radius * Math.sin(k);
+    if (a.kind.id === 'starling') {
+      // A turning wave travels through the flock. The two halves
+      // shear and fold together as a single moving cloud.
+      const fold = this.time * .62 - q * 2.1;
+      I.x += Math.sin(fold) * (1.7 - q) + .5 * Math.sin(k);
+      I.y += .75 * Math.cos(fold + k * .08);
+      I.z += 1.5 * Math.sin(fold + q);
+    }
+    if (a.kind.id === 'pelican') I.y -= 1.25 + .35 * Math.sin(t);
     if (sound.id === 'rain') I.y += 1.5 + Math.sin(this.time * .93 + q * 2.5) * 1.8;
     if (sound.id === 'waves') I.y += Math.sin(this.time * 1.3 + q * 2) * 1.12;
   }
@@ -289,8 +299,8 @@ export class Life {
    * A school takes the leader's path with a delay proportional to rank. */
   private course(a: Animal, o: Around, t: number): void {
     const { kind, band, nth, seed } = a, shoal = flock(kind) || kind.many === 2;
-    const size = kind.size, phase = shoal ? band * .73 : seed * 3.7;
-    const delay = shoal ? .16 * nth : .43 * nth;
+    const size = kind.size, phase = shoal || kind.id === 'goose' ? band * .73 : seed * 3.7;
+    const delay = kind.id === 'goose' ? .068 * nth : shoal ? .16 * nth : .43 * nth;
     const period = 21 + size * 3.2 + 2.3 * band + phase;
     const w = (this.elapsed + 1.5 - delay) * TAU / period
       + band * 1.34 + phase + .14 * Math.sin(t * .145 + phase);
@@ -305,11 +315,31 @@ export class Life {
     const crossing = ease(clamp((-I.z - 1.1) / 3.5));
     I.x = mix(sign * (1.52 + .21 * size), sweep * (2.6 + .35 * size), crossing) * wide;
     I.y = .82 + .25 * size + (1 - crossing) * (1.3 - 1.35 * Math.abs(o.climb)) + (glide ? 1.16 : .79) * Math.sin(w * 1.67 + phase);
-    if (shoal) this.beside(kind, nth);
+    if (kind.id === 'goose') {
+      const count = Math.max(1, this.many(band));
+      const lead = this.time / 21;
+      const slot = (leader: number) => {
+        const rank = (nth + count - leader % count) % count;
+        const row = Math.ceil(rank / 2);
+        return (rank % 2 ? 1 : -1) * row;
+      };
+      const f = Math.floor(lead), blend = ease(clamp(((lead - f) - .72) / .28));
+      const old = slot(f), next = slot(f + 1), row = mix(Math.abs(old), Math.abs(next), blend);
+      I.x = I.x * .52 + mix(old, next, blend) * 1.13;
+      I.z += 1.29 * row - 1.4;
+      I.y += row * .13 + Math.sin(blend * Math.PI) * (old ? -.28 : .65);
+    } else if (shoal) this.beside(kind, nth);
     else if (nth) {
       I.x += .7 * Math.sin(nth * 2.4 + w);
       I.y += .59 * Math.cos(nth * 2.3 + w);
       I.z -= .34 * nth;
+    }
+    if (kind.id === 'tern') {
+      const phase = (t * .092 + seed) % 1;
+      const hover = ease(clamp((phase - .37) / .16)) * (1 - ease(clamp((phase - .62) / .10)));
+      I.y += 1.16 * hover - .87 * Math.sin(Math.PI * clamp((phase - .64) / .23));
+      I.slow = .84 * hover;
+      I.push = 1 + 1.55 * Math.sin(Math.PI * clamp((phase - .65) / .21));
     }
     if (slow) I.y += .31 * Math.sin(t * .31 + seed * TAU);
     if (kind.way === 'porpoise') I.y += .42 * Math.sin(t * 1.35 + nth * .7);
@@ -330,6 +360,12 @@ export class Life {
   private answer(a: Animal, o: Around, u: number): void {
     const { kind, dir } = a, wave = Math.sin(Math.PI * u), side = Math.sign(I.x) || dir;
     switch (kind.answer) {
+      case 'hover':
+        I.y += 1.2 * wave; I.slow = wave; I.push = .24 + 1.7 * ease(clamp((u - .62) / .20));
+        I.quick *= 1.4; I.spread = .72 * wave; break;
+      case 'soar':
+        I.x += dir * Math.sin(TAU * u); I.y += wave * 1.65;
+        I.z -= .9 * wave; I.roll = .42 * dir * wave; I.spread = wave; break;
       // It snaps round and is gone, thinks better of it, and comes to look at you.
       case 'dart': if (u < .22) { I.face = o.way + dir * 1.25; I.push = 3.4; I.quick *= 3; I.laid = 1; } else { I.x *= .62; I.z = mix(I.z, -1.5, wave); I.push = 1.5; } break;
       // All of them at once, like one hand that turns over, and round in a wide bow.
@@ -375,6 +411,15 @@ export class Life {
     const room = Math.max(.5, o.wide * (5.2 - I.z) - .16 * kind.size); if (!a.guest) I.x = clamp(I.x, -room, room);
     if (a.hit > -5) a.hit += dt;
     const T = LASTS[kind.answer], q = a.hit / T; if (q >= 1) a.hit = -9; else if (q >= 0) this.answer(a, o, q);
+    if (kind.gait === 'flight') {
+      const lift = .5 + .5 * Math.sin(.4 * (p[0] + p[2]) + t * .3);
+      I.y += .28 * lift + .18 * Math.sin(t * .71 + k6);
+      if (a.sound && !o.sky) {
+        I.y = UP - o.y + 1.7 + .5 * I.y;
+        I.z = -8.7 + 7.5 * Math.sin(t * .20 + k6);
+        I.x += 2.3 * Math.cos(t * .34 + k6);
+      }
+    }
     // Nobody swims into your animal, and no tail hides you: whoever is that near keeps to one side.
     const clear = 1.0 + .28 * kind.size; if (Math.abs(I.x) < clear && I.z > -2.8 - .28 * kind.size && I.z < 2.2 && I.y < 1.35 + .14 * kind.size) I.x = Math.sign(I.x || ENTRY[a.band]) * clear;
     // ---- where that is in the world. The stream carries everybody: only a part of your pace is left for them to swim, by how quick they are.
@@ -459,7 +504,8 @@ export class Life {
     // Over a stone it rises. Out of a wall it comes back to you, and whoever leaves is gone behind it.
     if (deep > 1.6) { if (!a.leaving) { const k = Math.min(1, dt * 1.6); p[0] += (o.x - p[0]) * k; p[2] += (o.z - p[2]) * k; } } else if (deep > 0) p[1] += deep * Math.min(1, dt * 6);
     // A breach may go through the skin of the sea; everybody else stays below it.
-    if (!o.sky) { const top = UP - .25 - .1 * kind.size + (kind.answer === 'breach' && a.hit >= 0 ? 1 + .5 * kind.size : 0); if (p[1] > top) p[1] = Math.max(top, p[1] - 7 * dt); }
+    if (!o.sky && kind.gait === 'flight' && a.sound) p[1] = Math.max(UP + .7, p[1]);
+    else if (!o.sky) { const top = UP - .25 - .1 * kind.size + (kind.answer === 'breach' && a.hit >= 0 ? 1 + .5 * kind.size : 0); if (p[1] > top) p[1] = Math.max(top, p[1] - 7 * dt); }
     // Take the short way across the seam when a full roll finishes.
     a.roll = wrap(a.roll + wrap(I.roll - a.roll) * Math.min(1, dt * 9));
     u.ph = a.m.ph;
@@ -494,6 +540,14 @@ export class Life {
     // Turned about by the finger: the free fins of a fish keep rowing, the wings of a ray lie still in a glide.
     m.K[0] = tail * (gait === 'row' ? .24 + 1.16 * Math.min(1.08, e) + .13 * a.laid : .25 + .95 * e); m.K[1] = fin * (.22 + .80 * Math.min(1.2, e)) * (1 - .6 * a.curl); m.K[3] = a.beat; m.ph = a.stroke;
     m.act[0] = a.laid; m.act[1] = Math.max(a.squeeze, a.curl * .9); m.act[2] = a.spread * (1 - a.curl); m.act[3] = clamp(a.rate / kind.agile, -1, 1) * (kind.way === 'drift' ? 0 : 1);
+    if (gait === 'flight') {
+      const lift = .5 + .5 * Math.sin(.4 * (a.p[0] + a.p[2]) + this.time * .3);
+      const run = Math.cos(a.age * (.69 + .56 * a.seed) + a.seed * TAU);
+      const beating = clamp((run - (kind.glide * 2 - 1) + .22) * 3.5);
+      const target = fin * (.065 + (kind.answer === 'soar' ? 1 - I.spread : 1) * .84 * Math.max(beating, kind.answer === 'hover' ? I.spread : 0) + .14 * Math.abs(a.rate) - .047 * lift);
+      m.K[1] = near(a.wing, clamp(target, .025, .97), Math.min(1, dt * 3.2));
+      a.wing = m.K[1];
+    }
     if (kind.way === 'drift') return;
     // The pupil tracks the observer briefly, longer after a touch.
     const attention = .18 + .72 * a.glow + .15 * Math.sin(a.age * .61 + a.seed * TAU);

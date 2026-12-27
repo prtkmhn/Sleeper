@@ -9,7 +9,7 @@ import { YOU_VS } from './rider';
  *  four: two pairs of wings. cross: left and right by turns, as if walking. sail: wings folded, or spread to glide. wing: a ray. ribbon: a wave
  *  runs down a row of lobes. mola: a fin above and one below scull to the same side. arms: eight arms, open and shut. squid: a rippling hem and arms.
  *  root: it stands on the ground. you: the one who rides. */
-export const GAITS = ['cruise', 'row', 'fly', 'lion', 'four', 'cross', 'sail', 'wing', 'ribbon', 'mola', 'arms', 'squid', 'root', 'you'] as const;
+export const GAITS = ['cruise', 'row', 'fly', 'lion', 'four', 'cross', 'sail', 'wing', 'ribbon', 'mola', 'arms', 'squid', 'flight', 'root', 'you'] as const;
 export type Gait = (typeof GAITS)[number];
 export type V4 = readonly [number, number, number, number];
 /** What the shader is told about somebody's movement right now. */
@@ -80,6 +80,30 @@ vec3 go(vec3 p){
   else if(part==2.)arms(p,h,gait>${V.arms}.5?.6283185:.7853982);
   else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-act.y)*(.5+.5*sin(ph))-.20*act.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*act.y*t;}
  }
+ else if(${upTo('flight')}){
+  if(part==2.){
+   // The humerus turns first. The hand folds into the upstroke and
+   // the outer primaries open on the slower load-bearing stroke.
+   float span=hub[0].w,t=clamp((abs(p.z)-.036)/span,0.,1.12);
+   float wrist=smoothstep(.41,.84,t),fold=.5+.5*cos(f-.49);
+   float upper=.10+A*sin(f-.24*t)-act.w*sg*.15;
+   float outer=upper-.12+A*(sin(f-1.04)-sin(f))*.82-.22*fold*A;
+   float a=min(t,.53)*span,b=max(0.,t-.53)*span;
+   float spread=(1.-fold)*A;
+   p.y+=a*sin(upper)+b*sin(outer)-.13*A*wrist*fold;
+   p.z=sg*(min(.036,abs(p.z))+a*cos(upper)+b*cos(outer));
+   p.x+=wrist*(.29*spread*(-.05-p.x)-.15*fold*A);
+   p.y+=smoothstep(.06,.65,t)*(.095+.13*A*cos(f))*(p.x-.08);
+  }else if(part==1. || p.x<-.30){
+   float fan=smoothstep(-.22,-.47,p.x);
+   p.z*=1.+fan*(.13*A+.32*abs(act.w));
+   p.y+=fan*(.022*sin(ph*.71)-.14*act.w*p.z);
+  }else if(p.x>.18){
+   float neck=smoothstep(.18,.41,p.x);
+   p.z+=.036*neck*turnHead.x;p.y+=neck*.012*sin(ph*.68);
+  }
+  return p;
+ }
  else if(${upTo('root')}){float h=max(0.,p.y+.05);p.xz+=h*(.3+h)*K.x*vec2(sin(ph+p.z*2.),.8*cos(f+p.x*2.));p.xz*=1.-.55*act.x*smoothstep(.0,.5,h);p.y*=1.-.35*act.x;return p;}
  // A sail on the back folds down.
  if(part==3.&&gait<.5&&act.z>0.)p.y*=1.-.86*act.z*smoothstep(.030,.075,p.y);
@@ -102,6 +126,7 @@ export function wag(m: Moves, x: number): number {
 /** Where a point of the skin has gone: the back, where you sit, and the ends of fins and tail, where the bubbles come from. */
 export function skin(p: readonly number[], m: Moves, arc: readonly number[], fin = false): V3 {
   let [x, y, z] = p; const side = m.K[2], sg = Math.sign(z), [hx, hy, hz, long] = m.hub;
+  if (m.gait === V.flight) return [x,y,z];
   if (m.gait === V.wing) y += -.09 * m.K[1] * Math.sin(m.K[3] + (x - .1) * 1.5) + (Math.abs(z) > .1 ? (Math.abs(z) - .05) * Math.sin(m.K[1] * .9 * Math.sin(m.K[3] - .5)) : 0);
   else if (fin && Math.abs(z) > .1 && m.gait <= V.sail && long > 0) {
     // Close enough for a bubble: the fin swings about its root.

@@ -49,16 +49,13 @@ void main(){float i=float(gl_InstanceID),u=h(i+.13),v=h(i+4.7),e,f=1.,b;vec3 a,z
  float on=clamp((lv*1.10-h(i+17.))/.10,0.,1.);vec3 A=V*(a-cam),B=V*(z-cam);float d=max(.3,-A.z);vec2 P=A.xy/d,Q=B.xy/max(.3,-B.z),k=Q-P;float l=length(k);k=l>1e-5?k/l:vec2(0.,1.);
  float w=max(least,(air_>.5?.0080:.0075)*F/d)/F;q=vec2(float(gl_VertexID&1)*2.-1.,float(gl_VertexID>>1));vec2 s=mix(P,Q,q.y)+vec2(k.y,-k.x)*q.x*w;b*=e*f*on*min(1.,.0085*F/d/least+.35)*(1.-smoothstep(9.,15.,d));c=tone*b;gl_Position=b<.004||min(-A.z,-B.z)<.35?vec4(0.,0.,2.,1.):show(vec3(s*d,-d),F,asp);}`,
 `in vec2 q;in vec3 c;out vec4 o;uniform float air_;void main(){float y=air_>.5?q.y*(1.-q.y)*4.:smoothstep(0.,.12,q.y)*(.35+.65*q.y*q.y),a=(1.-q.x*q.x)*y;if(a<.03)discard;o=vec4(c*a,0);}`];
-/** The melody: a river of small fish that rises and falls with the tune, and each note runs through it as a glint. In the deep they carry their own light, in the air they are birds of passage. */
-const river: [string, string] = [`${EYE}uniform float many,lv,mid,bird,own;uniform vec4 tune[4];out vec3 w;out vec2 b;out float lit_;
-const vec2 S[9]=vec2[9](vec2(.5,0.),vec2(.06,.15),vec2(.06,-.15),vec2(.06,.15),vec2(-.34,0.),vec2(.06,-.15),vec2(-.27,0.),vec2(-.5,.13),vec2(-.5,-.13));
+/** The melody: a river of small fish that rises and falls with the tune, and each note runs through it as a glint. In the deep they carry their own light. */
+const river: [string, string] = [`${EYE}uniform float many,lv,mid,own;uniform vec4 tune[4];out vec3 w;out vec2 b;out float lit_;
 float note(float x){float k=clamp(x,0.,1.)*15.,j=floor(k);int a=int(j),c=min(15,a+1);return mix(tune[a>>2][a&3],tune[c>>2][c&3],k-j);}
 vec3 way(float u){float n=note(1.-u);return vec3((u-.5)*13.,mid+.50*sin(u*7.5+T*.21)+.26*sin(u*13.-T*.16)+(n-.25)*1.0,-4.6+1.6*sin(u*5.-T*.13));}
 void main(){float i=float(gl_InstanceID),e=fract((i+h(i))/many+T*.011),s=(.17+.09*h(i+11.))*(.80+.30*lv);float on=smoothstep(0.,.12,e)*smoothstep(1.,.88,e)*clamp((min(1.,.16+.62*lv)*1.10-h(i+17.))/.10,0.,1.)*min(1.,lv*6.);
- vec3 p=way(e),d=normalize(way(e+.02)-p),r=vec3(h(i+31.),h(i+37.),h(i+41.))*2.-1.;r*=.52+.56*h(i+43.);p+=r*vec3(.49,.48+.16*lv,1.1)*(.55+.45*sin(e*9.+1.))+.05*sin(T*vec3(.9,1.1,.8)+i);
- float n=note(1.-e);lit_=n*(.35+.65*h(i+5.));d=normalize(d+vec3(0.,.14*sin(T*.7+i),.22*sin(T*.5+i*2.)));vec2 v=S[gl_VertexID%9];b=v;vec3 side_=normalize(cross(d,vec3(0.,1.,0.)));
- if(bird>.5){bool tail=gl_VertexID%9>5;float k=tail?0.:abs(v.y)/.15,flap=sin(T*(5.+2.*h(i))+i*2.)*.45+.20;w=p+(d*(v.x*(tail?.75:1.)-k*.16)+side_*(tail?v.y*.8:v.y*6.4)+vec3(0.,1.,0.)*k*flap*.60)*s*on*.85;}
- else{
+ vec3 p=way(e),d=normalize(way(e+.02)-p),scatter_=vec3(h(i+31.),h(i+37.),h(i+41.))*2.-1.;scatter_*=.52+.56*h(i+43.);p+=scatter_*vec3(.49,.48+.16*lv,1.1)*(.55+.45*sin(e*9.+1.))+.05*sin(T*vec3(.9,1.1,.8)+i);
+ float n=note(1.-e);lit_=n*(.35+.65*h(i+5.));d=normalize(d+vec3(0.,.14*sin(T*.7+i),.22*sin(T*.5+i*2.)));vec3 side_=normalize(cross(d,vec3(0.,1.,0.)));
   // Two oval sections, tapered peduncle and two flexible caudal lobes.
   // The dorsal line runs continuously from snout to tail stock.
   int face=gl_VertexID/3,corner=gl_VertexID%3;
@@ -76,10 +73,9 @@ void main(){float i=float(gl_InstanceID),e=fract((i+h(i))/many+T*.011),s=(.17+.0
   fishPt.y*=.84+.33*h(i+21.);
   float beat=sin(T*(6.5+3.*h(i))+i*5.+fishPt.x*3.-abs(fishPt.y))*.12*(1.-smoothstep(-.5,.2,fishPt.x));
   b=fishPt.xy;w=p+(d*fishPt.x+normalize(cross(side_,d))*fishPt.y+side_*(fishPt.z+beat))*s*on;
- }
  gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w;in vec2 b;in float lit_;out vec4 o;uniform vec3 cam;uniform float bird,own;${COMMON}${AIR}
-void main(){if(own>1.5){o=vec4(mix(vec3(.30,.70,.62),vec3(.85,.62,.34),lit_)*(.16+1.2*lit_)*smoothstep(.5,-.1,length(b)),0.);return;}if(bird>.5){o=vec4(mix(shade,lit,.35),1.)*.80;return;}
+`in vec3 w;in vec2 b;in float lit_;out vec4 o;uniform vec3 cam;uniform float own;${COMMON}${AIR}
+void main(){if(own>1.5){o=vec4(mix(vec3(.30,.70,.62),vec3(.85,.62,.34),lit_)*(.16+1.2*lit_)*smoothstep(.5,-.1,length(b)),0.);return;}
  float stripe=exp(-850.*b.y*b.y),back=smoothstep(-.05,.065,b.y);
  vec3 al=mix(vec3(.88,.87,.76),vec3(.20,.33,.37),back);
  float iris=1.-smoothstep(.011,.031,length(b-vec2(.34,.03)));
@@ -135,8 +131,8 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
   thing(false);
   // ---- far off: thunder in the clouds, the hum of the deep, the song of one very large
   cover();
-  const song = v.whaleSong; if (song > FAINT) { const go = time * .011, n = Math.floor(go), a = go - n, way = n % 2 ? 1 : -1; strip(paint.whaleShade, { mid: [way * mix(-15, 15, a), o.cam[1] + (high ? -.4 : .9) + 1.2 * Math.sin(n * 2.4) + .5 * Math.sin(time * .1), -27], span: [6.8, 2.45], turn_: way, A: Math.min(.50, .24 + .14 * song) * Math.min(1, song * 3) * clamp(Math.min(a, 1 - a) * 9) }, 1); }
-  const flock = Math.max(v.birds, 0), white_ = v.gulls; if (!deep) for (const [lv, many, size] of [[flock, 7, .80], [white_, 4, 1.55]] as const) if (lv > FAINT) { use(gl, paint.birds, com, { lv: Math.min(1, lv * .5 + .12), size, high: high ? 1 : 0, dark: night, many }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, many); }
+  const song = v.whaleSong; if (!high && song > FAINT) { const go = time * .011, n = Math.floor(go), a = go - n, way = n % 2 ? 1 : -1; strip(paint.whaleShade, { mid: [way * mix(-15, 15, a), o.cam[1] + (high ? -.4 : .9) + 1.2 * Math.sin(n * 2.4) + .5 * Math.sin(time * .1), -27], span: [6.8, 2.45], turn_: way, A: Math.min(.50, .24 + .14 * song) * Math.min(1, song * 3) * clamp(Math.min(a, 1 - a) * 9) }, 1); }
+  const flock = Math.max(v.birds, 0), white_ = v.gulls; if (!high && !deep) for (const [lv, many, size] of [[flock, 7, .80], [white_, 4, 1.55]] as const) if (lv > FAINT) { use(gl, paint.birds, com, { lv: Math.min(1, lv * .5 + .12), size, high: high ? 1 : 0, dark: night, many }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, many); }
   light();
   if (w.flash > .003) { const f = w.flash * mix(.62, 1, night), c: V3 = [.50 * f, .56 * f, .74 * f]; glow([w.side * o.asp, high ? .06 : .72, 1.15 * o.asp + .25, high ? .42 : .46], c, w.side, 1); glow([w.side * o.asp * .7, high ? .10 : .80, .42, .20], by(c, .55), w.side + .4, 1); }
   if (v.deepHum > FAINT) { const b = .5 + .5 * Math.sin(time * .42), k = Math.min(1.1, v.deepHum * .62) * (.42 + .58 * b); glow([.10 * o.asp, mix(.02, .12, b), 1.7 * o.asp, .52 + .14 * b], [P.hor[0] * .16 * k + .014 * k, P.hor[1] * .18 * k + .026 * k, P.hor[2] * .16 * k + .042 * k], .2, .30); }
@@ -145,8 +141,8 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
 
   thing(true);
   // ---- the music: a tune that swims, and light in the beat
-  const tune_ = v.melody * (1 - early); if (tune_ > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: tune_, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 78, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * tune_))); light(); }
-  if (v.melody > FAINT && high) { cover(); use(gl, paint.river, com, { many: 60, lv: v.melody, mid: o.y + 2.6, bird: 1, own: 0, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(60 * Math.min(1, .22 + .70 * v.melody))); light(); }
+  const tune_ = v.melody * (1 - early); if (tune_ > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: tune_, mid: o.y + 1.25, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 78, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * tune_))); light(); }
+
   motes(0, v.rhythm * .46, 320, .030 + .008 * v.rhythm, [.50, 1.15, 1.2], { late: [1.25, 1.2, .8], pace: w.beat % 64 });
 
   // ---- what falls. Down in the deep no drop is seen: there rain is light that sinks.

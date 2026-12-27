@@ -1,3 +1,4 @@
+import { BIRDS } from '../parts/forms-birds';
 // Who lives in the one ocean: how large everybody is beside you, how fast, how it swims, and what it does when you touch it.
 // Who has a part in which song, who only passes by there, and whom you can ride.
 import type { V3 } from '../math';
@@ -9,7 +10,7 @@ import type { Gait, V4 } from './gaits';
  *  once around you, turning about itself · under you and back · lies on its back · the great one passes over you · it rises on end and falls back ·
  *  it stands upright and looks · a cloud of ink and one strong jet · its light runs down through it · it curls up and opens again ·
  *  all of them turn as one · it opens its wings and glides · it turns its broad side to you, slowly · it looks for you with its small lamp. */
-export type Answer = 'dart' | 'loop' | 'swoop' | 'bow' | 'spin' | 'chase' | 'back' | 'pass' | 'breach' | 'spyhop' | 'ink' | 'pulse' | 'curl' | 'school' | 'glide' | 'tilt' | 'lure';
+export type Answer = 'dart' | 'loop' | 'swoop' | 'bow' | 'spin' | 'chase' | 'back' | 'pass' | 'breach' | 'spyhop' | 'ink' | 'pulse' | 'curl' | 'school' | 'glide' | 'tilt' | 'lure' | 'hover' | 'soar';
 /** How it gets on: strokes and glides · it rises and falls like a wave, close below the surface · pushes with pauses between · hangs in the water and is carried · stays on the ground. */
 export type Way = 'swim' | 'porpoise' | 'jet' | 'drift' | 'stand';
 export interface Species {
@@ -41,7 +42,17 @@ const sp = (id: string, name: string, size: number, gait: Gait, swim: V4, wave: 
 // ---- one wave runs down each body: how long it is, where it begins, how suddenly it grows, how much the head goes against it
 const WHALE: V4 = [2.0, .30, 1.7, .10], DOLPHIN: V4 = [2.6, .26, 1.8, .16], SHARK: V4 = [4.4, .22, 1.5, .10], TUNA: V4 = [3.2, .55, 1.6, .05], REEF: V4 = [3.2, .42, 1.5, .06], SEAL: V4 = [3.4, .34, 1.3, .12], STIFF: V4 = [1.5, .5, 1.5, .03];
 const wild = (id: string) => `wild-${id}`;
+const bird = (id: string, size: number, frequency: number, glide: number, many: number, answer: Answer): Species =>
+  sp(id, id, size, 'flight', [0,.78,1,frequency], STIFF, [1.9,5.3,2.4/(.9+size*.38)], [.2,.08,.12],
+    many, glide, answer, { body: id === 'gull' ? 'gull' : 'bird-' + id, hub: [0,.035,.036,BIRDS[id]?.span ?? .62, 9,9,9,1] });
 export const KIND: Record<string, Species> = Object.fromEntries([
+  bird('albatross',1.64,2.3,.92,1,'glide'),
+  bird('swan',1.16,4.5,.48,1,'soar'), bird('goose',.82,6.2,.38,5,'school'),
+  bird('crane',1.03,4.7,.54,1,'bow'), bird('tern',.46,10.6,.31,3,'hover'),
+  bird('starling',.21,15.6,.19,9,'school'), bird('swallow',.27,13.2,.19,4,'dart'),
+  bird('kite',.69,5.3,.73,1,'swoop'), bird('pelican',1.14,4.4,.78,2,'glide'),
+  bird('eagle',1.1,3.9,.85,1,'swoop'), bird('owl',.77,5.8,.64,1,'bow'),
+  bird('gull',.99,6.2,.57,2,'glide'), bird('songbird',.32,14.8,.22,4,'dart'),
   // ---- the great ones: slow, heavy, every stroke is a long breath
   sp('blueWhale', 'blue whale', 5.4, 'cruise', [.105, .16, .62, 0], WHALE, [1.5, 3.2, .34], [.05, .16, .24], 1, .45, 'pass'),
   sp('humpback', 'humpback whale', 3.9, 'cruise', [.125, .60, .78, 0], WHALE, [1.4, 4.4, .46], [.05, .18, .28], 1, .40, 'breach'),
@@ -105,7 +116,7 @@ export const CAST: Record<string, readonly Family[]> = {
   focus: cast('whaleShark', 'eagleRay', 'turtle', 'parrotfish'), deeperfocus: cast('manta', 'eagleRay', 'turtle', 'tang'), uplift: cast('manta', 'eagleRay', 'butterflyfish', 'parrotfish'), recovery: cast('manta', 'turtle', 'butterflyfish', 'tang'),
   study: cast('batRay', 'turtle', 'seal', 'garibaldi'), relax: cast('seaLion', 'turtle', 'seal', 'rockfish'), rain: cast('batRay', 'turtle', 'seal', 'rockfish'), nature: cast('seaLion', 'batRay', 'seal', 'garibaldi'),
   // Over the clouds everybody can fly.
-  ocean: cast('humpback', 'babyHumpback', 'turtle', 'flyingFish'), skipping: cast('manta', 'turtle', 'dolphin', 'flyingFish'), wake: cast('humpback', 'manta', 'turtle', 'flyingFish'), move: cast('orca', 'manta', 'dolphin', 'flyingFish'),
+  ocean: cast('swan', 'goose', 'crane', 'tern'), skipping: cast('swan', 'goose', 'crane', 'tern'), wake: cast('swan', 'goose', 'crane', 'tern'), move: cast('swan', 'goose', 'crane', 'tern'),
   // In the dark they are made of glass and carry lamps.
   sleep: cast('spermWhale', 'jelly', 'combJelly', 'lantern'), lullaby: cast('beluga', 'seal', 'jelly', 'combJelly'), hibernation: cast('siphonophore', 'octopus', 'jelly', 'lantern'), odyssey: cast('beluga', 'jelly', 'combJelly', 'lantern'),
   ice: cast('orca', 'batRay', 'beluga', 'seal'), fire: cast('manta', 'octopus', 'combJelly', 'seal'),
@@ -114,7 +125,7 @@ export const CAST: Record<string, readonly Family[]> = {
 export const GUESTS: Record<string, readonly string[]> = {
   focus: ['humpback', 'mola', 'hammerhead', 'sardine', 'dolphin', 'clownfish'], deeperfocus: ['hammerhead', 'whaleShark', 'octopus', 'wrasse', 'dolphin', 'mola'], uplift: ['dolphin', 'sailfish', 'turtle', 'sardine', 'flyingFish', 'freediver'], recovery: ['mola', 'dolphin', 'eagleRay', 'wrasse', 'humpback', 'anemone'],
   study: ['divingOtter', 'seaLion', 'mola', 'silverside', 'humpback', 'octopus', 'seaOtter'], relax: ['seaOtter', 'batRay', 'silverside', 'orca', 'garibaldi', 'jelly'], rain: ['humpback', 'seaOtter', 'sardine', 'octopus', 'seaLion', 'mola'], nature: ['turtle', 'dolphin', 'silverside', 'freediver', 'seaOtter', 'wrasse'],
-  ocean: ['manta', 'dolphin', 'blueWhale', 'sailfish'], skipping: ['babyHumpback', 'eagleRay', 'whaleShark', 'sailfish'], wake: ['dolphin', 'babyHumpback', 'eagleRay', 'orca'], move: ['sailfish', 'babyHumpback', 'turtle', 'humpback'],
+  ocean: ['gull', 'pelican', 'kite'], skipping: ['starling', 'swallow', 'gull'], wake: ['songbird', 'eagle', 'owl'], move: ['kite', 'eagle', 'starling'],
   sleep: ['siphonophore', 'octopus', 'angler', 'manta'], lullaby: ['babyHumpback', 'narwhal', 'fireflySquid', 'turtle'], hibernation: ['spermWhale', 'angler', 'fireflySquid', 'combJelly'], odyssey: ['whaleShark', 'siphonophore', 'octopus', 'blueWhale'],
   ice: ['humpback', 'blueWhale', 'seaLion', 'combJelly'], fire: ['spermWhale', 'siphonophore', 'lantern', 'jelly'],
 };
@@ -127,7 +138,7 @@ const ride = (id: string, home: Home, size: number, seat: number, more: Partial<
 export const RIDES: readonly Ride[] = [
   ride('manta', 'reef', 3, .08), ride('eagleRay', 'reef', 3.2, .10), ride('whaleShark', 'reef', 4, .15), ride('turtle', 'reef', 3, .04), ride('hammerhead', 'reef', 3.5, .10),
   ride('seal', 'kelp', 3.1, .06), ride('divingOtter', 'kelp', 3.1, .06), ride('seaLion', 'kelp', 3.1, .04), ride('batRay', 'kelp', 3.1, .10),
-  ride('humpback', 'sky', 3.7, .16), ride('dolphin', 'sky', 3.1, .12), ride('flyingFish', 'sky', 3.2, .10), ride('babyHumpback', 'sky', 3.2, .14), ride('sailfish', 'sky', 3.9, .235, { back: .068 }),
+  ride('albatross', 'sky', 1.72, -.027, { back: .101 }), ride('humpback', 'reef', 3.7, .16), ride('dolphin', 'reef', 3.1, .12), ride('flyingFish', 'reef', 3.2, .10), ride('babyHumpback', 'deep', 3.2, .14), ride('sailfish', 'reef', 3.9, .235, { back: .068 }),
   ride('spermWhale', 'deep', 4, .14), ride('blueWhale', 'deep', 5, .10), ride('siphonophore', 'deep', 4.6, .10, { back: .05 }),
   ride('narwhal', 'ice', 3.4, .06), ride('beluga', 'ice', 3.2, .06), ride('orca', 'ice', 3.6, .10),
   ride('octopus', 'fire', 3.0, .20), ride('ichthyosaur', 'fire', 3.4, .12), ride('plesiosaur', 'fire', 4.2, -.06),
@@ -135,5 +146,5 @@ export const RIDES: readonly Ride[] = [
 export const rideOf = (id: string | null | undefined): Ride | undefined => RIDES.find((r) => r.id === id);
 /** Your animal in the place of a song, until you choose one. */
 export const HOME_RIDE: Record<string, string> = {
-  focus: 'manta', uplift: 'turtle', recovery: 'eagleRay', deeperfocus: 'whaleShark', study: 'seal', relax: 'divingOtter', rain: 'seal', nature: 'seaLion', ocean: 'humpback', skipping: 'dolphin', wake: 'turtle', move: 'flyingFish', sleep: 'spermWhale', lullaby: 'babyHumpback', hibernation: 'siphonophore', odyssey: 'blueWhale', ice: 'orca', fire: 'octopus',
+  focus: 'manta', uplift: 'turtle', recovery: 'eagleRay', deeperfocus: 'whaleShark', study: 'seal', relax: 'divingOtter', rain: 'seal', nature: 'seaLion', ocean: 'albatross', skipping: 'albatross', wake: 'albatross', move: 'albatross', sleep: 'spermWhale', lullaby: 'babyHumpback', hibernation: 'siphonophore', odyssey: 'blueWhale', ice: 'orca', fire: 'octopus',
 };

@@ -20,15 +20,16 @@ describe('a minute in the current', () => {
     const initial = carryMix(song, { ocean: .5, ambience: .25, mixes: {} });
     life.sounds = effects(sky, 'white', seaMix(song, songMix(initial.mix), initial.trims)).filter(f => f.level > 0);
     life.play(song);
-    const tracks = new Map<number, { z: number; angle: number }>();
+    const tracks = new Map<number, { y: number; z: number; angle: number }>();
     const groups = new Map([...CAST[song], ...life.sounds].filter(f => KIND[f.kind]).map(f =>
       [f.kind, { min: Infinity, max: 0, yaw: 0, lo: 0, hi: 0 }]));
-    let passed = 0, behind = 0, front = Infinity, gap = Infinity;
+    let rise = 0, passed = 0, behind = 0, front = Infinity, gap = Infinity;
     for (let frame = 0; frame < 1800; frame++) {
       o.z -= o.speed / 30;
       life.step(1 / 30, o);
       for (const a of life.all) {
         const [x, y, z] = seen(a.p, o), last = tracks.get(a.id);
+        if (last && sky) rise = Math.max(rise, Math.abs(y - last.y) * 30);
         if (last && z * last.z < 0) {
           if (z > 0) behind++;
           else passed++;
@@ -52,7 +53,7 @@ describe('a minute in the current', () => {
           const separation = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]);
           gap = Math.min(gap, separation / (a.u.S + b.u.S));
         }
-        tracks.set(a.id, { z, angle: a.way });
+        tracks.set(a.id, { y, z, angle: a.way });
       }
     }
     for (const [name, stat] of groups) {
@@ -62,6 +63,7 @@ describe('a minute in the current', () => {
     }
     expect(passed).toBeGreaterThan(0);
     expect(behind).toBeGreaterThan(0);
+    if (sky) expect(rise).toBeLessThan(4);
     expect(front).toBeGreaterThanOrEqual(2.5);
     // Inscribed body volumes. The live solver extends these along the
     // spine or wing axis, beyond this common minimum.

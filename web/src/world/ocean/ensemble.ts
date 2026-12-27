@@ -23,7 +23,7 @@ export function effects(sky: boolean, color: string, mix?: SeaMix) {
     if (!kind) continue;
     const name = id === 'noise' ? color[0].toUpperCase() + color.slice(1) + ' noise' : labels[id] ?? SOUND_NAME[id];
     const level = !mix ? 0 : id === 'noise' ? 2 * (mix.noise ?? 0) : toThing(mix.level[id], mix.rest[id] ?? .4);
-    const many = id === 'noise' ? 14 : id === 'rain' ? 8 : id === 'waves' ? 2 : 1;
+    const many = id === 'noise' ? (sky ? 22 : 14) : id === 'rain' ? (sky ? 5 : 8) : id === 'waves' ? 2 : 1;
     list.push({ id, kind, name, level, many });
   }
   return list;
@@ -32,7 +32,7 @@ export function castList(at: string, color: string) {
   const sky = skyWorld(at);
   const cast = CAST[at] ?? CAST.focus;
   const names: { id: string; name: string; animal: string }[] = PLAYERS.map((part, band) => ({
-    id: 'player-' + part, name: INSTRUMENTS[band], animal: sky ? ['swan','goose','crane','tern'][band] : KIND[cast[band].kind].name,
+    id: 'player-' + part, name: INSTRUMENTS[band], animal: KIND[cast[band].kind].name,
   }));
   for (const { id, name, kind } of effects(false, color)) {
     if (sky && !SKY[id]) continue;

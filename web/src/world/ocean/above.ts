@@ -8,6 +8,7 @@ import { realm as SKY } from '../ride/realms/clouds';
 import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import { body } from '../ride/shaders';
 import { CLOUDS, UP } from './layers';
+import { gaitOf } from './gaits';
 import { swap } from './swap';
 import { rained } from './weather';
 import { AIR, LINE, SEA } from './water';
@@ -150,8 +151,22 @@ const hide = `
   thin=max(thin,.29*step(.5,part));
  }`;
 export const PELT = swap(body(BOTH, .2),
-  ['uniform vec3 cam,look3,iris;', 'uniform vec3 cam,look3,iris,turnHead;uniform vec4 K;'],
+  ['uniform vec3 cam,look3,iris;', 'uniform vec3 cam,look3,iris,turnHead;uniform vec4 K;uniform float gait;'],
   ['l=normalize(look3*vec3(1.,1.,sign(q.z)))', 'l=normalize(look3*vec3(1.,1.,sign(q.z))+vec3(turnHead.xy,0.))'],
+  ['if(dry<.5&&dot(u,u)<9.)', `if((dry<.5||gait==${gaitOf('flight')}.0)&&dot(u,u)<9.)`],
+  ['vec3 L=lamp-w;', `if(gait==${gaitOf('flight')}.0){
+    // Matte coverts. Keep a narrow, translucent edge even in backlight.
+    float span=abs(q.z);
+    float vane=span*(67.-span*6.)+(.4+span*6.)*q.x;
+    float barbs=smoothstep(.72,.99,cos(vane));
+    float edge=step(1.5,part)*(1.-step(2.5,part));
+    c=c/(1.+.84*c);
+    float crisp=1.-smoothstep(.014,.058,fwidth(q.z));
+    c*=1.-edge*.092*barbs*crisp*(1.-smoothstep(-.13,.11,q.x));
+    c*=1.-edge*.41*smoothstep(.81,1.24,span);
+    c+=al*thin*fr*.12;
+  }
+  vec3 L=lamp-w;`],
   ['float nv=max(.02,dot(g,e));', hide + 'float nv=max(.02,dot(g,e));'],
   ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
 
