@@ -119,6 +119,8 @@ for (const [r, list] of Object.entries(SEEDS)) {
   SONG_IDS[r] = list.map((s) => { const c = recipeToMode(songRecipe(r, s)); registerMode(c); return c.mode.id; });
 }
 
+/** The songs a world was given (shared/garden.json), without what grew there or was made from words. */
+export const ownSongsOf = (r: string): string[] => SONG_IDS[r] ?? [];
 /** Everything that plays in a world: its soundscapes, its own songs, then the ones grown or composed there. */
 export function songsInRealm(r: string): string[] {
   const own = [...modesInRealm(r), ...(SONG_IDS[r] ?? [])];

@@ -29,6 +29,8 @@ export function registerMode(c: ComposedMode): void {
   const realm = c.realm === 'drift' || c.realm === 'ember' ? stageFor(replacementModeId(c.base))?.world ?? 'lagoon' : c.realm;
   composed.set(c.mode.id, { ...c, realm });
 }
+/** A song that belongs to the app but to no page of the old Sea (worlds.ts). */
+export const registerSong = (mode: ModeSpec): void => { SPECS.set(mode.id, mode); };
 export const composedMode = (id: string): ComposedMode | undefined => composed.get(id);
 /** Every composed soundscape, oldest first. */
 export const composedModes = (): ComposedMode[] => [...composed.values()];

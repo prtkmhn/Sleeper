@@ -82,6 +82,8 @@ export interface ModeSpec {
   tune?: TuneSpec;
   /** Calming modes: meet the heart rate, then lead it down instead of following it up. */
   entrain?: boolean;
+  /** A song of the worlds in the one ocean: the place whose water it is heard in. It is composed live and handled like a recording (dsp/live-song.ts). */
+  home?: string;
 }
 
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';

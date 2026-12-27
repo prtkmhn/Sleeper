@@ -48,6 +48,8 @@ export class Bed {
   lean = 0;
   /** What fits while the first piece is still on its way. */
   home: number[] = [0];
+  /** A song that is composed while it plays, in place of a recording (live-song.ts). */
+  live?: BedCue;
   private cues: BedCue[] = [];
   private wait = 0;
   private played: number[] = [];
@@ -72,13 +74,20 @@ export class Bed {
 
   /** A piece is playing or about to. When the last one has run out the band plays alone again. */
   get on(): boolean {
-    if (this.time < this.wait) return true;
+    if (this.live || this.time < this.wait) return true;
     for (const c of this.cues) if (this.time < c.to) return true;
+    return false;
+  }
+
+  /** A recording is heard now, not only expected. */
+  get recorded(): boolean {
+    for (const c of this.cues) if (this.time >= c.from && this.time < c.to) return true;
     return false;
   }
 
   /** The pieces of the song that is heard more, and where they cross, `beside`, those of the other one. */
   private at(t: number, beside = false): BedCue[] {
+    if (this.live) return beside ? [] : [this.live];
     const live = this.cues.filter(c => t >= c.from && t < c.to), of = (guest: boolean) => live.filter(c => !!c.guest === guest), front = this.lean > .5;
     return beside ? of(!front) : (front || this.lean) && of(front).length ? of(front) : this.lean ? live : of(false);
   }
@@ -86,6 +95,7 @@ export class Bed {
   get piece(): number { return this.front?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
   private get front(): BedCue | undefined {
+    if (this.live) return this.live;
     let other: BedCue | undefined;
     for (let i = this.cues.length - 1; i >= 0; i--) {
       const c = this.cues[i];
@@ -154,7 +164,7 @@ export class Bed {
   ease(dt: number, slider: number, band: StageBand) {
     this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
     // Carried by one animal, the song is only the recording.
-    const players = this.strands.on ? 0 : 1;
+    const players = this.strands.on || this.live ? 0 : 1;
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);

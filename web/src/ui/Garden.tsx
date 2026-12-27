@@ -6,6 +6,7 @@ import { player } from '../audio/player';
 import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
+import { oceanMode } from '../core/worlds';
 import { sessionById } from '../core/sessions';
 import { stageFor, stagesIn, WORLD_NAME, STAGE_IDS, STAGES, STAGE_WORLDS } from '../core/stage';
 import { attach } from './conductor/controls';
@@ -247,7 +248,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const speciesKey = voices.join(',');
   const oceanLevel = isStage ? .5 : st.ocean;
   useEffect(() => {
-    player.setOcean({ amount: oceanLevel, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: mode.id });
+    player.setOcean({ amount: oceanLevel, depth: BANDS.indexOf(band) / (BANDS.length - 1), animals: voices, stage: (st.whole && oceanMode(mode).home) || mode.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [band, speciesKey, oceanLevel, mode.id]);
 

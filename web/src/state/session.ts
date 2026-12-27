@@ -9,6 +9,9 @@ import { journeyMusic } from '../core/garden';
 import { OCEAN_SONGS, STAGE_IDS, stageFor } from '../core/stage';
 import { VOICES } from '../core/voices';
 import { modeById, replacementModeId } from '../core/modes';
+import { oceanMode } from '../core/worlds';
+// The songs you made come back before anything asks for them.
+import './compose';
 import { dayOfYear, sunTimes } from '../core/solar';
 import type { ContextInputs, LayerName, SoundParams } from '../core/types';
 import { NATURE_LAYERS } from '../core/types';
@@ -175,16 +178,18 @@ function contextInputs(): ContextInputs {
   return inp;
 }
 
+/** What the engine plays: in the one ocean the songs of the worlds are handled like recordings. */
+const heardMode = (id: string) => inOcean() ? oceanMode(modeById(id)) : modeById(id);
 function recompute(sendMode = false): void {
   // A paused Journey keeps its place through periodic context updates.
   if (!state.playing && state.sessionPhase && state.sessionId && sessionById(state.sessionId)?.journey) return;
   const before = soundingModeId();
-  const base = computeSoundParams(modeById(before), contextInputs());
+  const base = computeSoundParams(heardMode(before), contextInputs());
   const shaped = shapeParams(base, before);
   set({ sessionPhase: shaped.phase, sessionProgress: shaped.progress });
   const now = soundingModeId();
   if (now !== before) sendMode = true; // a session handed over to its outro mode
-  const mode = modeById(now);
+  const mode = heardMode(now);
   const params = now === before ? shaped.params : shapeParams(computeSoundParams(mode, contextInputs()), now).params;
   set({ params, now: Date.now() });
   if (!player.ready) return;
