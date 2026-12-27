@@ -44,6 +44,7 @@ export const canKeep = (): boolean => typeof caches !== 'undefined';
 let now: Kept = { ready: false, state: 'none', want: 'all', here: 0, all: 0, sizes: { loved: 0, all: 0 } }, stop: AbortController | null = null, songs: BedFile['songs'] | null = null;
 const subs = new Set<() => void>(), set = (p: Partial<Kept>) => { now = { ...now, ...p }; subs.forEach((f) => f()); };
 const watch = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const kept = (): Kept => now;
 export const useKept = (): Kept => useSyncExternalStore(watch, () => now, () => now);
 
 const net = (): Net => { const c = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection; return { online: navigator.onLine !== false, type: c?.type, saveData: c?.saveData }; };
@@ -64,7 +65,7 @@ async function look(want: Want): Promise<{ missing: BedPiece[] }> {
 /** The recorded instruments are small and belong to every song. The service worker keeps them as they pass by. */
 async function instruments(signal: AbortSignal): Promise<void> {
   const base = `${import.meta.env.BASE_URL}samples/`, list = await (await fetch(`${base}bank.json`, { signal })).json() as { instruments: Record<string, { file: string }[]> };
-  for (const z of Object.values(list.instruments).flat()) await (await fetch(base + z.file, { signal })).arrayBuffer();
+  await Promise.all(Object.values(list.instruments).flat().map(async (z) => (await fetch(base + z.file, { signal })).arrayBuffer()));
 }
 
 /** Fetches what is missing, one after the other. `asked`: also on mobile data. */
