@@ -1,9 +1,9 @@
 // What the quiet pages of the ocean share (Time, Calm and the gear): the way of the sun that you pull with the thumb, words that
 // change softly, and lines of large words to touch. Like everything here they lie on the water: no box, no ring.
-import { useCallback, useEffect, useId, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { OceanView } from '../../world/ocean/view';
 import { restAt } from '../../world/ride/sky';
-import { useRide, type Box } from '../ride/kit';
+import { RideCtx, useRide, useStep, type Box } from '../ride/kit';
 import { Bow } from './kit';
 import './rest.css';
 
@@ -92,6 +92,17 @@ export function SunWay({ place: p, at, light, half, round, name, says, now, max,
   </div>;
 }
 
+/** One step inside a page. The arrow at the top and Escape lead one step back, not out of the page. */
+export function Step({ back, children }: { back(): void; children: ReactNode }) {
+  const ctx = useRide(); useStep(true, back);
+  return <RideCtx.Provider value={useMemo(() => ({ ...ctx, back }), [ctx, back])}>{children}</RideCtx.Provider>;
+}
+/** So many pixels at the bottom lie under the keyboard of the phone. */
+export function useKeys(): number {
+  const [n, set] = useState(0);
+  useEffect(() => { const v = window.visualViewport; if (!v) return; const look = () => set(v.scale > 1.05 ? 0 : Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))); v.addEventListener('resize', look); v.addEventListener('scroll', look); return () => { v.removeEventListener('resize', look); v.removeEventListener('scroll', look); }; }, []);
+  return n;
+}
 /** How soft the sea is behind this part of a page, 0..1. The page itself says it in pages.ts. */
 export function useVeil(soft: number) {
   const ride = useSea(); useEffect(() => { ride.veil?.(soft); }, [ride, soft]);

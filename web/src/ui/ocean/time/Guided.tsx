@@ -3,10 +3,10 @@ import { modeById } from '../../../core/modes';
 import { sessionById, SESSIONS, type SessionSpec } from '../../../core/sessions';
 import { endSession, startSession, useSession } from '../../../state/session';
 import { toggleFavorite, useSettings } from '../../../state/store';
-import { useRide, useStep } from '../../ride/kit';
+import { useRide } from '../../ride/kit';
 import { heightFor, minutesFor, stepOf } from '../../ride/pages/Guided';
 import { Sheet } from '../kit';
-import { arcIn, Below, clamp, lightFor, Line, Lines, Main, Note, SunWay, useVeil } from '../parts';
+import { arcIn, Below, clamp, lightFor, Line, Lines, Main, Note, Step, SunWay, useVeil } from '../parts';
 import { sayLong, shortClock } from './clock';
 
 const GROUPS = [['focus', 'To work'], ['calm', 'To be calm'], ['rest', 'To rest']] as const;
@@ -16,8 +16,8 @@ export const LISTED = GROUPS.flatMap(([g]) => SESSIONS.filter((x) => x.group ===
 /** Music with a soft beginning, a length and a soft end. `open`: the one to begin with. */
 export function Guided({ open }: { open?: string }) {
   const { go, tool } = useRide(), s = useSession(), [id, setId] = useState(open), back = () => setId(undefined), x = id ? sessionById(id) : undefined;
-  useStep(!!x, back); useVeil(x ? 0 : .6);
-  if (x) return <One x={x} />;
+  useVeil(x ? 0 : .6);
+  if (x) return <Step back={back}><One x={x} /></Step>;
   const running = s.playing ? s.sessionId : null;
   const pick = (it: SessionSpec) => it.intervals ? go('focus') : it.journey ? tool('journey') : setId(it.id);
   return <Sheet title="Guided" door="time" scroll>{GROUPS.map(([g, word]) => <section key={g}><h3 className="group-word">{word}</h3><Lines name={word}>

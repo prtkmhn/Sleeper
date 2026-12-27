@@ -4,10 +4,9 @@ import { stageFor, STAGE_IDS } from '../../../core/stage';
 import { onPhone } from '../../../state/phone';
 import { setAlarm } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
-import { useStep } from '../../ride/kit';
 import { DAY, five, partOfDay, sayClock, sunOf, timeOf } from '../../ride/pages/Alarm';
 import { Sheet } from '../kit';
-import { arcIn, Below, lightFor, Line, Lines, Note, Soft, SunWay, useVeil } from '../parts';
+import { arcIn, Below, lightFor, Line, Lines, Note, Soft, Step, SunWay, useVeil } from '../parts';
 
 const early = (m: number) => sayClock((m - 20 + DAY) % DAY);
 
@@ -15,7 +14,7 @@ const early = (m: number) => sayClock((m - 20 + DAY) % DAY);
  *  so every hour of the day can be had. */
 export function Alarm({ open = false }: { open?: boolean }) {
   const st = useSettings(), a = st.alarm, [m, setM] = useState(a.hour * 60 + a.minute), [at, setAt] = useState<number | null>(null), [songs, setSongs] = useState(open), near = useRef(m), wheel = useRef<HTMLInputElement>(null);
-  useStep(songs, () => setSongs(false)); useVeil(songs ? .6 : 0);
+  useVeil(songs ? .6 : 0);
   const keep = (time: number, on: boolean) => setAlarm({ on, hour: Math.floor(time / 60), minute: time % 60 });
   // Who turns the time wants to wake then: it is on, without a button that could be forgotten.
   const take = (time: number) => { setAt(null); setM(time); near.current = time; keep(time, true); navigator.vibrate?.(14); };
@@ -25,9 +24,9 @@ export function Alarm({ open = false }: { open?: boolean }) {
     near.current = timeOf(Math.min(q, .9999), near.current); return five(near.current);
   };
   const song = stageFor(st.wakeSong)?.name ?? 'Wake Up';
-  if (songs) return <Sheet title="Wake me with" door="time" scroll><Lines name="The song that wakes you">
+  if (songs) return <Step back={() => setSongs(false)}><Sheet title="Wake me with" door="time" scroll><Lines name="The song that wakes you">
     {['', ...STAGE_IDS.filter((id) => id !== 'wake')].map((id) => <Line key={id} on={st.wakeSong === id} small={modeById(id || 'wake').tagline} onClick={() => { settings.set({ wakeSong: id }); setSongs(false); }}>{id ? stageFor(id)!.name : 'Wake Up'}</Line>)}
-  </Lines></Sheet>;
+  </Lines></Sheet></Step>;
   return <Sheet title="Alarm" door="time" bare more={[
     { label: a.on ? 'On' : 'Off', on: a.on, onClick: () => { keep(m, !a.on); navigator.vibrate?.(14); } },
     { label: `Sound: ${song}`, onClick: () => setSongs(true) },
