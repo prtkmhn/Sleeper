@@ -1,23 +1,29 @@
 // What every page of the one ocean is made of. The sea is the page: no box, no ring, no line that glows. A few large words lie on the
 // water, a thin bow under a word says how much, and at the bottom stand the same five words, always in the same place.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Glyph, type GlyphName } from '../ride/glyphs';
 import { guess, usePause, usePull, useRide, type Box, type PageId } from '../ride/kit';
 import './ocean-pages.css';
 
 /** Pages only the ocean has. `music`, `sound`, `time` and `calm` are the four doors; the gear stands behind `gear`. */
-export type OceanPageId = 'music' | 'sound' | 'time' | 'calm' | 'gear' | 'worlds' | 'words' | 'mounts' | 'week' | 'night' | 'morning' | 'noise' | 'loved';
+export type OceanPageId = 'music' | 'sound' | 'time' | 'calm' | 'gear' | 'worlds' | 'words' | 'mounts' | 'week' | 'night' | 'morning' | 'noise' | 'loved' | 'output' | 'feel';
 export type DoorId = 'music' | 'sound' | 'time' | 'calm';
 const DOORS: { id: DoorId; label: string; icon: GlyphName }[] = [{ id: 'music', label: 'Music', icon: 'music' }, { id: 'sound', label: 'Sound', icon: 'waves' }, { id: 'time', label: 'Time', icon: 'moon' }, { id: 'calm', label: 'Calm', icon: 'feather' }];
 
-/** The five words. `on`: the door you are behind; touching it again closes it. */
-export function Five({ on, onDoor, onClose }: { on?: DoorId; onDoor(id: DoorId): void; onClose?(): void }) {
-  const p = usePause();
-  return <nav className="five" aria-label="Controls">
-    <button type="button" onClick={p.onClick} aria-label={p.label}><Glyph name={p.icon} size={30} /><b>{p.label}</b></button>
-    {DOORS.map((d) => <button key={d.id} type="button" aria-current={d.id === on ? 'page' : undefined} onClick={() => d.id === on && onClose ? onClose() : onDoor(d.id)}><Glyph name={d.icon} size={30} /><b>{d.label}</b></button>)}
+/** The five words. `on`: the door you are behind; touching it again closes it. The one you touch turns gold at once, before its page is there. */
+export function Five({ on, onDoor, onClose, off }: { on?: DoorId; onDoor(id: DoorId): void; onClose?(): void; /** They are folded away: nothing to touch, nothing to read out. */ off?: boolean }) {
+  const p = usePause(), [to, setTo] = useState<DoorId>(), gold = to ?? on;
+  useEffect(() => { if (off) setTo(undefined); }, [off]);
+  return <nav className="five" aria-label="Controls" aria-hidden={off || undefined}>
+    <button type="button" tabIndex={off ? -1 : 0} onClick={p.onClick} aria-label={p.label}><Glyph name={p.icon} size={30} /><b>{p.label}</b></button>
+    {DOORS.map((d) => <button key={d.id} type="button" tabIndex={off ? -1 : 0} aria-current={d.id === gold ? 'page' : undefined} onClick={() => { if (d.id === on && onClose) onClose(); else { setTo(d.id); onDoor(d.id); } }}><Glyph name={d.icon} size={30} /><b>{d.label}</b></button>)}
   </nav>;
 }
+
+/** The one small light on the sea: warm, never still, never bright. It breathes by itself, and a touch makes it wider. Everything it does is moved by the graphics chip alone. */
+export const Lamp = forwardRef<HTMLButtonElement, { label: string; open?: boolean; hidden?: boolean; onClick(e: MouseEvent<HTMLButtonElement>): void }>(({ label, open, hidden, onClick }, ref) =>
+  <button ref={ref} type="button" className="lamp" aria-label={label} aria-expanded={open} data-hidden={hidden || undefined} tabIndex={hidden ? -1 : 0} onClick={onClick}><i /><i /><i /></button>);
+Lamp.displayName = 'Lamp';
 
 /** A page: one large word, whatever it is about, a row of smaller words that lead on, and the five words. */
 export function Sheet({ title, door, more, children, scroll, bare, five = true, gear }: {
@@ -47,13 +53,21 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
   </div>;
 }
 
+/** Where the thread hangs: a shallow bow, like a line between two posts. */
+const hang = (u: number) => 6 + 7 * Math.sin(Math.PI * u);
+/** Only the picture of a bow, for something you pull elsewhere: an animal, the rain. */
+export function BowLine({ value, wide = 150, rest, live }: { value: number; wide?: number; /** Where it is as written: a small mark on the thread. */ rest?: number; live?: boolean }) {
+  const n = 24, at = (u: number) => 8 + (wide - 16) * u, path = (to: number) => Array.from({ length: n + 1 }, (_, i) => `${i ? 'L' : 'M'}${at(to * i / n).toFixed(1)} ${hang(to * i / n).toFixed(1)}`).join('');
+  return <svg viewBox={`0 0 ${wide} 22`} width={wide} height={22} aria-hidden="true"><path d={path(1)} className="bow-all" />{rest !== undefined && rest > 0 && rest < 1 && <path d={`M${at(rest).toFixed(1)} ${(hang(rest) - 5).toFixed(1)}v10`} className="bow-rest" />}
+    <path d={path(Math.max(.001, value))} className="bow-is" /><circle cx={at(value)} cy={hang(value)} r={live ? 8.5 : 6.5} /></svg>;
+}
 /** A thin bow under a word: how much. You pull it to the side, or tap it to turn it off and on again. `value` 0..1, `rest`: where it is as written. */
-export function Bow({ name, value, onChange, onDone, wide = 150, says }: { name: string; value: number; onChange(v: number): void; onDone?(): void; wide?: number; says?: string }) {
-  const pull = usePull({ value, dir: 'across', length: wide, set: onChange, done: onDone }), n = 24, y = (u: number) => 6 + 7 * Math.sin(Math.PI * u);
-  const path = (to: number) => Array.from({ length: n + 1 }, (_, i) => { const u = to * i / n; return `${i ? 'L' : 'M'}${(8 + (wide - 16) * u).toFixed(1)} ${y(u).toFixed(1)}`; }).join('');
-  return <span className="bow" data-live={pull.live || undefined} role="slider" tabIndex={0} aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-valuetext={says} style={{ width: wide }} {...pull.on}>
-    <svg viewBox={`0 0 ${wide} 22`} width={wide} height={22} aria-hidden="true"><path d={path(1)} className="bow-all" /><path d={path(Math.max(.001, value))} className="bow-is" /><circle cx={8 + (wide - 16) * value} cy={y(value)} r={pull.live ? 8.5 : 6.5} /></svg>
-  </span>;
+export function Bow({ name, value, onChange, onDone, wide = 150, says, rest }: { name: string; value: number; onChange(v: number): void; onDone?(): void; wide?: number; says?: string; rest?: number }) {
+  // A tap turns it off, the next one brings back what it was. Close to the mark it rests on it: as written is easy to find again.
+  const was = useRef(value || rest || .5); if (value > .02) was.current = value;
+  const snap = (v: number) => rest !== undefined && Math.abs(v - rest) < 5 / wide ? rest : v;
+  const pull = usePull({ value, dir: 'across', length: wide - 16, set: (v) => onChange(snap(v)), done: onDone, tap: () => { onChange(value > .02 ? 0 : was.current); } });
+  return <span className="bow" data-live={pull.live || undefined} role="slider" tabIndex={0} aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-valuetext={says} style={{ width: wide }} {...pull.on}><BowLine value={value} wide={wide} rest={rest} live={pull.live} /></span>;
 }
 /** A large word on the water that you can touch. */
 export const Word = ({ children, on, onClick, small, name, style }: { children: ReactNode; on?: boolean; onClick(): void; /** A quiet line under it. */ small?: ReactNode; name?: string; style?: CSSProperties }) =>

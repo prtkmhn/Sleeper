@@ -5,7 +5,7 @@ import type { V3 } from '../math';
 import type { Voice } from '../ride/realm';
 import { turn } from '../ride/gl';
 import { clamp, ease, mix } from '../ride/sky';
-import { UP } from './ground';
+import { CLOUDS, UP } from './layers';
 
 /** What a kind does when you touch it. */
 export type Answer = 'dart' | 'loop' | 'swoop' | 'bow' | 'spin' | 'chase' | 'back' | 'pass';
@@ -84,6 +84,7 @@ export interface Around {
   /** 0..1, how strongly each family's own notes sound now. */ notes: readonly number[];
   /** 0 calm .. 1 full; 0..1 everybody rests; 1 or less for those who want little motion. */ full: number; rest: number; still: number;
   floor: { land(x: number, z: number): number };
+  /** You fly over the clouds: up there they are the floor, and there is no surface over anybody. */ sky?: boolean;
 }
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const NONE: readonly Family[] = [];
@@ -128,7 +129,7 @@ export class Life {
     const kind = KIND[this.cast[band].kind], id = this.count++, seed = (id * .618) % 1, side = STATION[band].at[0] < 0 ? -1 : 1, first = this.time < 2;
     // Out of the haze ahead, or past you from behind; the very first ones are there already.
     const behind = id % 3 === 2, lx = first ? STATION[band].at[0] : side * (behind ? 3.2 : 5 + 3 * seed), lz = first ? STATION[band].at[2] - 1 - 1.4 * seed : behind ? 8 : -24, s = Math.sin(o.way), c = Math.cos(o.way), x = o.x + c * lx - s * lz, z = o.z + s * lx + c * lz;
-    this.all.push({ id, kind, band, nth: this.all.filter((a) => a.band === band && !a.leaving).length, p: [x, clamp(o.y + .6 + seed, o.floor.land(x, z) + .8, UP - .8), z], way: o.way + (first || behind ? 0 : side * -2.6), climb: 0, bank: 0, speed: behind ? o.speed + 2 : kind.pace, rate: 0, tail: 0, stroke: seed * 6.28, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, leaving: false, age: 0, glow: 0, seed });
+    this.all.push({ id, kind, band, nth: this.all.filter((a) => a.band === band && !a.leaving).length, p: [x, clamp(o.y + .6 + seed, (o.sky ? CLOUDS - 1 : o.floor.land(x, z)) + .8, o.sky ? CLOUDS + 14 : UP - .8), z], way: o.way + (first || behind ? 0 : side * -2.6), climb: 0, bank: 0, speed: behind ? o.speed + 2 : kind.pace, rate: 0, tail: 0, stroke: seed * 6.28, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, leaving: false, age: 0, glow: 0, seed });
   }
 
   step(dt: number, o: Around): void {
@@ -218,7 +219,7 @@ export class Life {
       const side = (a.p[0] - o.x) * c + (a.p[2] - o.z) * s, ahead = (a.p[0] - o.x) * s - (a.p[2] - o.z) * c, wide = Math.max(.4, o.wide * (5.2 + ahead) - .85 * kind.size), slip = (clamp(side, -wide, wide) - side) * 3 * rings;
       a.p[0] += (vx * rings + c * slip) * dt; a.p[2] += (vz * rings + s * slip) * dt;
     }
-    const low = o.floor.land(a.p[0], a.p[2]) + .30 + .16 * kind.size; if (a.p[1] < low) a.p[1] += (low - a.p[1]) * Math.min(1, dt * 6); a.p[1] = Math.min(a.p[1], UP - .25 - .1 * kind.size);
+    const low = o.floor.land(a.p[0], a.p[2]) + .30 + .16 * kind.size; if (a.p[1] < low) a.p[1] += (low - a.p[1]) * Math.min(1, dt * 6); if (!o.sky) { const top = UP - .25 - .1 * kind.size; if (a.p[1] > top) a.p[1] = Math.max(top, a.p[1] - 7 * dt); }
   }
 }
 

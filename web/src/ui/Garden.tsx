@@ -92,7 +92,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
     sh.reef = () => { if (!dead) setReefVisible(true); };
     sh.arrive = (r) => { if (!dead) arrive.current(r); };
     sh.promise.then((w) => { if (!dead) { setApi(w); setStatus({ state: 'ready', text: '', f: 1 }); if (import.meta.env.DEV) (window as unknown as { lullWorld: World }).lullWorld = w; } })
-      .catch(() => { if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
+      .catch((e) => { if (import.meta.env.DEV) console.warn('world', e); if (!dead) setStatus({ state: 'flat', text: '', f: 1 }); });
     const vis = () => { const w = sh.world; if (!w) return; if (document.hidden) w.stop?.(); else w.start?.(); };
     document.addEventListener('visibilitychange', vis);
     return () => {
