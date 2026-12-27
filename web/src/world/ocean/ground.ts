@@ -35,7 +35,7 @@ vec2 isles(vec2 q){vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(.70,1.10,u)+smoothstep(-.1,.7,-cos(q.y*.100530965)));}
 float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
- if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u));}
+ if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u)-50.*isles(q).y);}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
 float floes(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
 float roof(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
@@ -75,7 +75,7 @@ export class Ground {
     const r = .34 * at(.022, 0, 0) + .05 * at(.120, .4, 1) + s * (.20 + .95 * at(.031, .2, 2) + .5 * at(.071, .6, 2)), f = .40 * at(.021, 0, 0) + s * (1.4 * step(.42, .78, at(.043, .2, 2)) + .32 * at(.127, 0, 2));
     const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), isles(x, z)[0]);
     if (u <= 0) return h; const y = mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
-    return u < .28 || u > 1.2 ? y : Math.max(y, this.needle(x, z, u));
+    return u < .28 || u > 1.2 ? y : Math.max(y, this.needle(x, z, u) - 50 * isles(x, z)[1]);
   }
   needle(x: number, z: number, u: number): number {
     const i = Math.floor(x * .04), j = Math.floor(z * .04), at = (c: number) => this.grain(i * .275 + .37, j * .275 + .37, c);
@@ -245,7 +245,7 @@ const foot = (g: Ground, x: number, z: number, s: number) => Math.min(...[0, 1, 
 /** What can be seen from here: the homes, the nearest first, and with ' wall' what grows on the walls of the canyon. From the sky the sea is one far picture, and nothing in it has to be made. */
 export function homesFrom(g: Ground, x: number, y: number, z: number): string[] {
   if (y > UP + 8) return [];
-  const all = [0, 1, 2, 3, 4, 5].map((k) => g.wood(x + Math.sin(k * 1.047) * 42, z + Math.cos(k * 1.047) * 42)), wood = g.wood(x, z), u = g.rift(x, z), out: string[] = [], near = (id: string, r: number) => Math.hypot(...wayTo(id, x, z)) < r;
+  const round = [0, 1, 2, 3, 4, 5].map((k) => [x + Math.sin(k * 1.047) * 42, z + Math.cos(k * 1.047) * 42]), all = round.filter(([a, b]) => g.rift(a, b) < .35).map(([a, b]) => g.wood(a, b)), wood = g.wood(x, z), u = g.rift(x, z), out: string[] = [], near = (id: string, r: number) => Math.hypot(...wayTo(id, x, z)) < r;
   const first = wood > .5 ? 'kelp' : 'reef', both = all.some((w) => first === 'kelp' ? w < .6 : w > .4) ? [first, first === 'kelp' ? 'reef' : 'kelp'] : [first], low = y < -12 && u > -.2;
   if (low) out.push(...near('fire', 34) ? ['fire'] : [], 'deep', 'deep wall', ...near('fire', 85) && !near('fire', 34) ? ['fire'] : []);
   if (near('ice', 85) && y > -24) out.push('ice');

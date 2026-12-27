@@ -98,7 +98,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z||w.y>UP+.1)discard;v
  float lead=min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012),open=smoothstep(.10,.02,lead),snow_=smoothstep(.42,.62,nz(q*.019+.6).r*.6+nz(q*.061).g*.4),thin=mix(exp(-deep*.24)*(.75+.35*rib),(.26+.60*open)*(1.-.45*snow_)*exp(-max(0.,deep-1.)*.30),f);
  vec3 al=mix(vec3(.050,.225,.360),vec3(.13,.47,.62),clamp(thin*1.5+.35*(rib-.5)+.4*(layer-.5)*(1.-f),0.,1.));al=mix(al,vec3(.62,.90,.95),smoothstep(.42,1.05,thin+.16*(rib-.5)));al=mix(al,vec3(.26,.27,.60),smoothstep(.50,.72,a.b*.7+.3*layer)*.26*(1.-thin));al*=.80+.36*mix(rib,.5+.5*(rib-.5),f);
  // White veins of old air, few and long.
- float vein=smoothstep(.020,.0,abs(a.r-.5+.10*(c.r-.5)))*smoothstep(.46,.60,a.g);al=mix(al,vec3(.74,.90,.96),vein*.40*near);
+ float vein=smoothstep(.055,.0,abs(a.r-.5+.16*(c.r-.5)+.10*(b.g-.5)))*smoothstep(.46,.60,a.g);al=mix(al,vec3(.74,.90,.96),vein*.20*near);
  vec3 along=normalize(vec3(-G.z,0.,G.x)+1e-4),up_=cross(along,G);G=normalize(G+along*((flute-.45)*1.1*(1.-f)+(c.r-.5)*.5+(d.r-.5)*.35*near)+up_*((c.g-.5)*.4+(d.g-.5)*.35*near));g=vec3(inward(G.xz),G.y).xzy;
  float up=.5+.5*g.y,rim=pow(clamp(1.-abs(dot(g,v)),0.,1.),2.2),s=max(0.,dot(v,sun)),df=max(0.,dot(g,normalize(sun+vec3(0.,.8,.3)))),high=exp(-deep*.13);vec3 light=mix(top,lit,.55);
  vec3 col=al*(mix(shade*1.7+hor*.35,light,.25+.55*up)*(.55+.45*high)+light*df*.55*high)+al*light*thin*(.55+.8*open)+light*rim*mix(.12,.34,high)*(.5+.5*rib)+(sunc*.6+light*.2)*al*pow(s,5.)*(.25+.9*thin);col=mix(vec3(dot(col,vec3(.3,.5,.2))),col,.80);
@@ -130,10 +130,11 @@ void main(){float i=float(gl_InstanceID);const float B=40.;vec3 L=normalize(sun+
 const VENTS = 8;
 const smoke: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform mat3 V;uniform float asp,F,puffs;uniform vec4 vents[${VENTS}];out vec2 q;out float v,hot,id;out vec3 w;float h(float n){return fract(sin(n*37.71)*43758.5453);}
 void main(){float i=float(gl_InstanceID),n=floor(i/puffs),j=i-n*puffs;vec4 a=vents[int(n)];float t=fract(j/puffs+T*.030+h(n)),r=a.w*(.030+.20*pow(t,.8)),y=a.w*(.95*t+.10*t*t);id=j+n*17.+floor(j/puffs+T*.030+h(n))*3.7;
- vec2 drift=inward(vec2(.62,.75))*t*t*a.w*.36+vec2(sin(T*.31+t*5.+n*2.),cos(T*.27+t*4.+n))*.10*a.w*t;w=a.xyz+vec3(drift.x,y,drift.y);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec3 e=V*(w-cam);e.xy+=k*r;
- v=smoothstep(0.,.06,t)*pow(1.-t,1.4)*smoothstep(1.2,3.5,-e.z);hot=exp(-t*3.6);gl_Position=show(e,F,asp);}`,
-`in vec2 q;in float v,hot,id;in vec3 w;out vec4 o;uniform vec3 cam;${COMMON}${AIR}void main(){float d=dot(q,q);if(d>1.||v<.005)discard;vec2 u=q*.045+vec2(id*.173,id*.317);float n=nz(u+vec2(0.,-T*.004)).b*.62+nz(u*2.3+.3).r*.38,a=smoothstep(1.,.05,d+.9*(.55-n))*v*.62;
- vec3 c=mix(vec3(.34,.27,.29),vec3(.92,.74,.66),n)*(lit*.8+top)*(.65+.35*q.y)+vec3(.95,.36,.11)*(hot*1.1+.20*max(0.,-q.y))*(.4+n);o=air(c,w,cam,a);}`];
+ vec2 drift=inward(vec2(.62,.75))*t*t*a.w*.36+vec2(sin(T*.31+t*5.+n*2.),cos(T*.27+t*4.+n))*.10*a.w*t;w=a.xyz+vec3(drift.x,y,drift.y);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec3 e=V*(w-cam);hot=exp(-t*3.6);
+ // It leaves the chimney as a thin tongue, and only higher up it becomes a cloud.
+ e.xy+=k*r*vec2(1.,1.+2.2*hot);v=smoothstep(0.,.10,t)*(.30+.70*smoothstep(.05,.40,t))*pow(1.-t,1.4)*smoothstep(1.2,3.5,-e.z);gl_Position=show(e,F,asp);}`,
+`in vec2 q;in float v,hot,id;in vec3 w;out vec4 o;uniform vec3 cam;${COMMON}${AIR}void main(){float d=dot(q,q);if(d>1.||v<.005)discard;vec2 u=q*.045+vec2(id*.173,id*.317);float n=nz(u+vec2(0.,-T*.004)).b*.62+nz(u*2.3+.3).r*.38,a=smoothstep(1.,.0,d+1.5*(.52-n))*smoothstep(1.,.55,d)*v*.66;
+ vec3 c=mix(vec3(.34,.27,.29),vec3(.92,.74,.66),n)*(lit*.8+top)*(.65+.35*q.y)+vec3(.95,.36,.11)*(hot*.85+.20*max(0.,-q.y))*(.4+n);o=air(c,w,cam,a);}`];
 
 const more = (k: string): [string, string] => { const [vs, fs] = DEEP.more![k]; return [endless(vs), fs]; };
 /** The chains run through the ride's water as if it had no end; here they hang in one place. */
