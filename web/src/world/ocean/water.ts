@@ -101,7 +101,7 @@ const stem: [string, string] = [swap(plant(KELP.more!.stem[0]), ['a=h1(id+j*3.7+
 /** Everything behind what is solid. From below: the skin of the sea, a mirror that opens to the sky high up and around the sun, with leaves lying on it over the forest.
  *  What is above the water is above.ts. */
 const sky = `${GLASS}${AIR}${LINE}
-void main(){if(line(p)>=0.)discard;vec3 r=normalize(vec3(p/F,-1.))*V;float y=r.y,d=max(dot(r,sun),0.);vec3 c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
+void main(){vec3 r=normalize(vec3(p/F,-1.))*V;if(line(p)>=0.&&r.y>=0.)discard;float y=r.y,d=max(dot(r,sun),0.);vec3 c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
   if(y>.006){float t=max(.05,UP-cam.y)/(y+.02);vec2 w=place(cam+r*t);float f=exp(-t*.0125*thin)*smoothstep(.006,.07,y),e=.55+t*.012,a=swell(w),kz=(a-swell(w+e*vec2(-face.y,face.x)))/e,kx=.9*(nz(w*vec2(.060,.090)+vec2(T*.0110,T*.0210)).r-.5);
    vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);float dd=max(dot(rr,sun),0.),win=smoothstep(.22,.50,y+.17*smoothstep(.86,1.,dd)+kz*.30*f+a*.035);
    float open=smoothstep(.12,.95,kz*1.55+a*.10),dark=smoothstep(.05,.95,-kz*1.45-a*.06);

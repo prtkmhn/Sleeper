@@ -239,7 +239,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     sit = { M: pose(turned + .16 * helm.head + .05 * Math.sin(time * .31), drive.climb * .8 - .04 - .10 * swim.fast - .08 * full + .02 * Math.sin(time * .9), base), bow: [-drive.climb * .22 + .05 * swim.push * full, base * .20 - helm.drift * .05 * k] };
 
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
-    const near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(23 * DEG - drive.climb * mix(.55, .14, clamp((drive.y - UP) / 14)), 34 * DEG, out); if (!lift) lift = from;
+    const lofty = ease(clamp((drive.y - UP - 3) / 14)), near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(mix(23, 27, lofty) * DEG - drive.climb * mix(.55, .06, lofty), 34 * DEG, out); if (!lift) lift = from;
     lift = toward(lift, from, dt * 2.4); roll = toward(roll, -helm.view * .075 * k * close, dt * 3);
     const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift) * near;
     let y = body.C[1] + .32 + Math.sin(lift) * near;
@@ -249,7 +249,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam = [tilt[0] * 1.6 - .25 * helm.view * still * close, Math.max(under - .2, eyeY), cz];
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
-    const see = Math.atan2(cam[1] - body.C[1], cz) - Math.atan(mix(.50 + .22 * drive.climb, .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
+    const see = Math.atan2(cam[1] - body.C[1], cz) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
     V = viewOf(down + .010 * Math.sin(time * .23) * still - tilt[1] * .3, roll + .005 * Math.sin(time * .37) * still, tilt[0] * .25);
     above.step(dt, cam[1], drive.y, Math.sin(drive.climb) * speed);
 

@@ -47,20 +47,22 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
  // What lies under it: bright over the sand, deep blue where the floor falls away, golden green over the forest.
  float deep_=UP-land(q),w=wood(q),l=lane(q);vec3 under=mix(shade,top,.55)*vec3(.34,.62,.70),shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
  under=mix(under,shoal,.62*exp(-max(0.,deep_-5.)*.16))*(1.-.22*l*(1.-w)*exp(-max(0.,deep_-7.)*.10));
- if(w>.02){vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}
+ if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}
  under*=max(.5,.92+.5*a+.9*dot(s,vec2(-.35,.9)));
  vec3 c=mix(under,mix(hor,top,1.-exp(-R.y*3.2)),fr),hv=normalize(sun-r);vec2 g=s+hv.xz/hv.y;float q_=.0022+.00009*t,path=dot(hv.xz/hv.y,hv.xz/hv.y);
  // The clouds throw their shade on it.
  lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);c*=.55+.45*dark;
  c+=sunc*(1.7*exp(-dot(g,g)/q_)+.30*exp(-path*13.))*dark*smoothstep(0.,.05,sun.y+.03);
- float lace=smoothstep(.36,.76,texture(N,q*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,q*.47).r*.45);white=clamp(white*(.55+.6*lace)+smoothstep(.30,.62,a*.7+(texture(N,q*.085+T*.003).g-.5)*.9-.06)*lace*.62*win*far,0.,1.);
+ float lace=smoothstep(.36,.76,texture(N,q*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,q*.47).r*.45);white=clamp(white*(.20+1.05*lace)+smoothstep(.30,.62,a*.7+(texture(N,q*.085+T*.003).g-.5)*.9-.06)*lace*.62*win*far,0.,1.)*mix(.12,1.,smoothstep(1.2,7.,t));
  c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);
  float R1=length((cam+r*t).xz-song.xy),k=(R1-song.z)/(.35+song.z*.10);c+=sunc*exp(-k*k)*song.w*.35;
  float mi=max(-cloud.z,0.);return vec4(mix(c,haze(r,d),1.-exp(-t*(.0058+.007*mi)-t*t*.000006)),fr);}
 void main(){float side=line(p);if(side<0.)discard;vec3 r=normalize(vec3(p/F,-1.))*V;float d=max(dot(r,sun),0.);gl_FragDepth=1.;vec3 c;float A=1.;
- if(r.y<-.0012&&cam.y>UP+.02){float t=min((cam.y-UP)/-r.y,1500.),white;vec4 s=sea(r,d,t,white);c=soften(s.rgb);
+ if(r.y<-.0012){float t=min(max(.02,cam.y-UP)/-r.y,1500.),white;vec4 s=sea(r,d,t,white);c=soften(s.rgb);
   // Close by you look through it at what is really there.
-  A=mix(1.,max(clamp(s.a*1.5+.10,0.,1.),white),through*smoothstep(46.,16.,t));gl_FragDepth=clamp(1.-.1*sqrt(dot(p/F,p/F)+1.)/t,0.,1.);}
+  A=mix(1.,max(clamp(s.a*1.5+.10,0.,1.)*mix(.35,1.,smoothstep(.1,1.6,cam.y-UP)),white*.72),through*smoothstep(46.,16.,t));
+  // The skin so near the eye never blurs or hides what swims right behind it.
+  gl_FragDepth=clamp(1.-.1*sqrt(dot(p/F,p/F)+1.)/max(t,7.*through),0.,1.);}
  else c=heaven(r,d);
  if(side<.05&&abs(cam.y-UP)<.62){float k=side/.05;c=mix(c+lit*.35*exp(-k*k*5.),shade*.6+top*.3,exp(-k*k*60.)*.5);A=max(A,1.-k);gl_FragDepth=min(gl_FragDepth,.98);}
  c+=(texture(N,gl_FragCoord.xy/256.).a-.5)/170.;o=vec4(c*A,A);}`;
@@ -98,7 +100,7 @@ void main(){float i=float(gl_InstanceID),t=from.w-.10*h(i+4.),a=h(i)*6.2832,m=st
  float life=smoothstep(0.,.05,t)*smoothstep(mix(1.9,1.35,m),mix(.8,.35,m),t)*step(${UP.toFixed(1)}-.12,w.y);
  vec3 b=V*(w-cam),e=V*go_;float z=max(.3,-b.z),s=mix(.007+.020*pow(h(i+8.),5.),.30+.75*t+.30*h(i+9.),m)*(.7+.3*kick.z),r=max(least,s*F/z);vec2 l=e.xy/z*F;float n=length(l);l=n>1e-3?l/n:vec2(0.,1.);
  // A drop that flies fast is drawn as the eye sees it: long and thin.
- float stretch=mix(1.+min(5.,n*.030*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(.4,1.3,-b.z)*mix(.80,.34*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
+ float stretch=mix(1.+min(5.,n*.030*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(1.,4.,-b.z)*mix(.62,.17*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
  gl_Position=v>.004?vec4(P.x/asp*z,P.y*z,z-.2,z):vec4(2.,2.,2.,1.);}`,
 `in vec2 q;in float v,mist;out vec4 o;uniform vec3 c,glint;${COMMON}
 void main(){float d=length(q);if(d>1.)discard;float n=mist>.5?texture(N,q*.13+vec2(v*.3,T*.01)).r:1.,s=mist>.5?pow(1.-d,1.4)*smoothstep(.25,.75,n+.25*(1.-d)):smoothstep(1.,.55,d);float A=s*v;o=vec4((c+glint*(mist>.5?.12:.35))*A,A*(mist>.5?.8:.6));}`];
@@ -157,7 +159,7 @@ export class Above {
   /** `eye`: how high the eye is; `you`: how high you are; `rush`: metres a second up or down. */
   step(dt: number, eye: number, you: number, rush: number): void {
     const out = eye > UP; if (out && this.airy < .02 && this.wet > .6) this.wet = 0; this.wet += dt;
-    this.airy = clamp(this.airy + (out ? dt * 5 : -dt * 5)); this.blend = Math.min(1, this.blend + dt / 4);
+    this.airy = clamp(this.airy + (out ? dt * 5 : -dt * 1.8)); this.blend = Math.min(1, this.blend + dt / 4);
     const go = SKY.places[this.song]?.look; if (go) this.cloud = this.cloud.map((v, i) => i === 3 ? 0 : v + (go[i] - v) * Math.min(1, dt * .8));
     // They open where you come up or go down through them, and close softly behind you.
     const low = clamp((CLOUDS - .4 - Math.min(you, eye - 1.2)) / 3), want = Math.max(low, clamp(Math.abs(rush) * .5 - .9) * clamp((CLOUDS + 5 - you) / 3));
