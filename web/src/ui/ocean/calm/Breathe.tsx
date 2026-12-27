@@ -6,7 +6,7 @@ import { restAt } from '../../../world/ride/sky';
 import { useRide } from '../../ride/kit';
 import { PACES, paceOf } from '../../ride/pages/Breathe';
 import { Sheet } from '../kit';
-import { Main, Note, Pick, stillness, useSea } from '../parts';
+import { Main, Note, Pick, stillness, useBedtime, useSea } from '../parts';
 import { breathing, LASTS, WORDS } from './beat';
 
 /** Left alone this long, only the word and its number stay. */
@@ -20,6 +20,7 @@ const AFTER = 5200;
 export function Breathe() {
   const { world, close, say } = useRide(), ride = useSea(), s = useSession(), st = useSettings(), lights = world.lights, calm = useMemo(stillness, []);
   const id = PACES[st.pace] ? st.pace : 'calm', pace = paceOf(id), [part, setPart] = useState(0), [count, setCount] = useState(0), [quiet, setQuiet] = useState(false), [after, setAfter] = useState(0);
+  useBedtime();
   const beat = useRef<ReturnType<typeof breathing>>(), full = useRef(0), breaths = useRef(0), touched = useRef(0), held = useRef(0), words = useRef<HTMLDivElement>(null);
   const on = s.playing || s.starting, going = useRef(on); going.current = on && !after;
   beat.current ??= breathing(pace, st.breathFor);
@@ -37,7 +38,7 @@ export function Breathe() {
       // The music rests: so does the sea, right where it is.
       if (!going.current) return;
       const b = beat.current!.step(dt), k = full.current = b.full;
-      lights?.breathe(k); ride.hold?.({ x: 0, y: .62 + .17 * k, light: light - .05 + .20 * k });
+      lights?.breathe(k); ride.hold?.(getSession().endingAt ? null : { x: 0, y: .62 + .17 * k, light: light - .10 + .26 * k });
       if (words.current && !calm) words.current.style.transform = `translateY(${(-16 * k).toFixed(1)}px) scale(${(1 + .07 * k).toFixed(4)})`;
       if (b.part !== was) { if (b.part === 0 || b.part === 2) navigator.vibrate?.(b.part ? 7 : 14); was = b.part; setPart(b.part); }
       if (b.count !== n) { n = b.count; setCount(n); }

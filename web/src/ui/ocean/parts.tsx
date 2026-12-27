@@ -1,6 +1,7 @@
 // What the quiet pages of the ocean share (Time, Calm and the gear): the way of the sun that you pull with the thumb, words that
 // change softly, and lines of large words to touch. Like everything here they lie on the water: no box, no ring.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useSession } from '../../state/session';
 import type { OceanView } from '../../world/ocean/view';
 import { restAt } from '../../world/ride/sky';
 import { RideCtx, useRide, useStep, type Box } from '../ride/kit';
@@ -54,14 +55,14 @@ interface ArcProps {
 }
 /** The real sun or moon of the sea, on a dotted way. You take it anywhere in the sky and pull. */
 export function SunWay({ place: p, at, light, half, round, name, says, now, max, onPull, onDrop, onNudge, children }: ArcProps) {
-  const ride = useSea(), id = useId(), pull = useRef<{ id: number; x: number; y: number; a: number; moved: boolean }>(), here = useRef<number>(), calm = useMemo(stillness, []);
+  const ride = useSea(), bed = useBedtime(), id = useId(), pull = useRef<{ id: number; x: number; y: number; a: number; moved: boolean }>(), here = useRef<number>(), calm = useMemo(stillness, []);
   const knob = useRef<HTMLDivElement>(null), hole = useRef<SVGCircleElement>(null), ahead = useRef<SVGPathElement>(null), lit = useRef(light); lit.current = light;
   const put = useCallback((a: number) => {
     here.current = a; const [x, y] = pointAt(p, a);
-    ride.hold?.({ x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight, light: lit.current(a) });
+    ride.hold?.(bed ? null : { x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight, light: lit.current(a) });
     if (knob.current) knob.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     hole.current?.setAttribute('cx', x.toFixed(1)); hole.current?.setAttribute('cy', y.toFixed(1)); ahead.current?.setAttribute('d', wayOf(p, 1, a));
-  }, [p, ride]);
+  }, [p, ride, bed]);
   // It glides to where it belongs. Under a thumb it is there at once.
   useEffect(() => {
     const from = here.current; if (from === undefined || pull.current || calm || Math.abs(from - at) < .002) { put(at); return; }
@@ -96,6 +97,12 @@ export function SunWay({ place: p, at, light, half, round, name, says, now, max,
 export function Step({ back, children }: { back(): void; children: ReactNode }) {
   const ctx = useRide(); useStep(true, back);
   return <RideCtx.Provider value={useMemo(() => ({ ...ctx, back }), [ctx, back])}>{children}</RideCtx.Provider>;
+}
+/** The music fades because its time is up. Then no page holds the sun any more: the sea goes to sleep behind it, and when it is quiet the page is gone too. */
+export function useBedtime(): boolean {
+  const { close } = useRide(), { endingAt, playing } = useSession(), fades = useRef(false);
+  useEffect(() => { if (endingAt) fades.current = true; else if (playing) fades.current = false; else if (fades.current) close(); }, [endingAt, playing, close]);
+  return !!endingAt;
 }
 /** So many pixels at the bottom lie under the keyboard of the phone. */
 export function useKeys(): number {

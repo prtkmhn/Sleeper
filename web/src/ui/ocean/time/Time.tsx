@@ -23,12 +23,12 @@ export function Time() {
   const [held, setHeld] = useState<number | null>(null), [told, setTold] = useState(false), saying = useRef(0), seen = useRef(-1);
   useEffect(() => () => clearTimeout(saying.current), []);
   const plays = s.playing || s.starting, turns = s.timerKind === 'intervals', ends = turns ? s.phaseEndsAt : s.timerKind === 'fixed' ? s.timerEndsAt : 0, runs = s.playing && ends > 0;
-  const left = runs ? Math.max(0, (ends - Date.now()) / 60000) : s.timerKind === 'fixed' ? s.timerMinutes : turns ? focusWork : 0;
+  const left = runs ? Math.max(.05, (ends - Date.now()) / 60000) : s.timerKind === 'fixed' ? s.timerMinutes : turns ? focusWork : 0;
   const m = held !== null ? minutesOn(held) : runs ? Math.max(1, Math.ceil(left)) : left, at = held ?? (left ? 1 - heightOf(left) : 0);
   const pick = (minutes: number) => { setTime(minutes); setHeld(null); setTold(true); clearTimeout(saying.current); saying.current = window.setTimeout(() => setTold(false), SAID); navigator.vibrate?.(14); };
   const guided = s.playing && s.sessionId ? sessionById(s.sessionId) : undefined, body = nightAt(s.modeId) ? 'moon' : 'sun';
   const end = shortClock(held === null && runs ? ends : Date.now() + m * 60000), fresh = told && held === null;
-  const line = !m ? fresh ? 'Set. It plays until you stop it.' : `Pull the ${body} down`
+  const line = s.endingAt ? 'The music fades out' : !m ? fresh ? 'Set. It plays until you stop it.' : `Pull the ${body} down`
     : held !== null ? `Ends at ${end}`
     : turns ? `${s.onBreak ? 'Rest' : 'Work'} until ${end}`
     : !plays ? `${fresh ? 'Set. It' : 'It'} starts when you press Play`
@@ -47,7 +47,7 @@ export function Time() {
           onPointerDown={(e) => e.stopPropagation()} onClick={() => pick(n)}>{n || 'No end'}</button>; })}
       </SunWay>
       <Below box={box} place={p} aside>
-        <p className="big-time" aria-hidden="true">{sayLong(m)}</p>
+        <p className="big-time" aria-hidden="true">{s.endingAt ? 'Good night' : sayLong(m)}</p>
         <p className="time-line" role="status"><Soft now={held !== null}>{line}</Soft></p>
         <p className="quiet-note time-fade" data-off={!(fresh && m && plays && !turns) || undefined}>{m ? fadeWords(s.modeId, m, s.sessionId === 'journey') : ''}</p>
         {guided && !guided.journey && held === null && <button type="button" className="quiet-word-2" onClick={() => { endSession(); say('The music plays on.'); }}>{`End ${guided.name}, keep playing`}</button>}

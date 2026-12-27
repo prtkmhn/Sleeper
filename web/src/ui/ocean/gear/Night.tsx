@@ -6,9 +6,9 @@ import { useSea } from '../parts';
 export function Night() {
   const { close } = useRide(), ride = useSea();
   useEffect(() => {
-    ride.hold?.({ x: ride.sunAt.x, y: ride.sunAt.y, light: .12, dark: true });
+    ride.hold?.({ x: ride.sunAt.x, y: ride.sunAt.y, light: .12, dark: true }); document.documentElement.dataset.dusk = '';
     const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); close(); }; addEventListener('keydown', key, true);
-    return () => { removeEventListener('keydown', key, true); ride.hold?.(null); };
+    return () => { removeEventListener('keydown', key, true); ride.hold?.(null); delete document.documentElement.dataset.dusk; };
   }, [ride, close]);
   return <button type="button" className="night-touch" aria-label="Wake the sea" onClick={close} />;
 }
