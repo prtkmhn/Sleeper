@@ -205,12 +205,12 @@ export class Life {
     const kind = KIND[this.coming ?? '']; if (!kind) return;
     if ((this.pause -= dt) > 0 || o.rest > .5 || !kind.glass && !(o.has?.(kind.body) ?? true)) return;
     // Whoever has a part here is no stranger, and nothing grows on the clouds or on a floor far below.
-    const stands = kind.way === 'stand', ahead = 17, ax = o.x + s * ahead, az = o.z - c * ahead; this.turnOf++;
+    const stands = kind.way === 'stand', ahead = 15, by = o.way + clamp((o.turn ?? 0) * ahead / Math.max(1, o.speed) * .5, -.7, .7), ax = o.x + Math.sin(by) * ahead, az = o.z - Math.cos(by) * ahead; this.turnOf++;
     if (this.cast.some((f) => f.kind === kind.id) || stands && (o.sky || Math.abs(o.floor.land(ax, az) - o.y) > 5)) return;
     this.pause = 15 + Math.random() * 16; g.t = 0; g.side = Math.random() < .5 ? -1 : 1; g.late = !stands && (Math.random() < .4 || this.open(o, o.x + s * 14 + c * g.side * 5, o.y + 1.2, o.z - c * 14 + s * g.side * 5) < 1); g.stay = 0;
     const n = flock(kind) ? Math.min(8, kind.many) : Math.min(3, kind.many);
     for (let i = 0; i < n; i++) {
-      if (stands) { const x = ax + c * g.side * (1.3 + i * .9), z = az + s * g.side * (1.3 + i * .9) - i * .7; this.make(kind, voiceOf(kind), i, true, [x, o.floor.land(x, z), z], i * 2, 0); continue; }
+      if (stands) { const x = ax + c * g.side * (1.1 + i * 1.7), z = az + s * g.side * (1.1 + i * 1.7) - i * 1.4; this.make(kind, voiceOf(kind), i, true, [x, o.floor.land(x, z), z], i * 2, 0); continue; }
       this.path(0, kind, i); const x = o.x + c * I.x - s * I.z, z = o.z + s * I.x + c * I.z;
       this.make(kind, voiceOf(kind), i, true, [x, clamp(o.y + I.y, (o.sky ? CLOUDS - 1 : o.floor.land(x, z)) + .8, o.sky ? CLOUDS + 14 : UP - .8), z], o.way + (g.late ? 0 : -g.side * 1.9), kind.pace);
     }

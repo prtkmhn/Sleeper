@@ -95,7 +95,7 @@ export const KIND: Record<string, Species> = Object.fromEntries([
   sp('combJelly', 'comb jelly', .62, 'root', [0, 0, 1.0, 0], STIFF, [.35, 1.1, .6], [0, 0, 0], 4, .3, 'pulse', { way: 'drift', glass: true, lamps: 1 }),
   sp('siphonophore', 'siphonophore', 3.6, 'root', [0, 0, .8, 0], STIFF, [.45, 1.2, .3], [0, .3, .5], 1, .3, 'pulse', { way: 'drift', glass: true, lamps: 1 }),
   sp('cell', 'first cell', .55, 'root', [0, 0, 1.1, 0], STIFF, [.22, .8, .6], [0, 0, 0], 7, .3, 'pulse', { way: 'drift', glass: true }),
-  sp('anemone', 'sea anemone', 1.1, 'root', [.10, 0, .9, 1.3], STIFF, [0, 0, 0], [0, 0, 0], 3, .3, 'curl', { way: 'stand' }),
+  sp('anemone', 'sea anemone', 2.2, 'root', [.10, 0, .9, 1.3], STIFF, [0, 0, 0], [0, 0, 0], 3, .3, 'curl', { way: 'stand' }),
 ].map((s) => [s.id, s]));
 
 /** One part of the music, deep to bright: who carries it, and what it plays. */
