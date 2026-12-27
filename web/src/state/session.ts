@@ -4,7 +4,7 @@ import { smartPick, understand, type Pick, type PickInputs } from '../core/smart
 import { keepFeedback, readFeedback, STORAGE, withReview, type Feedback } from '../core/auditions';
 import { nextOf, remember, slept, songsAt, suggest, suggested, type Run, type Suggestion, type Wants } from '../core/habits';
 import { computeSoundParams, daylightAt } from '../core/context';
-import { adaptSound, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
+import { adaptSound, carryMix, savedMix, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
 import { journeyMusic } from '../core/garden';
 import { OCEAN_SONGS, STAGE_IDS, stageFor } from '../core/stage';
 import { VOICES } from '../core/voices';
@@ -585,7 +585,7 @@ export function setOceanLevel(v: number): void { settings.set({ ocean: Math.max(
 export function setVolume(v: number): void { settings.set({ volume: v }, true); player.setVolume(v); }
 function sendMix(id: string) {
   const st = settings.get();
-  const own = st.trims[id] ?? {};
+  const own = savedMix(id, st).trims;
   if (id !== 'journey') return player.setTrims(own, mixFor(id, st));
   // Your faders work on top of what is alive by now. A sound you added yourself is always there.
   const { bed, sings } = journeyMusic(state.sessionProgress), now = { ...own };
@@ -596,26 +596,33 @@ function sendMix(id: string) {
 
 export function setMixLevel(k: MixKey, v: number): void {
   const id = soundingModeId();
-  settings.set(s => ({ mixes: { ...s.mixes, [id]: { ...s.mixes[id], [k]: v } } }), true);
+  if (inOcean()) {
+    const current = carryMix(id, settings.get());
+    settings.set({ oceanMix: { ...current, mix: { ...current.mix, [k]: v } } }, true);
+  } else settings.set(s => ({ mixes: { ...s.mixes, [id]: { ...s.mixes[id], [k]: v } } }), true);
   sendMix(id);
   if (k === 'adaptation') recompute();
 }
 
 export function setTrim(layer: string, v: number): void {
   const id = soundingModeId();
-  settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }), true);
+  if (inOcean()) {
+    const current = carryMix(id, settings.get());
+    settings.set({ oceanMix: { ...current, trims: { ...current.trims, [layer]: v } } }, true);
+  } else settings.set((s) => ({ trims: { ...s.trims, [id]: { ...(s.trims[id] ?? {}), [layer]: v } } }), true);
   sendMix(id);
 }
 /** One sound of nature up or down, whatever family it belongs to. */
 export function setNature(name: NatureName, v: number): void {
   const id = soundingModeId(), st = settings.get();
-  const { mix, trims } = unfold(id, st.mixes[id] ?? {}, mixFor(id, st), st.trims[id] ?? {});
+  const { mix, trims } = unfold(id, savedMix(id, st).mix, mixFor(id, st), savedMix(id, st).trims);
   chooseMix({ mix, trims: { ...trims, [name]: v } });
 }
 /** Every fader of the song at once: a ready mix, or the one you kept. Where the animals live stays. */
 export function chooseMix({ mix, trims }: Mixed): void {
   const id = soundingModeId();
-  settings.set((s) => ({ mixes: { ...s.mixes, [id]: mix }, trims: { ...s.trims, [id]: trims } }), true);
+  if (inOcean()) settings.set({ oceanMix: carryMix(id, settings.get(), { mix, trims }) }, true);
+  else settings.set((s) => ({ mixes: { ...s.mixes, [id]: mix }, trims: { ...s.trims, [id]: trims } }), true);
   sendMix(id);
 }
 /** Lets someone hear one sound alone. Nothing is saved; null goes back to the mix. */
@@ -627,7 +634,7 @@ export function hearOnly(alone: (Mixed & { hush?: number }) | null): void {
 /** Keeps the mix of this song as it is now, to come back to. */
 export function keepMix(): void {
   const id = soundingModeId();
-  settings.set((s) => ({ kept: { ...s.kept, [id]: { mix: s.mixes[id] ?? {}, trims: s.trims[id] ?? {}, hush: s.hush, hushColor: s.hushColor } } }));
+  settings.set((s) => ({ kept: { ...s.kept, [id]: { ...savedMix(id, s), hush: s.hush, hushColor: s.hushColor } } }));
 }
 /** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
 export function setPart(voice: import('../core/types').Part, shape: import('../core/voices').PartShape): void {
@@ -646,7 +653,9 @@ export function resetTrims(): void {
   const id = soundingModeId();
   settings.set(s => {
     const trims = { ...s.trims }, parts = { ...s.parts }, mixes = { ...s.mixes }, tune = { ...s.tune };
-    delete trims[id]; delete parts[id]; delete mixes[id]; delete tune[id];
+    delete parts[id]; delete tune[id];
+    if (inOcean()) return { parts, tune, oceanMix: carryMix(id, s, { mix: {}, trims: {} }) };
+    delete trims[id]; delete mixes[id];
     return { trims, parts, mixes, tune, nature: id === 'nature' ? {} : s.nature };
   });
   sendMix(id);
@@ -685,6 +694,11 @@ let crossing = false, place: string | null = null;
 /** You hear where you are. Called several times a second by the screen: `at` is the place you are in, `near` what is heard
  *  there and how much of it, the nearest first (world/ocean/layers.ts). Null: the ocean is not on the screen any more. */
 export function crossTo(at: string | null, near: readonly { song: string; share: number }[] = []): void {
+  if (at && !crossing && inOcean() && !settings.get().oceanMix) {
+    const id = soundingModeId();
+    settings.set({ oceanMix: carryMix(id, settings.get()) });
+    sendMix(id);
+  }
   if (!!at !== crossing) { crossing = !!at; player.setBlend(crossing); }
   const moved = !!place && at !== place;
   place = at;
@@ -758,7 +772,7 @@ let booted = false;
 export function boot(): void {
   if (booted) return;
   booted = true;
-  player.mixOf = (id) => ({ mix: mixFor(id, settings.get()), trims: settings.get().trims[id] ?? {} });
+  player.mixOf = (id) => ({ mix: mixFor(id, settings.get()), trims: savedMix(id, settings.get()).trims });
   updateSun();
   if (settings.get().useLocation) void enableLocation();
   window.setInterval(tick, 1000 * 5);

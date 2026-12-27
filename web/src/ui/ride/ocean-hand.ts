@@ -33,6 +33,7 @@ export type OceanMove = (typeof OCEAN_MOVES)[number]['id'];
 
 export interface OceanActs {
   /** A vertical mixer shows the locked subject even before it moves. */
+  only?(id: string | number | null): void;
   preview?(subject: { who: number; band: number; level: number; to?: number } | { id: string; level: number } | null): void;
   did(move: OceanMove): void;
   /** A tap on open water: the five words come, or go. */ tap(): void;
@@ -86,6 +87,7 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     if (doing === 'flow') { settings.set({ tide: flow }); acts.flow(null); }
     if (at?.on === 'whale' && vertical && doing !== 'flow') acts.flow(null);
     if (at) acts.preview?.(null);
+    if (solo) acts.only?.(null);
     solo = false;
     if (led) ride.lead(null);
     if (towed) ride.tow?.(at!.who!, null);
@@ -168,18 +170,25 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     // It answers as the finger lands, before anyone knows what the finger will do.
     if (at.on === 'whale') { ride.touched(at, x, y); strand(at.band, 1, { for: 1.6, x }); buzz(8); }
     else if (at.on === 'calf') { ride.touched(at, x, y, .7); buzz(6); if (beats) strand(at.band, .9, { for: .3, x }); }
-    else thing = thingAt(p);
+    else {
+      thing = thingAt(p);
+      if (thing) ride.summon?.(thing.id);
+    }
     if (vertical) {
       if (at.on === 'whale') acts.flow(settings.get().tide);
       else if (at.on === 'calf' && at.who !== undefined) acts.preview?.({ who: at.who, band: at.band, level: acts.level(at.band) });
       else if (thing) acts.preview?.({ id: thing.id, level: thing.level });
     }
     timer = window.setTimeout(() => {
-      if (!at || doing || vertical && (thing || at.on === 'whale')) return;
+      if (!at || doing || vertical && at.on === 'whale') return;
+      if (vertical && thing) {
+        solo = true; doing = 'alone'; acts.only?.(thing.id); buzz(20); acts.did('ocean-alone'); return;
+      }
       solo = vertical && at.on === 'calf';
+      if (solo) acts.only?.(at.band);
       if (at.on === 'whale' || at.on === 'calf') { doing = 'alone'; strand(at.band, 1, { hold: true, alone: true, x }); ride.touched(at, x, y, 1.2); buzz(20); acts.did('ocean-alone'); }
       else { doing = 'done'; ride.gather(); buzz(14); acts.did('ocean-gather'); for (let b = 0; b < 4; b++) strand(b, .8, { after: b * .45, for: 4.5 - b * .45 }); }
-    }, vertical && at.on === 'calf' ? 1000 : HOLD_MS);
+    }, vertical && (thing || at.on === 'calf') ? 1000 : HOLD_MS);
   }
   function move(e: PointerEvent) {
     if (!contacts.has(e.pointerId)) return;
@@ -211,6 +220,7 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     if (pair) { if (!contacts.size) { clearTimeout(timer); pair = undefined; } return; }
     const p = point(e), first = path[0], where = at, was = doing, whole = [...path, p], had = settings.get().tide;
     if (wakes) { wakes = false; end(); const s = getSession(); if (!s.playing && !s.starting) void play(s.modeId, true); return; }
+    if (vertical && thing && !was) { end(); return; }
     if (was === 'flow') stream(p);
     const quick = !!first && p.t - first.t < 260;
     // A flick is one burst, not a new setting.

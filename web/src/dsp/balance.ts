@@ -1,3 +1,4 @@
+import { atPower, shareAtRest } from '../core/nature-curve';
 import { ColoredNoise } from './primitives';
 import type { NatureName } from '../core/mix';
 import type { NoiseColor } from '../core/types';
@@ -31,8 +32,8 @@ export function natureGain(name: NatureName, value: number, written: Readonly<Re
   const own = written[name];
   let total = 0;
   if (own) for (const key in written) total += written[key];
-  const rest = .295 * (own ? Math.sqrt(own / total) : 1);
-  return sourceGain[name] * dbGain((rateLift[name] ?? 0) * Math.log2(sr / 24000)) * (value <= .4 ? value * 2.5 * rest : rest + (1 - rest) * (value - .4) / .6);
+  const rest = shareAtRest(own ? own / total : 1);
+  return sourceGain[name] * dbGain((rateLift[name] ?? 0) * Math.log2(sr / 24000)) * atPower(value, rest);
 }
 
 // K-weighting for a running estimate of the accompaniment's energy. The

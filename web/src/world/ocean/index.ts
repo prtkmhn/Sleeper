@@ -34,8 +34,10 @@ import { Play } from './play';
 import { Rider } from './rider';
 import { between, Steed } from './steed';
 import type { OceanView } from './view';
-import { isSound } from './heard';
-import { type Box, Names, rained, Weather } from './weather';
+import { isSound, type SeaMix } from './heard';
+import { effects, INSTRUMENTS, PLAYERS, skyWorld } from './ensemble';
+import type { Thing } from './view';
+import { rained, Weather } from './weather';
 import { WORDS, Words } from './words';
 import { endless, PLANTS, RING, ringsOf, SHADERS } from './water';
 import { CROSS, crossing, onGlass, share, type Sight, sightOf, SPOTS, Whole } from './whole';
@@ -101,9 +103,14 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   let sight_: Sight = sightOf(0, [.5, .5], [.5, .55]);
 
   // ---- who and what has to be made, the nearest first
+  let ensemble: SeaMix | undefined;
+  function assignSounds() {
+    life.sounds = effects(skyWorld(at), ensemble?.color ?? 'pink', ensemble).filter(s => s.level > .01);
+  }
+  assignSounds();
   let asked = '', homes: string[] = [], farGo = 0;
   const want = () => {
-    homes = homesFrom(ground, drive.x, drive.aloft ? drive.y : Math.min(drive.y, UP), drive.z); const out_ = farGo > .1, next = KIND[life.coming ?? ''], key = [at, ...homes, out_, me.ride.id, chosen, next?.id].join();
+    homes = homesFrom(ground, drive.x, drive.aloft ? drive.y : Math.min(drive.y, UP), drive.z); const out_ = farGo > .1, next = KIND[life.coming ?? ''], key = [at, ...homes, out_, me.ride.id, chosen, next?.id, ...life.sounds!.map(s => s.kind)].join();
     if (key === asked || lost) return;
     asked = key;
     const high = Math.min(2400, Math.max(canvas.clientWidth, canvas.clientHeight, 400) * Math.min(TIERS[best][0], devicePixelRatio || 1)), metre = F / 4.75 * high / 2, lite = best > 1, { along, below } = { along: .65, below: .5 }, out: Need[] = [];
@@ -113,6 +120,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const pal = (k: Species): Need[] => k.glass || out.some((n) => n.id === k.body) ? [] : [{ id: k.body, details: [k.size > 2.4 ? .2 : .22], fit: { most: k.many > 2 ? lite ? 2400 : 4400 : k.size > 2.4 ? lite ? 8000 : 14000 : lite ? 6000 : 10000, along: .8, below, slim: 2.2 }, wide: near(k.size, k.many > 2 ? 300 : k.size > 2.4 ? 760 : 560) }], pals = (CAST[at] ?? CAST.focus).map((f) => pal(KIND[f.kind])), past = next ? pal(next) : [];
     const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? k.size[1] > 12.5 ? [.8, .16] : [.42, .09] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
     out.push(...pals.slice(0, 2).flat(), ...homes.slice(0, 1).flatMap(stands), ...pals.slice(2).flat(), ...past, ...homes.slice(1).flatMap(stands));
+    for (const { kind } of life.sounds!) if (KIND[kind]) out.push(...pal(KIND[kind]));
     if (out_) out.push(...CROSS.flatMap((c) => pal(KIND[c.id])));
     needed = new Set(out.map((n) => n.id)); shop.want(out); shop.keep(new Set([...out.map((n) => n.id), ...life.all.map((a) => a.kind.body)]));
   };
@@ -201,9 +209,9 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     sink() {},
   };
   // ---- the sea is the mix (weather.ts), and the Journey of Life (ages.ts)
-  const weather = new Weather(), names = new Names(), ages = new Ages();
+  const weather = new Weather(), ages = new Ages();
   /** The clock of the water: it stands nearly still while a breath is held. */
-  let tide = 0, stirs = 1, breathed = 0, morning = 0, taken: Box[] = [];
+  let tide = 0, stirs = 1, breathed = 0, morning = 0;
   function scene_(s: WorldSceneInput): void {
     const age = ageOf(s.mode); weather.outside(age < 0 ? s.weather : undefined, age < 0 ? clamp(((s.night ?? 0) - .25) / .6) : 0); morning = age < 0 ? 0 : clamp((.92 - (s.night ?? .92)) / .75);
     if (!ages.set(age, Math.hypot(drive.x - STAGE.x, drive.z - STAGE.z, drive.y))) return;
@@ -218,7 +226,6 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (ages.step(dt, morning)) ocean.put!({ x: STAGE.x, z: STAGE.z, y: STAGE.y, way: STAGE.way });
     if (home && ages.much <= 0) { host.onArrive?.(home, ''); home = null; if (journeyFrom) { arriveIn(journeyFrom); journeyFrom = null; } }
     if (words.any) words.step(time);
-    names.step(dt, weather, PLACES[at].home, [canvas.clientWidth, canvas.clientHeight], taken);
   }
   // ---- the water under an open page
   const ink = new TideInk(gl), scene = gl.createTexture()!, pool = { prog: shared.pool.p, u: Object.fromEntries(Object.entries(shared.pool.u).map(([k, [a]]) => [k, a])), use() { gl.useProgram(shared.pool.p); } };
@@ -247,7 +254,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     at = voyage.at = ground.world = id;
     drive.enter(at, ground);
     wet = !drive.dry;
-    life.play(at);
+    life.play(at); assignSounds();
     kel = ground.leaves(drive.x, drive.z);
     tint = tintOld = greens();
     blend = 1;
@@ -503,13 +510,12 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]);
     const brush = { gl, paint, use, none, com, cam, high, crowd, tall: h, focus, asp, y: drive.y, floor: ground.land(drive.x, drive.z), lamp: flame as V3, P, night, time: tide };
     // Nothing that has a name lies over you or over the sun.
-    { const a = canvas.clientWidth / 2, b = canvas.clientHeight / 2, tall = head[2] * YOU * b; taken = [[(1 + (head[0] + lamp[0]) / 2 / asp) * a, (1 - head[1]) * b + tall * .35, 24, tall * .75], [(1 + ox / asp) * a, (1 - oy) * b, R * b, R * b]]; }
     const w_ = whole.ready ? share(far) : 0; sight_ = sightOf(far, mapPosition(), [.5 + lamp[0] / asp / 2, .5 - lamp[1] / 2]);
     if (airy && w_ < 1) above.prepare(com, w, h, CLOUDY[pace.tier] * (room ? .5 : 1));
     eyes.begin(w, h, pace.tier);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (w_ < 1) {
-    for (const a of life.all) dress(a, drive, (a.id === highlighted ? 1.1 : .16) + .22 * kel + (a.guest ? 0 : .9 * (notes[a.band] ?? 0) * life.close[a.band]));
+    for (const a of life.all) dress(a, drive, (a.id === highlighted ? 1.1 : .16) + .22 * kel + (a.guest || a.sound ? 0 : .9 * (notes[a.band] ?? 0) * life.close[a.band]));
     /** You and everybody else: first those in the water, and over the clouds, softly, those in the air. */
     const all = (dry: boolean) => {
     if (present() && dry === (airy && body.C[1] > UP)) {
@@ -595,12 +601,28 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   }
 
   const floorAt = (x: number, y: number): V3 | undefined => { const r = ray(x, y); if (r[1] > -.02) return undefined; const s = Math.sin(drive.way), c = Math.cos(drive.way); for (let t = 1; t < 40; t += .5) { const p = [cam[0] + r[0] * t, cam[1] + r[1] * t, cam[2] + r[2] * t] as V3; if (p[1] < ground.land(drive.x + c * p[0] - s * p[2], drive.z + s * p[0] + c * p[2])) return p; } return undefined; };
+  // Labels and touch targets use the same projected positions as the bodies.
+  function markers(onlyEffects: boolean) {
+    const list: Thing[] = [];
+    for (const a of life.all) {
+      if (a.leaving || a.guest || onlyEffects && !a.sound || !a.kind.glass && !bodies.has(a.kind.body)) continue;
+      const [sx, y, scale] = glass(seen(a.p, drive)), x = sx / asp;
+      if (scale <= 0 || Math.abs(x) > 1.04 || Math.abs(y) > 1.04) continue;
+      const fx = a.sound, level = fx?.level ?? levels[a.band] ?? 1;
+      if (level <= .01) continue;
+      const name = fx?.name ?? INSTRUMENTS[a.band];
+      const id = fx?.id ?? 'player-' + PLAYERS[a.band];
+      list.push({ name, id, x, y, level, r: clamp(scale * a.kind.size * .25, .035, .17), on: true, who: a.id });
+    }
+    return list;
+  }
+
   const ocean: OceanView = {
     ocean: true, onPlace: undefined, onJoin: undefined, onTune: undefined,
     lead(to) { if (to || stick) wake(); stick = to && { x: clamp(to.x, -1, 1), y: clamp(to.y, -1, 1) }; if (!to) hold = { x: hold.x, y: hold.y }; },
     highlight(who) { highlighted = who; wake(); },
     get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
-    get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: a ? life.close[b] : 0, name: KIND[c.kind].name }; }); },
+    get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest && !q.sound), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: a ? life.close[b] : 0, name: KIND[c.kind].name }; }); },
     bandOf: (who) => { const a = life.of(who); return a && !a.guest ? a.band : -1; },
     get clock() { return sunGo; }, get away() { return distOf(); },
     get spots() { return Object.keys(SPOTS).map((id) => { const [x, y] = onGlass(sight_, SPOTS[id]); return { song: id, x, y, far: Math.hypot(...wayTo(id, drive.x, drive.z)) }; }); },
@@ -609,7 +631,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
       const mine = QUARTER.some((q, i) => { const p = on(q), r = wide[i] * body.S * p[2]; return Math.hypot((x - p[0]) / (r + slack), (y - p[1]) / (r * .62 + slack)) < 1; }); let best: Animal | undefined, least = 1;
       // From nose to tail, and for a small fish as far around it as a finger is wide. On your own animal only who is really there.
       for (const a of life.all) {
-        if (a.leaving) continue; const C = seen(a.p, drive), z = glass(C)[2]; if (z < .06) continue;
+        if (a.sound || a.leaving) continue; const C = seen(a.p, drive), z = glass(C)[2]; if (z < .06) continue;
         const { M } = a.u, l = a.kind.glass ? 0 : .40 * a.kind.size, p = glass([C[0] + M[0] * l, C[1] + M[1] * l, C[2] + M[2] * l]), q = glass([C[0] - M[0] * l, C[1] - M[1] * l, C[2] - M[2] * l]), dx = q[0] - p[0], dy = q[1] - p[1], k = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / Math.max(1e-6, dx * dx + dy * dy));
         const r = (a.kind.glass ? .42 : .20) * a.kind.size * z, d = Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy) / (mine ? r : Math.max(r + .02, reach)); if (d < least) { least = d; best = a; }
       }
@@ -644,11 +666,23 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     parts(l, friends, now) { for (let i = 0; i < 4; i++) music[i] += ((l?.[i] ?? 0) - music[i]) * .22; for (let i = 0; i < 5; i++) notes[i] += ((friends?.[i] ?? 0) - notes[i]) * .4; beat = now; },
     mounts: RIDES.map(({ id, name, home }) => ({ id, name, home })), get mine() { return chosen || me.ride.id; },
     mount(id) { if (!RIDES.some((q) => q.id === id) || id === (chosen || me.ride.id)) return; wake(); chosen = id === me.ride.id ? '' : id; want(); host.onMount?.(id); },
-    get things() { return names.list; }, pullThing(id, level) { if (isSound(id)) { wake(); weather.pull(id, level); } }, get age() { return ages.name; },
+    get things() { return markers(true); },
+    get labels() { return markers(false); },
+    summon(id) {
+      wake();
+      for (const a of life.all) if (!a.leaving && !a.guest && (a.sound?.id ?? 'player-' + PLAYERS[a.band]) === id) {
+        life.touch(a.id); break;
+      }
+    },
+    pullThing(id, level) {
+      const sound = life.sounds!.find(s => s.id === id);
+      if (sound) { sound.level = level; wake(); }
+      if (isSound(id)) { wake(); weather.pull(id, level); }
+    }, get age() { return ages.name; },
     get near() { return [{ song: at, share: 1 }]; },
     put(to) {
       drive.x = to.x ?? drive.x; drive.z = to.z ?? drive.z; drive.way = to.way ?? drive.way; drive.y = to.y ?? drive.y; drive.rest(); wet = !drive.dry; hour = new Date().getHours(); day = dayGo = dayAt(hour); if (to.far !== undefined) far = farGo = to.far;
-      at = voyage.at = ground.world = songAt(drive.x, drive.z, undefined, drive.y); drive.local(at); life.play(at); kel = ground.leaves(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; gaze.tight = 1; gaze.rise = 0; above.over(heavens(), true); want(); surveyAll(TIERS[pace.tier][1], distOf()); wake();
+      at = voyage.at = ground.world = songAt(drive.x, drive.z, undefined, drive.y); drive.local(at); life.play(at); assignSounds(); kel = ground.leaves(drive.x, drive.z); tint = tintOld = greens(); blend = 1; lift = 0; gaze.tight = 1; gaze.rise = 0; above.over(heavens(), true); want(); surveyAll(TIERS[pace.tier][1], distOf()); wake();
     },
     go(to) { voyage.song = to; },
     visit(to) {
@@ -666,7 +700,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     ride: ocean, lights, groups: [], animals: ['humpback', 'dolphin'], realm: 'ride',
     get stage() { return voyage.song; }, get level() { return pace.tier; }, zoomed: 0, veiled: 0,
     setScene(s) { scene_(s); }, setLevel() {}, stir() {}, touch: () => null, drag() {}, inspect() {}, focus() {}, zoom() {}, mapHit: () => '', mapHover() {}, diveInto() {},
-    groupAt: () => -1, lead() {}, hold() {}, hover() {}, cues() {}, note() {}, groupScreen: () => null, groupFlash: () => 0, groupMood: () => 'roam', routePaths: () => [], lives: () => ({}), setMix() {}, hear(now) { weather.set(now); },
+    groupAt: () => -1, lead() {}, hold() {}, hover() {}, cues() {}, note() {}, groupScreen: () => null, groupFlash: () => 0, groupMood: () => 'roam', routePaths: () => [], lives: () => ({}), setMix() {}, hear(now) { weather.set(now); ensemble = now; assignSounds(); want(); },
     call() { ocean.gather(); return KIND[life.cast[0]?.kind]?.name ?? ''; },
     look(yaw, tip) { tiltGo = [clamp(yaw, -.6, .6), clamp(tip, -.4, .4)]; },
     reach(to, now) { if (to !== undefined && !voyage.destination) { farGo = clamp(to, -1, 1); if (now) far = farGo; want(); wake(); } return farGo; },

@@ -1,3 +1,4 @@
+import { savedMix } from '../../../core/mix';
 // Every fader there is, for the pages behind Sound: the whole song, everybody who plays in it, every sound of nature, the noise and the tone.
 import { useRef } from 'react';
 import { player } from '../../../audio/player';
@@ -23,7 +24,7 @@ const FAMILY = [{ id: 'sea', name: 'The sea', first: 'waves', of: NATURE_NAMES.f
 
 export function useSounds() {
   useSession();
-  const st = useSettings(), id = soundingModeId(), stage = stageFor(id), mode = modeById(id), mix = mixFor(id, st), trims = st.trims[id] ?? {}, written = mixFor(id, { ...st, mixes: {} });
+  const st = useSettings(), id = soundingModeId(), stage = stageFor(id), mode = modeById(id), mix = mixFor(id, st), trims = savedMix(id, st).trims, written = mixFor(id, { ...st, oceanMix: undefined, mixes: {} });
   const still = mix.ambience < .01, level = (n: NatureName) => natureNow(n, id, st);
   // How they stand to each other, kept while the page is open: pulled to nothing and up again, all of them come back.
   const was = useRef<Record<string, number[]>>({});
@@ -32,7 +33,7 @@ export function useSounds() {
     const share = was.current[own], most = share ? Math.max(...share) : 0, rest = Math.max(...of.map((n) => natureLevel(id, n, written, {})));
     return { id: key, name, value: top, rest, set(v) {
       if (still) return putNature(first, v);
-      const { mix: m, trims: all } = unfold(id, st.mixes[id] ?? {}, mix, trims); chooseMix({ mix: m, trims: { ...all, ...Object.fromEntries(of.map((n, i) => [n, share ? share[i] * v / most : n === first ? v : 0])) } });
+      const { mix: m, trims: all } = unfold(id, savedMix(id, st).mix, mix, trims); chooseMix({ mix: m, trims: { ...all, ...Object.fromEntries(of.map((n, i) => [n, share ? share[i] * v / most : n === first ? v : 0])) } });
     } };
   };
   const whole = (key: MixKey, name: string, more: Partial<Fader> = {}): Fader => ({ id: key, name, value: mix[key] / mixLimit(key), rest: written[key] / mixLimit(key), set: (v) => setMixLevel(key, v * mixLimit(key)), ...more });

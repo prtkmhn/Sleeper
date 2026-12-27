@@ -1,3 +1,4 @@
+import { INSTRUMENTS } from '../../world/ocean/ensemble';
 import { useLayoutEffect, useRef } from 'react';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
@@ -27,12 +28,13 @@ export function Held({ ride, held }: { ride: OceanView; held: Holds }) {
       const x0 = clamp(Math.abs(beside - w / 2) < 57 ? w / 2 + (x < w / 2 ? -57 : 57) : beside, 62, w - 62);
       el.style.transform = `translate(${x0}px,${clamp(y, 154, innerHeight - 125)}px)`;
     };
-    const who = 'who' in now.current ? now.current.who : null;
+    const subject = now.current;
+    const who = 'who' in subject ? subject.who : ride.things?.find(t => t.id === subject.id)?.who ?? null;
     ride.highlight?.(who);
     put(); everyFrame.add(put); return () => { ride.highlight?.(null); everyFrame.delete(put); };
   }, [ride, 'who' in held ? held.who : held.id]);
-  const name = 'who' in held ? ride.heard[held.band]?.voice : ride.things?.find(t => t.id === held.id)?.name;
-  const other = 'who' in held && held.to !== undefined ? ride.heard[ride.bandOf(held.to)]?.voice : undefined;
+  const name = 'who' in held ? INSTRUMENTS[held.band] : ride.things?.find(t => t.id === held.id)?.name;
+  const other = 'who' in held && held.to !== undefined ? INSTRUMENTS[ride.bandOf(held.to)] : undefined;
   return <div ref={tag} className="ocean-level" role="status">
     <b>{name}{other && ` + ${other}`}</b>
     <svg viewBox="0 0 28 138" width="28" height="138" aria-hidden="true">

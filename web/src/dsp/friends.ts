@@ -72,6 +72,7 @@ class Tone {
 }
 
 class Friend {
+  monitor = 1;
   voice: FriendVoice | null = null;
   pan = 0;
   side = 0;
@@ -103,6 +104,7 @@ class Friend {
 }
 
 export class Friends {
+  readonly audible = new Float32Array(SLOTS).fill(1);
   spatial = false;
   referenceL = 0;
   referenceR = 0;
@@ -230,6 +232,7 @@ export class Friends {
       const f = this.all[i];
       f.here = clamp(f.here + (f.voice ? dt / (this.spatial ? .24 : .05) : -dt / (this.spatial ? .32 : LEAVE)));
       if (f.here <= 0 || this.open <= 0) for (const t of f.tones) t.s.active = false;
+      f.monitor += (this.audible[i] - f.monitor) * Math.min(1, dt / .065);
       f.size += (f.due - f.size) * Math.min(1, dt / (this.spatial ? .075 : .25));
       if (this.spatial) {
         f.side += (f.pan - f.side) * Math.min(1, dt / .075);
@@ -418,7 +421,7 @@ export class Friends {
         a += x * t.g; b += y * t.g;
       }
       f.sum += (a * a + b * b) * .5;
-      const h = f.here * f.here * f.size;
+      const h = f.here * f.here * f.size * f.monitor;
       if (this.spatial) {
         f.lowL += (a - f.lowL) * f.pole;
         f.lowR += (b - f.lowR) * f.pole;

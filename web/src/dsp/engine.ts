@@ -1248,11 +1248,12 @@ export class LullEngine {
     b.bed = bed.on ? bed : undefined;
     b.tide = this.tide;
     if (!bedL) bed.rest();
-    if (bed.strands.on) { bed.strands.touch = this.songMix.animals; for (let k = 0; k < 4; k++) bed.faders[k] = this.trims[CARRIERS[k]] ?? 1; }
+    if (bed.strands.on) { bed.strands.touch = this.songMix.animals; for (let k = 0; k < 4; k++) bed.faders[k] = bed.bends ? 1 : this.trims[CARRIERS[k]] ?? 1; }
     this.telemetry.strands = bed.strands.on ? bed.strands.level : undefined;
     const friends = this.friends, together = bed.strands.on || friends.active;
     friends.on = bed.strands.on;
     friends.spatial = bed.bends;
+    for (let k = 0; k < 4; k++) friends.audible[k] = bed.bends && this.trims[CARRIERS[k]] === 0 ? 0 : 1;
     if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
     this.telemetry.pace = friends.on ? friends.pace : undefined;

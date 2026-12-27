@@ -1,0 +1,3 @@
+.animal-names { position:absolute; inset:0; pointer-events:none; overflow:hidden; transition:opacity .32s ease; }
+.animal-names span { position:absolute; top:0; left:0; color:#fcf5e7; text-shadow:0 1px 4px #071d2c,0 0 8px #04172b,0 0 2px #142434; font:600 14px/1.2 var(--sans); white-space:nowrap; transition:opacity .26s ease; }
+@media (prefers-reduced-motion:reduce) { .animal-names, .animal-names span { transition:none; } }

@@ -1,3 +1,4 @@
+import { savedMix } from '../core/mix';
 import { mixFor } from '../core/mix';
 import { PlayerDock } from './conductor/Dock';
 import { musician } from './conductor/players';
@@ -230,10 +231,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
   const partLevel = (k: Part) => {
     const factor = natureLayer(k) ? (st.nature[k] ?? (mode.layers[k] || 0.5)) * 2 : 1;
-    return Math.min(2, factor * (st.trims[mode.id]?.[k] ?? 1));
+    return Math.min(2, factor * (savedMix(mode.id, st).trims?.[k] ?? 1));
   };
   useEffect(() => {
-    const trims = { ...st.trims[mode.id] };
+    const trims = { ...savedMix(mode.id, st).trims };
     // Background and sea are master sliders in addition to individual trims.
     trims.sea = Math.min(2, mix.sea * (trims.sea ?? 1));
     for (const k of PARTS) {
@@ -251,9 +252,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     // In the Journey only the players that are alive by now have an animal.
     const alive = era && Object.fromEntries(VOICES.filter(v => era.music.sings[v]).map(v => [v, 1]));
     api?.setMix?.(alive ?? { ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
-  }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
+  }, [api, s.params.layers, mode, base.id, st.oceanMix, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
   // The one ocean shows every sound by itself.
-  const heard = JSON.stringify(seaMix(mode.id, mix, st.trims[mode.id] ?? {}, (n) => writtenAt(n, mode.id, st)));
+  const heard = JSON.stringify({ noise: st.hush, color: st.hushColor, ...seaMix(mode.id, mix, savedMix(mode.id, st).trims, (n) => writtenAt(n, mode.id, st)) });
   useEffect(() => { api?.hear?.(JSON.parse(heard)); }, [api, heard]);
 
   // The sea sings with the music: today's animals, at this depth.

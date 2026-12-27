@@ -1,3 +1,4 @@
+import { atFader, atPower, NATURE_REST, shareAtRest } from './nature-curve';
 import { stageFor } from './stage';
 import { lerp } from './context';
 import { LAYER_NAMES, type LayerTrims, type ModeSpec, type SoundParams } from './types';
@@ -35,7 +36,7 @@ export type NatureName = keyof typeof NATURE;
 export const NATURE_NAMES = Object.keys(NATURE) as NatureName[];
 
 /** Where every sound of nature starts: behind the music, never over it. */
-export const SOFT = .4;
+export const SOFT = NATURE_REST;
 /** A level someone saved before nature was turned down, brought back to at most half. */
 export const LOUDEST_SAVED = .5;
 
@@ -102,17 +103,48 @@ export function soften<T extends Partial<Mixed>>(saved: T): T {
   return out;
 }
 
+interface Saved {
+  whole?: boolean; look?: string; oceanMix?: Mixed;
+  mixes: Record<string, Partial<SongMix>>; trims?: Record<string, LayerTrims>;
+  ocean: number; ambience: number;
+}
+export function savedMix(id: string, st: Saved): Mixed {
+  if (st.whole && st.look === 'ride' && st.oceanMix) return st.oceanMix;
+  return { mix: st.mixes[id] ?? {}, trims: st.trims?.[id] ?? {} };
+}
+
+/** Record even the silences so the next place cannot bring a muted sound back.
+ * Old per-song saves are never overwritten by the shared ocean controls. */
+export function carryMix(id: string, st: Saved, from: Mixed = savedMix(id, st)): Mixed {
+  const base = mixFor(id, { ...st, oceanMix: undefined, mixes: { [id]: from.mix } });
+  const trims = { ...from.trims } as Record<string, number>;
+  const written = arrangement(id)?.ambience ?? {};
+  const plain = !Object.keys(from.mix).length && !Object.keys(from.trims).length;
+  const keys = NATURE_NAMES.filter(n => written[n]).sort((a, b) => written[b]! - written[a]!);
+  const first = keys.slice(0, 2);
+  const total = keys.reduce((sum, n) => sum + written[n]!, 0);
+  const retained = first.reduce((sum, n) => sum + written[n]!, 0);
+  for (const n of NATURE_NAMES) {
+    trims[n] = plain && !first.includes(n) ? 0 : natureLevel(id, n, base, from.trims);
+    if (plain && trims[n] && retained < total && retained > 0) {
+      // Divide the original energy between the two audible sources once.
+      // A subsequent mute, edit or journey never changes another fader.
+      const rest = shareAtRest(written[n]! / total);
+      trims[n] = atFader(Math.min(1, atPower(trims[n], rest) * Math.sqrt(total / retained)), rest);
+    }
+  }
+  return { mix: { ...base, sea: 1, weather: 1 }, trims };
+}
+
 /** Missing families can be added by the listener, but stay silent by default. */
-export function mixFor(id: string, st: {
-  mixes: Record<string, Partial<SongMix>>; ocean: number; ambience: number;
-}): SongMix {
+export function mixFor(id: string, st: Saved): SongMix {
   const stage = arrangement(id);
   const names = Object.keys(stage?.ambience ?? {});
   return songMix({
     ambience: st.ambience * 4,
     sea: !stage || names.some(isSea) ? st.ocean * 2 * SOFT : 0,
     weather: !stage || names.some(k => !isSea(k)) ? SOFT : 0,
-    ...st.mixes[id],
+    ...savedMix(id, st).mix,
   });
 }
 

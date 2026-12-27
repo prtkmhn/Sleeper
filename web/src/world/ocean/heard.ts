@@ -14,7 +14,7 @@ export const isSound = (id: string): id is SoundId => id in SOUND_NAME;
 export const toThing = (v: number, rest: number): number => v <= rest ? v / rest : 1 + (v - rest) / (1 - rest);
 export const toFader = (v: number, rest: number): number => v <= 1 ? v * rest : rest + (v - 1) * (1 - rest);
 /** `level`: where each fader stands, nature 0..1 and music 0..2. `rest`: where nature stands as the song is written. `nature` and `music`: how loud the two families are. `warmth` 0..1. */
-export interface SeaMix { level: Record<SoundId, number>; rest: Partial<Record<SoundId, number>>; nature: number; music: number; warmth: number }
+export interface SeaMix { noise?: number; color?: string; level: Record<SoundId, number>; rest: Partial<Record<SoundId, number>>; nature: number; music: number; warmth: number }
 /** The mix of a song as the sea shows it. */
 export function seaMix(id: string, mix: SongMix, trims: LayerTrims, written: (n: NatureName) => number = () => SOFT): SeaMix {
   const level = { melody: mix.melody, bass: mix.bass, rhythm: mix.rhythm } as SeaMix['level'], rest: SeaMix['rest'] = {};

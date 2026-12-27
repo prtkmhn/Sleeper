@@ -24,6 +24,7 @@ export function Settings() {
     <Lines name="Where you are">{LOOKS.map(([id, name, line]) => <Line key={id} on={id === now} small={line} onClick={() => move(id)}>{name}</Line>)}</Lines>
     <h3 className="group-word">In the water</h3>
     <Lines name="In the water">
+      <OnOff on={!!st.alwaysNames} onChange={alwaysNames => settings.set({ alwaysNames })}>Always show names</OnOff>
       <OnOff on={st.tips} onChange={(tips) => settings.set({ tips })} small="A hint now and then">Show new moves</OnOff>
       <OnOff on={st.breathGuide} onChange={(breathGuide) => settings.set({ breathGuide })} small="The numbers while you breathe">Breathing guide</OnOff>
       {tiltSupported() && <OnOff on={st.tilt} onChange={(on) => void tilt(on)} small="Move the phone to look around">Tilt to look</OnOff>}

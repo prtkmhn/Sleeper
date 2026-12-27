@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { computeSoundParams } from '../src/core/context';
 import { BANDS, bandOf } from '../src/core/garden';
-import { mixFor, NATURE_NAMES, type NatureName } from '../src/core/mix';
+import { carryMix, mixFor, NATURE_NAMES, type NatureName } from '../src/core/mix';
 import { modeById, NOISE_COLORS } from '../src/core/modes';
 import { OCEAN_SONGS } from '../src/core/stage';
 import type { NoiseColor } from '../src/core/types';
@@ -47,7 +47,10 @@ function render(id: string, nature?: NatureName, color?: NoiseColor, amount = 1)
       { ...mix, music: 0, sea: 1, weather: 1 });
     if (color) e.setHush(amount, color);
   } else {
-    e.setTrims({}, mix);
+    if (args.includes('carried')) {
+      const initial = carryMix(id, { ocean: .5, ambience: .25, mixes: {} });
+      e.setTrims(initial.trims, { ...mix, ...initial.mix });
+    } else e.setTrims({}, mix);
     (['strings', 'clarinet', 'piano', 'flute'] as const).forEach((voice, slot) =>
       e.conduct({ kind: 'friend', slot, voice, pan: [-.5, .5, -.3, .3][slot], level: .4 + 2.7 * .74 }));
   }

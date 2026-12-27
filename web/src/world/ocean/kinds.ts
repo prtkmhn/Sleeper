@@ -103,19 +103,19 @@ export interface Family { kind: string; voice: Voice }
 const cast = (deep: string, soft: string, clear: string, bright: string): readonly Family[] => [{ kind: deep, voice: 'strings' }, { kind: soft, voice: 'clarinet' }, { kind: clear, voice: 'piano' }, { kind: bright, voice: 'flute' }];
 export const CAST: Record<string, readonly Family[]> = {
   focus: cast('whaleShark', 'eagleRay', 'turtle', 'parrotfish'), deeperfocus: cast('manta', 'eagleRay', 'turtle', 'tang'), uplift: cast('manta', 'eagleRay', 'butterflyfish', 'parrotfish'), recovery: cast('manta', 'turtle', 'butterflyfish', 'tang'),
-  study: cast('batRay', 'turtle', 'seal', 'garibaldi'), relax: cast('seaLion', 'turtle', 'divingOtter', 'rockfish'), rain: cast('batRay', 'turtle', 'seal', 'rockfish'), nature: cast('seaLion', 'batRay', 'seal', 'garibaldi'),
+  study: cast('batRay', 'turtle', 'seal', 'garibaldi'), relax: cast('seaLion', 'turtle', 'seal', 'rockfish'), rain: cast('batRay', 'turtle', 'seal', 'rockfish'), nature: cast('seaLion', 'batRay', 'seal', 'garibaldi'),
   // Over the clouds everybody can fly.
   ocean: cast('humpback', 'babyHumpback', 'turtle', 'flyingFish'), skipping: cast('manta', 'turtle', 'dolphin', 'flyingFish'), wake: cast('humpback', 'manta', 'turtle', 'flyingFish'), move: cast('orca', 'manta', 'dolphin', 'flyingFish'),
   // In the dark they are made of glass and carry lamps.
-  sleep: cast('spermWhale', 'jelly', 'combJelly', 'lantern'), lullaby: cast('beluga', 'seal', 'jelly', 'combJelly'), hibernation: cast('siphonophore', 'octopus', 'jelly', 'lantern'), odyssey: cast('blueWhale', 'jelly', 'combJelly', 'fireflySquid'),
-  ice: cast('orca', 'narwhal', 'beluga', 'seal'), fire: cast('hammerhead', 'octopus', 'angler', 'fireflySquid'),
+  sleep: cast('spermWhale', 'jelly', 'combJelly', 'lantern'), lullaby: cast('beluga', 'seal', 'jelly', 'combJelly'), hibernation: cast('siphonophore', 'octopus', 'jelly', 'lantern'), odyssey: cast('beluga', 'jelly', 'combJelly', 'lantern'),
+  ice: cast('orca', 'batRay', 'beluga', 'seal'), fire: cast('manta', 'octopus', 'combJelly', 'seal'),
 };
 /** Who only passes by, one after the other. */
 export const GUESTS: Record<string, readonly string[]> = {
   focus: ['humpback', 'mola', 'hammerhead', 'sardine', 'dolphin', 'clownfish'], deeperfocus: ['hammerhead', 'whaleShark', 'octopus', 'wrasse', 'dolphin', 'mola'], uplift: ['dolphin', 'sailfish', 'turtle', 'sardine', 'flyingFish', 'freediver'], recovery: ['mola', 'dolphin', 'eagleRay', 'wrasse', 'humpback', 'anemone'],
-  study: ['seaLion', 'mola', 'silverside', 'humpback', 'octopus', 'seaOtter'], relax: ['seaOtter', 'batRay', 'silverside', 'orca', 'garibaldi', 'jelly'], rain: ['humpback', 'seaOtter', 'sardine', 'octopus', 'seaLion', 'mola'], nature: ['turtle', 'dolphin', 'silverside', 'freediver', 'seaOtter', 'wrasse'],
+  study: ['divingOtter', 'seaLion', 'mola', 'silverside', 'humpback', 'octopus', 'seaOtter'], relax: ['seaOtter', 'batRay', 'silverside', 'orca', 'garibaldi', 'jelly'], rain: ['humpback', 'seaOtter', 'sardine', 'octopus', 'seaLion', 'mola'], nature: ['turtle', 'dolphin', 'silverside', 'freediver', 'seaOtter', 'wrasse'],
   ocean: ['manta', 'dolphin', 'blueWhale', 'sailfish'], skipping: ['babyHumpback', 'eagleRay', 'whaleShark', 'sailfish'], wake: ['dolphin', 'babyHumpback', 'eagleRay', 'orca'], move: ['sailfish', 'babyHumpback', 'turtle', 'humpback'],
-  sleep: ['siphonophore', 'octopus', 'angler', 'manta'], lullaby: ['babyHumpback', 'narwhal', 'fireflySquid', 'turtle'], hibernation: ['spermWhale', 'angler', 'fireflySquid', 'combJelly'], odyssey: ['whaleShark', 'siphonophore', 'octopus', 'lantern'],
+  sleep: ['siphonophore', 'octopus', 'angler', 'manta'], lullaby: ['babyHumpback', 'narwhal', 'fireflySquid', 'turtle'], hibernation: ['spermWhale', 'angler', 'fireflySquid', 'combJelly'], odyssey: ['whaleShark', 'siphonophore', 'octopus', 'blueWhale'],
   ice: ['humpback', 'blueWhale', 'seaLion', 'combJelly'], fire: ['spermWhale', 'siphonophore', 'lantern', 'jelly'],
 };
 /** Those of deep time. They come only when an age calls them (weather.ts, ages.ts): nobody meets them by chance. */

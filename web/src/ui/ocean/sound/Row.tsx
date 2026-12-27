@@ -12,7 +12,7 @@ import type { Fader } from './faders';
 /** One sound alone, for as long as somebody listens to it. The song comes back by itself. */
 export function useAlone(song: string, st: Settings, isPart: (id: string) => boolean) {
   const [alone, setAlone] = useState<string>(), part = alone && isPart(alone) ? alone : undefined;
-  useEffect(() => { if (alone) hearOnly(aloneMix(alone, song, st)); }, [alone, song, st.mixes, st.trims, st.hush, st.hushColor]);
+  useEffect(() => { if (alone) hearOnly(aloneMix(alone, song, st)); }, [alone, song, st.oceanMix, st.mixes, st.trims, st.hush, st.hushColor]);
   useEffect(() => () => hearOnly(null), []);
   // Alone it keeps playing: no rests while the others would have had their turn.
   useEffect(() => { if (!part) return; player.conduct({ kind: 'solo', part: part as never }); return () => player.conduct({ kind: 'solo', part: null }); }, [part]);

@@ -7,6 +7,8 @@ import type { LayerTrims, NoiseColor } from '../core/types';
 
 export interface Settings {
   onboarded: boolean;
+  oceanMix?: import('../core/mix').Mixed;
+  alwaysNames?: boolean;
   volume: number;
   mixes: Record<string, Partial<import('../core/mix').SongMix>>;
   trims: Record<string, LayerTrims>;

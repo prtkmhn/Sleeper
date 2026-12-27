@@ -1,3 +1,4 @@
+import type { SoundAnimal } from './ensemble';
 // Who lives around you. Four families, and each of them is one part of the music: turned up it comes closer and brings more of its kind,
 // turned down it swims off into the haze. And others who only pass by, one after the other. Nobody hangs on a string: everyone swims by its
 // own strokes, turns no faster than it can, bends into its turns, beats and glides, keeps clear of the others, and answers a touch the way
@@ -23,6 +24,7 @@ const STATION: { at: V3; wide: V3; round: number }[] = [
   { at: [-1.25, .45, -1.9], wide: [.70, .40, 1.0], round: 19 }, { at: [1.05, .15, -2.2], wide: [.80, .35, .9], round: 14 },
 ];
 export interface Animal {
+  sound?: SoundAnimal;
   id: number; kind: Species; band: number; nth: number;
   /** It only passes by: it has no part, but it plays when you touch it. */
   guest: boolean;
@@ -94,6 +96,8 @@ export class Life {
   private strangers: readonly string[] = NOBODY; private ages: readonly string[] | null = null; private turnOf = 0; private pause = 16;
   /** Where you were a moment ago. */
   private eye = { x: 0, z: 0, way: 0 }; private look = 0;
+  /** Present in the interactive ocean. The historical journey has its own guests. */
+  sounds?: SoundAnimal[];
   private stranger = { t: 0, side: 1, late: false, stay: 0 };
 
   /** Another song: whoever has a part in it stays and takes it, the others swim off. */
@@ -103,12 +107,12 @@ export class Life {
     if (cast === this.cast) return;
     this.cast = cast; this.called.fill(0); this.freed.fill(0); this.pause = Math.min(this.pause, 14);
     const seen = [0, 0, 0, 0];
-    for (const a of this.all) { if (a.guest) continue; const band = cast.findIndex((q) => q.kind === a.kind.id); if (band < 0) a.leaving = true; else { a.band = band; a.nth = seen[band]++; } }
+    for (const a of this.all) { if (a.guest || a.sound) continue; const band = cast.findIndex((q) => q.kind === a.kind.id); if (band < 0) a.leaving = true; else { a.band = band; a.nth = seen[band]++; } }
   }
   /** Others pass by than those of this place, for as long as an age or a weather wants it. Null: those of this place again. */
   guests(list: readonly string[] | null): void { if (list === this.ages) return; this.ages = list; this.turnOf = 0; this.pause = Math.min(this.pause, 2.5); for (const a of this.all) if (a.guest) a.leaving = true; }
   /** Who comes past next: its body has to be made before. */
-  get coming(): string | undefined { const l = this.ages ?? this.strangers; return l.length ? l[this.turnOf % l.length] : undefined; }
+  get coming(): string | undefined { if (this.sounds && !this.ages) return; const l = this.ages ?? this.strangers; return l.length ? l[this.turnOf % l.length] : undefined; }
   /** Everybody comes close, or darts away. */
   gather(): void { this.near = 9; this.fright = 0; this.freed.fill(0); }
   scatter(): void { this.fright = 1; this.near = 0; for (const a of this.all) if (a.hit < 0 && (a.kind.answer === 'dart' || a.kind.answer === 'school')) { a.hit = 0; a.dir = Math.random() < .5 ? -1 : 1; } }
@@ -133,7 +137,7 @@ export class Life {
     return a;
   }
   /** Its family comes close, and stays for a while. */
-  call(a: Animal): void { if (a.guest) this.stranger.stay = 9; else this.called[a.band] = 30; }
+  call(a: Animal): void { if (a.sound) return; if (a.guest) this.stranger.stay = 9; else this.called[a.band] = 30; }
   /** It swims off for good. Nobody takes its place for so many seconds, unless you call. */
   letGo(a: Animal, seconds: number): void { a.leaving = true; a.looks = 0; if (!a.guest) { this.freed[a.band]++; this.alone[a.band] = seconds; } }
   /** Two of them swim round each other for so many seconds. */
@@ -160,7 +164,7 @@ export class Life {
     if (!o.sky) for (let k = 1; k > .3; k -= .2) { const dx = (x - o.x) * k, dz = (z - o.z) * k; if (Math.max(o.floor.land(o.x + dx, o.z + dz), o.floor.land(o.x + dx * .6, o.z + dz * .6)) < y + .9) return k; }
     return o.sky ? 1 : .3;
   }
-  private many(band: number): number { let n = 0; for (const a of this.all) if (a.band === band && !a.leaving && !a.guest) n++; return n; }
+  private many(band: number): number { let n = 0; for (const a of this.all) if (!a.sound && a.band === band && !a.leaving && !a.guest) n++; return n; }
 
   step(dt: number, o: Around): void {
     this.time += dt; this.near = Math.max(0, this.near - dt); this.fright *= Math.exp(-dt * .5); this.wait -= dt; this.eye.x = o.x; this.eye.z = o.z; this.eye.way = o.way; this.look++;
@@ -173,10 +177,11 @@ export class Life {
     }
     // More or fewer of them: one after the other, never all at once.
     if (this.wait <= 0) for (let b = 0; b < this.cast.length; b++) {
-      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = Math.max(0, amount(o.levels[b] ?? 1, kind.many * (o.density ?? 1)) - this.freed[b]);
+      const kind = KIND[this.cast[b].kind], mine = this.many(b), want = this.sounds && o.levels[b] <= .01 ? 0 : Math.max(0, amount(o.levels[b] ?? 1, kind.many * (o.density ?? 1)) - this.freed[b]);
       if (mine < want) { this.arrive(b, o); this.wait = this.time < 2 ? 0 : kind.many > 2 ? .35 : 1.1; break; }
-      if (mine > want) { let last: Animal | undefined; for (const a of this.all) if (a.band === b && !a.leaving && !a.guest && (!last || a.nth >= last.nth)) last = a; last!.leaving = true; this.wait = .4; break; }
+      if (mine > want) { let last: Animal | undefined; for (const a of this.all) if (!a.sound && a.band === b && !a.leaving && !a.guest && (!last || a.nth >= last.nth)) last = a; last!.leaving = true; this.wait = .4; break; }
     }
+    if (this.sounds) this.accompany(o, s, c);
     this.together(dt, o);
     this.passing(dt, o, s, c);
     for (const a of this.all) this.swim(a, dt, o, s, c);
@@ -184,11 +189,45 @@ export class Life {
     let n = 0; for (const a of this.all) if (!a.leaving || a.age < 1 || Math.hypot(a.p[0] - o.x, a.p[2] - o.z) < 30) this.all[n++] = a; this.all.length = n;
     for (let b = 0; b < 4; b++) this.was[b] = o.notes[b] ?? 0;
   }
+  private accompany(o: Around, s: number, c: number) {
+    for (const a of this.all) if (a.sound && !a.leaving) {
+      const current = this.sounds!.find(x => x.kind === a.kind.id && x.level > .01);
+      if (!current || this.ages) a.leaving = true;
+      else a.sound = current;
+    }
+    if (this.ages) return;
+    for (const sound of this.sounds!) {
+      const kind = KIND[sound.kind];
+      if (!kind || sound.level <= .01 || !kind.glass && o.has && !o.has(kind.body)) continue;
+      let n = 0;
+      for (const a of this.all) if (a.sound === sound && !a.leaving) n++;
+      if (n >= sound.many) continue;
+      const index = this.sounds!.indexOf(sound), side = index % 2 ? 1 : -1;
+      const off = side * (1.7 + .3 * (index % 4)) + .55 * Math.sin(n * 2.4);
+      const z = (this.time < 2 ? -6 : -12) + .72 * Math.cos(n * 1.7);
+      const a = this.make(kind, index % 4, n, false,
+        [o.x + c * off - s * z, Math.min(o.y + 1.4, o.sky ? CLOUDS + 8 : UP - .5), o.z + s * off + c * z],
+        o.way + side * .6, kind.pace);
+      a.sound = sound;
+    }
+  }
+
+  private followSound(a: Animal, sound: SoundAnimal) {
+    const index = this.sounds!.indexOf(sound), side = index % 2 ? 1 : -1;
+    const t = this.time * (.12 + .008 * index) + index * 2.4;
+    const k = a.nth * 2.39996 + t * .52, q = (a.nth + .5) / sound.many;
+    const radius = Math.sqrt(Math.max(0, 4 * q * (1 - q)));
+    I.x = side * (2.05 + .65 * Math.sin(t)) + radius * Math.cos(k) * .85;
+    I.y = .7 + .9 * Math.sin(t * .82) + (q - .5) * 1.65;
+    I.z = -3.5 - 8 * (1 - sound.level / 2) - 1.8 * Math.cos(t) + radius * Math.sin(k);
+    if (sound.id === 'rain') I.y += 1.5 + Math.sin(this.time * .93 + q * 2.5) * 1.8;
+    if (sound.id === 'waves') I.y += Math.sin(this.time * 1.3 + q * 2) * 1.12;
+  }
   /** Now and then two of them play: one goes after the other, or they circle. And one after the other comes to look at you. */
   private together(dt: number, o: Around): void {
     if ((this.next -= dt) < 0 && o.rest < .3) {
       this.next = 9 + Math.random() * 11; this.game = null;
-      const free = (a: Animal) => !a.leaving && !a.guest && a.hit < 0 && a.mate < 0 && !a.hand && a.kind.way !== 'drift' && a.kind.way !== 'stand' && a.kind.size < 3.2;
+      const free = (a: Animal) => !a.sound && !a.leaving && !a.guest && a.hit < 0 && a.mate < 0 && !a.hand && a.kind.way !== 'drift' && a.kind.way !== 'stand' && a.kind.size < 3.2;
       const from = Math.floor(Math.random() * this.all.length), a = this.all.find((q, i) => i >= from && free(q)) ?? this.all.find(free), b = a && this.all.find((q) => q !== a && free(q) && q.kind.size < a.kind.size * 1.6 && a.kind.size < q.kind.size * 1.6 * (Math.random() < .5 ? 1 : 2.5));
       if (a && b) { if (Math.abs(Math.log(a.kind.size / b.kind.size)) < .5 && Math.random() < .6) this.circle(a, b, 9); else this.game = { a: a.id, b: b.id, until: this.time + 5 }; }
     }
@@ -292,7 +331,7 @@ export class Life {
     I.push = 1; I.quick = kind.agile; I.roll = I.loop = I.slow = I.laid = I.squeeze = I.curl = 0; I.face = NaN; I.spread = kind.gait === 'sail' && o.sky ? .85 : 0;
     if (kind.way === 'stand') { this.stand(a, dt, o, s, c); return; }
     // ---- where it would like to be, seen from you
-    if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.station(a, o, t);
+    if (a.sound) this.followSound(a, a.sound); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.station(a, o, t);
     const room = Math.max(.5, o.wide * (5.2 - I.z) - .16 * kind.size); if (!a.guest) I.x = clamp(I.x, -room, room);
     if (a.hit > -5) a.hit += dt;
     const T = LASTS[kind.answer], q = a.hit / T; if (q >= 1) a.hit = -9; else if (q >= 0) this.answer(a, o, q);
@@ -339,7 +378,7 @@ export class Life {
       const want = (face ? kind.dash * (I.push > 2 ? .8 : .1) : Math.min(kind.dash * Math.max(1, I.push * .7), mix(free, kind.pace * I.push * .85, I.slow))) * (1 - .35 * o.rest) * jet;
       const had = a.speed; a.speed += (want - a.speed) * Math.min(1, dt * (want > a.speed ? 1.3 + I.push : .9 + 2 * I.slow));
       // ---- how hard it works for that: a burst of strokes, then a glide. A note of its own is one strong stroke.
-      const burst = Math.sin(t * (1.1 + .5 * seed) + k6) > kind.glide * 2 - 1 ? 1 : .12, work = clamp((a.speed - had) / Math.max(dt, .001) * .5) + clamp(a.speed / kind.pace - .9) * .35, note = a.guest ? 0 : Math.max(0, (o.notes[a.band] ?? 0) - this.was[a.band]) * 14;
+      const burst = Math.sin(t * (1.1 + .5 * seed) + k6) > kind.glide * 2 - 1 ? 1 : .12, work = clamp((a.speed - had) / Math.max(dt, .001) * .5) + clamp(a.speed / kind.pace - .9) * .35, note = a.guest || a.sound ? 0 : Math.max(0, (o.notes[a.band] ?? 0) - this.was[a.band]) * 14;
       const effort = clamp(Math.max(burst * .62, work + .35 * I.push - .2) * (1 - .7 * I.curl) + note + .25 * Math.abs(a.rate) / kind.agile, .10, 1.6) * (1 - .4 * o.rest); a.effort += (effort - a.effort) * Math.min(1, dt * (effort > a.effort ? 5 : 1.6));
       if (note > .25) a.glow = Math.max(a.glow, Math.min(.8, note));
       // ---- and there it is

@@ -1,3 +1,6 @@
+import { mixFor } from '../../core/mix';
+import { AnimalNames } from '../ocean/AnimalNames';
+import { savedMix } from '../../core/mix';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
 import { crossTo, getSession, play, setTimer, setTrim, soundingModeId, suggestion, toggle, useSession } from '../../state/session';
@@ -12,7 +15,7 @@ import { aside } from '../ocean/aside';
 import { Held, TideThread, type Holds } from '../ocean/Held';
 import { Five, Lamp } from '../ocean/kit';
 import { Names } from '../ocean/music/Names';
-import { levelOf, setLevel } from '../ocean/sound/level';
+import { levelOf, setLevel, soloSound } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
 import { want } from '../water/tide';
 import { dawnAt, DIM, isNight, useDim, useNightPace, useRest } from '../../night/rest';
@@ -51,7 +54,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);
   const act = useRef({ onStep, onPage, onSong }); act.current = { onStep, onPage, onSong };
   const dragged = useRef(false), hold = useRef(held); hold.current = held;
-  const trims = st.trims[soundingModeId()] ?? {}, levels = PARTS.map((p) => clamp(trims[p] ?? 1, 0, 2)), loud = useRef(levels); loud.current = levels;
+  const trims = savedMix(soundingModeId(), st).trims, levels = PARTS.map((p) => mixFor(soundingModeId(), st).animals ? clamp(trims[p] ?? 1, 0, 2) : 0), loud = useRef(levels); loud.current = levels;
 
   // ---- asleep: the timer has ended and the music is gone; only a touch brings it back
   const asleep = useRef(false), ended = () => { const { playing, starting } = getSession(); return asleep.current && !playing && !starting; }, [covered, setCovered] = useState(false), under = useRef(false), [lit, setLit] = useState(true), dark = ended() && !lit;
@@ -70,7 +73,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => {
     const call = (band: number) => (ride.heard[band]?.name ?? 'animal').toLowerCase();
     return oceanHand(pad, lamp.current, crewOf(ride) as OceanView, (to) => world.reach!(to), {
-      preview: setHeld, did, tap: () => setOpen((v) => !v), flow: setFlow, dragged(yes) { dragged.current = yes; }, level: (band) => loud.current[band] ?? 1,
+      only: soloSound, preview: setHeld, did, tap: () => setOpen((v) => !v), flow: setFlow, dragged(yes) { dragged.current = yes; }, level: (band) => loud.current[band] ?? 1,
       pull(who, band, level, to) { if (who === null) { setHeld(null); return; } setNote(null); setHeld({ who, band, level, to }); setTrim(PARTS[band], Math.round(level * 50) / 50); },
       thing(id, level) { if (id === null) { setHeld(null); return; } setHeld({ id, level }); setLevel(id, level); },
       paired: (a, b) => setNote({ text: ride.bandOf(a) === ride.bandOf(b) ? 'Now they swim together' : `The ${call(ride.bandOf(a))} and the ${call(ride.bandOf(b))} play together` }),
@@ -81,7 +84,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   useEffect(() => { ride.height(st.tide); }, [ride, st.tide]);
   useEffect(() => { ride.levels(levels); });
   // The rain, the waves and the voices of the sea look as loud as they are, also when a fader or another song changed them.
-  useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.mixes, st.trims]);
+  useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.oceanMix, st.mixes, st.trims]);
   // Only arriving at a place chosen on the map can bring its song.
   useEffect(() => {
     crossTo(ride.at);
@@ -207,6 +210,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     </div>
     {pulling !== null && <p className="ocean-big" role="status"><b>{time}</b><span>{ends()}</span></p>}
     <h1 ref={name} className="ocean-name" data-on={!words && pulling === null && !out && (named || open || !sounds && !dark) || undefined}><span>{title}</span><button type="button" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
+    {there && (sounds || !greets) && <AnimalNames hidden={away || dark || out} thread={!held && (lesson || open || flow !== null)} ride={ride} open={open} always={!!st.alwaysNames} held={held} />}
     {held && <Held ride={ride} held={held} />}
     <TideThread ride={ride} value={flow ?? st.tide}
       show={!away && !dark && !out && !held && (flow !== null || open || lesson)}
