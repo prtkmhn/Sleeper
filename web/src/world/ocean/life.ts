@@ -64,6 +64,7 @@ export interface Around {
   /** 0..1, how strongly each family's own notes sound now. */ notes: readonly number[];
   /** 0 calm .. 1 full; 0..1 everybody rests; 1 or less for those who want little motion. */ full: number; rest: number; still: number;
   floor: { land(x: number, z: number): number };
+  parcel?: Float32Array;
   /** You fly over the clouds: up there they are the floor, and there is no surface over anybody. */ sky?: boolean;
   /** This body has been made. Who passes by comes only then. */ has?(id: string): boolean;
 }
@@ -438,7 +439,7 @@ export class Life {
     a.open += (a.free - a.open) * Math.min(1, dt * 1.8);
     // When you climb or dive, what lies ahead of you lies higher or lower too.
     let lx = I.x * a.open, lz = I.z * a.open, ly = I.y - (a.hand ? 0 : clamp(lz, -9, 3) * Math.tan(o.climb) * .7);
-    let tx = o.x + c * lx - s * lz, ty = o.y + ly, tz = o.z + s * lx + c * lz; const along = Math.cos(o.climb) * o.speed, rise = Math.sin(o.climb) * o.speed, vx = s * along - w_ * (s * lx + c * lz), vz = -c * along + w_ * (c * lx - s * lz), sx = s * along * carry, sz = -c * along * carry;
+    let tx = o.x + c * lx - s * lz, ty = o.y + ly, tz = o.z + s * lx + c * lz; const along = Math.cos(o.climb) * o.speed, rise = Math.sin(o.climb) * o.speed, vx = s * along - w_ * (s * lx + c * lz), vz = -c * along + w_ * (c * lx - s * lz), sx = s * along * carry + (o.sky ? 0 : o.parcel?.[2] ?? 0), sz = -c * along * carry + (o.sky ? 0 : o.parcel?.[3] ?? 0);
     const game = this.game;
     if (game && q < 0 && a.mate < 0 && !a.hand) {
       if (a.id === game.a) { const b = this.of(game.b); if (b) { tx = b.p[0] - Math.sin(b.way) * (.3 + .5 * (b.kind.size + kind.size)); ty = b.p[1] + .1; tz = b.p[2] + Math.cos(b.way) * (.3 + .5 * (b.kind.size + kind.size)); I.push = 1.35; I.quick *= 1.3; } }

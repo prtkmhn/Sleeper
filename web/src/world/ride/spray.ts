@@ -14,7 +14,13 @@ const VS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(loc
 void main(){vec3 v=V*(a.xyz-cam);float z=max(.3,-v.z),r=max(least,a.w*F/z),R=r+blur*abs(1./z-1./focus);q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;kind=b.y;seed=b.z;
  float k=b.x*min(1.,r*r/(R*R)*(kind>.5&&kind<1.5?1.:2.2))*smoothstep(.35,1.2,-v.z);c=vec4(d.rgb*(kind>1.5?vec3(1.):tint)*k,k*d.a);vec2 p=v.xy/z*F+q*R;gl_Position=vec4(p.x/asp,p.y,0.,-v.z>.3?1.:-1.);}`;
 const FS = `in vec2 q;in vec4 c;in float kind,seed;out vec4 o;void main(){float d=length(q),s;if(d>1.)discard;
- if(kind<.5){float e=smoothstep(1.,.90,d),r=smoothstep(.72,.97,d);s=e*(.05+.42*r*r*(.6+.4*q.y))+.9*smoothstep(.17,.0,length(q-vec2(-.36,.46)))+.25*smoothstep(.30,.0,length(q-vec2(.34,-.5)));}
+ if(kind<.5){
+  vec2 p=q*vec2(.95,1.+.14*seed);p.x+=.12*p.y*p.y*sin(seed*8.);
+  float u=length(p),edge=smoothstep(.65,.96,u)*(1.-smoothstep(.90,1.,u));
+  float glint=max(0.,dot(p,vec2(-.48,.88)));
+  s=edge*(.033+.52*glint*glint+.096*max(0.,-p.y))+.026*(1.-smoothstep(.64,.98,u));
+  s+=.72*smoothstep(.20,.0,length(p-vec2(-.35,.56)))+.18*smoothstep(.28,.0,length(p-vec2(.30,-.59)));
+ }
  else if(kind<1.5){s=1.-d;s*=s*(3.-2.*s);}
  else s=exp(-d*d*7.)*1.1-.001;o=c*max(s,0.);}`;
 export const SPRAY: [string, string] = [VS, FS];

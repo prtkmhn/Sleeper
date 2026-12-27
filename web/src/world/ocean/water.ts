@@ -14,7 +14,7 @@ export const endless = (src: string) => src.replaceAll('-v.z*1.002-.2002', '-v.z
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `realm`: the depth the light is meant for, and how much of all this is the deep, the ice and the fire (below.ts).
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-export const SEA = `uniform float dusk;uniform vec2 at,face,midst;uniform float kel,thin,spin,flow;uniform vec4 realm;${groundSource('uniform float basin;')}
+export const SEA = `uniform vec4 tideway;uniform float rise;uniform float dusk;uniform vec2 at,face,midst;uniform float kel,thin,spin,flow;uniform vec4 realm;${groundSource('uniform float basin;')}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -22,11 +22,13 @@ const float TAU=6.2831853;
 // How far the slow swell has pushed the water here, and how fast it pushes now.
 vec2 surge(vec2 q){float a=T*.80-q.x*.232478+q.y*.100531,b=T*1.13+q.x*.307876+q.y*.069115;return vec2(.74*sin(a)+.30*sin(b),.74*cos(a)+.30*cos(b));}
 float roll(vec2 u){return sin(u.y*.496372+u.x*.169646-T*.78+3.*nz(u*.009).r)*.6+sin(u.y*.289027-u.x*.232478-T*.55)*.4;}
-float swell(vec2 u){vec2 v=u+2.6*(nz(u*.014+vec2(0.,T*.004)).rg-.5);return roll(u)*.40+.16*sin(v.y*1.256637-v.x*.339292-T*1.25)+.10*sin(v.y*2.073451+v.x*.948761-T*1.62)+.80*(nz(v*vec2(.041,.070)+vec2(-T*.0090,T*.0230)).g-.5)+.74*(nz(v*vec2(.127,.211)+vec2(T*.0170,T*.0370)).r-.5);}
+// The moving mound of water above the back just before it breaks through.
+float moundAt(vec2 u){vec2 d=inward(u-at);d.y+=.72;return rise*exp(-.83*d.x*d.x-.39*d.y*d.y);}
+float swell(vec2 u){vec2 v=u+2.6*(nz(u*.014+vec2(0.,T*.004)).rg-.5);return .48*moundAt(u)+roll(u)*.40+.16*sin(v.y*1.256637-v.x*.339292-T*1.25)+.10*sin(v.y*2.073451+v.x*.948761-T*1.62)+.80*(nz(v*vec2(.041,.070)+vec2(-T*.0090,T*.0230)).g-.5)+.74*(nz(v*vec2(.127,.211)+vec2(T*.0170,T*.0370)).r-.5);}
 vec4 show(vec3 v,float F,float asp){return vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}
 ${STIR}`;
 /** Where the glass itself dips into the sea there is a line across it: below it you still look through water. 1 above, -1 below. */
-export const LINE = `float line(vec2 p){if(abs(cam.y-UP)>.62)return sign(cam.y-UP);vec3 w=cam+vec3(p/F,-1.)*V*.5;vec2 q=place(w);return w.y-UP-.045*sin(q.x*3.1+T*2.1)-.035*sin(q.y*4.3-T*1.7)-.05*(nz(q*.19+T*.02).r-.5);}
+export const LINE = `float line(vec2 p){if(abs(cam.y-UP)>.62)return sign(cam.y-UP);vec3 w=cam+vec3(p/F,-1.)*V*.5;vec2 q=place(w);return w.y-UP-.115*rise*exp(-p.x*p.x*8.)-.045*sin(q.x*3.1+T*2.1)-.035*sin(q.y*4.3-T*1.7)-.05*(nz(q*.19+T*.02).r-.5);}
 `;
 
 const FALL = `normalize(sun+vec3(0.,1.15,.1))`;
@@ -50,7 +52,7 @@ vec3 soft(float y){float up=.5+.5*y;vec3 c=mix(shade,hor,.6)*(.45+.55*up)+top*.4
 // Where the ground is warm round the fire.
 float heat(vec2 q){return smoothstep(.40,.14,abs(nz(q*.013+.11).r-.5)*2.6+.35*(nz(q*.041+.53).g-.5));}
 vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=${FALL};float df=clamp(dot(g,L)*.82+.18,0.,1.);
- vec2 q=place(vec3(w.xz-L.xz*w.y*.9,0.).xzy);float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave)*exp(min(0.,w.y+5.)*.13);
+ vec2 q=above(w)-tideway.xy*.26;float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave)*exp(min(0.,w.y+5.)*.13);
  // Down there the light falls in slow wide pools.
  if(realm.z>.01)cloud=mix(cloud,.40+1.15*(1.-floes(above(w))),realm.z);
  if(realm.y>0.)cloud=mix(cloud,.30+.95*smoothstep(.36,.68,L0(q*.031+vec2(T*.0013,T*.0009)).r),realm.y);
@@ -98,7 +100,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=norma
 const prop: [string, string] = [`layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;layout(location=4) in vec4 A;layout(location=5) in vec4 B;uniform vec3 cam;${COMMON}${SEA}
 uniform mat3 V;uniform float asp,F,sway;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;invariant gl_Position;
 void main(){float c=cos(B.x),d=sin(B.x),ct=cos(B.y),st=sin(B.y),s=A.w;ax=mat3(c,0.,-d,0.,1.,0.,d,0.,c)*mat3(ct,st,0.,-st,ct,0.,0.,0.,1.);
- vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=surge(place(A.xyz)).x+flow*.5;vec2 b=inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
+ vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=.54*surge(place(A.xyz)).x+flow*.23;vec2 b=inward(tideway.zw)*1.72*bow+inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
  // What can bend makes way for the animal, and for the eye behind it.
  vec2 e_=cam.xz,o_=A.xz-e_*(1.-clamp(dot(A.xz-e_,-e_)/max(.01,dot(e_,e_)),0.,1.));float l_=length(o_),m_=smoothstep(2.8,.3,l_)*min(1.,sway*9.)*min(s,3.6)*.62*up;p.xz+=o_/max(l_,.05)*m_;p.y-=m_*.30;
  q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['if(lamps>0.){', EMBER + 'if(lamps>0.){'])];
@@ -115,10 +117,10 @@ const plant = (src: string): string => HEAD + src.slice(src.indexOf('float h1(fl
   .replace(/vec4 show\(vec3 w\)\{[^\n]*\n/, () => 'vec4 show(vec3 w){return show(V*(w-cam),F,asp);}\n').replaceAll('vec2(r.x,r.z-go)', 'place(r)').replaceAll('vec2(o.x,o.z-go)', 'place(o)');
 const blade: [string, string] = [swap(plant(KELP.more!.blade[0]), ['float far=length(o-cam),', 'float vl=veil(o);L*=vl;W*=vl;float far=length(o-cam),'],
   // They keep their shape while you swim around them, and lean where the stream goes.
-  ['a=k*2.39996+j*2.1+id+e2*.9', 'a=k*2.39996+j*2.1+id+e2*.9-spin'], ['a=h1(id+j*3.7+.5)*TAU', 'a=h1(id+j*3.7+.5)*TAU-spin'], ['vec2(1.,.45)*s*1.05', 'inward(vec2(1.,.45))*(s*1.05+flow*1.3)'],
+  ['a=k*2.39996+j*2.1+id+e2*.9', 'a=k*2.39996+j*2.1+id+e2*.9-spin'], ['a=h1(id+j*3.7+.5)*TAU', 'a=h1(id+j*3.7+.5)*TAU-spin'], ['vec2(1.,.45)*s*1.05', 'inward(vec2(1.,.45)*(s*.67+flow*.48)+tideway.zw*2.35)'],
   ['o=vec3(r.x+(e-.5)*4.2,UP-.05-.16*e2,r.z+(e3-.5)*3.6);o.x+=surge(place(r)).x*.75;', 'o=r;o.xz+=inward(vec2((e-.5)*4.2+surge(place(r)).x*.75,(e3-.5)*3.6));o.y=UP-.05-.16*e2;']),
 `in vec3 n,w,tone;in vec2 b;in float ao;out vec4 o;uniform vec3 cam;uniform float weed;${COMMON}${AIR}${KELP.more!.blade[1].slice(KELP.more!.blade[1].indexOf('void main(){')).replaceAll('FALL', FALL)}`];
-const stem: [string, string] = [swap(plant(KELP.more!.stem[0]), ['a=h1(id+j*3.7+.5)*TAU', 'a=h1(id+j*3.7+.5)*TAU-spin'], ['vec2(1.,.45)*s*1.05', 'inward(vec2(1.,.45))*(s*1.05+flow*1.3)']),
+const stem: [string, string] = [swap(plant(KELP.more!.stem[0]), ['a=h1(id+j*3.7+.5)*TAU', 'a=h1(id+j*3.7+.5)*TAU-spin'], ['vec2(1.,.45)*s*1.05', 'inward(vec2(1.,.45)*(s*.67+flow*.48)+tideway.zw*2.35)']),
 `in vec3 w,n;in float t;out vec4 o;uniform vec3 cam;${COMMON}${AIR}${VEIL}void main(){if(veil(w)<.5)discard;${KELP.more!.stem[1].slice(KELP.more!.stem[1].indexOf('void main(){') + 12)}`];
 
 /** Everything behind what is solid. From below: the skin of the sea, a mirror that opens to the sky high up and around the sun, with leaves lying on it over the forest.
@@ -145,7 +147,7 @@ const vec2 S[9]=vec2[9](vec2(.5,0.),vec2(.06,.17),vec2(.06,-.17),vec2(.06,.17),v
 void main(){float f=float(gl_InstanceID);vec3 e=vec3(h(f),h(f+31.),h(f+57.))*2.-1.;e*=(.55+.45*h(f+3.))*(1.+scare*1.6);
  // The turn runs through them like a wave, first one and then the next.
  float u=T*.32+e.x*1.1-e.z*.8;vec3 q=e*wide;q.y+=.42*sin(q.x*.9+T*.50)+.25*sin(q.z*1.3-T*.38);vec3 d=normalize(ahead+vec3(.45*sin(u),.16*sin(u*1.7),.35*cos(u*1.3))+e*scare);flash=pow(abs(sin(u*2.+q.x*.8)),6.);
- vec3 c=mid+vec3(inward(q.xz),q.y).xzy;d.xz=inward(d.xz);float s=size*(.8+.4*h(f+11.));vec2 v=S[gl_VertexID%9];b=v;float beat=sin(T*(7.+6.*flow+9.*scare)*(.8+.4*h(f))+f*5.+v.x*3.)*.12*smoothstep(.2,-.5,v.x);
+ vec3 c=mid+vec3(inward(q.xz+tideway.xy*.71),q.y).xzy;d.xz=inward(d.xz);float s=size*(.8+.4*h(f+11.));vec2 v=S[gl_VertexID%9];b=v;float beat=sin(T*(7.+6.*flow+9.*scare)*(.8+.4*h(f))+f*5.+v.x*3.)*.12*smoothstep(.2,-.5,v.x);
  vec3 side_=normalize(cross(d,vec3(0.,1.,0.)));w=c+(d*v.x+vec3(0.,1.,0.)*v.y+side_*beat)*s;gl_Position=show(V*(w-cam),F,asp);}`,
 `in vec3 w;in vec2 b;in float flash;out vec4 o;uniform vec3 cam,tone;${COMMON}${AIR}
 void main(){vec3 al=mix(tone*.5,tone,smoothstep(.10,-.12,b.y));vec3 c=al*day(w,normalize(vec3(0.,.55+b.y*2.,.6)),1.)*.92+(lit*.5+sunc*.6)*flash*.7*tone;o=air(c,w,cam,1.);}`];
@@ -154,9 +156,9 @@ void main(){vec3 al=mix(tone*.5,tone,smoothstep(.10,-.12,b.y));vec3 c=al*day(w,n
 const stream: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform mat3 V;uniform float F,asp,focus,blur,least,size,run;out vec2 q;out float len,v;float h(float n){return fract(sin(n*78.233)*43758.5453);}
 void main(){float i=float(gl_InstanceID),near=step(h(i+2.2),.16);vec2 B=vec2(mix(22.,8.,near)),o_=vec2(h(i),h(i+.7))*B;
  // It fills a box that goes with you; whoever drops out behind comes in again ahead.
- vec2 z=mod(o_-at+vec2(.22*sin(T*.3+i),0.),B)-B*.5;z=inward(z)+vec2(0.,-B.x*.22);vec3 c=vec3(z.x,mod(h(i+.4)*13.+T*.02*(.5+h(i+3.))-.0,13.)-7.+cam.y*.5,z.y);c.y+=.10*sin(T*.41+i*2.);
+ vec2 z=mod(o_-at+tideway.xy+vec2(.092*sin(T*.3+i),0.),B)-B*.5;z=inward(z)+vec2(0.,-B.x*.22);vec3 c=vec3(z.x,mod(h(i+.4)*13.+T*.02*(.5+h(i+3.))-.0,13.)-7.+cam.y*.5,z.y);c.y+=.10*sin(T*.41+i*2.);c.y+=cam.y*.5;
  vec3 a=V*(c-cam),b=V*(c-vec3(0.,0.,run)-cam);float d=max(.25,-a.z),s=size*(.45+h(i+9.));vec2 A=a.xy/d*F,E=b.xy/max(.25,-b.z)*F,dir=A-E;len=length(dir);dir=len>1e-4?dir/len:vec2(1.,0.);
- float r=max(least,s*F/d),R=r+blur*abs(1./d-1./focus);v=min(1.,r*r/(R*R)*1.6)*smoothstep(.35,1.1,d)*(1.-smoothstep(9.,17.,d))*(.4+.6*h(i+5.))*min(1.,1.6*R/(R+len)+.25*flow)*step(c.y,UP);
+ float r=max(least,s*F/d*(1.+near*.29)),R=r+blur*abs(1./d-1./focus);v=min(1.,r*r/(R*R)*1.6)*smoothstep(.35,1.1,d)*(1.-smoothstep(9.,17.,d))*(.4+.6*h(i+5.))*min(1.,1.6*R/(R+len)+.25*flow)*step(c.y,UP);
  vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec2 o=dir*(k.x*(R+.5*len))+vec2(-dir.y,dir.x)*k.y*R;q=vec2(k.x*(1.+.5*len/R),k.y);len=.5*len/R;vec2 P=(A+E)*.5+o;gl_Position=vec4(P.x/asp,P.y,step(-.25,a.z)*4.,1.);}`,
 `in vec2 q;in float len,v;out vec4 o;uniform vec3 c;void main(){float d=length(vec2(max(0.,abs(q.x)-len),q.y));o=vec4(c*v*smoothstep(1.,.45,d),0);}`];
 /** Ribbons of the stream: long soft bands of light that run past you, wide and slow, or quick and many. */

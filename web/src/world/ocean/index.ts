@@ -4,6 +4,7 @@ import type { World, WorldHost, WorldLights, WorldSceneInput } from '../index';
 import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
 import { controls, everyFrame, FramePace } from '../pace';
+import { current, habitats, plantBed, sunRest, tintWorld } from './ecology';
 import { TideInk } from '../tide';
 import { curves, type Spot } from '../ride';
 import { apply, clouds, compile, forget, type GL, nextFrame, type Paint, turn, use, type Value } from '../ride/gl';
@@ -177,13 +178,21 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
         it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: -angle,
           s: size, id: (index * .618 + Math.abs(side * .13)) % 1, t: 0 });
       };
+      plantBed(habitats[at], k.id, index, k.size[1], add);
       if (k.id === 'arch' || k.id === 'deep-arch' || k.id === 'ice-arch') {
-        add(index % 3 ? 17 : 0, 0, 18 + 1.4 * Math.sin(index * 1.6));
+        // A short arch on a shallow shelf cannot safely span the route.
+        // Keep the opening to one side rather than squeezing the lens.
+        const shallow = k.id === 'arch' && (UP - .6 - ground.land(x,z)) / .83 < 16.5;
+        add(index % 3 || shallow ? 17 : 0, 0, 18 + 1.4 * Math.sin(index * 1.6));
       } else if (k === PLANT || k.id === 'fire-chimney') {
         for (const sign of [-1, 1]) for (let i = 0; i < 4; i++)
           add(sign * (4 + .45 * i), i * 2 - 3, (k === PLANT ? 1.25 : 11) * (1 + .15 * Math.cos(i + index)));
       }
     }
+    // An exposed crown would read as an island during a leap.
+    // Scale both the visible arch and its collision volume together.
+    if (k.id === 'arch') for (const arch of it.all)
+      arch.s = Math.min(arch.s, Math.max(1, (UP - .6 - arch.y)/.83));
     return true;
   }
   const surveyAll = (sight: number, dist: number) => { for (const k of kinds) survey(k, sight, dist, true); };
@@ -215,6 +224,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   // ---- the sea is the mix (weather.ts), and the Journey of Life (ages.ts)
   const weather = new Weather(), ages = new Ages();
   /** The clock of the water: it stands nearly still while a breath is held. */
+  const parcel = new Float32Array(4);
+  let timed = false, settling = 0;
   let tide = 0, stirs = 1, breathed = 0, morning = 0;
   function scene_(s: WorldSceneInput): void {
     const age = ageOf(s.mode); weather.outside(age < 0 ? s.weather : undefined, age < 0 ? clamp(((s.night ?? 0) - .25) / .6) : 0); morning = age < 0 ? 0 : clamp((.92 - (s.night ?? .92)) / .75);
@@ -225,7 +236,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   /** Back in your own sea: said once the last of the Journey has gone out of the picture. */
   let home: string | null = null, journeyFrom: string | null = null;
   function live(dt: number): void {
-    const rate = Math.abs(breath - breathed) / dt; breathed = breath; stirs = toward(stirs, mix(1, clamp(.10 + rate * 5), calm), dt * 3); tide = (tide + dt * stirs) % 3600;
+    const rate = Math.abs(breath - breathed) / dt; breathed = breath; stirs = toward(stirs, mix(1, clamp(.10 + rate * 5), calm), dt * 3); tide = (tide + dt * stirs * (1 - .72 * settling)) % 3600;
     weather.step(dt, { music, beat: beat?.beat, calm, breath });
     if (ages.step(dt, morning)) ocean.put!({ x: STAGE.x, z: STAGE.z, y: STAGE.y, way: STAGE.way });
     if (home && ages.much <= 0) { host.onArrive?.(home, ''); home = null; if (journeyFrom) { arriveIn(journeyFrom); journeyFrom = null; } }
@@ -299,11 +310,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     full = toward(full, fullGo, dt * 1.6); far = toward(far, farGo, dt * 3.2);
     if (menuT < 1) { menuT = Math.min(1, menuT + dt / VEIL); menu = mix(menuFrom, menuGo, ease(menuT)); }
     calm = toward(calm, calmGo, dt * 1.5); if (calm < .002) calm = 0;
-    rest = toward(rest, restGo, dt * .7); if (restGo && rest > .97) restGo = 0;
+    settling = toward(settling, Math.max(dark, sunRest(sunH, timed)), dt * .59);
+    current(parcel, tide, full * (1 - settling));
+    rest = toward(rest, Math.max(restGo, settling), dt * .7); if (restGo && rest > .97) restGo = 0;
     for (let i = 0; i < 4; i++) glow[i] *= Math.exp(-dt * .9);
     tilt = tilt.map((v, i) => toward(v, tiltGo[i], dt * 5)); ring[2] += dt * 4.2; ring[3] *= Math.exp(-dt * .55);
     // While a breath is held everything rests in the water.
-    const flows = mix(1, .12 + .88 * stirs, calm);
+    const flows = mix(1, .12 + .88 * stirs, calm) * (1 - .64 * settling);
     swim.step(dt * flows, beat, me.rate * (.75 + .5 * full), Math.max(rest, calm * .7));
     // The stream carries you: hardly at all when it is calm, and full it is a ride.
     const x0 = drive.x, y0 = drive.y, z0 = drive.z, way0 = drive.way;
@@ -313,7 +326,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     drive.step(dt, { stick: calmGo ? { x: 0, y: 0 } : stick ? hold : null, cruise: cruiseAt(full) * flows, size: small, beat: me.rate, song: at, floor: ground, pillars, still });
     if (drive.dry === wet) { wet = !wet; above.hit(drive.x, drive.z, Math.sin(drive.climb) * drive.speed, small, drive.way, drive.speed); if (wet) plunge(); }
     if (sightBefore !== drive.passage.latest) {
-      for (const k of kinds) if (k.id.endsWith('arch') || k === PLANT || k.id === 'fire-chimney') survey(k, TIERS[pace.tier][1], distOf(), true);
+      for (const k of kinds) if (k.id.endsWith('arch') || k === PLANT || k.id === habitats[at].landmark || k.id === habitats[at].undergrowth || k.id === 'fire-chimney') survey(k, TIERS[pace.tier][1], distOf(), true);
     }
     slide(ground, drive, small, dt, slidX);
     drive.limitStep(x0, y0, z0, dt);
@@ -331,16 +344,20 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const bob = mix(.09 * Math.sin(time * .55) * still, (breath - .45) * .95, calm), sway = Math.sin(time * .32) * still, k = calmly.matches ? .5 : 1, sharp = agility(small, me.rate), [mid, headFar, tailFar] = me.kind.flex;
     const dist = distOf(), close = clamp(1 - far * 3);
     slidX = Math.tan(.5 * Math.min(asp, .62) * helm.side / F * .62) * Math.min(dist, 8) * close;
-    const lie = -helm.bank * (.42 + .34 * sharp) * k - helm.drift * .05 * k + .035 * sway, turned = helm.yaw * .34 + helm.drift * .05, nod = drive.climb + .05 * Math.cos(time * .55) * still + calm * .08 * (breath - .5) + .022 * Math.cos(swim.stroke) * (1 - swim.fast * .6);
+    // The broad back planes into the return dive. Its momentum
+    // carries it down more steeply than the line of the spine.
+    const dive = ease(clamp((-drive.climb-.23)/.61)) * ease(clamp((drive.y-UP+6)/4));
+    const angle = mix(drive.climb, .53*Math.tanh(drive.climb/.53), dive);
+    const lie = -helm.bank * (.42 + .34 * sharp) * k - helm.drift * .05 * k + .035 * sway, turned = helm.yaw * .34 + helm.drift * .05, nod = angle + .05 * Math.cos(time * .55) * still + calm * .08 * (breath - .5) + .022 * Math.cos(swim.stroke) * (1 - swim.fast * .6);
     arc = [headFar * helm.head * 1.25, tailFar * helm.tail * 1.35, mid];
     if (chosen && me.up >= 1 && arrive >= 1 && made(KIND[chosen])) change(turned, nod, lie);
     me.step(dt, { stroke: swim.stroke, reach: swim.reach, fast: swim.fast, full, rest: Math.max(rest, calm * .7), speed, turn: helm.head, sky: drive.dry }); small = between(smallWas, me);
     body = { C: [sway * .10 + slidX, drive.y + bob - .30 * rest + .035 * swim.push * (1 - .6 * swim.fast), (1 - ease(arrive)) * 7], M: pose(turned, nod + me.nod, lie), S: me.ride.size };
     // You lean before it does, bend low when it is fast, and look after whoever you touched.
     const base = -helm.bank * (.30 + .24 * sharp) * k, face = watched && time < watchedTo ? life.of(watched.id) : undefined, to = face && seen(face.p, drive);
-    rider.step(dt, { ask: stick ? hold.x : helm.head, lies: helm.bank, speed, fast: swim.fast, full, climb: drive.climb, push: swim.push, rest: Math.max(rest, calm), still, look: to ? [Math.atan2(to[0] - body.C[0], -to[2]) - turned, -Math.atan2(to[1] - body.C[1] - .9, Math.hypot(to[0] - body.C[0], to[2]))] : null, turn: drive.rate });
+    rider.step(dt, { ask: stick ? hold.x : helm.head, lies: helm.bank, speed, fast: swim.fast, full, climb: angle, push: swim.push, rest: Math.max(rest, calm), still, look: to ? [Math.atan2(to[0] - body.C[0], -to[2]) - turned, -Math.atan2(to[1] - body.C[1] - .9, Math.hypot(to[0] - body.C[0], to[2]))] : null, turn: drive.rate });
     rider.wear.bow[1] += weather.leans(drive.way);
-    sit = { M: pose(turned + rider.yaw, drive.climb * .8 - .02 + rider.nod, base + rider.roll), bow: rider.wear.bow };
+    sit = { M: pose(turned + rider.yaw, angle * .8 - .02 + rider.nod, base + rider.roll), bow: rider.wear.bow };
 
     // ---- the eye: behind you and a little above; it looks up when you rise and down when you dive
     // Lower the eye before the rider passes under the arch and keep it
@@ -361,24 +378,35 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     let y = body.C[1] - lifted_ * .5 + .32 + Math.sin(lift + gaze.rise) * near;
     const ex = drive.x - s * cz, ez = drive.z + c * cz, /* over a stone, never up a whole wall */ under = Math.min(ground.land(ex, ez) + .7, y + 1.2 * close + 40 * (1 - close)); if (y < under) y = under;
     // It goes through the surface with you, quickly, and never stays in it.
-    y = drive.dry && above.ready ? Math.max(y, UP + 1) : Math.min(y, UP - .75, Math.max(under, ground.roof(ex, ez) - .5));
+    if (drive.jumping && above.ready && !drive.aloft) {
+      // Let the lens meet the surface progressively. A hard constraint
+      // on each side of the waterline would move the eye by 1.75 m.
+      const through = ease(clamp((drive.y - UP + 1.9) / 3.8));
+      const below = Math.min(y, UP - .73, Math.max(under, ground.roof(ex, ez) - .5));
+      y = mix(below, Math.max(UP + .97, y), through);
+    } else y = drive.dry && above.ready ? Math.max(y, UP + 1) : Math.min(y, UP - .75, Math.max(under, ground.roof(ex, ez) - .5));
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam = [tilt[0] * 1.6 - .25 * helm.view * still * close, Math.max(under - .2, eyeY), cz];
     // Whatever moves here: the eye is never in the rock or the ice, and never behind it.
     if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz], slidX); if (at[2] !== cz) { cam = [at[0], body.C[1] + .3 + at[1], at[2]]; eyeY = cam[1]; } }
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
-    const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cam[2]) - Math.atan(mix(.50 + .22 * drive.climb * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2));
+    const leap = drive.jumping ? ease(clamp((drive.y - UP + 4)/3)) : dive;
+    const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cam[2]) - Math.atan(mix(.50 - .10 * leap + .18 * angle * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2 + leap*1.8));
     V = viewOf(down + .010 * Math.sin(time * .23) * still - tilt[1] * .3, clamp(roll + .005 * Math.sin(time * .37) * still, -MAX_ROLL, MAX_ROLL), tilt[0] * .25);
     above.step(dt, cam[1], drive.y, Math.sin(drive.climb) * speed);
 
     // ---- everything loose in the water stays where it is while you swim on and turn
     const mx = drive.x - x0, mz = drive.z - z0, s0 = Math.sin(way0), c0 = Math.cos(way0), rx = c0 * mx + s0 * mz, rz = c0 * mz - s0 * mx;
     if (Math.abs(turned_) < 1) { spray.shift(-rx, -rz, turned_); const q = Math.cos(turned_), w = Math.sin(turned_), a = ring[0] - rx, b = ring[1] - rz; ring[0] = q * a + w * b; ring[1] = q * b - w * a; }
+    if (!drive.dry) {
+      const cs = Math.cos(drive.way), sn = Math.sin(drive.way);
+      spray.shift((cs*parcel[2] + sn*parcel[3])*dt*flows, (cs*parcel[3] - sn*parcel[2])*dt*flows, 0);
+    }
     spray.step(dt, 0);
     bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
-    life.step(dt * flows, { sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
+    life.step(dt * flows, { parcel, sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
@@ -419,7 +447,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
   }
 
   /** Back in the water it takes a cloud of air down with it. */
-  const plunge = () => { for (let i = 0; i < 46; i++) spray.add(REEF.trail!, [body.C[0] + (Math.random() - .5) * 1.6, UP - .3 - Math.random() * 1.6, (Math.random() - .5) * 3], [(Math.random() - .5) * 1.4, -1.6 * Math.random(), (Math.random() - .5) * 1.4], 1.3, .6 + .4 * Math.random()); };
+  const plunge = () => { for (let i = 0; i < 36; i++) spray.add(REEF.trail!, [body.C[0] + (Math.random() - .5) * 1.6, UP - .3 - Math.random() * 1.6, (Math.random() - .5) * 3], [(Math.random() - .5) * 1.4, -1.6 * Math.random(), (Math.random() - .5) * 1.4], 1.3, .6 + .4 * Math.random()); };
   let shape = paint.body;
   const animal = (b: Body | undefined, ...u: Record<string, Value>[]) => { if (!b) return; gl.bindVertexArray(b.mesh.vao); use(gl, shape, com, b.wear, ...u); gl.drawElements(gl.TRIANGLES, b.mesh.count, b.mesh.indexType, 0); };
   const com: Record<string, Value> = { F, dry: 0, fine: 1, arc: NONE3, bow: NONE2, N: noise, N3: units.uNoise, most: half ? 1e3 : 1, wind: NONE3, lamps: 0 };
@@ -508,11 +536,13 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     realm = realmOf(PLACES[at].x, drive.y, PLACES[at].z, ground);
     const P = lightOf(), night = Math.max(1 - ease(light / .34), realm[1] * .85), dist = Math.min(distOf(), PULLED), high = cam[1] > UP, airy = above.ready && cam[1] > UP - .62, watery = !airy || cam[1] < UP + .62, through = high ? clamp(1 - (cam[1] - UP - 1) / 4.5) : 1, sunken = through > 0;
     Object.assign(P, weather.light(ages.light(P, light), above.airy));
+    const habitat = habitats[at];
+    tintWorld(P, habitat.dye, hour, day, settling);
     // The sun or the moon. It hangs in the water ahead of you, whichever way you look, and its height is the time.
-    const el = mix(14.6, 29.5, sunH) * DEG, az = Math.atan(.30 * asp / F) - drift, sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
-    const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(sy, high ? -.95 : .10, .72);
+    const el = mix(13.1, 31, sunH) * DEG - .28 * settling, az = Math.atan(.30 * asp / F) - drift + .11 * Math.sin((hour - 12) * Math.PI / 12), sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
+    const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(sy, high ? -.95 : .10 - .34 * settling, .72);
     // In the sky too the clock is never out of sight: the sun itself comes in as far as it must.
-    if (high) ray(ox, oy).forEach((v, i) => { sun[i] = v; });
+    if (high || Math.abs(ox - sx) + Math.abs(oy - sy) > .0001) ray(ox, oy).forEach((v, i) => { sun[i] = v; });
     if (grip > 0) { const e = ease(grip), to = ray(hung.x * asp, hung.y); ox = mix(ox, hung.x * asp, e); oy = mix(oy, hung.y, e); sun.forEach((v, i) => { sun[i] = mix(v, to[i], e); }); }
     sunAt = { x: ox / asp, y: oy, r: R };
     if (!stands.size) surveyAll(sight, dist);
@@ -522,7 +552,9 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     const wx = ((drive.x % 1000) + 1000) % 1000, wz = ((drive.z % 1000) + 1000) % 1000;
     // The finest of the floor lies between you and the eye.
     const midst = [wx - Math.sin(drive.way) * dist * .45, wz + Math.cos(drive.way) * dist * .45], brink = ground.rift(drive.x, drive.z), laid = ringsOf(dist, pace.tier, midst, brink > -.6 && brink < 1.3);
-    Object.assign(com, P, { basin: ground.basin, midst, asp, V, cam, T: time, go, night, sun, song: ring, lamp: flame, sat: seat, look, snd: music, fine: pace.tier < 2 && !room ? 1 : 0, at: [wx, wz], face: [Math.cos(drive.way), Math.sin(drive.way)], kel, thin, dusk: duskAt(light), spin: drive.way, flow: full, realm, lamps: realm[1] * .9 }, above.common(cam, slidX));
+    Object.assign(com, P, { tideway: parcel, cloudShape: habitat.sky ?? 0,
+      rise: drive.jumping ? clamp((drive.y - UP + 2.6)/2.6) * clamp((UP + 1.4 - drive.y)/1.4) * clamp(drive.climb * 1.7) : 0,
+      basin: ground.basin, midst, asp, V, cam, T: time, go, night, sun, song: ring, lamp: flame, sat: seat, look, snd: music, fine: pace.tier < 2 && !room ? 1 : 0, at: [wx, wz], face: [Math.cos(drive.way), Math.sin(drive.way)], kel, thin, dusk: duskAt(light), spin: drive.way, flow: full, realm, lamps: realm[1] * .9 }, above.common(cam, slidX));
     const fog = Math.max(weather.real.fog * .9, ages.haze * ages.much); Object.assign(com, weather.told(ages.bare * ages.much), { T: tide, thin: thin * (1 + 1.7 * fog), flow: full + .45 * Math.min(1.5, weather.seen('wind')) * (.8 + .2 * Math.sin(time * .7)), cloud: weather.clouds(com.cloud as number[]) });
     const lifted = glow.map((v, i) => Math.min(1.5, v + .30 * music[i] * (.4 + .6 * night)));
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -566,7 +598,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     if (watery) { gl.depthMask(false); draw(paint.sky, com); }
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
     if (!high) {
-      cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .88 * dark) * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       // What stands close passes before it; the haze far off never cuts it in half.
       orb(1 - .2 / 30, 1); depths.clear(below);
       glassy.draw(life.all, { com, tall: h, tier: pace.tier, cam }, me.kind.glass && present() ? { C: body.C.map((v, i) => v + me.off[i]) as V3, M: body.M, S: me.ride.size, lift: lifted } : undefined);
@@ -643,7 +675,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
     get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest && !q.sound), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: p ? life.close[b] * clamp(1.26 - .061 * Math.hypot(p[0], p[1] - drive.y, p[2])) : 0, name: KIND[c.kind].name }; }); },
     bandOf: (who) => { const a = life.of(who); return a && !a.guest ? a.band : -1; },
-    get clock() { return sunGo; }, get away() { return distOf(); },
+    get air() { return above.airy; }, get clock() { return sunGo; }, get away() { return distOf(); },
     get spots() { return Object.keys(SPOTS).map((id) => { const [x, y] = onGlass(sight_, SPOTS[id]); return { song: id, x, y, far: Math.hypot(...wayTo(id, drive.x, drive.z)) }; }); },
     pick(nx, ny) {
       const x = nx * asp, y = ny, slack = .05, reach = 88 / Math.max(300, canvas.clientHeight), wide = bodies.get(me.body)?.wide ?? [.2, .25, .2, .2], on = (q: number, up = 0) => glass(apply(body.M, curves([q, up, 0], arc).map((v) => v * body.S)).map((v, k) => v + body.C[k]));
@@ -680,7 +712,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     where(who) { const a = life.of(who); if (!a) return undefined; const c = glass(seen(a.p, drive)); return [c[0] / asp, c[1]]; },
     get with() { return ocean.heard.flatMap((h, slot) => h.close > .05 ? [{ slot, voice: h.voice, pan: h.pan }] : []); },
     gather() { wake(); life.gather(); restGo = 0; }, scatter() { wake(); life.scatter(); for (const q of sheets) q.scare = 1; }, settle() { wake(); restGo = 1; },
-    sun(h, now, dusk = false) { if (Math.abs(h - sunGo) > .004) wake(); sunGo = clamp(h); if (now) sunH = sunGo; darkGo = dusk ? 1 : 0; if (now && dusk) dark = 1; },
+    sun(h, now, dusk = false, timer = false) { timed = timer; if (Math.abs(h - sunGo) > .004) wake(); sunGo = clamp(h); if (now) sunH = sunGo; darkGo = dusk ? 1 : 0; if (now && dusk) dark = 1; },
     hold(at) { if (at && (!held || Math.hypot(at.x - hung.x, at.y - hung.y) > .002) || !at !== !held) wake(); held = at; if (at) hung = at; },
     parts(l, friends, now) { for (let i = 0; i < 4; i++) music[i] += ((l?.[i] ?? 0) - music[i]) * .22; for (let i = 0; i < 5; i++) notes[i] += ((friends?.[i] ?? 0) - notes[i]) * .4; beat = now; },
     get mounts() { return skyWorld(at) ? skyMounts : seaMounts; }, get mine() { return chosen || me.ride.id; },

@@ -38,6 +38,7 @@ export interface OceanView extends RideView {
   bandOf(who: number): number;
   /** 0 the time is up .. 1 no end: where the sun or the moon stands. */
   readonly clock: number;
+  readonly air?: number;
   /** Where the places lie on the glass, seen from far out. */
   readonly spots: { song: string; x: number; y: number; far: number }[];
   /** Metres from you to the eye. */

@@ -138,6 +138,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : '', left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null, clock = left !== null && s.playing && s.sessionId !== 'wakeup' ? countdown(left * 60000) : '', timed = useRef(false); timed.current = !!clock;
   useEffect(() => {
     const put = (ms: number) => {
+      player.surface(ride.air ?? 1);
       const w = innerWidth / 2, h = innerHeight / 2, g = guess(), a = ride.sunAt, far = ride.away > 34, X = (1 + a.x) * w, Y = (1 - a.y) * h, R = Math.max(a.r * h * 1.5, 30), q = where.current;
       const to = (el: HTMLElement | null, x: number, y: number) => { if (el) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
       to(sun.current, X, Y);
@@ -160,7 +161,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       const { strands, friends, pace } = player.telemetry, plays = getSession().playing;
       ride.parts(plays ? strands : undefined, plays ? friends : undefined, plays ? pace : undefined); setThere(ride.there);
     };
-    put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
+    put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); player.surface(1); };
   }, [ride]);
 
   // ---- the sun goes down with the time that is left
@@ -169,7 +170,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     if (pulling !== null) return;
     if (s.endingAt) asleep.current = !dawn; else if (s.playing) asleep.current = woken.current = false;
     if (s.endingAt && lit) setLit(false); // the next time it ends it is night again, also after it was woken once
-    if (asleep.current || covered) ride.sun(0, false, true); else ride.sun(dawn ? dawnAt(s.playing ? s.sessionProgress : 1) : woken.current && isNight(now) ? DIM : left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current);
+    if (asleep.current || covered) ride.sun(0, false, true); else ride.sun(dawn ? dawnAt(s.playing ? s.sessionProgress : 1) : woken.current && isNight(now) ? DIM : left === null ? restAt(new Date(now).getHours()) : heightOf(left), first.current, false, left !== null && !dawn);
     first.current = false;
   }, [ride, pulling, covered, left, now, s.endingAt, s.playing, dark, dawn, s.sessionProgress]);
   const grab = useRef<{ y: number; h: number; moved: boolean }>(), at = (y: number) => clamp(grab.current!.h + (grab.current!.y - y) / (innerHeight / 2) / (SUN[1] - SUN[0]));

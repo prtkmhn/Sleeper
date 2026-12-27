@@ -19,6 +19,17 @@ export class LullPlayer {
   seed = 0;
   private ctx?: AudioContext;
   private main?: GainNode;
+  private water?: BiquadFilterNode;
+  private air = 1;
+
+  /** A broad shelf with unity gain in air. Opening it can never lift
+   * the high end above the original recording or interrupt a fade. */
+  surface(air: number) {
+    if (air === this.air || (air > 0 && air < 1 && Math.abs(air - this.air) < .005)) return;
+    this.air = Math.max(0, Math.min(1, air));
+    if (this.water && this.ctx) this.water.gain.setTargetAtTime(2.8*(this.air-1), this.ctx.currentTime, .082);
+  }
+
   private previewing = false;
 
   /** Keep the engine, timer fades and selected output intact while a preview plays. */
@@ -109,6 +120,8 @@ export class LullPlayer {
     this.beds.detach();
     this.node?.disconnect();
     this.main?.disconnect();
+    this.water?.disconnect();
+    this.water = undefined;
     this.main = undefined;
     this.previewing = false;
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {});
@@ -144,7 +157,14 @@ export class LullPlayer {
     const ctx = new Ctx({ latencyHint: 'interactive' });
     this.ctx = ctx;
     const main = this.main = ctx.createGain();
-    main.connect(ctx.destination);
+    if (ctx.createBiquadFilter) {
+      const water = this.water = ctx.createBiquadFilter();
+      water.type = 'highshelf';
+      water.frequency.value = 2300;
+      water.gain.value = 2.8*(this.air-1);
+      main.connect(water);
+      water.connect(ctx.destination);
+    } else main.connect(ctx.destination);
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
     // A call or an alarm stops the sound on a phone. Once it lets go, the music comes back by itself.

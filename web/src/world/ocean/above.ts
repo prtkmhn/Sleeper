@@ -15,9 +15,17 @@ import { AIR, LINE, SEA } from './water';
 
 /** The clouds, and how much of them lies between two points. `cloud`: how high the heaps tower, how much is open, the wind (below 0: mist), nothing.
  *  `gate`: around which point, as you see it, they open; how wide, and how softly. Metres everywhere, height 0 where you glide. */
-const DECK = `uniform vec4 cloud,gate;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
+const DECK = `uniform float cloudShape;uniform vec4 cloud,gate;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
 float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-1.7)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
  cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(.42+.95*m.g)*(1.+.16*sin(T*.10+a.g*9.));
+ // A passage between banks, stepping stones, a clearing, or long
+ // parallel ridges. All wave vectors wrap on the kilometre chart.
+ float g=sin(.05026548*q.x+.03141593*q.y+.48*a.g);
+ float j=cos(.01884956*q.x-.06911504*q.y);
+ if(cloudShape==1.)cov*=.12+.88*smoothstep(.05,.51,abs(g));
+ if(cloudShape==2.){cov*=smoothstep(-.71,.52,g+j);heap*=1.21;}
+ if(cloudShape==3.)cov*=1.-smoothstep(.70,1.72,g+j);
+ if(cloudShape==4.)heap*=.42+.94*smoothstep(-.65,.78,j+.4*g);
  return -2.3+cov*(.40+1.30*b+heap*(3.7+1.9*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
 float seen(vec3 a,vec3 w){float s=1.;lod=1.;for(int i=0;i<6;i++){float f=1.-.018*exp2(float(i)*.95);if(w.y<CL-2.3&&i<3)f=(CL-2.1+.45*float(i)-a.y)/min(-.01,w.y-a.y);vec3 k=mix(a,w,clamp(f,0.,1.));float h=k.y-CL,d=min(deck(k)-h,(h+2.3)*1.6)-(1.-cov)*.7;s*=1.-.9*smoothstep(-.35,.45,d);}return s;}
 `;
@@ -42,6 +50,8 @@ vec3 heaven(vec3 r,float d){float y=max(r.y,0.),win=max(cloud.z,0.);vec3 c=air_(
 float waves(vec2 u,float far,out vec2 s){float n=nz(u*.012).r*7.;vec4 a=vec4(u.x*.238761+u.y*.691150,u.x*-.622035+u.y*1.130973,u.x*1.897522+u.y*1.759292,u.x*.094248-u.y*.389557)+n*vec4(.7,1.,1.5,.5)+T*vec4(.62,.83,1.2,.44),k=vec4(.24,.15,.09,.34)*vec4(1.,far,far*far,1.)*sqrt(far),D=cos(a)*k*(.55+.45*max(cloud.z,0.));
  s=vec2(dot(D,vec4(.2388,-.6220,1.8975,.0942)),dot(D,vec4(.6912,1.131,1.7593,-.3896)));return dot(sin(a),k);}
 vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s);
+ vec2 vM=inward(q-at)+vec2(0.,.72);
+ s-=abroad(vM*vec2(.83,.39))*moundAt(q);
  s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),-1.).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),-1.).gr-.5)*.30*(1.-t/70.);s*=.70+.30*win;
  // Where somebody broke through, rings run out and white water lies for a while.
  white=0.;for(int i=0;i<3;i++){vec4 k=wake[i];if(k.w<=0.)continue;vec2 v=q-k.xy;float R=length(v),w=1.+k.z*2.1,h=R-w;s+=v/max(R,.2)*sin(h*5.)*exp(-h*h*1.6)*.5*k.w;float n=nz(q*.23+k.xy*.1).r*.55+nz(q*.61-T*.01).g*.45;white+=k.w*smoothstep(.36+.30*(1.-k.w),.62+.22*(1.-k.w),n+.34*exp(-R*R/(1.5+k.z*2.4))+.16*exp(-h*h*3.))*smoothstep(w*1.35,w*.5,R);}
@@ -50,7 +60,7 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
  float deep_=UP-land(q),w=wood(q),l=lane(q);vec3 under=mix(shade,top,.55)*vec3(.34,.62,.70),shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
  under=mix(under,shoal,.62*exp(-max(0.,deep_-5.)*.16))*(1.-.22*l*(1.-w)*exp(-max(0.,deep_-7.)*.10));
  if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}
- under*=max(.5,.92+.5*a+.9*dot(s,vec2(-.35,.9)));
+ under*=max(.6,.96+.39*a+.53*dot(s,vec2(-.35,.9)));
  vec3 c=mix(under,mix(hor,top,1.-exp(-R.y*3.2)),fr),hv=normalize(sun-r);vec2 g=s+hv.xz/hv.y;float q_=.0022+.00009*t,path=dot(hv.xz/hv.y,hv.xz/hv.y);
  // The clouds throw their shade on it.
  lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);c*=.55+.45*dark;
@@ -102,14 +112,15 @@ void main(){float i=float(gl_InstanceID),t=from.w-.10*h(i+4.),a=h(i)*6.2832,m=st
  float life=smoothstep(0.,.05,t)*smoothstep(mix(1.9,1.35,m),mix(.8,.35,m),t)*step(${UP.toFixed(1)}-.12,w.y);
  vec3 b=V*(w-cam),e=V*go_;float z=max(.3,-b.z),s=mix(.007+.020*pow(h(i+8.),5.),.30+.75*t+.30*h(i+9.),m)*(.7+.3*kick.z),r=max(least,s*F/z);vec2 l=e.xy/z*F;float n=length(l);l=n>1e-3?l/n:vec2(0.,1.);
  // A drop that flies fast is drawn as the eye sees it: long and thin.
- float stretch=mix(1.+min(5.,n*.030*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(1.,4.,-b.z)*mix(.62,.17*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
+ float stretch=mix(1.+min(5.,n*.017*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(1.,4.,-b.z)*mix(.46,.22*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
  gl_Position=v>.004?vec4(P.x/asp*z,P.y*z,z-.2,z):vec4(2.,2.,2.,1.);}`,
 `in vec2 q;in float v,mist;out vec4 o;uniform vec3 c,glint;${COMMON}
 void main(){float d=length(q);if(d>1.)discard;float n=mist>.5?texture(N,q*.13+vec2(v*.3,T*.01)).r:1.,s=mist>.5?pow(1.-d,1.4)*smoothstep(.25,.75,n+.25*(1.-d)):smoothstep(1.,.55,d);float A=s*v;o=vec4((c+glint*(mist>.5?.12:.35))*A,A*(mist>.5?.8:.6));}`];
 
 /** Drops that run down the glass after it came out of the water. `wet`: seconds since. */
 const glass: [string, string] = [`uniform float asp,wet;out vec2 q;out float v;float h(float n){return fract(sin(n*47.31)*43758.5453);}
-void main(){float i=float(gl_InstanceID),r=.005+.016*pow(h(i+3.),3.),s=h(i+5.),run=wet*wet*(.10+.9*s*s)*(r*22.);vec2 c=vec2((h(i)*2.-1.)*asp,h(i+1.)*2.1-.85-run),k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;v=smoothstep(0.,.07,wet)*smoothstep(1.7,.35,wet+.7*h(i+7.));c+=k*r*vec2(1.,1.+min(.9,run*1.4));gl_Position=vec4(c.x/asp,c.y,0.,1.);}`,
+void main(){float i=float(gl_InstanceID),r=.0039+.018*pow(h(i+3.),4.),s=h(i+5.),run=wet*wet*(.10+.9*s*s)*(r*22.);vec2 c=vec2((h(i)*2.-1.)*asp,h(i+1.)*2.1-.85-run),k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;q.x+=.15*q.y*q.y*sin(i*1.9);q.y*=1.-.12*k.x;
+ v=smoothstep(0.,.11,wet)*smoothstep(2.1,.43,wet+.72*h(i+7.))*(.36+.54*min(1.,abs(c.x)/asp*2.));c+=k*r*vec2(1.,1.+min(.9,run*1.4));gl_Position=vec4(c.x/asp,c.y,0.,1.);}`,
 `in vec2 q;in float v;out vec4 o;uniform vec3 c,glint;void main(){float d=length(q);if(d>1.)discard;float e=smoothstep(1.,.70,d),g=smoothstep(-.9,.8,q.y);o=vec4(mix(glint,c*.7,g)*e*v*.34+glint*e*v*.7*smoothstep(.34,.0,length(q-vec2(-.30,.40))),e*v*.34);}`];
 
 const FULL = `out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`;
@@ -167,6 +178,10 @@ export const PELT = swap(body(BOTH, .2),
     c+=al*thin*fr*.12;
   }
   vec3 L=lamp-w;`],
+  // Use the same projected patch of moving sunlight on the
+  // creature and the sand underneath it, including through a turn.
+  ['vec2 z=w.xz*1.9+vec2(w.y*.8,go*-.55);vec3 k=fine>.5?vec3(threads(z),threads(z+.05),threads(z+.10)):vec3(threads(z+.05));',
+    'vec2 z=above(w)-tideway.xy*.26;vec3 k=vec3(.59*dapple(z,reach_));'],
   ['float nv=max(.02,dot(g,e));', hide + 'float nv=max(.02,dot(g,e));'],
   ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
 
@@ -242,7 +257,7 @@ export class Above {
   }
   /** What is left on the glass for a moment. */
   glass(asp: number, P: Palette): void {
-    const { gl, paint } = this; if (!paint || this.wet > 1.7) return;
+    const { gl, paint } = this; if (!paint || this.wet > 2.1) return;
     use(gl, paint.glass, { asp, wet: this.wet, c: P.top.map((v, i) => v * .4 + P.hor[i] * .5), glint: P.lit.map((v) => v * .8) }); gl.bindVertexArray(this.none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 40);
   }
   free(): void { if (this.small) { this.gl.deleteTexture(this.small.tex); this.gl.deleteFramebuffer(this.small.fb); this.small = undefined; } }

@@ -54,7 +54,7 @@ export interface RideView {
   scatter(): void;
   settle(): void;
   /** The sun or moon: its height on its clock, 0..1, and whether the night is falling whatever the clock says. */
-  sun(h: number, now?: boolean, dark?: boolean): void;
+  sun(h: number, now?: boolean, dark?: boolean, timer?: boolean): void;
   menu(open: boolean): void;
   /** How strongly the four parts of the music sound now, each friend's note, and the beat you swim to. */
   parts(levels: readonly number[] | undefined, friends?: readonly number[], beat?: Beat): void;
