@@ -86,7 +86,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     out.push({ id: me.id, details: [.6], fit: { most: lite ? 26000 : 45000, along, below }, wide: Math.round(clamp(me.size * metre * 1.3, 420, 1800)), rough: { id: me.id, details: [.3], fit: { most: 9000, along, below }, wide: 340 } });
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: { id: 'rider', details: [.4], wide: 110 } });
     const pals = (CAST[at] ?? CAST.focus).map(({ kind: id }) => { const k = KIND[id], small = k.many > 2; return { id, details: [small ? .10 : .16], fit: { most: small ? lite ? 1800 : 3200 : lite ? 5000 : 9000, along: .8, below }, wide: near(k.size, small ? 260 : 560) }; });
-    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? [.42, .09] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
+    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? k.size[1] > 11 ? [.8, .16] : [.42, .09] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
     out.push(...pals.slice(0, 2), ...stands(homes[0] ?? 'reef'), ...pals.slice(2), ...homes.slice(1).flatMap(stands));
     shop.want(out); shop.keep(new Set([...out.map((n) => n.id), ...life.all.map((a) => a.kind.id)]));
   };
@@ -375,7 +375,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     gl.depthMask(false); draw(paint.sky, com);
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
-    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * .62, realm[1])), moon, burn: burn * (1 - .35 * realm[1]) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1])), moon, burn: burn * (1 - .45 * realm[1]) * (1 - realm[3]) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     // What stands close passes before it; the haze far off never cuts it in half.
     if (!high) { orb(1 - .2 / 30, 1); if (dist < 40) depths.clear(below); }
     gl.disable(gl.DEPTH_TEST);
@@ -386,7 +386,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     gl.disable(gl.DEPTH_TEST);
     const shown = ease(arrive), burn = .8 + .12 * Math.sin(time * 5) * Math.sin(time * 3.1) + menu * .5;
     if (!high && dist < 24) {
-      const d = REEF.dust!, bright = d.c.map((v, i) => v * mix(1, P.lit[i], .6)); add();
+      const d = REEF.dust!, bright = d.c.map((v, i) => v * mix(1, P.lit[i], .6) * (1 + 1.3 * realm[1])); add();
       use(gl, paint.stream, com, { c: bright.map((v) => v * (1 + .7 * full)), size: d.size, run: Math.max(.002, drive.speed * (.012 + .085 * full * full)), focus, blur: .10, least: 1.6 / H }); gl.bindVertexArray(none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((120 + 240 * full) * (.4 + .6 * crowd)));
       const strong = ease((full - .30) / .7) * (1 - clamp(far * 4)); if (strong > .01) { use(gl, paint.ribbon, com, { run, c: P.lit.map((v, i) => (v * .10 + P.sunc[i] * .05) * strong) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 42, 18); }
     }

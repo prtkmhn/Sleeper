@@ -130,13 +130,13 @@ export const KINDS: Kind[] = [
   { id: 'bommie', as: 'mound', home: 'reef', cell: 12.5, size: [1.6, 3.4], on: [0, .4], much: .95, wide: 60, tip: .12, sink: .05, paint: 400, thick: .4 },
   { id: 'grass', home: 'reef', cell: 2, size: [.35, .85], on: [0, .5], much: .42, wide: 14, tip: .12, sink: .02, sway: .30, paint: 160 },
   // Over the edge and down the walls.
-  { id: 'fan-wall', as: 'fan', home: 'reef', wall: true, cell: 2.5, size: [1.4, 3.4], on: [0, 1], much: .62, wide: 22, sink: .03, sway: .12, paint: 300, floor: [-36, -3.5] },
+  { id: 'fan-wall', as: 'fan', home: 'reef', wall: true, cell: 2.5, size: [1.4, 3.4], on: [0, 1], much: .62, wide: 22, sink: .03, sway: .12, paint: 300, floor: [-30, -3.5] },
   { id: 'table-wall', as: 'table', home: 'reef', wall: true, cell: 4, size: [1.6, 3.8], on: [0, 1], much: .5, wide: 30, tip: 0, sink: .1, paint: 400, floor: [-24, -4] },
   { id: 'sponge-wall', as: 'sponge', home: 'reef', wall: true, cell: 3.125, size: [.9, 2.1], on: [0, 1], much: .45, wide: 20, sink: .04, sway: .03, paint: 320, floor: [-42, -4] },
   { id: 'leather-wall', as: 'leather', home: 'reef', wall: true, cell: 3.125, size: [.9, 1.8], on: [0, 1], much: .4, wide: 24, sink: .04, sway: .1, paint: 340, floor: [-28, -4] },
-  { id: 'weed-wall', as: 'weed-fall', home: 'kelp', wall: true, cell: 2, size: [1.8, 4.4], on: [0, 1], much: .7, wide: 22, sink: .02, paint: 260, floor: [-30, -2.5] },
-  { id: 'ledge-wall', as: 'kelp-ledge', home: 'kelp', wall: true, cell: 5, size: [1.6, 4.2], on: [0, 1], much: .5, wide: 30, tip: .1, sink: .2, paint: 460, floor: [-38, -4] },
-  { id: 'anemone-wall', as: 'kelp-anemones', home: 'kelp', wall: true, cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .5, wide: 20, sink: .06, floor: [-40, -4] },
+  { id: 'weed-wall', as: 'weed-fall', home: 'kelp', wall: true, cell: 2, size: [1.8, 4.4], on: [0, 1], much: .7, wide: 22, sink: .02, paint: 260, floor: [-22, -2.5] },
+  { id: 'ledge-wall', as: 'kelp-ledge', home: 'kelp', wall: true, cell: 5, size: [1.6, 4.2], on: [0, 1], much: .5, wide: 30, tip: .1, sink: .2, paint: 460, floor: [-24, -4] },
+  { id: 'anemone-wall', as: 'kelp-anemones', home: 'kelp', wall: true, cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .5, wide: 20, sink: .06, floor: [-32, -4] },
   // The deep: everywhere old lava and rock, and round each song a garden of its own.
   { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'], here: [['odyssey', 3, -27, 17, .15], ['hibernation', -2, -20, 13, -.3], ['sleep', -4, 22, 14, 2.9]] },
   { id: 'deep-spire', home: 'deep', cell: 12.5, size: [7, 19], on: [0, 1], much: .8, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'] },

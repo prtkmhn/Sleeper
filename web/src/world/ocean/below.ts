@@ -21,7 +21,7 @@ const NIGHT: Record<string, Palette> = {
   odyssey: pal([.046, .134, .250], [.048, .134, .238], [.42, .68, .92], [.014, .040, .082]),
 };
 /** Far out, over the crack in the floor: dusk above, a hearth below. */
-const EMBER = pal([.034, .040, .082], [.092, .050, .058], [.62, .44, .38], [.215, .066, .026], [.46, .26, .17]);
+const EMBER = pal([.050, .056, .118], [.250, .108, .070], [.50, .44, .46], [.150, .046, .024], [.34, .24, .20]);
 const ICE: [number, Palette][] = [
   [0, pal([.040, .080, .190], [.030, .066, .160], [.27, .37, .58], [.024, .040, .115], [.32, .42, .64])],
   [.30, pal([.36, .42, .68], [.150, .240, .480], [.70, .72, .92], [.090, .110, .310], [.88, .74, .86])],
@@ -121,8 +121,8 @@ const smoke: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform mat3 V
 void main(){float i=float(gl_InstanceID),n=floor(i/puffs),j=i-n*puffs;vec4 a=vents[int(n)];float t=fract(j/puffs+T*.030+h(n)),r=a.w*(.030+.20*pow(t,.8)),y=a.w*(.95*t+.10*t*t);id=j+n*17.+floor(j/puffs+T*.030+h(n))*3.7;
  vec2 drift=inward(vec2(.62,.75))*t*t*a.w*.36+vec2(sin(T*.31+t*5.+n*2.),cos(T*.27+t*4.+n))*.10*a.w*t;w=a.xyz+vec3(drift.x,y,drift.y);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec3 e=V*(w-cam);e.xy+=k*r;
  v=smoothstep(0.,.06,t)*pow(1.-t,1.4)*smoothstep(1.2,3.5,-e.z);hot=exp(-t*7.);gl_Position=show(e,F,asp);}`,
-`in vec2 q;in float v,hot,id;in vec3 w;out vec4 o;uniform vec3 cam;${COMMON}${AIR}void main(){float d=dot(q,q);if(d>1.||v<.005)discard;vec2 u=q*.045+vec2(id*.173,id*.317);float n=nz(u+vec2(0.,-T*.004)).b*.62+nz(u*2.3+.3).r*.38,a=smoothstep(1.,.05,d+.9*(.55-n))*v*.42;
- vec3 c=mix(vec3(.15,.12,.13),vec3(.34,.25,.22),n)*(lit*.8+top)*(.6+.4*q.y)+vec3(.85,.26,.06)*(hot*.85+.10*max(0.,-q.y))*(.5+n);o=air(c,w,cam,a);}`];
+`in vec2 q;in float v,hot,id;in vec3 w;out vec4 o;uniform vec3 cam;${COMMON}${AIR}void main(){float d=dot(q,q);if(d>1.||v<.005)discard;vec2 u=q*.045+vec2(id*.173,id*.317);float n=nz(u+vec2(0.,-T*.004)).b*.62+nz(u*2.3+.3).r*.38,a=smoothstep(1.,.05,d+.9*(.55-n))*v*.62;
+ vec3 c=mix(vec3(.30,.25,.27),vec3(.74,.60,.54),n)*(lit*.75+top)*(.65+.35*q.y)+vec3(.95,.34,.09)*(hot*.9+.16*max(0.,-q.y))*(.5+n);o=air(c,w,cam,a);}`];
 
 const more = (k: string): [string, string] => { const [vs, fs] = DEEP.more![k]; return [endless(vs), fs]; };
 /** The chains run through the ride's water as if it had no end; here they hang in one place. */
@@ -155,8 +155,8 @@ export class Depths {
     if (this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: ice > deep ? [.16 * ice, 1.1, 13] : [.060 * deep * (1 - .7 * fire), 2.6, 26] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((ice > deep ? 64 : 15) * many)); }
     if (this.need('speck')) {
       const lit = f.com.lit as number[], put = (n: number, box: number[], how: number[], c0: number[], c1: number[]) => { if (n < 1) return; use(gl, this.paint.speck!, f.com, { px: f.tall, box, how, c0, c1 }); gl.drawArrays(gl.POINTS, 0, Math.round(n * many)); };
-      const pale = lit.map((v) => .10 + .55 * v);
-      if (deep > .01) { put(520, [20, 14, .085, .026], [.85 * deep * (1 - .6 * fire), .25, 0, 0], pale, pale); put(520 * (1 - .8 * fire), [25, 12, .02, .085], [.62 * deep, .92, 1.1 * deep, .6], [.10, .46, .74], [.16, .70, .60]); }
+      const pale = lit.map((v) => .22 + .8 * v);
+      if (deep > .01) { put(520, [20, 14, .085, .034], [.85 * deep * (1 - .6 * fire), .25, 0, 0], pale, pale); put(520 * (1 - .8 * fire), [25, 12, .02, .085], [.62 * deep, .92, 1.1 * deep, .6], [.10, .46, .74], [.16, .70, .60]); }
       if (fire > .01) put(420, [25, 11, -.34, .060], [.95 * fire, .7, .5, 1], [.95, .34, .06], [1, .55, .18]);
       if (ice > .01) put(420, [20, 12, .035, .030], [.75 * ice, .97, .4, 0], [.62, .84, 1], [.76, .72, 1]);
     }
@@ -185,7 +185,7 @@ export class Depths {
     if (chains > .01) {
       const [hx, hz] = wayTo('hibernation', f.x, f.z);
       for (let i = 0; i < (f.tier > 1 ? 1 : 2); i++) {
-        const t = f.time * .013 + i * 3.1, x = hx + 13 * Math.sin(t + i), z = hz + 11 * Math.cos(t), y = f.ground.land(f.x + x, f.z + z) + 4.6 + i * 3.4 + Math.sin(t * 3), [vx, vz] = view(x, z), way = -f.way - t + i * 1.9, S = 1.25, M = [Math.cos(way) * S, 0, -Math.sin(way) * S, 0, S, 0, Math.sin(way) * S, 0, Math.cos(way) * S];
+        const t = f.time * .013 + i * 3.1, x = hx + 6 * Math.sin(t + i * 2), z = hz - 13 + i * 24 + 5 * Math.cos(t), y = f.ground.land(f.x + x, f.z + z) + 6 + i * 2.4 + Math.sin(t * 3), [vx, vz] = view(x, z), way = -f.way - t + i * 1.9, S = 1.7, M = [Math.cos(way) * S, 0, -Math.sin(way) * S, 0, S, 0, Math.sin(way) * S, 0, Math.cos(way) * S];
         const u = { ...com, C: [vx, y, vz], M, lift: [0, 0, 0, 0], fine, shown: chains * shown * .9 };
         list.push({ d: Math.hypot(vx, vz), draw: () => {
           use(gl, paint.stem, u, { grid: [22, 24] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 50, 22 + 16 + 56);

@@ -60,7 +60,7 @@ const bones = (): Form => {
         // One or two have broken off and lie where they fell.
         const whole = dice(i * 3 + m) > .16 ? 1 : .45;
         for (let k = 0; k <= steps; k++) { const t = k / steps * whole, a = t * 2.5; line.push([x - .05 * t + bent * t * t, y + .012 * sin(a * 1.4) - drop * (1 - cos(a * .62)) / (1 - cos(2.5 * .62)) * 1.12, m * (.016 + wide * sin(min(1.92, a * .86)))]); }
-        tube(line, (t) => .0105 * (1 - .45 * t) + .002, 0, sides);
+        tube(line, (t) => .0072 * (1 - .5 * t) + .0018, 0, sides);
       }
     },
   };
@@ -96,8 +96,8 @@ const chimney = (): Form => {
   return {
     box: [-.42, .42, -.08, 1, .36], field, fine: 46, least: 12, blades: [],
     skin: `void paint(Spot s,inout Coat o){float a=atan(s.p.z,s.p.x),g=grain(s.p*12.),f=grain(s.p*44.),run=grain(vec3(a*4.,s.p.y*3.5,s.p.x*5.)),r=ridge(s.p*vec3(7.,5.,7.)+1.);
-      vec3 c=mix(ink(40.,36.,38.),ink(112.,100.,96.),smoothstep(.25,.75,run*.6+g*.4));c*=.55+.6*f;c=mix(c,ink(170.,112.,52.),smoothstep(.56,.68,g)*.7);c=mix(c,ink(206.,176.,136.),smoothstep(.60,.72,grain(s.p*7.+4.))*.6);c=mix(c,ink(120.,48.,30.),smoothstep(.52,.66,grain(s.p*5.+9.))*.5);
-      float vein=smoothstep(.86,.95,r)*smoothstep(.40,.60,grain(s.p*3.+1.));c=mix(c,vec3(.95,.16,.012),vein);o.c=c;o.high=.014*run+.007*f-.012*vein;}`,
+      vec3 c=mix(ink(34.,31.,35.),ink(98.,90.,92.),smoothstep(.25,.75,run*.6+g*.4));c*=.55+.6*f;c=mix(c,ink(150.,112.,66.),smoothstep(.60,.72,g)*.5);c=mix(c,ink(206.,190.,168.),smoothstep(.62,.74,grain(s.p*7.+4.))*.55);
+      float vein=smoothstep(.80,.93,r)*smoothstep(.34,.52,grain(s.p*3.+1.))*smoothstep(1.,.35,s.p.y);c=mix(c,vec3(.95,.16,.012),vein);o.c=c;o.high=.014*run+.007*f-.012*vein;}`,
   };
 };
 /** Pillows of lava with the warmth still between them. */
@@ -114,7 +114,7 @@ const pillow = (): Form => {
 const worms = (): Form => ({
   // The very top of the foot is painted red, hidden among the stalks: that is the paint the plumes wear.
   box: [-.24, .24, -.06, .13, .22], field: all(.03, egg(0, 0, 0, .21, .075, .19), egg(0, .085, 0, .022, .035, .022)), fine: 34, least: 14, blades: [],
-  skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*20.);o.c=s.p.y>.092?vec3(.62,.035,.045):mix(ink(44.,40.,42.),ink(150.,124.,96.),g);o.high=.01*g*step(s.p.y,.09);o.thin=.3;}`,
+  skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*20.);o.c=s.p.y>.092?vec3(.62,.035,.045):mix(ink(60.,54.,56.),ink(176.,160.,142.),g);o.high=.01*g*step(s.p.y,.09);o.thin=.3;}`,
   more: (tube, detail) => {
     const n = detail < .3 ? 11 : 30, steps = detail < .3 ? 3 : 5, sides = detail < .3 ? 3 : 5;
     for (let i = 0; i < n; i++) {
