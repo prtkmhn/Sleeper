@@ -39,6 +39,10 @@ export interface OceanView extends RideView {
   /** Metres from you to the eye. */
   readonly away: number;
 
+  // ---- the sun on a page (ui/ocean/time)
+  /** A page holds the sun or the moon: here on the glass (-1..1, up is plus), with so much light, 0..1. `dark`: the sea goes to sleep meanwhile. Null: it goes back to the clock. */
+  hold?(at: { x: number; y: number; light: number; dark?: boolean } | null): void;
+
   // ---- the way between the places (world/ocean/layers.ts)
   /** What you hear here: one song, or two while you cross, their shares together 1. */
   readonly near?: readonly { song: string; share: number }[];

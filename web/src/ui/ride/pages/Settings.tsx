@@ -1,6 +1,6 @@
 import { settings, useSettings } from '../../../state/store';
 import { askTilt, tiltNeedsAsk, tiltSupported } from '../../tilt';
-import { look } from '../enter';
+import { dive, knowsOcean, look } from '../enter';
 import { Door, Page, Rings, Switch, useRide, type Box, type Scene } from '../kit';
 import { List } from './List';
 import { OldSea, Riding } from './views';
@@ -34,6 +34,7 @@ export function Settings() {
         {tiltSupported() && <Switch icon="smartphone" on={st.tilt} onChange={(on) => void tilt(on)} small="Move the phone to look">Tilt to look</Switch>}
         <Door icon="headphones" onClick={() => tool('output')}>Audio output</Door>
         <Door icon="circle-question-mark" onClick={() => go('help')}>How to play</Door>
+        {knowsOcean() && <Door icon="waves" onClick={() => { close(); window.setTimeout(() => dive('ocean'), 200); }} small="You swim anywhere">One ocean</Door>}
         <Door icon="calendar" onClick={() => sheet('settings')} small="How long you listened">Your week and more</Door>
       </List>
     </>;

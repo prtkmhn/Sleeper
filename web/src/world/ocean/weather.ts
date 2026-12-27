@@ -39,7 +39,8 @@ float gusty(vec2 q){float r=roll(q);if(wx.y>.01)r+=min(1.,wx.y)*4.2*(nz((q-vec2(
 const LAID: Record<string, [string, string][]> = {
   sky: [['vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);', 'vec3 dz=rainOn(w,t);if(dz.z>0.){vec2 l=inward(dz.xy);kx+=l.x*1.3;kz+=l.y*1.5;}vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);'],
     ['win=smoothstep(.22,.50,y+', 'win=smoothstep(.22,.50,y+.13*wy.z+'], ['g+=sunc*(pow(dd,22.)*.22', 'g+=(lit*.55+top*.30+sunc*.12)*dz.z*sqrt(f);g+=sunc*(pow(dd,22.)*.22']],
-  skin: [['k=inward(k);', 'vec3 dz=rainOn(q,t);k+=dz.xy*1.6;k=inward(k);'], ['float A=f*.9;', 'c+=(lit*.5+top*.4)*dz.z;float A=min(1.,f*.9+dz.z*.5);']],
+  // The sea from above, and the wind on it.
+  dome: [['s*=.70+.30*win;', 's*=.70+.30*win+.45*min(1.4,wx.y);vec3 rn=rainOn(q,t);s+=rn.xy*.55;'], ['c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);', 'c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);c+=(lit*.40+top*.25)*rn.z*.55;']],
   floor: [['exp(-dot(L,L)*.22);', `exp(-dot(L,L)*.22);
  // The bass is a slow wave of light that runs out over the floor; the fire in your lantern lies on it.
  if(wy.y>.005){float b=.5+.5*sin(length(w.xz+vec2(0.,1.5))*.55-T*1.05+2.*nz(q*.012).r);c+=al*mix(sunc,lit,.5)*wy.y*(.25+1.15*b*b*b)*exp(-far*.045);}
@@ -132,6 +133,8 @@ export class Weather {
       wz: [fire * (.5 + .07 * Math.sin(this.time * 5.1) + .05 * Math.sin(this.time * 8.3)), this.wider, bare, this.flash],
     };
   }
+  /** The clouds over the sea (above.ts): more of them and heavier when it is dull outside or it rains, lower in fog. */
+  clouds(own: readonly number[]): number[] { const dull = clamp(this.real.dim * .8 + .30 * this.seen('rain') + .35 * this.seen('thunder')); return [own[0] * (1 + .15 * dull), own[1] - .20 * dull, own[2] + .5 * Math.min(1, this.seen('wind')) - 1.1 * this.real.fog, own[3]]; }
   /** The colour of all light: warm or clear, under clouds, in a breath, at night. */
   light(P: Palette): Palette {
     const w = (this.warm - .5) * 2, dim = Math.min(1, this.real.dim + .22 * this.v.rain), open = 1 + .30 * this.breath, glow = .10 * this.flash, hum = 1 + .10 * this.v.deepHum * Math.sin(this.time * .42), dark = 1 - .16 * this.dusk;
