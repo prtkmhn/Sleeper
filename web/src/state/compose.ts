@@ -78,7 +78,7 @@ export function growInRealm(realm: string): ComposedMode | null {
 export const composedRecipes = (): Recipe[] => kept.get().recipes.map(scoredRecipe);
 
 // ---- the one ocean: a new song from your words
-const SCALES = ['major pentatonic', 'major', 'lydian', 'mixolydian'], tidy = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 240), same = (s: string) => tidy(s).toLowerCase();
+const SCALES = ['major pentatonic', 'major', 'lydian', 'mixolydian'], tidy = (s: string) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 240), same = (s: string) => tidy(s).toLowerCase();
 /** What the words leave open is decided by the words themselves, so two wishes of one kind are still two songs. */
 function decide(r: Recipe, words: string): Recipe {
   const h = hashText(same(words) + '.'), at = (n: number, shift: number) => (h >>> shift) % n;

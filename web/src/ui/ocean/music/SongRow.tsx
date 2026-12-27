@@ -9,6 +9,6 @@ import './music.css';
 export function SongRow({ song: { id, name, why }, now, onSong, onForget }: { song: SongLine; now: string; onSong(id: string): void; onForget?(id: string): void }) {
   const { favorites } = useSettings(), u = useUnit(), key = `m:${id}`, loved = favorites.includes(key), [sure, ask] = useState(false);
   return <li className={onForget ? 'song-row own' : 'song-row'}><button type="button" className="word" aria-pressed={id === now} onClick={() => onSong(id)}><b>{name}</b>{why && <small>{why}</small>}</button>
-    {onForget && <button type="button" className={sure ? 'quiet-word-2' : 'song-heart'} aria-label={`Throw away ${name}`} onBlur={() => ask(false)} onClick={() => { if (sure) onForget(id); else ask(true); }}>{sure ? 'Throw away' : <Glyph name="x" size={22 * u} />}</button>}
+    {onForget && <button type="button" className={sure ? 'quiet-word-2' : 'song-heart'} aria-label={sure ? `Yes, throw away ${name}` : `Throw away ${name}`} onBlur={() => ask(false)} onClick={() => { if (sure) onForget(id); else ask(true); }}>{sure ? 'Sure?' : <Glyph name="x" size={22 * u} />}</button>}
     <button type="button" className="song-heart" aria-label={`Love ${name}`} aria-pressed={loved} onClick={() => toggleFavorite(key)}><Glyph name="heart" size={25 * u} solid={loved} /></button></li>;
 }

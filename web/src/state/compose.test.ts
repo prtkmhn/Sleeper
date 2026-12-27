@@ -23,6 +23,7 @@ describe('a new song from your words', () => {
     expect(await a.songFromWords('  rain on a WOODEN boat ')).toEqual(made[0]); expect(a.composedRecipes()).toHaveLength(WISHES.length);
     const kind = made.map(({ id }) => { const m = a.oceanMode(a.modeById(id)); return [m.rootMidi % 12, m.scale.join(), Math.round(m.tempo.base), m.orchestra.melody].join('|'); });
     expect(new Set(kind).size).toBe(WISHES.length);
+    expect(made[6].name).toBe("My Grandmother's Garden");
     await expect(a.songFromWords('  … ')).rejects.toThrow();
   });
   it('can be thrown away, with its heart', async () => {
