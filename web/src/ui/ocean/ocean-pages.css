@@ -37,3 +37,8 @@
 @media (max-height:480px) and (orientation:landscape) { .sheet-title { top:10px; font-size:calc(38 * var(--u)); } .sheet-back, .sheet-gear { top:6px; } .sheet-foot { bottom:6px; gap:2px; } .five button { min-height:50px; } }
 
 @media (prefers-reduced-motion:reduce) { .lamp i { animation:none !important; } .ocean-sheet > *, .ocean-sheet .also { animation-duration:.01s !important; } }
+
+/* What comes from the ride's pages wears the same plain look here: a word is a word, and gold when it is on. */
+.pages[data-ocean] .tab { min-height:44px; background:none; box-shadow:none; font-weight:700; text-shadow:var(--shadow); } .pages[data-ocean] .tab[aria-pressed=true] { background:none; color:var(--on); }
+.pages[data-ocean] .page-field { min-height:56px; padding:0 54px 0 6px; border-radius:0; background:none; box-shadow:0 2px 0 rgba(251,243,226,.6); font:400 calc(27 * var(--u))/1.2 var(--serif); text-shadow:var(--shadow); } .pages[data-ocean] .page-field:focus { box-shadow:0 2px 0 var(--on); outline:none !important; } .pages[data-ocean] .page-field::placeholder { opacity:.86; }
+.pages[data-ocean] .page-note { font-weight:600; font-size:max(17px,calc(18 * var(--u))); }

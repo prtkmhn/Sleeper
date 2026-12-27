@@ -1,15 +1,17 @@
 // The names of all songs over the whole ocean, each where it lives. The Music door shows them, and so do two fingers drawn together.
-import { useEffect, useRef, type CSSProperties } from 'react';
-import { STAGE_IDS, STAGES } from '../../../core/stage';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { STAGE_IDS, stageFor } from '../../../core/stage';
 import type { OceanView } from '../../../world/ocean/view';
 import { everyFrame } from '../../../world/pace';
 import { halfHigh, layNames, type NameAt, type Room } from './names';
 import './music.css';
 
 export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** The song that plays. */ now: string; room: Room; /** The arrow back stands in the corner: no name under it. */ back?: NameAt; onSong(id: string): void }) {
+  // The sixteen, and the places far out as soon as they have a song of their own.
+  const [ids] = useState(() => [...STAGE_IDS, ...ride.spots.map((p) => p.song).filter((id) => !STAGE_IDS.includes(id) && stageFor(id)?.id === id)]);
   const refs = useRef(new Map<string, HTMLButtonElement>()), at = useRef({ room, back }); at.current = { room, back };
   useEffect(() => {
-    const names: NameAt[] = STAGE_IDS.map((id) => ({ id, x: 0, y: 0, w: 0, h: 22 })), shown = new Map<string, { x: number; y: number }>(), spots = new Map<string, { x: number; y: number }>();
+    const names: NameAt[] = ids.map((id) => ({ id, x: 0, y: 0, w: 0, h: 22 })), shown = new Map<string, { x: number; y: number }>(), spots = new Map<string, { x: number; y: number }>();
     let last = 0, laid = -1e9, wide = '';
     const put = (ms: number) => {
       const w = innerWidth / 2, h = innerHeight / 2, dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms;
@@ -25,6 +27,6 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
       for (const n of names) { let p = shown.get(n.id); if (!p) shown.set(n.id, p = { x: n.x, y: n.y }); p.x += (n.x - p.x) * k; p.y += (n.y - p.y) * k; const el = refs.current.get(n.id); if (el) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; }
     };
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
-  }, [ride]);
-  return <div className="names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{STAGE_IDS.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{STAGES[id].name}</button>)}</div>;
+  }, [ride, ids]);
+  return <div className="names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
 }

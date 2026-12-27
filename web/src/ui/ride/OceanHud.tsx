@@ -9,7 +9,8 @@ import { homeOf, nightAt } from '../../world/ride/realms';
 import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
 import { countdown } from '../format';
 import { aside } from '../ocean/aside';
-import { BowLine, Five, Lamp } from '../ocean/kit';
+import { Held, type Holds } from '../ocean/Held';
+import { Five, Lamp } from '../ocean/kit';
 import { Names } from '../ocean/music/Names';
 import { levelOf, setLevel } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
@@ -42,15 +43,12 @@ export const heardAt = (close: number, level: number) => clamp((.4 + 2.7 * close
 /** Nothing has played on this visit: the ocean still greets you. A page of help comes at most once on a visit, too. */
 const visit = { begun: false, tip: false };
 
-/** What a finger holds: an animal, or a thing of the sea. */
-type Held = { who: number; band: number; to?: number; level: number } | { id: string; level: number };
-
 /** The one ocean, and almost nothing on it: the sun is the clock, and one small light at the bottom holds everything that is not in the water. */
 export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, onStep, onPage, onSong }: Props) {
   const { ride } = world, s = useSession(), st = useSettings(), kind = homeOf(ride.at), u = useUnit(), night = nightAt(s.modeId), body = night ? 'moon' : 'sun', sounds = s.playing || s.starting;
   const [pulling, setPulling] = useState<number | null>(null), [flow, setFlow] = useState<number | null>(null), [open, setOpen] = useState(false), [named, setNamed] = useState(false), [out, setOut] = useState(false), [there, setThere] = useState(false);
-  const [held, setHeld] = useState<Held | null>(null), [note, setNote] = useState<{ text: string; more?: { label: string; onClick(): void } } | null>(null), [greets, setGreets] = useState(() => !visit.begun && !sounds);
-  const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), tag = useRef<HTMLDivElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);
+  const [held, setHeld] = useState<Holds | null>(null), [note, setNote] = useState<{ text: string; more?: { label: string; onClick(): void } } | null>(null), [greets, setGreets] = useState(() => !visit.begun && !sounds);
+  const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);
   const act = useRef({ onStep, onPage, onSong }); act.current = { onStep, onPage, onSong };
   const dragged = useRef(false), hold = useRef(held); hold.current = held;
   const trims = st.trims[soundingModeId()] ?? {}, levels = PARTS.map((p) => clamp(trims[p] ?? 1, 0, 2)), loud = useRef(levels); loud.current = levels;
@@ -109,7 +107,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const busy = open || out || flow !== null || held !== null || pulling !== null || !!note || away || dark, move = s.playing && there && idle && !busy ? next && !quiet ? next : tip && !st.tried.includes(tip.id) ? tip : undefined : undefined, shows = useRef<string>(); shows.current = move?.id;
 
   // ---- all that hangs in the picture lies exactly where the picture has it
-  const where = useRef({ now: 0, name: 0, hello: 0, side: '', who: -1, looked: 0 });
+  const where = useRef({ now: 0, name: 0, hello: 0, who: -1, looked: 0 });
   const big = useRef({ name: [0, 0], hello: [0, 0] }); useEffect(() => { const of = (el: HTMLElement | null) => [el?.offsetWidth ?? 0, el?.offsetHeight ?? 0]; const m = () => { big.current = { name: of(name.current), hello: of(hello.current) }; }; m(); void document.fonts?.ready.then(m); addEventListener('resize', m); return () => removeEventListener('resize', m); }, [title, greets, u]);
   const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : '', left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null, clock = left !== null && s.playing ? countdown(left * 60000) : '', timed = useRef(false); timed.current = !!clock;
   useEffect(() => {
@@ -122,8 +120,6 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       const on = { x: X, y: Y, r: R, time: timed.current ? 28 : 0 }, side = g.x1 < g.w, top = (side ? 12 : 52) * g.u;
       const { name: n, hello: o } = big.current, y1 = aside(top, n[0], n[1], g.w, on, q.name || top), y2 = aside((side ? 34 : 108) * g.u, o[0], o[1], g.w, on, q.hello || top, h * (side ? .9 : .78));
       if (y1 !== q.name) { q.name = y1; name.current?.style.setProperty('--y', y1.toFixed(0) + 'px'); } if (y2 !== q.hello) { q.hello = y2; hello.current?.style.setProperty('--y', y2.toFixed(0) + 'px'); }
-      const it = hold.current, p = it && ('who' in it ? ride.where(it.who) : (() => { const t = ride.things?.find((x) => x.id === it.id); return t && [t.x, t.y] as const; })());
-      if (p && tag.current) { const x = (1 + p[0]) * w, was = q.side, at = x > g.w * (was === 'left' ? .40 : .54) ? 'left' : 'right'; if (at !== was) tag.current.dataset.side = q.side = at; to(tag.current, clamp(x, at === 'left' ? 200 : 6, at === 'left' ? g.w - 6 : g.w - 200), clamp((1 - p[1]) * h, 76, 2 * h - 150)); }
       // The hand that shows how: on the nearest animal when it is about animals, else in the open water.
       if (finger.current && shows.current) {
         let x = w, y = h * .92; const m = shows.current;
@@ -167,7 +163,6 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride, world]);
 
 
-  const who = held && ('who' in held ? ride.heard[held.band]?.name : ride.things?.find((t) => t.id === held.id)?.name), met = held && 'who' in held && held.to !== undefined ? ride.heard[ride.bandOf(held.to)]?.name : undefined;
   const words = greets && !away && !dark && !sounds, day = useMemo(() => autoPick().mode, [s.modeId, Math.floor(now / 6e4)]);
   let line: ReactNode = null;
   if (!away && !dark && !words) {
@@ -188,7 +183,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     </div>
     {pulling !== null && <p className="ocean-big" role="status"><b>{time}</b><span>{ends()}</span></p>}
     <h1 ref={name} className="ocean-name" data-on={!words && pulling === null && !out && (named || open || !sounds && !dark) || undefined}><span>{title}</span><button type="button" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
-    {held && who && <div ref={tag} className="ocean-tag" data-side={where.current.side || 'right'} role="status"><b>{who}{met && <> and {met.toLowerCase()}</>}</b><span className="bow-line"><BowLine value={held.level / 2} rest={.5} live wide={132} /></span>{held.level < .04 && <small>silent</small>}</div>}
+    {held && <Held ride={ride} held={held} />}
     {flow !== null && <p className="ocean-flow" role="status">{word(flow)}</p>}
     {words && <StartOcean words={hello} song={title} picked={day === s.modeId && !s.sessionId} now={now} onBegin={() => void play(s.modeId, true)} />}
     {move && <span ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
