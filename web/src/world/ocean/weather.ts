@@ -1,10 +1,11 @@
 // The sea is the mix. Every sound has a body in the water, and is as large there as it is loud: rain opens rings on the skin of the sea,
 // waves lift it, wind runs over it, the bass moves the light on the floor. This is what each of them is now, how it gets there, and where
 // it lies on the glass; how the small ones are drawn stands in bodies.ts. Nothing jumps, and a sound at 0 is gone.
+import { SOFT } from '../../core/mix';
 import type { WeatherCondition } from '../../core/types';
 import type { V3 } from '../math';
 import { clamp, ease, mix, type Palette } from '../ride/sky';
-import { type SeaMix, SOUND_IDS, SOUND_NAME, type SoundId } from './heard';
+import { type SeaMix, SOUND_IDS, SOUND_NAME, type SoundId, toFader, toThing } from './heard';
 import type { Home } from './layers';
 import { swap } from './swap';
 import type { Thing } from './view';
@@ -17,9 +18,9 @@ export const STIR = `uniform vec4 wx,wy,wz;
 vec3 dice3(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yxz+33.33);return fract((a.xxy+a.yzz)*a.zyx);}
 // Where drops have just fallen: rings that open and are gone, and flakes that lie down and melt. xy: how the skin tilts there, z: its light.
 vec3 rainOn(vec2 q,float far){vec3 s=vec3(0.);float px=far*.0030;if(wx.x+wx.w<.01||far>46.)return s;
- for(int i=0;i<3;i++){float k=float(i),c=i==0?.4:i==1?.625:1.;vec2 u=q/c+vec2(.37,.61)*k,b=mod(floor(u),1000./c);vec3 h=dice3(b+k*7.3);float t=T*(.50+.24*h.z)+h.x*9.,n=floor(t),a=t-n;vec3 g=dice3(b*1.7+n*.913+k*3.1);vec2 d=(fract(u)-.32-.36*g.xy)*c;
-  float l=length(d)+1e-4,w=.012+.030*c*a+px,e=smoothstep(0.,.06,a)*(1.-a)*(1.-a),r=.31*c*pow(a,.62),x=(l-r)/w,y=(l-r*.52)/w,on=step(g.z,.16+.50*wx.x)*min(1.,wx.x*2.6);
-  float p=exp(-x*x)+.4*exp(-y*y)-.55*exp(-(x+1.7)*(x+1.7))+.7*exp(-l*l/(c*c*.0036))*smoothstep(.35,0.,a);s+=vec3(d/l*x*exp(-x*x)*1.3,p)*e*on*min(1.,.04/w);
+ for(int i=0;i<3;i++){float k=float(i),c=i==0?.32:i==1?.5:.8;vec2 u=q/c+vec2(.37,.61)*k,b=mod(floor(u),1000./c);vec3 h=dice3(b+k*7.3);float t=T*(.50+.24*h.z)+h.x*9.,n=floor(t),a=t-n;vec3 g=dice3(b*1.7+n*.913+k*3.1);vec2 d=(fract(u)-.32-.36*g.xy)*c;
+  float l=length(d)+1e-4,w=.008+.020*c*a+px,e=smoothstep(0.,.06,a)*(1.-a)*(1.-a),r=.31*c*pow(a,.62),x=(l-r)/w,y=(l-r*.52)/w,on=step(g.z,.10+.52*wx.x)*min(1.,.25+wx.x*1.2)*smoothstep(0.,.15,wx.x);
+  float p=exp(-x*x)+.4*exp(-y*y)-.55*exp(-(x+1.7)*(x+1.7))+.7*exp(-l*l/(c*c*.0036))*smoothstep(.35,0.,a);s+=vec3(d/l*x*exp(-x*x)*1.3,p)*e*on*min(1.,.032/w);
   if(wx.w>.01){float m=.045*c+px;s.z+=.75*exp(-l*l/(m*m))*sin(3.1416*a)*step(g.z,.55*wx.w);}}
  return s*smoothstep(46.,9.,far);}
 // Higher waves push more, and a breath carries everything out and in again. Wind makes the small waves run, all one way.
@@ -59,7 +60,7 @@ export const REAL: Record<WeatherCondition, Partial<Record<Real, number>>> = {
 /** A finger is answered with four tenths of the way in the first tenth of a second; a fader takes its time. */
 const QUICK = 5.2, SLOW = 1.8, MINE = 1.4;
 const NONE = Object.fromEntries(SOUND_IDS.map((id) => [id, 0])) as Record<SoundId, number>;
-const isMusic = (id: SoundId) => id === 'melody' || id === 'bass' || id === 'pulse';
+const isMusic = (id: SoundId) => id === 'melody' || id === 'bass' || id === 'rhythm';
 /** Below this nobody sees it, and nothing is drawn. */
 export const FAINT = .012;
 
@@ -78,14 +79,14 @@ export class Weather {
   blown = 0; beat = 0; flash = 0; side = .4;
   /** The tune of the last four seconds, the newest first. */
   readonly tune = new Float32Array(16);
-  private level = { ...NONE }; private nature = 1; private music = 1; private warmTo = .5; private known = false;
+  private level = { ...NONE }; private rest: SeaMix['rest'] = {}; private nature = 1; private music = 1; private warmTo = .5; private known = false;
   private mine = new Map<SoundId, { v: number; until: number }>();
   private sky: Partial<Record<Real, number>> = {}; private gust = 0; private night = 0; private dusk = 0;
   private time = 0; private low = .3; private roll = 99; private wait = 5; private heard = 0;
 
   /** The mix as it is. The very first one is simply there. */
   set(now: SeaMix): void {
-    Object.assign(this.level, now.level); this.nature = now.nature; this.music = now.music; this.warmTo = now.warmth;
+    Object.assign(this.level, now.level); this.rest = now.rest; this.nature = now.nature; this.music = now.music; this.warmTo = now.warmth;
     if (this.known) return;
     this.known = true; this.warm = now.warmth; for (const id of SOUND_IDS) this.v[id] = this.goal(id);
   }
@@ -93,9 +94,13 @@ export class Weather {
   pull(id: SoundId, level: number): void { this.mine.set(id, { v: clamp(level, 0, 2), until: this.time + MINE }); }
   /** The weather outside, and how much of a night it is, 0..1. */
   outside(c: WeatherCondition | undefined, night: number, gust = 0): void { this.sky = c ? REAL[c] : {}; this.night = night; this.gust = gust; }
-  /** Where the fader stands, 0..2, a finger first. */
-  at(id: SoundId): number { return this.mine.get(id)?.v ?? this.level[id]; }
-  private goal(id: SoundId): number { return clamp(this.at(id) * (isMusic(id) ? this.music : this.nature), 0, 2); }
+  /** Where it stands, 0..2 with 1 as the song is written, a finger first. */
+  at(id: SoundId): number { return this.mine.get(id)?.v ?? (isMusic(id) ? this.level[id] : toThing(this.level[id], this.rest[id] ?? SOFT)); }
+  /** How much of it is to be seen: a song starts softly, and above that it opens up faster than the fader goes. */
+  private goal(id: SoundId): number {
+    const m = this.mine.get(id); if (isMusic(id)) return clamp((m?.v ?? this.level[id]) * this.music, 0, 2);
+    const v = m ? toFader(m.v, this.rest[id] ?? SOFT) : this.level[id]; return clamp((v + Math.max(0, v - SOFT)) * (m ? Math.max(this.nature, .3) : this.nature), 0, 2);
+  }
   /** What you see of it: what the song has, or what the sky outside does. */
   seen(id: SoundId): number { return id === 'rain' || id === 'wind' || id === 'thunder' ? Math.max(this.v[id], this.real[id]) : this.v[id]; }
 
@@ -129,7 +134,7 @@ export class Weather {
     const fire = this.v.fire;
     return {
       wx: [Math.min(1.6, this.seen('rain')), Math.min(1.6, this.seen('wind')), waveOf(this.v.waves) + .30 * this.real.wind, this.real.snow],
-      wy: [this.blown, .52 * this.v.bass * clamp(.15 + 1.1 * this.low), this.breath, 0],
+      wy: [this.blown, .70 * this.v.bass * clamp(.15 + 1.1 * this.low), this.breath, 0],
       wz: [fire * (1.15 + .12 * Math.sin(this.time * 5.1) + .08 * Math.sin(this.time * 8.3)), this.wider, bare, this.flash],
     };
   }
@@ -149,12 +154,12 @@ export class Weather {
 export const ROOM = [132, 62] as const, FREE = { top: 60, low: 190 } as const, MOST = 8;
 /** What matters in a place, whether it sounds or not. */
 const HERE: Record<Home, readonly SoundId[]> = {
-  kelp: ['rain', 'waves', 'melody', 'bass', 'wind', 'pulse'], reef: ['waves', 'rain', 'melody', 'bass', 'reef', 'pulse'], sky: ['wind', 'rain', 'melody', 'bass', 'thunder', 'gulls'],
-  deep: ['deepHum', 'melody', 'bass', 'whaleSong', 'softHush', 'pulse'], ice: ['deepHum', 'melody', 'bass', 'wind', 'softHush', 'pulse'], fire: ['fire', 'melody', 'bass', 'deepHum', 'stream', 'pulse'],
+  kelp: ['rain', 'waves', 'melody', 'bass', 'wind', 'rhythm'], reef: ['waves', 'rain', 'melody', 'bass', 'reef', 'rhythm'], sky: ['wind', 'rain', 'melody', 'bass', 'thunder', 'gulls'],
+  deep: ['deepHum', 'melody', 'bass', 'whaleSong', 'softHush', 'rhythm'], ice: ['deepHum', 'melody', 'bass', 'wind', 'softHush', 'rhythm'], fire: ['fire', 'melody', 'bass', 'deepHum', 'stream', 'rhythm'],
 };
 /** Where each of them is by itself, -1..1. */
 const SPOT: Record<SoundId, readonly [number, number]> = {
-  rain: [.40, .68], waves: [-.40, .50], thunder: [-.44, .79], wind: [-.56, .28], melody: [.46, .11], bass: [-.50, -.46], pulse: [.56, -.28], fire: [.46, -.06], crickets: [-.56, -.18], birds: [.06, .82], gulls: [.56, .82],
+  rain: [.40, .68], waves: [-.40, .50], thunder: [-.44, .79], wind: [-.56, .28], melody: [.46, .11], bass: [-.50, -.46], rhythm: [.56, -.28], fire: [.46, -.06], crickets: [-.56, -.18], birds: [.06, .82], gulls: [.56, .82],
   stream: [.58, -.46], reef: [-.56, -.32], whaleSong: [-.30, .16], whaleClicks: [.54, .30], deepHum: [.10, .38], softHush: [-.36, .62], vinyl: [.56, .48],
 };
 export const spotOf = (id: SoundId) => SPOT[id];
@@ -184,16 +189,20 @@ export function layOut(ids: readonly SoundId[], w: number, h: number, taken: rea
 const NEAR = 12;
 /** The names on the glass from picture to picture: they glide to a new place, they never jump. */
 export class Names {
-  private at = new Map<SoundId, [number, number]>(); private to = new Map<SoundId, [number, number]>(); private ids: SoundId[] = []; private key = '';
+  private at = new Map<SoundId, [number, number]>(); private to = new Map<SoundId, [number, number]>(); private ids: SoundId[] = []; private next: SoundId[] = []; private key = ''; private wait = 0; private made = new Map<SoundId, { -readonly [K in keyof Thing]: Thing[K] }>();
   list: Thing[] = [];
   step(dt: number, w: Weather, home: Home, [W, H]: readonly [number, number], taken: readonly Box[]): void {
-    const ids = chosen(home, (id) => w.at(id), this.ids), key = ids.join() + W + '.' + H, off = [...this.to.values()].some(([x, y]) => taken.some((b) => lies(x, y, b, NEAR)));
+    // Who is there is asked a few times a second; where they are, for every picture.
+    if ((this.wait -= dt) <= 0) { this.wait = .2; this.next = chosen(home, (id) => w.at(id), this.ids); }
+    const ids = this.next, key = ids.join() + W + '.' + H, off = [...this.to.values()].some(([x, y]) => taken.some((b) => lies(x, y, b, NEAR)));
     if (key !== this.key || off) { this.key = key; this.ids = ids; this.to = layOut(ids, W, H, taken, this.to); }
-    this.list = ids.flatMap((id): Thing[] => {
-      const to = this.to.get(id); if (!to) return [];
+    this.list.length = 0;
+    for (const id of ids) {
+      const to = this.to.get(id); if (!to) continue;
       let p = this.at.get(id); if (!p) this.at.set(id, p = [...to]); const k = 1 - Math.exp(-dt * 3); p[0] += (to[0] - p[0]) * k; p[1] += (to[1] - p[1]) * k;
-      return [{ id, name: SOUND_NAME[id], x: p[0] / W * 2 - 1, y: 1 - p[1] / H * 2, r: ROOM[0] / W, on: true, level: w.at(id) }];
-    });
+      let t = this.made.get(id); if (!t) this.made.set(id, t = { id, name: SOUND_NAME[id], x: 0, y: 0, r: 0, on: true, level: 0 });
+      t.x = p[0] / W * 2 - 1; t.y = 1 - p[1] / H * 2; t.r = ROOM[0] / W; t.level = w.at(id); this.list.push(t);
+    }
     for (const id of this.at.keys()) if (!ids.includes(id)) this.at.delete(id);
   }
 }

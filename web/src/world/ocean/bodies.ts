@@ -15,14 +15,14 @@ float tier(float dice,float H,float mid,out float soft){float y=mod(dice*H-mid,H
 `;
 /** Points of light, bubbles, flakes. `kind` says how they live; `lv` 0..1 how many of them; `foot` 1: along the floor, 0: around you. */
 const mote: [string, string] = [`${EYE}uniform float kind,lv,many,size,focus,blur,least,pace,foot,top_;uniform vec2 drift;uniform vec3 tone,late,from;out vec2 q;out vec3 c;out float what;
-float dot_(float a,float at_){float x=(a-at_)/.030;return exp(-x*x);}
+float dot_(float a,float at_){float x=(a-at_)/.038;return exp(-x*x);}
 void main(){float i=float(gl_InstanceID),u=h(i+.13),v=h(i+4.7),o_=h(i+9.1),s=size*(.55+.9*o_*o_),b=1.,e=1.,f=1.;what=0.;vec3 w=vec3(0.),t_=tone;
  if(kind<.5){ // plankton that lights up in the beat, some on every one, some on every other, some in between
   vec4 p=pod(vec2(u,v),10.,4.6,e);w=vec3(p.x,tier(o_,7.,cam.y-.8,f),p.y);w.xy+=.10*vec2(sin(T*.4+i),cos(T*.33+i*2.));float g=floor(h(i+2.)*3.),a=fract(pace*(g>1.5?.5:1.)+(g>.5&&g<1.5?.5:0.)+.04*h(i+3.));b=.05+exp(-a*3.6)*smoothstep(0.,.07,a)*1.15;t_=mix(tone,late,h(i+6.));}
  else if(kind<1.5){ // embers: out of the fire, up and back with the stream
   float a=fract(T*(.20+.12*u)+v),k=a*(.4+a*.6);w=from+vec3((u-.5)*.20+.42*sin(a*5.+i*1.7)*a+.16*sin(a*13.+i)*a,.02+1.75*k*(.6+.7*o_),2.0*a*a*(.5+v));b=pow(1.-a,1.3)*smoothstep(0.,.05,a)*(.62+.38*sin(T*(6.+5.*u)+i*3.));t_=mix(tone,late,smoothstep(.05,.7,a));s*=1.-.45*a;}
  else if(kind<2.5){ // night: lights between the plants that call in threes, one here, one there
-  vec4 p=pod(vec2(u,v),10.,4.8,e);float y=tier(o_,4.,cam.y-1.6,f);w=vec3(p.x,mix(y,land(p.zw)+.25+1.5*o_,foot),p.y);f=mix(f,1.,foot);w.x+=.08*sin(T*.5+i);float a=fract(T*(.17+.10*h(i+3.))+h(i+8.));b=dot_(a,.10)+dot_(a,.19)+dot_(a,.28)+.05;}
+  vec4 p=pod(vec2(u,v),10.,4.8,e);float y=tier(o_,4.,cam.y-1.6,f);w=vec3(p.x,mix(y,land(p.zw)+.25+1.5*o_,foot),p.y);f=mix(f,1.,foot);w.x+=.08*sin(T*.5+i);float a=fract(T*(.17+.10*h(i+3.))+h(i+8.));b=dot_(a,.10)+dot_(a,.21)+dot_(a,.32)+.14;}
  else if(kind<3.5){ // the reef crackles: a glint here, then one there, each only once
   float a=T*(.45+.5*h(i+3.))+h(i+8.)*7.,n=floor(a);a-=n;vec2 d=vec2(h(i+n*.371+.2),h(i+n*.713+5.));vec4 p=pod(d,10.,4.8,e);float o=h(i+n*.17);w=vec3(p.x,mix(tier(o,4.,cam.y-1.4,f),land(p.zw)+.06+.9*o*o,foot),p.y);f=mix(f,1.,foot);b=exp(-a*3.4)*smoothstep(0.,.05,a);}
  else if(kind<4.5){ // a stream: strings of bubbles out of the floor
@@ -72,7 +72,7 @@ void main(){float i=float(gl_InstanceID),j=float(gl_VertexID/3),k=float(gl_Verte
  float x=out_?(k<.5?.5:k<1.5?.5:1.):(k<.5?0.:k<1.5?0.:.5),y=out_?(k<.5?.13:k<1.5?-.15:-.22):(k<.5?.20:k<1.5?-.17:.0);if(!out_&&k>1.5)y=.0;
  float up=x<=.5?x*2.*beat*.42:beat*.42+(x-.5)*2.*beat*(-.10);vec3 w=p+(s*side_*x+d*y+vec3(0.,1.,0.)*up)*size*(.8+.4*h(i+11.));
  if(high<.5)w.xz+=.22*vec2(sin(w.z*2.1+T*1.7),sin(w.x*1.9-T*1.4));f_=clamp((lv*1.15-(i+.5)/many)/.18,0.,1.);b=vec2(x,y);gl_Position=f_<.01?vec4(0.,0.,2.,1.):show(V*(w-cam),F,asp);}`,
-`in float f_;in vec2 b;out vec4 o;uniform float high;${COMMON}void main(){vec3 c=high>.5?mix(shade,lit,.40):mix(shade,top,.22);o=vec4(c,1.)*f_*(high>.5?.92:.62);}`];
+`in float f_;in vec2 b;out vec4 o;uniform float high,dark;${COMMON}void main(){vec3 c=mix(high>.5?mix(shade,lit,.40):mix(shade,top,.22),lit*.9+top*.5,smoothstep(.08,.28,dark));o=vec4(c,1.)*f_*(high>.5?.92:.62);}`];
 /** The great animal whose song comes from very far: a shade in the haze, hardly more. */
 const shade_: [string, string] = [`${EYE}uniform vec3 mid;uniform vec2 span;uniform float turn_;out vec2 q;void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec2 p=q*span;gl_Position=show(V*(mid+vec3(p.x*turn_,p.y,0.)-cam),F,asp);}`,
 `in vec2 q;out vec4 o;uniform float A;${COMMON}
@@ -114,7 +114,7 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
   // ---- far off: thunder in the clouds, the hum of the deep, the song of one very large
   cover();
   const song = v.whaleSong; if (song > FAINT) { const go = time * .011, n = Math.floor(go), a = go - n, way = n % 2 ? 1 : -1; strip(paint.whaleShade, { mid: [way * mix(-15, 15, a), o.cam[1] + (high ? -.4 : .9) + 1.2 * Math.sin(n * 2.4) + .5 * Math.sin(time * .1), -27], span: [6.8, 2.45], turn_: way, A: Math.min(.50, .24 + .14 * song) * Math.min(1, song * 3) * clamp(Math.min(a, 1 - a) * 9) }, 1); }
-  const flock = Math.max(v.birds, 0), white_ = v.gulls; if (!deep) for (const [lv, many, size] of [[flock, 7, .80], [white_, 4, 1.55]] as const) if (lv > FAINT) { use(gl, paint.birds, com, { lv: Math.min(1, lv * .5 + .12), size, high: high ? 1 : 0, many }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, many); }
+  const flock = Math.max(v.birds, 0), white_ = v.gulls; if (!deep) for (const [lv, many, size] of [[flock, 7, .80], [white_, 4, 1.55]] as const) if (lv > FAINT) { use(gl, paint.birds, com, { lv: Math.min(1, lv * .5 + .12), size, high: high ? 1 : 0, dark: night, many }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, many); }
   light();
   if (w.flash > .003) { const f = w.flash * mix(.62, 1, night), c: V3 = [.50 * f, .56 * f, .74 * f]; glow([w.side * o.asp, high ? .06 : .72, 1.15 * o.asp + .25, high ? .42 : .46], c, w.side, 1); glow([w.side * o.asp * .7, high ? .10 : .80, .42, .20], by(c, .55), w.side + .4, 1); }
   if (v.deepHum > FAINT) { const b = .5 + .5 * Math.sin(time * .42), k = Math.min(1.1, v.deepHum * .62) * (.42 + .58 * b); glow([.10 * o.asp, mix(.02, .12, b), 1.7 * o.asp, .52 + .14 * b], [P.hor[0] * .16 * k + .014 * k, P.hor[1] * .18 * k + .026 * k, P.hor[2] * .16 * k + .042 * k], .2, .30); }
@@ -122,9 +122,9 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
 
   thing(true);
   // ---- the music: a tune that swims, and light in the beat
-  if (v.melody > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: v.melody, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .15 * night : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * v.melody))); light(); }
+  if (v.melody > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: v.melody, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * v.melody))); light(); }
   if (v.melody > FAINT && high) { cover(); use(gl, paint.river, com, { many: 60, lv: v.melody, mid: o.y + 2.6, bird: 1, own: 0, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(60 * Math.min(1, .22 + .70 * v.melody))); light(); }
-  motes(0, v.pulse * .46, 320, .030 + .008 * v.pulse, [.50, 1.15, 1.2], { late: [1.25, 1.2, .8], pace: w.beat % 64 });
+  motes(0, v.rhythm * .46, 320, .030 + .008 * v.rhythm, [.50, 1.15, 1.2], { late: [1.25, 1.2, .8], pace: w.beat % 64 });
 
   // ---- what falls. Down in the deep no drop is seen: there rain is light that sinks.
   if (rain > FAINT) motes(5, deep * rain * .60, 300, .028, by([.62, .82, 1], 1.1), { pace: .30 });
@@ -136,11 +136,11 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
 
   // ---- what lives and glimmers
   motes(1, v.fire * .55, 70, .034, [1.5, 1.1, .5], { late: [.92, .24, .06] });
-  motes(2, v.crickets * .60, 260, .050, by([1.25, 1.5, .62], .7 + .3 * night));
-  motes(3, v.reef * .50, 300, .042, by([1.2, 1.35, 1.4], 1));
+  motes(2, v.crickets * .60, 420, .058, by([1.25, 1.5, .62], .7 + .3 * night));
+  motes(3, v.reef * .60, 460, .052, by([1.2, 1.35, 1.4], 1.25));
   if (!high) motes(4, v.stream * .54, 260, .050, by(pale, 1.3));
   motes(6, v.whaleClicks * .5 > FAINT ? 1 : 0, 27, .12, by([.60, 1.05, 1.3], Math.min(1, v.whaleClicks * .75)));
-  motes(7, v.vinyl * .50, 180, .014, by([1.4, 1.15, .75], 1), { late: [1, .95, .86] });
+  motes(7, v.vinyl * .60, 240, .018, by([1.4, 1.15, .75], 1.3), { late: [1, .95, .86] });
   if (early > FAINT) { motes(8, early, 34, .062, [.26, .52, .44], { late: [.66, .50, .28] }); motes(4, early * .8, 190, .030, [.95, .74, .50]); }
   gl.disable(gl.DEPTH_TEST);
 }
