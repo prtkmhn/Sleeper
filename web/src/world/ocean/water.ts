@@ -6,10 +6,11 @@ import { realm as KELP } from '../ride/realms/kelp';
 import { realm as REEF } from '../ride/realms/reef';
 import { body } from '../ride/shaders';
 import { GROUND } from './ground';
+import { GUST, STIR } from './weather';
 
 /** `at`: where you are, metres east and south. `face`: cosine and sine of the way you look. `kel`: how much of a forest it is where you are.
  *  `thin`: 1 close by; less the further you have pulled back, or nothing would be left to see. `spin`: the angle itself. `flow`: how strong the stream is, 0..1. */
-const SEA = `uniform vec2 at,face;uniform float kel,thin,spin,flow;${GROUND}
+export const SEA = `uniform vec2 at,face;uniform float kel,thin,spin,flow;${GROUND}
 vec2 abroad(vec2 d){return vec2(face.x*d.x-face.y*d.y,face.y*d.x+face.x*d.y);}
 vec2 inward(vec2 d){return vec2(face.x*d.x+face.y*d.y,face.x*d.y-face.y*d.x);}
 vec2 place(vec3 w){return abroad(w.xz)+at;}
@@ -19,10 +20,10 @@ vec2 surge(vec2 q){float a=T*.80-q.x*.232478+q.y*.100531,b=T*1.13+q.x*.307876+q.
 float roll(vec2 u){return sin(u.y*.496372+u.x*.169646-T*.78+3.*nz(u*.009).r)*.6+sin(u.y*.289027-u.x*.232478-T*.55)*.4;}
 float swell(vec2 u){vec2 v=u+2.6*(nz(u*.014+vec2(0.,T*.004)).rg-.5);return roll(u)*.40+.16*sin(v.y*1.256637-v.x*.339292-T*1.25)+.10*sin(v.y*2.073451+v.x*.948761-T*1.62)+.80*(nz(v*vec2(.041,.070)+vec2(-T*.0090,T*.0230)).g-.5)+.74*(nz(v*vec2(.127,.211)+vec2(T*.0170,T*.0370)).r-.5);}
 vec4 show(vec3 v,float F,float asp){return vec4(v.x*F/asp,v.y*F,-v.z-.2,-v.z);}
-`;
+${STIR}`;
 const FALL = `normalize(sun+vec3(0.,1.15,.1))`;
 /** Open water in a direction, the light that falls on something in it, and the water between you and it. */
-const AIR = `${SEA}
+export const AIR = `${SEA}
 // Where the leaves on the surface let the light through.
 float gap(vec2 q){vec2 s=q+vec2(surge(q).x*.55,0.);float m=L0(s*.037+vec2(T*.0008,0.)).b*.72+L0(s*.091+.3).r*.34;return smoothstep(.50,.72,m)*(.80+.20*sin(T+q.x*.36+q.y*.301593));}
 float shafts(vec3 r,float t,vec3 from){vec3 b=${FALL};vec2 o=place(from+b/b.y*(UP-from.y)),d=abroad(r.xz-b.xz/b.y*r.y);float l=max(.04,length(d)),s=0.;d/=l;if(r.y>.01)t=min(t,(UP-from.y)/r.y);
@@ -33,7 +34,7 @@ vec3 water(vec3 r){float u=max(r.y,0.),d=max(dot(r,sun),0.),s=max(dot(normalize(
 vec3 water(vec3 r,float s){s*=s;return water(r)+mix(sunc,lit,.3)*s/(1.+2.2*s)*.60*kel*smoothstep(-.8,.30,r.y)*(.40+.60*max(0.,dot(r,sun)));}
 float net(vec2 q){vec2 a=q*.11+vec2(T*.0060,T*.0043),b=q*.13-vec2(T*.0052,-T*.0061);float l=clamp(1.-abs(L0(a).b+L0(b+.37).b-1.)*5.,0.,1.);return l*l;}
 float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.74*exp(-l*l*150.)+.54*exp(-l*l*20.)-.40)*exp(-max(0.,far-3.5)*.060);}
-// The light loses its red first, and then the rest, the deeper it falls.
+${GUST}// The light loses its red first, and then the rest, the deeper it falls.
 vec3 sunk(float y){return exp(-max(0.,-1.2-y)*vec3(.125,.052,.034));}
 vec2 above(vec3 w){vec3 b=${FALL};return place(w+b/b.y*(UP-w.y));}
 vec3 beam(vec3 w){vec2 q=above(w);float g=mix(.55,gap(q),kel);return mix(sunc,lit,.3)*vec3(1.10,1.,.90)*(.30+g*(.66+1.2*net(q*1.4))*smoothstep(-9.,3.,w.y))*sunk(w.y);}

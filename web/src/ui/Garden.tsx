@@ -15,6 +15,7 @@ import { endSession, getSession, rateNight, recoverAudio, selectMode, SLEEPY, so
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
+import { seaMix } from '../world/ocean/heard';
 import { conductGesture } from './gestures';
 import { condLabel, countdown, tempLabel } from './format';
 import { Visual } from './Visual';
@@ -241,6 +242,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     const alive = era && Object.fromEntries(VOICES.filter(v => era.music.sings[v]).map(v => [v, 1]));
     api?.setMix?.(alive ?? { ...s.params.layers, tone: mode.tone?.level ?? 0, sea: 1 }, trims, st.parts[mode.id] ?? {});
   }, [api, s.params.layers, mode, base.id, st.trims, st.parts, mix.sea, mix.ambience, st.nature, revision, eraIdx]);
+  // The one ocean shows every sound by itself.
+  const heard = JSON.stringify(seaMix(mode.id, mix, st.trims[mode.id] ?? {}));
+  useEffect(() => { api?.hear?.(JSON.parse(heard)); }, [api, heard]);
 
   // The sea sings with the music: today's animals, at this depth.
   const speciesKey = voices.join(',');
