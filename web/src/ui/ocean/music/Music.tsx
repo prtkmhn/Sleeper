@@ -7,7 +7,7 @@ import { isOcean } from '../../../world/ocean/view';
 import { useRide } from '../../ride/kit';
 import { Sheet } from '../kit';
 import { ownSongs, worldSongs } from './more-songs';
-import { nearby, steps, Wheel, wrapIndex } from './wheel';
+import { nearby, steps, titleSize, Wheel, wrapIndex } from './wheel';
 import './music.css';
 
 const group: Record<string, string> = {
@@ -142,11 +142,9 @@ function Chooser({ names, list, current, filter, setFilter, jump, jumped, hasLov
           {[-1, 0, 1].map(by => {
             if (by && n === 1) return null;
             const id = list[wrapIndex(index + by, n)], name = names.get(id)!;
-            const longest = Math.max(...name.split(/\s+/).map(w => w.length));
-            const size = by ? Math.min(5.8, 34 / longest) : Math.min(13, 77 / longest);
             return <button key={by} type="button" data-by={by} aria-label={by ? (by > 0 ? 'Next, ' : 'Previous, ') + name : name} aria-current={!by && id === current ? 'true' : undefined}
               onClick={e => { if (!e.detail) shift(by); }}>
-              <span key={id} style={{ fontSize: 'min(' + size + 'vw,' + (by ? 22 : Math.max(24, 67 - name.length * 2.3)) + 'px)' }}>{name}</span>
+              <span key={id} style={{ fontSize: titleSize(name, !!by) }}>{name}</span>
             </button>;
           })}
         </div>

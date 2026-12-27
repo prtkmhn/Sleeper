@@ -76,6 +76,21 @@ describe('nothing from the old pages is lost', () => {
 
 describe('the sun on its way', () => {
   const boxes = (): [string, Box][] => SIZES.map((s) => { size(s); return [s.join(' by '), all.kit.guess()]; });
+  it('keeps the timer shortcuts fully on screen with a separate thumb width for each', () => {
+    for (const [name, box] of boxes()) {
+      const { keys } = all.time.shortcuts(box);
+      const times = keys.slice(1);
+      expect(times.map(k => k.n)).toEqual(all.time.QUICK);
+      for (let i=0; i<times.length; i++) {
+        const { x, y } = times[i];
+        expect(x, name).toBeGreaterThanOrEqual(0);
+        expect(x + 44, name).toBeLessThanOrEqual(box.w);
+        expect(y - 22, name).toBeGreaterThanOrEqual(0);
+        expect(y + 22, name).toBeLessThanOrEqual(box.y1);
+        if (i) expect(y - times[i-1].y, name).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
   it('stays in the picture on every screen, with the sun right under the thumb', () => {
     for (const [name, b] of boxes()) for (const aside of [false, true]) {
       const p = all.parts.arcIn(b, aside), r = all.parts.SUN_R * b.h / 2; let last = -1e9;

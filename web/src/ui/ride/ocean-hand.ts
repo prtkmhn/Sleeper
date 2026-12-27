@@ -1,6 +1,6 @@
-// The hand in the one ocean. Water: you swim there. Your animal: faster or calmer. Another animal: closer and louder, away and softer; onto
+// The hand in the one ocean. Water: you swim there. Your animal: faster or calmer. Another animal: closer and louder, away and softer; held still for a second and led to
 // another one, and the two play together; thrown off to the side, and it swims free; tapped in a rhythm, and it learns it. A thing of the sea
-// (rain, waves, melody): down is more of it, up is less. Two fingers: further out, until you see all of it.
+// (rain, waves, melody): up is more of it, down is less. Two fingers: further out, until you see all of it.
 // Nothing here ever jumps to another song, and everything moves with the first millimetre of the finger, before anyone knows what it will be.
 import { player } from '../../audio/player';
 import { getSession, play } from '../../state/session';
@@ -14,8 +14,8 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const OCEAN_MOVES = [
   { id: 'ocean-swim', text: 'Drag to swim', move: 'Drag on the water', does: 'Steer in any direction. Lift your finger to glide on in the same sea.' },
   { id: 'ocean-pull', text: 'Slide an animal up', move: 'Slide an animal up or down', does: 'Up brings it closer and louder. Down takes it farther away and softer.' },
+  { id: 'ocean-flow', text: 'Slide your {animal} up or down', move: 'Slide your {animal} up or down', does: 'Up: the stream gets strong, the fish and you go faster, the music is full. Down: all of it gets calm.' },
   { id: 'ocean-tap', text: 'Touch the light', move: 'Touch the light, or tap the water', does: 'Five words rise: pause, music, sound, time, calm. Everything else stands behind them.' },
-  { id: 'ocean-flow', text: 'Push your {animal} forward', move: 'Push your {animal} up or down', does: 'Up: the stream gets strong, the fish and you go faster, the music is full. Down: all of it gets calm.' },
   { id: 'ocean-touch', text: 'Touch an animal', move: 'Touch an animal', does: 'It plays, and answers in its own way: a seal spins, a manta loops, a turtle comes to look at you.' },
   { id: 'ocean-far', text: 'Two fingers together: see it all', move: 'Two fingers together or apart', does: 'Out, until you see the whole ocean. Touch a place and you swim there.' },
   { id: 'ocean-sun', text: 'Pull the sun down', night: 'Lift the moon', move: 'Pull the sun or moon', does: 'The timer. When it sets, the music ends. Tap it for alarm and more.' },

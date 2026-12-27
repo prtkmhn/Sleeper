@@ -12,6 +12,7 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
   const refs = useRef(new Map<string, HTMLButtonElement>()), at = useRef({ room, back }); at.current = { room, back };
   useLayoutEffect(() => {
     const names: NameAt[] = ids.map((id) => ({ id, x: 0, y: 0, w: 0, h: 22 })), shown = new Map<string, { x: number; y: number }>(), spots = new Map<string, { x: number; y: number }>();
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
     let last = 0, laid = -1e9, wide = '', there = false;
     const put = (ms: number) => {
       const w = innerWidth / 2, h = innerHeight / 2, dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms;
@@ -25,10 +26,10 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
         there = layNames(names, spots, r, [...(wall ? [wall] : []), ...(Math.abs(x) < 1 && Math.abs(y) < 1 ? [sun] : [])], there);
       }
       // They glide to their places and never jump, also when the picture turns under them.
-      const k = 1 - Math.exp(-dt * 7);
+      const k = still.matches ? 1 : 1 - Math.exp(-dt * 10);
       for (const n of names) { let p = shown.get(n.id); if (!p) shown.set(n.id, p = { x: n.x, y: n.y }); p.x += (n.x - p.x) * k; p.y += (n.y - p.y) * k; const el = refs.current.get(n.id); if (el) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; }
     };
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
   }, [ride, ids, room.x0, room.x1, room.y0, room.y1]);
-  return <div className="sea-names" role="group" aria-label="Every song, where it lives" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
+  return <div className="sea-names" role="group" aria-label="Choose a world" style={{ '--high': halfHigh(room) * 2 + 'px' } as CSSProperties}>{ids.map((id) => <button key={id} type="button" ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id); }} aria-pressed={id === now} onClick={() => onSong(id)}>{stageFor(id)?.name}</button>)}</div>;
 }

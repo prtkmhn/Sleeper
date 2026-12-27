@@ -32,11 +32,10 @@ function Already({ onDone }: Pick<Props, 'onDone'>) { const done = useRef(onDone
 /** The ocean greets you by the hour. */
 export const hello = (hour: number) => hour < 5 || hour >= 22 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 /** 7:10, as clocks here write it; morning or evening is already said. */
-const hourOf = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s*[AP]\.?M\.?$/i, '');
 /** What it says while nothing has sounded yet: a greeting, the song it picked for this minute, and what to do. A touch anywhere begins; the line itself is a button for the keys and for a voice. */
-export function StartOcean({ song, picked, why, now, onBegin, words }: { song: string; /** It chose the song itself. */ picked: boolean; why?: string; now: number; onBegin(): void; words: Ref<HTMLDivElement> }) {
+export function StartOcean({ song, now, onBegin, words }: { song: string; now: number; onBegin(): void; words: Ref<HTMLDivElement> }) {
   const d = new Date(now);
-  return <section className="ocean-open" aria-label="Lull"><div ref={words} className="ocean-hello"><h1>{hello(d.getHours())}</h1><p>{song}{picked ? `, picked for ${hourOf(d)}` : ''}</p>{picked && why && <p className="ocean-why">{why}</p>}</div>
+  return <section className="ocean-open" aria-label="Lull"><div ref={words} className="ocean-hello"><h1>{hello(d.getHours())}</h1><p>{song}</p></div>
     <button type="button" className="ocean-begin" onClick={onBegin}>Touch to begin</button></section>;
 }
 

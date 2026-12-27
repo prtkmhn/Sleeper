@@ -4,16 +4,33 @@ import { endSession, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { nightAt } from '../../../world/ride/realms';
 import { heightOf, sayMinutes } from '../../../world/ride/sky';
-import { useRide } from '../../ride/kit';
+import { useRide, type Box } from '../../ride/kit';
 import { sayClock } from '../../ride/pages/Alarm';
 import { fadeWords } from '../../ride/pages/time';
 import { stepTime } from '../../ride/pages/Timer';
 import { Sheet } from '../kit';
-import { arcIn, Below, lightFor, pointAt, Soft, SUN_R, SunWay } from '../parts';
+import { arcIn, Below, lightFor, onSide, pointAt, Soft, SunWay } from '../parts';
 import { highOf, minutesOn, placeOf, sayLong, setTime, shortClock } from './clock';
 
 /** The times that stand beside the way, where the sun is with so many minutes left. */
 export const QUICK = [60, 45, 30, 15];
+/** Spread the shortcuts along the outside of the solar arc. A short
+ * screen can project two 15-minute steps just 20 points apart. */
+export function shortcuts(box: Box) {
+  const p = arcIn(box, true);
+  p.rx = Math.min(p.rx, (onSide(box) ? box.w*.54 : box.w) - p.x - 56);
+  const line = QUICK.map(n => pointAt(p, placeOf(n)));
+  const middle = (line[0][1] + line[3][1]) / 2;
+  const gap = Math.max(46, (line[3][1] - line[0][1])/3);
+  const first = Math.max(28, Math.min(middle - gap*1.5, box.y1 - 24 - 3*gap));
+  const keys = line.map((_, i) => {
+    const y = first + gap * i;
+    const cos = Math.max(0, Math.min(1, (p.foot-y) / (p.foot-p.top)));
+    const x = p.x + p.rx * Math.sqrt(1-cos*cos) + 4;
+    return { n: QUICK[i], x: Math.max(p.x+52, x), y };
+  });
+  return { p, keys: [{ n: 0, x: p.x, y: p.top }, ...keys] };
+}
 /** So long it says that it is set. */
 const SAID = 7000;
 
@@ -38,13 +55,14 @@ export function Time() {
     { label: 'Focus', on: turns, onClick: () => go('focus') },
     { label: 'Guided', on: !!guided, onClick: () => go('guided') },
   ]}>{(box) => {
-    const p = arcIn(box, true), [sx, sy] = pointAt(p, at), near = SUN_R * box.h / 2 + 24 * box.u;
+    const { p, keys } = shortcuts(box);
     return <>
       <SunWay place={p} at={at} half light={(a) => lightFor(highOf(a))} name="How long it plays" says={!m ? 'No end' : sayMinutes(m) + (runs && held === null ? ' left' : '')} now={m} max={480}
         onPull={(a) => { const next = minutesOn(a); if (next !== seen.current) { if (seen.current >= 0) navigator.vibrate?.(4); seen.current = next; } setTold(false); setHeld(a); }}
         onDrop={(a) => pick(minutesOn(a))} onNudge={(by) => pick(stepTime(m, by))}>
-        {[0, ...QUICK].map((n) => { const a = placeOf(n), [x, y] = pointAt(p, a); return <button key={n} type="button" className="way-word" data-end={!n || undefined} data-near={(n ? Math.hypot(x + 20 * box.u - sx, y - sy) < near : at < .12) || undefined} aria-pressed={m === n} aria-label={sayMinutes(n)} style={{ left: x, top: y }}
-          onPointerDown={(e) => e.stopPropagation()} onClick={() => pick(n)}>{n || 'No end'}</button>; })}
+        {keys.map(({ n, x, y }) => <button key={n} type="button" className="way-word" data-end={!n || undefined}
+          data-near={!n && at < .12 || undefined} aria-pressed={m === n} aria-label={n ? sayMinutes(n) : 'No end'}
+          style={{ left:x, top:y }} onPointerDown={e => e.stopPropagation()} onClick={() => pick(n)}>{n || 'No end'}</button>)}
       </SunWay>
       <Below box={box} place={p} aside>
         <p className="big-time" aria-hidden="true">{s.endingAt ? 'Good night' : sayLong(m)}</p>

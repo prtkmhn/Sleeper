@@ -22,7 +22,7 @@ export function Five({ on, onDoor, onClose, off }: { on?: DoorId; onDoor(id: Doo
 
 /** The one small light on the sea: warm, never still, never bright. It breathes by itself, and a touch makes it wider. Everything it does is moved by the graphics chip alone. */
 export const Lamp = forwardRef<HTMLButtonElement, { label: string; open?: boolean; hidden?: boolean; onClick(e: MouseEvent<HTMLButtonElement>): void }>(({ label, open, hidden, onClick }, ref) =>
-  <button ref={ref} type="button" className="lamp" aria-label={label} aria-expanded={open} data-hidden={hidden || undefined} tabIndex={hidden ? -1 : 0} onClick={onClick}><i /><i /><i /></button>);
+  <button ref={ref} type="button" className="lamp" aria-label={label} aria-expanded={open} aria-hidden={hidden || undefined} data-hidden={hidden || undefined} tabIndex={hidden ? -1 : 0} onClick={onClick}><i /><i /><i /></button>);
 Lamp.displayName = 'Lamp';
 
 /** A page: one large word, whatever it is about, a row of smaller words that lead on, and the five words. */
@@ -35,7 +35,11 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
   const { go, back, close } = useRide(), root = useRef<HTMLDivElement>(null), [box, setBox] = useState(guess);
   useLayoutEffect(() => {
     const el = root.current!, lay = () => {
-      const g = guess(), head = el.querySelector<HTMLElement>('.ocean-title')!, foot = el.querySelector<HTMLElement>('.ocean-foot'), top = bare ? g.y0 : head.offsetTop + head.offsetHeight + 14 * g.u, low = foot ? foot.offsetTop - 14 * g.u : g.h - 40 * g.u;
+      const g = guess(), head = el.querySelector<HTMLElement>('.ocean-title')!;
+      const arrow = el.querySelector<HTMLElement>('.ocean-back')!;
+      const foot = el.querySelector<HTMLElement>('.ocean-foot');
+      const top = bare ? g.y0 : Math.max(head.offsetTop + head.offsetHeight, arrow.offsetTop + arrow.offsetHeight) + 14*g.u;
+      const low = foot ? foot.offsetTop - 14*g.u : g.h - 40*g.u;
       const next = { ...g, y0: Math.round(top), y1: Math.round(low), x0: 0, x1: g.w };
       setBox((b) => (Object.keys(next) as (keyof Box)[]).every((k) => b[k] === next[k]) ? b : next);
     };
@@ -50,7 +54,7 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
   return <div ref={root} className="page-in ocean-sheet" style={{ '--u': box.u + 'px', '--y0': box.y0 + 'px', '--y1': box.h - box.y1 + 'px' } as CSSProperties}>
     <button type="button" className="ocean-back" aria-label="Back" onClick={back}><Glyph name="chevron-left" size={30} /></button>
     {gear && <button type="button" className="ocean-gear" aria-label="Settings and more" onClick={() => go('gear' as PageId)}><Glyph name="settings" size={26} /></button>}
-    <h2 className={bare ? 'ocean-title picker-sr-only' : 'ocean-title'}>{title}</h2>
+    <h2 id="ocean-heading" className={bare ? 'ocean-title picker-sr-only' : 'ocean-title'}>{title}</h2>
     <div className={scroll ? 'page-body scroll' : 'page-body'}>{typeof children === 'function' ? children(box) : children}</div>
     {(five || more) && <div className="ocean-foot">
       {more && <div className="ocean-also" role="group" aria-label={`More ${title}`}>{more.map((m) => <button key={m.label} type="button" aria-pressed={m.on} onClick={m.onClick}>{m.label}</button>)}</div>}

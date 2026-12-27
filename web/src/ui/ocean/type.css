@@ -1,0 +1,163 @@
+/* One typographic rhythm for the glass and its pages. rem responds to
+   a larger text preference. The shortest line is a five-word footer. */
+:is(.ride.ocean, .pages[data-ocean]) {
+  --gutter:clamp(12px,5vw,24px);
+  --beat:clamp(6px,1vh,10px);
+  --side-l:max(var(--gutter),env(safe-area-inset-left));
+  --side-r:max(var(--gutter),env(safe-area-inset-right));
+  --floor:max(12px,env(safe-area-inset-bottom));
+  --ceiling:max(clamp(18px,4.5vh,44px),calc(env(safe-area-inset-top) + 6px));
+  --display:clamp(2.1rem,min(11.6vw,6.3vh),3.125rem);
+  --item:clamp(1.68rem,min(8vw,4.4vh),2.125rem);
+  --copy:clamp(1rem,min(4.6vw,2.5vh),1.125rem);
+  --caption:clamp(.9rem,4vw,1rem);
+  --ease:cubic-bezier(.35,0,.2,1);
+  --settle:260ms var(--ease);
+  --press:180ms var(--ease);
+  --shadow:0 1px 3px #021522b8,0 2px 14px #0013229c;
+  --soft:var(--shadow);
+}
+.ride.ocean .ocean-open { animation:ocean-come var(--settle) both; }
+.ride.ocean .ocean-open::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#041a324d,#041a3242 25%,transparent 49%,transparent 68%,#02132680);
+}
+.ride.ocean .ocean-hello { max-width:calc(100% - var(--side-l) - var(--side-r)); transition:transform var(--settle); }
+.ride.ocean .ocean-hello h1 { white-space:normal; text-wrap:balance; font-size:var(--display); }
+.ride.ocean .ocean-hello p { font-size:var(--copy); font-weight:600; margin-top:var(--beat); text-wrap:balance; }
+.ride.ocean .ocean-begin { font-size:var(--item); bottom:max(6vh,var(--floor)); animation:none; }
+.ride.ocean .ocean-name {
+  font-size:var(--item); width:max-content; max-width:calc(100% - var(--side-l) - var(--side-r));
+  white-space:normal; text-align:center; text-wrap:balance; overflow-wrap:anywhere;
+  transition:opacity var(--settle),transform var(--settle);
+}
+.ride.ocean .ocean-name button { margin:0 0 0 4px; width:44px; }
+.ride.ocean .ocean-line { animation:none; font-size:var(--item); }
+.ride.ocean .ocean-line > span:not(:empty), .ride.ocean .ocean-finger { display:block; animation:ocean-come var(--settle) both; }
+.ride.ocean .ocean-finger[data-how=ocean-pull] i { animation-name:show-lift; }
+@keyframes show-lift {
+  0%,100% { opacity:0; transform:translateY(0); }
+  14% { opacity:1; transform:translateY(0); }
+  72% { opacity:1; transform:translateY(-74px); }
+  87% { opacity:0; transform:translateY(-74px); }
+}
+.ride.ocean .ocean-five { padding-bottom:var(--floor); transition-delay:260ms; }
+.ride.ocean .ocean-five[data-on] { transition-delay:0s; }
+.ride.ocean .ocean-five::before { transition:opacity var(--settle); }
+.ride.ocean .ocean-five .ocean-five-nav button {
+  transform:translateY(10px);
+  transition:opacity var(--press),transform var(--settle); transition-delay:0s;
+}
+.ride.ocean .ocean-five[data-on] .ocean-five-nav button { transform:none; }
+.ocean-intensity { position:absolute; bottom:var(--floor); left:var(--side-l); width:44px; height:44px; clip-path:inset(50%); pointer-events:none; }
+.ocean-intensity:focus-visible { clip-path:none; width:min(42vw,174px); accent-color:var(--on); }
+:is(.ride.ocean, .pages[data-ocean]) :is(button, a, input, select, textarea, [role="slider"]) {
+  min-width:44px; min-height:44px; -webkit-tap-highlight-color:transparent;
+}
+:is(.ride.ocean, .pages[data-ocean]) button:active {
+  color:var(--on); filter:brightness(1.23); transition:none;
+}
+:is(.ride.ocean, .pages[data-ocean]) .ocean-five-nav {
+  width:min(100%,520px); grid-template-columns:repeat(5,minmax(0,1fr));
+  padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+}
+:is(.ride.ocean, .pages[data-ocean]) .ocean-five-nav button {
+  font-size:clamp(15px,min(4.6vw,1rem),20px); gap:4px; min-height:60px;
+}
+.pages[data-ocean]::before {
+  background:linear-gradient(#021526aa,#03182988 30%,#04172875 60%,#011220be);
+}
+.pages[data-ocean]:is([data-page=music],[data-page=songs],[data-page=places],[data-page=time],[data-page=timer],[data-page=alarm])::before {
+  background:linear-gradient(#021526a3, #0318296b 33%, #04172859 52%, #011220ca);
+}
+.pages[data-ocean] .ocean-title { font-size:var(--display); text-wrap:balance; line-height:1.08; }
+.pages[data-ocean] :is(.ocean-title,.ocean-back,.ocean-gear) { top:var(--ceiling); }
+.pages[data-ocean] .ocean-back { left:max(6px,env(safe-area-inset-left)); }
+.pages[data-ocean] .ocean-gear { right:max(6px,env(safe-area-inset-right)); }
+.pages[data-ocean] .ocean-foot { bottom:var(--floor); gap:var(--beat); }
+.pages[data-ocean] .ocean-also { max-width:100%; padding-inline:var(--side-l) var(--side-r); gap:0; }
+.pages[data-ocean] .ocean-also button { font-size:var(--copy); padding-inline:clamp(6px,2.2vw,12px); }
+.pages[data-ocean] .ocean-word b { font-size:var(--item); }
+.pages[data-ocean] :is(.ocean-word small,.time-line,.main-word small,.say-line small,.pick button) { font-size:var(--copy); }
+.pages[data-ocean] :is(.quiet-note,.part-name,.sound-pair small) { font-size:var(--caption); }
+.pages[data-ocean] .quiet-note a { display:inline-flex; align-items:center; }
+.pages[data-ocean] .page-body.scroll { padding-inline:max(var(--side-l),calc(50% - 270px)) max(var(--side-r),calc(50% - 270px)); }
+.pages[data-ocean] .ocean-word { gap:4px; }
+.pages[data-ocean] .ready-mixes { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.pages[data-ocean] .ready-mixes .ocean-word { grid-template-rows:auto auto; width:100%; }
+.pages[data-ocean] .ready-mixes b { font-size:clamp(1.48rem,6.8vw,1.875rem); }
+.pages[data-ocean] .parts { gap:var(--beat); }
+.pages[data-ocean] .part { width:min(45vw,174px); min-width:0; grid-template-columns:minmax(0,1fr); }
+.pages[data-ocean] .part .bow { max-width:100%; }
+.pages[data-ocean] .part .bow svg { width:100%; }
+.pages[data-ocean] .way-word:not([data-end]) { width:44px; padding:0; text-align:center; }
+.pages[data-ocean] .way-word:focus-visible { opacity:1; pointer-events:auto; }
+.pages[data-ocean] .way-sun { width:44px; height:44px; margin:-22px; }
+.pages[data-ocean] .big-time { font-size:clamp(2.6rem,min(17vw,8.5vh),4.5rem); }
+.pages[data-ocean] .all-top .ocean-also { padding:0; }
+.pages[data-ocean] .all-top .ocean-also button { font-size:clamp(14px,min(4.3vw,1rem),19px); padding:0 min(1.6vw,9px); }
+.pages[data-ocean] .pieces.plain .piece { grid-template-columns:minmax(0,1fr) max(44px,calc(48 * var(--u))); }
+.pages[data-ocean] .music-by-name { z-index:2; top:calc(var(--ceiling) + 56px); }
+.pages[data-ocean] .music-by-name:not(:focus) { pointer-events:none; }
+.pages[data-ocean] .music-filters button { min-height:44px; padding-inline:2vw; font-size:var(--copy); }
+.pages[data-ocean] .music-track { height:clamp(80px,12.5vh,112px); container-type:size; }
+.pages[data-ocean] .music-thumb { bottom:calc(var(--y1) - 10px); gap:3px; }
+.pages[data-ocean] .sound-cast { width:min(480px,calc(100% - 16px)); }
+.pages[data-ocean] .sound-pair button { font-size:clamp(1.25rem,5.7vw,1.625rem); }
+.pages[data-ocean] .sound-pair small { overflow-wrap:anywhere; }
+.pages[data-ocean] .page-in > :not(.ocean-foot), .pages[data-ocean] .ocean-sheet .ocean-also { animation-timing-function:var(--ease); }
+@media (max-width:360px) {
+  .pages[data-ocean] .ocean-also { padding-inline:5px; }
+  .pages[data-ocean] .ocean-also button { font-size:15px; padding-inline:5px; }
+  .pages[data-ocean] .all-top .ocean-also button { padding-inline:3px; }
+  .pages[data-ocean] .pieces.plain .piece-play { grid-template-columns:24px minmax(0,1fr) 40px; }
+  .pages[data-ocean] .pieces.plain .piece-wave { max-width:38px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  :is(.ride.ocean, .pages[data-ocean]) { --ceiling:max(6px,env(safe-area-inset-top)); --floor:max(6px,env(safe-area-inset-bottom)); --display:2rem; }
+  .pages[data-ocean] .ocean-title { left:calc(var(--side-l) + 48px); right:calc(var(--side-r) + 48px); }
+  .pages[data-ocean] .ocean-foot { gap:0; }
+  :is(.ride.ocean, .pages[data-ocean]) .ocean-five-nav button { gap:1px; min-height:48px; }
+  .pages[data-ocean] .music-track { height:68px; }
+  .pages[data-ocean] .music-thumb { gap:2px; }
+  .pages[data-ocean]:is([data-page=music],[data-page=songs],[data-page=places]) :is(.music-thumb,.ocean-foot) {
+    left:auto; right:max(4px,env(safe-area-inset-right)); width:clamp(320px,49vw,460px);
+  }
+  .pages[data-ocean] .music-track button[data-by="0"] span { --limit:clamp(22px,5.4vw,38px); }
+  .pages[data-ocean] .music-track [data-by]:not([data-by="0"]) span { --limit:clamp(15px,2.6vw,19px); }
+  .pages[data-ocean] .music-filters button { padding-inline:8px; }
+  .pages[data-ocean] .music-thumb + .resume-sea { top:var(--ceiling); right:var(--side-r); }
+  .pages[data-ocean] .ocean-sheet:has(.music-thumb) .ocean-also { padding:0; }
+  .pages[data-ocean] .ocean-sheet:has(.music-thumb) .ocean-also button { font-size:16px; padding-inline:6px; }
+  .pages[data-ocean] .sound-cast { width:calc(51% - var(--side-r)); left:auto; right:var(--side-r); transform:none; }
+  .pages[data-ocean] .sound-masters { width:calc(45% - var(--side-l)); left:var(--side-l); transform:none; }
+  .ride.ocean .ocean-begin { bottom:var(--floor); }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.ride.ocean,.pages[data-ocean]) *, :is(.ride.ocean,.pages[data-ocean]) *::before {
+    animation-duration:1ms !important; animation-iteration-count:1 !important; animation-delay:0s !important;
+    transition-duration:1ms !important; transition-delay:0s !important; scroll-behavior:auto !important;
+  }
+  .ride.ocean .ocean-finger { display:none; }
+}
+
+/* Keep the words off the rider and the hand. The hint about swimming
+   can sit a little lower, with the demonstration in mid-water. */
+.ride.ocean .ocean-line[data-hint] {
+  top:max(17%,calc(env(safe-area-inset-top) + 56px)); bottom:auto;
+  font-size:clamp(1.45rem,6.65vw,1.9rem);
+}
+.pages[data-ocean] .mind { padding-inline:var(--side-l) var(--side-r); top:max(62px,17%); }
+.pages[data-ocean] .night-touch {
+  left:env(safe-area-inset-left); right:env(safe-area-inset-right); width:auto;
+}
+.pages[data-ocean] .night-touch::before {
+  content:""; position:absolute; inset:0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+}
+/* Keep the timer and its two confirmation lines above the lantern.
+   In landscape the time already has its own space to the right. */
+@media (orientation:portrait) {
+  .pages[data-ocean]:is([data-page=time],[data-page=timer]) .below {
+    transform:translateY(-6.75vh);
+  }
+}

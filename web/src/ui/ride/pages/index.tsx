@@ -41,21 +41,42 @@ type Rest = Omit<RideApi, 'go' | 'back' | 'close' | 'say'>;
 export function RidePages({ open, onClose, ...api }: Rest & { open: PageId; onClose(): void }) {
   const [trail, setTrail] = useState<PageId[]>([open]), [way, setWay] = useState<'in' | 'back'>('in'), [going, setGoing] = useState<'in' | 'back' | 'out' | null>(null), [toast, setToast] = useState('');
   const ref = useRef<HTMLDialogElement>(null), timer = useRef(0), words = useRef(0), busy = useRef(false), unit = useUnit(), page = trail[trail.length - 1], { ride, kind } = api, sea = isOcean(ride), own = sea && !!OCEAN_PAGES[page];
-  useEffect(() => { setTrail((t) => t[t.length - 1] === open ? t : [open]); }, [open]);
+  useEffect(() => {
+    clearTimeout(timer.current);
+    busy.current = false;
+    setGoing(null);
+    setTrail(t => t[t.length - 1] === open ? t : [open]);
+  }, [open]);
   useLayoutEffect(() => { const el = ref.current!, back = document.activeElement as HTMLElement | null; if (!el.open) el.showModal(); return () => { el.close(); back?.focus?.({ preventScroll: true }); }; }, []);
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(words.current); }, []);
   useEffect(() => { ride.veil(own ? SOFT[page] ?? .35 : CLEAR[page] ?? 1); }, [ride, page, own]);
   useEffect(() => () => ride.veil(0), [ride]);
   useEffect(() => { ref.current?.querySelector<HTMLElement>('.page-body')?.scrollTo?.(0, 0); }, [page]);
 
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !own) return;
+    const heading = dialog.querySelector('#ocean-heading');
+    if (heading) dialog.setAttribute('aria-labelledby', heading.id);
+    else dialog.removeAttribute('aria-labelledby');
+    if (document.activeElement === document.body || document.activeElement === dialog) {
+      dialog.querySelector<HTMLElement>('.ocean-back, .night-touch')?.focus({ preventScroll: true });
+    }
+  }, [page, own]);
+
   const leave = useCallback((how: 'in' | 'back' | 'out', from: From | undefined, then: () => void) => {
-    if (busy.current) return;
+    if (busy.current) {
+      if (!sea) return;
+      // The controls stay live during the fade. A later request replaces
+      // the pending destination, even when it is Back or Escape.
+      clearTimeout(timer.current);
+    }
     busy.current = true;
     const el = ref.current!;
     el.style.setProperty('--ox', from ? from.x + 'px' : '50%'); el.style.setProperty('--oy', from ? from.y + 'px' : '45%');
     setGoing(how);
-    timer.current = window.setTimeout(() => { busy.current = false; el.style.setProperty('--ox', '50%'); el.style.setProperty('--oy', '45%'); setGoing(null); then(); }, pause(how === 'in' ? THROUGH : LEAVE));
-  }, []);
+    timer.current = window.setTimeout(() => { busy.current = false; el.style.setProperty('--ox', '50%'); el.style.setProperty('--oy', '45%'); setGoing(null); then(); }, pause(sea ? 180 : how === 'in' ? THROUGH : LEAVE));
+  }, [sea]);
   const go = useCallback((to: PageId, from?: From) => leave('in', from, () => { setWay('in'); setTrail((t) => t.includes(to) ? t.slice(0, t.indexOf(to) + 1) : [...t, to]); }), [leave]);
   const close = useCallback(() => leave('out', undefined, onClose), [leave, onClose]);
   const back = useCallback(() => { if (trail.length < 2) close(); else leave('back', undefined, () => { setWay('back'); setTrail((t) => t.slice(0, -1)); }); }, [leave, close, trail.length]);

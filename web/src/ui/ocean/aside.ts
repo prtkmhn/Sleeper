@@ -5,3 +5,21 @@ export function aside(top: number, wide: number, high: number, w: number, sun: S
   const spare = is > top + 1 ? 22 : 4, side = Math.abs(sun.x - w / 2) < wide / 2 + sun.r + spare, over = sun.y + sun.r + sun.time + spare > top && sun.y - sun.r - spare < top + high;
   return side && over ? Math.min(low, Math.max(top, sun.y + sun.r + sun.time + 6)) : top;
 }
+
+/** Keep the demonstration of steering in open water. Reserve the whole
+ * sweep of the fingertip. Inputs are in the same coordinates as the sun. */
+export function swimLane(w: number, h: number, animals: readonly { x: number; y: number; r: number }[], sun: Sun) {
+  let best = -Infinity, x = w/2, y = h*.4;
+  const gap = (dx: number, dy: number, radius: number) =>
+    Math.hypot(Math.max(0, Math.abs(dx)-68), dy) - radius;
+  for (const row of [.39,.32,.46,.51]) for (const column of [.5,.33,.67]) {
+    const u = w*column, v = h*row;
+    let room = Math.min(64, gap(u-sun.x, v-sun.y, sun.r+sun.time));
+    for (const a of animals) {
+      const clearance = gap(u-(1+a.x)*w/2, v-(1-a.y)*h/2, a.r*h/2);
+      room = Math.min(room, clearance);
+    }
+    if (room > best) { best=room; x=u; y=v; }
+  }
+  return { x, y };
+}
