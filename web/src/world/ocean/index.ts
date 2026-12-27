@@ -372,11 +372,11 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     }
     gl.depthMask(false); draw(paint.sky, com);
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
-    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon) * tone), moon, burn }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    cover(); const moon = clamp((night - .15) / .5), orb = (z: number, burn: number, tone = 1) => { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     // What stands close passes before it; the haze far off never cuts it in half.
     if (!high) orb(1 - .2 / 30, 1);
     gl.disable(gl.DEPTH_TEST);
-    if (high) { draw(paint.skin, com); cover(); orb(0, .95); } else orb(0, mix(.42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .55) / .3)), ease(grip)));
+    if (high) { draw(paint.skin, com); cover(); orb(0, .95); } else orb(0, mix(.42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .42) / .3)), ease(grip)));
     gl.depthMask(true);
     const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]), rush = full * full * .8 * clamp(drive.speed / 5);
     eyes.end({ focus, sharp: 1.5 + .28 * body.S + Math.max(0, dist - 7) * 4, near: 1, far: far > .1 ? 0 : .72, glow: .3, shade: .2, dim: 1 - .15 * ease(menu / .9), speed: rush * (calmly.matches ? 0 : 1), centre: [clamp(-drive.helm.view * -.25, -.4, .4), .12] }, room);

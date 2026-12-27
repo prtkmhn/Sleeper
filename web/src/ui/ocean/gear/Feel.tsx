@@ -28,10 +28,10 @@ export function Feel() {
   const rows: [string, string, string][] = [...(piece ? [[piece, 'This music', nameOf(piece)] as [string, string, string]] : []), ['animals:' + song, 'The animals', 'Their notes and how they move'], ['look:' + song, 'The picture', 'The sea of ' + name], ['engine:' + song, 'All of it', name]];
   return <Sheet title="How is it?" door="calm" scroll more={[{ label: 'Send what I think', onClick: () => void send() }]}>
     <Note><span role="status">{told || 'Music you hate stops playing. Music you love comes back more.'}</span></Note>
-    <div className="lines">{rows.map(([id, what, line]) => <div key={id} className="line still"><b>{what}</b><small>{line}</small><Pick name={what} now={votes.get(id)?.vote} list={VOTES.map(([v, word]) => [v, word, `${word}: ${what}`] as const)} onPick={(v) => vote(id, v)} /></div>)}
+    <div className="say-lines">{rows.map(([id, what, line]) => <div key={id} className="say-line still"><b>{what}</b><small>{line}</small><Pick name={what} now={votes.get(id)?.vote} list={VOTES.map(([v, word]) => [v, word, `${word}: ${what}`] as const)} onPick={(v) => vote(id, v)} /></div>)}
       <textarea className="line-field" aria-label="In your own words" placeholder="In your own words…" rows={2} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} />
       {text.trim() && <Main onClick={keep}>Keep it</Main>}
       {plain && <textarea className="line-field small" aria-label="Everything you said" readOnly rows={6} value={plain} onFocus={(e) => e.target.select()} />}
-      {notes.map((n) => <div key={n.at + n.text} className="line still"><small>{n.text}<br />{n.about}</small><button type="button" className="quiet-word-2" aria-label={'Throw away: ' + n.text} onClick={() => { const left = notes.filter((x) => x !== n); setNotes(left); keepNotes(left); }}>Throw away</button></div>).reverse()}</div>
+      {notes.map((n) => <div key={n.at + n.text} className="say-line still"><small>{n.text}<br />{n.about}</small><button type="button" className="quiet-word-2" aria-label={'Throw away: ' + n.text} onClick={() => { const left = notes.filter((x) => x !== n); setNotes(left); keepNotes(left); }}>Throw away</button></div>).reverse()}</div>
   </Sheet>;
 }

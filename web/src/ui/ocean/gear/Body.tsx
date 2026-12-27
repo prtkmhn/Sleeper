@@ -11,12 +11,12 @@ const LOW = 40, HIGH = 90;
 export function Body() {
   const s = useSession(), st = useSettings(), able = heartRateSupported(), rate = s.heartRate, weather = st.useLocation && !!s.place, now = new Date();
   const rest = (v: number) => settings.set({ restingHeartRate: Math.min(HIGH, Math.max(LOW, v)) }, true);
-  return <Sheet title="Body and weather" door="calm" scroll>
+  return <Sheet title="Your body" door="calm" scroll>
     {!s.heartDevice && !weather && !s.stepsOn && <Note>Lull can follow your day. Turn on only what you like.</Note>}
     <Lines>
       <OnOff on={!!s.heartDevice} disabled={!able && !s.heartDevice} onChange={() => void toggleHeart()}
         small={s.heartDevice ? `${rate ?? '–'} beats a minute, from ${s.heartDevice}` : onPhone ? 'Read from your Apple Watch through Health.' : able ? 'From a Bluetooth chest strap or a watch that sends it.' : 'This browser can’t use Bluetooth. The iPhone app reads it from Apple Health.'}>Heart</OnOff>
-      {able && <div className="line still"><b>At rest</b><i>{st.restingHeartRate}</i><small>Your pulse when you sit still</small>
+      {able && <div className="say-line still"><b>At rest</b><i>{st.restingHeartRate}</i><small>Your pulse when you sit still</small>
         <StepBow name="Resting heart rate" value={(st.restingHeartRate - LOW) / (HIGH - LOW)} says={`${st.restingHeartRate} beats a minute`} wide={220} onChange={(v) => rest(Math.round(LOW + v * (HIGH - LOW)))} onNudge={(by) => rest(st.restingHeartRate + by)} /></div>}
       <OnOff on={weather} onChange={(on) => { if (on) void enableLocation(); else settings.set({ useLocation: false }); }}
         small={weather ? [s.weather && `${tempLabel(s.weather.temperatureC)} ${condLabel(s.weather.condition)}.`, s.sunrise !== undefined && `The sun rises at ${clock(s.sunrise)} and sets at ${clock(s.sunset!)}.`].filter(Boolean).join(' ')

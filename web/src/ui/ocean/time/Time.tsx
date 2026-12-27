@@ -9,7 +9,7 @@ import { sayClock } from '../../ride/pages/Alarm';
 import { fadeWords } from '../../ride/pages/time';
 import { stepTime } from '../../ride/pages/Timer';
 import { Sheet } from '../kit';
-import { arcIn, Below, lightFor, pointAt, Soft, SunWay } from '../parts';
+import { arcIn, Below, lightFor, pointAt, Soft, SUN_R, SunWay } from '../parts';
 import { highOf, minutesOn, placeOf, sayLong, setTime, shortClock } from './clock';
 
 /** The times that stand beside the way, where the sun is with so many minutes left. */
@@ -38,12 +38,12 @@ export function Time() {
     { label: 'Focus', on: turns, onClick: () => go('focus') },
     { label: 'Guided', on: !!guided, onClick: () => go('guided') },
   ]}>{(box) => {
-    const p = arcIn(box, true);
+    const p = arcIn(box, true), [sx, sy] = pointAt(p, at), near = SUN_R * box.h / 2 + 24 * box.u;
     return <>
       <SunWay place={p} at={at} half light={(a) => lightFor(highOf(a))} name="How long it plays" says={!m ? 'No end' : sayMinutes(m) + (runs && held === null ? ' left' : '')} now={m} max={480}
         onPull={(a) => { const next = minutesOn(a); if (next !== seen.current) { if (seen.current >= 0) navigator.vibrate?.(4); seen.current = next; } setTold(false); setHeld(a); }}
         onDrop={(a) => pick(minutesOn(a))} onNudge={(by) => pick(stepTime(m, by))}>
-        {[0, ...QUICK].map((n) => { const a = placeOf(n), [x, y] = pointAt(p, a); return <button key={n} type="button" className="way-word" data-end={!n || undefined} data-near={Math.abs(at - a) < .05 || undefined} aria-pressed={m === n} aria-label={sayMinutes(n)} style={{ left: x, top: y }}
+        {[0, ...QUICK].map((n) => { const a = placeOf(n), [x, y] = pointAt(p, a); return <button key={n} type="button" className="way-word" data-end={!n || undefined} data-near={(n ? Math.hypot(x + 20 * box.u - sx, y - sy) < near : at < .12) || undefined} aria-pressed={m === n} aria-label={sayMinutes(n)} style={{ left: x, top: y }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => pick(n)}>{n || 'No end'}</button>; })}
       </SunWay>
       <Below box={box} place={p} aside>

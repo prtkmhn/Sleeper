@@ -17,12 +17,12 @@ export function Mood() {
   useEffect(() => () => clearTimeout(timer.current), []);
   const done = (said: string) => { say(said); clearTimeout(timer.current); timer.current = window.setTimeout(close, READ); };
   const tell = (wish = text) => { if (!wish.trim()) { field.current?.focus(); return; } field.current?.blur(); setMine('words'); void startPrompt(wish); done(heard(wish)); };
-  if (words) return <Step back={() => { if (asked) back(); else setWords(false); }}><Sheet title="Say it in words" door="calm"><form className="middle tell" onSubmit={(e) => { e.preventDefault(); tell(); }}>
+  if (words) return <Step back={() => { if (asked) back(); else setWords(false); }}><Sheet title="Say it" door="calm"><form className="middle tell" onSubmit={(e) => { e.preventDefault(); tell(); }}>
     <input ref={field} type="text" className="line-field" aria-label="Say how you feel, or what you need" placeholder="How do you feel?" value={text} maxLength={240} enterKeyHint="go" autoComplete="off" autoFocus onChange={(e) => { setText(e.target.value); setMine(''); }} />
     <Pick name="For example" now={mine ? text : undefined} list={TRY.map((w) => [w, w] as const)} onPick={(w) => { setText(w); tell(w); }} />
     <Main onClick={() => tell()}>Play</Main>
   </form></Sheet></Step>;
-  return <Sheet title="How do you feel?" door="calm" more={[{ label: 'Say it in words', onClick: () => setWords(true) }]}><div className="four" role="group" aria-label="How do you feel?">
+  return <Sheet title="Mood" door="calm" more={[{ label: 'Say it in words', onClick: () => setWords(true) }]}><div className="four" role="group" aria-label="How do you feel?">
     {MOODS.map((m) => <Word key={m.id} on={mine === m.id} small={LINES[m.id]} onClick={() => { setMine(m.id); settings.set({ tide: m.tide }); void startPrompt(m.ask); done(m.said); }}>{m.name}</Word>)}
   </div></Sheet>;
 }

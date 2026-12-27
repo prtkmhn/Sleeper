@@ -6,14 +6,14 @@ import { Sheet } from '../kit';
 import { Line, Lines, Note, OnOff, Pick } from '../parts';
 
 export const LOOKS: readonly (readonly [Look, string, string])[] = [
-  ['ocean', 'One ocean', 'You swim anywhere, from the deep up to the clouds'],
+  ['ocean', 'One ocean', 'You swim anywhere'],
   ['ride', 'The ride', 'Four places, one after the other'],
   ['sea', 'The old sea', 'Lull as it was before'],
 ];
 
 /** Where you are, and how the sea answers you. Changing the look keeps your song, and the way back is in the Settings of every look. */
 export function Settings() {
-  const { close, say } = useRide(), st = useSettings(), now = lookNow();
+  const { close, say, tool, world } = useRide(), st = useSettings(), now = lookNow();
   // First the page goes, then the world changes behind it.
   const move = (to: Look) => { if (to === now) return; close(); window.setTimeout(() => dive(to), 200); };
   // The phone asks its own question, and only inside this tap.
@@ -27,11 +27,16 @@ export function Settings() {
       <OnOff on={st.breathGuide} onChange={(breathGuide) => settings.set({ breathGuide })} small="The numbers while you breathe">Breathing guide</OnOff>
       {tiltSupported() && <OnOff on={st.tilt} onChange={(on) => void tilt(on)} small="Move the phone to look around">Tilt to look</OnOff>}
     </Lines>
+    <h3 className="group-word">From above</h3>
+    <Lines name="From above">
+      <Line onClick={() => { close(); window.setTimeout(() => world.reach?.(1), 200); }} small="Every place, from far out">See the whole ocean</Line>
+      <Line onClick={() => tool('map')} small="All the animals, zone by zone">The old map</Line>
+    </Lines>
     <h3 className="group-word">In the old sea</h3>
     <Lines name="In the old sea">
-      <OnOff on={st.easy} onChange={(easy) => settings.set({ easy })} small="Big words and the easy choices first. Off: everything in sight">Simple look</OnOff>
-      <OnOff on={st.dive} onChange={(dive) => settings.set({ dive })} small="With a timer it grows dark as the time runs">The sea falls asleep with you</OnOff>
-      <div className="line still"><b>Touching the sea</b><small>{st.touch === 2 ? 'Spread to go closer. Animals follow your finger at once.' : 'As it always was. Version 2 zooms like a phone.'}</small></div>
+      <OnOff on={st.easy} onChange={(easy) => settings.set({ easy })} small="Big words, the easy choices first">Simple look</OnOff>
+      <OnOff on={st.dive} onChange={(dive) => settings.set({ dive })} small="The sea grows dark as the timer runs">It sleeps with you</OnOff>
+      <div className="say-line still"><b>Touching the sea</b><small>{st.touch === 2 ? 'Version 2 zooms like a phone' : 'As it always was'}</small></div>
       <Pick name="Touching the sea" now={st.touch} list={[[1, 'Version 1'], [2, 'Version 2']] as const} onPick={(touch) => settings.set({ touch: touch as 1 | 2 })} />
     </Lines>
     <div className="credits"><Note>Some music is made with AI. Some is by HoliznaCC0 (public domain).</Note>

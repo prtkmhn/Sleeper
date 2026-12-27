@@ -113,16 +113,16 @@ export function useVeil(soft: number) {
 export function Soft({ children, now: at }: { children: string; now?: boolean }) {
   const w = useRef({ now: children, was: '', n: 0 }); if (w.current.now !== children) w.current = { now: children, was: w.current.now, n: w.current.n + 1 };
   const { now, was, n } = w.current;
-  if (at) { w.current.was = ''; return <span className="soft"><span>{now}</span></span>; }
-  return <span className="soft">{was && <span key={n - 1} className="goes" aria-hidden="true">{was}</span>}<span key={n} className={n ? 'comes' : undefined}>{now}</span></span>;
+  if (at) { w.current.was = ''; return <span className="softly"><span>{now}</span></span>; }
+  return <span className="softly">{was && <span key={n - 1} className="goes" aria-hidden="true">{was}</span>}<span key={n} className={n ? 'comes' : undefined}>{now}</span></span>;
 }
 /** A list that you move with the thumb. Each line of it is one large word and what it means. */
-export const Lines = ({ children, name }: { children: ReactNode; name?: string }) => <div className="lines" role={name && 'group'} aria-label={name}>{children}</div>;
+export const Lines = ({ children, name, plain }: { children: ReactNode; name?: string; /** Short lines that never break. */ plain?: boolean }) => <div className={plain ? 'say-lines gear-lines' : 'say-lines'} role={name && 'group'} aria-label={name}>{children}</div>;
 export const Line = ({ children, small, value, on, onClick, name }: { children: ReactNode; small?: ReactNode; /** At the right: what it is set to. */ value?: ReactNode; on?: boolean; onClick(): void; name?: string }) =>
-  <button type="button" className="line" data-on={on || undefined} aria-current={on || undefined} aria-label={name} onClick={onClick}><b>{children}</b>{value && <i>{value}</i>}{small && <small>{small}</small>}</button>;
+  <button type="button" className="say-line" data-on={on || undefined} aria-current={on || undefined} aria-label={name} onClick={onClick}><b>{children}</b>{value && <i>{value}</i>}{small && <small>{small}</small>}</button>;
 /** On or off, in words. */
 export const OnOff = ({ children, small, on, onChange, disabled, always }: { children: ReactNode; small?: ReactNode; on: boolean; onChange?(on: boolean): void; /** This device cannot. */ disabled?: boolean; /** Never off. */ always?: boolean }) =>
-  <label className="line" data-off={disabled || undefined}><b>{children}</b><i data-on={on || undefined}><input type="checkbox" role="switch" checked={on} disabled={disabled || always} onChange={(e) => onChange?.(e.target.checked)} /><span aria-hidden="true">{disabled && !on ? '–' : on ? 'On' : 'Off'}</span></i>{small && <small>{small}</small>}</label>;
+  <label className="say-line" data-off={disabled || undefined}><b>{children}</b><i data-on={on || undefined}><input type="checkbox" role="switch" checked={on} disabled={disabled || always} onChange={(e) => onChange?.(e.target.checked)} /><span aria-hidden="true">{disabled && !on ? '–' : on ? 'On' : 'Off'}</span></i>{small && <small>{small}</small>}</label>;
 /** A few small words, one of them chosen. */
 export function Pick<T extends string | number | boolean>({ name, now, list, onPick, show }: { name: string; now: T | undefined; list: readonly (readonly [T, string, string?])[]; onPick(v: T): void; /** Its name stands before it. */ show?: boolean }) {
   return <div className="pick" role="group" aria-label={name}>{show && <span aria-hidden="true">{name}</span>}{list.map(([v, word, long]) => <button key={String(v)} type="button" aria-pressed={v === now} aria-label={long} onClick={() => onPick(v)}>{word}</button>)}</div>;
