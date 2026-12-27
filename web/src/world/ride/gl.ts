@@ -13,9 +13,21 @@ export const nextFrame = () => new Promise<void>((r) => { requestAnimationFrame(
 /** Hands every shader to the driver at once and waits without holding up the page, where the browser allows it. */
 export async function compile<K extends string>(gl: GL, sources: Record<K, [string, string]>): Promise<Record<K, Paint>> {
   const ready = gl.getExtension('KHR_parallel_shader_compile'), out = {} as Record<K, Paint>;
+  // Shared passes (the same quad or gait with another fragment stage)
+  // may attach the same compiled shader to multiple linked programs.
+  const stages = new Map<string, WebGLShader>();
   const jobs = (Object.keys(sources) as K[]).map((name) => {
     const p = gl.createProgram()!, shaders = ([gl.VERTEX_SHADER, gl.FRAGMENT_SHADER] as const).map((type, i) => {
-      const o = gl.createShader(type)!; gl.shaderSource(o, HEAD + sources[name][i]); gl.compileShader(o); gl.attachShader(p, o); return o;
+      const source = sources[name][i], key = i + source;
+      let o = stages.get(key);
+      if (!o) {
+        o = gl.createShader(type)!;
+        gl.shaderSource(o, HEAD + source);
+        gl.compileShader(o);
+        stages.set(key, o);
+      }
+      gl.attachShader(p, o);
+      return o;
     });
     gl.linkProgram(p);
     return { name, p, shaders };
@@ -31,9 +43,10 @@ export async function compile<K extends string>(gl: GL, sources: Record<K, [stri
       u[name] = [at, a.type, flat ? name === 'N' ? GRAIN : unit++ : undefined];
       if (flat) gl.uniform1i(at, u[name][2] as number);
     }
-    shaders.forEach((o) => gl.deleteShader(o));
+    shaders.forEach((o) => gl.detachShader(p, o));
     out[name] = { p, u, bound: boundOf(gl) };
   }
+  for (const stage of stages.values()) gl.deleteShader(stage);
   return out;
 }
 

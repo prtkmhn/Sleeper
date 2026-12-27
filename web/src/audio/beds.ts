@@ -58,6 +58,11 @@ const web: BedHost = {
   async fetch(piece, signal) {
     const res = await fetch(bedUrl(piece), { signal });
     if (!res.ok) throw new Error(`bed ${piece.file}: ${res.status}`);
+    // A first gesture can precede service worker activation.
+    if (import.meta.env.PROD && 'serviceWorker' in navigator && !navigator.serviceWorker.controller && 'caches' in window) {
+      const copy = res.clone();
+      void caches.open('lull-songs').then(c => c.put(bedUrl(piece), copy)).catch(() => {});
+    }
     return res.arrayBuffer();
   },
   // Dark pieces have almost nothing above 10 kHz: at 24 kHz they take half the memory.
@@ -255,7 +260,9 @@ export class Beds {
     await this.load();
     if (!current()) return false;
     if (!this.songs && OCEAN_SONGS.includes(id)) throw Error('Music list unavailable');
-    const item = this.opening(id);
+    const kept = await this.kept(this.wanted(id)?.pieces);
+    if (!current()) return false;
+    const item = kept ? { piece: kept, bytes: this.host.fetch(kept, new AbortController().signal) } : this.opening(id);
     if (!item) {
       this.selected = { id, current };
       return true;
@@ -570,10 +577,25 @@ export class Beds {
     this.busy = true;
     void this.host.fetch(piece, s.stop.signal).catch(() => { /* asked again when its turn comes */ }).finally(() => { this.busy = false; });
   }
+  // A visit may have ended after only one piece was kept. Prefer that
+  // recording immediately when offline, independent of the shuffle.
+  private async kept(pieces?: BedPiece[], avoid?: BedPiece) {
+    if (this.host !== web || !pieces?.length || navigator.onLine !== false || !('caches' in window)) return;
+    try {
+      const cache = await caches.open('lull-songs');
+      const here = new Set((await cache.keys()).map(r => r.url));
+      const has = (p: BedPiece) => here.has(new URL(bedUrl(p), location.href).href);
+      return pieces.find(p => p !== avoid && has(p)) ?? pieces.find(has);
+    } catch { return; }
+  }
+  get missingOffline() {
+    return !!this.song?.failed && !this.song.voices.length && typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
   private async fetch(s: Playing): Promise<void> {
     let piece = s.first && s.spec.pieces.includes(s.first.piece) ? s.first.piece : s.spec.pieces[s.order.next()];
     // A piece you love lies in the round twice: never right after itself.
     if (piece === s.voices.at(-1)?.piece) piece = s.spec.pieces[s.order.next()];
+    if (this.host === web && navigator.onLine === false) piece = await this.kept(s.spec.pieces, s.voices.at(-1)?.piece) ?? piece;
     s.asked.add(piece);
     const bytes = await this.host.fetch(piece, s.stop.signal);
     if (this.both.includes(s) && s.spec.pieces.includes(piece)) s.data = { piece, bytes };

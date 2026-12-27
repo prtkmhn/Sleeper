@@ -1,11 +1,15 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { enter } from './ui/ride/enter';
 import { App } from './ui/App';
 import './ui/styles.css';
 import './ui/water/water.css';
 
 // ?music in the address: only the page to hear every piece, without the sea.
 const Page = new URLSearchParams(location.search).has('music') ? lazy(() => import('./ui/music/MusicPage').then(m => ({ default: m.MusicPage }))) : App;
+// Resolve ?ocean before the first render. Starting the old sea as well
+// would spend the first frames constructing a second WebGL context.
+if (Page === App) enter();
 createRoot(document.getElementById('root')!).render(<StrictMode><Suspense><Page /></Suspense></StrictMode>);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

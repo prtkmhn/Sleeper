@@ -15,6 +15,78 @@
     <title>Lull</title>
   </head>
   <body>
+    <style>
+      #first-water {
+        display:none;position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;
+        background:radial-gradient(ellipse 26% 19% at 65% 18%,var(--glint),transparent),
+          radial-gradient(ellipse 115% 67% at 54% -12%,var(--foam-light),transparent),
+          linear-gradient(172deg,var(--surface),var(--middle) 51%,var(--bed) 95%);
+        transition:opacity .66s ease-out;
+      }
+      #first-water[data-water]{display:block}
+      #first-water::before,#first-water::after{content:"";position:absolute;inset:-20%}
+      #first-water::before {
+        background:conic-gradient(from 153deg at 63% 12%,transparent,#defaff12 9deg,transparent 11deg,
+          #ceeeff0d 17deg,transparent 23deg,#dbfcff16 33deg,transparent 37deg,
+          #bbf7ff08 57deg,transparent 59deg,#d9fbff0d 65deg,transparent 69deg);
+        mask-image:linear-gradient(#000,transparent 84%);filter:blur(6px);
+        animation:lull-surge 10s ease-in-out infinite alternate;
+      }
+      #first-water::after {
+        background:radial-gradient(ellipse 68% 36% at 9% 100%,#081733a6,transparent),
+          radial-gradient(ellipse 41% 28% at 88% 95%,#0218309c,transparent);
+      }
+      #first-water[data-water=sky]::after {
+        background:radial-gradient(ellipse 45% 21% at 88% 55%,#efdccecc,transparent),
+          radial-gradient(ellipse 65% 32% at 13% 68%,#fce7d7db,transparent);
+      }
+      #first-water i {position:absolute;width:2px;height:2px;border-radius:50%;background:#d4edff;
+        box-shadow:0 0 5px 1px #b5e4ff7d;animation:lull-drift 9s ease-in-out infinite alternate}
+      @keyframes lull-drift {to{transform:translate3d(12px,-25px,0)}}
+      @keyframes lull-surge {to{transform:translate3d(-1%,1%,0) rotate(3deg)}}
+      @media(prefers-reduced-motion:reduce){#first-water::before,#first-water i{animation:none}}
+    </style>
+    <div id="first-water" aria-hidden="true"></div>
+    <script>
+      // Only the ocean takes this path. Paint water before the module graph arrives.
+      (() => {
+        const p = new URLSearchParams(location.search), sheet = document.getElementById('first-water')
+        let saved = {}
+        try { saved = JSON.parse(localStorage.getItem('lull.settings') || '{}') || {} } catch {}
+        if (p.has('music') || !p.has('ocean') && (p.has('sea') || p.has('ride') || !saved.whole || saved.look !== 'ride')) return
+        const shades = {
+          reef:['#f1ffe9','#81e1da','#3caabf','#0b507f','#062439'],
+          deep:['#96b0f995','#626aa7','#323971','#111f47','#07132e'],
+          kelp:['#ffefbd','#a8d9a2','#558e7f','#194e54','#082a3b'],
+          ice:['#f5fcff','#b4edff','#80b1d2','#32557e','#0e2449'],
+          fire:['#c8898580','#663750','#343054','#230f22','#702820'],
+          sky:['#fff8d5','#90b5df','#6281a5','#ffdbaa','#48668f']
+        }
+        function set(id) {
+          const home = ['move','wake','ocean','skipping'].includes(id) ? 'sky'
+            : ['sleep','lullaby','hibernation','odyssey'].includes(id) ? 'deep'
+            : ['study','nature','rain','relax'].includes(id) ? 'kelp'
+            : id === 'ice' || id === 'fire' ? id : 'reef'
+          sheet.dataset.water = home
+          ;['glint','foam-light','surface','middle','bed'].forEach((key,i)=>sheet.style.setProperty('--'+key, shades[home][i]))
+        }
+        const hour = new Date().getHours()
+        // The entry document may have been saved by an older visit.
+        // A supplied place always wins over the initial time suggestion.
+        set(p.get('mode') || (hour<6 || hour>=21 ? 'sleep' : hour<10 ? 'wake' : 'focus'))
+        sheet.style.filter = 'brightness('+(hour<5 || hour>=21 ? .43 : hour<8 || hour>=18 ? .73 : .96)+')'
+        for (let i=0;i<41;i++) {
+          const bit = document.createElement('i')
+          bit.style.cssText = 'left:'+((i*61.803)%100)+'%;top:'+((i*i*3.737)%100)+'%;opacity:'+
+            (.08+.34*(i%8)/8)+';animation-delay:-'+(i%11)+'s'
+          sheet.appendChild(bit)
+        }
+        window.addEventListener('lull-water', e=>set(p.get('mode') || e.detail), {once:true})
+        const touch = () => {sheet.dataset.touched='1'}
+        window.addEventListener('pointerup',touch,{once:true,passive:true})
+        performance.mark('water-colour')
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -209,7 +209,7 @@ export function clearBench(gl: GL): void { const b = benches.get(gl); if (b) { b
 
 /** As `dress`, for the ride: a small step with every call, so that no picture waits for a skin. `wide`: how many pixels one body length gets.
  *  `twice`: painted at twice that size and drawn together, so even the finest lines lie still. Call `painter` first. Given up halfway, it takes back all it made. */
-export function* sew(gl: GL, form: Form, b: Cast, wide: number, twice: boolean): Generator<void, Mesh> {
+export function* sew(gl: GL, form: Form, b: Cast, wide: number, twice: boolean, rough = false): Generator<void, Mesh> {
   const w = Math.min(2048, Math.max(4, Math.round(wide * b.sheet.w))), h = Math.min(2048, Math.max(4, Math.round(wide * b.sheet.h))), k = twice ? 2 : 1, W = w * k, H = h * k;
   const body = pack(gl, b), flat = spread(gl, b), skin = sheet(gl, 5, w, h), bump = sheet(gl, 6, w, h), onto = [skin, bump].map((t) => { const fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return fb; });
   let done = false;
@@ -224,7 +224,7 @@ export function* sew(gl: GL, form: Form, b: Cast, wide: number, twice: boolean):
       p.use(); if (p.u.uEngine) gl.uniform1f(p.u.uEngine, 1);
       for (const [name, list] of Object.entries(form.inks ?? {})) if (p.u[name]) gl.uniform4fv(p.u[name], list);
       gl.bindVertexArray(flat.vao);
-      for (const [i, [u, v]] of NUDGES.entries()) { gl.depthRange(i / 16, i / 16); gl.uniform2f(p.u.uNudge, u * k * 2 / W, v * k * 2 / H); gl.drawElements(gl.TRIANGLES, flat.count, flat.indexType, 0); }
+      for (const [i, [u, v]] of NUDGES.entries()) { if (rough && i >= 5) break; gl.depthRange(i / 16, i / 16); gl.uniform2f(p.u.uNudge, u * k * 2 / W, v * k * 2 / H); gl.drawElements(gl.TRIANGLES, flat.count, flat.indexType, 0); }
       gl.bindVertexArray(null); gl.depthRange(0, 1);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bench.fb);
       onto.forEach((fb, i) => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, wide_, high, x / k, y / k, (x + wide_) / k, (y + high) / k, gl.COLOR_BUFFER_BIT, twice ? gl.LINEAR : gl.NEAREST); });
@@ -255,7 +255,7 @@ class Studio {
     this.jobs.set(job, { id, details, done, fit });
     if (!this.hands) try {
       this.hands = new Worker(new URL('./sculptor.worker.ts', import.meta.url), { type: 'module' });
-      this.hands.onmessage = (e: MessageEvent<{ job: number; casts: Cast[] }>) => { const j = this.jobs.get(e.data.job); this.jobs.delete(e.data.job); if (j && e.data.casts.length) j.done(e.data.casts); };
+      this.hands.onmessage = (e: MessageEvent<{ job: number; casts: Cast[]; saved?: boolean }>) => { if (e.data.saved && !performance.getEntriesByName('model-cache-hit').length) performance.mark('model-cache-hit'); const j = this.jobs.get(e.data.job); this.jobs.delete(e.data.job); if (j && e.data.casts.length) j.done(e.data.casts); };
       this.hands.onerror = () => this.alone();
     } catch { this.alone(); return; }
     this.hands.postMessage({ job, id, details, fit });

@@ -197,6 +197,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     if (note) line = <>{note.text}{note.more && <button type="button" onClick={note.more.onClick}>{note.more.label}</button>}</>;
     else if (s.starting) line = <span className="wait">One moment</span>;
     else if (!s.playing) { if (!open && !out && !asleep.current) line = 'Touch the water to go on'; }
+    else if (player.beds.missingOffline) line = 'This recording needs a connection.';
     else if (move) line = 'night' in move && night ? move.night : say(move.text, ride.place);
   }
   return <div className="ride ocean" data-away={away || undefined} style={{ ...kindVars(kind), '--u': u + 'px' } as CSSProperties}>

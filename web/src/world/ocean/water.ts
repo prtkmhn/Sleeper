@@ -80,7 +80,7 @@ const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float 
 void main(){const float R=${RING}.;int v=gl_VertexID;float u=float(gl_InstanceID),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(midst/(cell*2.))*2.;m=abs(o+g-midst/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
-`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine;${COMMON}${AIR}${FLOORS}
+`in vec3 w,n;in vec2 q;out vec4 o;uniform vec3 cam;uniform vec4 hole;uniform float ends,fine,clearing;${COMMON}${AIR}${FLOORS}
 void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=normalize(n);float far=length(w-cam),k=smoothstep(.30,.70,wood(q)+.5*(nz(q*.053).r-.5));vec3 a=vec3(0.),b=a,g1=vec3(abroad(g.xz),g.y).xzy,g2=g1;
  if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;a=mix(vec3(dot(a,vec3(.33))),a,.86);a.g-=.80*max(0.,a.g-max(a.r*.80,a.b));b.g-=.60*max(0.,b.g-max(b.r*.86,b.b));vec3 al=mix(a,b,k);
  // Where it falls away, and what lies below: rock on the walls, silt on the bed, frost under the ice, lava round the fire.
@@ -94,7 +94,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=norma
  g=normalize(mix(g1,g2,k));g.xz=inward(g.xz);
  vec3 c=al*day(w,g,1.);float R=length(w.xz-song.xy),i=(R-song.z)/(.35+song.z*.1);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-i*i)*song.w*.40;vec3 L=lamp-w;c+=al*vec3(1.,.62,.26)*(.2+1.6*night)*exp(-dot(L,L)*.22);c+=hot;
  if(realm.y>.01&&wall>.01){float s=smoothstep(.72,.55,g1.y),e=step(abs(g1.x),abs(g1.z)),k_=exp(-i*i)*song.w;vec2 u=s>.5?(e>.5?vec2(q.x,w.y):vec2(q.y,w.y)):q;c+=lights(u*.8,far,k_)*realm.y*wall*(1.-isle.y);c+=al*vec3(1.,.46,.17)*isle.y*realm.y*exp(-max(0.,w.y+45.)*.13)*(.35+1.1*heat(q));}
- o=air(c,w,cam,1.);if(cam.y>UP)o.rgb=mix(o.rgb,DEEP,smoothstep(.52,.94,max(abs(w.x),abs(w.z))/ends));}`];
+ o=air(c,w,cam,1.);if(clearing<1.)o.rgb=mix(water(normalize(w-cam)),o.rgb,pow(clearing,1.+min(2.,.055*far)));if(cam.y>UP)o.rgb=mix(o.rgb,DEEP,smoothstep(.52,.94,max(abs(w.x),abs(w.z))/ends));}`];
 
 /** What stands on the floor: where and how large comes with every single one. */
 const prop: [string, string] = [`layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;layout(location=4) in vec4 A;layout(location=5) in vec4 B;uniform vec3 cam;${COMMON}${SEA}

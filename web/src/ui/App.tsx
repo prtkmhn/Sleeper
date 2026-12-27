@@ -1,4 +1,3 @@
-import { enter } from './ride/enter';
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { player } from '../audio/player';
 import { boot, getSession, openWith, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
@@ -60,12 +59,15 @@ export function App() {
 
   useEffect(() => {
     boot();
-    enter();
     const linked = stageFromSearch(window.location.search);
     if (linked && linked.id !== getSession().modeId) openWith(linked.id);
     // The ocean opens with a song for this minute, not with the one of last night. Whether the day may choose later stays as it was.
     const { look, whole } = settings.get();
     if (!linked && look === 'ride' && whole && !getSession().playing && !getSession().starting && !getSession().sessionId) openWith();
+    if (look === 'ride' && whole) {
+      window.dispatchEvent(new CustomEvent('lull-water', { detail: getSession().modeId }));
+      player.primeOcean();
+    }
   }, []);
   useEffect(() => {
     if (!onboarded) return;

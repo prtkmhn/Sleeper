@@ -1,5 +1,6 @@
 // The ride: you sit with a lantern on a great animal and fly, above the clouds or deep in the sea. It plugs in where the old
 // sea does (World), so the music, the timer, the mixer and every page stay the same; only the picture and the hand differ.
+import { curves } from './curves';
 import type { World, WorldHost, WorldLights } from '../index';
 import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
@@ -105,11 +106,7 @@ const WORDS = 9000;
 /** Seconds the picture takes to grow soft behind a page, and how often it is drawn while the page stands there. */
 const VEIL = .35, QUIET = 24;
 
-/** As `curve` in the shader: where a point goes when the body bends into a turn. */
-export const curves = ([x, y, z]: readonly number[], arc: readonly number[], bow: readonly number[] = NONE2): V3 => {
-  const f = Math.max(0, x - arc[2]), b = Math.max(0, arc[2] - x), h = Math.max(0, y) ** 2;
-  return [x - 2 * (arc[0] * f - arc[1] * b) * z + bow[0] * h, y, z + arc[0] * f * f + arc[1] * b * b + bow[1] * h];
-};
+export { curves };
 const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0];
 /** One part of the world with its shaders ready, and the place of one song in it. */
 interface Stage { song: string; realm: Realm; place: Place; paint: Record<string, Paint> }

@@ -13,7 +13,7 @@ import { stageFor, stagesIn, WORLD_NAME, STAGE_IDS, STAGES, STAGE_WORLDS } from 
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { endSession, getSession, nextSong, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { play, endSession, getSession, nextSong, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -55,7 +55,10 @@ const getTelemetry = () => player.telemetry;
 
 const background = (k: Part): k is LayerName => k !== 'tone' && k !== 'sea' && !VOICES.includes(k as Voice);
 
-const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') && canRunWorld();
+const worldOk = () => typeof document !== 'undefined' && !new URLSearchParams(location.search).has('flat') &&
+  // createOcean already deals with loss of WebGL. A throwaway context on
+  // top of it makes the very first touch wait for a second driver startup.
+  (settings.get().whole && settings.get().look === 'ride' ? typeof WebGL2RenderingContext !== 'undefined' : canRunWorld());
 
 type Status = { state: 'loading' | 'ready' | 'flat'; text: string; f: number };
 /** You have used this gesture: the water stops suggesting it. */
@@ -159,6 +162,40 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls, st.whole);
   useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
   // For one moment after a change of look the picture is still the old one.
+  useEffect(() => {
+    const sheet = document.getElementById('first-water');
+    if (!ride || !st.whole || status.state !== 'loading') {
+      if (sheet) {
+        sheet.style.opacity = '0';
+        window.setTimeout(() => sheet.remove(), 720);
+      }
+      return;
+    }
+    // The first gesture is live even while shaders are linking. Once
+    // there is a HUD it owns the gesture, never both handlers.
+    const begin = () => {
+      const s = getSession();
+      if (!s.playing && !s.starting && !s.sessionId) void play();
+    };
+    if (sheet?.dataset.touched) begin();
+    const pad = overlay.current;
+    // Touch devices grant audio activation on pointerup. Keep handling
+    // this particular gesture even if the first picture arrives mid-tap.
+    const arm = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.pointerType === 'mouse') { begin(); return; }
+      const up = (next: PointerEvent) => {
+        if (next.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointerup',up);
+        window.removeEventListener('pointercancel',up);
+        if (next.type === 'pointerup') begin();
+      };
+      window.addEventListener('pointerup',up);
+      window.addEventListener('pointercancel',up);
+    };
+    pad?.addEventListener('pointerdown', arm, { passive: true });
+    return () => pad?.removeEventListener('pointerdown', arm);
+  }, [ride, st.whole, status.state]);
   const api = shownWorld && !!shownWorld.ride === ride ? shownWorld : null;
   useEffect(() => {
     if (status.state === 'loading') return;
@@ -490,7 +527,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const next = !hint && !mapOn && !morning && !era && !showGuide && !lesson && s.playing ? (st.easy && !st.tips ? near ? [] : tips.slice(0, 1) : tips).find(({ id }) => !st.tried.includes(id)) : undefined;
   return (
     <main data-look={ride ? 'ride' : 'sea'} data-asking={morning || undefined} data-coach={coaching || undefined} className={`garden ${era?.realm === 'surface' ? 'journey-surface' : ''} ${status.state} ${mapOn ? 'mapview' : ''}`} style={{ ['--a' as string]: mode.palette[0], ['--b' as string]: mode.palette[1], ['--c' as string]: mode.palette[2] }}>
-      {status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
+      {!(ride && st.whole && status.state === 'loading') && status.state !== 'ready' && (!reefVisible || status.state === 'flat') && <Visual className="bg" palette={mode.palette} telemetry={getTelemetry} bright={s.params.brightness} density={s.params.density} orb={0} />}
       {ok && <canvas key={ride ? (st.whole ? 'ocean' : 'ride') + falls : 'sea'} ref={canvas} className={`garden-gl ${status.state === 'ready' || (reefVisible && status.state === 'loading') ? 'on' : ''}`} />}
       <canvas ref={overlay} className="garden-touch" aria-label={title + ' · ' + tool}
         onContextMenu={(e) => e.preventDefault()} />
@@ -517,7 +554,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         {(['breathe','letgo'] as const).map((id)=><button type="button" key={id} onClick={()=>setWonder(id)}>{id==='breathe'?'Breathe':'Let go'}</button>)}
       </nav>}
       <div className="g-centre" aria-live="polite">
-        {status.state === 'loading' && !reefVisible && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
+        {!(ride && st.whole) && status.state === 'loading' && !reefVisible && <p className="g-load">{status.text}<i style={{ width: Math.round(status.f * 100) + '%' }} /></p>}
         {toast && <p key={toast} className="g-toast">{toast}</p>}
       </div>
       {closingJourney && !mapOn && (

@@ -7,7 +7,7 @@ const CACHE = 'lull-v3-' + SHELL.join(',');
 // The same file for everyone, whatever a server says it depends on: else a kept page would not open offline.
 const ANY = { ignoreVary: true };
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...SHELL])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/beds/beds.json', '/samples/bank.json', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...SHELL])).then(() => self.skipWaiting()));
 });
 // What an older version kept moves in before its cache goes: the songs for good, the recorded instruments until they have been fetched afresh.
 async function moveIn() {

@@ -4,6 +4,7 @@
 import { freeMesh, type Mesh } from '../gl';
 import type { V3 } from '../math';
 import { clearBench, coatOf, freeCoat, model, pack, painter, sew } from '../parts/flesh';
+import { castKey } from '../parts/model-cache';
 import { formOf } from '../parts/forms';
 import type { Cast, Fit } from '../parts/sculpt';
 import { clamp, ease } from './sky';
@@ -36,6 +37,7 @@ export class Workshop {
   readonly bodies = new Map<string, Body>();
   private jobs: Job[] = [];
   private out = 0;
+  private pending = new Set<string>();
   private shelf = new Map<string, Cast[]>();
   private waiting: { job: Job; casts: Cast[]; ready: boolean }[] = [];
   private now?: { job: Job; casts: Cast[]; work: Generator<void, Mesh> };
@@ -44,6 +46,12 @@ export class Workshop {
 
   /** `twice`: skins are painted at twice their size, so that the finest lines lie still. `budget`: bytes on the graphics card. */
   constructor(private gl: GL, private o: { twice: boolean; budget: number; clock(): number; /** Pictures are being drawn. */ live(): boolean }) {}
+
+  /** The two rough shapes can be on their way before the terrain exists. */
+  prime(first: Need[]) {
+    this.jobs = first.map(need => ({ need, fine: false }));
+    this.pump();
+  }
 
   /** These are needed now; whatever waited before them can wait or be forgotten. */
   want(needs: readonly Need[]): void {
@@ -59,13 +67,16 @@ export class Workshop {
   /** Two at a time go to the sculptor, so that it never waits for the page and the page can still change its mind. */
   private pump(): void {
     while (this.out < 2 && this.jobs.length) {
-      const job = this.jobs.shift()!, { need } = job, key = [need.id, need.details, need.fit?.most].join(), form = formOf(need.id);
-      if (!form || !lacks(this.bodies.get(need.id), job)) continue;
+      const job = this.jobs.shift()!, { need } = job, key = castKey(need.id, need.details, need.fit), form = formOf(need.id);
+      if (!form || this.pending.has(key) || !lacks(this.bodies.get(need.id), job)) continue;
+      this.pending.add(key);
+      // Link the skin program while the worker reads or sculpts the body.
+      const ink = painter(this.gl, form.skin).catch(() => undefined);
       const one = { job, casts: [] as Cast[], ready: false }, kept = this.shelf.get(key);
       const go = (casts: Cast[]) => {
-        if (this.dead || !casts.length) return;
+        if (this.dead || !casts.length) { this.pending.delete(key); return; }
         one.casts = casts; this.waiting.push(one);
-        painter(this.gl, form.skin).then(() => {}, () => {}).then(() => { one.ready = true; if (!this.dead && !this.o.live()) while (this.now || this.waiting.some((w) => w.ready)) this.tick(1); });
+        ink.then(() => { this.pending.delete(key); one.ready = true; if (!this.dead && !this.o.live()) while (this.now || this.waiting.some((w) => w.ready)) this.tick(1); });
       };
       if (kept) { this.shelf.delete(key); this.shelf.set(key, kept); go(kept); continue; }
       this.out++;
@@ -94,7 +105,7 @@ export class Workshop {
         if (!lacks(this.bodies.get(need.id), job)) continue;
         // A sheet has only so many pixels: a tall rock does not need more than an animal.
         const wide = Math.min(need.wide, Math.sqrt((need.most ?? 4e6) / (c.sheet.w * c.sheet.h)));
-        this.now = { job, casts, work: sew(this.gl, formOf(need.id)!, c, wide, this.o.twice && job.fine) };
+        this.now = { job, casts, work: sew(this.gl, formOf(need.id)!, c, wide, this.o.twice && job.fine, !job.fine) };
       }
       did = true; this.idle = 0;
       const { job, casts, work } = this.now;

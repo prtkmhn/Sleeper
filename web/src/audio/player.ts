@@ -31,6 +31,25 @@ export class LullPlayer {
   }
 
   private previewing = false;
+  private primed = false;
+  private warm?: { ctx: AudioContext; installed: Promise<boolean> };
+  /** Prepare the module on a suspended context. No graph or audio session
+   * is connected until start() resumes inside the listener's gesture. */
+  primeOcean() {
+    if (this.primed) return;
+    this.primed = true;
+    void this.beds.load();
+    if (this.ctx || typeof window.AudioContext !== 'function' || typeof AudioWorkletNode === 'undefined') return;
+    try {
+      const ctx = new AudioContext({ latencyHint: 'interactive' });
+      // Autoplay policies usually leave it suspended already. In installed
+      // apps which start running, put the output to sleep straight away.
+      void ctx.suspend().catch(() => {});
+      if (!ctx.audioWorklet) { void ctx.close().catch(() => {}); return; }
+      const installed = ctx.audioWorklet.addModule(workletUrl).then(() => true, () => false);
+      this.warm = { ctx, installed };
+    } catch { /* Older browsers can create the context only at a gesture. */ }
+  }
 
   /** Keep the engine, timer fades and selected output intact while a preview plays. */
   previewOutput() {
@@ -154,7 +173,10 @@ export class LullPlayer {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     // The animals are an instrument. Keep touch latency low while the audio
     // session above still permits music to continue behind a locked screen.
-    const ctx = new Ctx({ latencyHint: 'interactive' });
+    if (this.primed && !performance.getEntriesByName('ocean-touch').length) performance.mark('ocean-touch');
+    const warm = this.warm;
+    this.warm = undefined;
+    const ctx = warm && warm.ctx.state !== 'closed' ? warm.ctx : new Ctx({ latencyHint: 'interactive' });
     this.ctx = ctx;
     const main = this.main = ctx.createGain();
     if (ctx.createBiquadFilter) {
@@ -174,7 +196,7 @@ export class LullPlayer {
     void this.beds.load();
     try {
       if (this.forceFallback || !ctx.audioWorklet) throw new Error('no worklet');
-      await ctx.audioWorklet.addModule(workletUrl);
+      if (!warm || warm.ctx !== ctx || !(await warm.installed)) await ctx.audioWorklet.addModule(workletUrl);
       if (ctx !== this.ctx) return;
       const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 1, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { seed: this.seed } });
       node.port.onmessage = (ev: MessageEvent<FromEngine>) => { if (this.ctx === ctx) this.emit(ev.data.t, ev.data.silent); };
