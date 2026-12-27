@@ -2,22 +2,47 @@
 // x to the east and z to the south, and is worked out from it: nothing is stored, and coming back you find it as it was.
 // The shaders know the same floor (GROUND), written with the same numbers, so that every foot stands on it.
 import { clamp, mix } from '../ride/sky';
-import { type Home, PLACES, songAt, UP, wayTo } from './layers';
+import { BED, type Home, PLACES, songAt, UP, wayTo } from './layers';
 
 export { type Home, PLACES, songAt, UP, wayTo };
 /** Everything repeats after so many metres. */
 export const ROUND = 1000;
 
-/** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow. */
-export const GROUND = `const float UP=${UP.toFixed(2)};
+/** Half as wide as the canyon is at its edge, and how many metres one of its walls takes to come down. */
+const HALF = 38, WALL = 24, ICE = PLACES.ice, FIRE = PLACES.fire;
+/** The gates of the hall in the ice, as directions from its middle. */
+const GATES = [.35, 2.45, 4.55].map((a) => [Math.sin(a), Math.cos(a)]);
+/** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow.
+ *  rift: how far into the canyon, below 0 on the shelf, 0 at its edge, 1 at the foot of its walls, more out on its floor. One canyon lies between
+ *  forest and reef, and one far out where the two meet again; there the ice stands in its way on a table of rock.
+ *  stairs: how far down that is, 0..1: it falls from ledge to ledge. leaves: where the forest is a roof over you. isles: how much this is the ice, and the fire.
+ *  leads: 0 where the water is open between the floes, 1 under the ice; `l` metres from its middle. floes: the same, anywhere.
+ *  roof: how low the ice above you hangs, more than UP where there is none. A great berg stands on the ground there: inside it is a hall with
+ *  a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
+export const GROUND = `const float UP=${UP.toFixed(2)},BED=${BED.toFixed(2)};
 #define L0(u) textureLod(N,u,0.)
 float wood(vec2 q){return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+1.4*(L0(q*.004+.1).r-.5));}
-float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);return smoothstep(.026,.110,abs(L0(q*.008+vec2(.37,.11)).r-.5)+.06*(L0(q*.031+.55).g-.5))*(1.-smoothstep(.62,.76,L0(q*.005+vec2(.71,.23)+o).g));}
+float rift(vec2 q){float m=floor(q.x*.004+.5),x=q.x-250.*m;vec2 a=L0(q*.013+.4).rg;float d=${HALF.toFixed(1)}+5.*sin(q.y*.025132741-1.37)-abs(x-8.*sin(q.y*.075398224+.603))+9.*(a.r-.5)+3.6*(L0(q*.037+.17).b-.4);
+ if(mod(m,2.)>.5){float z=q.y${ICE.z < 0 ? '+' + -ICE.z : '-' + ICE.z}.;z-=250.*floor(z*.004+.5);d=min(d,length(vec2(x,z))-29.+8.*(a.g-.5));}return d*${(1 / WALL).toFixed(8)};}
+float stairs(float u,float j){return .05*clamp(u,0.,1.)+.27*smoothstep(.02,.23,u)+.30*smoothstep(.36+j,.58+j,u)+.27*smoothstep(.72-j*.6,.94,u)+.11*smoothstep(.45,1.30,u);}
+float lane(vec2 q){vec2 o=.07*(L0(q*.015).rg-.5);float u=rift(q);return max(smoothstep(.026,.110,abs(L0(q*.008+vec2(.37,.11)).r-.5)+.06*(L0(q*.031+.55).g-.5))*(1.-smoothstep(.62,.76,L0(q*.005+vec2(.71,.23)+o).g)),smoothstep(-.42,-.08,u)*(1.-smoothstep(.04,.2,u)));}
+float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(q))):0.;}
+vec2 isles(vec2 q){vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
-float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b);return low(q)+mix(r,f,k);}
+float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
+ return u<=0.?h:mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));}
+float leads(vec2 q,float l){return smoothstep(.018,.046,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(2.2,3.6,l)*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
+float floes(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
+float roof(vec2 q){vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
+ float a=L0(q*.017+.2).g-.5,b=L0(q*.047+.31).b,c=L0(q*.103+.6).b,r=l+5.*a,free=max(12.8-r,r-22.);${GATES.map(([s, c]) => `if(p.x*${s.toFixed(4)}+p.y*${c.toFixed(4)}>0.)free=max(free,4.7-abs(p.x*${c.toFixed(4)}-p.y*${s.toFixed(4)}+7.*a));`).join('')}
+ float t=clamp(free/6.5,0.,1.),h=mix(UP+1.2,UP-.35-1.5*b-.4*c-4.2*smoothstep(.48,.68,L0(q*.010+.27).r)*smoothstep(19.,30.,l)*(.7+.8*b),leads(q,l));
+ return min(h,-4.8+(9.6+1.8*b)*sqrt(t*(2.-t))+.5*c*t+max(0.,free-6.5)*1.3);}
 `;
 
 const step = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const stairs = (u: number, j: number) => .05 * clamp(u) + .27 * step(.02, .23, u) + .30 * step(.36 + j, .58 + j, u) + .27 * step(.72 - j * .6, .94, u) + .11 * step(.45, 1.30, u);
+/** How much this is the ice, and the fire, 0..1. */
+export const isles = (x: number, z: number): [number, number] => [1 - step(40, 58, Math.hypot(...wayTo('ice', x, z))), 1 - step(24, 46, Math.hypot(...wayTo('fire', x, z)))];
 /** The same grain the shaders read, and the same floor. */
 export class Ground {
   constructor(private a: Float32Array, private n = 256) {}
@@ -27,21 +52,39 @@ export class Ground {
     return (a[(Y + X) * 4 + c] * (1 - f) + a[(Y + X1) * 4 + c] * f) * (1 - g) + (a[(Y1 + X) * 4 + c] * (1 - f) + a[(Y1 + X1) * 4 + c] * f) * g;
   }
   wood(x: number, z: number): number { return step(-.42, .42, -1.5 * Math.sin(x * .012566371) + 1.4 * (this.grain(x * .004 + .1, z * .004 + .1, 0) - .5)); }
+  rift(x: number, z: number): number {
+    const m = Math.floor(x * .004 + .5), X = x - 250 * m, at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
+    let d = HALF + 5 * Math.sin(z * .025132741 - 1.37) - Math.abs(X - 8 * Math.sin(z * .075398224 + .603)) + 9 * (at(.013, .4, 0) - .5) + 3.6 * (at(.037, .17, 2) - .4);
+    if (m & 1) { const Z = z - ICE.z; d = Math.min(d, Math.hypot(X, Z - 250 * Math.floor(Z * .004 + .5)) - 29 + 8 * (at(.013, .4, 1) - .5)); }
+    return d / WALL;
+  }
+  leaves(x: number, z: number): number { return this.wood(x, z) * (1 - step(-.25, .15, this.rift(x, z))); }
   lane(x: number, z: number): number {
-    const o = .07 * (this.grain(x * .015, z * .015, 0) - .5), p = .07 * (this.grain(x * .015, z * .015, 1) - .5);
-    return step(.026, .110, Math.abs(this.grain(x * .008 + .37, z * .008 + .11, 0) - .5) + .06 * (this.grain(x * .031 + .55, z * .031 + .55, 1) - .5)) * (1 - step(.62, .76, this.grain(x * .005 + .71 + o, z * .005 + .23 + p, 1)));
+    const u = this.rift(x, z), o = .07 * (this.grain(x * .015, z * .015, 0) - .5), p = .07 * (this.grain(x * .015, z * .015, 1) - .5);
+    return Math.max(step(.026, .110, Math.abs(this.grain(x * .008 + .37, z * .008 + .11, 0) - .5) + .06 * (this.grain(x * .031 + .55, z * .031 + .55, 1) - .5)) * (1 - step(.62, .76, this.grain(x * .005 + .71 + o, z * .005 + .23 + p, 1))), step(-.42, -.08, u) * (1 - step(.04, .2, u)));
   }
   low(x: number, z: number): number { const a = this.grain(x * .004 + .13 + .05 * (this.grain(x * .015, z * .015, 1) - .5), z * .004 + .62 + .05 * (this.grain(x * .015, z * .015, 0) - .5), 0); return -3.1 + 2.1 * step(.55, .78, a) - 6.5 * step(.40, .22, a) + .5 * (this.grain(x * .011 + .21, z * .011 + .21, 0) - .5); }
   land(x: number, z: number): number {
     const k = this.wood(x, z), s = this.lane(x, z), at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
     const r = .34 * at(.022, 0, 0) + .05 * at(.120, .4, 1) + s * (.20 + .95 * at(.031, .2, 2) + .5 * at(.071, .6, 2)), f = .40 * at(.021, 0, 0) + s * (1.4 * step(.42, .78, at(.043, .2, 2)) + .32 * at(.127, 0, 2));
-    return this.low(x, z) + mix(r, f, k);
+    const u = this.rift(x, z), h = mix(this.low(x, z) + mix(r, f, k), -3.4 + .9 * at(.027, .3, 0) + 1.1 * at(.049, .1, 2) + .3 * at(.127, 0, 2), isles(x, z)[0]);
+    return u <= 0 ? h : mix(h, BED + 3.4 * (at(.010, .3, 0) - .5) + 1.5 * at(.034, .1, 2) + .30 * at(.093, .4, 1), stairs(u, .24 * (at(.007, .6, 0) - .5)));
+  }
+  leads(x: number, z: number, l: number): number { return step(.018, .046, Math.min(Math.abs(this.grain(x * .011 + .7, z * .011 + .7, 0) - .5), Math.abs(this.grain(x * .009 + .13, z * .009 + .13, 1) - .5) + .012) + .020 * (this.grain(x * .047 + .31, z * .047 + .31, 2) - .4)) * step(2.2, 3.6, l) * step(-.5, .5, 49 - l + 18 * (this.grain(x * .015 + .45, z * .015 + .45, 1) - .5)); }
+  roof(x: number, z: number): number {
+    const [X, Z] = wayTo('ice', x, z).map((v) => -v), l = Math.hypot(X, Z); if (l > 60) return 99;
+    const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), a = at(.017, .2, 1) - .5, b = at(.047, .31, 2), c = at(.103, .6, 2), r = l + 5 * a;
+    let free = Math.max(12.8 - r, r - 22); for (const [s, c] of GATES) if (X * s + Z * c > 0) free = Math.max(free, 4.7 - Math.abs(X * c - Z * s + 7 * a));
+    const t = clamp(free / 6.5), h = mix(UP + 1.2, UP - .35 - 1.5 * b - .4 * c - 4.2 * step(.48, .68, at(.010, .27, 0)) * step(19, 30, l) * (.7 + .8 * b), this.leads(x, z, l));
+    return Math.min(h, -4.8 + (9.6 + 1.8 * b) * Math.sqrt(t * (2 - t)) + .5 * c * t + Math.max(0, free - 6.5) * 1.3);
   }
 }
 
 /** Something that stands on the floor, planted many times. */
 export interface Kind {
   id: string; home: Home;
+  /** The body it has, when another kind has the same one. */
+  as?: string;
   /** One in every square of so many metres at the most. 1000 / cell must be whole. */
   cell: number;
   size: readonly [number, number];
@@ -54,6 +97,12 @@ export interface Kind {
   thick?: number;
   /** It stands taller than this in the deep hollows only, or only above them: lowest and highest floor. */
   floor?: readonly [number, number];
+  /** It grows out of the steep walls of the canyon, and leans out over them. */
+  wall?: boolean;
+  /** It hangs from the ice above. */
+  hang?: boolean;
+  /** The gardens it belongs to: near these songs it grows thickly, elsewhere it is rare. */
+  by?: readonly string[];
 }
 /** How many of a kind differ from stretch to stretch: a garden of fans, then tables like stairs, then open sand with one great tower. */
 export const KINDS: Kind[] = [
@@ -75,6 +124,42 @@ export const KINDS: Kind[] = [
   { id: 'kelp-stones', home: 'kelp', cell: 4, size: [.8, 2.1], on: [0, 1], much: .6, wide: 24, tip: .06, sink: .05, paint: 360 },
   { id: 'kelp-urchins', home: 'kelp', cell: 4, size: [.5, 1], on: [0, .8], much: .34, wide: 22, tip: .1, sink: .02, paint: 300 },
   { id: 'kelp-anemones', home: 'kelp', cell: 4, size: [.45, 1], on: [.1, 1], much: .32, wide: 26, tip: .12, sink: .06 },
+  // Out on the sand: a tuft of grass here, a head of coral or a stone with its own small life there, so that no water is empty.
+  { id: 'bommie', as: 'mound', home: 'reef', cell: 12.5, size: [1.6, 3.4], on: [0, .4], much: .95, wide: 60, tip: .12, sink: .05, paint: 400, thick: .4 },
+  { id: 'grass', home: 'reef', cell: 2, size: [.35, .85], on: [0, .5], much: .42, wide: 14, tip: .12, sink: .02, sway: .30, paint: 160 },
+  // Over the edge and down the walls.
+  { id: 'fan-wall', as: 'fan', home: 'reef', wall: true, cell: 2.5, size: [1.4, 3.4], on: [0, 1], much: .62, wide: 22, sink: .03, sway: .12, paint: 300, floor: [-36, -3.5] },
+  { id: 'table-wall', as: 'table', home: 'reef', wall: true, cell: 4, size: [1.6, 3.8], on: [0, 1], much: .5, wide: 30, tip: 0, sink: .1, paint: 400, floor: [-24, -4] },
+  { id: 'sponge-wall', as: 'sponge', home: 'reef', wall: true, cell: 3.125, size: [.9, 2.1], on: [0, 1], much: .45, wide: 20, sink: .04, sway: .03, paint: 320, floor: [-42, -4] },
+  { id: 'leather-wall', as: 'leather', home: 'reef', wall: true, cell: 3.125, size: [.9, 1.8], on: [0, 1], much: .4, wide: 24, sink: .04, sway: .1, paint: 340, floor: [-28, -4] },
+  { id: 'weed-wall', as: 'weed-fall', home: 'kelp', wall: true, cell: 2, size: [1.8, 4.4], on: [0, 1], much: .7, wide: 22, sink: .02, paint: 260, floor: [-30, -2.5] },
+  { id: 'ledge-wall', as: 'kelp-ledge', home: 'kelp', wall: true, cell: 5, size: [1.6, 4.2], on: [0, 1], much: .5, wide: 30, tip: .1, sink: .2, paint: 460, floor: [-38, -4] },
+  { id: 'anemone-wall', as: 'kelp-anemones', home: 'kelp', wall: true, cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .5, wide: 20, sink: .06, floor: [-40, -4] },
+  // The deep: everywhere old lava and rock, and round each song a garden of its own.
+  { id: 'deep-arch', home: 'deep', cell: 62.5, size: [9, 15], on: [0, 1], much: .95, wide: 120, face: 1, tip: .05, sink: .06, paint: 520, by: ['odyssey', 'hibernation'] },
+  { id: 'deep-spire', home: 'deep', cell: 12.5, size: [5, 15], on: [0, 1], much: .62, wide: 40, tip: .05, sink: .06, paint: 620, thick: .16, by: ['odyssey', 'hibernation'] },
+  { id: 'deep-crag', home: 'deep', cell: 12.5, size: [2.6, 8], on: [0, 1], much: .6, wide: 44, tip: .12, sink: .10, paint: 560, thick: .36 },
+  { id: 'deep-pillow', home: 'deep', cell: 6.25, size: [1.2, 4.2], on: [0, 1], much: .6, wide: 30, tip: .14, sink: .12, paint: 440 },
+  { id: 'whale-bones', home: 'deep', cell: 31.25, size: [8, 11], on: [0, 1], much: .95, wide: 90, tip: .05, sink: .02, paint: 420, by: ['sleep', 'odyssey'] },
+  { id: 'deep-vase', home: 'deep', cell: 3.125, size: [.8, 2.6], on: [0, 1], much: .62, wide: 26, tip: .14, sink: .03, sway: .02, paint: 420, by: ['sleep'] },
+  { id: 'deep-lily', home: 'deep', cell: 2.5, size: [1, 2.3], on: [0, 1], much: .5, wide: 24, tip: .12, sink: .01, sway: .16, paint: 380, by: ['sleep', 'odyssey'] },
+  { id: 'deep-gum', home: 'deep', cell: 4, size: [1.2, 3.1], on: [0, 1], much: .6, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420, by: ['lullaby'] },
+  { id: 'deep-pen', home: 'deep', cell: 2.5, size: [.8, 2.1], on: [0, 1], much: .6, wide: 20, tip: .12, sink: .02, sway: .15, paint: 380, by: ['lullaby'] },
+  { id: 'deep-bamboo', home: 'deep', cell: 3.125, size: [1.3, 3.4], on: [0, 1], much: .6, wide: 26, tip: .12, sink: .01, sway: .10, paint: 260, by: ['hibernation'] },
+  { id: 'deep-whips', home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .56, wide: 20, tip: .10, sink: .02, sway: .22, paint: 200, by: ['hibernation', 'odyssey'] },
+  { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
+  { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
+  // Under the ice.
+  { id: 'ice-blocks', home: 'ice', cell: 8, size: [1.4, 4.4], on: [0, 1], much: .6, wide: 30, tip: .2, sink: .12, paint: 460, thick: .36 },
+  { id: 'ice-shards', home: 'ice', cell: 4, size: [.8, 2.4], on: [0, 1], much: .5, wide: 20, tip: .16, sink: .10, paint: 360 },
+  { id: 'ice-teeth', as: 'ice-shards', home: 'ice', hang: true, cell: 4, size: [.8, 2.6], on: [0, 1], much: .62, wide: 20, sink: .08, paint: 360 },
+  { id: 'ice-lily', as: 'deep-lily', home: 'ice', cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .45, wide: 20, tip: .14, sink: .01, sway: .18, paint: 380 },
+  { id: 'ice-gum', as: 'deep-gum', home: 'ice', cell: 4, size: [.6, 1.4], on: [0, 1], much: .4, wide: 18, tip: .14, sink: .02, sway: .05, paint: 420 },
+  // Round the fire.
+  { id: 'fire-chimney', home: 'fire', cell: 12.5, size: [5, 12], on: [0, 1], much: .8, wide: 60, tip: .05, sink: .05, paint: 640, thick: .2 },
+  { id: 'fire-pillow', home: 'fire', cell: 5, size: [1.2, 3.8], on: [0, 1], much: .72, wide: 30, tip: .14, sink: .12, paint: 440 },
+  { id: 'fire-worms', home: 'fire', cell: 3.125, size: [1, 2.6], on: [0, 1], much: .6, wide: 18, tip: .12, sink: .03, sway: .06, paint: 220 },
+  { id: 'fire-gum', as: 'deep-gum', home: 'fire', cell: 5, size: [.9, 1.8], on: [0, 1], much: .35, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420 },
 ];
 /** The great plants, and the foot each of them stands on. */
 export const PLANT: Kind = { id: 'kelp-holdfast', home: 'kelp', cell: 2.5, size: [.75, 1.3], on: [.22, 1], much: .8, wide: 34, tip: .06, sink: .08, floor: [-6.5, 0] };
@@ -94,18 +179,48 @@ const patch = (g: Ground, k: Kind, salt: number, x: number, z: number) => {
   const f = Math.max(1, Math.round(ROUND / (k.wide * 4))) / ROUND, v = g.grain(x * f + salt * .137, z * f + salt * .291, 0), edge = .5 + (k.much - .5) * .62;
   return step(edge + .05, edge - .05, v);
 };
+/** How much this is its home, 0..1: towards a border fewer and fewer of them, until the others take over. */
+function homely(g: Ground, k: Kind, x: number, z: number): number {
+  const u = g.rift(x, z), [ice, fire] = isles(x, z), low = step(.6, .95, u);
+  if (k.wall) { if (u < 0 || u > 1.1) return 0; } else if (k.home === 'deep' || k.home === 'fire' ? low <= 0 : u > .05) return 0;
+  if (k.home === 'ice') return ice;
+  if (k.home === 'fire') return fire * low;
+  if (k.home === 'deep') return (k.wall ? 1 : low) * (1 - fire) * (k.by ? .28 + .72 * Math.max(...k.by.map((id) => 1 - step(20, 40, Math.hypot(...wayTo(id, x, z))))) : 1);
+  const w = g.wood(x, z);
+  return (k.home === 'kelp' ? w : 1 - w) * (1 - ice);
+}
 /** What stands in one square, if anything does. */
 export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undefined {
   const n = Math.round(ROUND / k.cell), a = ((i % n) + n) % n, b = ((j % n) + n) % n, salt = saltOf(k.id), x = (i + .08 + .84 * dice(a, b, salt)) * k.cell, z = (j + .08 + .84 * dice(a, b, salt + 1)) * k.cell;
-  const w = g.wood(x, z), mine = k.home === 'kelp' ? w : 1 - w;
-  // Towards the border fewer and fewer of them, until the others take over.
-  if (mine < .25 + .6 * dice(a, b, salt + 2)) return undefined;
-  const l = g.lane(x, z);
-  if (l < k.on[0] || l > k.on[1] || patch(g, k, salt, x, z) < .15 + .8 * dice(a, b, salt + 3)) return undefined;
-  if (k.floor) { const h = g.low(x, z); if (h < k.floor[0] || h > k.floor[1]) return undefined; }
-  const big = dice(a, b, salt + 4) * dice(a, b, salt + 5), s = mix(k.size[0], k.size[1], big), y = g.land(x, z) - (k.sink ?? .05) * s;
-  return { x, z, y, s, a: (dice(a, b, salt + 6) - .5) * (k.face ?? 6.2832), t: (dice(a, b, salt + 7) - .5) * 2 * (k.tip ?? .1), id: dice(a, b, salt + 8) };
+  if (homely(g, k, x, z) < .25 + .6 * dice(a, b, salt + 2)) return undefined;
+  if (k.on[0] > 0 || k.on[1] < 1) { const l = g.lane(x, z); if (l < k.on[0] || l > k.on[1]) return undefined; }
+  if (patch(g, k, salt, x, z) < .15 + .8 * dice(a, b, salt + 3)) return undefined;
+  const big = dice(a, b, salt + 4) * dice(a, b, salt + 5), s = mix(k.size[0], k.size[1], big), id = dice(a, b, salt + 8), sink = (k.sink ?? .05) * s, round = (dice(a, b, salt + 6) - .5) * (k.face ?? 6.2832), tip = (dice(a, b, salt + 7) - .5) * 2;
+  let y = k.hang ? g.roof(x, z) : g.land(x, z);
+  if (k.floor && (y < k.floor[0] || y > k.floor[1])) return undefined;
+  if (k.hang) { if (y > UP - .8 || y - g.land(x, z) < 3 + s) return undefined; return { x, z, y: y + sink, s, a: round, t: Math.PI + tip * .2, id }; }
+  const e = Math.max(.4, .16 * s), dx = (g.land(x + e, z) - g.land(x - e, z)) / (2 * e), dz = (g.land(x, z + e) - g.land(x, z - e)) / (2 * e), steep = Math.hypot(dx, dz);
+  if (k.wall) {
+    // It leans out and up, away from the wall. Flat ones stay level, like shelves.
+    if (steep < .9) return undefined;
+    return { x: x + dx / steep * sink, z: z + dz / steep * sink, y: y - sink * .3, s, a: Math.atan2(-dz, dx) + tip * .35, t: k.tip === undefined ? Math.atan(steep) * (.62 + .2 * tip) : tip * k.tip, id };
+  }
+  // On a slope its foot goes in deeper, so that no edge of it hangs over nothing; where it is too steep nothing stands at all.
+  if (steep > .8) { if (steep > 1.7 || s > 3.2) return undefined; y -= .22 * s * (steep - .8); }
+  return { x, z, y: y - sink, s, a: round, t: tip * (k.tip ?? .1), id };
 }
+/** What can be seen from here: the homes, the nearest first, and with ' wall' what grows on the walls of the canyon. */
+export function homesFrom(g: Ground, x: number, y: number, z: number): string[] {
+  const all = [0, 1, 2, 3, 4, 5].map((k) => g.wood(x + Math.sin(k * 1.047) * 42, z + Math.cos(k * 1.047) * 42)), wood = g.wood(x, z), u = g.rift(x, z), out: string[] = [], near = (id: string, r: number) => Math.hypot(...wayTo(id, x, z)) < r;
+  const first = wood > .5 ? 'kelp' : 'reef', both = all.some((w) => first === 'kelp' ? w < .6 : w > .4) ? [first, first === 'kelp' ? 'reef' : 'kelp'] : [first], low = y < -12 && u > -.2;
+  if (low) out.push(...near('fire', 34) ? ['fire'] : [], 'deep', 'deep wall', ...near('fire', 85) && !near('fire', 34) ? ['fire'] : []);
+  if (near('ice', 85) && y > -24) out.push('ice');
+  if (y > -26 && !near('ice', 26)) out.push(...both);
+  if (u > -1.7 && y > -46) out.push(...both.map((h) => h + ' wall'));
+  return out;
+}
+/** Whether a kind is one of those. */
+export const isOf = (k: Kind, homes: readonly string[]) => homes.includes(k.wall ? k.home + ' wall' : k.home);
 /** Everything of one kind around a point. */
 export function around(g: Ground, k: Kind, x: number, z: number, r: number, out: Stand[] = []): Stand[] {
   out.length = 0;
