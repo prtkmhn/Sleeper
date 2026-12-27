@@ -144,8 +144,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The ride has one sky so far. The ocean map and the Journey of Life open in the sea they were made for.
   // A phone can take the picture away. It is drawn anew, and if that fails too the sea, with its buttons, takes over for this visit.
   const [falls, setFalls] = useState(0);
+  // The one ocean shows its ages itself.
   // Back on the ride while the Journey still plays: nothing is lost, and Tools leads down to it again.
-  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || !era && !closingJourney);
+  const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || st.whole || !era && !closingJourney);
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
   useRideRoot(ride, homeOf(s.modeId));
@@ -515,7 +516,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         </section>
       )}
       {era && !closingJourney && !mapOn && zone.name === REALM_NAMES[realm] && <ZoneCard {...zone} />}
-      {era && !closingJourney && !mapOn && <EraTrail at={s.sessionProgress} />}
+      {era && !closingJourney && !mapOn && !(ride && st.whole) && <EraTrail at={s.sessionProgress} />}
       {mapOn && (!api || WORLDS.length !== 4) && <nav className="stage-map" aria-label="Ocean map">
         {STAGE_WORLDS.map(w=><button key={w} onClick={()=>pickRealm(w)}
           style={{['--light' as string]:STAGES[stagesIn(w)[0]].look.palette[3]}}>{WORLD_NAME[w]}</button>)}

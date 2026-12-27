@@ -6,7 +6,7 @@ import { clamp } from '../ride/sky';
 
 const NEVER = 1e6, MOST = 3000, STRIDE = 6;
 /** Seconds: all of them start within so many, a stroke takes that long to come apart, and a spark lives so long at the most. */
-export const START = .62, APART = .34, LIVES = 1.25;
+export const START = .75, APART = .34, LIVES = 1.10;
 /** So many sparks from everything together. More would be rain. */
 const SPARKS = 150;
 const HEAD = `layout(location=0) in vec4 A;layout(location=1) in vec2 B;uniform float asp,T;float h(float n){return fract(sin(n*91.7)*43758.5);}`;
@@ -26,12 +26,12 @@ const SPARK_VS = `${HEAD}uniform float px,keep;out float v;out float w_;void mai
 const SPARK = `in float v,w_;out vec4 o;uniform vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(mix(c,vec3(1.,.80,.50),.55*w_)*v*(exp(-d*d*7.)*1.15+.16*max(0.,1.-d)*max(0.,1.-d)),0);}`;
 export const WORDS: Record<string, [string, string]> = { wordInk: [INK_VS, INK], wordLay: [FULL, LAY], wordSpark: [SPARK_VS, SPARK] };
 
-/** How wide a drop has to be so that it runs together with its nearest neighbour and no further, in half-heights of the glass. `per`: one point of the glass. */
-export const wideOf = (nearest: number, per: number) => clamp(nearest * 1.16, 2.6 * per, 10.5 * per);
+/** How wide a drop has to be so that it runs together with the next one and no further, in half-heights of the glass. `per`: one point of the glass. */
+export const wideOf = (nearest: number, per: number) => clamp(nearest * 1.08, 2.4 * per, 8.6 * per);
 
 export class Words {
   private data = new Float32Array(MOST * STRIDE); private buffer: WebGLBuffer; private va: WebGLVertexArrayObject; private ink?: Target;
-  private count = 0; private sent = 0; private groups: { id: number; u: number; v: number; n: number }[] = []; private leaving: { at: number; id: number; u: number; v: number }[] = []; private told?: (group: number, u: number, v: number) => void; private gone = 0;
+  private count = 0; private sent = 0; private groups: { id: number; u: number; v: number; n: number }[] = []; private leaving: { at: number; id: number; u: number; v: number }[] = []; private steps = Array.from({ length: 10 }, () => 9); private nth = 0; private told?: (group: number, u: number, v: number) => void; private gone = 0;
   constructor(private gl: GL) {
     this.buffer = gl.createBuffer()!; this.va = gl.createVertexArray()!; gl.bindVertexArray(this.va); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     for (const [i, n, from] of [[0, 4, 0], [1, 2, 16]] as const) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from); } gl.bindVertexArray(null);
@@ -42,19 +42,18 @@ export class Words {
     if (this.count >= MOST) return;
     const x = u * asp, y = v * asp;
     const g = this.groups.find((q) => q.id === group) ?? (this.groups.push({ id: group, u: 0, v: 0, n: 0 }), this.groups[this.groups.length - 1]); g.u += u; g.v += v; g.n++;
-    // The nearest one so far says how close they lie: a pen sets them wide apart, a printed word close together.
-    const { data } = this, n = this.count++; let near = 9.05 * per, who = -1;
-    for (let i = Math.max(0, n - 260); i < n; i++) { const d = Math.hypot(data[i * STRIDE] - x, data[i * STRIDE + 1] - y); if (d > .8 * per && d < near) { near = d; who = i; } }
-    data.set([x, y, time, NEVER + group, wideOf(near, per), 0], n * STRIDE);
-    if (who >= 0 && data[who * STRIDE + 4] > wideOf(near, per)) { data[who * STRIDE + 4] = wideOf(near, per); this.sent = Math.min(this.sent, who); }
+    // How far it is from the one before says how close they lie: a pen sets them wide apart, a printed word close together. One leap to the next letter does not count.
+    const { data } = this, n = this.count++, d = n ? Math.hypot(data[(n - 1) * STRIDE] - x, data[(n - 1) * STRIDE + 1] - y) : 99;
+    if (d > .8 * per && d < 12 * per) { this.steps[this.nth = (this.nth + 1) % this.steps.length] = d; }
+    const near = Math.min(...this.steps); data.set([x, y, time, NEVER + group, wideOf(near < 1 ? near : 8 * per, per), 0], n * STRIDE);
   }
-  wipe(): void { this.count = this.sent = 0; this.groups = []; this.leaving = []; this.told = undefined; if (this.ink) { this.gl.deleteTexture(this.ink.tex); this.gl.deleteFramebuffer(this.ink.fb); this.ink = undefined; } }
+  wipe(): void { this.count = this.sent = 0; this.groups = []; this.leaving = []; this.told = undefined; this.steps.fill(9); if (this.ink) { this.gl.deleteTexture(this.ink.tex); this.gl.deleteFramebuffer(this.ink.fb); this.ink = undefined; } }
   letGo(time: number, tell?: (group: number, u: number, v: number) => void): void {
-    this.told = tell; const { data } = this, step = Math.min(.12, START / Math.max(1, this.groups.length)), from = time + .06;
+    this.told = tell; const { data } = this, step = Math.min(.15, START / Math.max(1, this.groups.length)), from = time + .06; this.groups.sort((a, b) => a.id - b.id);
     this.leaving = this.groups.map((g, i) => ({ at: from + i * step, id: g.id, u: g.u / g.n, v: g.v / g.n }));
-    const x = Array.from({ length: this.count }, (_, i) => data[i * STRIDE]), a = Math.min(...x), wide = Math.max(1e-3, Math.max(...x) - a);
-    // From where the writing began to where it ends, a little uneven, as embers go.
-    for (let i = 0; i < this.count; i++) if (data[i * STRIDE + 3] >= NEVER) data[i * STRIDE + 3] = from + START * (.80 * (x[i] - a) / wide + .20 * ((i * .618) % 1));
+    // One group after the other, and in each of them one point after the other, as embers go.
+    const when = new Map(this.leaving.map((l) => [l.id, l.at]));
+    for (let i = 0; i < this.count; i++) { const w = data[i * STRIDE + 3]; if (w >= NEVER) data[i * STRIDE + 3] = (when.get(w - NEVER) ?? from) + step * ((i * .618) % 1); }
     this.sent = 0; this.gone = from + START + LIVES;
   }
   step(time: number): void {
