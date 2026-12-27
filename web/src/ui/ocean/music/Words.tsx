@@ -14,7 +14,7 @@ export function Words() {
     field.current?.blur(); setBusy(true); setMade(undefined);
     try { const s = await songFromWords(w); if (here.current) { setMade(s); song(s.id); } } catch { if (here.current) say('That did not work. Try other words.'); } finally { if (here.current) setBusy(false); }
   };
-  return <Sheet title="From your words" door="music" scroll>
+  return <Sheet title="Your words" door="music" scroll>
     <form className="wish" onSubmit={(e) => { e.preventDefault(); void wish(); }}>
       <div><input ref={field} className="page-field" aria-label="What should the song be like?" placeholder="What should it be like?" value={text} maxLength={240} enterKeyHint="go" autoComplete="off" onChange={(e) => setText(e.target.value)} />{text.trim() && <button type="submit" aria-label="Make the song"><Glyph name="play" size={26} /></button>}</div>
       <p className="page-note" role="status">{busy ? 'One moment' : made ? <>It plays now: <b>{made.name}</b></> : 'Or touch one of these:'}</p>

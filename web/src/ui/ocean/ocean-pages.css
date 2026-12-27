@@ -42,3 +42,4 @@
 .pages[data-ocean] .tab { min-height:44px; background:none; box-shadow:none; font-weight:700; text-shadow:var(--shadow); } .pages[data-ocean] .tab[aria-pressed=true] { background:none; color:var(--on); }
 .pages[data-ocean] .page-field { min-height:56px; padding:0 54px 0 6px; border-radius:0; background:none; box-shadow:0 2px 0 rgba(251,243,226,.6); font:400 calc(27 * var(--u))/1.2 var(--serif); text-shadow:var(--shadow); } .pages[data-ocean] .page-field:focus { box-shadow:0 2px 0 var(--on); outline:none !important; } .pages[data-ocean] .page-field::placeholder { opacity:.86; }
 .pages[data-ocean] .page-note { font-weight:600; font-size:max(17px,calc(18 * var(--u))); }
+.pages[data-ocean] .page-toast { padding:calc(20 * var(--u)) calc(44 * var(--u)); border-radius:0; box-shadow:none; background:radial-gradient(closest-side,rgba(3,14,26,.78),rgba(3,14,26,.5) 55%,#0000); font-weight:700; font-size:max(17px,calc(19 * var(--u))); text-shadow:var(--shadow); }
