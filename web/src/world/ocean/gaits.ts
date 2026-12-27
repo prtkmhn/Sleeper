@@ -46,13 +46,19 @@ void arms(inout vec3 p,vec4 h,float w){float s=h.x-p.x;if(s<=0.)return;vec2 r=ve
 vec3 you(vec3 p);
 vec3 go(vec3 p){
  if(gait>${V.you - .5})return you(p);
+ // A soft jaw and operculum. The hinge is behind the eye.
+ if(part<.5 && gait<1.5){
+  float pump=.5+.5*sin(ph*.62+turnHead.z*6.);
+  p.y-=.007*pump*smoothstep(.31,.48,p.x)*(1.-smoothstep(-.045,-.013,p.y));
+  p.z*=1.+.035*pump*exp(-1200.*(p.x-.245)*(p.x-.245))*K.z;
+ }
  float sg=p.z<0.?-1.:1.,bx=p.x,A=K.y,f=K.w,lag=0.;
  if(${upTo('sail')}){if(part==2.){
   vec4 h=abs(root-hub[0].x)<=abs(root-hub[1].x)?hub[0]:hub[1];bool hind=h.x==hub[1].x;vec3 q=vec3(p.xy,p.z*sg)-h.xyz;
   float s=min(length(q)/h.w,1.2),L=.9*s,a,b,c;A*=1.-.45*act.w*sg;
-  if(${upTo('cruise')}){a=A*.5*sin(ph-1.-L)-.30*act.x;b=act.x*(hind?.4:.8);c=A*.35*cos(ph-1.)-.25*act.w*sg;}
+  if(${upTo('cruise')}){a=A*.5*sin(ph-1.-L)-.30*act.x;b=act.x*(hind?.4:.8);c=A*.35*cos(ph-1.)-.25*act.w*sg+.19*(1.-act.x);}
   else if(${upTo('row')}){a=hind?A*.25*sin(f-.6):A*.60*sin(f-1.3-L);b=hind?0.:mix(.62*A*sin(f)-.25*A,.30,act.x);c=hind?0.:A*.6*cos(f);}
-  else if(${upTo('fly')}){a=hind?A*.20*sin(f+2.2-L):A*(sin(f-L)+.10)-.12*(1.-A);b=hind?.35*act.w*sg:A*.34*cos(f-.2)+act.x*1.05;c=hind?0.:A*.72*cos(f-.3);}
+  else if(${upTo('fly')}){a=hind?A*.20*sin(f+2.2-L):A*(sin(f-L-.18*sin(f))+.10)-.12*(1.-A);b=hind?.35*act.w*sg:A*.34*cos(f-.2)+act.x*1.05;c=hind?0.:A*.72*cos(f-.3);}
   else if(${upTo('lion')}){float g=.5-.5*cos(f);a=hind?.16*sin(ph-2.):mix(.32-1.25*A*g,-.85,act.x);b=hind?0.:mix(-.30+1.15*g*min(1.,A*1.3),.95,act.x);c=hind?0.:A*.8*max(0.,sin(f))*(1.-act.x);}
   else if(${upTo('four')}){float g=hind?f-1.9:f;a=A*(sin(g-L)+.08);b=A*.30*cos(g-.2)+act.x*.8;c=A*.7*cos(g-.3);}
   else if(${upTo('cross')}){float g=f+(sg>0.?0.:3.14159)+(hind?2.8:0.);a=A*.75*sin(g-L);b=A*.50*cos(g)+act.x*.6;c=A*.6*cos(g-.4);}
@@ -62,7 +68,7 @@ vec3 go(vec3 p){
  else if(${upTo('wing')}){
   // A wing is one long muscle: it lifts at the shoulder first, the tip comes after it and curls, and the front edge leads.
   float L=hub[0].w,l=.30*L,z0=min(hub[0].z,.05),s=max(0.,abs(p.z)-z0),g=f+(p.x-.1)*1.5;A*=1.-.30*act.w*sg;
-  float a=A*(.72*sin(g)+.10),k=(A*1.05*sin(g-1.15)-.10*A)/(L-l);vec3 i=curl(0.,a/l,min(s,l)),e=s>l?curl(i.z,k,s-l):vec3(0.,0.,i.z);
+  float a=A*(.72*sin(g)+.10),k=(A*1.10*sin(g-1.24)-.10*A)/(L-l);vec3 i=curl(0.,a/l,min(s,l)),e=s>l?curl(i.z,k,s-l):vec3(0.,0.,i.z);
   float y=p.y;p.y=i.x+e.x+y*cos(e.z)-.09*A*sin(g);if(s>0.)p.z=sg*(z0+i.y+e.y-y*sin(e.z));
  }
  else if(${upTo('ribbon')}){float s=max(0.,abs(p.z)-hub[0].z);if(part==2.){float g=f+p.x*wave.x*1.6;p.y+=A*s*sin(g);p.x-=A*s*.45*cos(g);}}

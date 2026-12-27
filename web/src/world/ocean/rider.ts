@@ -19,7 +19,10 @@ vec3 you(vec3 p){
  float hair=smoothstep(-.085,-.150,p.x+.06*smoothstep(.70,.80,p.y))*smoothstep(.345,.42,p.y)*step(p.y,.90),low=hair*clamp((.86-p.y)*2.2,0.,1.);
  float hem=smoothstep(-.10,-.32,p.x)*(1.-smoothstep(.12,.20,p.y));
  float w=ph-p.y*4.+p.x*7.;p.z+=low*(K.x*sin(w)+K.y)+hem*(K.x*.8*sin(w*1.1+1.)+K.y*.6);p.y+=low*(act.w*.13*low+K.x*.35*sin(w*.8+2.))+hem*(.02*act.w+K.x*.5*sin(w));p.x-=low*act.w*.10*low;
- p.x+=.0045*sin(ph*.5)*exp(-pow((p.y-.46)/.12,2.));
+ // Respiration is independent of hair speed and leaves the seat fixed.
+ float breath=sin(wave.y)-.13*sin(2.*wave.y);
+ p.x+=.008*breath*exp(-pow(abs((p.y-.51)/.12),2.));
+ p.y+=.009*breath*smoothstep(.34,.62,p.y);
  float up=max(smoothstep(.63,.74,p.y),hair*.65);if(up>0.){vec3 q=p-vec3(-.005,${NECK.toFixed(2)},0.);rot(q.xz,turnHead.x*up);rot(q.xy,-turnHead.y*up);rot(q.zy,turnHead.z*up);p=q+vec3(-.005,${NECK.toFixed(2)},0.);}
  float h=max(0.,p.y);p.xz+=bow*h*h;p.y-=dot(bow,bow)*h*h*h*.6;return p;}`;
 
@@ -66,6 +69,7 @@ export class Rider {
     wear.bow[0] = .30 * Math.max(0, down) - .10 * Math.max(0, -down) + .030 * o.push * o.full - .16 * o.climb; wear.bow[1] = -.17 * -lean;
     const water = clamp(o.speed / 5); wear.K[0] = (.010 + .022 * water + .012 * o.full) * (.4 + .6 * k); wear.K[1] = .13 * this.side[0]; wear.act[0] = this.hand; wear.act[1] = this.lamp[0][0]; wear.act[2] = this.lamp[1][0]; wear.act[3] = water;
     wear.turnHead[0] = this.head[0][0] - this.yaw * .6; wear.turnHead[1] = this.head[1][0]; wear.turnHead[2] = .18 * lean;
+    wear.wave[1] = (wear.wave[1] + dt * (1.20 - .32 * o.rest)) % (Math.PI * 2);
     wear.ph = (wear.ph + dt * (2.0 + 1.1 * o.speed)) % (Math.PI * 200); wear.wave[0] = (wear.wave[0] + dt * 3.1) % (Math.PI * 2);
   }
   /** Where the flame is now, where you hold it: the light on your animal comes from there. */

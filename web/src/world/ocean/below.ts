@@ -1,3 +1,4 @@
+import { medusa } from './medusa';
 // Everything below the shelf and far out: the canyon and its walls, the deep with its four gardens, the ice, the fire.
 // The deep is made to fall asleep in: slow, blue and dim. Nothing in it is bright, nothing in it ever flashes.
 import type { V3 } from '../math';
@@ -163,7 +164,7 @@ void main(){float i=float(gl_InstanceID),n=floor(i/puffs),j=i-n*puffs;vec4 a=ven
 
 const more = (k: string): [string, string] => { const [vs, fs] = DEEP.more![k]; return [endless(vs), fs]; };
 /** The chains run through the ride's water as if it had no end; here they hang in one place. */
-const LATER: Record<string, [string, string]> = { roof, speck, ray, smoke, jelly: more('jelly'), chain: more('chain'), stem: more('stem') };
+const LATER: Record<string, [string, string]> = { roof, speck, ray, smoke, jelly: medusa, chain: more('chain'), stem: more('stem') };
 
 /** What the ocean hands over with every picture. */
 export interface Below { com: Record<string, Value>; x: number; y: number; z: number; way: number; time: number; tier: number; tall: number; realm: readonly number[]; ground: Ground; music: readonly number[]; stands: (id: string) => readonly Stand[] }
@@ -211,13 +212,13 @@ export class Depths {
   /** Jellies that live here, most of them in the garden of the lullaby, and long chains of light in the darkest one. Each keeps its own piece of the sea. */
   private living(f: Below, view: (x: number, z: number) => number[], shown: number, many: number): void {
     const { gl } = this, CELL = 6.25, R = 30, fine = 1.1 / f.tall, list: { d: number; draw(): void }[] = [], com = { ...f.com, wind: [0, 0, 0] }, garden = (id: string) => 1 - ease(clamp((Math.hypot(...wayTo(id, f.x, f.z)) - 22) / 16));
-    const kinds = Object.values(SORTS), rich = .12 + .42 * garden('lullaby') + .10 * garden('sleep'), paint = this.paint as Record<string, Paint>;
+    const kinds = Object.values(SORTS), rich = .10 + .24 * garden('lullaby') + .10 * garden('sleep'), paint = this.paint as Record<string, Paint>;
     for (let i = Math.floor((f.x - R) / CELL); i <= (f.x + R) / CELL; i++) for (let j = Math.floor((f.z - R) / CELL); j <= (f.z + R) / CELL; j++) {
       const a = ((i % 160) + 160) % 160, b = ((j % 160) + 160) % 160, r = (k: number) => dice(a, b, 700 + k); if (r(0) > rich) continue;
-      const t = f.time * (.035 + .02 * r(1)) + r(2) * 9, x = (i + .15 + .7 * r(3)) * CELL + 1.6 * Math.sin(t), z = (j + .15 + .7 * r(4)) * CELL + 1.6 * Math.cos(t * .8), d = Math.hypot(x - f.x, z - f.z); if (d > R || f.ground.rift(x, z) < .55) continue;
+      const t = f.time * (.035 + .02 * r(1)) + r(2) * 9, x = (i + .15 + .7 * r(3)) * CELL + 1.6 * Math.sin(t), z = (j + .15 + .7 * r(4)) * CELL + 1.6 * Math.cos(t * .8), d = Math.hypot(x - f.x, z - f.z); if (d > R || d < 3 || f.ground.rift(x, z) < .55) continue;
       const y = f.ground.land(x, z) + 2.6 + 15 * r(5) * Math.sqrt(r(6)) + .5 * Math.sin(t * 1.7), [vx, vz] = view(x - f.x, z - f.z); if (vz > 4 || Math.abs(vx) > 4 - vz * 1.2) continue;
       const lean = .25 * Math.sin(t * 1.3), way = r(7) * 6.28 + t * .4, M = [Math.cos(way) * Math.cos(lean), Math.sin(lean), -Math.sin(way) * Math.cos(lean), -Math.cos(way) * Math.sin(lean), Math.cos(lean), Math.sin(way) * Math.sin(lean), Math.sin(way), 0, Math.cos(way)];
-      list.push({ d: -vz, draw: () => jelly({ gl, paint, com, time: f.time, use: (q, v) => use(gl, q, v) }, kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], { C: [vx, y, vz], M, S: 1.1 + 2 * r(9) * r(10) }, r(11), .62 + .4 * (f.music[1] ?? 0), fine, d < 9 && f.tier < 2, shown * ease(clamp((R - d) / 9)) * (1 - ease(clamp((vz - 1) / 3)))) });
+      list.push({ d: -vz, draw: () => jelly({ gl, paint, com, time: f.time, use: (q, v) => use(gl, q, v) }, kinds[r(8) < .45 ? 0 : r(8) < .8 ? 1 : 2], { C: [vx, y, vz], M, S: 1.1 + 2 * r(9) * r(10) }, r(11), .62 + .4 * (f.music[1] ?? 0), fine, d < 9 && f.tier < 2, shown * ease(clamp((d - 3) / 4)) * ease(clamp((R - d) / 9)) * (1 - ease(clamp((vz - 1) / 3)))) });
     }
     const chains = garden('hibernation');
     if (chains > .01) {

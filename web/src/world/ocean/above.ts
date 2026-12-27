@@ -124,7 +124,36 @@ vec4 air(vec3 c,vec3 w,vec3 cam,float A){if(w.y<UP||cam.y<UP){vec4 o=airWet(c,w,
  c=mix(c,hor,1.-exp(-d*.0065-d*d*.00006));return vec4(c,1.)*up*A;}
 `;
 /** The skin of the animals. The threads of light that the waves throw on it end where the water ends. */
-export const PELT = swap(body(BOTH, .2), ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
+// Keep an individual's pattern in body coordinates so the light, but
+// never the markings, travels along its back. Reduce unresolved detail.
+const hide = `
+ if(dry<.5 && part<3.5){
+  float seed=turnHead.z;
+  float dorsal=smoothstep(-.12,.10,q.y);
+  al*=mix(vec3(1.13,1.09,1.04),vec3(.78,.86,.90),dorsal);
+  al*=vec3(.96+.10*seed,1.,1.03-.07*seed);
+  vec2 pos=vec2(q.x,q.y+abs(q.z)*.39);
+  float spots=nz(pos*1.7+seed*7.).r;
+  float marks=smoothstep(.60,.76,spots);
+  al*=1.+(.26*marks-.044)*dorsal;
+  float closeUp=1.-smoothstep(.008,.035,fwidth(q.x)+fwidth(q.y));
+  if(closeUp>.001 && part<.5){
+   vec2 k=pos*vec2(53.,62.);
+   k.x+=.5*mod(floor(k.y),2.);
+   vec2 cell=fract(k)-.5;
+   float scales=smoothstep(.33,.48,length(cell+vec2(.14,0.)))*(1.-smoothstep(.45,.5,abs(cell.y)));
+   float scratch=abs(q.y+.018*sin(q.x*13.+seed*11.)-.04+.08*seed);
+   float scar=(1.-smoothstep(.001,.004,scratch))*(1.-smoothstep(.012,.054,abs(q.x+.16-.34*seed)));
+   al*=1.+closeUp*(K.z*.096*(scales-.4)+scar*.31);
+   g=normalize(g+ax*vec3(.028*scales,.015*cell.y,0.)*closeUp);
+  }
+  thin=max(thin,.29*step(.5,part));
+ }`;
+export const PELT = swap(body(BOTH, .2),
+  ['uniform vec3 cam,look3,iris;', 'uniform vec3 cam,look3,iris,turnHead;uniform vec4 K;'],
+  ['l=normalize(look3*vec3(1.,1.,sign(q.z)))', 'l=normalize(look3*vec3(1.,1.,sign(q.z))+vec3(turnHead.xy,0.))'],
+  ['float nv=max(.02,dot(g,e));', hide + 'float nv=max(.02,dot(g,e));'],
+  ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
 
 type Stops = [number, Palette][];
 const SONGS = Object.keys(SKY.places);

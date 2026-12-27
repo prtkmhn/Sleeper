@@ -55,14 +55,36 @@ const vec2 S[9]=vec2[9](vec2(.5,0.),vec2(.06,.15),vec2(.06,-.15),vec2(.06,.15),v
 float note(float x){float k=clamp(x,0.,1.)*15.,j=floor(k);int a=int(j),c=min(15,a+1);return mix(tune[a>>2][a&3],tune[c>>2][c&3],k-j);}
 vec3 way(float u){float n=note(1.-u);return vec3((u-.5)*13.,mid+.50*sin(u*7.5+T*.21)+.26*sin(u*13.-T*.16)+(n-.25)*1.0,-4.6+1.6*sin(u*5.-T*.13));}
 void main(){float i=float(gl_InstanceID),e=fract((i+h(i))/many+T*.011),s=(.17+.09*h(i+11.))*(.80+.30*lv);float on=smoothstep(0.,.12,e)*smoothstep(1.,.88,e)*clamp((min(1.,.16+.62*lv)*1.10-h(i+17.))/.10,0.,1.)*min(1.,lv*6.);
- vec3 p=way(e),d=normalize(way(e+.02)-p),r=vec3(h(i+31.),h(i+37.),h(i+41.))*2.-1.;r*=.5+.5*h(i+43.);p+=r*vec3(.35,.30+.16*lv,.75)*(.55+.45*sin(e*9.+1.))+.05*sin(T*vec3(.9,1.1,.8)+i);
+ vec3 p=way(e),d=normalize(way(e+.02)-p),r=vec3(h(i+31.),h(i+37.),h(i+41.))*2.-1.;r*=.52+.56*h(i+43.);p+=r*vec3(.49,.48+.16*lv,1.1)*(.55+.45*sin(e*9.+1.))+.05*sin(T*vec3(.9,1.1,.8)+i);
  float n=note(1.-e);lit_=n*(.35+.65*h(i+5.));d=normalize(d+vec3(0.,.14*sin(T*.7+i),.22*sin(T*.5+i*2.)));vec2 v=S[gl_VertexID%9];b=v;vec3 side_=normalize(cross(d,vec3(0.,1.,0.)));
  if(bird>.5){bool tail=gl_VertexID%9>5;float k=tail?0.:abs(v.y)/.15,flap=sin(T*(5.+2.*h(i))+i*2.)*.45+.20;w=p+(d*(v.x*(tail?.75:1.)-k*.16)+side_*(tail?v.y*.8:v.y*6.4)+vec3(0.,1.,0.)*k*flap*.60)*s*on*.85;}
- else{float beat=sin(T*(6.5+3.*h(i))+i*5.+v.x*3.)*.12*smoothstep(.2,-.5,v.x);w=p+(d*v.x+vec3(0.,1.,0.)*v.y+side_*beat)*s*on;}
+ else{
+  // Two oval sections, tapered peduncle and two flexible caudal lobes.
+  // The dorsal line runs continuously from snout to tail stock.
+  int face=gl_VertexID/3,corner=gl_VertexID%3;
+  int layer=face/6;
+  float a=float(face%6)*1.04719755;
+  vec2 r=vec2(cos(a),sin(a)),u=vec2(cos(a+1.04719755),sin(a+1.04719755));
+  vec3 chest=vec3(.235,r*vec2(.109,.061)),next=vec3(.235,u*vec2(.109,.061));
+  vec3 waist=vec3(-.05,r*vec2(.101,.049)),last=vec3(-.05,u*vec2(.101,.049));
+  vec3 stock=vec3(-.35,.006,0.);
+  vec3 fishPt=corner==0?vec3(.50,.014,0.):(corner==1?chest:next);
+  if(layer==1)fishPt=corner==0?chest:corner==1?waist:next;
+  if(layer==2)fishPt=corner==0?waist:corner==1?last:next;
+  if(layer==3)fishPt=corner==0?waist:corner==1?stock:last;
+  if(layer>=4)fishPt=corner==0?vec3(-.30,0.,0.):corner==1?vec3(-.52,face==24?.14:-.115,0.):vec3(-.43,0.,.015);
+  fishPt.y*=.84+.33*h(i+21.);
+  float beat=sin(T*(6.5+3.*h(i))+i*5.+fishPt.x*3.-abs(fishPt.y))*.12*(1.-smoothstep(-.5,.2,fishPt.x));
+  b=fishPt.xy;w=p+(d*fishPt.x+normalize(cross(side_,d))*fishPt.y+side_*(fishPt.z+beat))*s*on;
+ }
  gl_Position=show(V*(w-cam),F,asp);}`,
 `in vec3 w;in vec2 b;in float lit_;out vec4 o;uniform vec3 cam;uniform float bird,own;${COMMON}${AIR}
 void main(){if(own>1.5){o=vec4(mix(vec3(.30,.70,.62),vec3(.85,.62,.34),lit_)*(.16+1.2*lit_)*smoothstep(.5,-.1,length(b)),0.);return;}if(bird>.5){o=vec4(mix(shade,lit,.35),1.)*.80;return;}
- vec3 al=mix(vec3(.42,.46,.46),vec3(.88,.86,.78),smoothstep(.10,-.12,b.y)),c=al*day(w,normalize(vec3(0.,.55+b.y*2.,.6)),1.)*.90+mix(sunc,lit,.4)*lit_*.75;o=air(c,w,cam,1.);o.rgb+=own*vec3(.30,.62,.72)*(.10+1.1*lit_)*smoothstep(.5,-.1,length(b));}`];
+ float stripe=exp(-850.*b.y*b.y),back=smoothstep(-.05,.065,b.y);
+ vec3 al=mix(vec3(.88,.87,.76),vec3(.20,.33,.37),back);
+ float iris=1.-smoothstep(.011,.031,length(b-vec2(.34,.03)));
+ al=mix(al+stripe*vec3(.16,.19,.20),vec3(.055,.09,.10),iris);
+ vec3 c=al*day(w,normalize(vec3(.05,.08+b.y*7.,.65)),1.)*.94+mix(sunc,lit,.4)*lit_*(.33+.48*stripe);o=air(c,w,cam,1.);o.rgb+=own*vec3(.30,.62,.72)*(.10+1.1*lit_)*smoothstep(.5,-.1,length(b));}`];
 /** Birds over the water. From below they are shades on the bright skin of the sea. */
 const birds: [string, string] = [`${EYE}uniform float lv,size,high,many;out float f_;out vec2 b;
 void main(){float i=float(gl_InstanceID),j=float(gl_VertexID/3),k=float(gl_VertexID%3),side_=j<2.?-1.:1.,g=T*(.085+.02*h(i))+i*.55+h(i+3.)*.7,R=(high>.5?6.:3.4)+4.*h(i+7.);bool out_=mod(j,2.)>.5;
@@ -123,7 +145,7 @@ export function paintWeather(w: Weather, o: Brush, /** The first ages: how much 
 
   thing(true);
   // ---- the music: a tune that swims, and light in the beat
-  const tune_ = v.melody * (1 - early); if (tune_ > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: tune_, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * tune_))); light(); }
+  const tune_ = v.melody * (1 - early); if (tune_ > FAINT && !high) { cover(); use(gl, paint.river, com, { many: 230 * o.crowd, lv: tune_, mid: o.y + 1.25, bird: 0, own: fish ? deep * .8 + .32 * night * (1 - deep) : 2, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 78, Math.ceil(230 * o.crowd * Math.min(1, .22 + .70 * tune_))); light(); }
   if (v.melody > FAINT && high) { cover(); use(gl, paint.river, com, { many: 60, lv: v.melody, mid: o.y + 2.6, bird: 1, own: 0, tune: w.tune }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 9, Math.ceil(60 * Math.min(1, .22 + .70 * v.melody))); light(); }
   motes(0, v.rhythm * .46, 320, .030 + .008 * v.rhythm, [.50, 1.15, 1.2], { late: [1.25, 1.2, .8], pace: w.beat % 64 });
 

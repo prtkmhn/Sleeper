@@ -1,3 +1,4 @@
+import { makeRoom } from './room';
 import type { SoundAnimal } from './ensemble';
 // Who lives around you. Four families, and each of them is one part of the music: turned up it comes closer and brings more of its kind,
 // turned down it swims off into the haze. And others who only pass by, one after the other. Nobody hangs on a string: everyone swims by its
@@ -18,11 +19,9 @@ export const PART = ['deep', 'soft', 'bells', 'bright'] as const;
 /** How many of a kind there are at a level of 0..2. Turned all the way down one stays, far off, so that it can be called back. */
 export const amount = (level: number, many: number) => level < 0 ? 0 : Math.max(1, Math.round(many * (level <= 1 ? level : 1 + (level - 1) * 1.6)));
 
-/** Where a family keeps, seen from you: side, up, behind (ahead is below 0), close by; how far it swims about there; and how many seconds one round takes. */
-const STATION: { at: V3; wide: V3; round: number }[] = [
-  { at: [-.45, 1.75, -4.9], wide: [1.9, .40, 1.3], round: 34 }, { at: [1.30, 1.05, -3.0], wide: [.95, .45, 1.2], round: 25 },
-  { at: [-1.25, .45, -1.9], wide: [.70, .40, 1.0], round: 19 }, { at: [1.05, .15, -2.2], wide: [.80, .35, .9], round: 14 },
-];
+// Only the initial entrances use these bearings. Routes interpolate through
+// different depths, speeds and headings from their first stroke.
+const ENTRY = [-1, 1, -1, 1];
 export interface Animal {
   sound?: SoundAnimal;
   id: number; kind: Species; band: number; nth: number;
@@ -50,7 +49,7 @@ export interface Animal {
   /** How much of the way from you to its place is open water, 1 all of it .. .3, as it is and as the animal follows it. */
   open: number; free: number;
   /** For the shader: written anew with every picture, never made anew. */
-  m: Moves; u: Record<string, Value> & { C: V3; M: number[]; arc: V3; lift: number[]; ph: number };
+  m: Moves; u: Record<string, Value> & { C: V3; M: number[]; S: number; arc: V3; lift: number[]; ph: number };
 }
 /** How long each answer takes, in seconds. */
 export const LASTS: Record<Answer, number> = { dart: 2.4, loop: 4.4, swoop: 3.4, bow: 4.6, spin: 3.6, chase: 3.8, back: 4.4, pass: 6.5, breach: 4.4, spyhop: 6, ink: 3.6, pulse: 3.4, curl: 3.2, school: 3.4, glide: 4.6, tilt: 5.6, lure: 5 };
@@ -87,10 +86,11 @@ export class Life {
   private pull = [0, 0, 0, 0];
   /** How many of each family you have let go, and how long nobody comes in their place. */
   private freed = [0, 0, 0, 0]; private alone = [0, 0, 0, 0];
+  private elapsed = 0;
   private count = 0; private wait = 0; private time = 0; private near = 0; private fright = 0;
   /** One goes after another; and one comes to look at you. */
   private game: { a: number; b: number; until: number } | null = null; private next = 14;
-  private visit = { band: -1, from: 0, side: 1 }; private visits = 9;
+  private visit = { band: -1, from: 0, side: 1 }; private visits = 35;
   private was = [0, 0, 0, 0];
   /** Who passes by here, who does so now, and since when. */
   private strangers: readonly string[] = NOBODY; private ages: readonly string[] | null = null; private turnOf = 0; private pause = 16;
@@ -146,7 +146,7 @@ export class Life {
   private make(kind: Species, band: number, nth: number, guest: boolean, p: V3, way: number, speed: number): Animal {
     const id = this.count++, seed = (id * .618) % 1, m: Moves = { gait: gaitOf(kind.gait), K: [0, 0, kind.side, 0], wave: kind.wave, act: [0, 0, 0, 0], hub: kind.hub ?? hubsOf(kind.body, kind.gait), ph: seed * 6.28 }, lift = [0, 0, 0, 0];
     const a: Animal = { id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, open: 1, free: 1, m,
-      u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size, lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: 0 } };
+      u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size * (.89 + .22 * seed), lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: 0 } };
     this.all.push(a); return a;
   }
   /** The one that carried you until now, as large as it was: it dives away under you and swims off. */
@@ -154,9 +154,9 @@ export class Life {
     const a = this.make(kind, voiceOf(kind), 0, true, p, way, speed - speed * clamp(1 - .62 * kind.pace / Math.max(.3, speed))); a.leaving = true; a.dive = 3; a.climb = climb; a.bank = bank; a.stroke = stroke; a.beat = beat; a.u.S = size; a.effort = 1;
   }
   private arrive(band: number, o: Around): void {
-    const kind = KIND[this.cast[band].kind], id = this.count, seed = (id * .618) % 1, side = STATION[band].at[0] < 0 ? -1 : 1, first = this.time < 2;
+    const kind = KIND[this.cast[band].kind], id = this.count, seed = (id * .618) % 1, side = ENTRY[band], rank = this.many(band), first = this.time < 2;
     // Out of the haze ahead, or past you from behind; the very first ones are there already.
-    const ahead = (x: number, z: number) => this.open(o, x, o.y + 1, z) > .9, s = Math.sin(o.way), c = Math.cos(o.way), behind = id % 3 === 2 || !first && !ahead(o.x + 22 * s, o.z - 22 * c), lx = first ? STATION[band].at[0] : side * (behind ? 3.2 : 5 + 3 * seed), lz = first ? STATION[band].at[2] - 1 - 1.4 * seed : behind ? 8 : -22, x = o.x + c * lx - s * lz, z = o.z + s * lx + c * lz;
+    const ahead = (x: number, z: number) => this.open(o, x, o.y + 1, z) > .9, s = Math.sin(o.way), c = Math.cos(o.way), behind = id % 3 === 2 || !first && !ahead(o.x + 22 * s, o.z - 22 * c), lx = first ? side * (1.2 + seed * .85) + .58 * Math.sin(rank * 2.4) : side * (behind ? 3.2 : 5 + 3 * seed), lz = first ? -11.2 + 2.3 * band - .82 * seed - (.65 + .56 * kind.size) * rank : behind ? 8 : -22, x = o.x + c * lx - s * lz, z = o.z + s * lx + c * lz;
     this.make(kind, band, this.many(band), false, [x, clamp(o.y + .6 + seed, (o.sky ? CLOUDS - 1 : o.floor.land(x, z)) + .8, o.sky ? CLOUDS + 14 : UP - .8), z], o.way + (first || behind ? 0 : side * -2.6), behind ? kind.dash * .7 : kind.pace);
   }
   /** Rock and hills take the room between you and somebody out there: then its place is nearer to you, in the open water. */
@@ -167,6 +167,7 @@ export class Life {
   private many(band: number): number { let n = 0; for (const a of this.all) if (!a.sound && a.band === band && !a.leaving && !a.guest) n++; return n; }
 
   step(dt: number, o: Around): void {
+    this.elapsed += dt * (.88 + .24 * o.full) * o.still;
     this.time += dt; this.near = Math.max(0, this.near - dt); this.fright *= Math.exp(-dt * .5); this.wait -= dt; this.eye.x = o.x; this.eye.z = o.z; this.eye.way = o.way; this.look++;
     const s = Math.sin(o.way), c = Math.cos(o.way), hold = this.near > 0 ? 1 : 0;
     for (let b = 0; b < 4; b++) {
@@ -185,6 +186,7 @@ export class Life {
     this.together(dt, o);
     this.passing(dt, o, s, c);
     for (const a of this.all) this.swim(a, dt, o, s, c);
+    makeRoom(this.all, o, s, c);
     // Whoever has gone far enough is forgotten.
     let n = 0; for (const a of this.all) if (!a.leaving || a.age < 1 || Math.hypot(a.p[0] - o.x, a.p[2] - o.z) < 30) this.all[n++] = a; this.all.length = n;
     for (let b = 0; b < 4; b++) this.was[b] = o.notes[b] ?? 0;
@@ -226,13 +228,27 @@ export class Life {
   /** Now and then two of them play: one goes after the other, or they circle. And one after the other comes to look at you. */
   private together(dt: number, o: Around): void {
     if ((this.next -= dt) < 0 && o.rest < .3) {
-      this.next = 9 + Math.random() * 11; this.game = null;
+      this.next = 15 + Math.random() * 8; this.game = null;
+      if (this.visits < 10 || this.time - this.visit.from < 11) return;
       const free = (a: Animal) => !a.sound && !a.leaving && !a.guest && a.hit < 0 && a.mate < 0 && !a.hand && a.kind.way !== 'drift' && a.kind.way !== 'stand' && a.kind.size < 3.2;
       const from = Math.floor(Math.random() * this.all.length), a = this.all.find((q, i) => i >= from && free(q)) ?? this.all.find(free), b = a && this.all.find((q) => q !== a && free(q) && q.kind.size < a.kind.size * 1.6 && a.kind.size < q.kind.size * 1.6 * (Math.random() < .5 ? 1 : 2.5));
       if (a && b) { if (Math.abs(Math.log(a.kind.size / b.kind.size)) < .5 && Math.random() < .6) this.circle(a, b, 9); else this.game = { a: a.id, b: b.id, until: this.time + 5 }; }
     }
     if (this.game && this.time > this.game.until) this.game = null;
-    if ((this.visits -= dt) < 0) { this.visits = 11 + Math.random() * 9; this.visit.band = o.rest < .5 ? (this.visit.band + 1) % 4 : -1; this.visit.from = this.time; this.visit.side = Math.random() < .5 ? -1 : 1; }
+    if ((this.visits -= dt) < 0) {
+      this.visits = 53 + Math.random() * 14;
+      let next = (this.visit.band + 1) % 4;
+      for (let j = 0; j < 4; j++) {
+        const b = (next + j) % 4;
+        if (this.cast[b] && o.levels[b] > .01 && ['turtle', 'seal', 'manta', 'eagleRay', 'seaLion'].includes(this.cast[b].kind)) {
+          next = b;
+          break;
+        }
+      }
+      this.visit.band = o.rest < .5 ? next : -1;
+      this.visit.from = this.time;
+      this.visit.side = Math.random() < .5 ? -1 : 1;
+    }
   }
   /** Those who only pass by: one kind at a time, across the picture or past you from behind, and off into the haze. */
   private passing(dt: number, o: Around, s: number, c: number): void {
@@ -265,25 +281,49 @@ export class Life {
   private beside(k: Species, nth: number): void {
     if (!nth) return;
     if (k.many === 2) { I.x += k.size * .55 * (nth % 2 ? 1 : -1); I.y -= k.size * .16; I.z += k.size * .60 * nth; return; }
-    const r = Math.sqrt(nth) * k.size * .62, w = nth * 2.4; I.x += r * Math.cos(w) * .95; I.y += r * Math.sin(w) * .62; I.z += k.size * (.34 * nth ** .8 + .3 * Math.sin(w * 1.7));
+    const r = Math.sqrt(nth) * k.size * .76, w = nth * 2.4; I.x += r * Math.cos(w) * .95; I.y += r * Math.sin(w) * .62; I.z += k.size * (.34 * nth ** .8 + .3 * Math.sin(w * 1.7));
   }
 
-  /** Where it would like to be, seen from you: on a slow round through its own part of the water. */
-  private station(a: Animal, o: Around, t: number): void {
-    const { kind, seed } = a, st = STATION[a.band], near = 1 - (1 - this.close[a.band]) ** 1.7, k6 = seed * TAU, big = Math.max(0, kind.size - 2), flocks = flock(kind) || kind.many === 2, one = flocks ? a.band * 2.1 : k6 + a.nth * 1.9;
-    // One of a school follows a moment later, so its turns run through it. Aimed so far ahead that it gets there in time.
-    const w = (t + 1.33 - (flocks ? .13 * a.nth : 0)) * TAU / (st.round * (1 + .22 * big)) * (.75 + .5 * o.full) * o.still + one, wide = 1 + .55 * (clamp(o.wide / .285, 1, 3.4) - 1), far = 1 + (1 - near) * .8;
-    const ring = flocks ? 1 : Math.min(1.25, .55 + .3 * a.nth), low = o.dense ? 1 - .22 * o.dense : 1;
-    I.x = (st.at[0] + st.wide[0] * ring * Math.sin(w)) * wide * far + (a.nth && !flocks ? .5 * Math.sin(k6 * 3) : 0);
-    I.y = st.at[1] + .28 * big + st.wide[1] * Math.sin(w * 1.6 + k6 * (flocks ? 0 : 1)) + (flocks ? 0 : a.nth * .34 * (a.nth % 2 ? 1 : -.6));
-    I.z = mix(-10.5 - 1.2 * big, st.at[2] - .95 * big, near) * low + st.wide[2] * ring * Math.sin(2 * w + .6);
-    if (flocks) this.beside(kind, a.nth);
-    // What drifts is spread out through the water, high and low.
-    else if (kind.way === 'drift' && a.nth) { const e = a.nth * 2.4 + a.band; I.x += 1.25 * Math.sin(e) * wide; I.y += .75 * Math.cos(e * 1.3) + .25; I.z -= .55 * a.nth; }
-    if (kind.way === 'porpoise') I.y += .42 * Math.sin(t * 1.35 + a.nth * .7);
-    // One of them comes past you, close, and goes back to its own.
-    const v = this.visit, u = (t - v.from) / 9;
-    if (v.band === a.band && a.nth === 0 && kind.size < 5 && u > 0 && u < 1) { const e = Math.sin(Math.PI * u) ** .8; I.x = mix(I.x, v.side * (.85 + .24 * kind.size) * wide, e); I.y = mix(I.y, .75 + .16 * kind.size, e); I.z = mix(I.z, -.9 - .55 * big, e); }
+  /** Long intersecting paths in the current. Crossing is at depth. On
+   * the return leg the family slips alongside, then overtakes the rider.
+   * A school takes the leader's path with a delay proportional to rank. */
+  private course(a: Animal, o: Around, t: number): void {
+    const { kind, band, nth, seed } = a, shoal = flock(kind) || kind.many === 2;
+    const size = kind.size, phase = shoal ? band * .73 : seed * 3.7;
+    const delay = shoal ? .16 * nth : .43 * nth;
+    const period = 21 + size * 3.2 + 2.3 * band + phase;
+    const w = (this.elapsed + 1.5 - delay) * TAU / period
+      + band * 1.34 + phase + .14 * Math.sin(t * .145 + phase);
+    const pass = Math.cos(w), away = .5 - .5 * pass;
+    const wide = clamp(o.wide / .285, .8, 2.2);
+    const sign = ENTRY[band];
+    const far = 6.6 * (1 - this.close[band]) ** 1.7;
+    const slow = kind.way === 'drift', glide = kind.gait === 'wing';
+    const distance = 7.6 + .62 * size + .58 * Math.sin(t * .113 + band);
+    I.z = 1.22 - away * distance - far - .24 * size;
+    const sweep = Math.sin(w * 1.31 + .65 * Math.sin(w) + phase);
+    const crossing = ease(clamp((-I.z - 1.1) / 3.5));
+    I.x = mix(sign * (1.52 + .21 * size), sweep * (2.6 + .35 * size), crossing) * wide;
+    I.y = .82 + .25 * size + (1 - crossing) * (1.3 - 1.35 * Math.abs(o.climb)) + (glide ? 1.16 : .79) * Math.sin(w * 1.67 + phase);
+    if (shoal) this.beside(kind, nth);
+    else if (nth) {
+      I.x += .7 * Math.sin(nth * 2.4 + w);
+      I.y += .59 * Math.cos(nth * 2.3 + w);
+      I.z -= .34 * nth;
+    }
+    if (slow) I.y += .31 * Math.sin(t * .31 + seed * TAU);
+    if (kind.way === 'porpoise') I.y += .42 * Math.sin(t * 1.35 + nth * .7);
+    if (o.dense) I.z *= 1 - .16 * o.dense;
+    const v = this.visit, u = (t - v.from) / 10;
+    if (v.band === band && nth === 0 && u > 0 && u < 1 && a.hit < 0 && a.mate < 0) {
+      const e = Math.sin(Math.PI * u) ** 2;
+      I.x = mix(I.x, v.side * (glide ? .35 : 1.2 + .24 * size), e);
+      I.y = mix(I.y, glide ? 3.2 : .93 + .16 * size, e);
+      I.z = mix(I.z, glide ? -.45 : -2.9, e);
+      if (kind.id === 'seal' || kind.gait === 'lion') I.roll = TAU * ease(clamp((u - .21) / .57)) * v.side;
+      if (kind.gait === 'fly') I.face = o.way - v.side * 1.2 * e;
+      I.laid = e * .44;
+    }
   }
 
   /** What it does because it was touched, as its kind does it. `u`: 0 now .. 1 it is over. */
@@ -331,12 +371,12 @@ export class Life {
     I.push = 1; I.quick = kind.agile; I.roll = I.loop = I.slow = I.laid = I.squeeze = I.curl = 0; I.face = NaN; I.spread = kind.gait === 'sail' && o.sky ? .85 : 0;
     if (kind.way === 'stand') { this.stand(a, dt, o, s, c); return; }
     // ---- where it would like to be, seen from you
-    if (a.sound) this.followSound(a, a.sound); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.station(a, o, t);
+    if (a.sound) this.followSound(a, a.sound); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.course(a, o, t);
     const room = Math.max(.5, o.wide * (5.2 - I.z) - .16 * kind.size); if (!a.guest) I.x = clamp(I.x, -room, room);
     if (a.hit > -5) a.hit += dt;
     const T = LASTS[kind.answer], q = a.hit / T; if (q >= 1) a.hit = -9; else if (q >= 0) this.answer(a, o, q);
     // Nobody swims into your animal, and no tail hides you: whoever is that near keeps to one side.
-    const clear = .72 + .28 * kind.size; if (Math.abs(I.x) < clear && I.z > -1.6 - .5 * kind.size && I.z < 2.2 && I.y < 1.35 + .14 * kind.size) I.x = Math.sign(I.x || STATION[a.band].at[0]) * clear;
+    const clear = 1.0 + .28 * kind.size; if (Math.abs(I.x) < clear && I.z > -2.8 - .28 * kind.size && I.z < 2.2 && I.y < 1.35 + .14 * kind.size) I.x = Math.sign(I.x || ENTRY[a.band]) * clear;
     // ---- where that is in the world. The stream carries everybody: only a part of your pace is left for them to swim, by how quick they are.
     const w_ = o.turn ?? 0; let carry = clamp(1 - .62 * kind.pace / Math.max(.3, o.speed)); carry = mix(carry, 1, still ? 1 : I.slow); a.nudge *= Math.exp(-dt * 5);
     const mate = a.mate >= 0 ? this.of(a.mate) : undefined;
@@ -361,16 +401,36 @@ export class Life {
     }
     let wx = vx - sx + (tx - p[0]) * .75, wy = rise * (1 - carry) + (ty - p[1]) * .75, wz = vz - sz + (tz - p[2]) * .75;
     if (a.leaving) { const out = Math.sign((p[0] - o.x) * c + (p[2] - o.z) * s) || 1, v = kind.pace * 1.7; wx = (c * out * .8 + s * .6) * v; wz = (s * out * .8 - c * .6) * v; wy = a.dive > 0 ? -1.15 * v : .15; a.dive -= dt; I.face = NaN; I.slow = 0; }
+    // When the approach to a shoulder is shallow, bank out before
+    // entering the rider's sight line. A crossing stays beyond the bow.
+    if (!a.leaving) {
+      const dx = p[0] - o.x, dz = p[2] - o.z;
+      const side = dx*c + dz*s, z = dz*c - dx*s;
+      const risk = (a.hit >= 0 ? .38 : 1) * ease(clamp((z + 4.9) / 2.6)) * ease(clamp((1.80 - Math.abs(side)) / 1.4));
+      const direction = Math.sign(side || I.x || 1);
+      const steer = risk * direction * Math.min(1.7, kind.pace * 1.25);
+      wx += steer * c + risk * s * .97;
+      wz += steer * s - risk * c * .97;
+      wy += risk * (.55 + .4 * kind.size);
+    }
     for (const b of this.all) {
       if (b === a) continue;
-      const dx = p[0] - b.p[0], dz = p[2] - b.p[2], dy = p[1] - b.p[1], near = .40 * (kind.size + b.kind.size) + (kind.glass ? .55 : 0) + (flock(kind) !== flock(b.kind) ? .3 : 0), d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < near * near && b.id !== a.mate) { const k = (near / (Math.sqrt(d2) + 1e-4) - 1) * 1.5; wx += dx * k; wy += dy * k; wz += dz * k; }
+      const dx = p[0] - b.p[0], dz = p[2] - b.p[2], dy = p[1] - b.p[1], near = .54 * (a.u.S + b.u.S) + (kind.glass ? .55 : 0) + (flock(kind) !== flock(b.kind) ? .3 : 0), d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < near * near && b.id !== a.mate) { const k = (near / (Math.sqrt(d2) + 1e-4) - 1) * 4.8 * b.u.S / (a.u.S + b.u.S); wx += dx * k; wy += dy * k; wz += dz * k; }
     }
-    if (still) this.drift(a, dt, wx + sx, wy, wz + sz, q); else {
+    if (still) {
+      const x = (p[0] - o.x) * c + (p[2] - o.z) * s, z = (p[2] - o.z) * c - (p[0] - o.x) * s;
+      const w = Math.max(.5, o.wide * (4.35 - z) + .17 * kind.size);
+      const back = 2.6 * (clamp(x, -w, w) - x);
+      this.drift(a, dt, wx + sx + back * c, wy, wz + sz + back * s, q);
+    } else {
       // ---- which way that is, and how fast: it swims there through the stream
       const flat = Math.hypot(wx, wz), face = I.face === I.face, go = face ? I.face : flat > .12 ? Math.atan2(wx, -wz) : a.way, off = wrap(go - a.way), most = I.quick * (1 + .35 * o.full);
       // Turns like something with weight: the turn itself speeds up and slows down.
-      const rate = clamp(off * 2.6, -most, most); a.rate += (rate - a.rate) * Math.min(1, dt * (face ? 12 : 3.2)); a.way = wrap(a.way + a.rate * dt); a.tail += (a.rate - a.tail) * Math.min(1, dt * 2.2);
+      const rate = clamp(off * 2.6, -most, most);
+      // The fins bank first. The body follows, with drag on the tail.
+      a.bank += (clamp(-rate * (.29 + .14 * a.speed), -.86, .86) - a.bank) * Math.min(1, dt * 5.4);
+      a.rate += (rate - a.rate) * Math.min(1, dt * (face ? 12 : 3.2)); a.way = wrap(a.way + a.rate * dt); a.tail += (a.rate - a.tail) * Math.min(1, dt * 2.2);
       const steep = clamp(Math.atan2(wy, Math.max(.5, flat)), -.8, .8); a.climb += (steep - a.climb) * Math.min(1, dt * 1.7 * Math.sqrt(I.quick));
       const sees = Math.max(.25, Math.cos(off)), free = Math.max(kind.pace * .35, Math.hypot(flat, wy) * sees);
       // The strokes of an arm or of a mantle push it on by jerks.
@@ -382,14 +442,14 @@ export class Life {
       const effort = clamp(Math.max(burst * .62, work + .35 * I.push - .2) * (1 - .7 * I.curl) + note + .25 * Math.abs(a.rate) / kind.agile, .10, 1.6) * (1 - .4 * o.rest); a.effort += (effort - a.effort) * Math.min(1, dt * (effort > a.effort ? 5 : 1.6));
       if (note > .25) a.glow = Math.max(a.glow, Math.min(.8, note));
       // ---- and there it is
-      a.bank += (clamp(-a.rate * (.35 + .16 * a.speed), -1.05, 1.05) - a.bank) * Math.min(1, dt * 3);
+
       a.loop = kind.answer === 'loop' ? I.loop : a.loop + (I.loop - a.loop) * Math.min(1, dt * 7);
       const up = a.climb + a.loop, f = Math.cos(up) * a.speed * dt; p[0] += Math.sin(a.way) * f + sx * dt; p[2] += -Math.cos(a.way) * f + sz * dt; p[1] += (Math.sin(up) * a.speed + 1.1 * a.nudge) * dt;
       if (!a.leaving && (!a.guest || I.slow > .02)) {
         // What it shows, it shows inside your picture, wherever it was when you touched it, and it comes along when you turn. And whoever has
         // swum out of the picture finds a helpful stream there that nobody sees.
-        const x = (p[0] - o.x) * c + (p[2] - o.z) * s, z = (p[2] - o.z) * c - (p[0] - o.x) * s, k = I.slow, wide = Math.max(.35, o.wide * (5.2 - z) - .45 * kind.size), out = Math.abs(x) - Math.max(.5, o.wide * (4.6 - z) + .22 * kind.size);
-        const slip = ((clamp(x, -wide, wide) - x) * 2.4 * k - w_ * z * k - (out > 0 ? Math.sign(x) * Math.min(1.6 + .25 * kind.size, out * 3) : 0)) * dt, back = ((Math.min(z, -1) - z) * 2 * k + w_ * x * k - clamp(z - .8 + (out > 0 ? .3 * kind.size : 0)) * 1.2) * dt;
+        const x = (p[0] - o.x) * c + (p[2] - o.z) * s, z = (p[2] - o.z) * c - (p[0] - o.x) * s, k = I.slow, wide = Math.max(.35, o.wide * (5.2 - z) - .45 * kind.size), out = Math.abs(x) - Math.max(.5, o.wide * (4.6 - z) + .15 * kind.size);
+        const slip = ((clamp(x, -wide, wide) - x) * 2.4 * k - w_ * z * k - (out > 0 ? Math.sign(x) * Math.min(1.6 + .25 * kind.size, out * 4.2) : 0)) * dt, back = ((Math.min(z, -1) - z) * 2 * k + w_ * x * k - clamp(z - .8 + (out > 0 ? .3 * kind.size : 0)) * 1.2) * dt;
         p[0] += c * slip - s * back; p[2] += s * slip + c * back;
       }
     }
@@ -400,15 +460,17 @@ export class Life {
     if (deep > 1.6) { if (!a.leaving) { const k = Math.min(1, dt * 1.6); p[0] += (o.x - p[0]) * k; p[2] += (o.z - p[2]) * k; } } else if (deep > 0) p[1] += deep * Math.min(1, dt * 6);
     // A breach may go through the skin of the sea; everybody else stays below it.
     if (!o.sky) { const top = UP - .25 - .1 * kind.size + (kind.answer === 'breach' && a.hit >= 0 ? 1 + .5 * kind.size : 0); if (p[1] > top) p[1] = Math.max(top, p[1] - 7 * dt); }
-    a.roll += (I.roll - a.roll) * Math.min(1, dt * 9); if (q < 0 && Math.abs(a.roll) > 3.2) a.roll -= Math.sign(a.roll) * TAU;
+    // Take the short way across the seam when a full roll finishes.
+    a.roll = wrap(a.roll + wrap(I.roll - a.roll) * Math.min(1, dt * 9));
     u.ph = a.m.ph;
   }
   /** Jellies and all who are carried: they pulse, sink a little, and stay with the water around you. */
   private drift(a: Animal, dt: number, wx: number, wy: number, wz: number, u: number): void {
-    const { kind, p } = a, k = Math.min(1, dt * 1.4), v = a.hand ? 3 : a.leaving ? kind.dash : 9, l = Math.hypot(wx, wz), e = Math.min(1, v / Math.max(.01, l)), beat = Math.max(0, Math.sin(a.stroke)) ** 2;
+    const { kind, p } = a, k = Math.min(1, dt * 1.4), v = a.hand ? 3 : a.leaving ? kind.dash : 9, l = Math.hypot(wx, wz), e = Math.min(1, v / Math.max(.01, l)), beat = kind.id === 'combJelly' ? 0 : Math.max(0, Math.sin(clamp((a.stroke % TAU - .32) / 2.1) * Math.PI)) ** 2;
+    const stroke = kind.id === 'combJelly' ? .035 * Math.sin(a.stroke) : (.54 * beat - .145) * kind.size;
     // Here speed is only what lies under the pulse: its way is kept in `rate` and `tail`, metres a second east and south.
-    a.rate += (wx * e - a.rate) * k; a.tail += (wz * e - a.tail) * k; a.speed += (Math.min(kind.dash, Math.abs(wy)) + .10 * beat - a.speed) * k; a.climb += (clamp(wy, -kind.dash, kind.dash) + (beat - .32) * .22 * kind.size - a.climb) * Math.min(1, dt * 2);
-    p[0] += a.rate * dt; p[2] += a.tail * dt; p[1] += (a.climb + 1.1 * a.nudge) * dt; a.effort = u >= 0 ? 1.5 : .6; a.way = wrap(a.way + dt * .12 * a.dir);
+    a.rate += (wx * e - a.rate) * k; a.tail += (wz * e - a.tail) * k; a.speed += (Math.min(kind.dash, Math.abs(wy)) + .10 * beat - a.speed) * k; a.climb += (clamp(wy, -kind.dash, kind.dash) + stroke - a.climb) * Math.min(1, dt * 2);
+    p[0] += a.rate * dt; p[2] += a.tail * dt; p[1] += (a.climb + 1.1 * a.nudge) * dt; a.effort = u >= 0 ? 1.5 : .6; a.way = wrap(a.way + dt * (.14 + .06 * Math.sin(a.stroke * .38)) * a.dir);
   }
   /** Whoever stands on the ground only sways, and curls up under a finger. You swim past it. */
   private stand(a: Animal, dt: number, o: Around, s: number, c: number): void {
@@ -423,14 +485,22 @@ export class Life {
     const { kind, m, u } = a, [tail, fin, rt, rf] = kind.swim, k = Math.min(1, dt * 7), fast = a.speed / kind.pace, e = a.effort, { gait } = kind, near = (v: number, to: number, r = k) => v + (to - v) * r;
     let laid = I.laid, squeeze = I.squeeze, spread = I.spread;
     if (gait === 'row' || gait === 'fly' || gait === 'four' || gait === 'cross') laid = Math.max(laid, clamp((fast - 1.7) / 1.3) * (gait === 'row' ? 1 : .6)); else if (gait === 'lion') laid = Math.max(laid, clamp(1 - e * 1.7) * .8); else if (gait === 'cruise') laid = Math.max(laid, clamp((fast - 1.2) / 2) * .6);
-    a.stroke += dt * rt * (.42 + .55 * Math.min(2.4, fast)) * (.45 + .6 * e); a.beat += dt * rf * (.40 + .60 * Math.min(1.8, fast)) * (.40 + .62 * e);
+    const tempo = 1.08 - .16 * a.seed;
+    a.stroke += dt * rt * tempo * (kind.way === 'drift' ? 1.22 + .36 * e : (.53 + .52 * Math.min(2.4, fast)) * (.52 + .65 * e));
+    a.beat += dt * rf * tempo * (.40 + .60 * Math.min(1.8, fast)) * (.40 + .62 * e);
     if (kind.sail) spread = a.hit >= 0 ? 0 : clamp(fast - .8);
     if (kind.way === 'jet') { const f = a.beat / TAU % 1; squeeze = Math.max(squeeze, f < .28 ? Math.sin(Math.PI * f / .28) * Math.min(1, .4 + e) : 0); spread = Math.max(spread, (f > .62 ? Math.sin(Math.PI * (f - .62) / .38) * .42 : .05) * (1 - squeeze)); }
     a.laid = near(a.laid, laid); a.squeeze = near(a.squeeze, squeeze, Math.min(1, dt * 14)); a.spread = near(a.spread, spread, Math.min(1, dt * 5)); a.curl = near(a.curl, I.curl);
     // Turned about by the finger: the free fins of a fish keep rowing, the wings of a ray lie still in a glide.
-    m.K[0] = tail * (gait === 'row' ? .30 + .45 * e + .9 * a.laid : .25 + .95 * e); m.K[1] = fin * (.22 + .80 * Math.min(1.2, e)) * (1 - .6 * a.curl); m.K[3] = a.beat; m.ph = a.stroke;
+    m.K[0] = tail * (gait === 'row' ? .24 + 1.16 * Math.min(1.08, e) + .13 * a.laid : .25 + .95 * e); m.K[1] = fin * (.22 + .80 * Math.min(1.2, e)) * (1 - .6 * a.curl); m.K[3] = a.beat; m.ph = a.stroke;
     m.act[0] = a.laid; m.act[1] = Math.max(a.squeeze, a.curl * .9); m.act[2] = a.spread * (1 - a.curl); m.act[3] = clamp(a.rate / kind.agile, -1, 1) * (kind.way === 'drift' ? 0 : 1);
     if (kind.way === 'drift') return;
+    // The pupil tracks the observer briefly, longer after a touch.
+    const attention = .18 + .72 * a.glow + .15 * Math.sin(a.age * .61 + a.seed * TAU);
+    const gaze = u.turnHead as number[];
+    gaze[0] = near(gaze[0], attention * Math.sin(a.way - this.eye.way) * .55);
+    gaze[1] = near(gaze[1], .035 * Math.sin(a.age * .89 + a.seed * 6.) - .1 * attention);
+    gaze[2] = a.seed;
     const snap = a.hit >= 0 && a.hit < .5 && (kind.answer === 'dart' || kind.answer === 'school') ? 1.5 : 1, [mid, head, tail_] = kind.flex, roll = 1.9 * a.curl * a.dir, arc = u.arc as number[]; arc[0] = head * clamp(a.rate / kind.agile, -1.2, 1.2) * snap + roll; arc[1] = tail_ * clamp(a.tail / kind.agile, -1.2, 1.2) * snap - roll; arc[2] = mid;
   }
 }

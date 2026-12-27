@@ -622,7 +622,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     lead(to) { if (to || stick) wake(); stick = to && { x: clamp(to.x, -1, 1), y: clamp(to.y, -1, 1) }; if (!to) hold = { x: hold.x, y: hold.y }; },
     highlight(who) { highlighted = who; wake(); },
     get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
-    get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest && !q.sound), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: a ? life.close[b] : 0, name: KIND[c.kind].name }; }); },
+    get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest && !q.sound), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: p ? life.close[b] * clamp(1.26 - .061 * Math.hypot(p[0], p[1] - drive.y, p[2])) : 0, name: KIND[c.kind].name }; }); },
     bandOf: (who) => { const a = life.of(who); return a && !a.guest ? a.band : -1; },
     get clock() { return sunGo; }, get away() { return distOf(); },
     get spots() { return Object.keys(SPOTS).map((id) => { const [x, y] = onGlass(sight_, SPOTS[id]); return { song: id, x, y, far: Math.hypot(...wayTo(id, drive.x, drive.z)) }; }); },
