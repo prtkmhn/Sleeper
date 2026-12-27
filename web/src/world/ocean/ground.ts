@@ -160,6 +160,10 @@ export const KINDS: Kind[] = [
   { id: 'deep-pen', home: 'deep', cell: 2.5, size: [1.1, 3], on: [0, 1], much: .74, wide: 20, tip: .12, sink: .02, sway: .15, paint: 380, by: ['lullaby'] },
   { id: 'deep-bamboo', home: 'deep', cell: 2.5, size: [2.4, 6.4], on: [0, 1], much: .8, wide: 26, tip: .12, sink: .01, sway: .10, paint: 260, by: ['hibernation'] },
   { id: 'deep-whips', home: 'deep', cell: 2, size: [1.6, 4.2], on: [0, 1], much: .7, wide: 20, tip: .10, sink: .02, sway: .22, paint: 200, by: ['hibernation', 'odyssey'] },
+  { id: 'deep-bells', home: 'deep', cell: 2.5, size: [1.5, 4], on: [0, 1], much: .8, wide: 24, tip: .12, sink: .02, sway: .12, paint: 260, by: ['hibernation'], here: [['hibernation', -5, -7, 6, .4], ['hibernation', 4, -9, 5.2, 2.2], ['hibernation', 6, 4, 5.6, 4], ['hibernation', -6, 5, 5, 1.2]] },
+  { id: 'rest-gum', as: 'deep-gum', home: 'deep', cell: 6.25, size: [1.8, 3.8], on: [0, 1], much: .45, wide: 30, tip: .10, sink: .02, sway: .04, paint: 420, by: ['hibernation'] },
+  { id: 'great-lily', as: 'deep-lily', home: 'deep', cell: 5, size: [3.6, 7], on: [0, 1], much: .8, wide: 34, tip: .10, sink: .01, sway: .12, paint: 380, by: ['odyssey'], here: [['odyssey', -5, -8, 7.4, .3], ['odyssey', 5, -9, 6.4, 1.9], ['odyssey', 6, 5, 7, 3], ['odyssey', -6, 5, 6.2, 5]] },
+  { id: 'great-vase', as: 'deep-vase', home: 'deep', cell: 6.25, size: [2.6, 5.4], on: [0, 1], much: .7, wide: 30, tip: .10, sink: .03, sway: .01, paint: 420, by: ['odyssey'] },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.

@@ -92,6 +92,8 @@ const prop: [string, string] = [`layout(location=0) in vec3 P;layout(location=1)
 uniform mat3 V;uniform float asp,F,sway;out vec3 n,q,w,sx;out vec2 su;out mat3 ax;invariant gl_Position;
 void main(){float c=cos(B.x),d=sin(B.x),ct=cos(B.y),st=sin(B.y),s=A.w;ax=mat3(c,0.,-d,0.,1.,0.,d,0.,c)*mat3(ct,st,0.,-st,ct,0.,0.,0.,1.);
  vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=surge(place(A.xyz)).x+flow*.5;vec2 b=inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
+ // What can bend makes way for the animal, and for the eye behind it.
+ vec2 e_=cam.xz,o_=A.xz-e_*(1.-clamp(dot(A.xz-e_,-e_)/max(.01,dot(e_,e_)),0.,1.));float l_=length(o_),m_=smoothstep(2.8,.3,l_)*min(1.,sway*9.)*min(s,3.6)*.62*up;p.xz+=o_/max(l_,.05)*m_;p.y-=m_*.30;
  q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['if(lamps>0.){', EMBER + 'if(lamps>0.){'])];
 
 /** The great plants of the forest. Their feet are handed over: x, height and z as you see them, and their number. */

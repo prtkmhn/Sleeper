@@ -138,6 +138,24 @@ const worms = (): Form => ({
   },
 });
 
+/** The snowdrops of the deep: tall bowed stems, and from each hangs a sleeping bell with a little light in it. */
+const bells = (): Form => ({
+  box: [-.17, .17, -.06, .09, .17], field: all(.05, egg(0, 0, 0, .13, .055, .12), egg(.06, .01, .06, .07, .045, .07)), fine: 28, least: 11, blades: [],
+  skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*16.);o.c=mix(ink(66.,84.,104.),ink(168.,186.,200.),g);o.high=.010*g;}`,
+  more: (tube, detail) => {
+    const far = detail < .3, n = far ? 4 : 7, steps = far ? 5 : 10, sides = far ? 5 : 9;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + dice(i) * .5, high = .50 + .46 * dice(i + 3), out = .12 + .20 * dice(i + 7), x = cos(a), z = sin(a), line: V3[] = [], long = .085 + .04 * dice(i + 11), wide = long * (.42 + .10 * dice(i + 15));
+      // Up, and over in a bow, and the last of it hangs straight down.
+      for (let k = 0; k <= steps; k++) { const t = k / steps, u = max(0, (t - .62) / .38), r = .05 + out * (.30 * t * t + .70 * sin(u * Math.PI * .5)); line.push([x * r, high * (t < .62 ? t / .62 * .86 : .86 + .14 * sin(u * Math.PI * .80) / .951 - .10 * u ** 3), z * r]); }
+      tube(line, (t) => .0095 - .0050 * t, 21, far ? 3 : 4);
+      const e = line[steps];
+      // Its rim turns in again, so that it is closed when you swim below it.
+      tube([0, .10, .30, .62, .90, 1, .93, .80].map((q) => [e[0], e[1] - q * long, e[2]] as V3), (t) => wide * [.10, .42, .66, .74, .92, 1.06, .74, 0][Math.round(t * 7)], 4, sides);
+    }
+  },
+});
+
 export const BELOW_PROPS: Record<string, () => Form> = {
-  'weed-fall': weed, grass, 'whale-bones': bones, 'ice-blocks': blocks, 'ice-arch': archway, 'ice-shards': shards, 'fire-chimney': chimney, 'fire-pillow': pillow, 'fire-worms': worms,
+  'weed-fall': weed, grass, 'whale-bones': bones, 'ice-blocks': blocks, 'ice-arch': archway, 'ice-shards': shards, 'fire-chimney': chimney, 'fire-pillow': pillow, 'fire-worms': worms, 'deep-bells': bells,
 };
