@@ -7,6 +7,8 @@ import type { LayerTrims, NoiseColor } from '../core/types';
 
 export interface Settings {
   onboarded: boolean;
+  /** Last completed map destination, independent of the selected track. */
+  oceanWorld?: string;
   oceanMix?: import('../core/mix').Mixed;
   alwaysNames?: boolean;
   volume: number;

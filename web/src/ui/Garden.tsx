@@ -87,6 +87,7 @@ function useWorld(canvas: React.RefObject<HTMLCanvasElement | null>, onArrive: (
       const open = ride ? whole ? import('../world/ocean').then((m) => m.createOcean) : import('../world/ride').then((m) => m.createRide) : import('../world').then((m) => m.createWorld);
       sh.promise = open.then((create) => create(el, {
         scene: getSessionScene(),
+        oceanWorld: whole ? settings.get().oceanWorld : undefined,
         level: urlLevel(),
         mount: settings.get().mount, onMount: (mount) => settings.set({ mount }),
         progress: (text, f) => sh.listen({ state: 'loading', text, f }),

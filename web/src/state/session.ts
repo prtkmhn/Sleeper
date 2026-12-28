@@ -339,7 +339,36 @@ export function suggestion(s: SessionState = state): Suggestion {
   if (kept?.key !== key) kept = { key, now: suggest(OCEAN_SONGS, habits, inp, Date.now(), w) };
   return kept.now;
 }
-/** Lull opens: with this song, or with the one it suggests. Nobody chose it, so the places bring theirs as soon as you swim on. */
+/** A link wins on entry. A normal return restores the last completed trip. */
+export function resumeOcean(link?: string): void {
+  const { oceanWorld, lastMode } = settings.get();
+  const saved = oceanWorld && OCEAN_SONGS.includes(oceanWorld) ? oceanWorld : undefined;
+  if (link && OCEAN_SONGS.includes(link)) {
+    settings.set({ oceanWorld: link, auto: false });
+    openWith(link);
+  } else if (saved) {
+    const song = lastMode && modeById(lastMode).id === lastMode && !isNever(lastMode) ? lastMode : saved;
+    openWith(isNever(song) ? sceneSongs(saved)[0] : song);
+    set({ chosen: state.modeId !== saved });
+  } else {
+    openWith();
+    settings.set({ oceanWorld: state.modeId });
+  }
+}
+
+/** The map is an explicit destination choice. Passive proximity never calls this. */
+export function visitOceanWorld(id: string): void {
+  if (!OCEAN_SONGS.includes(id)) return;
+  // Invalidate a pending audio start, including one waiting on user permission.
+  const starting = state.starting;
+  ++playRequest;
+  place = id;
+  settings.set({ oceanWorld: id, auto: false });
+  followPlaces(true, id);
+  if (starting) void play(state.modeId, true);
+}
+
+/** An ordinary opening without a saved trip uses the current suggestion. */
 export function openWith(id?: string): void {
   const { auto } = settings.get(), pick = id ?? suggestion().id;
   if (!id) settings.set((s) => ({ habits: suggested(s.habits, pick) }));
@@ -358,7 +387,7 @@ export function startAuto(): void {
 
 function followDay(now: number): void {
   const s = state;
-  if (!settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
+  if ((inOcean() && settings.get().oceanWorld && s.chosen) || !settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
   const { mode } = autoPick();
   // Never pull anyone out of a sound they may have fallen asleep to.
   if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) { if (inOcean()) settings.set((q) => ({ habits: suggested(q.habits, mode) })); void play(mode); }

@@ -1,9 +1,10 @@
+import { stageFor } from '../../core/stage';
 import { mixFor } from '../../core/mix';
 import { AnimalNames } from '../ocean/AnimalNames';
 import { savedMix } from '../../core/mix';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { crossTo, getSession, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
+import { crossTo, visitOceanWorld, getSession, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
@@ -50,6 +51,7 @@ const visit = { begun: false, tip: false };
 /** The one ocean, and almost nothing on it: the sun is the clock, and one small light at the bottom holds everything that is not in the water. */
 export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, onStep, onPage, onSong }: Props) {
   const { ride } = world, s = useSession(), st = useSettings(), kind = homeOf(ride.at), u = useUnit(), night = nightAt(ride.at), body = night ? 'moon' : 'sun', sounds = s.playing || s.starting;
+  const worldTitle = stageFor(ride.at)?.name ?? ride.at;
   const [pulling, setPulling] = useState<number | null>(null), [flow, setFlow] = useState<number | null>(null), [open, setOpen] = useState(false), [named, setNamed] = useState(false), [out, setOut] = useState(false), [there, setThere] = useState(false);
   const [held, setHeld] = useState<Holds | null>(null), [note, setNote] = useState<{ text: string; more?: { label: string; onClick(): void } } | null>(null), [greets, setGreets] = useState(() => !visit.begun && !sounds);
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);
@@ -100,7 +102,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // Only arriving at a place chosen on the map can bring its song.
   useEffect(() => {
     crossTo(ride.at);
-    ride.onPlace = (id) => { crossTo(id); navigator.vibrate?.(8); };
+    ride.onPlace = (id) => { visitOceanWorld(id); navigator.vibrate?.(8); };
     return () => { ride.onPlace = undefined; crossTo(null); };
   }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
@@ -162,7 +164,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // ---- all that hangs in the picture lies exactly where the picture has it
   const lane = useRef<{x:number; y:number}>();
   const where = useRef({ now: 0, name: 0, hello: 0, who: -1, looked: 0 });
-  const big = useRef({ name: [0, 0], hello: [0, 0] }); useEffect(() => { const of = (el: HTMLElement | null) => [el?.offsetWidth ?? 0, el?.offsetHeight ?? 0]; const m = () => { big.current = { name: of(name.current), hello: of(hello.current) }; }; m(); void document.fonts?.ready.then(m); addEventListener('resize', m); return () => removeEventListener('resize', m); }, [title, greets, u]);
+  const big = useRef({ name: [0, 0], hello: [0, 0] }); useEffect(() => { const of = (el: HTMLElement | null) => [el?.offsetWidth ?? 0, el?.offsetHeight ?? 0]; const m = () => { big.current = { name: of(name.current), hello: of(hello.current) }; }; m(); void document.fonts?.ready.then(m); addEventListener('resize', m); return () => removeEventListener('resize', m); }, [title, worldTitle, greets, u, open]);
   const time = pulling !== null ? sayMinutes(minutesAt(pulling)) : '', left = s.playing && s.timerEndsAt ? (s.timerEndsAt - now) / 60000 : s.timerKind === 'fixed' ? s.timerMinutes : null, clock = left !== null && s.playing && s.sessionId !== 'wakeup' ? countdown(left * 60000) : '', timed = useRef(false); timed.current = !!clock;
   useEffect(() => {
     const put = (ms: number) => {
@@ -236,7 +238,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       if (e.key === ' ' && !(e.target as Element)?.closest('button')) { if (!e.repeat) toggle(); }
       else if (['ArrowLeft', 'ArrowRight', 'w', 's'].includes(e.key)) { down.add(e.key); lead(); }
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') settings.set({ tide: clamp(settings.get().tide + (e.key === 'ArrowUp' ? .1 : -.1)) });
-      else if (e.key === 'm') setOpen((v) => !v); else if (e.key === 'Escape') setOpen(false); else if (e.key === 'o') world.reach!((world.reach!() ?? 0) > .5 ? 0 : 1); else return;
+      else if (e.key === 'm') setOpen((v) => !v); else if (e.key === 'Escape') { setOpen(false); if (ride.away > 34) world.reach!(0); } else if (e.key === 'o') world.reach!((world.reach!() ?? 0) > .5 ? 0 : 1); else return;
       e.preventDefault();
     }, up = (e: KeyboardEvent) => { if (down.delete(e.key)) lead(); };
     window.addEventListener('keydown', key); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', up); };
@@ -254,7 +256,8 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     else if (move) line = 'night' in move && night ? move.night : say(move.text, ride.place);
   }
   return <div className="ride ocean" data-away={away || undefined} style={{ ...kindVars(kind), '--u': u + 'px' } as CSSProperties}>
-    {out && !away && <Names ride={ride} now={ride.at} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => ride.visit(id)} />}
+    {out && !away && <button type="button" className="ocean-return" onClick={() => world.reach!(0)}>Return to {worldTitle}</button>}
+    {out && !away && <Names ride={ride} now={ride.at} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => { setOpen(false); ride.visit(id); }} />}
     <div ref={sun} className="ride-sun" hidden={out} data-on role="slider" tabIndex={words || dark || away || out ? -1 : 0} aria-hidden={words || dark || away || out || undefined} aria-label="Timer" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={480} aria-valuenow={Math.round(left ?? 0)} aria-valuetext={left === null ? 'No end' : sayMinutes(Math.max(1, Math.round(left)))} title={`Pull the ${body}: the timer`}
       onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { y: e.clientY, h: ride.clock, moved: false }; }}
       onPointerMove={(e) => { const g = grab.current; if (!g) return; if (Math.abs(e.clientY - g.y) > 4) g.moved = true; if (!g.moved) return; const h = at(e.clientY); if (pulling !== null && minutesAt(h) !== minutesAt(pulling)) navigator.vibrate?.(4); ride.sun(h, true); setPulling(h); }}
@@ -264,7 +267,11 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       {clock && pulling === null && !words && <b>{clock}</b>}
     </div>
     {pulling !== null && <p className="ocean-big" role="status"><b>{time}</b><span>{ends()}</span></p>}
-    <h1 ref={name} className="ocean-name" aria-hidden={!showTitle || undefined} data-on={showTitle || undefined}><span>{title}</span><button type="button" aria-label={`Favorite ${title}`} aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
+    <h1 ref={name} className="ocean-name" aria-hidden={!showTitle || undefined} data-on={showTitle || undefined}><button type="button" className="ocean-world" aria-label={`Choose a world, currently ${worldTitle}`} onClick={() => {
+        setOpen(false); setNamed(false); did('ocean-far'); world.reach!(1);
+      }}><span>{worldTitle}</span><svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
+      {worldTitle !== title && <small>{title}</small>}
+      <button type="button" aria-label={`Favorite ${title}`} aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
     {there && (sounds || !greets) && <AnimalNames hidden={away || dark || out} thread={!held && thread} ride={ride} open={open} always={!!st.alwaysNames} held={held} />}
     {held && <Held ride={ride} held={held} />}
     {!words && !dark && !out && !away && <input type="range" className="ocean-intensity" min={0} max={100}
@@ -280,7 +287,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     {words && <StartOcean words={hello} song={title} now={now} onBegin={() => void play(s.modeId, true)} />}
     {move && <span key={move.id} ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
     <p className="ocean-line" data-hint={move?.id} role="status" aria-atomic="true"><span key={typeof line === 'string' ? line : note?.text ?? 'none'}>{line}</span></p>
-    <div ref={five} className="ocean-five" data-on={open || undefined} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}><Five off={!open} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
-    <Lamp ref={lamp} label="Controls: pause, music, sound, time, calm" open={open} hidden={open || words || dark} onClick={(e) => { if (dragged.current && e.detail) { dragged.current = false; return; } did('ocean-tap'); setOpen(true); if (!e.detail) window.setTimeout(() => five.current?.querySelector('button')?.focus(), 60); }} />
+    <div ref={five} className="ocean-five" data-on={open && !out || undefined} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}><Five off={!open || out} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
+    <Lamp ref={lamp} label="Controls: pause, music, sound, time, calm" open={open} hidden={open || words || dark || out} onClick={(e) => { if (dragged.current && e.detail) { dragged.current = false; return; } did('ocean-tap'); setOpen(true); if (!e.detail) window.setTimeout(() => five.current?.querySelector('button')?.focus(), 60); }} />
   </div>;
 }

@@ -43,3 +43,11 @@
   bottom:auto;
   font-size:calc(27 * var(--u));
 }
+
+/* Keep the destination and the playing title legible as two separate choices. */
+.ocean-name { display:grid; grid-template-columns:minmax(0,1fr) 46px; max-width:calc(100vw - 32px); padding-left:40px; }
+.ocean-name button.ocean-world { width:auto; display:flex; align-items:center; gap:10px; min-width:44px; margin:0; padding:0 6px; color:inherit; font:400 clamp(27px,calc(40 * var(--u)),44px)/1.12 var(--serif); }
+.ocean-world span,.ocean-name small { overflow:hidden; text-overflow:ellipsis; }
+.ocean-world svg { flex:none; }
+.ocean-name small { grid-row:2; grid-column:1; text-align:center; font:500 16px/1.4 var(--sans); text-shadow:var(--shadow); }
+.ocean .ocean-return { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); min-height:44px; white-space:nowrap; padding:0 16px; pointer-events:auto; font:500 18px var(--sans); color:var(--cream); text-shadow:var(--shadow); }
