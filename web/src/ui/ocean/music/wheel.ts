@@ -5,12 +5,25 @@ export const nearby = (songs: readonly string[], index: number) =>
 /** Distances are fractions of a viewport and velocity is in widths per second.
  * One deliberate swipe always advances once. A long throw coasts up to four. */
 export function steps(dx: number, speed: number) {
-  if (Math.abs(dx) < .09) return 0;
+  if (Math.abs(dx) < .06) return 0;
   const fast = Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > .42;
   return Math.sign(dx) * (fast ? Math.min(4, Math.max(1, Math.floor(Math.abs(speed) / 1.8))) : 1);
 }
 
+// Lock to the first clear direction. Diagonal thumb travel should never
+// dismiss the library and change a song on the same gesture.
+export function axis(dx: number, dy: number): 'x' | 'y' | undefined {
+  const x = Math.abs(dx), y = Math.abs(dy);
+  if (Math.max(x, y) < 7) return;
+  if (x >= y * 1.15) return 'x';
+  if (y >= x * 1.15) return 'y';
+  if (Math.max(x, y) >= 16) return x >= y ? 'x' : 'y';
+}
+
 interface Output {
+  /** Returning from a delayed decode is valid only within the same visit. */
+  valid?(): boolean;
+  done?(): void;
   quiet(yes: boolean): void;
   click(): void;
   show(index: number): void;
@@ -26,6 +39,7 @@ export class Wheel {
   private timer?: ReturnType<typeof setTimeout>;
   private coast?: ReturnType<typeof setTimeout>;
   private quiet = false;
+  pending = false;
   constructor(readonly songs: string[], public index: number, private output: Output) {}
   private mute(yes: boolean) {
     if (this.quiet === yes) return;
@@ -36,6 +50,7 @@ export class Wheel {
     clearTimeout(this.timer);
     clearTimeout(this.coast);
     this.generation++;
+    this.pending = false;
     this.output.waiting(false);
   }
   begin() { this.interrupt(); this.mute(true); }
@@ -43,6 +58,7 @@ export class Wheel {
     this.interrupt();
     if (!this.songs.length) return this.mute(false);
     this.mute(true);
+    this.pending = true;
     const dir = Math.sign(n);
     const advance = (left: number) => {
       if (left) {
@@ -55,16 +71,27 @@ export class Wheel {
     };
     advance(Math.abs(n));
   }
+  pick(id: string, click = true) {
+    const to = this.songs.indexOf(id);
+    if (to < 0) return;
+    this.index = to;
+    this.output.show(to);
+    if (click) this.output.click();
+    this.turn(0);
+  }
   private settle() {
     const generation = this.generation;
-    const current = () => generation === this.generation;
+    const current = () => generation === this.generation && (this.output.valid?.() ?? true);
     this.timer = setTimeout(async () => {
+      if (!current()) { this.finish(); return; }
       const id = this.songs[this.index];
       const late = setTimeout(() => {
-        if (current()) { this.output.waiting(true); this.mute(false); }
+        if (generation !== this.generation) return;
+        if (current()) this.output.waiting(true);
+        this.mute(false);
       }, 140);
       try {
-        if (!await this.output.prepare(id, current) || !current()) return;
+        if (!await this.output.prepare(id, () => generation === this.generation) || !current()) return;
         clearTimeout(late);
         if (!this.quiet) {
           this.mute(true);
@@ -76,9 +103,15 @@ export class Wheel {
         if (current()) this.output.failed();
       } finally {
         clearTimeout(late);
-        if (current()) { this.output.waiting(false); this.mute(false); }
+        if (generation === this.generation) this.finish();
       }
     }, 500);
+  }
+  private finish() {
+    this.pending = false;
+    this.output.waiting(false);
+    this.mute(false);
+    this.output.done?.();
   }
   close() { this.interrupt(); this.mute(false); }
 }

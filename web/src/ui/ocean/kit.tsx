@@ -26,8 +26,8 @@ export const Lamp = forwardRef<HTMLButtonElement, { label: string; open?: boolea
 Lamp.displayName = 'Lamp';
 
 /** A page: one large word, whatever it is about, a row of smaller words that lead on, and the five words. */
-export function Sheet({ title, door, more, children, scroll, bare, five = true, gear }: {
-  title: string; /** Which of the five words this page belongs to. */ door?: DoorId;
+export function Sheet({ title, door, more, children, scroll, bare, five = true, gear, onBack }: {
+  title: string; onBack?(): void; /** Which of the five words this page belongs to. */ door?: DoorId;
   /** Small words above the five: what else is behind this door. */ more?: { label: string; onClick(): void; on?: boolean }[];
   children?: ReactNode | ((box: Box) => ReactNode); /** Longer than the screen: it scrolls under the title. */ scroll?: boolean;
   /** The title is only for screen readers. */ bare?: boolean; /** Nothing at the bottom: a breath, a word to let go. */ five?: boolean; /** The small gear in the corner. */ gear?: boolean;
@@ -52,7 +52,7 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
     return () => { observer.disconnect(); removeEventListener('resize', lay); };
   }, [bare, more?.length, five]);
   return <div ref={root} className="page-in ocean-sheet" style={{ '--u': box.u + 'px', '--y0': box.y0 + 'px', '--y1': box.h - box.y1 + 'px' } as CSSProperties}>
-    <button type="button" className="ocean-back" aria-label="Back" onClick={back}><Glyph name="chevron-left" size={30} /></button>
+    <button type="button" className="ocean-back" aria-label="Back" onClick={onBack ?? back}><Glyph name="chevron-left" size={30} /></button>
     {gear && <button type="button" className="ocean-gear" aria-label="Settings and more" onClick={() => go('gear' as PageId)}><Glyph name="settings" size={26} /></button>}
     <h2 id="ocean-heading" className={bare ? 'ocean-title picker-sr-only' : 'ocean-title'}>{title}</h2>
     <div className={scroll ? 'page-body scroll' : 'page-body'}>{typeof children === 'function' ? children(box) : children}</div>

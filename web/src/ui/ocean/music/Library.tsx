@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react';
+import { toggleFavorite, useSettings } from '../../../state/store';
+import { Glyph } from '../../ride/glyphs';
+import { useRide } from '../../ride/kit';
+import type { World } from './more-songs';
+import { axis } from './wheel';
+
+export const filters = ['This World', 'Loved', 'All'] as const;
+export type Filter = typeof filters[number];
+
+export function Filters({ value, select }: { value: Filter; select(f: Filter): void }) {
+  return <div className="music-filters" role="group" aria-label="Songs">
+    {filters.map(f => <button key={f} type="button" aria-pressed={value === f} onClick={() => select(f)}>{f}</button>)}
+  </div>;
+}
+
+/** Remember the last list position for each filter during this visit to Music. */
+export function Library({ sections, sea, selected, pick, dismiss, scroll }: {
+  sections: World[]; sea: Set<string>; selected: string; pick(id: string, filter: Filter): void;
+  dismiss(): void; scroll: Partial<Record<Filter, number>>;
+}) {
+  const { go } = useRide(), { favorites } = useSettings();
+  const [filter, setFilter] = useState<Filter>('All');
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = list.current!;
+    el.scrollTop = scroll[filter] ?? 0;
+    if (scroll[filter] === undefined) el.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
+    el.focus({ preventScroll: true });
+  }, [filter, scroll]);
+
+  // Let the browser scroll long lists natively. Only a pull from the very
+  // top can close it. A downward swipe on the heading always works.
+  useEffect(() => {
+    const el = list.current!.closest<HTMLElement>('.ocean-sheet')!;
+    let start: Touch | undefined, vertical = false;
+    const down = (e: TouchEvent) => {
+      vertical = false;
+      start = e.touches.length === 1 && (!list.current?.contains(e.target as Node) || list.current.scrollTop <= 0)
+        ? e.touches[0] : undefined;
+    };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      const dx = e.touches[0].clientX - start.clientX, dy = e.touches[0].clientY - start.clientY;
+      if (dy < -6 || !vertical && axis(dx, dy) === 'x') start = undefined;
+      else if (dy > 7) vertical = true;
+    };
+    const up = (e: TouchEvent) => {
+      if (start && vertical && e.changedTouches[0].clientY - start.clientY > 58) dismiss();
+      start = undefined;
+    };
+    el.addEventListener('touchstart', down, { passive: true });
+    el.addEventListener('touchmove', move, { passive: true });
+    el.addEventListener('touchend', up, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', down);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', up);
+    };
+  }, [dismiss]);
+  const loved = new Set(favorites);
+  const rows = sections.map(({ world, name, songs }) => {
+    const shown = songs.filter(({ id }) => filter === 'All' || (filter === 'This World' ? sea.has(id) : loved.has('m:' + id)));
+    return shown.length ? <section key={world} aria-label={name}>
+      <h3>{name}</h3>
+      <ul>{shown.map(({ id, name }) =>
+        <li key={id}>
+          <button type="button" aria-current={selected === id ? true : undefined} onClick={() => pick(id, filter)}>{name}</button>
+          <button type="button" aria-label={'Love ' + name} aria-pressed={loved.has('m:' + id)} onClick={() => toggleFavorite('m:' + id)}>
+            <Glyph name="heart" size={22} solid={loved.has('m:' + id)} />
+          </button>
+        </li>)}</ul>
+    </section> : null;
+  });
+  return <>
+    <div className="music-library" ref={list} tabIndex={-1} role="region" aria-label="Song library"
+      onScroll={e => { scroll[filter] = e.currentTarget.scrollTop; }}>
+      {rows.some(Boolean) ? rows : <p className="page-note">Touch a heart beside a song to keep it here.</p>}
+      {filter === 'Loved' && <button type="button" className="ocean-word" onClick={() => go('loved')}>Loved recordings</button>}
+    </div>
+    <div className="library-bottom"><Filters value={filter} select={setFilter} /></div>
+  </>;
+}

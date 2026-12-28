@@ -1,6 +1,6 @@
-import { savedMix } from '../../../core/mix';
+import { stageFor } from '../../../core/stage';
 // How much of each thing there is, 0 to 2, with 1 as the song is written: one measure for the rain, a voice and an animal, whatever fader stands behind it.
-import { DEFAULT_MIX, mixFor, NATURE, NATURE_NAMES, natureLevel, SOFT, unfold, type MixKey, type NatureName } from '../../../core/mix';
+import { DEFAULT_MIX, savedMix, mixFor, NATURE, NATURE_NAMES, natureLevel, SOFT, unfold, type MixKey, type NatureName } from '../../../core/mix';
 import { aloneMix } from '../../mixer/alone';
 import { PLAYERS } from '../../../world/ocean/ensemble';
 import { hearOnly, setHush, chooseMix, setMixLevel, setNature, setTrim, soundingModeId } from '../../../state/session';
@@ -38,7 +38,14 @@ export function setLevel(id: string, level: number): void {
 export function soloSound(id: number | string | null): void {
   if (id === null) return hearOnly(null);
   const st = settings.get(), song = soundingModeId();
-  if (typeof id === 'string') return hearOnly(aloneMix(id, song, st));
-  const trims = Object.fromEntries([...NATURE_NAMES, ...PLAYERS].map(key => [key, key === PLAYERS[id] ? 1 : 0]));
-  hearOnly({ mix: { recording: 0, animals: mixFor(song, st).animals, ambience: 0 }, trims });
+  const band = typeof id === 'number' ? id : PLAYERS.findIndex(part => id === 'player-' + part);
+  if (typeof id === 'string' && band < 0) return hearOnly(aloneMix(id, song, st));
+  // Live voices originate inside the song. For a recording the extra
+  // voices are separate and the full recording must fall silent.
+  const live = !stageFor(song);
+  const trims = Object.fromEntries([
+    ...[...NATURE_NAMES, ...PLAYERS].map(key => [key, key === PLAYERS[band] ? 1 : 0]),
+    ...(live ? [['monitorPlayer', band]] : []),
+  ]);
+  hearOnly({ mix: { recording: live ? 1 : 0, animals: mixFor(song, st).animals, ambience: 0 }, trims });
 }
