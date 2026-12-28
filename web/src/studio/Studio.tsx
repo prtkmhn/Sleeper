@@ -1,3 +1,4 @@
+import { Comparisons } from './Comparisons';
 import { useState, type CSSProperties } from 'react';
 import { OCEAN_SONGS, stageFor } from '../core/stage';
 import { oceanMode, worldSongs } from '../core/worlds';
@@ -66,7 +67,8 @@ export default function Studio() {
       <p>These are assigned parts. An instrument can rest for part of a song.</p>
       {CAST[id].map((c,n)=><div key={n} className="entry"><strong>{INSTRUMENTS[n]}</strong><span>{instruments.has(c.voice) ? 'In the score' : 'Added companion'}</span></div>)}
     </section>
-    <section><small>04　/　Review in {stage.name}</small><h2>Try it on your phone</h2>
+    <Comparisons />
+    <section><small>06　/　Review in {stage.name}</small><h2>Try it on your phone</h2>
       {exercises.map(([page,label,task])=><a key={page} className="entry exercise" href={sea+'&review='+page}><strong>{label}　<Arrow/></strong><span>{task}</span></a>)}
     </section>
     <footer>Preview only · Selecting a world opens it in Lull and updates your last visit on this device.</footer>

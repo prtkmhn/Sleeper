@@ -98,7 +98,10 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   const firstBody = (id: string): Need => ({ id, details: [.26],
     fit: { most: 6800, along: .65, below: .5, slim: 2.2 }, wide: 260 });
   const firstRider: Need = { id: 'rider', details: [.4], wide: 110 };
-  shop.prime(me.kind.glass ? [firstRider] : [firstBody(me.kind.body), firstRider]);
+  const portrait = host.exhibit && KIND[CAST[at][host.exhibit.band].kind];
+  if (portrait) {
+    if (!portrait.glass) shop.prime([firstBody(portrait.body)]);
+  } else shop.prime(me.kind.glass ? [firstRider] : [firstBody(me.kind.body), firstRider]);
   const none = gl.createVertexArray()!, above = new Above(gl, none, half);
   const firstSky = skyWorld(at);
   const plan = opening(homeAt(at), best, ENDLESS, { ...rained(SHADERS),
@@ -131,7 +134,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     });
   }
   function background() {
-    if (lost) return;
+    if (lost || portrait) return;
     // The first drawing and the rough coat have priority over other scenes.
     const { blade, stem, ...local } = plan.later;
     more(local);
@@ -165,7 +168,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   let lastSea = '', requestedMount = '', requestedChange = '', requestedNext: string | undefined, requestedMap = false;
   let requestedSounds: typeof life.sounds, fromAir = false;
   const want = () => {
-    if (openingShot) return;
+    if (openingShot || portrait) return;
     const out_ = farGo > .1, next = KIND[life.coming ?? ''], air = drive.aloft && drive.y > UP+8;
     if (lost || lastSea === at && requestedMount === me.ride.id && requestedChange === chosen &&
       requestedNext === life.coming && requestedMap === out_ && requestedSounds === life.sounds && air === fromAir) return;
@@ -1008,7 +1011,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   // ready can monopolise the GPU. The lit water stays visible until
   // both can enter the same frame. A failed worker never blocks play.
   const until = performance.now() + (soft ? 850 : 420);
-  while (!present() && !lost && performance.now() < until) await nextFrame();
+  while (!portrait && !present() && !lost && performance.now() < until) await nextFrame();
   // Give a gesture that is already starting the worklet a brief head
   // start before submitting the first full-screen draw to the GPU.
   while (!lost && audioStarting()) await nextFrame();
@@ -1028,6 +1031,9 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     }
     openingShot = false;
     if (mist.room()) document.documentElement.dataset.veil = '1';
+    if (portrait && !portrait.glass) {
+      shop.want([{ id: portrait.body, details: [.6, .16], fit: { most: 26000, along: .75, below: .5, slim: 2.2 }, wide: 900, rough: firstBody(portrait.body) }]);
+    }
     want();
     quiet(background);
   };

@@ -33,3 +33,4 @@
 .exhibit input{width:76%;accent-color:#f2d198;min-height:44px}
 .exhibit p{margin:0 auto}
 .studio select{display:block;margin:8px 0;width:100%;font:inherit;min-height:48px;padding:6px 10px;background:#103344;color:#effcfc;border:1px solid #ffffff50;border-radius:12px}
+.studio audio{display:block;width:100%;margin:20px 0 8px}

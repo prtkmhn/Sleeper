@@ -71,7 +71,7 @@ export function App() {
       }
     } else if (linked && linked.id !== getSession().modeId) openWith(linked.id);
     if (look === 'ride' && whole) {
-      window.dispatchEvent(new CustomEvent('lull-water', { detail: getSession().modeId }));
+      window.dispatchEvent(new CustomEvent('lull-water', { detail: settings.get().oceanWorld ?? getSession().modeId }));
       player.primeOcean();
     }
   }, []);

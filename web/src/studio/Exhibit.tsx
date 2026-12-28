@@ -6,7 +6,8 @@ import type { World } from '../world';
 import './studio.css';
 
 export default function Exhibit() {
-  const id = stageFromSearch(location.search)?.id ?? 'focus';
+  const requested = stageFromSearch(location.search)?.id;
+  const id = requested && Object.hasOwnProperty.call(CAST, requested) ? requested : 'focus';
   const slot = Number(new URLSearchParams(location.search).get('inspect'));
   const band = Number.isInteger(slot) && slot >= 0 && slot <= 3 ? slot : 0;
   const animal = KIND[CAST[id][band].kind];

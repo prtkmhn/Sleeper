@@ -53,7 +53,7 @@
         const p = new URLSearchParams(location.search), sheet = document.getElementById('first-water')
         let saved = {}
         try { saved = JSON.parse(localStorage.getItem('lull.settings') || '{}') || {} } catch {}
-        if (p.has('music') || !p.has('ocean') && (p.has('sea') || p.has('ride') || !saved.whole || saved.look !== 'ride')) return
+        if (p.has('inspect') || p.has('studio') || p.has('music') || !p.has('ocean') && (p.has('sea') || p.has('ride') || !saved.whole || saved.look !== 'ride')) return
         const shades = {
           reef:['#f1ffe9','#81e1da','#3caabf','#0b507f','#062439'],
           deep:['#96b0f995','#626aa7','#323971','#111f47','#07132e'],
@@ -73,7 +73,7 @@
         const hour = new Date().getHours()
         // The entry document may have been saved by an older visit.
         // A supplied place always wins over the initial time suggestion.
-        set(p.get('mode') || (hour<6 || hour>=21 ? 'sleep' : hour<10 ? 'wake' : 'focus'))
+        set(p.get('mode') || saved.oceanWorld || (hour<6 || hour>=21 ? 'sleep' : hour<10 ? 'wake' : 'focus'))
         sheet.style.filter = 'brightness('+(hour<5 || hour>=21 ? .43 : hour<8 || hour>=18 ? .73 : .96)+')'
         for (let i=0;i<41;i++) {
           const bit = document.createElement('i')
