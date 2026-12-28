@@ -159,7 +159,8 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const [above, setAbove] = useState(false), rides = st.look === 'ride' && falls < 3, ride = rides && !mapOn && (above || st.whole || !era && !closingJourney);
   useEffect(() => { if (!era && !closingJourney) setAbove(false); }, [!era && !closingJourney]);
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-ride', ride); return () => document.documentElement.removeAttribute('data-ride'); }, [ride]);
-  useRideRoot(ride, homeOf(s.modeId));
+  const visualMode = ride && st.whole && !era && st.oceanWorld || s.modeId;
+  useRideRoot(ride, homeOf(visualMode));
   const { api: shownWorld, status, ok, reefVisible } = useWorld(canvas, showZone, ride, falls, st.whole);
   useEffect(() => { if (ride && status.state === 'flat') setFalls((n) => ok ? n + 1 : 3); }, [ride, ok, status.state]);
   // For one moment after a change of look the picture is still the old one.
@@ -231,9 +232,9 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const daylight = daylightAt(hourNow(), s.sunrise, s.sunset);
   const sceneIn = { date, daylight, weather: s.weather?.condition, tempoBpm: s.params.tempo*(controller.current?.scale??1), playing: s.playing };
   // in the Journey of Life the sea rises through the eras of life; otherwise each soundscape has its own place
-  const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(base.id, sceneIn);
-  const band = era ? bandAtDepth(era.depth) : bandOf(base.id);
-  const realm = era ? era.realm : realmOf(base.id);
+  const scene = era ? journeyScene(s.sessionProgress, sceneIn) : sceneFor(visualMode, sceneIn);
+  const band = era ? bandAtDepth(era.depth) : bandOf(visualMode);
+  const realm = era ? era.realm : realmOf(visualMode);
   sceneSource = () => scene;
   const voices = era ? era.voices : scene.species;
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
@@ -247,7 +248,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
 
   // The controls are water too: same light, same colours, same wind.
   useEffect(() => pour(), []);
-  const look = stage?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
+  const look = stageFor(visualMode)?.look.palette ?? [mode.palette[0], mode.palette[1], mode.palette[2], mode.palette[2]];
   useEffect(() => { palette(look[0], look[1], look[3]); push(innerWidth / 2, -260, 70); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [look.join()]);
   want.ride = ride; want.playing = s.playing; want.map = mapOn; want.easy = st.easy;
 
@@ -605,7 +606,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
         away={!!page || !!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onPage={setPage} onSong={navigate} />}
       {ride && api?.ride && overlay.current && !isOcean(api.ride) && <RideHud world={api as World & { ride: RideView }} pad={overlay.current} title={title} now={now} favorite={st.favorites.includes(favKey)}
         away={!!page || !!wonder || help || menu || output} onFavorite={() => toggleFavorite(favKey)} onStep={step} onPage={setPage} />}
-      {ride && api?.ride && page && <RidePages open={page} onClose={() => setPage(null)} world={api as World & { ride: RideView }} ride={api.ride} kind={homeOf(s.modeId)} title={title} favorite={st.favorites.includes(favKey)} onFavorite={() => toggleFavorite(favKey)}
+      {ride && api?.ride && page && <RidePages open={page} onClose={() => setPage(null)} world={api as World & { ride: RideView }} ride={api.ride} kind={homeOf(visualMode)} title={title} favorite={st.favorites.includes(favKey)} onFavorite={() => toggleFavorite(favKey)}
         sheet={onSheet} tool={(id) => { if (id === 'map' || id === 'journey') setPage(null); void useTool(id); }} step={step} song={(id) => { selectMode(id); if (!getSession().playing && !getSession().starting) toggle(); }} />}
       {!ride && <PlayerDock world={api} c={controller.current} volume={st.volume} tools={()=>setMenu(true)}
         mood={mood} map={()=>openMap(!mapOn)} dive={pickRealm} />}

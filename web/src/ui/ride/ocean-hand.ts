@@ -204,7 +204,7 @@ export function oceanHand(el: HTMLElement, lamp: HTMLElement | null, ride: Ocean
     const dx = p.x - path[0].x, dy = p.y - path[0].y, far = Math.hypot(dx, dy), who = at.on === 'calf' && at.who !== undefined && ride.bandOf(at.who) >= 0 ? at.who : undefined;
     if (far > 12) { clearTimeout(timer); if (onLamp) acts.dragged(true); }
     if (doing === 'alone' && far > 26) { doing = ''; if (!solo) strand(0, 0, { hold: true }); }
-    if (!doing && far > (vertical && (at.on === 'whale' || who !== undefined || thing) ? 3 : 12)) {
+    if (!doing && far > (vertical && !onLamp ? 3 : 12)) {
       beats = undefined;
       if (at.on === 'whale') { doing = 'flow'; from = flow = settings.get().tide; acts.did('ocean-flow'); }
       else if (who !== undefined) { doing = 'pull'; from = acts.level(ride.bandOf(who)); acts.did('ocean-pull'); mates = new Set(); for (const r of [NEAR, 2 * NEAR]) around(path[0], r, (other) => mates.add(other)); }
