@@ -75,8 +75,8 @@ export class Voyage {
   at: string;
   destination = '';
   fraction = 0;
-  constructor(public song: string) {
-    this.at = PLACES[song] ? song : 'focus';
+  constructor(public song: string, world = song) {
+    this.at = Object.hasOwn(PLACES, world) ? world : 'focus';
   }
   choose(id: string) {
     if (PLACES[id] && id !== this.at && !this.destination) this.destination = id;

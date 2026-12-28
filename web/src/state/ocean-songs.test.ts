@@ -51,3 +51,44 @@ describe('songs in the ocean', () => {
     for (let i = 0; i < 16; i++) { s.nextSong(); expect(s.getSession().modeId).toBe(s.STAGE_IDS[(s.STAGE_IDS.indexOf('focus') + i + 1) % 16]); }
   });
 });
+
+describe('explicit ocean visits', () => {
+  it('a destination wins over manual music, and a later song cannot move the rider', async () => {
+    const s = await open();
+    s.resumeOcean('focus');
+    s.crossTo('focus');
+    for (const id of s.OCEAN_SONGS) {
+      s.selectMode(id === 'rain' ? 'study' : 'rain');
+      s.visitOceanWorld(id);
+      expect(s.settings.get().oceanWorld).toBe(id);
+      expect(s.getSession().modeId).toBe(id);
+      s.selectMode('lullaby');
+      expect(s.settings.get().oceanWorld).toBe(id);
+    }
+    s.visitOceanWorld('unknown');
+    expect(s.getSession().modeId).toBe('lullaby');
+  });
+  it('restores a manually chosen song in Ice Cave and keeps saved preferences', async () => {
+    const s = await open({ oceanWorld:'ice', lastMode:'lullaby', favorites:['m:study'], tide:.73, trims:{ lullaby:{ bass:.32 } } });
+    s.resumeOcean();
+    s.crossTo('ice');
+    expect(s.getSession().modeId).toBe('lullaby');
+    expect(s.settings.get()).toMatchObject({ oceanWorld:'ice', favorites:['m:study'], tide:.73, trims:{ lullaby:{ bass:.32 } } });
+    s.visitOceanWorld('study');
+    expect(s.getSession().modeId).toBe('study');
+    expect(s.settings.get().oceanMix?.trims.bass).toBe(.32);
+  });
+  it('a late start cannot undo a destination or reset the sleep clock', async () => {
+    const s = await open();
+    await s.play('focus');
+    s.setTimer('fixed', 20);
+    const end = s.getSession().timerEndsAt;
+    let finish!: () => void;
+    audio.start.mockImplementationOnce(() => new Promise<void>(r => { finish = r; }));
+    const old = s.play('rain');
+    s.visitOceanWorld('ice');
+    finish();
+    await old;
+    expect(s.getSession()).toMatchObject({modeId:'ice', timerEndsAt:end, starting:false});
+  });
+});

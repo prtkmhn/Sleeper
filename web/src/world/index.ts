@@ -50,6 +50,7 @@ export interface WorldSceneInput {
 
 export interface WorldHost {
   scene?: WorldSceneInput;
+  oceanWorld?: string;
   /** Quality level 0 (best) .. 3; null picks from the device. */
   level?: number | null;
   progress?: (message: string, fraction: number) => void;

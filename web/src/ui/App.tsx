@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { player } from '../audio/player';
-import { boot, getSession, openWith, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
+import { boot, getSession, openWith, resumeOcean, play, selectMode, soundingModeId, startAuto, startPrompt } from '../state/session';
 import { settings, useSettings } from '../state/store';
 import { EnergyCard } from './Energy';
 import { GardenScreen, type GardenSheet } from './Garden';
@@ -60,10 +60,16 @@ export function App() {
   useEffect(() => {
     boot();
     const linked = stageFromSearch(window.location.search);
-    if (linked && linked.id !== getSession().modeId) openWith(linked.id);
-    // The ocean opens with a song for this minute, not with the one of last night. Whether the day may choose later stays as it was.
     const { look, whole } = settings.get();
-    if (!linked && look === 'ride' && whole && !getSession().playing && !getSession().starting && !getSession().sessionId) openWith();
+    if (look === 'ride' && whole) {
+      if (!getSession().playing && !getSession().starting && !getSession().sessionId) resumeOcean(linked?.id);
+      // Consume an entry link once so reloading after a trip restores that trip.
+      if (linked) {
+        const url = new URL(location.href);
+        url.searchParams.delete('mode');
+        history.replaceState(history.state, '', url);
+      }
+    } else if (linked && linked.id !== getSession().modeId) openWith(linked.id);
     if (look === 'ride' && whole) {
       window.dispatchEvent(new CustomEvent('lull-water', { detail: getSession().modeId }));
       player.primeOcean();

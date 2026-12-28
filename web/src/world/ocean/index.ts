@@ -85,7 +85,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     ? new (await import('./meter')).OceanMeter(gl) : undefined;
   const contact = new Contact(), resolution = new Resolution();
   let pixels = TIERS[best][0] as number;
-  const voyage = new Voyage(host.scene?.song ?? host.scene?.mode ?? 'focus');
+  const voyage = new Voyage(host.scene?.song ?? host.scene?.mode ?? 'focus', host.oceanWorld);
   let time = 0, at = voyage.at;
   const shop = new Workshop(gl, { twice: best < 2, budget: BUDGET[best], clock: () => time, live: () => running || document.hidden || document.documentElement.hasAttribute('data-still') }), bodies = shop.bodies;
   // The animal you sit on is yours: it takes you everywhere, until you choose another one.
