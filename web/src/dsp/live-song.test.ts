@@ -109,3 +109,27 @@ describe('animals inside a live score, without any accompanying animals', () => 
     }, 30000);
   }
 });
+
+it('holds the live strings alone, restores the rest and leaves headroom for a boost', () => {
+  const id = songs.find(s => song(s.id).orchestra.melody === 'strings')!.id;
+  const render = (blank: boolean, boost: boolean) => {
+    const o = ocean(), samples = testBank();
+    if (blank) for (const z of samples.strings!) z.data.fill(0);
+    o.e.setBank(samples);
+    o.e.setBends(true);
+    const solo = { bass: 1, pad: 0, bells: 0, arp: 0, sea: 0, monitorPlayer: 0 };
+    o.e.setTrims(boost ? { bass: 2, sea: 0 } : solo, { ...DEFAULT_MIX, recording: 1, ambience: 0 });
+    o.start(id);
+    const held = o.run(7)[0];
+    o.e.setTrims({ sea: 0 }, DEFAULT_MIX);
+    const released = o.run(5)[0];
+    return { held: loud(held, 3, 7), released: loud(released, 2, 5) };
+  };
+  const live = render(false, false), silent = render(true, false);
+  expect(live.held).toBeGreaterThan(-55);
+  expect(silent.held).toBeLessThan(-80);
+  expect(silent.released).toBeGreaterThan(-65);
+  const raised = render(false, true);
+  expect(raised.held).toBeGreaterThan(live.held);
+  expect(raised.held - live.held).toBeLessThan(6);
+}, 60000);

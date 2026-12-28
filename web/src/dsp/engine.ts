@@ -378,7 +378,16 @@ export class LullEngine {
   // independent of the role that scheduled the note, before room and limiter.
   private readonly players = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
   private readonly wanted = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
-  followPlayers(trims?: LayerTrims): boolean {
+  private monitor = false;
+  private backing = 1;
+  private headroom = 1;
+  private boosted = 0;
+  private unboosted = 0;
+  private space = 1;
+  followPlayers(trims?: LayerTrims & { monitorPlayer?: number }): boolean {
+    // Only a momentary monitor command removes the rest of the arrangement.
+    // A saved mix containing three zeros remains a normal mix.
+    this.monitor = trims?.monitorPlayer !== undefined;
     const t = this.wanted;
     t.strings = trims?.bass ?? 1;
     t.clarinet = trims?.pad ?? 1;
@@ -390,6 +399,8 @@ export class LullEngine {
   begin(mode: ModeSpec, params: SoundParams): void {
     this.composing = true;
     this.followPlayers();
+    this.backing = this.space = this.headroom = 1;
+    this.boosted = this.unboosted = 0;
     Object.assign(this.players, this.wanted);
     const seed = [...mode.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
     this.rng = new Rng(seed); this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
@@ -1500,19 +1511,37 @@ export class LullEngine {
         g.clarinet += (t.clarinet - g.clarinet) * k;
         g.piano += (t.piano - g.piano) * k;
         g.flute += (t.flute - g.flute) * k;
+        this.backing += ((this.monitor ? 0 : 1) - this.backing) * k;
+        // Leave rests and absent instruments alone. Compare actual sampler
+        // energy with the same voices capped at unity, allowing half of the
+        // gain increase (in dB) through. Ease back over the following phrase.
+        if (updateFilter) {
+          const ratio = (this.unboosted + .0001) / (this.boosted + .0001);
+          this.space = Math.sqrt(Math.sqrt(ratio));
+          this.unboosted = this.boosted = 0;
+        }
+        this.headroom += (this.space - this.headroom) * (this.space < this.headroom ? 12 : 2) / this.sr;
       }
 
+      const preL = L, preR = R;
       // Recorded instruments
       for (let i = 0; i < this.samplers.length; i++) {
         const v = this.samplers[i];
         if (!v.active) continue;
         const bus = this.samplerBus[i];
         v.tick(this.busRate[bus]);
-        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1) * this.players[v.inst];
+        const base = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        const gain = this.players[v.inst], g = base * gain;
+        if (this.composing) {
+          const power = (v.outL * v.outL + v.outR * v.outR) * base * base;
+          this.boosted += power * gain * gain;
+          this.unboosted += power * Math.min(1, gain * gain);
+        }
         L += v.outL * g;
         R += v.outR * g;
       }
 
+      const sampledL = L - preL, sampledR = R - preR;
       // Pulse
       if (lv.pulse > 0.0005) {
         const g = lv.pulse * 0.55;
@@ -1668,6 +1697,11 @@ export class LullEngine {
         this.ocean.tick(ex);
         L += ex[0] * this.seaGain;
         R += ex[1] * this.seaGain;
+      }
+
+      if (this.composing) {
+        L = (sampledL + (L - sampledL) * this.backing) * this.headroom;
+        R = (sampledR + (R - sampledR) * this.backing) * this.headroom;
       }
 
       // Orbit: the whole mix circles the head
