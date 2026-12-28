@@ -10,6 +10,8 @@ export interface Settings {
   /** Last completed map destination, independent of the selected track. */
   oceanWorld?: string;
   oceanMix?: import('../core/mix').Mixed;
+  /** An explicit snapshot, separate from the working levels and older per-song saves. */
+  keptOceanMix?: Settings['kept'][string];
   alwaysNames?: boolean;
   volume: number;
   mixes: Record<string, Partial<import('../core/mix').SongMix>>;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { mixFor } from '../../../core/mix';
-import { resetTrims, setHush, setMixLevel, setTrim, soundingModeId, useSession } from '../../../state/session';
+import { resetTrims, setHush, setMixLevel, soundingModeId, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { isOcean, type OceanView } from '../../../world/ocean/view';
 import { castList, effects, skyWorld, PLAYERS } from '../../../world/ocean/ensemble';
@@ -84,7 +84,7 @@ function Mixes({ ride, zoom, box, back }: { ride?: OceanView; zoom(to?: number):
     if (!ride) return;
     const level = (band: number) => { const s = soundingModeId(); return levelOf('player-' + PLAYERS[band], s); };
     return oceanHand(pad.current!, null, crewOf(ride) as OceanView, zoom, { only: soloSound, preview: setHeld, did() {}, tap: back, flow: setFlow, dragged() {}, level,
-      pull(who, band, v, to) { if (who === null) { setHeld(null); return; } setHeld({ who, band, level: v, to }); setTrim(PLAYERS[band], Math.round(v * 50) / 50); },
+      pull(who, band, v, to) { if (who === null) { setHeld(null); return; } setHeld({ who, band, level: v, to }); setLevel('player-' + PLAYERS[band], v); },
       thing(id, v) { setHeld(id === null ? null : { id, level: v }); if (id !== null) setLevel(id, v); } });
   }, [ride]);
   return <><div ref={pad} className="sound-pad" aria-hidden="true" />

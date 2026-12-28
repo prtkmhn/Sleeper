@@ -663,7 +663,17 @@ export function hearOnly(alone: (Mixed & { hush?: number }) | null): void {
 /** Keeps the mix of this song as it is now, to come back to. */
 export function keepMix(): void {
   const id = soundingModeId();
-  settings.set((s) => ({ kept: { ...s.kept, [id]: { ...savedMix(id, s), hush: s.hush, hushColor: s.hushColor } } }));
+  if (inOcean()) {
+    // Freeze implicit nature levels against the source arrangement, including muted sources.
+    settings.set(s => ({ keptOceanMix: { ...carryMix(id, s), hush: s.hush, hushColor: s.hushColor } }));
+    return;
+  }
+  settings.set(s => ({ kept: { ...s.kept, [id]: { ...savedMix(id, s), hush: s.hush, hushColor: s.hushColor } } }));
+}
+/** Recalling a snapshot leaves system volume and the destination untouched. */
+export function recallMix(kept: import('./store').Settings['kept'][string]): void {
+  chooseMix(kept);
+  setHush(kept.hush, kept.hushColor);
 }
 /** A part's pitch or busyness, from dragging its animals sideways or pinching them. */
 export function setPart(voice: import('../core/types').Part, shape: import('../core/voices').PartShape): void {

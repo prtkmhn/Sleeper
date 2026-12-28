@@ -92,3 +92,49 @@ describe('explicit ocean visits', () => {
     expect(s.getSession()).toMatchObject({modeId:'ice', timerEndsAt:end, starting:false});
   });
 });
+
+describe('one working ocean mix and an independent snapshot', () => {
+  it('carries muted players and nature, noise colour and master levels across the catalogue', async () => {
+    const s = await open({ softV: 1 });
+    const { worldSongs } = await import('../core/worlds');
+    s.resumeOcean('lullaby');
+    s.setTrim('bells', 1.36);
+    s.setTrim('arp', 0);
+    s.setMixLevel('recording', .72);
+    s.setMixLevel('animals', .84);
+    s.setNature('rain', .27);
+    s.setNature('waves', 0);
+    s.setHush(.17, 'brown');
+    s.keepMix();
+    const snapshot = structuredClone(s.settings.get().oceanMix!);
+    const saved = structuredClone(s.settings.get().keptOceanMix!);
+    for (const id of [...s.OCEAN_SONGS, ...worldSongs().flatMap(w => w.songs.map(song => song.id))]) {
+      s.selectMode(id);
+      expect(s.settings.get().oceanMix).toEqual(snapshot);
+    }
+    s.visitOceanWorld('ice');
+    s.setVolume(.39);
+    s.resetTrims(); s.setHush(0, 'pink');
+    expect(s.settings.get().oceanMix?.trims.bells).toBeUndefined();
+    expect(s.settings.get().keptOceanMix).toEqual(saved);
+    s.recallMix(saved);
+    expect(s.settings.get()).toMatchObject({ oceanWorld:'ice', volume:.39, hush:.17, hushColor:'brown' });
+    expect(s.settings.get().oceanMix).toEqual(snapshot);
+    expect(audio.setHush).toHaveBeenLastCalledWith(.17, 'brown');
+    expect(audio.setTrims).toHaveBeenLastCalledWith(expect.objectContaining({ bells:1.36, arp:0, rain:.27, waves:0 }), expect.objectContaining({ recording:.72, animals:.84 }));
+  });
+  it('keeps legacy song snapshots accessible and independent after saving an ocean mix', async () => {
+    const legacy = {mix:{animals:.33}, trims:{pad:.68}, hush:.14, hushColor:'pink'};
+    const s = await open({softV:1, kept:{focus:legacy}, trims:{focus:{bass:.23}}});
+    s.resumeOcean('focus');
+    s.keepMix();
+    const saved = s.settings.get().keptOceanMix!;
+    expect(saved.trims.bass).toBe(.23);
+    expect(s.settings.get().kept.focus).toEqual(legacy);
+    s.recallMix(s.settings.get().kept.focus);
+    expect(s.settings.get().oceanMix).toMatchObject({mix:{animals:.33}, trims:{pad:.68}});
+    expect(s.settings.get().keptOceanMix).toEqual(saved);
+    s.recallMix(saved);
+    expect(s.settings.get().oceanMix?.trims.bass).toBe(.23);
+  });
+});

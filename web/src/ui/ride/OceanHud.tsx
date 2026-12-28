@@ -1,10 +1,11 @@
+import { PLAYERS as PARTS } from '../../world/ocean/ensemble';
 import { stageFor } from '../../core/stage';
 import { mixFor } from '../../core/mix';
 import { AnimalNames } from '../ocean/AnimalNames';
 import { savedMix } from '../../core/mix';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { crossTo, visitOceanWorld, getSession, play, setTimer, setTrim, soundingModeId, toggle, useSession } from '../../state/session';
+import { crossTo, visitOceanWorld, getSession, play, setTimer, soundingModeId, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
@@ -36,8 +37,6 @@ interface Props {
   /** Something else has the screen: a page, a breath, words to let go. */ away: boolean;
   onFavorite(): void; onStep(dir: 1 | -1): void; onPage(page: PageId): void; onSong(id: string): void;
 }
-/** The parts of a song, deep to bright: the four families around you. */
-const PARTS = ['bass', 'pad', 'bells', 'arp'] as const;
 /** So many moves everybody is shown, one at a time. How long the five words stay, how long nobody has to touch anything before a word of help comes, and before one more on this visit. */
 const FIRST = 3, REST = 5200, IDLE = 2600, LATER = 26000;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -88,7 +87,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     const call = (band: number) => (ride.heard[band]?.name ?? 'animal').toLowerCase();
     return oceanHand(pad, lamp.current, crewOf(ride) as OceanView, (to) => world.reach!(to), {
       only: soloSound, preview: setHeld, did, tap: () => setOpen((v) => !v), flow: setFlow, dragged(yes) { dragged.current = yes; }, level: (band) => loud.current[band] ?? 1,
-      pull(who, band, level, to) { if (who === null) { setHeld(null); return; } setNote(null); setHeld({ who, band, level, to }); setTrim(PARTS[band], Math.round(level * 50) / 50); },
+      pull(who, band, level, to) { if (who === null) { setHeld(null); return; } setNote(null); setHeld({ who, band, level, to }); setLevel('player-' + PARTS[band], level); },
       thing(id, level) { if (id === null) { setHeld(null); return; } setHeld({ id, level }); setLevel(id, level); },
       paired: (a, b) => setNote({ text: ride.bandOf(a) === ride.bandOf(b) ? 'Now they swim together' : `The ${call(ride.bandOf(a))} and the ${call(ride.bandOf(b))} play together` }),
       taught: (_, band) => setNote({ text: `The ${call(band)} has learned it` }),

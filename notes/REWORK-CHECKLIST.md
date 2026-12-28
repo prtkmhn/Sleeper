@@ -5,7 +5,7 @@ Work in order. Check a box only for the evidence described. A software capture d
 ## Mixer and ensemble
 - [x] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
 - [x] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
-- [ ] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
+- [x] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
 - [ ] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
 
 ## Lullaby first
@@ -75,3 +75,26 @@ The first Sound screen now has four horizontal native sliders. Percentages repre
 Three 20-second captures at 375 × 667 used a paused background, four samples each second and no audio. The browser tests checked taps on the tracks, plus and minus, keyboard arrows, stored values and reset at 320 × 568, 375 × 667, 390 × 844, 667 × 375 and 844 × 390. They also checked opening the animal view, going back and returning a muted Piano to 49%. Checked the full page set with ocean-touch.py and ocean-access.py. Run `python scripts/ocean-mixer.py http://127.0.0.1:5317` from web with Vite running.
 
 Type checking, all 1,525 tests and the production build passed. The large chunk warning remains.
+
+## Evidence for 03
+
+The session now keeps an editable ocean mix and a separate saved snapshot. Keeping it in the ocean preserves older song-specific saves, which are available as Song mix on their original track. Device volume and the world are independent. Placement, note density and tuning remain song preferences.
+
+The browser film starts from Piano at 68% and brown noise at 12%. After saving, changing to a live song and resetting, the first run had no My mix choice and ended at 50%. The final run restored Piano to 68%. The three control films each have 80 samples across 20 seconds of desktop touch interaction with a paused background. Checked the frames in contact sheets.
+
+| Observation or risk | Change or evidence |
+| --- | --- |
+| My mix disappeared with the original song | Keep an ocean snapshot |
+| A reset made the previous balance inaccessible | Recall independently of the editable levels |
+| Older song saves could be lost | Preserve them separately |
+| Saved noise included a colour that the comparison ignored | Compare colour and amount |
+| A preset appeared selected even with noise added | Include noise in the original mix check |
+| Equivalent levels could compare differently when keys were reordered | Compare levels by channel |
+| Silence could inherit a new song's defaults | Store explicit values including zero |
+| The save message obscured other controls | Show confirmation in the fine-tuning instructions |
+| Reset confirmation covered the bottom preset names | Use the selected preset as feedback |
+| Water and Sound had separate rounding logic | Route all three control paths through the same setter |
+
+Run `python scripts/ocean-carry.py http://127.0.0.1:5317` against Vite. A touch drag on the projected animal changed its own level only. Cancelling solo restored the previous audio commands and left settings intact. Checked the fine slider, recalled the snapshot on another song, travelled to Ice Cave and checked the stored mix after reload. The state tests also compare the working mix across all 103 titles and restore an older save. These are control and persistence checks, not an assessment of perceived loudness.
+
+Type checking, all 1,527 tests and the build passed. The large chunk warning remains.

@@ -171,3 +171,12 @@ export function adaptSound(m: ModeSpec, p: SoundParams, amount: number): SoundPa
     leading: amount ? p.leading : 'time',
   };
 }
+
+/** Compare effective levels even when an old save lists the channels in a different order. */
+export function sameMix(a: Mixed, b: Mixed): boolean {
+  const left = songMix(a.mix), right = songMix(b.mix);
+  if ((Object.keys(left) as MixKey[]).some(k => left[k] !== right[k])) return false;
+  const keys = new Set([...Object.keys(a.trims), ...Object.keys(b.trims)] as (keyof LayerTrims)[]);
+  for (const key of keys) if (a.trims[key] !== b.trims[key]) return false;
+  return true;
+}
