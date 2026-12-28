@@ -60,7 +60,7 @@ export class Glass {
     gl.depthMask(true);
   }
   private bell(q: Paint, o: Lit, a: Animal): void {
-    const { gl, own, M } = this, l = LOOKS[a.kind.id], { C, lift } = a.u, lean = .36 * Math.sin(a.stroke * .25 + a.seed * 9) + clamp(a.rate * .07, -.2, .2) + (a.seed - .5) * .91, c = Math.cos(a.way), s = Math.sin(a.way), cl = Math.cos(lean), sl = Math.sin(lean), d = Math.hypot(C[0] - o.cam[0], C[1] - o.cam[1], C[2] - o.cam[2]), near = d < 6.5 && o.tier < 2;
+    const { gl, own, M } = this, l = LOOKS[a.kind.id], { C, lift } = a.u, lean = .32 * Math.sin(a.stroke * .25 + a.seed * 9) + clamp((a.rate * Math.cos(a.way) - a.tail * Math.sin(a.way)) * .11, -.23, .23) + (a.seed - .5) * .91, c = Math.cos(a.way), s = Math.sin(a.way), cl = Math.cos(lean), sl = Math.sin(lean), d = Math.hypot(C[0] - o.cam[0], C[1] - o.cam[1], C[2] - o.cam[2]), near = d < 6.5 && o.tier < 2;
     M[0] = c * cl; M[1] = sl; M[2] = -s * cl; M[3] = -c * sl; M[4] = cl; M[5] = s * sl; M[6] = s; M[7] = 0; M[8] = c;
     own.C = C; own.M = M; own.S = a.u.S * l.big * (.83 + .27 * a.seed); own.ph = a.stroke; own.seed = a.seed; own.on = .55 + 1.3 * Math.max(...lift); own.kind = 4;
     const m = (this.meshes.get(l) ?? this.prepare(l))[near ? 1 : 0];

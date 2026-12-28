@@ -66,10 +66,10 @@ vec3 you(vec3 p);
 vec3 go(vec3 p){
  if(gait>${V.you - .5})return you(p);
  // A soft jaw and operculum. The hinge is behind the eye.
- if(part<.5 && gait<1.5){
+ if(part<.5 && gait<1.5 && stride.z>.5){
   float pump=.5+.5*sin(phase*.62+gaze.z*6.);
   p.y-=.007*pump*smoothstep(.31,.48,p.x)*(1.-smoothstep(-.045,-.013,p.y));
-  p.z*=1.+.035*pump*exp(-1200.*(p.x-.245)*(p.x-.245))*stride.z;
+  p.z*=1.+.042*(.5+.5*sin(phase*.62+gaze.z*6.-.88))*exp(-1200.*(p.x-.245)*(p.x-.245))*stride.z;
  }
  float sg=p.z<0.?-1.:1.,bx=p.x,A=stride.y,f=stride.w,lag=0.;
  if(${upTo('sail')}){if(part==2.){
@@ -97,7 +97,7 @@ vec3 go(vec3 p){
   bool hem=gait>${V.arms}.5&&part==2.&&p.x>hub[1].x+.02;vec4 h=gait>${V.arms}.5?hub[1]:hub[0];
   if(hem){float s=max(0.,abs(p.z)-hub[0].z);p.y+=A*s*1.1*sin(f+p.x*17.);p.x-=A*s*.2*cos(f+p.x*17.);}
   else if(part==2.)arms(p,h,gait>${V.arms}.5?.6283185:.7853982);
-  else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-action.y)*(.5+.5*sin(phase))-.20*action.y)*smoothstep(0.,.35,t)*smoothstep(1.02,.6,t);p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*action.y*t;}
+  else if(p.x>h.x){float t=(p.x-h.x)/(.5-h.x);float g=1.+(.10*(1.-action.y)*(.5+.5*sin(phase))-.20*action.y)*smoothstep(0.,.35,t)*(1.-smoothstep(.6,1.02,t));p.yz=vec2(h.y,0.)+(p.yz-vec2(h.y,0.))*g;p.x+=.03*action.y*t;}
  }
  else if(${upTo('flight')}){
   if(part==2.){
@@ -108,13 +108,17 @@ vec3 go(vec3 p){
    float upper=.10+A*sin(f-.24*t)-action.w*sg*.15;
    float outer=upper-.12+A*(sin(f-1.04)-sin(f))*.82-.22*fold*A;
    float a=min(t,.53)*span,b=max(0.,t-.53)*span;
-   float spread=(1.-fold)*A;
+   // A bank loads the outside primaries. Twist moves down
+   // the feather shafts after the wrist changes direction.
+   float load=clamp(-action.w*sg,-1.,1.);
+   float spread=(1.-fold)*A+.11*max(0.,load);
+   outer+=.085*load*wrist;
    p.y+=a*sin(upper)+b*sin(outer)-.13*A*wrist*fold;
    p.z=sg*(min(.036,abs(p.z))+a*cos(upper)+b*cos(outer));
    p.x+=wrist*(.29*spread*(-.05-p.x)-.15*fold*A);
-   p.y+=smoothstep(.06,.65,t)*(.095+.13*A*cos(f))*(p.x-.08);
+   p.y+=smoothstep(.06,.65,t)*(.095+.13*A*cos(f-.82*wrist)+.085*load*wrist)*(p.x-.08);
   }else if(part==1. || p.x<-.30){
-   float fan=smoothstep(-.22,-.47,p.x);
+   float fan=1.-smoothstep(-.47,-.22,p.x);
    p.z*=1.+fan*(.13*A+.32*abs(action.w));
    p.y+=fan*(.022*sin(phase*.71)-.14*action.w*p.z);
   }else if(p.x>.18){

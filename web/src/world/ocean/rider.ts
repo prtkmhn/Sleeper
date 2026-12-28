@@ -14,11 +14,14 @@ export const YOU_VS = `
 vec3 you(vec3 p){
  if(part==21.||part==28.){vec3 q=p-vec3(${TIP.join()});rot(q.xy,act.y);rot(q.zy,act.z);p=vec3(${TIP.join()})+q;float t=${TIP[1]};p.xz+=bow*t*t;return p;}
  // The hand that rests on the neck strokes it, from the elbow on.
- float hand=smoothstep(-.02,.17,p.x)*smoothstep(-.075,-.13,p.z)*smoothstep(.160,.185,p.y)*step(p.y,.42)*act.x;p.x+=hand*(.02+.085*sin(wave.x));p.y+=hand*(.006+.034*max(0.,cos(wave.x)));p.z+=hand*.030;
+ float hand=smoothstep(-.02,.17,p.x)*(1.-smoothstep(-.13,-.075,p.z))*smoothstep(.160,.185,p.y)*step(p.y,.42)*act.x;p.x+=hand*(.02+.085*sin(wave.x));p.y+=hand*(.006+.034*max(0.,cos(wave.x)));p.z+=hand*.030;
  // Hair hangs from the crown: the further down, the more the water has it. So does the hem of the coat.
- float hair=smoothstep(-.085,-.150,p.x+.06*smoothstep(.70,.80,p.y))*smoothstep(.345,.42,p.y)*step(p.y,.90),low=hair*clamp((.86-p.y)*2.2,0.,1.);
- float hem=smoothstep(-.10,-.32,p.x)*(1.-smoothstep(.12,.20,p.y));
- float w=ph-p.y*4.+p.x*7.;p.z+=low*(K.x*sin(w)+K.y)+hem*(K.x*.8*sin(w*1.1+1.)+K.y*.6);p.y+=low*(act.w*.13*low+K.x*.35*sin(w*.8+2.))+hem*(.02*act.w+K.x*.5*sin(w));p.x-=low*act.w*.10*low;
+ float hair=(1.-smoothstep(-.150,-.085,p.x+.06*smoothstep(.70,.80,p.y)))*smoothstep(.345,.42,p.y)*step(p.y,.90),low=hair*clamp((.86-p.y)*2.2,0.,1.);
+ float hem=(1.-smoothstep(-.32,-.10,p.x))*(1.-smoothstep(.12,.20,p.y));
+ // A disturbance travels from the roots toward the ends. The
+ // wake arriving at the coat has already passed the head.
+ float w=ph+p.y*4.+p.x*7.-1.8*low;
+ w+=.29*sin(ph*.38+6.*p.z);p.z+=low*(K.x*sin(w)+K.y)+hem*(K.x*.8*sin(w*1.1-.74)+K.y*.6);p.y+=low*(act.w*.13*low+K.x*.35*sin(w*.8+2.))+hem*(.02*act.w+K.x*.5*sin(w));p.x-=low*act.w*.10*low;
  // Respiration is independent of hair speed and leaves the seat fixed.
  float breath=sin(wave.y)-.13*sin(2.*wave.y);
  p.x+=.008*breath*exp(-pow(abs((p.y-.51)/.12),2.));
@@ -69,7 +72,7 @@ export class Rider {
     wear.bow[0] = .30 * Math.max(0, down) - .10 * Math.max(0, -down) + .030 * o.push * o.full - .16 * o.climb; wear.bow[1] = -.17 * -lean;
     const water = clamp(o.speed / 5); wear.K[0] = (.010 + .022 * water + .012 * o.full) * (.4 + .6 * k); wear.K[1] = .13 * this.side[0]; wear.act[0] = this.hand; wear.act[1] = this.lamp[0][0]; wear.act[2] = this.lamp[1][0]; wear.act[3] = water;
     wear.turnHead[0] = this.head[0][0] - this.yaw * .6; wear.turnHead[1] = this.head[1][0]; wear.turnHead[2] = .18 * lean;
-    wear.wave[1] = (wear.wave[1] + dt * (1.20 - .32 * o.rest)) % (Math.PI * 2);
+    wear.wave[1] = (wear.wave[1] + dt * (1.13 - .32 * o.rest + .065 * Math.sin(.18 * t))) % (Math.PI * 2);
     wear.ph = (wear.ph + dt * (2.0 + 1.1 * o.speed)) % (Math.PI * 200); wear.wave[0] = (wear.wave[0] + dt * 3.1) % (Math.PI * 2);
   }
   /** Where the flame is now, where you hold it: the light on your animal comes from there. */
