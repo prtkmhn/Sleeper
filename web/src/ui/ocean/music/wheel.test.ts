@@ -48,3 +48,40 @@ it('restores the old song while waiting and ignores a late result after closing'
   await vi.advanceTimersByTimeAsync(1000);
   expect(output.choose).not.toHaveBeenCalled();
 });
+
+it('distinguishes a diagonal lift, short swipe and stationary press', async () => {
+  const { axis } = await import('./wheel');
+  expect(axis(5, 4)).toBeUndefined();
+  expect(axis(9, 10)).toBeUndefined();
+  expect(axis(-6, 19)).toBe('y');
+  expect(axis(19, -6)).toBe('x');
+  expect(steps(24 / 390, .3)).toBe(1);
+  expect(steps(-12 / 390, -2)).toBe(0);
+});
+
+it('a direct library choice cancels momentum and coalesces with a later choice', async () => {
+  const { wheel, output } = setup();
+  wheel.turn(4);
+  wheel.pick('song-13');
+  await vi.advanceTimersByTimeAsync(200);
+  wheel.pick('song-8');
+  expect(wheel.pending).toBe(true);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(wheel.pending).toBe(false);
+  expect(output.choose.mock.calls).toEqual([['song-8']]);
+  expect(output.click).toHaveBeenCalledTimes(3);
+});
+
+it('never lets an old decoder start a song after a new destination', async () => {
+  let valid = true, resolve!: (ok: boolean) => void;
+  const { output } = setup(() => new Promise<boolean>(done => { resolve = done; }));
+  const wheel = new Wheel(list, 0, { ...output, valid: () => valid });
+  wheel.pick('song-8');
+  await vi.advanceTimersByTimeAsync(520);
+  valid = false;
+  resolve(true);
+  await vi.advanceTimersByTimeAsync(600);
+  expect(wheel.pending).toBe(false);
+  expect(output.choose).not.toHaveBeenCalled();
+  expect(output.quiet).toHaveBeenLastCalledWith(false);
+});

@@ -100,8 +100,8 @@
 .pages[data-ocean] .music-by-name { z-index:2; top:calc(var(--ceiling) + 56px); }
 .pages[data-ocean] .music-by-name:not(:focus) { pointer-events:none; }
 .pages[data-ocean] .music-filters button { min-height:44px; padding-inline:2vw; font-size:var(--copy); }
-.pages[data-ocean] .music-track { height:clamp(80px,12.5vh,112px); container-type:size; }
-.pages[data-ocean] .music-thumb { bottom:calc(var(--y1) - 10px); gap:3px; }
+.pages[data-ocean] .music-track { height:clamp(115px,23vh,225px); container-type:size; }
+.pages[data-ocean] .music-thumb { bottom:var(--floor); gap:7px; }
 .pages[data-ocean] .sound-cast { width:min(480px,calc(100% - 16px)); }
 .pages[data-ocean] .sound-pair button { font-size:clamp(1.25rem,5.7vw,1.625rem); }
 .pages[data-ocean] .sound-pair small { overflow-wrap:anywhere; }
@@ -118,7 +118,7 @@
   .pages[data-ocean] .ocean-title { left:calc(var(--side-l) + 48px); right:calc(var(--side-r) + 48px); }
   .pages[data-ocean] .ocean-foot { gap:0; }
   :is(.ride.ocean, .pages[data-ocean]) .ocean-five-nav button { gap:1px; min-height:48px; }
-  .pages[data-ocean] .music-track { height:68px; }
+  .pages[data-ocean] .music-track { height:clamp(102px,35vh,146px); }
   .pages[data-ocean] .music-thumb { gap:2px; }
   .pages[data-ocean]:is([data-page=music],[data-page=songs],[data-page=places]) :is(.music-thumb,.ocean-foot) {
     left:auto; right:max(4px,env(safe-area-inset-right)); width:clamp(320px,49vw,460px);
@@ -126,9 +126,6 @@
   .pages[data-ocean] .music-track button[data-by="0"] span { --limit:clamp(22px,5.4vw,38px); }
   .pages[data-ocean] .music-track [data-by]:not([data-by="0"]) span { --limit:clamp(15px,2.6vw,19px); }
   .pages[data-ocean] .music-filters button { padding-inline:8px; }
-  .pages[data-ocean] .music-thumb + .resume-sea { top:var(--ceiling); right:var(--side-r); }
-  .pages[data-ocean] .ocean-sheet:has(.music-thumb) .ocean-also { padding:0; }
-  .pages[data-ocean] .ocean-sheet:has(.music-thumb) .ocean-also button { font-size:16px; padding-inline:6px; }
   .pages[data-ocean] .sound-cast { width:calc(51% - var(--side-r)); left:auto; right:var(--side-r); transform:none; }
   .pages[data-ocean] .sound-masters { width:calc(45% - var(--side-l)); left:var(--side-l); transform:none; }
   .ride.ocean .ocean-begin { bottom:var(--floor); }

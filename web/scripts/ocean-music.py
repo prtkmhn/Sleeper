@@ -55,6 +55,54 @@ with sync_playwright() as pw:
     p.wait_for_function("sessionState().modeId === 'study'", timeout=15000)
     assert p.evaluate('events.songs.length') == 2
     assert before == p.evaluate('scene()')
+    # The central title and an upward pull both open the same library.
+    # A vertical swipe must never turn the song wheel.
+    def swipe_y(start, end):
+        for kind, yy in [('Start', start), ('Move', (start+end)/2), ('Move', end), ('End', None)]:
+            cdp.send('Input.dispatchTouchEvent', dict(type='touch' + kind,
+                     touchPoints=[] if yy is None else [dict(x=188, y=yy)]))
+    library = p.locator('.music-library')
+    p.touchscreen.tap(188, y)
+    library.wait_for()
+    assert library.locator('li').count() == 103
+    library.locator('li').first.scroll_into_view_if_needed()
+    p.keyboard.press('Escape')
+    track.wait_for()
+    swipe_y(y, y-100)
+    library.wait_for()
+    assert p.evaluate('events.ticks') == 21, p.evaluate('events')
+    library.evaluate('(list) => {list.scrollTop = 0}')
+    p.wait_for_timeout(300)
+    swipe_y(175, 280)
+    track.wait_for()
+    assert p.evaluate('events.songs.length') == 2
+
+    # A deliberate choice followed by an immediate water tap still plays.
+    p.touchscreen.tap(188, y)
+    library.wait_for()
+    row = library.get_by_role('button', name='Parrotfish Morning', exact=True)
+    row.tap()
+    track.wait_for()
     p.touchscreen.tap(170, 204)
     track.wait_for(state='hidden')
+    p.wait_for_function('events.songs.length === 3', timeout=15000)
+    assert before == p.evaluate('scene()')
+
+    # A later explicit song wins, including while a dismissed wheel settles.
+    p.evaluate("lullPage('music')")
+    track.wait_for()
+    p.wait_for_timeout(360)
+    p.touchscreen.tap(344, y)
+    p.touchscreen.tap(170, 204)
+    track.wait_for(state='hidden')
+    p.evaluate("""async () => {
+        const path = performance.getEntriesByType('resource').find(r => r.name.includes('/src/state/session.ts')).name
+        ;(await import(path)).selectMode('lullaby')
+    }""")
+    p.wait_for_function("sessionState().modeId === 'lullaby'")
+    p.wait_for_timeout(1250)
+    assert p.evaluate('events.songs.length') == 4
+    assert p.evaluate("sessionState().modeId === 'lullaby'")
+    assert before == p.evaluate('scene()')
+    print('103 library songs, axis lock, delayed dismissal, superseded choice passed')
     browser.close()
