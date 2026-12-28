@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Lull · Listening room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#205864,transparent 62%),#071a26;color:#eef7f3;font:16px/1.55 system-ui;min-height:100vh}
+main{max-width:640px;margin:auto;padding:clamp(24px,6vh,72px) 20px}
+header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,footer,small{font-size:12px;color:#a5c8ca;letter-spacing:.1em}header b{font:italic 30px Georgia;color:#fff}
+h1{font:normal clamp(36px,7vw,55px) Georgia;margin:26px 0 6px}
+p{color:#bdd3d7;margin:6px 0 20px}button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;min-height:46px;touch-action:manipulation}
+nav button{width:50%;border-bottom:1px solid #ffffff30;color:#b6cdd0}nav button[aria-pressed=true]{color:#ffe0ad;border-color:currentColor}
+canvas{width:100%;height:86px;display:block;margin:18px 0 8px}input{accent-color:#ffe2af;width:100%;height:44px;min-width:0}
+#play{background:#ffe2af;color:#122c34;border-radius:40px;min-width:87px}time{font-variant-numeric:tabular-nums;font-size:14px}
+#mix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0 12px}#mix button{border-radius:28px;background:#ffffff0c}#mix button[aria-pressed=true]{background:#b9e4dc;color:#0a2b35}
+article{border-top:1px solid #ffffff30;padding-top:16px}article p,#hint{font-size:15px}footer{letter-spacing:0}button:focus-visible{outline:3px solid white}
+</style>
+<main>
+<header><b>Lull</b> LISTENING ROOM</header>
+<nav><button>Live composition</button><button>Lullaby recording</button></nav>
+<h1 id="title"></h1>
+<p>Press play, then switch versions at the same moment in the song. Start at low volume.</p>
+<canvas aria-hidden="true" width="1100" height="172"></canvas>
+<div class="row"><button id="play">Play</button><input aria-label="Position in seconds" type="range" min="0" max="1" step=".01" value="0"><time>0:00</time></div>
+<div id="mix"><button>Original</button><button>Solo</button><button>Mute</button><button>Focus</button></div>
+<p id="hint" aria-live="polite"></p>
+<article><small>WHAT WE MEASURED</small><p id="result"></p></article>
+<footer>3C · Instrument control <span>4C · Adaptive mix</span></footer>
+</main>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s), play=$('#play'), bar=$('input'), canvas=$('canvas'), ctx=canvas.getContext('2d')
+const tabs=[...document.querySelectorAll('nav button')], modes=[...document.querySelectorAll('#mix button')]
+let cached, waveform, ac, track, choice, buffers, gains=[], nodes=[], pos=0, start=0, running=false, generation=0
+function stop(){
+ if(running)pos=Math.max(0,ac.currentTime-start)
+ running=false
+ nodes.forEach(n=>n.stop());nodes=[];gains=[];play.textContent='Play'
+}
+function select(i){
+ stop();generation++;pos=0;buffers=null;track=examples[i];play.disabled=false
+ tabs.forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+ $('#title').textContent=track.name;$('#result').textContent=track.notes
+ bar.value=0; $('time').textContent='0:00';bar.max=track.duration;setMix(0)
+}
+function setMix(i){
+ choice=i;modes.forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+ gains.forEach((g,k)=>{g.gain.cancelScheduledValues(ac.currentTime);g.gain.setTargetAtTime(k===i?1:0,ac.currentTime,.05)})
+ $('#hint').textContent=track.tips[i]
+ draw()
+}
+function draw(){
+ ctx.clearRect(0,0,1100,172)
+ const samples=buffers?.[choice].getChannelData(0)
+ if(cached!==samples || !waveform){cached=samples;waveform=samples?Array.from({length:138},(_,j)=>{
+ let a=0;for(let k=Math.floor(j*samples.length/138);k<(j+1)*samples.length/138;k+=8)a=Math.max(a,Math.abs(samples[k]));return a
+ }):[]} const peaks=waveform
+ const max=Math.max(...peaks,.001)
+ for(let j=0;j<138;j++){
+ const y=samples?76*peaks[j]/max:12+10*Math.sin(j*.16)*Math.cos(j*.06)
+ ctx.fillStyle=j/138<pos/bar.max?'#ffe2af':'#89c8c1'
+ ctx.fillRect(j*8,85-y,4,2*y+2)
+ }
+}
+function begin(){
+ if(pos>=buffers[0].duration-.03)pos=0
+ const now=ac.currentTime+.025;start=now-pos
+ nodes=buffers.map((buf,k)=>{
+ const n=ac.createBufferSource(),g=ac.createGain();n.buffer=buf;g.gain.value=k===choice?1:0;gains.push(g)
+ n.connect(g).connect(ac.destination);n.start(now,pos);return n
+ });running=true;play.textContent='Pause'
+}
+play.onclick=async()=>{
+ if(running)return stop()
+ const id=generation;play.disabled=true;play.textContent='Loading…'
+ try{
+ ac??=new AudioContext();await ac.resume()
+ const loaded=buffers||await Promise.all(track.files.map(async f=>ac.decodeAudioData(await (await fetch(f+'.flac')).arrayBuffer())))
+ if(id!==generation)return
+ buffers=loaded;bar.max=buffers[0].duration;begin()
+ }catch(e){if(id===generation){stop();$('#hint').textContent='Could not load audio. Try again in a current browser.'}}
+ finally{if(id===generation)play.disabled=false}
+}
+bar.oninput=()=>{const restart=running;stop();pos=+bar.value;if(restart)begin()}
+tabs.forEach((b,k)=>b.onclick=()=>select(k));modes.forEach((b,k)=>b.onclick=()=>setMix(k))
+select(0)
+setInterval(()=>{
+ if(!running && +bar.value===pos)return; if(running){pos=Math.max(0,ac.currentTime-start);if(pos>=bar.max){stop();pos=0}}
+ bar.value=pos; $('time').textContent='0:'+String(Math.floor(pos)).padStart(2,'0');draw()
+},80)
+</script></html>
