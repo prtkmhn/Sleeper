@@ -21,22 +21,29 @@ float pulse(float u){
 }
 vec3 tissue(float v,float a){
  float hem=smoothstep(.68,1.,v),fold=cos(8.*a+.16*sin(ph))+.22*cos(16.*a+seed);
- float c=pulse(ph-.62*v*v),t=v*shape.z;
+ // The leading edge curls after the bell contracts. Radial muscle
+ // tension relaxes over most of the refill, with a travelling fold.
+ float c=pulse(ph-.83*v*v+.11*sin(3.*a+seed*6.)),t=v*shape.z;
  float r=shape.x*sin(t),y=shape.y*cos(t);
  if(sort>1.5){
   // Ctenophore. Oval cross section and a quiet furrow at each pair of rows.
-  r*=1.+.06*cos(a*2.)+.035*cos(a*8.)+.018*sin(T*.83+v*4.+a);
+  r*=1.+.11*cos(a*2.)+.035*cos(a*8.)+.018*sin(T*.83+v*4.+a);
   r*=1.-.07*v+.19*seed*cos(t);
   float lobe=smoothstep(.50,.89,v)*sin(t)*(.065+.16*seed);
   y-=lobe*(.38+.26*cos(2.*a));
   r+=lobe*.19*cos(2.*a);
   y+=.01*sin(a*2.+ph*.25)*sin(t);
  }else{
-  r*=(1.-.24*c*v*v)*(1.+.023*hem*fold*shape.w+.015*sin(3.*a+ph*.25));
-  y=y*(.65+.24*seed+.28*c)-shape.y*hem*(.09*fold+.36*c)*shape.w;
+  float curl=hem*(c-pulse(ph-1.44));
+  r*=(1.-.32*c*v*v-.095*curl)*(1.+.031*hem*fold*shape.w+.017*sin(3.*a+ph*.25));
+  y=y*(.71+.19*seed+.27*c)-shape.y*hem*(.094*fold+.33*c+.15*curl)*shape.w;
   r*=1.+.04*sin(4.*a+seed*7.)*v;
  }
- if(inside>.5){r*=sort>1.5?.56:.90;y*=sort>1.5?.80:.62;}
+ // The two surfaces share a margin. The apex has the thickest gel.
+ if(inside>.5){
+  if(sort>1.5){r*=.46+.12*cos(a*2.);y*=.8;}
+  else{r*=.91+.09*hem;y-=shape.y*.39*(1.-hem)*cos(t*.76);}
+ }
  return vec3(r*cos(a),y,r*sin(a));
 }
 vec3 drift(vec3 p,float d){
@@ -48,7 +55,12 @@ vec3 filament(float i,float s){
  float a=(i+.26*h(i))/limbs.y*6.283185;
  float l=limbs.w*(.6+.55*h(i+3.))*(sort>1.5?.65:.48),d=s*l;
  vec3 p=tissue(sort>1.5?.63:.996,a);
- p.xz*=1.-.19*s;
+ // The rim entrains the tentacles. The tips catch up later.
+ if(sort<1.5){
+  float carried=pulse(ph-.83-s*1.4)-pulse(ph-.83);
+  p.xz*=1.-.22*s-.18*carried;
+  p.y-=.17*carried*d;
+ }
  p.xz+=d*.13*vec2(sin(a*5.+.4*ph-s*4.),cos(a*3.+s*4.+.41*ph));
  p.y-=d;
  return drift(p,d);
@@ -125,13 +137,16 @@ void main(){
    float wave=v*59.-T*(2.6+.57*seed)+seed*8.+sin(a*2.);
    float paddles=.52+.31*sin(wave)*fineDetail;
    vec3 refractLight=.69+.27*cos(vec3(0.,2.,3.9)+v*13.-T*.91+a*2.);
-   float gut=inside*exp(-28.*(v-.47)*(v-.47));
-   color=key*mix(tissue,core,gut*.52)+refractLight*row*paddles*.40+.16*shine;
-   alpha=.09+edge*.17+row*paddles*.32+.15*gut;
+   float gut=inside*exp(-49.*(v-.47)*(v-.47))*(.6+.4*cos(a*2.));
+   // Pale pharynx narrows toward the apical pole, comb rows stay clear.
+   float canal=inside*pow(.5-.5*cos(2.*a),7.)*smoothstep(.32,.82,v);
+   color=key*mix(tissue,core,gut*.69)+refractLight*row*paddles*.47+.27*shine+.10*canal;
+   alpha=.047+edge*.245+row*paddles*.38+.22*gut+.13*canal;
   }else{
    float rim=smoothstep(.80,.99,v);
    float tributary=smoothstep(.40,.83,v)*(.14+.13*sin(v*8.+seed));
-   float rib=abs(fract(a*2.54648+.5)-.5);
+   float branches=.057*sin(13.*v+4.*a+seed*5.)*smoothstep(.41,.92,v);
+   float rib=abs(fract(a*2.54648+branches+.5)-.5);
    float canal=exp(-180.*rib*rib)+.62*exp(-240.*pow(abs(rib-tributary),2.));
    canal*=smoothstep(.21,.61,v)*fineDetail;
    // Four open horseshoes in the gastric pockets, viewed through the cap.
@@ -142,7 +157,7 @@ void main(){
    float milk=.48*exp(-8.*v*v)+.27*rim+.18*canal;
    color=mix(tissue,vec3(1.,.95,.83),milk)*key*(.78+.30*crown+.14*edge);
    color=mix(color,vec3(.94,.55,.38),.72*gonad)+.22*shine;
-   alpha=.21+.18*edge+.20*milk+.37*gonad+.065*rim;
+   alpha=.103+.247*edge+.21*milk+.44*gonad+.084*rim+.14*canal+.16*shine;
    alpha*=1.-inside*.36;
   }
  }else if(part<1.5){
