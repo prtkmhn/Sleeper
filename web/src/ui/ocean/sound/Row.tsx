@@ -1,11 +1,12 @@
 // One sound on one line: its name, and the bow that says how much. Touch the name for the rest: hear it alone, and for an animal how many notes it plays and where it lives.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { player } from '../../../audio/player';
 import { BUSY_MAX, BUSY_MIN, busyWord, CELL, cellOf } from '../../../core/voices';
 import { freePart, hearOnly, setPart } from '../../../state/session';
 import type { Settings } from '../../../state/store';
 import { soloSound } from './level';
 import { guess, useUnit } from '../../ride/kit';
+import { LevelControl } from './LevelControl';
 import { Bow } from '../kit';
 import type { Fader } from './faders';
 
@@ -19,17 +20,18 @@ export function useAlone(song: string, st: Settings, isPart: (id: string) => boo
   return [alone, (what?: string) => { setAlone(what); if (!what) hearOnly(null); }] as const;
 }
 
-const HOW = (v: number, rest?: number) => v < .005 ? 'off' : rest !== undefined && Math.abs(v - rest) < .012 ? 'as written' : `${Math.round(v * 100)}`;
 export function Row({ f, song, st, open, onOpen, alone, onAlone }: { f: Fader; song: string; st: Settings; open?: boolean; onOpen?(): void; alone?: string; onAlone?(what?: string): void }) {
   const u = useUnit(), { x1 } = guess(), wide = Math.round(Math.min(190 * u, x1 * .42)), shape = (f.part && st.parts[song]?.[f.part]) || {}, cell = cellOf(shape), busy = shape.busy ?? 1;
-  const bow = <Bow name={f.ends ? `${f.name}: ${f.ends[0]} to ${f.ends[1]}` : f.name} value={f.value} rest={f.rest} wide={wide} says={HOW(f.value, f.rest)} onChange={f.set} onDone={f.done} />;
-  return <li className="mix-row" data-open={open || undefined} data-off={f.value < .005 && !f.ends || undefined}>
+  const previous = useRef(f.rest || .5);
+  if (f.value > 0) previous.current = f.value;
+  const bow = <LevelControl name={f.ends ? `${f.name}: ${f.ends[0]} to ${f.ends[1]}` : f.name} value={f.value} rest={f.rest} set={f.set} done={f.done} />;
+  return <li className="mix-row fine-row" data-open={open || undefined} data-off={f.value < .005 && !f.ends || undefined}>
     {f.alone && onOpen ? <button type="button" className="mix-name" aria-expanded={!!open} data-on={alone === f.id || undefined} onClick={onOpen}>{f.name}{f.animal && <small>{f.animal}</small>}</button> : <span className="mix-name">{f.name}{f.ends && <small>{f.ends[0]}, {f.ends[1].toLowerCase()}</small>}</span>}
     {bow}
     {open && <div className="mix-more">
       <div className="ocean-also">
         <button type="button" aria-pressed={alone === f.id} aria-label={`Hear ${f.name} alone`} onClick={() => onAlone?.(alone === f.id ? undefined : f.id)}>Hear it alone</button>
-        <button type="button" aria-label={f.value ? `Turn ${f.name} off` : `Bring ${f.name} back`} onClick={() => { f.set(f.value ? 0 : f.rest || .5); f.done?.(); }}>{f.value ? 'Quiet' : 'Bring it back'}</button>
+        <button type="button" aria-label={f.value ? `Turn ${f.name} off` : `Bring ${f.name} back`} onClick={() => { if (alone === f.id) onAlone?.(); f.set(f.value ? 0 : previous.current); if (!f.value) f.done?.(); }}>{f.value ? 'Mute' : 'Unmute'}</button>
         {f.rest !== undefined && <button type="button" aria-label={`${f.name} as written`} aria-pressed={Math.abs(f.value - f.rest) < .012} onClick={() => { f.set(f.rest!); f.done?.(); }}>As written</button>}
       </div>
       {f.part && <>

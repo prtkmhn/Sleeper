@@ -1,22 +1,60 @@
 import { useEffect, useRef, useState } from 'react';
 import { mixFor } from '../../../core/mix';
-import { setHush, setMixLevel, setTrim, soundingModeId, useSession } from '../../../state/session';
+import { resetTrims, setHush, setMixLevel, setTrim, soundingModeId, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { isOcean, type OceanView } from '../../../world/ocean/view';
 import { castList, effects, skyWorld, PLAYERS } from '../../../world/ocean/ensemble';
 import { crewOf } from '../../ride/crew';
-import { usePull, useRide, type Box } from '../../ride/kit';
+import { usePull, useRide, useStep, type Box } from '../../ride/kit';
 import { oceanHand } from '../../ride/ocean-hand';
 import { Held, TideThread, type Holds } from '../Held';
 import { Sheet } from '../kit';
 import { levelOf, setLevel, soloSound } from './level';
+import { LevelControl } from './LevelControl';
 import './sound.css';
 
 /** You mix by touching the real thing: lift the rain and it rains. The animals are pulled here just as outside. */
 export function Sound() {
   const { ride, world, go, back } = useRide(), sea = isOcean(ride) ? ride : undefined;
-  return <Sheet title="Sound" bare door="sound" more={[{ label: 'Every slider', onClick: () => go('mix') }, { label: 'Nature', onClick: () => go('nature') }, { label: 'Noise', onClick: () => go('noise') }, { label: 'Ready mixes', onClick: () => go('ready') }]}>{(box) =>
-    <Mixes ride={sea} zoom={(to) => world.reach?.(to) ?? 0} box={box} back={back} />}</Sheet>;
+  const [animals, showAnimals] = useState(false);
+  const [restored, confirmReset] = useState(false);
+  useEffect(() => {
+    if (!restored) return;
+    const timer = window.setTimeout(() => confirmReset(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
+  useStep(animals, () => showAnimals(false));
+  useSession();
+  const st = useSettings(), mix = mixFor(soundingModeId(), st);
+  const links = [
+    { label: 'Nature', onClick: () => go('nature') },
+    { label: 'Noise', onClick: () => go('noise') },
+    { label: 'Ready mixes', onClick: () => go('ready') },
+  ];
+  if (animals) return <Sheet title="Animals" door="sound" bare onBack={() => showAnimals(false)}
+    more={[{ label: 'Sliders', onClick: () => showAnimals(false) }, ...links]}>
+    {box => <Mixes ride={sea} zoom={to => world.reach?.(to) ?? 0} box={box} back={back} />}
+  </Sheet>;
+  const levels = [
+    { name: 'Music', value: mix.recording / 2, set: (v: number) => setMixLevel('recording', v * 2) },
+    { name: 'Animals', value: mix.animals / 2, set: (v: number) => setMixLevel('animals', v * 2) },
+    { name: 'Nature', value: mix.ambience / 2, set: (v: number) => setMixLevel('ambience', v * 2) },
+    { name: 'Noise', value: st.hush, set: (v: number) => setHush(v) },
+  ];
+  return <Sheet title="Sound" door="sound" scroll more={links}>
+    <div className="mix-balance" onChange={() => confirmReset(false)} onClick={() => confirmReset(false)} role="group" aria-label="Balance">
+      {levels.map(level => <div className="mix-channel" key={level.name}>
+        <span>{level.name}</span><LevelControl {...level} />
+      </div>)}
+    </div>
+    <div className="mix-actions">
+      <button type="button" onClick={() => go('mix')}>Every slider</button>
+      <button type="button" onClick={() => showAnimals(true)}>Mix by animal</button>
+      <button type="button" aria-label="Restore original mix" onClick={() => { resetTrims(); setHush(0); confirmReset(true); }}>
+        <span aria-live="polite">{restored ? 'Original mix restored' : 'Restore original mix'}</span>
+      </button>
+    </div>
+  </Sheet>;
 }
 function Master({ name, value, set, height }: { name: string; value: number; set(v: number): void; height: number }) {
   const last = useRef(.5);

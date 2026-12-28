@@ -4,7 +4,7 @@ Work in order. Check a box only for the evidence described. A software capture d
 
 ## Mixer and ensemble
 - [x] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
-- [ ] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
+- [x] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
 - [ ] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
 - [ ] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
 
@@ -54,3 +54,24 @@ The 375 × 667 browser capture used Lullaby water and the live score ai-1mebrp6.
 - Run `python scripts/ocean-ensemble.py http://127.0.0.1:5317` against Vite from web. Presence of controls is separate from visible bodies and audible parts. Those have their own checks above.
 
 The first full run exposed missing species in the older stage-only host. Restored its cast fallback. The fresh run passed type checking, all 1,525 tests and the build, with the large chunk warning.
+
+## Evidence for 02
+
+The first Sound screen now has four horizontal native sliders. Percentages represent slider position, not perceived loudness or decibels. Music controls the song bed, Animals controls the companion group, and Every slider exposes the individual instruments. Mix by animal retains the spatial controls.
+
+| What stood out in the first two captures | Response |
+| --- | --- |
+| The four thin, upright controls had short travel | Horizontal sliders with 44 px touch height |
+| A tap could unexpectedly mute a whole group | Tapping the track selects a position |
+| No visible value | Show each percentage |
+| Exact changes were hard with a thumb | Tap the value for one-point adjustments |
+| Individual levels were mixed with navigation | Separate Every slider and Mix by animal |
+| The detailed rows hid extra actions | Add a disclosure arrow |
+| Muting a custom level lost the value | Restore the previous nonzero value in the open row |
+| The original mix marker went missing with native sliders | Keep a tick at the written position |
+| Reset confirmation floated over a slider | Confirm in the reset button |
+| Restore was almost hidden on a short phone | Shorter rows and a compact layout |
+
+Three 20-second captures at 375 × 667 used a paused background, four samples each second and no audio. The browser tests checked taps on the tracks, plus and minus, keyboard arrows, stored values and reset at 320 × 568, 375 × 667, 390 × 844, 667 × 375 and 844 × 390. They also checked opening the animal view, going back and returning a muted Piano to 49%. Checked the full page set with ocean-touch.py and ocean-access.py. Run `python scripts/ocean-mixer.py http://127.0.0.1:5317` from web with Vite running.
+
+Type checking, all 1,525 tests and the production build passed. The large chunk warning remains.
