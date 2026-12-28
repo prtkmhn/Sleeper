@@ -28,12 +28,15 @@ export function effects(sky: boolean, color: string, mix?: SeaMix) {
   }
   return list;
 }
+export function playersAt(at: string) {
+  const cast = CAST[at] ?? CAST.focus;
+  return PLAYERS.map((part, band) => ({
+    part, id: 'player-' + part, name: INSTRUMENTS[band], animal: KIND[cast[band].kind].name,
+  }));
+}
 export function castList(at: string, color: string) {
   const sky = skyWorld(at);
-  const cast = CAST[at] ?? CAST.focus;
-  const names: { id: string; name: string; animal: string }[] = PLAYERS.map((part, band) => ({
-    id: 'player-' + part, name: INSTRUMENTS[band], animal: KIND[cast[band].kind].name,
-  }));
+  const names: { id: string; name: string; animal: string }[] = playersAt(at);
   for (const { id, name, kind } of effects(false, color)) {
     if (sky && !SKY[id]) continue;
     names.push({ id, name, animal: sky ? SKY[id]! : kind === 'hammerhead' ? 'Hammerhead' : kind === 'humpback' ? 'Humpback' : KIND[kind]?.name ?? kind });

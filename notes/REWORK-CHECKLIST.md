@@ -1,0 +1,56 @@
+# Lull acceptance checklist
+
+Work in order. Check a box only for the evidence described. A software capture does not establish real phone performance. A level change does not establish listening quality. Record failed checks and remaining work alongside the evidence. Production stays on hold.
+
+## Mixer and ensemble
+- [x] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
+- [ ] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
+- [ ] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
+- [ ] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
+
+## Lullaby first
+- [ ] 05. Preserve the original recording. Prepare four independently meaningful parts and compare each mute, solo and emphasis against the same passage. Reject audible separation damage.
+- [ ] 06. Adjust the arrangement around a raised player. Verify headroom, return to the saved mix and steady overall loudness across Calm to Full.
+- [ ] 07. Rework jellyfish anatomy, pulsing, translucency and trailing tissue. Check close-ups and edge clipping.
+- [ ] 08. Refine fish, whales, rider and other companions. Check swimming alongside, passing, personal space, reactions, body motion, contact and silhouettes.
+- [ ] 09. Refine Lullaby lighting, current, landmarks, steering and camera. Inspect filmed idle and steered routes, transitions and timer sunset.
+
+## Navigation and sound
+- [ ] 10. Make Worlds discoverable without pinch. Show the current destination and a clear way back. Check first use without instructions.
+- [ ] 11. Verify intentional travel chooses matching music. A manual song leaves the scene and mix unchanged. Check ten minutes idle and steered per world and a reload.
+- [ ] 12. Refine Music selection, library, favourites, thumb reach and interruptions. Check 20 swipes, late audio and haptics on device.
+- [ ] 13. Unify type, spacing, contrast and movement. Verify every page, back, footer, keyboard, large text, safe areas, reduced motion and VoiceOver.
+- [ ] 14. Rework noise colours and compare weighted levels at every setting. Verify masking and harshness by listening.
+- [ ] 15. Compare licensed field recordings with generated nature, remove hiss and loop seams, document sources and check offline use.
+
+## Expansion and release
+- [ ] 16. Apply the verified treatment to Ice Cave. Check arrival, loading, boundaries, camera clearance and an independent four-part arrangement.
+- [ ] 17. Apply it to Ocean. Verify bird-only skies, species, formation, gliding and return to the chosen water mount.
+- [ ] 18. Extend to the other 15 worlds and all remaining songs. Track original parts, additions, rests, effective levels and listening results per title.
+- [ ] 19. Render the complete catalogue. Verify noise, nature, animal balance, distance, fades and loops. Pass the three owner reference clips before making listening claims.
+- [ ] 20. Measure first water, rider, first sound, warm launch, cached models and offline recovery on physical hardware.
+- [ ] 21. Measure active and idle frame times, draw calls, memory, screen lock, heat and battery over 30 minutes on iPhone.
+- [ ] 22. Run web and native checks, film all 18 worlds, document gaps and observe first-time users. Only the owner can approve production.
+
+## Evidence for 01
+
+The 375 × 667 browser capture used Lullaby water and the live score ai-1mebrp6. Each silent film sampled the controls 80 times over 20 seconds with the ocean renderer paused. The original “Who plays” section returned zero rows. The next pass returned four. Reviewed both contact sheets and the expanded piano controls.
+
+| Observation | Response |
+| --- | --- |
+| The heading ran straight into Nature with no instruments | Derive players from the current destination |
+| Changed songs could substitute the wrong species | Use the same four families as the water |
+| An animal name alone did not explain its sound | Show the instrument first |
+| The player list came after eight unrelated levels | Move the players to the top |
+| Bass could refer to a player or a tone control | Give instrument controls separate identities |
+| The old solo path removed live backing even when it contained the solo | Use the same monitoring command as a hold in the water |
+| The main levels are small vertical strips | Address in 02 |
+| There are no persistent numerical values | Address in 02 |
+| The contact sheet shows a crowded two-column list | Address in 02 |
+| The place grid and controls push other players below the fold | Check expanded rows at small sizes in 02 |
+
+- The catalogue test enumerates all 1,854 combinations and checks names, animal and control identity. It does not render all 1,854 scenes.
+- The level tests use a live score and a recording. The browser test operates all four solo, mute and return controls in both and checks the commands reaching the player and saved state during solo.
+- Run `python scripts/ocean-ensemble.py http://127.0.0.1:5317` against Vite from web. Presence of controls is separate from visible bodies and audible parts. Those have their own checks above.
+
+The first full run exposed missing species in the older stage-only host. Restored its cast fallback. The fresh run passed type checking, all 1,525 tests and the build, with the large chunk warning.

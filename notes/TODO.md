@@ -23,3 +23,5 @@ The [integration review](ocean-review.md) links to the measurements and repeatab
 - [ ] Check audibility during quiet passages, including when a player rests, and check nature hiss on headphones. The opening counts are note events, not a listening test.
 - [ ] Review the jellyfish near the screen edges and during overlap, feathers, tails and the rider at full device resolution. The companion distance test covers simulated paths, not every camera angle.
 - [ ] Check fresh starts, interrupted navigation and returning to a manual song on an iPhone. Keep production on hold.
+
+The ordered work and acceptance evidence are in [the rework checklist](REWORK-CHECKLIST.md).

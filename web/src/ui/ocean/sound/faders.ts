@@ -10,10 +10,13 @@ import { chooseMix, setHush, setMixLevel, setTrim, setTune, setVolume, soundingM
 import { useSettings } from '../../../state/store';
 import { cap, nameOf as animal } from '../../mixer/Mixer';
 import { nameOf } from '../../ride/pages/Nature';
-import { natureNow, putNature } from './level';
+import { useRide } from '../../ride/kit';
+import { isOcean } from '../../../world/ocean/view';
+import { playersAt } from '../../../world/ocean/ensemble';
+import { levelOf, setLevel, natureNow, putNature } from './level';
 
 export interface Fader {
-  id: string; name: string; /** 0..1 along its bow. */ value: number; /** Where it is as written. */ rest?: number; set(v: number): void; done?(): void;
+  id: string; name: string; animal?: string; /** 0..1 along its bow. */ value: number; /** Where it is as written. */ rest?: number; set(v: number): void; done?(): void;
   /** An animal's part: it can also play more or fewer notes, and have a place. */ part?: Part;
   /** It can be heard alone. */ alone?: boolean; /** What its two ends are called, when it is no question of loud and soft. */ ends?: readonly [string, string];
 }
@@ -21,6 +24,14 @@ export interface Group { name: string; list: Fader[] }
 
 /** Two families of nature, each with one fader: it moves all its sounds together, and wakes the first of them when all are still. */
 const FAMILY = [{ id: 'sea', name: 'The sea', first: 'waves', of: NATURE_NAMES.filter(isSea) }, { id: 'weather', name: 'The weather', first: 'rain', of: NATURE_NAMES.filter((n) => !isSea(n)) }] as const;
+
+export function instrumentRows(world: string, song: string, st: ReturnType<typeof useSettings>): Fader[] {
+  return playersAt(world).map(({ id, part, name, animal }) => ({
+    id, name, animal, part, alone: true, value: levelOf(id, song, st) / 2, rest: .5,
+    set: value => setLevel(id, value * 2),
+    done: () => player.conduct({ kind: 'feature', part }),
+  }));
+}
 
 export function useSounds() {
   useSession();
@@ -37,9 +48,15 @@ export function useSounds() {
     } };
   };
   const whole = (key: MixKey, name: string, more: Partial<Fader> = {}): Fader => ({ id: key, name, value: mix[key] / mixLimit(key), rest: written[key] / mixLimit(key), set: (v) => setMixLevel(key, v * mixLimit(key)), ...more });
-  const cast = [...new Set(stage?.cast.map((c) => c.part))].map((part): Fader => ({ id: part, part, alone: true, name: cap(animal(stage!.cast.find((c) => c.part === part)!.species)), value: (trims[part] ?? 1) / 2, rest: .5, set: (v) => setTrim(part, v * 2),
-    // It sings a phrase at its new level, so nobody waits for its next turn.
-    done: () => player.conduct({ kind: 'feature', part }) }));
+  const ride = useRide()?.ride;
+  const destination = (isOcean(ride) && ride.at) || st.oceanWorld;
+  // Older ride hosts provide only a stage. Keep the original stage parts there.
+  const cast = destination || !stage ? instrumentRows(destination || id, id, st)
+    : [...new Set(stage.cast.map(c => c.part))].map((part): Fader => ({
+        id: part, part, alone: true, name: cap(animal(stage.cast.find(c => c.part === part)!.species)),
+        value: (trims[part] ?? 1) / 2, rest: .5, set: v => setTrim(part, v * 2),
+        done: () => player.conduct({ kind: 'feature', part }),
+      }));
   const sounds = [...NATURE_NAMES].sort((a, b) => +(b in (stage?.ambience ?? {})) - +(a in (stage?.ambience ?? {}))).map((n): Fader => ({ id: n, name: nameOf(n), alone: true, value: level(n), rest: natureLevel(id, n, written, {}) || undefined, set: (v) => putNature(n, v) }));
   const noise: Fader = { id: 'noise', name: `${cap(st.hushColor)} noise`, alone: true, value: st.hush, set: (v) => setHush(v) };
   const groups: Group[] = [

@@ -4,7 +4,7 @@ import { player } from '../../../audio/player';
 import { BUSY_MAX, BUSY_MIN, busyWord, CELL, cellOf } from '../../../core/voices';
 import { freePart, hearOnly, setPart } from '../../../state/session';
 import type { Settings } from '../../../state/store';
-import { aloneMix } from '../../mixer/alone';
+import { soloSound } from './level';
 import { guess, useUnit } from '../../ride/kit';
 import { Bow } from '../kit';
 import type { Fader } from './faders';
@@ -12,10 +12,10 @@ import type { Fader } from './faders';
 /** One sound alone, for as long as somebody listens to it. The song comes back by itself. */
 export function useAlone(song: string, st: Settings, isPart: (id: string) => boolean) {
   const [alone, setAlone] = useState<string>(), part = alone && isPart(alone) ? alone : undefined;
-  useEffect(() => { if (alone) hearOnly(aloneMix(alone, song, st)); }, [alone, song, st.oceanMix, st.mixes, st.trims, st.hush, st.hushColor]);
+  useEffect(() => { if (alone) soloSound(alone); }, [alone, song, st.oceanMix, st.mixes, st.trims, st.hush, st.hushColor]);
   useEffect(() => () => hearOnly(null), []);
   // Alone it keeps playing: no rests while the others would have had their turn.
-  useEffect(() => { if (!part) return; player.conduct({ kind: 'solo', part: part as never }); return () => player.conduct({ kind: 'solo', part: null }); }, [part]);
+  useEffect(() => { if (!part) return; player.conduct({ kind: 'solo', part: part.replace(/^player-/, '') as NonNullable<Fader['part']> }); return () => player.conduct({ kind: 'solo', part: null }); }, [part]);
   return [alone, (what?: string) => { setAlone(what); if (!what) hearOnly(null); }] as const;
 }
 
@@ -24,7 +24,7 @@ export function Row({ f, song, st, open, onOpen, alone, onAlone }: { f: Fader; s
   const u = useUnit(), { x1 } = guess(), wide = Math.round(Math.min(190 * u, x1 * .42)), shape = (f.part && st.parts[song]?.[f.part]) || {}, cell = cellOf(shape), busy = shape.busy ?? 1;
   const bow = <Bow name={f.ends ? `${f.name}: ${f.ends[0]} to ${f.ends[1]}` : f.name} value={f.value} rest={f.rest} wide={wide} says={HOW(f.value, f.rest)} onChange={f.set} onDone={f.done} />;
   return <li className="mix-row" data-open={open || undefined} data-off={f.value < .005 && !f.ends || undefined}>
-    {f.alone && onOpen ? <button type="button" className="mix-name" aria-expanded={!!open} data-on={alone === f.id || undefined} onClick={onOpen}>{f.name}</button> : <span className="mix-name">{f.name}{f.ends && <small>{f.ends[0]}, {f.ends[1].toLowerCase()}</small>}</span>}
+    {f.alone && onOpen ? <button type="button" className="mix-name" aria-expanded={!!open} data-on={alone === f.id || undefined} onClick={onOpen}>{f.name}{f.animal && <small>{f.animal}</small>}</button> : <span className="mix-name">{f.name}{f.ends && <small>{f.ends[0]}, {f.ends[1].toLowerCase()}</small>}</span>}
     {bow}
     {open && <div className="mix-more">
       <div className="ocean-also">
