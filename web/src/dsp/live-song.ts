@@ -1,7 +1,7 @@
 // A song of the worlds, or one made from your words, in the one ocean. Nobody recorded it: it is composed while it plays.
 // It goes the way a recording goes: into the same input, at the same loudness, under the same hand. So the animals play in
 // its harmony, the water of a place stands behind it, and it comes and goes as softly as every other song.
-import type { ModeSpec, SoundParams } from '../core/types';
+import type { LayerTrims, ModeSpec, SoundParams } from '../core/types';
 import type { BedCue } from './bed';
 import type { LullEngine } from './engine';
 import type { SampleBank } from './sampler';
@@ -63,13 +63,14 @@ export class LiveSongs {
   setParams(params: SoundParams): void { this.front?.engine.setParams(params); }
 
   /** The next `n` samples of all that sounds, or nothing when all is quiet. `heard`: a recording sounds. */
-  render(n: number, heard: boolean): boolean {
+  render(n: number, heard: boolean, trims?: LayerTrims): boolean {
     let any = false;
     if (this.leaving && (heard || (this.leaving -= n / this.sr) <= 0)) this.stop();
     for (const s of this.seats) {
       if (!s.goal && s.now <= 0) continue;
       if (!any) { this.left.fill(0, 0, n); this.right.fill(0, 0, n); any = true; }
       const { l, r } = this, step = (s.goal ? 1 / IN : -1 / OUT) / this.sr;
+      const adjusted = s.engine.followPlayers(trims);
       s.engine.process(l, r, n);
       let sum = 0;
       const k = 1 - Math.exp(-2 * Math.PI * 90 / this.sr), want = Math.max(.6, Math.min(4, Math.sqrt(LOUD / s.power))), glide = 1 / ((want < s.gain ? 1 : 5) * this.sr);
@@ -84,7 +85,11 @@ export class LiveSongs {
       }
       // The mean of the whole song up to now, later of the last minute and a half: quiet passages stay quiet, and so does the night.
       const dt = n / this.sr;
-      s.heard += dt; s.power += (sum / n / Math.max(.05, s.engine.strength ** 2) - s.power) * dt / Math.min(90, TRUST + s.heard);
+      // Never compensate for a listener's deliberate change in balance.
+      if (!adjusted) {
+        s.heard += dt;
+        s.power += (sum / n / Math.max(.05, s.engine.strength ** 2) - s.power) * dt / Math.min(90, TRUST + s.heard);
+      }
       if (!s.goal && s.now <= 0) { s.id = ''; s.engine.pause(); }
     }
     return any;

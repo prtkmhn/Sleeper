@@ -81,3 +81,31 @@ describe('how a song that is composed live comes and goes', () => {
     expect(m.lufs).toBeGreaterThan(-26); expect(m.lufs).toBeLessThan(-14); expect(m.peak).toBeLessThan(.85); expect(stageFor(live.home)).toBeTruthy();
   });
 });
+
+describe('animals inside a live score, without any accompanying animals', () => {
+  for (const [instrument, key] of [['strings','bass'], ['clarinet','pad'], ['piano','bells'], ['flute','arp']] as const) {
+    it('removes only the original ' + instrument + ' samples', () => {
+      const id = songs.find(s => song(s.id).orchestra.melody === instrument)!.id;
+      const render = (mute: boolean, blank: boolean) => {
+        const o = ocean(), samples = testBank();
+        if (blank) for (const z of samples[instrument]!) z.data.fill(0);
+        o.e.setBank(samples);
+        o.e.setBends(true);
+        o.e.setTrims({ sea: 0, [key]: mute ? 0 : 1 }, DEFAULT_MIX);
+        o.start(id);
+        return o.run(10)[0];
+      };
+      const original = render(false, false), muted = render(true, false), absent = render(false, true);
+      // Compare waveform shape independently of the song's slow loudness matching.
+      const similarity = (a: Float32Array, b: Float32Array) => {
+        let xy = 0, xx = 0, yy = 0;
+        for (let i = SR * 3; i < a.length; i++) {
+          xy += a[i]*b[i]; xx += a[i]**2; yy += b[i]**2;
+        }
+        return xy / Math.sqrt(xx * yy);
+      };
+      expect(loud(Float32Array.from(original, (x,i) => x - muted[i]), 3, 10)).toBeGreaterThan(-65);
+      expect(similarity(muted, absent)).toBeGreaterThan(.98);
+    }, 30000);
+  }
+});

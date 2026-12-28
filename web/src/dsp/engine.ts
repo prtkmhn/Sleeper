@@ -374,9 +374,23 @@ export class LullEngine {
   private readonly songs: LiveSongs;
   /** This engine is one of those: it only composes, and flute and clarinet may play. */
   private composing = false;
+  // A melody and a pad may use the same sample family. Route by instrument,
+  // independent of the role that scheduled the note, before room and limiter.
+  private readonly players = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
+  private readonly wanted = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
+  followPlayers(trims?: LayerTrims): boolean {
+    const t = this.wanted;
+    t.strings = trims?.bass ?? 1;
+    t.clarinet = trims?.pad ?? 1;
+    t.piano = trims?.bells ?? 1;
+    t.flute = trims?.arp ?? 1;
+    return t.strings !== 1 || t.clarinet !== 1 || t.piano !== 1 || t.flute !== 1;
+  }
   /** Another song, from nothing. Its chances are its own, so you know it again. */
   begin(mode: ModeSpec, params: SoundParams): void {
     this.composing = true;
+    this.followPlayers();
+    Object.assign(this.players, this.wanted);
     const seed = [...mode.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
     this.rng = new Rng(seed); this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
     for (const pool of [this.pads, this.hums, this.kicks, this.shakers, this.drops, this.crackles, this.samplers]) for (const v of pool) v.active = false;
@@ -1222,7 +1236,7 @@ export class LullEngine {
     // A song composed live comes in where the recording comes in, and stands still while nothing plays.
     bed.live = songs.on ? songs.cue(bed.time) : undefined;
     if (bed.live) bed.tempo = this.goal.tempo;
-    if (!this.isSilent && songs.render(n, bed.recorded)) {
+    if (!this.isSilent && songs.render(n, bed.recorded, bed.bends ? this.trims : undefined)) {
       const { left, right } = songs;
       if (bedL) for (let i = 0; i < n; i++) { left[i] += bedL[i]; right[i] += bedR![i]; }
       bedL = left; bedR = right;
@@ -1466,13 +1480,22 @@ export class LullEngine {
         }
       }
 
+      if (this.composing) {
+        // 99% in 307 ms. Held notes follow the hand without restarting.
+        const g = this.players, t = this.wanted, k = 15 / this.sr;
+        g.strings += (t.strings - g.strings) * k;
+        g.clarinet += (t.clarinet - g.clarinet) * k;
+        g.piano += (t.piano - g.piano) * k;
+        g.flute += (t.flute - g.flute) * k;
+      }
+
       // Recorded instruments
       for (let i = 0; i < this.samplers.length; i++) {
         const v = this.samplers[i];
         if (!v.active) continue;
         const bus = this.samplerBus[i];
         v.tick(this.busRate[bus]);
-        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1) * this.players[v.inst];
         L += v.outL * g;
         R += v.outR * g;
       }
