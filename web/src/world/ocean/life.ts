@@ -238,7 +238,7 @@ export class Life {
   }
   /** Now and then two of them play: one goes after the other, or they circle. And one after the other comes to look at you. */
   private together(dt: number, o: Around): void {
-    if ((this.next -= dt) < 0 && o.rest < .3) {
+    if (!this.sounds && (this.next -= dt) < 0 && o.rest < .3) {
       this.next = 15 + Math.random() * 8; this.game = null;
       if (this.visits < 10 || this.time - this.visit.from < 11) return;
       const free = (a: Animal) => !a.sound && !a.leaving && !a.guest && a.hit < 0 && a.mate < 0 && !a.hand && a.kind.way !== 'drift' && a.kind.way !== 'stand' && a.kind.size < 3.2;
@@ -258,7 +258,7 @@ export class Life {
       }
       this.visit.band = o.rest < .5 ? next : -1;
       this.visit.from = this.time;
-      this.visit.side = Math.random() < .5 ? -1 : 1;
+      this.visit.side = ENTRY[next];
     }
   }
   /** Those who only pass by: one kind at a time, across the picture or past you from behind, and off into the haze. */
@@ -295,14 +295,14 @@ export class Life {
     const r = Math.sqrt(nth) * k.size * .76, w = nth * 2.4; I.x += r * Math.cos(w) * .95; I.y += r * Math.sin(w) * .62; I.z += k.size * (.34 * nth ** .8 + .3 * Math.sin(w * 1.7));
   }
 
-  /** Long intersecting paths in the current. Crossing is at depth. On
+  /** Individual paths returning to the same shoulder. On
    * the return leg the family slips alongside, then overtakes the rider.
    * A school takes the leader's path with a delay proportional to rank. */
   private course(a: Animal, o: Around, t: number): void {
     const { kind, band, nth, seed } = a, shoal = flock(kind) || kind.many === 2;
     const size = kind.size, phase = shoal || kind.id === 'goose' ? band * .73 : seed * 3.7;
     const delay = kind.id === 'goose' ? .068 * nth : shoal ? .16 * nth : .43 * nth;
-    const period = 21 + size * 3.2 + 2.3 * band + phase;
+    const period = 30 + size * 2.7 + 1.7 * band + phase;
     const w = (this.elapsed + 1.5 - delay) * TAU / period
       + band * 1.34 + phase + .14 * Math.sin(t * .145 + phase);
     const pass = Math.cos(w), away = .5 - .5 * pass;
@@ -310,12 +310,16 @@ export class Life {
     const sign = ENTRY[band];
     const far = 6.6 * (1 - this.close[band]) ** 1.7;
     const slow = kind.way === 'drift', glide = kind.gait === 'wing';
-    const distance = 7.6 + .62 * size + .58 * Math.sin(t * .113 + band);
-    I.z = 1.22 - away * distance - far - .24 * size;
+    // Spend most of the arc just ahead, only slipping behind on
+    // the tight end. Follow the same shoulder as the leader.
     const sweep = Math.sin(w * 1.31 + .65 * Math.sin(w) + phase);
-    const crossing = ease(clamp((-I.z - 1.1) / 3.5));
-    I.x = mix(sign * (1.52 + .21 * size), sweep * (2.6 + .35 * size), crossing) * wide;
-    I.y = .82 + .25 * size + (1 - crossing) * (1.3 - 1.35 * Math.abs(o.climb)) + (glide ? 1.16 : .79) * Math.sin(w * 1.67 + phase);
+    const shoulder = 1 - ease(clamp(away * 2.8));
+    I.z = 1.55 - (away * .64 + .36 * (1 - shoulder)) * (7.4 + .41 * size)
+      - far - .17 * size + .49 * Math.sin(t * .113 + band);
+    const reach = 1.89 + .17 * size + .65 * sweep + .32 * Math.sin(w * 2.7 + seed * TAU);
+    I.x = sign * mix(reach, 1.55 + .15 * size, shoulder) * wide;
+    I.y = .51 + .20 * size + shoulder * (1.24 - 1.12 * Math.abs(o.climb))
+      + (glide ? 1.12 : .78) * Math.sin(w * 1.67 + phase);
     if (kind.id === 'goose') {
       const count = Math.max(1, this.many(band));
       const lead = this.time / 21;
@@ -326,7 +330,7 @@ export class Life {
       };
       const f = Math.floor(lead), blend = ease(clamp(((lead - f) - .72) / .28));
       const old = slot(f), next = slot(f + 1), row = mix(Math.abs(old), Math.abs(next), blend);
-      I.x = I.x * .52 + mix(old, next, blend) * 1.13;
+      I.x = 1.04 + I.x * .56 + mix(old, next, blend) * .93;
       I.z += 1.29 * row - 1.4;
       I.y += row * .13 + Math.sin(blend * Math.PI) * (old ? -.28 : .65);
     } else if (shoal) this.beside(kind, nth);
@@ -344,6 +348,9 @@ export class Life {
     }
     if (slow) I.y += .31 * Math.sin(t * .31 + seed * TAU);
     if (kind.way === 'porpoise') I.y += .42 * Math.sin(t * 1.35 + nth * .7);
+    // Keep followers on the outside of the rider even when
+    // their local school offset points inwards.
+    if (kind.id !== 'goose') I.x = sign * Math.max(.82 + .14 * size, I.x * sign);
     if (o.dense) I.z *= 1 - .16 * o.dense;
     const v = this.visit, u = (t - v.from) / 10;
     if (v.band === band && nth === 0 && u > 0 && u < 1 && a.hit < 0 && a.mate < 0) {
@@ -463,6 +470,19 @@ export class Life {
       if (b === a) continue;
       const dx = p[0] - b.p[0], dz = p[2] - b.p[2], dy = p[1] - b.p[1], near = .54 * (a.u.S + b.u.S) + (kind.glass ? .55 : 0) + (flock(kind) !== flock(b.kind) ? .3 : 0), d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < near * near && b.id !== a.mate) { const k = (near / (Math.sqrt(d2) + 1e-4) - 1) * 4.8 * b.u.S / (a.u.S + b.u.S); wx += dx * k; wy += dy * k; wz += dz * k; }
+    }
+    // Slip clear of a larger swimmer by gaining height, then regain
+    // the original flank before entering the rider’s foreground.
+    if (!a.sound && !a.guest && !a.leaving && !a.hand && a.mate < 0 && q < 0) {
+      const side = ENTRY[a.band], offset = side * ((p[0] - o.x) * c + (p[2] - o.z) * s);
+      const returnToSide = ease(clamp((1.1 - offset) / 1.3)) * side;
+      // Give a large, slow-turning animal a wider turning radius by
+      // retaining forward momentum even when the family falls behind.
+      if (!still && kind.agile < .5 && kind.size > 3) {
+        const drift = Math.max(0, .16 * kind.pace - (s * wx - c * wz));
+        wx += s * drift; wz -= c * drift;
+      }
+      wx += c * returnToSide; wz += s * returnToSide; wy += .36 * Math.abs(returnToSide);
     }
     if (still) {
       const x = (p[0] - o.x) * c + (p[2] - o.z) * s, z = (p[2] - o.z) * c - (p[0] - o.x) * s;

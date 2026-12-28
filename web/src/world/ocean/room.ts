@@ -9,14 +9,14 @@ export function extent(a: Animal, dx: number, dz: number): number {
   const along = Math.sin(a.way) * dx - Math.cos(a.way) * dz;
   if (a.kind.gait === 'flight') return .48 + .36 * (1 - along * along);
   const broad = a.kind.gait === 'wing';
-  return .29 + .21 * (broad ? 1 - along * along : along * along);
+  return .30 + .20 * (broad ? 1 - along * along : along * along);
 }
 
 /** A turn takes time. Steer away early and let the water part vertically
  * when paths still converge. Keeping forward momentum avoids ricochets. */
 export function makeRoom(all: Animal[], o: Around, s: number, c: number) {
   const top = o.sky ? CLOUDS + 16 : UP - .28;
-  for (let sweep = 0; sweep < 9; sweep++) {
+  for (let sweep = 0; sweep < 14; sweep++) {
     let contact = false;
     for (let i = 0; i < all.length; i++) {
       const a = all[i], p = a.p;
