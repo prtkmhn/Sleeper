@@ -128,12 +128,12 @@ export class Wheel {
 }
 
 /** The thumb track can occupy less than half the glass in landscape.
- * Leave a little air above the dots even with a two-line song name. */
+ * Reserve room for the lift cue below the middle name. */
 export function titleSize(name: string, neighbour: boolean): string {
   const words = name.trim().split(/\s+/);
   const longest = Math.max(1, ...words.map(w => w.length));
   const width = neighbour ? Math.min(5.8, 34/longest) : Math.min(13, 77/longest);
   const cap = neighbour ? 22 : Math.max(24, 67 - name.length*2.3);
   const lines = neighbour ? Math.min(4, words.length) : Math.min(words.length, name.length > 18 ? 3 : 2);
-  return `min(var(--limit, 56px), ${width}cqw, ${cap}px, ${84 / lines}cqh)`;
+  return `min(var(--limit, 56px), ${width}cqw, ${cap}px, ${(neighbour ? 84 : 64) / lines}cqh)`;
 }

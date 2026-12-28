@@ -18,7 +18,9 @@ with sync_playwright() as pw:
     p.evaluate("""async () => {
       const active = path => performance.getEntriesByType('resource').find(r => r.name.includes(path)).name
       const { player } = await import(active('/src/audio/player.ts'))
-      window.sessionState = (await import(active('/src/state/session.ts'))).getSession
+      const session = await import(active('/src/state/session.ts'))
+      window.sessionState = session.getSession
+      window.selectSong = session.selectMode
       window.scene = () => {
         const { at, mine, place: { friends, ground } } = lullWorld.ride
         return { at, mine, friends, ground }
@@ -94,11 +96,10 @@ with sync_playwright() as pw:
     p.wait_for_timeout(360)
     p.touchscreen.tap(344, y)
     p.touchscreen.tap(170, 204)
+    # Send the new choice during the pending half second. On a slow
+    # renderer, waiting for the closing animation first would miss it.
+    p.evaluate("selectSong('lullaby')")
     track.wait_for(state='hidden')
-    p.evaluate("""async () => {
-        const path = performance.getEntriesByType('resource').find(r => r.name.includes('/src/state/session.ts')).name
-        ;(await import(path)).selectMode('lullaby')
-    }""")
     p.wait_for_function("sessionState().modeId === 'lullaby'")
     p.wait_for_timeout(1250)
     assert p.evaluate('events.songs.length') == 4
