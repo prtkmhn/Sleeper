@@ -6,7 +6,7 @@ import './ui/styles.css';
 import './ui/water/water.css';
 
 // ?music in the address: only the page to hear every piece, without the sea.
-const Page = new URLSearchParams(location.search).has('music') ? lazy(() => import('./ui/music/MusicPage').then(m => ({ default: m.MusicPage }))) : App;
+const Page = new URLSearchParams(location.search).has('inspect') ? lazy(() => import('./studio/Exhibit')) : new URLSearchParams(location.search).has('studio') ? lazy(() => import('./studio/Studio')) : new URLSearchParams(location.search).has('music') ? lazy(() => import('./ui/music/MusicPage').then(m => ({ default: m.MusicPage }))) : App;
 // Resolve ?ocean before the first render. Starting the old sea as well
 // would spend the first frames constructing a second WebGL context.
 if (Page === App) enter();

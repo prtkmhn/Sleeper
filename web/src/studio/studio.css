@@ -1,0 +1,35 @@
+.studio {
+  --cream:#fff3d4;
+  isolation:isolate; width:100%; height:100dvh; overflow:auto; padding: max(20px,env(safe-area-inset-top)) max(calc((100% - 630px)/2),22px) max(60px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse 75% 50% at 65% 0%,color-mix(in srgb,var(--glint) 38%,transparent),transparent),
+             linear-gradient(155deg,var(--sea),#041724 65%) fixed;
+  color:#faf6ed; font:400 16px/1.45 system-ui;
+}
+.studio header,.studio .entry,.studio nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.studio i,.studio h1,.studio h2{font:normal 36px/1.1 Georgia,serif}
+.studio i{font-style:italic}
+.studio header span,.studio small{font:500 12px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase}
+.studio h1{font-size:clamp(38px,10vw,64px);letter-spacing:-.035em;margin:12px 0}
+.studio h2{margin:12px 0}
+.studio a,.studio button{display:inline-flex;align-items:center;min-height:46px;color:inherit;text-decoration:none}
+.studio a:hover,.studio button:hover{color:var(--cream);text-decoration:underline}
+.studio section{margin:38px 0 46px}
+.studio p,.studio footer,.studio .entry span{color:#d0e3e8}
+.studio p{max-width:50ch;margin:12px 0}
+.studio .swim{margin-right:22px;color:var(--cream);font-size:20px;gap:8px}
+.studio nav{margin:22px 0 10px;border-bottom:1px solid #ffffff35}
+.studio nav button{justify-content:center;min-width:48px}
+.studio [aria-pressed=true]{color:#ffe3ac;box-shadow:inset 0 -2px}
+.studio .places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:2px 12px}
+.studio .places button{text-align:left;gap:8px;font-size:15px;line-height:1.25}
+.studio .places span{flex:none;width:24px;height:22px;border-radius:70% 40% 55% 30%;transform:rotate(-16deg)}
+.studio .entry{border-top:1px solid #ffffff24;padding:14px 0}
+.studio .entry strong{font-weight:550}
+.studio .exercise{align-items:baseline;flex-direction:column;gap:4px}
+.studio .exercise span,.studio footer{font-size:14px}
+.exhibit{background:#08202e;text-align:center}
+.exhibit canvas{display:block;width:100%;height:clamp(200px,48vh,580px);touch-action:none}
+.exhibit label{display:flex;align-items:center;justify-content:space-between;min-height:46px}
+.exhibit input{width:76%;accent-color:#f2d198;min-height:44px}
+.exhibit p{margin:0 auto}
+.studio select{display:block;margin:8px 0;width:100%;font:inherit;min-height:48px;padding:6px 10px;background:#103344;color:#effcfc;border:1px solid #ffffff50;border-radius:12px}

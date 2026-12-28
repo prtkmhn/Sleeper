@@ -203,7 +203,10 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
     return () => cancelAnimationFrame(frame);
   }, [status.state]);
   /** The page that stands in front of the ride. */
-  const [page, setPage] = useState<PageId | null>(null);
+  const [page, setPage] = useState<PageId | null>(() => {
+    const requested = new URLSearchParams(location.search).get('review');
+    return ['music','sound','nature','noise','timer','settings'].includes(requested ?? '') ? requested as PageId : null;
+  });
   // The tests open a page by its name.
   if (import.meta.env.DEV) (window as unknown as { lullPage: typeof setPage }).lullPage = setPage;
   const [menu, setMenu] = useState(false);

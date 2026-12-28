@@ -68,7 +68,7 @@ const SPECK = .010;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const homeAt = (song: string) => PLACES[song]?.home ?? 'reef';
 
-export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): Promise<World & { ride: OceanView }> {
+export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & { exhibit?: { band: number; angle: number; speed: number; zoom: number; ready(): void } }): Promise<World & { ride: OceanView }> {
   const maybe = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (!maybe) throw new Error('no-webgl2');
   const gl: GL = maybe, say = (text: string, f: number) => host.progress?.(text, f);
@@ -709,6 +709,33 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     for (let i=0; i<4; i++) lifted[i] = Math.min(1.5, glow[i] + .30*music[i]*(.4+.6*night));
     for (let i=0; i<3; i++) mounted[i] = body.C[i]+me.off[i];
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    // The studio uses the same meshes, surfaces and stroke as the swim, without
+    // moving or changing a listener's own creature, camera or saved session.
+    if (host.exhibit) {
+      const view = host.exhibit;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(.031, .125, .18, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const a = life.all.find(q => !q.sound && !q.guest && !q.leaving && q.band === view.band);
+      if (!a || !made(a.kind)) return;
+      const u = dress(a, drive, .2);
+      const d = 3;
+      const direction = ray(0, a.kind.glass ? .12 : 0);
+      for (let i = 0; i < 3; i++) u.C[i] = cam[i] + direction[i] * d;
+      pose(view.angle, .03, 0, u.M);
+      u.S = d * Math.min(asp, 1) * 1.22 * view.zoom / F;
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      if (a.kind.glass) {
+        const heading = a.way;
+        a.way = view.angle;
+        glassy.draw([a], { com, tall: H, tier: pace.tier, cam });
+        a.way = heading;
+      } else animal(bodies.get(a.kind.body), u);
+      view.ready();
+      return;
+    }
     const focus = Math.hypot(cam[0] - seat[0], cam[1] - seat[1], cam[2] - seat[2]);
     const brush = { gl, paint, use, none, com, cam, high, crowd, tall: h, focus, asp, y: drive.y, floor: ground.land(drive.x, drive.z), lamp: flame as V3, P, night, time: tide };
     // Nothing that has a name lies over you or over the sun.
@@ -847,7 +874,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost): P
     pixels = resolution.step(now, TIERS[pace.tier][0], 1000/pace.fps, host.level != null);
     meter?.begin(now,pace.fps,arrive>=1 && shop.done);
     if (shop.tick(arrive >= 1 ? 1 : 3)) forget(gl);
-    move(dt); picture();
+    move(dt * (host.exhibit?.speed ?? 1)); picture();
     for (const f of everyFrame) f(now);
     meter?.end(pace.fps, pace.tier, Math.min(devicePixelRatio || 1,pixels), shop.bytes);
   }
