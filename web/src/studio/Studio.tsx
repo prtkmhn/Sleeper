@@ -6,6 +6,11 @@ import { modeById } from '../core/modes';
 import { CAST, KIND } from '../world/ocean/kinds';
 import { INSTRUMENTS, skyWorld } from '../world/ocean/ensemble';
 import './studio.css';
+import openings from './openings.csv?raw';
+
+// Rebuild this report with node --import tsx scripts/live-voices.ts 15 > src/studio/openings.csv
+const [columns,...rows] = openings.trim().split('\n').map(row=>row.split(','));
+const starts = new Map(rows.map(row=>[row[0],row]));
 
 function Arrow() { return <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M1 11 11 1 M2 1h9v9" fill="none" stroke="currentColor" strokeWidth="1.4"/></svg>; }
 const seaId = new URLSearchParams(location.search).get('sea') ?? '';
@@ -64,8 +69,12 @@ export default function Studio() {
       <select id="score" value={song} onChange={e=>select(e.target.value)}>
         {worldSongs().map(g=><optgroup key={g.world} label={g.name}>{g.songs.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>)}
       </select>
-      <p>These are assigned parts. An instrument can rest for part of a song.</p>
-      {CAST[id].map((c,n)=><div key={n} className="entry"><strong>{INSTRUMENTS[n]}</strong><span>{instruments.has(c.voice) ? 'In the score' : 'Added companion'}</span></div>)}
+      <p>The counts show notes started by the score in a 15-second test. A player can rest during the opening. Added companions play separately.</p>
+      {CAST[id].map((c,n)=>{
+        const count = starts.get(song)?.[columns.indexOf(c.voice)];
+        return <div key={n} className="entry"><strong>{INSTRUMENTS[n]}</strong>
+          <span>{!instruments.has(c.voice) ? 'Added companion' : count === undefined ? 'In the score' : count === '0' ? 'Rests at first' : count + (count === '1' ? ' note' : ' notes')}</span></div>;
+      })}
     </section>
     <Comparisons />
     <section><small>06　/　Review in {stage.name}</small><h2>Try it on your phone</h2>
