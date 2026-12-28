@@ -75,7 +75,7 @@ export class WaterTexture implements BedSource {
     this.random = new Rng(seed);
     this.noise = new WhiteNoise(seed + 1);
     this.pink = new ColoredNoise(sr, seed + 2);
-    const edges = { rain: [380, 6800], stream: [190, 1900], reef: [1250, 4300], vinyl: [550, 5100] }[kind];
+    const edges = { rain: [320, 3600], stream: [190, 1400], reef: [1250, 4300], vinyl: [550, 5100] }[kind];
     this.lower = new Lowpass(edges[0], sr);
     this.upper = new Lowpass(edges[1], sr);
     this.body = new Lowpass(kind === 'reef' ? 3800 : 830, sr);
@@ -136,8 +136,8 @@ export class WaterTexture implements BedSource {
       }
     }
     switch (this.kind) {
-      case 'rain': return band * (0.16 + 0.05 * flow) + this.body.tick(white) * 0.14 + impacts;
-      case 'stream': return low * 0.57 + band * 0.19 + impacts;
+      case 'rain': return band * (0.08 + 0.065 * flow) + this.body.tick(white) * 0.21 + impacts * 1.15;
+      case 'stream': return low * 0.64 + band * 0.11 + impacts * 1.12;
       case 'reef': return this.body.tick(band) * (0.29 + 0.11 * flow) + impacts * 1.65;
       case 'vinyl': return this.pink.tick() * 0.43 + band * 0.08 + impacts;
     }

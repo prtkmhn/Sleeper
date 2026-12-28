@@ -3,12 +3,12 @@ import { ColoredNoise } from './primitives';
 import type { NatureName } from '../core/mix';
 import type { NoiseColor } from '../core/types';
 
-// Stereo K-weighted measurements of the seeded generators at 24 and 48 kHz.
+// Stereo K-weighted measurements of the filtered seeded generators at 24 and 48 kHz.
 // Their spectra change with rate, particularly the leaky integrator for brown.
 const floor: Record<NoiseColor, [number, number]> = {
-  white: [-12.91, -12.69], pink: [-20.51, -19.68], brown: [-21.79, -20.49],
-  blue: [-16.45, -16.39], violet: [-13.32, -13.33], grey: [-23.43, -21.79],
-  green: [-23.66, -23.56], deep: [-23.44, -24.11], soft: [-20.78, -20.75],
+  white: [-16.35, -19.89], pink: [-21.89, -22.16], brown: [-21.99, -20.88],
+  blue: [-20.67, -26.15], violet: [-18.32, -25.46], grey: [-24.99, -25.38],
+  green: [-23.83, -23.78], deep: [-23.44, -24.11], soft: [-20.91, -20.91],
 };
 export const dbGain = (db: number) => 10 ** (db / 20);
 export function noiseGain(color: NoiseColor, sr: number) {
@@ -19,14 +19,14 @@ export function noiseGain(color: NoiseColor, sr: number) {
 // Gain for one open source. Further down the fader preserve the written
 // proportions, dividing power between the layers rather than adding peaks.
 export const sourceGain: Record<NatureName, number> = {
-  waves: 3.5, rain: 3.5, wind: 1.95, birds: 4.6, stream: 4.2, thunder: 6.25,
+  waves: 3.5, rain: 4.72, wind: 1.95, birds: 4.6, stream: 4.91, thunder: 6.25,
   fire: 1.85, crickets: 3.87, gulls: 4.3, reef: 6.7, whaleSong: 4.7,
   whaleClicks: 6, deepHum: 8.4, softHush: 5.6, vinyl: 5.9,
 };
 // Broadband textures lose low-frequency energy with rising sample rate.
 // The level correction is computed at control changes, never per sample.
 const rateLift: Partial<Record<NatureName, number>> = {
-  waves: 3.2, rain: 2.6, stream: 1.9, thunder: 2.6, reef: 2, vinyl: .5,
+  waves: 3.2, rain: 2.38, stream: 1.41, thunder: 2.6, reef: 2, vinyl: .5,
 };
 export function natureGain(name: NatureName, value: number, written: Readonly<Record<string, number>>, sr = 24000) {
   const own = written[name];
@@ -107,9 +107,16 @@ export class Balance {
 export class NoiseFader {
   left = 0;
   right = 0;
+  // Limit the upper edge of masking noise before the volume ramp. Two
+  // cascaded poles keep the spectrum soft even on 48 kHz devices.
+  private l1 = 0; private l2 = 0;
+  private r1 = 0; private r2 = 0;
+  private readonly pole: number;
   private channels: { l: ColoredNoise; r: ColoredNoise; trim: number; color: NoiseColor; power: number }[] = [];
   private target: NoiseColor = 'pink';
-  constructor(private sr: number, private seed: number) {}
+  constructor(private sr: number, private seed: number) {
+    this.pole = 1 - Math.exp(-2 * Math.PI * 6400 / sr);
+  }
   choose(color: NoiseColor) {
     this.target = color;
     if (this.channels.some(c => c.color === color)) return;
@@ -131,6 +138,10 @@ export class NoiseFader {
       const g = c.trim * Math.sqrt(c.power);
       l += c.l.tick() * g; r += c.r.tick() * g;
     }
-    this.left = l * gain; this.right = r * gain;
+    this.l1 += (l - this.l1) * this.pole;
+    this.r1 += (r - this.r1) * this.pole;
+    this.l2 += (this.l1 - this.l2) * this.pole;
+    this.r2 += (this.r1 - this.r2) * this.pole;
+    this.left = this.l2 * gain; this.right = this.r2 * gain;
   }
 }

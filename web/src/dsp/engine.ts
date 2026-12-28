@@ -374,9 +374,34 @@ export class LullEngine {
   private readonly songs: LiveSongs;
   /** This engine is one of those: it only composes, and flute and clarinet may play. */
   private composing = false;
+  // A melody and a pad may use the same sample family. Route by instrument,
+  // independent of the role that scheduled the note, before room and limiter.
+  private readonly players = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
+  private readonly wanted = { strings: 1, clarinet: 1, piano: 1, flute: 1 };
+  private monitor = false;
+  private backing = 1;
+  private headroom = 1;
+  private boosted = 0;
+  private unboosted = 0;
+  private space = 1;
+  followPlayers(trims?: LayerTrims & { monitorPlayer?: number }): boolean {
+    // Only a momentary monitor command removes the rest of the arrangement.
+    // A saved mix containing three zeros remains a normal mix.
+    this.monitor = trims?.monitorPlayer !== undefined;
+    const t = this.wanted;
+    t.strings = trims?.bass ?? 1;
+    t.clarinet = trims?.pad ?? 1;
+    t.piano = trims?.bells ?? 1;
+    t.flute = trims?.arp ?? 1;
+    return t.strings !== 1 || t.clarinet !== 1 || t.piano !== 1 || t.flute !== 1;
+  }
   /** Another song, from nothing. Its chances are its own, so you know it again. */
   begin(mode: ModeSpec, params: SoundParams): void {
     this.composing = true;
+    this.followPlayers();
+    this.backing = this.space = this.headroom = 1;
+    this.boosted = this.unboosted = 0;
+    Object.assign(this.players, this.wanted);
     const seed = [...mode.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
     this.rng = new Rng(seed); this.mrng = new Rng((seed ^ 0x9e3779b9) >>> 0);
     for (const pool of [this.pads, this.hums, this.kicks, this.shakers, this.drops, this.crackles, this.samplers]) for (const v of pool) v.active = false;
@@ -485,6 +510,7 @@ export class LullEngine {
   private hush = 0;
   private mask: NoiseFader;
   private bandGain = 0;
+  private recordingSpace = 1;
   private balance?: Balance;
   private hushGain = 0;
   private hushColor: NoiseColor = 'pink';
@@ -1222,7 +1248,7 @@ export class LullEngine {
     // A song composed live comes in where the recording comes in, and stands still while nothing plays.
     bed.live = songs.on ? songs.cue(bed.time) : undefined;
     if (bed.live) bed.tempo = this.goal.tempo;
-    if (!this.isSilent && songs.render(n, bed.recorded)) {
+    if (!this.isSilent && songs.render(n, bed.recorded, bed.bends ? this.trims : undefined)) {
       const { left, right } = songs;
       if (bedL) for (let i = 0; i < n; i++) { left[i] += bedL[i]; right[i] += bedR![i]; }
       bedL = left; bedR = right;
@@ -1254,6 +1280,16 @@ export class LullEngine {
     friends.on = bed.strands.on;
     friends.spatial = bed.bends;
     for (let k = 0; k < 4; k++) friends.audible[k] = bed.bends && this.trims[CARRIERS[k]] === 0 ? 0 : 1;
+    // Only a deliberately raised, present accompaniment makes space in
+    // the stereo mix. Preserve unedited playback and leave live parts alone.
+    let focus = 0;
+    if (bed.bends && !songs.on && friends.active && this.songMix.animals > 0) {
+      for (let k = 0; k < 4; k++) {
+        const boost = (this.trims[CARRIERS[k]] ?? 1) - 1;
+        focus = Math.max(focus, Math.min(1, boost) * Math.min(1, friends.level[k] * 5));
+      }
+    }
+    const space = 1 - .29 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
     this.telemetry.pace = friends.on ? friends.pace : undefined;
@@ -1304,8 +1340,10 @@ export class LullEngine {
       if (bedL) {
         // The page fades old and new recordings itself, so they stay outside the glide above.
         bed.tick(bedL[i], bedR![i]);
-        a += bed.left * b.mixer.recording;
-        c += bed.right * b.mixer.recording;
+        // Ease out over a phrase so gaps between notes do not pump.
+        this.recordingSpace += (space - this.recordingSpace) * (space < this.recordingSpace ? 13 : 2) / this.sr;
+        a += bed.left * b.mixer.recording * this.recordingSpace;
+        c += bed.right * b.mixer.recording * this.recordingSpace;
         if (together) friends.hear(bed.left, bed.right);
       }
       if (friends.active) {
@@ -1466,17 +1504,44 @@ export class LullEngine {
         }
       }
 
+      if (this.composing) {
+        // 99% in 307 ms. Held notes follow the hand without restarting.
+        const g = this.players, t = this.wanted, k = 15 / this.sr;
+        g.strings += (t.strings - g.strings) * k;
+        g.clarinet += (t.clarinet - g.clarinet) * k;
+        g.piano += (t.piano - g.piano) * k;
+        g.flute += (t.flute - g.flute) * k;
+        this.backing += ((this.monitor ? 0 : 1) - this.backing) * k;
+        // Leave rests and absent instruments alone. Compare actual sampler
+        // energy with the same voices capped at unity, allowing half of the
+        // gain increase (in dB) through. Ease back over the following phrase.
+        if (updateFilter) {
+          const ratio = (this.unboosted + .0001) / (this.boosted + .0001);
+          this.space = Math.sqrt(Math.sqrt(ratio));
+          this.unboosted = this.boosted = 0;
+        }
+        this.headroom += (this.space - this.headroom) * (this.space < this.headroom ? 12 : 2) / this.sr;
+      }
+
+      const preL = L, preR = R;
       // Recorded instruments
       for (let i = 0; i < this.samplers.length; i++) {
         const v = this.samplers[i];
         if (!v.active) continue;
         const bus = this.samplerBus[i];
         v.tick(this.busRate[bus]);
-        const g = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        const base = this.busGain[bus] * (bus <= BUS_BASS ? breath : 1);
+        const gain = this.players[v.inst], g = base * gain;
+        if (this.composing) {
+          const power = (v.outL * v.outL + v.outR * v.outR) * base * base;
+          this.boosted += power * gain * gain;
+          this.unboosted += power * Math.min(1, gain * gain);
+        }
         L += v.outL * g;
         R += v.outR * g;
       }
 
+      const sampledL = L - preL, sampledR = R - preR;
       // Pulse
       if (lv.pulse > 0.0005) {
         const g = lv.pulse * 0.55;
@@ -1632,6 +1697,11 @@ export class LullEngine {
         this.ocean.tick(ex);
         L += ex[0] * this.seaGain;
         R += ex[1] * this.seaGain;
+      }
+
+      if (this.composing) {
+        L = (sampledL + (L - sampledL) * this.backing) * this.headroom;
+        R = (sampledR + (R - sampledR) * this.backing) * this.headroom;
       }
 
       // Orbit: the whole mix circles the head

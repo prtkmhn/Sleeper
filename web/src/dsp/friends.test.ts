@@ -119,6 +119,26 @@ describe('friends in the engine', () => {
     for (let i = 0; i + N <= out.length; i += N) { const t = i / SR; for (let k = 0; k < N; k++) inp[k] = music(t + k / SR); e.bed.time = t; act(e, t); e.process(out.subarray(i, i + N), r, N, inp, inp); }
     return { e, out };
   };
+  it('makes room in a recording only for an audible raised player and recovers after release', () => {
+    const measure = (join: boolean) => {
+      const energy = new Float64Array(9);
+      play(9, (e, t) => {
+        if (t === 0) {
+          e.stems = Array.from({ length: 8 }, () => new Float32Array(N));
+          e.setBends(true);
+        }
+        if (t === 1 && join) e.conduct({ kind: 'friend', slot: 0, voice: 'strings', pan: 0, level: 2, now: true });
+        if (t === 2) e.setTrims({ bass: 2 });
+        if (t === 5) e.setTrims({ bass: 1 });
+        for (const v of e.stems![0]) energy[Math.floor(t)] += v * v;
+      });
+      return energy;
+    };
+    const plain = measure(false), raised = measure(true);
+    expect(raised[1]).toBeCloseTo(plain[1], 4);
+    expect(Math.min(raised[3] / plain[3], raised[4] / plain[4])).toBeLessThan(.85);
+    expect(raised[8] / plain[8]).toBeCloseTo(1, 2);
+  });
   it('change nothing at all while nobody has joined, or once no animal carries the song', () => {
     const alone = play(6, () => {}).out, e = play(6, (g, t) => { if (t === 0) { g.friends.hear = () => {}; g.friends.ease = () => {}; } }).out;
     expect(alone).toEqual(e);
