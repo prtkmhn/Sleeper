@@ -47,7 +47,17 @@ export function Music() {
     return [...catalog.sea];
   }, [catalog, loved, filter]);
 
-  const dismiss = useCallback(() => setLibrary(false), []);
+  const restoreFocus = useRef(false);
+  const dismiss = useCallback(() => {
+    restoreFocus.current = !!document.activeElement?.matches(':focus-visible');
+    setLibrary(false);
+  }, []);
+  useLayoutEffect(() => {
+    if (!library && restoreFocus.current) {
+      document.querySelector<HTMLButtonElement>('.music-track [data-by="0"]')?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
+  }, [library]);
   useStep(library, dismiss);
   const pick = (id: string, group: Filter = 'All') => {
     // Click on the input event. Mount effects can replay while changing filters.
@@ -95,7 +105,7 @@ function Chooser({ names, list, current, filter, setFilter, jump, jumped, at, op
       valid: () => {
         const now = getSession();
         return now.modeId === current && now.startedAt === startedAt && now.playing === playing &&
-          !now.endingAt && (!isOcean(ride) || ride.at === at);
+          !now.starting && !now.endingAt && (!isOcean(ride) || ride.at === at);
       },
       click: () => player.tickChoice(), quiet: active => player.duck(active),
       show: i => { if (!leaving.current) setIndex(i); },
@@ -110,7 +120,16 @@ function Chooser({ names, list, current, filter, setFilter, jump, jumped, at, op
         }
       },
       done: () => {
-        if (departing === w) { departing = undefined; void player.beds.neighbours([]); }
+        if (departing !== w) return;
+        // play() first awaits the engine, then consumes the decoded song.
+        // Leave that buffer available until startup ends or Music reopens.
+        const release = () => {
+          if (departing !== w) return;
+          if (getSession().starting) { setTimeout(release, 100); return; }
+          departing = undefined;
+          void player.beds.neighbours([]);
+        };
+        queueMicrotask(release);
       },
     });
     return w;
@@ -140,7 +159,7 @@ function Chooser({ names, list, current, filter, setFilter, jump, jumped, at, op
     if (n < 2) return wheel.turn(0);
     track.current?.removeAttribute('data-return');
     track.current?.style.setProperty('--arrive', Math.sign(by) * (track.current.clientWidth * .38) + offset + 'px');
-    wheel.turn(by);
+    wheel.release(by);
   };
   const release = () => {
     hand.current = undefined;
@@ -190,13 +209,13 @@ function Chooser({ names, list, current, filter, setFilter, jump, jumped, at, op
             if (h.axis === 'x' && n > 1) {
               const by = steps(dx, dx * 1000 / Math.max(40, e.timeStamp - h.t));
               if (by) shift(by, offset);
-              else wheel.close();
+              else wheel.release(0);
             } else if (h.axis === 'y') {
               if (dy < -34) open();
               else if (dy > 40) leave();
             }
           }}
-          onPointerCancel={() => { release(); wheel.close(); }}>
+          onPointerCancel={() => { release(); wheel.release(0); }}>
           {[-1, 0, 1].map(by => {
             if (by && n === 1) return null;
             const id = list[wrapIndex(index + by, n)], name = names.get(id)!;
