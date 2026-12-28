@@ -6,13 +6,13 @@ Work in order. Check a box only for the evidence described. A software capture d
 - [x] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
 - [x] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
 - [x] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
-- [ ] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
+- [x] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
 
 ## Lullaby first
 - [ ] 05. Preserve the original recording. Prepare four independently meaningful parts and compare each mute, solo and emphasis against the same passage. Reject audible separation damage.
 - [ ] 06. Adjust the arrangement around a raised player. Verify headroom, return to the saved mix and steady overall loudness across Calm to Full.
 - [ ] 07. Rework jellyfish anatomy, pulsing, translucency and trailing tissue. Check close-ups and edge clipping.
-- [ ] 08. Refine fish, whales, rider and other companions. Check swimming alongside, passing, personal space, reactions, body motion, contact and silhouettes.
+- [ ] 08. Refine fish, whales, rider and other companions. Check time together in frame, swimming alongside, passing, personal space, reactions, body motion, contact and silhouettes.
 - [ ] 09. Refine Lullaby lighting, current, landmarks, steering and camera. Inspect filmed idle and steered routes, transitions and timer sunset.
 
 ## Navigation and sound
@@ -98,3 +98,26 @@ The browser film starts from Piano at 68% and brown noise at 12%. After saving, 
 Run `python scripts/ocean-carry.py http://127.0.0.1:5317` against Vite. A touch drag on the projected animal changed its own level only. Cancelling solo restored the previous audio commands and left settings intact. Checked the fine slider, recalled the snapshot on another song, travelled to Ice Cave and checked the stored mix after reload. The state tests also compare the working mix across all 103 titles and restore an older save. These are control and persistence checks, not an assessment of perceived loudness.
 
 Type checking, all 1,527 tests and the build passed. The large chunk warning remains.
+
+### 04 · Seeing companions
+
+Three 20-second Focus to Ice Cave visits at 375 × 667, four samples per simulated second. Inspected each sequence as an 80-frame contact sheet, with counts per frame. The first frame with all four families loaded and projected inside the picture moved from 9 s to 0.5 s and then 0.75 s. The number of frames with all four together was 35, 24, then 31 out of 80. Arrival improved, continuous group visibility in this particular passage did not. Passes and exits are still allowed.
+
+| Problem | Action or remaining limit |
+| --- | --- |
+| The previous destination's waiting time carried over | Restart the arrival interval |
+| Only the initial visit used near entrances | Time entrances from each arrival |
+| Extra schoolmates came ahead of missing families | Give each instrument its first swimmer first |
+| New leaders could enter behind the camera | Start the new group ahead |
+| Scenery delayed two models | Request all four before local scenery |
+| A dismissed player could stay absent on a repeat visit | Clear old dismissals when the cast is emptied |
+| A recent call could bias the new family | Clear old calls on arrival |
+| A quiet passage looked like a missing part | Count scheduled starts separately from bodies and test all-zero notes |
+| In Hibernation, eight family windows were entirely outside the frame | Ease one swimmer back after the family leaves view for three seconds |
+| In Fire, eleven were outside, including all four together | Use the actual lens and camera position and check the whole family before guiding one back |
+
+Run `python scripts/ocean-visibility.py http://127.0.0.1:5317 /tmp/visibility.csv` against Vite. The same route through 18 worlds × 103 titles gave 7,416 instrument windows of 15 seconds, sampled twice a second after loading. With arrival changes only, 192,665 of 222,480 samples were in frame. With the return current, 200,322 were in frame. No family missed an entire window on the rerun. All were loaded and present. Default controls had no mutes. A separate test checks deliberate muting. No score starts were scheduled in 3,402 instrument windows according to the separate seeded live score report. Stereo part activity is unknown.
+
+These are camera projections in simulated swims, with audio paused. They cannot tell if an animal is hidden by rock, another animal or interface text. The initial frame can still be missing models. Resolve occlusion, passes and device loading under 08, 09 and 20.
+
+Type checking, all 1,528 tests and the build passed. The large chunk warning remains.

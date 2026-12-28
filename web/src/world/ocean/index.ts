@@ -182,7 +182,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: firstRider });
     const pal = (k: Species): Need[] => k.glass || out.some((n) => n.id === k.body) ? [] : [{ id: k.body, details: [k.size > 2.4 ? .2 : .22, .11], fit: { most: k.many > 2 ? lite ? 2400 : 4400 : k.size > 2.4 ? lite ? 8000 : 14000 : lite ? 6000 : 10000, along: .8, below, slim: 2.2 }, wide: near(k.size, k.many > 2 ? 300 : k.size > 2.4 ? 760 : 560) }], pals = (CAST[at] ?? CAST.focus).map((f) => pal(KIND[f.kind])), past = next ? pal(next) : [];
     const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home])).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|fire|ice|whale|weed|grass)/.test(id); return { id, details: low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
-    out.push(...pals.slice(0, 2).flat(), ...homes.slice(0, 1).flatMap(stands), ...pals.slice(2).flat(), ...past, ...homes.slice(1).flatMap(stands));
+    out.push(...pals.flat(), ...homes.slice(0, 1).flatMap(stands), ...past, ...homes.slice(1).flatMap(stands));
     for (const { kind } of life.sounds!) if (KIND[kind]) out.push(...pal(KIND[kind]));
     if (out_) out.push(...CROSS.flatMap((c) => pal(KIND[c.id])));
     needed = new Set(out.map((n) => n.id)); shop.want(out); shop.keep(new Set([...out.map((n) => n.id), ...life.all.map((a) => a.kind.body)]));
@@ -478,7 +478,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
-    life.step(dt * flows, { parcel, sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
+    life.step(dt * flows, { parcel, eye: far < .02 ? cam : undefined, view: V, vertical: 1 / F, sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
@@ -990,6 +990,20 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     get light() { return light; }, get sunAt() { return sunAt; }, get lantern() { return lantern; }, get there() { return present(); }, get settled() { return arrive >= 1 && shop.done; },
     later(seconds, unseen) { if (shop.tick(1)) forget(gl); for (let t = 0; t < seconds - 1e-6; t += .05) move(Math.min(.05, seconds - t)); if (!unseen) picture(); },
   };
+
+  // Only sampled by the Vite audit. A projected centre cannot establish pixel visibility
+  // through kelp or rock. Keep loading, muting and camera position separate.
+  if (import.meta.env.DEV) Object.assign(ocean, {
+    inspectPlayers: () => life.cast.map((family, band) => {
+      const ready = !!made(KIND[family.kind]);
+      const members = life.all.filter(a => !a.sound && !a.guest && !a.leaving && a.band === band);
+      const inside = members.filter(a => {
+        const [x,y,scale] = glass(seen(a.p,drive));
+        return scale > 0 && Math.abs(x) <= asp && Math.abs(y) <= 1 && (a.kind.gait === 'flight') === (cam[1] > UP);
+      }).length;
+      return { name: family.voice, ready, count: members.length, inside, muted: levels[band] <= .01 };
+    }),
+  });
 
   const world: World & { ride: OceanView } = {
     ride: ocean, lights, groups: [], animals: ['humpback', 'dolphin'], realm: 'ride',

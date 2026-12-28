@@ -33,3 +33,27 @@ it('keeps the family leaders alongside on their own shoulder in each world', () 
     expect(Math.max(...across), song).toBeLessThanOrEqual(55);
   }
 }, 30000);
+
+it('brings every enabled family back on arrival even after a long swim without notes', () => {
+  const life = new Life();
+  life.sounds = [];
+  const o = { x: 0, y: 0, z: 0, way: 0, climb: 0, speed: 2, wide: .285,
+    levels: [1, 1, 1, 1], notes: [0, 0, 0, 0], full: .5, rest: 0, still: 1, floor: { land: () => -8 }, sky: false };
+  const bands = () => new Set(life.all.filter(a => !a.sound && !a.guest && !a.leaving).map(a => a.band));
+  for (const song of [...OCEAN_SONGS, 'ice', 'ice']) {
+    life.all.length = 0;
+    life.play(song);
+    o.sky = skyWorld(song);
+    o.y = o.sky ? CLOUDS + 4 : 0;
+    for (let i = 0; i < 80; i++) {
+      o.z -= .1;
+      life.step(.05, o);
+      if (i === 4 || i === 79) expect(bands(), song).toEqual(new Set([0, 1, 2, 3]));
+    }
+  }
+  life.all.length = 0;
+  life.play('lullaby');
+  o.levels[1] = 0;
+  for (let i = 0; i < 60; i++) life.step(.05, o);
+  expect(bands()).toEqual(new Set([0, 2, 3]));
+});

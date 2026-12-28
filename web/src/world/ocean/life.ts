@@ -65,6 +65,9 @@ export interface Around {
   /** 0 calm .. 1 full; 0..1 everybody rests; 1 or less for those who want little motion. */ full: number; rest: number; still: number;
   floor: { land(x: number, z: number): number };
   parcel?: Float32Array;
+  eye?: readonly number[];
+  view?: readonly number[];
+  vertical?: number;
   /** You fly over the clouds: up there they are the floor, and there is no surface over anybody. */ sky?: boolean;
   /** This body has been made. Who passes by comes only then. */ has?(id: string): boolean;
 }
@@ -84,6 +87,7 @@ export class Life {
   /** 0..1, how close each family is: it is heard as close as it is seen. */
   readonly close = [0, 0, 0, 0];
   /** Seconds a family stays right beside you, because it was called. */
+  private outside = [0, 0, 0, 0];
   private called = [0, 0, 0, 0];
   private pull = [0, 0, 0, 0];
   /** How many of each family you have let go, and how long nobody comes in their place. */
@@ -102,8 +106,17 @@ export class Life {
   sounds?: SoundAnimal[];
   private stranger = { t: 0, side: 1, late: false, stay: 0 };
 
+  private entered = 0;
   /** Another song: whoever has a part in it stays and takes it, the others swim off. */
   play(song: string): void {
+    // A new destination clears the old animals, but the swim clock keeps running.
+    if (!this.all.length) {
+      this.entered = this.time;
+      this.outside.fill(0);
+      this.wait = 0;
+      this.freed.fill(0);
+      this.called.fill(0);
+    }
     const cast = CAST[song] ?? CAST.focus;
     this.strangers = GUESTS[song] ?? NOBODY;
     if (cast === this.cast) return;
@@ -156,7 +169,7 @@ export class Life {
     const a = this.make(kind, voiceOf(kind), 0, true, p, way, speed - speed * clamp(1 - .62 * kind.pace / Math.max(.3, speed))); a.leaving = true; a.dive = 3; a.climb = climb; a.bank = bank; a.stroke = stroke; a.beat = beat; a.u.S = size; a.effort = 1;
   }
   private arrive(band: number, o: Around): void {
-    const kind = KIND[this.cast[band].kind], id = this.count, seed = (id * .618) % 1, side = ENTRY[band], rank = this.many(band), first = this.time < 2;
+    const kind = KIND[this.cast[band].kind], id = this.count, seed = (id * .618) % 1, side = ENTRY[band], rank = this.many(band), first = this.time - this.entered < 2;
     // Out of the haze ahead, or past you from behind; the very first ones are there already.
     const ahead = (x: number, z: number) => this.open(o, x, o.y + 1, z) > .9, s = Math.sin(o.way), c = Math.cos(o.way), behind = id % 3 === 2 || !first && !ahead(o.x + 22 * s, o.z - 22 * c), lx = first ? side * (1.2 + seed * .85) + .58 * Math.sin(rank * 2.4) : side * (behind ? 3.2 : 5 + 3 * seed), lz = first ? -11.2 + 2.3 * band - .82 * seed - (.65 + .56 * kind.size) * rank : behind ? 8 : -22, x = o.x + c * lx - s * lz, z = o.z + s * lx + c * lz;
     this.make(kind, band, this.many(band), false, [x, clamp(o.y + .6 + seed, (o.sky ? CLOUDS - 1 : o.floor.land(x, z)) + .8, o.sky ? CLOUDS + 14 : UP - .8), z], o.way + (first || behind ? 0 : side * -2.6), behind ? kind.dash * .7 : kind.pace);
@@ -178,20 +191,54 @@ export class Life {
       const to = clamp((lv <= 1 ? .74 * lv : .74 + .22 * (lv - 1)) + (lv > .05 ? drift : 0) + .34 * hold + (this.called[b] > 0 && lv > .02 ? .30 : 0) + .5 * this.pull[b] - .6 * this.fright);
       this.close[b] += (to - this.close[b]) * Math.min(1, dt * (Math.abs(this.pull[b]) > 0 ? 3 : .7));
     }
+    // Bring each active voice into view before adding schoolmates.
+    if (this.sounds && this.wait <= 0) for (let b = 0; b < this.cast.length; b++) {
+      if (o.levels[b] <= .01 || this.freed[b] || this.many(b)) continue;
+      this.arrive(b, o);
+      this.wait = .04;
+      break;
+    }
     // More or fewer of them: one after the other, never all at once.
     if (this.wait <= 0) for (let b = 0; b < this.cast.length; b++) {
       const kind = KIND[this.cast[b].kind], mine = this.many(b), want = this.sounds && o.levels[b] <= .01 ? 0 : Math.max(0, amount(o.levels[b] ?? 1, kind.many * (o.density ?? 1)) - this.freed[b]);
-      if (mine < want) { this.arrive(b, o); this.wait = this.time < 2 ? 0 : kind.many > 2 ? .35 : 1.1; break; }
+      if (mine < want) { this.arrive(b, o); this.wait = this.time - this.entered < 2 ? 0 : kind.many > 2 ? .35 : 1.1; break; }
       if (mine > want) { let last: Animal | undefined; for (const a of this.all) if (!a.sound && a.band === b && !a.leaving && !a.guest && (!last || a.nth >= last.nth)) last = a; last!.leaving = true; this.wait = .4; break; }
     }
     if (this.sounds) this.accompany(o, s, c);
     this.together(dt, o);
     this.passing(dt, o, s, c);
     for (const a of this.all) this.swim(a, dt, o, s, c);
+    if (o.eye && o.view && o.vertical) this.returnCurrent(dt, o, s, c, o.eye, o.view, o.vertical);
     makeRoom(this.all, o, s, c);
     // Whoever has gone far enough is forgotten.
     let n = 0; for (const a of this.all) if (!a.leaving || a.age < 1 || Math.hypot(a.p[0] - o.x, a.p[2] - o.z) < 30) this.all[n++] = a; this.all.length = n;
     for (let b = 0; b < 4; b++) this.was[b] = o.notes[b] ?? 0;
+  }
+  // Allow passes. Only when the whole family has been out of sight for
+  // several seconds does the current bring one swimmer back into the arc.
+  private returnCurrent(dt: number, o: Around, s: number, c: number, eye: readonly number[], v: readonly number[], vertical: number) {
+    for (let b = 0; b < 4; b++) {
+      let lead: Animal | undefined;
+      for (const a of this.all) {
+        if (a.band !== b || a.guest || a.sound || a.leaving) continue;
+        const dx = a.p[0] - o.x, dz = a.p[2] - o.z;
+        const x = c * dx + s * dz - eye[0], y = a.p[1] - eye[1], z = c * dz - s * dx - eye[2];
+        const depth = -(v[2]*x + v[5]*y + v[8]*z);
+        if (a.hand || (Math.abs(v[0]*x + v[3]*y + v[6]*z) < depth * o.wide * .92 &&
+                       Math.abs(v[1]*x + v[4]*y + v[7]*z) < depth * vertical * .92)) {
+          lead = undefined;
+          break;
+        }
+        if (!lead || a.nth < lead.nth) lead = a;
+      }
+      this.outside[b] = lead ? this.outside[b] + dt : 0;
+      if (!lead || this.outside[b] <= 3) continue;
+      const p = lead.p, x = ENTRY[b] * 1.45, z = -3.6 - b * .8;
+      const dx = o.x + c*x - s*z - p[0], dz = o.z + s*x + c*z - p[2];
+      const dy = Math.max(o.y + .65, o.sky ? CLOUDS : o.floor.land(p[0], p[2]) + .65) - p[1];
+      const flow = dt * ease(clamp((this.outside[b] - 3) / 2)) * Math.min(1.5, 2.2 / Math.max(.1, Math.hypot(dx, dy, dz)));
+      p[0] += dx * flow; p[1] += dy * flow; p[2] += dz * flow;
+    }
   }
   private accompany(o: Around, s: number, c: number) {
     for (const a of this.all) if (a.sound && !a.leaving) {
@@ -208,7 +255,7 @@ export class Life {
       if (n >= sound.many) continue;
       const index = this.sounds!.indexOf(sound), side = index % 2 ? 1 : -1;
       const off = side * (1.7 + .3 * (index % 4)) + .55 * Math.sin(n * 2.4);
-      const z = (this.time < 2 ? -6 : -12) + .72 * Math.cos(n * 1.7);
+      const z = (this.time - this.entered < 2 ? -6 : -12) + .72 * Math.cos(n * 1.7);
       const a = this.make(kind, index % 4, n, false,
         [o.x + c * off - s * z, kind.gait === 'flight' && !o.sky ? UP + 2.2 : Math.min(o.y + 1.4, o.sky ? CLOUDS + 8 : UP - .5), o.z + s * off + c * z],
         o.way + side * .6, kind.pace);
