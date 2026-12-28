@@ -20,9 +20,9 @@
 .studio nav{margin:22px 0 10px;border-bottom:1px solid #ffffff35}
 .studio nav button{justify-content:center;min-width:48px}
 .studio [aria-pressed=true]{color:#ffe3ac;box-shadow:inset 0 -2px}
-.studio .places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:2px 12px}
-.studio .places button{text-align:left;gap:8px;font-size:15px;line-height:1.25}
-.studio .places span{flex:none;width:24px;height:22px;border-radius:70% 40% 55% 30%;transform:rotate(-16deg)}
+.studio .studio-places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:2px 12px}
+.studio .studio-places button{text-align:left;gap:8px;font-size:15px;line-height:1.25}
+.studio .studio-places span{flex:none;width:24px;height:22px;border-radius:70% 40% 55% 30%;transform:rotate(-16deg)}
 .studio .entry{border-top:1px solid #ffffff24;padding:14px 0}
 .studio .entry strong{font-weight:550}
 .studio .exercise{align-items:baseline;flex-direction:column;gap:4px}

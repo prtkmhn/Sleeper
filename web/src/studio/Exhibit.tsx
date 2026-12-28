@@ -29,7 +29,7 @@ export default function Exhibit() {
     return () => { active = false; world?.destroy(); document.removeEventListener('visibilitychange', visibility); };
   }, [id]);
   return <main className="studio exhibit">
-    <header><a href={'/?studio&sea='+id}>← Studio</a><span>{INSTRUMENTS[band]}</span></header>
+    <header><a href={'/?studio&sea='+id}>Studio</a><span>{INSTRUMENTS[band]}</span></header>
     <h2>{animal.name}</h2>
     <canvas ref={canvas} aria-label={animal.name} onPointerDown={e=>{
       drag.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId);

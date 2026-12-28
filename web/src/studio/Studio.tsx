@@ -6,6 +6,7 @@ import { CAST, KIND } from '../world/ocean/kinds';
 import { INSTRUMENTS, skyWorld } from '../world/ocean/ensemble';
 import './studio.css';
 
+function Arrow() { return <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M1 11 11 1 M2 1h9v9" fill="none" stroke="currentColor" strokeWidth="1.4"/></svg>; }
 const seaId = new URLSearchParams(location.search).get('sea') ?? '';
 const songs = worldSongs().flatMap(group => group.songs);
 const groups = ['All', 'Water', 'Sky', 'Deep'] as const;
@@ -37,13 +38,13 @@ export default function Studio() {
       <small>01　/　Worlds</small>
       <h1>{stage.name}</h1>
       <p>{stage.line}</p>
-      <a className="swim" href={sea}>Swim here <span>↗</span></a>
+      <a className="swim" href={sea}>Swim here <span><Arrow/></span></a>
       <a href={sea+'&measure'}>Measure this swim</a>
       <nav aria-label="Filter worlds">{groups.map(g=><button key={g} aria-pressed={group===g} onClick={()=>{
         filter(g);
         if(g!=='All' && waters(id)!==g) choose(OCEAN_SONGS.find(i=>waters(i)===g)!);
       }}>{g}</button>)}</nav>
-      <div className="places">{OCEAN_SONGS.filter(i=>group==='All'||waters(i)===group).map(i=>{
+      <div className="studio-places">{OCEAN_SONGS.filter(i=>group==='All'||waters(i)===group).map(i=>{
         const w=stageFor(i)!;
         return <button key={i} aria-pressed={i===id} onClick={()=>choose(i)}>
           <span style={{background:'linear-gradient(170deg,'+w.look.palette.slice(0,3).reverse().join(',')+')'}}/>{w.name}
@@ -52,11 +53,11 @@ export default function Studio() {
     </section>
     <section><small>02　/　{stage.name}</small><h2>Meet the players</h2>
       <p>Choose a companion for a closer look. Drag sideways to turn it and use the speed control to study its stroke.</p>
-      {CAST[id].map((c,n)=><a className="entry" key={n} href={sea+'&inspect='+n}><strong>{KIND[c.kind].name}</strong><span>{INSTRUMENTS[n]}　↗</span></a>)}
+      {CAST[id].map((c,n)=><a className="entry" key={n} href={sea+'&inspect='+n}><strong>{KIND[c.kind].name}</strong><span>{INSTRUMENTS[n]}　<Arrow/></span></a>)}
     </section>
     <section><small>03　/　Listening room</small><h2>Hear what changes</h2>
       <p>Switch between the original, solo, mute and focus at the same point in the song. The live example uses its own piano. Lullaby uses experimental separation with audible quality concerns.</p>
-      <a className="entry" href="/listen/"><strong>Compare the prototypes</strong><span>2 excerpts　↗</span></a>
+      <a className="entry" href="/listen/"><strong>Compare the prototypes</strong><span>2 excerpts　<Arrow/></span></a>
       <p>These are comparison clips. The ocean preserves the stereo recordings and adjusts the accompaniment.</p>
       <label htmlFor="score">Explore the 85 live arrangements</label>
       <select id="score" value={song} onChange={e=>select(e.target.value)}>
@@ -66,7 +67,7 @@ export default function Studio() {
       {CAST[id].map((c,n)=><div key={n} className="entry"><strong>{INSTRUMENTS[n]}</strong><span>{instruments.has(c.voice) ? 'In the score' : 'Added companion'}</span></div>)}
     </section>
     <section><small>04　/　Review in {stage.name}</small><h2>Try it on your phone</h2>
-      {exercises.map(([page,label,task])=><a key={page} className="entry exercise" href={sea+'&review='+page}><strong>{label}　↗</strong><span>{task}</span></a>)}
+      {exercises.map(([page,label,task])=><a key={page} className="entry exercise" href={sea+'&review='+page}><strong>{label}　<Arrow/></strong><span>{task}</span></a>)}
     </section>
     <footer>Preview only · Selecting a world opens it in Lull and updates your last visit on this device.</footer>
   </main>;
