@@ -27,7 +27,8 @@ export function Names({ ride, now, room, back, onSong }: { ride: OceanView; /** 
       }
       // They glide to their places and never jump, also when the picture turns under them.
       const k = still.matches ? 1 : 1 - Math.exp(-dt * 10);
-      for (const n of names) { let p = shown.get(n.id); if (!p) shown.set(n.id, p = { x: n.x, y: n.y }); p.x += (n.x - p.x) * k; p.y += (n.y - p.y) * k; const el = refs.current.get(n.id); if (el) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; }
+      // Half pixels preserve the 44 px hit height in the browser’s transformed rectangles.
+      for (const n of names) { let p = shown.get(n.id); if (!p) shown.set(n.id, p = { x: n.x, y: n.y }); p.x += (n.x - p.x) * k; p.y += (n.y - p.y) * k; const el = refs.current.get(n.id); if (el) el.style.transform = `translate(${Math.round(p.x * 2) / 2}px,${Math.round(p.y * 2) / 2}px) translate(-50%,-50%)`; }
     };
     put(performance.now()); everyFrame.add(put); return () => { everyFrame.delete(put); };
   }, [ride, ids, room.x0, room.x1, room.y0, room.y1]);

@@ -14,3 +14,12 @@ The [integration review](ocean-review.md) links to the measurements and repeatab
 - [ ] Review every family at close range in motion and in silhouette, especially bells, wings and tails. Check for edge clipping, fast avoidance, labels changing school member, transitions between detail levels and limbs crossing. The tests use approximate body volumes. Review the rider's contact with the mount in hard turns.
 - [ ] Swim long routes at arbitrary headings in every sea, including the close approach in Fire, edges of arches, ice, cliffs, low sun and the end of the timer. Check the repeating terrain and occasional crowded words by eye. The ten-minute tests cover the simulation.
 - [ ] Keep the release on hold until the owner has tried it on a phone and explicitly approved going live.
+
+## Rework preview · astra/lull-rework
+
+[Review the changes and checks](rework.md). The combined run passed 1,504 tests in 126 files. The production build passed with the existing large chunk warning. Individual worktrees had timeouts during concurrent software rendering. The device and listening checks above remain open.
+
+- [ ] Review Studio’s Ice Cave quartet, Lullaby experiment and rain comparisons before changing the catalogue. Stereo recordings still carry their embedded parts. No claim of independent isolation across those recordings. The softened field recording is a preview only.
+- [ ] Check audibility during quiet passages, including when a player rests, and check nature hiss on headphones. The opening counts are note events, not a listening test.
+- [ ] Review the jellyfish near the screen edges and during overlap, feathers, tails and the rider at full device resolution. The companion distance test covers simulated paths, not every camera angle.
+- [ ] Check fresh starts, interrupted navigation and returning to a manual song on an iPhone. Keep production on hold.

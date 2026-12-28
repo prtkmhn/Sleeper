@@ -22,7 +22,7 @@ def check(browser, width, height):
           const updates = (await read('/src/world/pace.ts')).everyFrame;
           const ride = lullWorld.ride;
           window.advance = dt => {
-            ride.later(dt, true);
+            ride.later(dt, dt !== 2);
             for (const tick of updates) tick(performance.now());
             return [ride.at, music.getSession().modeId];
           };
@@ -36,25 +36,36 @@ def check(browser, width, height):
     page.evaluate("music.selectMode('rain')")
     page.wait_for_function("music.getSession().modeId==='rain'")
     for destination, title in [('study', 'Study'), ('ice', 'Ice Cave')]:
-        page.keyboard.press('m')
-        page.locator('.ocean-world').tap()
+        print(width, 'opening map for', title, flush=True)
+        if not page.locator('.ocean-five[data-on]').count():
+            page.keyboard.press('m')
+        # Keep controls awake during a slow software draw, as a keyboard user can.
+        page.locator('.ocean-five[data-on] button').first.focus()
+        heading = page.locator('.ocean-world')
+        heading.wait_for(state='visible')
+        assert heading.locator('span').evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= 52'), 'Clipped destination'
+        heading.tap()
         page.evaluate('advance(2)')
         page.wait_for_selector('.sea-names')
         page.evaluate('advance(.1)')
         page.wait_for_timeout(350)
         labels = page.locator('.sea-names button')
         assert labels.count() == 18
-        assert labels.evaluate_all("""buttons => buttons.every(b => {
+        misses = labels.evaluate_all("""buttons => buttons.flatMap(b => {
           const r = b.getBoundingClientRect();
-          return r.height >= 44 && r.width >= 44 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          const top = document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return r.height >= 44 && r.width >= 44 && b.contains(top) ? [] : [[b.innerText,r.width,r.height,top?.outerHTML.slice(0,120)]];
         })""")
+        assert not misses, misses
         page.get_by_role('button', name=title, exact=True).tap()
         page.wait_for_function("id => advance(.2)[0]===id", arg=destination, polling=120)
         assert page.evaluate('advance(3)') == [destination, destination]
     page.evaluate("music.selectMode('lullaby')")
     page.wait_for_function("music.getSession().modeId==='lullaby'")
     assert page.evaluate('advance(2)') == ['ice', 'lullaby']
-    page.reload()
+    print(width, 'reloading', flush=True)
+    page.reload(wait_until='commit')
+    page.wait_for_load_state('load')
     ready()
     assert page.evaluate('advance(1)') == ['ice', 'lullaby']
     assert not errors, errors

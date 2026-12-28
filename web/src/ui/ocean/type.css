@@ -31,7 +31,7 @@
   white-space:normal; text-align:center; text-wrap:balance; overflow-wrap:anywhere;
   transition:opacity var(--settle),transform var(--settle);
 }
-.ride.ocean .ocean-name button { margin:0 0 0 4px; width:44px; }
+.ride.ocean .ocean-name button[aria-pressed] { margin:0 0 0 4px; width:44px; }
 .ride.ocean .ocean-line { animation:none; font-size:var(--item); }
 .ride.ocean .ocean-line > span:not(:empty), .ride.ocean .ocean-finger { display:block; animation:ocean-come var(--settle) both; }
 .ride.ocean .ocean-finger[data-how=ocean-pull] i { animation-name:show-lift; }
