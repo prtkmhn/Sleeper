@@ -499,6 +499,7 @@ export class LullEngine {
   private hush = 0;
   private mask: NoiseFader;
   private bandGain = 0;
+  private recordingSpace = 1;
   private balance?: Balance;
   private hushGain = 0;
   private hushColor: NoiseColor = 'pink';
@@ -1268,6 +1269,16 @@ export class LullEngine {
     friends.on = bed.strands.on;
     friends.spatial = bed.bends;
     for (let k = 0; k < 4; k++) friends.audible[k] = bed.bends && this.trims[CARRIERS[k]] === 0 ? 0 : 1;
+    // Only a deliberately raised, present accompaniment makes space in
+    // the stereo mix. Preserve unedited playback and leave live parts alone.
+    let focus = 0;
+    if (bed.bends && !songs.on && friends.active && this.songMix.animals > 0) {
+      for (let k = 0; k < 4; k++) {
+        const boost = (this.trims[CARRIERS[k]] ?? 1) - 1;
+        focus = Math.max(focus, Math.min(1, boost) * Math.min(1, friends.level[k] * 5));
+      }
+    }
+    const space = 1 - .29 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
     this.telemetry.pace = friends.on ? friends.pace : undefined;
@@ -1318,8 +1329,10 @@ export class LullEngine {
       if (bedL) {
         // The page fades old and new recordings itself, so they stay outside the glide above.
         bed.tick(bedL[i], bedR![i]);
-        a += bed.left * b.mixer.recording;
-        c += bed.right * b.mixer.recording;
+        // Ease out over a phrase so gaps between notes do not pump.
+        this.recordingSpace += (space - this.recordingSpace) * (space < this.recordingSpace ? 13 : 2) / this.sr;
+        a += bed.left * b.mixer.recording * this.recordingSpace;
+        c += bed.right * b.mixer.recording * this.recordingSpace;
         if (together) friends.hear(bed.left, bed.right);
       }
       if (friends.active) {
