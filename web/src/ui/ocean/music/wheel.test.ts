@@ -85,3 +85,33 @@ it('never lets an old decoder start a song after a new destination', async () =>
   expect(output.choose).not.toHaveBeenCalled();
   expect(output.quiet).toHaveBeenLastCalledWith(false);
 });
+
+it('a short drag can stop a coast without losing the clicked name', async () => {
+  const { wheel, output } = setup();
+  wheel.begin();
+  wheel.release(0);
+  await vi.advanceTimersByTimeAsync(550);
+  expect(output.choose).not.toHaveBeenCalled();
+  wheel.turn(4);
+  await vi.advanceTimersByTimeAsync(110);
+  wheel.begin();
+  await vi.advanceTimersByTimeAsync(700);
+  expect(output.choose).not.toHaveBeenCalled();
+  wheel.release(0);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(output.click).toHaveBeenCalledTimes(2);
+  expect(output.choose.mock.calls).toEqual([['song-2']]);
+});
+
+it('a superseded slow fetch cannot leave the new song muted', async () => {
+  let active = true;
+  const { output } = setup(() => new Promise<boolean>(() => {}));
+  const wheel = new Wheel(list, 0, { ...output, valid: () => active });
+  wheel.turn(1);
+  await vi.advanceTimersByTimeAsync(510);
+  active = false;
+  await vi.advanceTimersByTimeAsync(140);
+  expect(output.quiet).toHaveBeenLastCalledWith(false);
+  expect(output.waiting).not.toHaveBeenCalledWith(true);
+  wheel.close();
+});

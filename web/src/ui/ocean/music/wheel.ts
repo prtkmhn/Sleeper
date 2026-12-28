@@ -53,7 +53,18 @@ export class Wheel {
     this.pending = false;
     this.output.waiting(false);
   }
-  begin() { this.interrupt(); this.mute(true); }
+  begin() {
+    const resume = this.pending;
+    this.interrupt();
+    this.pending = resume;
+    this.mute(true);
+  }
+  /** A short second drag can stop the coast without abandoning the last
+   * name that actually clicked. A drift from rest remains a no-op. */
+  release(by: number) {
+    if (by || this.pending) this.turn(by);
+    else this.close();
+  }
   turn(n: number) {
     this.interrupt();
     if (!this.songs.length) return this.mute(false);
