@@ -2,7 +2,7 @@ import { savedMix } from '../../../core/mix';
 // Every fader there is, for the pages behind Sound: the whole song, everybody who plays in it, every sound of nature, the noise and the tone.
 import { useRef } from 'react';
 import { player } from '../../../audio/player';
-import { isSea, mixFor, mixLimit, NATURE_NAMES, natureLevel, unfold, type MixKey, type NatureName } from '../../../core/mix';
+import { isSea, mixFor, mixLimit, NATURE_NAMES, natureFrom, natureLevel, natureTravel, unfold, type MixKey, type NatureName } from '../../../core/mix';
 import { modeById } from '../../../core/modes';
 import { stageFor } from '../../../core/stage';
 import type { Part } from '../../../core/types';
@@ -16,7 +16,7 @@ import { playersAt } from '../../../world/ocean/ensemble';
 import { levelOf, setLevel, natureNow, putNature } from './level';
 
 export interface Fader {
-  id: string; name: string; animal?: string; /** 0..1 along its bow. */ value: number; /** Where it is as written. */ rest?: number; set(v: number): void; done?(): void;
+  id: string; name: string; animal?: string; /** Which part of the song it holds. */ piece?: string; /** 0..1 along its bow. */ value: number; /** Where it is as written. */ rest?: number; set(v: number): void; done?(): void;
   /** An animal's part: it can also play more or fewer notes, and have a place. */ part?: Part;
   /** It can be heard alone. */ alone?: boolean; /** What its two ends are called, when it is no question of loud and soft. */ ends?: readonly [string, string];
 }
@@ -26,8 +26,8 @@ export interface Group { name: string; list: Fader[] }
 const FAMILY = [{ id: 'sea', name: 'The sea', first: 'waves', of: NATURE_NAMES.filter(isSea) }, { id: 'weather', name: 'The weather', first: 'rain', of: NATURE_NAMES.filter((n) => !isSea(n)) }] as const;
 
 export function instrumentRows(world: string, song: string, st: ReturnType<typeof useSettings>): Fader[] {
-  return playersAt(world).map(({ id, part, name, animal }) => ({
-    id, name, animal, part, alone: true, value: levelOf(id, song, st) / 2, rest: .5,
+  return playersAt(world).map(({ id, part, name, animal, piece }) => ({
+    id, name, animal, piece, part, alone: true, value: levelOf(id, song, st) / 2, rest: .5,
     set: value => setLevel(id, value * 2),
     done: () => player.conduct({ kind: 'feature', part }),
   }));
@@ -60,7 +60,7 @@ export function useSounds() {
   const sounds = [...NATURE_NAMES].sort((a, b) => +(b in (stage?.ambience ?? {})) - +(a in (stage?.ambience ?? {}))).map((n): Fader => ({ id: n, name: nameOf(n), alone: true, value: level(n), rest: natureLevel(id, n, written, {}) || undefined, set: (v) => putNature(n, v) }));
   const noise: Fader = { id: 'noise', name: `${cap(st.hushColor)} noise`, alone: true, value: st.hush, set: (v) => setHush(v) };
   const groups: Group[] = [
-    { name: 'All of it', list: [{ id: 'volume', name: 'Volume', value: st.volume, set: setVolume }, whole('music', 'All music'), whole('recording', 'Recording', { alone: true }), whole('animals', 'All animals'), whole('ambience', 'All nature'), whole('melody', 'Melody'), whole('bass', 'Bass'), whole('rhythm', 'Beat', { alone: true })] },
+    { name: 'All of it', list: [{ id: 'volume', name: 'Volume', value: st.volume, set: setVolume }, whole('music', 'All music'), whole('recording', 'Recording', { alone: true }), whole('animals', 'All animals'), whole('ambience', 'All nature', { value: natureTravel(mix.ambience), rest: natureTravel(written.ambience), set: (v) => setMixLevel('ambience', natureFrom(v)) }), whole('melody', 'Melody'), whole('bass', 'Bass'), whole('rhythm', 'Beat', { alone: true })] },
     { name: 'Who plays', list: cast },
     { name: 'Nature', list: [...FAMILY.map(family), ...sounds, noise] },
     { name: 'Tone', list: [

@@ -24,8 +24,8 @@ The [integration review](ocean-review.md) links to the measurements and repeatab
 - [ ] Review the jellyfish near the screen edges and during overlap, feathers, tails and the rider at full device resolution. The companion distance test covers simulated paths, not every camera angle.
 - [ ] Check fresh starts, interrupted navigation and returning to a manual song on an iPhone. Keep production on hold.
 
-The ordered work and acceptance evidence are in [the rework checklist](REWORK-CHECKLIST.md).
+The ordered work and acceptance evidence are in [the rework checklist](MASTER-REWORK.md).
 
-- [x] Acceptance checks 01–04 on astra/lull-rework. See the checklist for evidence and limits.
-- [ ] Next, 05–06. The local Lullaby demonstration has a piano estimate and a remainder. Four clean parts are unproven. Keep the existing recording. Do not approve a replacement from scheduling or level tests alone. The three owner listening references are outstanding.
+- [ ] Listen to the four pieces on a phone and headphones: Lullaby, Ice Cave and one live song. Items 01–06 wait for it.
+- [ ] 05–06, before the pieces: The local Lullaby demonstration has a piano estimate and a remainder. Four clean parts are unproven. Keep the existing recording. Do not approve a replacement from scheduling or level tests alone. The three owner listening references are outstanding.
 - [ ] Continue 07–22 in checklist order. Include time together in the picture, which regressed in one Ice Cave clip despite the earlier arrival. Preserve the device and listening gates.

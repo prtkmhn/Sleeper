@@ -3,6 +3,8 @@ import { SOUND_NAME, toThing, type SeaMix } from './heard';
 import { CAST, KIND } from './kinds';
 
 export const INSTRUMENTS = ['Strings', 'Clarinet', 'Piano', 'Flute'] as const;
+/** The part of the song each of them holds: a recording is one finished sound, so these are its registers and not its instruments. */
+export const PIECES = ['deep', 'warm', 'melody', 'bright'] as const;
 export const PLAYERS = ['bass', 'pad', 'bells', 'arp'] as const;
 export type Effect = NatureName | 'noise';
 export const WATER: Record<Effect, string> = {
@@ -31,7 +33,7 @@ export function effects(sky: boolean, color: string, mix?: SeaMix) {
 export function playersAt(at: string) {
   const cast = CAST[at] ?? CAST.focus;
   return PLAYERS.map((part, band) => ({
-    part, id: 'player-' + part, name: INSTRUMENTS[band], animal: KIND[cast[band].kind].name,
+    part, id: 'player-' + part, name: INSTRUMENTS[band], piece: PIECES[band], animal: KIND[cast[band].kind].name,
   }));
 }
 export function castList(at: string, color: string) {

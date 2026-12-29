@@ -10,6 +10,10 @@ const floor: Record<NoiseColor, [number, number]> = {
   blue: [-20.67, -26.15], violet: [-18.32, -25.46], grey: [-24.99, -25.38],
   green: [-23.83, -23.78], deep: [-23.44, -24.11], soft: [-20.91, -20.91],
 };
+/** The Noise slider: heard from the first quarter on, and as loud as ever at the top. */
+export const noiseLevel = (v: number) => Math.max(0, v) ** 1.2;
+/** The Animals slider, 0..2: silent, the balance the songs start with at a half, and on without a stop to in front of the music. */
+export const animalsGain = (v: number) => v <= .5 ? 1.24 * Math.max(0, v) : .62 * (2 / .62) ** ((v - .5) / 1.5);
 export const dbGain = (db: number) => 10 ** (db / 20);
 export function noiseGain(color: NoiseColor, sr: number) {
   const [low, high] = floor[color], measured = low + (high - low) * Math.log2(sr / 24000);

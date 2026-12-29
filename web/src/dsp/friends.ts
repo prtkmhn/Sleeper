@@ -431,7 +431,7 @@ export class Friends {
       }
       l += a * h; r += b * h;
     }
-    const g = this.gain * this.open * Math.min(1.5, this.touch);
+    const g = this.gain * this.open * Math.min(this.spatial ? 2 : 1.5, this.touch);
     const ref = this.gain * this.open * .62 * 2.398;
     this.referenceL = refL * ref;
     this.referenceR = refR * ref;

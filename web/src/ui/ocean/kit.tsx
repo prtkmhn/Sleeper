@@ -1,5 +1,6 @@
 // What every page of the one ocean is made of. The sea is the page: no box, no ring, no line that glows. A few large words lie on the
 // water, a thin bow under a word says how much, and at the bottom stand the same five words, always in the same place.
+import { wakeForMix } from '../../state/session';
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Glyph, type GlyphName } from '../ride/glyphs';
 import { guess, usePause, usePull, useRide, type Box, type PageId } from '../ride/kit';
@@ -55,13 +56,17 @@ export function Sheet({ title, door, more, children, scroll, bare, five = true, 
     <button type="button" className="ocean-back" aria-label="Back" onClick={onBack ?? back}><Glyph name="chevron-left" size={30} /></button>
     {gear && <button type="button" className="ocean-gear" aria-label="Settings and more" onClick={() => go('gear' as PageId)}><Glyph name="settings" size={26} /></button>}
     <h2 id="ocean-heading" className={bare ? 'ocean-title picker-sr-only' : 'ocean-title'}>{title}</h2>
-    <div className={scroll ? 'page-body scroll' : 'page-body'}>{typeof children === 'function' ? children(box) : children}</div>
+    <div className={scroll ? 'page-body scroll' : 'page-body'} {...(door === 'sound' && WAKES)}>{typeof children === 'function' ? children(box) : children}</div>
     {(five || more) && <div className="ocean-foot">
       {more && <div className="ocean-also" role="group" aria-label={`More ${title}`}>{more.map((m) => <button key={m.label} type="button" aria-pressed={m.on} onClick={m.onClick}>{m.label}</button>)}</div>}
       {five && <Five on={door} onDoor={(id) => go(id as PageId)} onClose={close} />}
     </div>}
   </div>;
 }
+
+/** Letting go of a slider is a touch the phone lets us start the music with. Moving it is not. */
+const wakes = (e: { target: EventTarget }) => { if ((e.target as Element).closest?.('[role=slider],input[type=range],.level-step,.mix-more,.noise-colours')) wakeForMix(); };
+const WAKES = { onPointerUp: wakes, onKeyUp: wakes };
 
 /** Where the thread hangs: a shallow bow, like a line between two posts. */
 const hang = (u: number) => 6 + 7 * Math.sin(Math.PI * u);

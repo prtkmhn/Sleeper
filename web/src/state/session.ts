@@ -437,12 +437,14 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     const start = now - state.sessionProgress * duration;
     set({ sessionStartedAt: start, timerEndsAt: start + duration });
   }
+  paused = false;
   recompute(changed);
   player.play();
   updateMediaSession();
 }
 
 export function pause(): void {
+  if (state.playing) paused = true;
   if (state.sessionId === 'wakeup') quietAlarm();
   playRequest++;
   window.clearTimeout(fadeTimer);
@@ -586,6 +588,18 @@ function tick(): void {
   followDay(now);
   recompute();
 }
+
+/** A hand on a slider wants to hear something. The first one of a visit starts the music, and a sound the phone has put
+ * to sleep wakes again. After Pause it stays quiet: that was asked for. Call it inside the touch, never while it moves. */
+export function wakeForMix(): void {
+  const { playing, starting } = state;
+  if (starting) return;
+  if (playing) { if (player.state !== 'running') void recoverAudio(); return; }
+  if (!paused) void play(state.modeId, true);
+}
+export const mixIsPaused = (): boolean => paused && !state.playing && !state.starting;
+/** Somebody pressed Pause, or the timer ran out, since the music last played. */
+let paused = false;
 
 export function setTune(v: number): void {
   const id = soundingModeId();

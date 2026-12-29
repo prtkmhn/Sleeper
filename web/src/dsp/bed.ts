@@ -1,6 +1,7 @@
 // The recorded music under a song, as the engine sees it: what is playing now, which notes fit it, how loud it stands,
 // and which layers the calm-to-full slider lets in on top. The page plays the files (audio/beds.ts); their sound comes in as the worklet's input.
 import type { StageBand } from './stage-band';
+import { Pieces } from './pieces';
 import { Rotation } from './rotation';
 import { Strands } from './strands';
 
@@ -70,9 +71,18 @@ export class Bed {
   private rotation: Rotation;
   /** The four parts of the recording, for the animal that carries it. */
   readonly strands: Strands;
+  /** The one ocean: the song in four pieces, one for each animal. */
+  readonly pieces: Pieces;
+  /** The song before the animals' sliders, at the same moment: what the animals' own notes stand under. */
+  wholeL = 0;
+  wholeR = 0;
+  private whole = [0, 0];
+  private known = -1;
+  /** Seconds the pieces take: the beat that is heard is this much older than the clock. */
+  private get late() { return this.bends ? this.pieces.delay / this.sr : 0; }
   /** How loud the listener has set each of them. */
   faders: number[] = [1, 1, 1, 1];
-  constructor(private sr: number) { this.rotation = new Rotation(sr, 3); this.strands = new Strands(sr); }
+  constructor(private sr: number) { this.rotation = new Rotation(sr, 3); this.strands = new Strands(sr); this.pieces = new Pieces(sr); }
 
   plan(p: BedPlan) { this.cues = p.cues; this.tempo = p.tempo; this.wait = p.wait; }
 
@@ -154,13 +164,13 @@ export class Bed {
   eighths(swing = 0): number | undefined {
     const c = this.front;
     if (!c?.beat) return undefined;
-    const beats = (this.time - c.zero - c.beat.first) * c.beat.bpm / 60, whole = Math.floor(beats);
+    const beats = (this.time - this.late - c.zero - c.beat.first) * c.beat.bpm / 60, whole = Math.floor(beats);
     return whole * 2 + (beats - whole >= 0.5 + swing ? 1 : 0);
   }
   /** Beats since its first bar line, with their fraction. */
   get beats(): number | undefined {
     const c = this.front;
-    return c?.beat ? (this.time - c.zero - c.beat.first) * c.beat.bpm / 60 : undefined;
+    return c?.beat ? (this.time - this.late - c.zero - c.beat.first) * c.beat.bpm / 60 : undefined;
   }
   get bpm(): number | undefined { return this.front?.beat?.bpm; }
 
@@ -172,6 +182,7 @@ export class Bed {
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
+    if (this.piece !== this.known) { this.known = this.piece; this.pieces.fresh(); }
     this.steps = this.bends && band.cadence !== undefined;
     this.beat = this.steps ? .75 : this.bass;
     // Only the recording is measured, before the slider and the hand change it.
@@ -193,6 +204,12 @@ export class Bed {
     this.sum += Math.abs(l) + Math.abs(r);
     this.strands.tick(l, r);
     l = this.strands.left; r = this.strands.right;
+    if (this.bends) {
+      this.pieces.tick(l, r);
+      l = this.pieces.left; r = this.pieces.right;
+      this.wholeL = this.whole[0] += this.pole * (this.pieces.dryL * this.now - this.whole[0]);
+      this.wholeR = this.whole[1] += this.pole * (this.pieces.dryR * this.now - this.whole[1]);
+    }
     l = this.lp[0] += this.pole * (l * this.now - this.lp[0]);
     r = this.lp[1] += this.pole * (r * this.now - this.lp[1]);
     if (this.turn > 0.001) {
@@ -204,6 +221,7 @@ export class Bed {
     }
     this.left = l;
     this.right = r;
+    if (!this.bends) { this.wholeL = l; this.wholeR = r; }
   }
-  rest() { this.left = this.right = 0; }
+  rest() { this.left = this.right = this.wholeL = this.wholeR = 0; }
 }

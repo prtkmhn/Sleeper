@@ -83,7 +83,7 @@ function report(row: ReturnType<typeof render>) {
   if (row.id) {
     if (!(row.animalsDb >= -8 && row.animalsDb <= -6 && row.natureDb >= -18 && row.natureDb <= -12)) failures.push(row);
   } else if (row.source && NOISE_COLORS.includes(row.source as NoiseColor)) {
-    const target = -19.65 + 40 * Math.log10(row.amount!);
+    const target = -19.65 + 24 * Math.log10(row.amount!);
     if (!(Math.abs(row.lufs! - target) < .45 && row.lufs! <= -19.2)) failures.push(row);
   } else if (!(row.lufs! >= -25.2 && row.lufs! <= -19.2)) failures.push(row);
 }

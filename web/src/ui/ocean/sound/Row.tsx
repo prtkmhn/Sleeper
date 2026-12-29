@@ -29,6 +29,7 @@ export function Row({ f, song, st, open, onOpen, alone, onAlone }: { f: Fader; s
     {f.alone && onOpen ? <button type="button" className="mix-name" aria-expanded={!!open} data-on={alone === f.id || undefined} onClick={onOpen}>{f.name}{f.animal && <small>{f.animal}</small>}</button> : <span className="mix-name">{f.name}{f.ends && <small>{f.ends[0]}, {f.ends[1].toLowerCase()}</small>}</span>}
     {bow}
     {open && <div className="mix-more">
+      {f.piece && <p className="mix-piece">Holds the {f.piece} part of the song</p>}
       <div className="ocean-also">
         <button type="button" aria-pressed={alone === f.id} aria-label={`Hear ${f.name} alone`} onClick={() => onAlone?.(alone === f.id ? undefined : f.id)}>Hear it alone</button>
         <button type="button" aria-label={f.value ? `Turn ${f.name} off` : `Bring ${f.name} back`} onClick={() => { if (alone === f.id) onAlone?.(); f.set(f.value ? 0 : previous.current); if (!f.value) f.done?.(); }}>{f.value ? 'Mute' : 'Unmute'}</button>

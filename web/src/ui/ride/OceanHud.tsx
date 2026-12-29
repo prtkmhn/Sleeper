@@ -27,6 +27,7 @@ import { Glyph } from './glyphs';
 import { say } from './hand';
 import { guess, kindVars, useUnit, type PageId } from './kit';
 import { OCEAN_MOVES, oceanHand, type OceanMove } from './ocean-hand';
+import { heardAt } from './heard-at';
 import './ride.css';
 import './pages.css';
 import './ocean.css';
@@ -42,8 +43,6 @@ const FIRST = 3, REST = 5200, IDLE = 2600, LATER = 26000;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const tried = (what: string) => { if (!settings.get().tried.includes(what)) settings.set((s) => ({ tried: [...s.tried, what] })); };
 const did = (move: OceanMove) => tried(move);
-/** How loud an animal plays its own notes: from a breath far off to a voice beside you. With the Animals fader where it starts, in the middle, it lies clearly over the song. */
-export const heardAt = (close: number, level: number) => clamp((.4 + 2.7 * close) * Math.sqrt(level), 0, 4);
 /** Nothing has played on this visit: the ocean still greets you. A page of help comes at most once on a visit, too. */
 const visit = { begun: false, tip: false };
 
@@ -106,7 +105,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride]);
   // Every family is heard as near as it is seen: far off a breath, beside you a voice.
   useEffect(() => {
-    const send = (touched = -1) => document.hidden ? undefined : ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, l > .02 && f.close > .02 ? f.voice : null, f.pan, heardAt(f.close, l), slot === touched); });
+    const send = (touched = -1) => document.hidden ? undefined : ride.heard.forEach((f, slot) => { const l = loud.current[slot] ?? 1; player.friend(slot, f.voice, f.pan, heardAt(f.close, l), slot === touched); });
     send(); const t = window.setInterval(send, 220);
     ride.onJoin = (slot) => send(slot); ride.onTune = (tune) => player.figure(tune);
     return () => { clearInterval(t); ride.onJoin = ride.onTune = undefined; noCrew(ride); for (let i = 0; i < 5; i++) player.friend(i, null, 0); };

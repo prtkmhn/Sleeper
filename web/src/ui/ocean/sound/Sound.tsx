@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { mixFor } from '../../../core/mix';
-import { resetTrims, setHush, setMixLevel, soundingModeId, useSession } from '../../../state/session';
+import { mixFor, natureFrom, natureTravel } from '../../../core/mix';
+import { mixIsPaused, resetTrims, setHush, setMixLevel, soundingModeId, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { isOcean, type OceanView } from '../../../world/ocean/view';
 import { castList, effects, skyWorld, PLAYERS } from '../../../world/ocean/ensemble';
@@ -38,7 +38,7 @@ export function Sound() {
   const levels = [
     { name: 'Music', value: mix.recording / 2, set: (v: number) => setMixLevel('recording', v * 2) },
     { name: 'Animals', value: mix.animals / 2, set: (v: number) => setMixLevel('animals', v * 2) },
-    { name: 'Nature', value: mix.ambience / 2, set: (v: number) => setMixLevel('ambience', v * 2) },
+    { name: 'Nature', value: natureTravel(mix.ambience), set: (v: number) => setMixLevel('ambience', natureFrom(v)) },
     { name: 'Noise', value: st.hush, set: (v: number) => setHush(v) },
   ];
   return <Sheet title="Sound" door="sound" scroll more={links}>
@@ -47,6 +47,7 @@ export function Sound() {
         <span>{level.name}</span><LevelControl {...level} />
       </div>)}
     </div>
+    {mixIsPaused() && <p className="page-note" role="status">Paused. Press Play to hear your changes.</p>}
     <div className="mix-actions">
       <button type="button" onClick={() => go('mix')}>Every slider</button>
       <button type="button" onClick={() => showAnimals(true)}>Mix by animal</button>
@@ -91,7 +92,7 @@ function Mixes({ ride, zoom, box, back }: { ride?: OceanView; zoom(to?: number):
     <div className="sound-masters" role="group" aria-label="Balance" style={{ top }}>
       <Master name="Music" height={height} value={mix.recording / 2} set={v => setMixLevel('recording', v * 2)} />
       <Master name="Animals" height={height} value={mix.animals / 2} set={v => setMixLevel('animals', v * 2)} />
-      <Master name="Nature" height={height} value={mix.ambience / 2} set={v => setMixLevel('ambience', v * 2)} />
+      <Master name="Nature" height={height} value={natureTravel(mix.ambience)} set={v => setMixLevel('ambience', natureFrom(v))} />
       <Master name="Noise" height={height} value={st.hush} set={v => setHush(v)} />
     </div>
     <div className="sound-cast" style={{ top: top + height + 56 }} role="group" aria-label="What sounds here">

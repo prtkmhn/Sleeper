@@ -1,4 +1,3 @@
-import { stageFor } from '../../../core/stage';
 // How much of each thing there is, 0 to 2, with 1 as the song is written: one measure for the rain, a voice and an animal, whatever fader stands behind it.
 import { DEFAULT_MIX, savedMix, mixFor, NATURE, NATURE_NAMES, natureLevel, SOFT, unfold, type MixKey, type NatureName } from '../../../core/mix';
 import { aloneMix } from '../../mixer/alone';
@@ -40,12 +39,10 @@ export function soloSound(id: number | string | null): void {
   const st = settings.get(), song = soundingModeId();
   const band = typeof id === 'number' ? id : PLAYERS.findIndex(part => id === 'player-' + part);
   if (typeof id === 'string' && band < 0) return hearOnly(aloneMix(id, song, st));
-  // Live voices originate inside the song. For a recording the extra
-  // voices are separate and the full recording must fall silent.
-  const live = !stageFor(song);
+  // Every animal holds a piece of the song, in a recording and in a live score: alone, that piece and its own notes are left.
   const trims = Object.fromEntries([
     ...[...NATURE_NAMES, ...PLAYERS].map(key => [key, key === PLAYERS[band] ? 1 : 0]),
-    ...(live ? [['monitorPlayer', band]] : []),
+    ['monitorPlayer', band],
   ]);
-  hearOnly({ mix: { recording: live ? 1 : 0, animals: mixFor(song, st).animals, ambience: 0 }, trims });
+  hearOnly({ mix: { recording: 1, animals: mixFor(song, st).animals, ambience: 0 }, trims });
 }

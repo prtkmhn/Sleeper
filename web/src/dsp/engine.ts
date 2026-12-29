@@ -1,4 +1,4 @@
-import { Balance, natureGain, NoiseFader } from './balance';
+import { animalsGain, Balance, natureGain, noiseLevel, NoiseFader } from './balance';
 import { voiceLead } from './voice-leading';
 import { MAX_HZ, MAX_MIDI, phraseRoot, songMidi } from './soft';
 import { LiveSongs } from './live-song';
@@ -395,9 +395,30 @@ export class LullEngine {
     t.flute = trims?.arp ?? 1;
     return t.strings !== 1 || t.clarinet !== 1 || t.piano !== 1 || t.flute !== 1;
   }
+  /** Strings, clarinet, piano, flute: whether this song is written for each of them. */
+  get ownPlayers(): readonly boolean[] {
+    if (this.owned.mode !== this.mode) {
+      const { orchestra: o, layers } = this.mode, has = (v: string) => o.melody === v || (layers.arp > 0 && o.arp === v) || o.sparkle === v;
+      this.owned = { mode: this.mode, list: [o.pad === 'strings' || has('strings'), has('clarinet'), has('piano'), has('flute')] };
+    }
+    return this.owned.list;
+  }
+  private owned: { mode?: ModeSpec; list: boolean[] } = { list: [] };
+  private recordingSpace = 1;
+  private playedAsked = 0;
+  private playedWritten = 0;
+  /** The written power of each of the four, for whoever reads it (live-song.ts), who also empties it. */
+  readonly playedBy = [0, 0, 0, 0];
+  /** Power of the recorded instruments since the last time, as the listener set them and as written. */
+  takePlayed(): readonly [number, number] {
+    const both = [this.playedAsked, this.playedWritten] as const;
+    this.playedAsked = this.playedWritten = 0;
+    return both;
+  }
   /** Another song, from nothing. Its chances are its own, so you know it again. */
   begin(mode: ModeSpec, params: SoundParams): void {
     this.composing = true;
+    this.playedAsked = this.playedWritten = 0; this.playedBy.fill(0);
     this.followPlayers();
     this.backing = this.space = this.headroom = 1;
     this.boosted = this.unboosted = 0;
@@ -510,7 +531,6 @@ export class LullEngine {
   private hush = 0;
   private mask: NoiseFader;
   private bandGain = 0;
-  private recordingSpace = 1;
   private balance?: Balance;
   private hushGain = 0;
   private hushColor: NoiseColor = 'pink';
@@ -1235,6 +1255,23 @@ export class LullEngine {
 
   // ---------------------------------------------------------------- audio
 
+  /** Every animal holds a real part of the song. Where a live song is written for its instrument it holds exactly that;
+   * everywhere else, and in every recording, a piece of the whole. Returns what the live players have to do. */
+  private readonly shared: LayerTrims & { monitorPlayer?: number } = {};
+  private sharePlayers(): LayerTrims & { monitorPlayer?: number } {
+    const trims = this.trims as LayerTrims & { monitorPlayer?: number }, { faders } = this.bed.pieces, live = this.songs.on, own = this.songs.own;
+    const alone = trims.monitorPlayer, { thin } = this.songs, real = live && alone !== undefined && own[alone] && thin[alone] < .5;
+    for (let k = 0; k < 4; k++) {
+      const key = CARRIERS[k], v = trims[key] ?? 1, plays = live && own[k];
+      // A part that hardly ever plays is not enough to hold: then the animal has its piece of the whole as well.
+      this.shared[key] = !plays || (alone !== undefined && !real) ? 1 : alone === k ? Math.min(2, v * this.songs.lift(k)) : v;
+      // Alone, a piece comes forward, so that also the quiet ones can be told.
+      faders[k] = real ? 1 : plays && alone === undefined ? 1 + (v - 1) * thin[k] : alone === k ? 2 * v : v;
+    }
+    this.shared.monitorPlayer = real ? alone : undefined;
+    return this.shared;
+  }
+
   private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number, bedL?: Float32Array, bedR = bedL) {
     const turn = this.turn; turn.begin(n);
     b.bank = this.bank;
@@ -1248,7 +1285,8 @@ export class LullEngine {
     // A song composed live comes in where the recording comes in, and stands still while nothing plays.
     bed.live = songs.on ? songs.cue(bed.time) : undefined;
     if (bed.live) bed.tempo = this.goal.tempo;
-    if (!this.isSilent && songs.render(n, bed.recorded, bed.bends ? this.trims : undefined)) {
+    const parts = bed.bends ? this.sharePlayers() : undefined;
+    if (!this.isSilent && songs.render(n, bed.recorded, parts)) {
       const { left, right } = songs;
       if (bedL) for (let i = 0; i < n; i++) { left[i] += bedL[i]; right[i] += bedR![i]; }
       bedL = left; bedR = right;
@@ -1280,16 +1318,12 @@ export class LullEngine {
     friends.on = bed.strands.on;
     friends.spatial = bed.bends;
     for (let k = 0; k < 4; k++) friends.audible[k] = bed.bends && this.trims[CARRIERS[k]] === 0 ? 0 : 1;
-    // Only a deliberately raised, present accompaniment makes space in
-    // the stereo mix. Preserve unedited playback and leave live parts alone.
+    // A raised animal that is heard playing its own notes gets a little room in a recording. Its piece of the song rises by
+    // more than this, so the whole never gets softer for turning something up.
     let focus = 0;
-    if (bed.bends && !songs.on && friends.active && this.songMix.animals > 0) {
-      for (let k = 0; k < 4; k++) {
-        const boost = (this.trims[CARRIERS[k]] ?? 1) - 1;
-        focus = Math.max(focus, Math.min(1, boost) * Math.min(1, friends.level[k] * 5));
-      }
-    }
-    const space = 1 - .29 * focus;
+    if (bed.bends && !songs.on && friends.active && this.songMix.animals > 0) for (let k = 0; k < 4; k++)
+      focus = Math.max(focus, Math.min(1, (this.trims[CARRIERS[k]] ?? 1) - 1) * Math.min(1, friends.level[k] * 5));
+    const space = 1 - .085 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
     this.telemetry.pace = friends.on ? friends.pace : undefined;
@@ -1304,7 +1338,7 @@ export class LullEngine {
       if (this.sampleClock++ % SUB === 0) {
         this.gain = this.smGate.tick(this.gateTarget) * this.smVolume.tick(this.volume);
         this.seaGain += ((this.trims.sea ?? 1) - this.seaGain) * 16 * SUB / this.sr;
-        this.hushGain += (this.hush * this.hush - this.hushGain) * 15 * SUB / this.sr;
+        this.hushGain += (noiseLevel(this.hush) - this.hushGain) * 15 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
         bed.ease(SUB / this.sr, this.tide, b);
         if (together) friends.ease(SUB, bed, this.bank, !!this.gateTarget, this.tide, b.bpm);
@@ -1312,7 +1346,7 @@ export class LullEngine {
         // generators. Leave them idle unless the listener brings them in.
         const glide = Math.min(1, (bed.bends ? 15 : 32) * SUB / this.sr);
         if (bed.bends) {
-          this.bandGain += (this.songMix.animals * 1.24 * accompaniment - this.bandGain) * glide;
+          this.bandGain += (animalsGain(this.songMix.animals) * accompaniment - this.bandGain) * glide;
           friends.touch = this.bandGain;
         }
         this.gardenWind += (wind - this.gardenWind) * glide;
@@ -1344,12 +1378,12 @@ export class LullEngine {
         this.recordingSpace += (space - this.recordingSpace) * (space < this.recordingSpace ? 13 : 2) / this.sr;
         a += bed.left * b.mixer.recording * this.recordingSpace;
         c += bed.right * b.mixer.recording * this.recordingSpace;
-        if (together) friends.hear(bed.left, bed.right);
+        if (together) friends.hear(bed.wholeL, bed.wholeR);
       }
       if (friends.active) {
         friends.tick();
         if (bed.bends && this.balance) {
-          this.balance.tick(bed.left, bed.right, friends.referenceL, friends.referenceR);
+          this.balance.tick(bed.wholeL, bed.wholeR, friends.referenceL, friends.referenceR);
           friends.left *= this.balance.gain;
           friends.right *= this.balance.gain;
         }
@@ -1536,6 +1570,9 @@ export class LullEngine {
           const power = (v.outL * v.outL + v.outR * v.outR) * base * base;
           this.boosted += power * gain * gain;
           this.unboosted += power * Math.min(1, gain * gain);
+          this.playedAsked += power * gain * gain;
+          this.playedWritten += power;
+          this.playedBy[v.inst === 'strings' ? 0 : v.inst === 'clarinet' ? 1 : v.inst === 'piano' ? 2 : 3] += power;
         }
         L += v.outL * g;
         R += v.outR * g;

@@ -2,15 +2,34 @@
 
 Work in order. Check a box only for the evidence described. A software capture does not establish real phone performance. A level change does not establish listening quality. Record failed checks and remaining work alongside the evidence. Production stays on hold.
 
+`[ ]` not started, `[~]` works in part or waits for a person or a device, `[!]` found broken, `[x]` proven as described.
+
+- [~] 00. Honest starting point: one branch, a full audit, one plan. The audit reopened 01 to 04: names and levels were right, but what was heard did not follow. The owner still has to choose the branch name and the order of the rest.
+
 ## Mixer and ensemble
-- [x] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
-- [x] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
-- [x] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
-- [x] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
+- [~] 01. Match the four named player controls to the current world across 18 worlds × 103 songs. Show the same controls for live scores and recordings. Verify levels, solo and mute without losing the saved mix.
+- [~] 02. Make Sound a conventional four-slider mixer. Keep exact percentages, individual instruments, nature, noise, tone, saved mixes and reset accessible without touching a fish. Check the small and large portrait layouts and landscape with real browser taps.
+- [~] 03. Prove that a change from the water, Sound or fine controls reaches only the intended source. Verify old saves, relaunch, travel, reset, restore and solo cancellation.
+- [~] 04. Audit visible companions separately from slider availability. Count loaded, visible, resting, muted and off-camera players through normal swimming for each combination. A rest must not remove a companion.
+
+### The sliders and the four pieces (01 to 03, 05, 06)
+
+What was wrong: the first touch of a slider made no sound; muting one animal changed a recording by 0.1 dB or less; turning one up made everything softer; Animals did nothing above 60 %; an animal's level hung on where it swam; a live song was 3 dB quieter as soon as one trim was not exactly 1.
+
+What it is now: `dsp/pieces.ts` cuts every song while it plays into deep, warm, melody and bright, one piece for each animal. The cuts follow the song and fall in the gaps between notes. Untouched, the four add up to the same song, 85 ms later. A live song keeps its real instruments where it has a proper part for them.
+
+Measured through the whole engine, 103 songs, seconds 12 to 20 of each, on the song alone without the animals' own notes: turning an animal off changes the song by a tenth or more in 401 of 412 cases. In the other 11 that part rests in those seconds, as in Focus (strings) and Deeper Focus (flute). In the old build the same measure gives exactly nothing for the two recordings tried. Turning an animal up never makes the whole more than 0.2 dB softer; it used to cost up to 2.9 dB. Repeat with `node --import tsx scripts/pieces.ts --shares` from `web`.
+
+Open:
+- Nobody has listened to it for watery or thin sound. That is the owner's call, and the reason 05 is not checked.
+- The pieces are registers, not instruments. A recording does not hold clean stems.
+- In a live song the engine needs about ten seconds before it knows that a written part is nearly absent. Until then muting that animal does little.
+- The cost of the splitter is not measured on a phone.
+- 04 is still open: the animals are often faint or at the edge of the picture.
 
 ## Lullaby first
-- [ ] 05. Preserve the original recording. Prepare four independently meaningful parts and compare each mute, solo and emphasis against the same passage. Reject audible separation damage.
-- [ ] 06. Adjust the arrangement around a raised player. Verify headroom, return to the saved mix and steady overall loudness across Calm to Full.
+- [~] 05. Preserve the original recording. Prepare four independently meaningful parts and compare each mute, solo and emphasis against the same passage. Reject audible separation damage.
+- [~] 06. Adjust the arrangement around a raised player. Verify headroom, return to the saved mix and steady overall loudness across Calm to Full.
 - [ ] 07. Rework jellyfish anatomy, pulsing, translucency and trailing tissue. Check close-ups and edge clipping.
 - [ ] 08. Refine fish, whales, rider and other companions. Check time together in frame, swimming alongside, passing, personal space, reactions, body motion, contact and silhouettes.
 - [ ] 09. Refine Lullaby lighting, current, landmarks, steering and camera. Inspect filmed idle and steered routes, transitions and timer sunset.
@@ -20,7 +39,7 @@ Work in order. Check a box only for the evidence described. A software capture d
 - [ ] 11. Verify intentional travel chooses matching music. A manual song leaves the scene and mix unchanged. Check ten minutes idle and steered per world and a reload.
 - [ ] 12. Refine Music selection, library, favourites, thumb reach and interruptions. Check 20 swipes, late audio and haptics on device.
 - [ ] 13. Unify type, spacing, contrast and movement. Verify every page, back, footer, keyboard, large text, safe areas, reduced motion and VoiceOver.
-- [ ] 14. Rework noise colours and compare weighted levels at every setting. Verify masking and harshness by listening.
+- [~] 14. Rework noise colours and compare weighted levels at every setting. Verify masking and harshness by listening.
 - [ ] 15. Compare licensed field recordings with generated nature, remove hiss and loop seams, document sources and check offline use.
 
 ## Expansion and release

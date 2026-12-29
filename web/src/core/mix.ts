@@ -40,6 +40,11 @@ export const SOFT = NATURE_REST;
 /** A level someone saved before nature was turned down, brought back to at most half. */
 export const LOUDEST_SAVED = .5;
 
+/** The Nature master along its slider, 0..1. As written it stands far behind the music, so most of the way is for bringing it forward. */
+export const NATURE_AT = .3;
+export const natureTravel = (level: number) => level <= 1 ? Math.max(0, level) * NATURE_AT : NATURE_AT + (Math.min(2, level) - 1) * (1 - NATURE_AT);
+export const natureFrom = (travel: number) => travel <= NATURE_AT ? Math.max(0, travel) / NATURE_AT : 1 + (Math.min(1, travel) - NATURE_AT) / (1 - NATURE_AT);
+
 /** What a nature fader does above its middle: at the top a sound stands about 14 dB forward, so it can lead. */
 export const lift = (v: number) => (v <= 1 ? v : v ** 2.3);
 

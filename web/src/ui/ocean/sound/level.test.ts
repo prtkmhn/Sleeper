@@ -22,7 +22,7 @@ describe('how loud a thing is, 0..2, and 1 as the song was written', () => {
   it('is still there when all of nature was off', () => { setMixLevel('ambience', 0); expect(levelOf('waves', 'ocean')).toBe(0); setLevel('waves', 1); expect(levelOf('waves', 'ocean')).toBeGreaterThan(.5); });
 });
 
-it('solo monitors one live voice without changing any saved trim or opening recorded music', () => {
+it('solo leaves the part of one animal of a live song or a recording, without changing any saved trim', () => {
   const monitor = vi.spyOn(player, 'setTrims');
   try {
     selectMode(worldSongs()[0].songs[0].id);
@@ -39,8 +39,9 @@ it('solo monitors one live voice without changing any saved trim or opening reco
     }
     selectMode('lullaby');
     soloSound(2);
-    expect(monitor.mock.lastCall?.[0]).not.toHaveProperty('monitorPlayer');
-    expect(monitor.mock.lastCall?.[1]).toMatchObject({ recording: 0 });
+    // The animal holds a piece of the recording, so alone it needs the recording.
+    expect(monitor.mock.lastCall?.[0]).toMatchObject({ monitorPlayer: 2, bass: 0, pad: 0, bells: 1, arp: 0 });
+    expect(monitor.mock.lastCall?.[1]).toMatchObject({ recording: 1, ambience: 0 });
     soloSound(null);
   } finally {
     monitor.mockRestore();
