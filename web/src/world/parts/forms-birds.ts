@@ -1,5 +1,7 @@
 import { egg, limb, melt, type Blade, type Form } from './sculpt';
 
+type Solid = (x: number, y: number, z: number) => number;
+
 // Lengths in the local frame of the body. Wing length is measured from
 // the shoulder to the outermost primary. Tail fork is a fraction of tail.
 interface Bird {
@@ -31,13 +33,14 @@ export const BIRDS: Record<string, Bird> = {
 const ink = (color: string) => 'ink(' + color.split(',').map(n => n + '.').join(',') + ')';
 const decimal = (n: number) => n.toFixed(5);
 
+const melted = (a: Solid, b: Solid): Solid => (x, y, z) => melt(a(x, y, z), b(x, y, z), .09);
 function build(id: string, b: Bird): Form {
   const owl = id === 'owl', broad = b.hand > .17, albatross = id === 'albatross';
   const plump = owl ? 1.28 : b.chord < .20 ? .78 : 1;
   const neck = b.neck, hx = .266 + neck, hy = owl ? .101 : id === 'pelican' ? .131 : .057 + neck * .049;
   const head = owl ? .132 : .077 * plump, jaw = id === 'pelican' ? .057 : .024;
   const nose = hx + head + b.bill, root = hx + head * .66;
-  const torso = egg(-.032,0,0,.334,.105*plump,.097*plump,.017);
+  const torso = albatross ? melted(egg(.05,.004,0,.25,.118,.112,.02), egg(-.17,-.002,0,.21,.066,.064,.01)) : egg(-.032,0,0,.334,.105*plump,.097*plump,.017);
   const keel = egg(.086,-.023,0,.19,.098*plump,.083*plump,-.07);
   const throat = limb([.149,.012,0],[hx,hy,0],.074*plump,.041*plump);
   const skull = egg(hx,hy,0,head*1.18,head,head*.93);
@@ -50,7 +53,8 @@ function build(id: string, b: Bird): Form {
   // Continuous cambered wing from scapula to wrist and the outer vane.
   blades.push({ part: 2, flow: true, span: [0,.038,1], root: [start,.035,r],
     long: b.span, thick: .093, root2: .19, curl: -.046, ribs: albatross ? 46 : 31,
-    notch: .006, edge: [[0,0,chord],[.18,-.025,chord*1.04],[.47,-.072,chord*.73],
+    notch: albatross ? .011 : .006, edge: albatross ? [[0,-.012,chord*1.06],[.14,-.046,chord*.94],[.31,-.092,chord*.68],[.47,-.122,chord*.45],
+      [.60,-.108,chord*.40],[.74,-.052,chord*.47],[.87,.038,chord*.66],[.95,.118,chord*.80],[1,.196,.202]] : [[0,0,chord],[.18,-.025,chord*1.04],[.47,-.072,chord*.73],
       [.60,-.054,chord*.68],[.78,tip*.33,tip*.32+chord*(owl?.88:.61)],
       [.91,tip*.68,tip*.68+width*.28+chord*(owl?.50:.16)],[1,tip,tip+.005]] });
   // Each primary is a separate tapered airfoil. A spread hand has slots
@@ -64,7 +68,7 @@ function build(id: string, b: Bird): Form {
       edge:[[0,-w,w],[.6,-w*.88,w*.71],[.86,-w*.49,w*.46],[1,0,.001]]});
   }
   // The tail has two halves. The outer rectrices carry the fork.
-  const spread = .066 + b.chord * (id === 'eagle' ? .30 : .21);
+  const spread = albatross ? .098 : .066 + b.chord * (id === 'eagle' ? .30 : .21);
   blades.push({part:1,pair:true,root:[-.255,.009,0],span:[0,0,1],long:spread,
     thick:.05,curl:.017,root2:.06,ribs:14,notch:.005,
     edge:[[0,-.02,b.tail*(1-b.fork)],[.31,.002,b.tail*(1-b.fork*.92)],
@@ -96,6 +100,11 @@ function build(id: string, b: Bird): Form {
   float primary=smoothstep(.50,.96,t);
   float inked=${id==='swan' ? '.08':albatross?'1.':'.72'};
   c=mix(c,dark,inked*clamp(primary+.4*edge,0.,1.));
+  ${albatross ? `// White at the shoulder, smoke along the arm, nearly black at the hand and along the trailing edge. The tail ends in a dark band.
+  float arm=smoothstep(.05,.34,t+.05*n),over=smoothstep(-.1,.3,s.n.y);
+  if(s.part>1.5)c=mix(chest*.97,mix(vec3(.13,.16,.20),dark,smoothstep(.42,.9,t)),over*arm);
+  if(s.part>1.5)c=mix(c,dark,(1.-over)*clamp(smoothstep(.72,.97,t)+.75*edge,0.,1.));
+  else c=mix(chest*.95,dark,smoothstep(.55,.78,s.c));` : ''}
   c*=.94+.086*n+.12*barb-.19*shafts*(.25+.75*edge);
   o.high=.0011*(barb-shafts);
   o.thin=.17*edge;

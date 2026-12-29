@@ -40,7 +40,7 @@ export class Steed {
     m.K[0] = tail * hard; m.K[1] = fin * Math.min(1.15, .30 + .62 * hard); m.K[3] = this.beat; m.ph = this.u.ph = this.stroke; m.act[0] = this.laid; m.act[1] = this.squeeze; m.act[2] = this.spread; m.act[3] = clamp(o.turn, -1, 1);
     if (kind.gait === 'flight') {
       const burst = Math.max(0, Math.cos(this.stroke * .37));
-      m.K[1] = .047 + .48 * burst ** 6 + .16 * Math.abs(o.turn);
+      m.K[1] = .085 + .44 * burst ** 4 + .16 * Math.abs(o.turn);
       m.K[3] = this.stroke * 2.65;
     }
     if (this.up < 1) {

@@ -49,5 +49,8 @@
 .ocean-name button.ocean-world { width:auto; display:flex; white-space:nowrap; align-items:center; justify-content:center; gap:8px; min-width:44px; margin:0; padding:0 6px; color:inherit; font:400 clamp(23px,min(8.2vw,calc(40 * var(--u))),44px)/1.12 var(--serif); }
 .ocean-world span,.ocean-name small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ocean-world svg { flex:none; }
-.ocean-name small { grid-row:2; grid-column:1; text-align:center; font:500 16px/1.4 var(--sans); text-shadow:var(--shadow); }
+/* Also readable on a bright day sky: a dark edge at the letters. */
+.ocean-name :is(span,small),.ocean-line > span:not(:empty) { text-shadow:0 0 2px rgba(3,20,38,.8),0 1px 3px rgba(3,20,38,.7),0 2px 14px rgba(3,20,38,.55); }
+.ocean-name svg { filter:drop-shadow(0 0 1px rgba(3,20,38,.8)) drop-shadow(0 1px 3px rgba(3,20,38,.6)); }
+.ocean-name small { grid-row:2; grid-column:1; text-align:center; font:500 16px/1.4 var(--sans); }
 .ocean .ocean-return { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); min-height:44px; white-space:nowrap; padding:0 16px; pointer-events:auto; font:500 18px var(--sans); color:var(--cream); text-shadow:var(--shadow); }
