@@ -13,6 +13,13 @@ type Listener = (t: EngineTelemetry, silent: boolean) => void;
 
 type OutputContext = AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: string };
 interface AudioSessionLike { type: string }
+/** iOS Safari 17+: this is music. It plays with the ring switch off too. Said before a context exists, or that one may stay mute. */
+function claimMusic(): void {
+  const { audioSession } = navigator as Navigator & { audioSession?: AudioSessionLike };
+  if (audioSession) try { audioSession.type = 'playback'; } catch { /* ignore */ }
+}
+/** An iPhone or iPad. A context made before the first touch, or one that was interrupted, may stay silent there while it says it runs. */
+const onApple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export class LullPlayer {
   /** The listener's own seed for the engine; set before the first start. */
@@ -40,6 +47,8 @@ export class LullPlayer {
     this.primed = true;
     void this.beds.load();
     if (this.ctx || typeof window.AudioContext !== 'function' || typeof AudioWorkletNode === 'undefined') return;
+    // There only the engine's code comes early. The context itself is made inside the touch.
+    if (onApple()) { void fetch(workletUrl).catch(() => {}); return; }
     try {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       // Autoplay policies usually leave it suspended already. In installed
@@ -118,14 +127,15 @@ export class LullPlayer {
     if (this.ctx?.state === 'running' && this.node) return Promise.resolve();
     this.failed = false;
     this.lastFrame = this.quietSince = performance.now();
-    const ready = this.ctx ? this.ctx.resume() : this.init();
     let timer = 0;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error('Audio did not start')), 6000);
-    });
-    this.starting = Promise.race([ready, timeout]).then(() => {
+    const within = (ready: Promise<void>, ms: number) => Promise.race([ready, new Promise<never>((_, reject) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => reject(new Error('Audio did not start')), ms);
+    })]).then(() => {
       if (this.ctx?.state !== 'running' || !this.node || this.failed) throw new Error('Audio unavailable');
-    }).catch((error) => {
+    });
+    // One that sleeps wakes in a moment. If it does not, it never will: make another.
+    this.starting = (this.ctx ? within(this.ctx.resume(), 1500).catch(() => { this.dispose(); return within(this.init(), 6000); }) : within(this.init(), 6000)).catch((error) => {
       this.dispose();
       throw error;
     }).finally(() => {
@@ -156,6 +166,11 @@ export class LullPlayer {
     return this.failed || (!!this.node && this.state === 'running' && performance.now() - this.lastFrame > 4000);
   }
 
+  /** Music should sound and does not: a call, another app or the phone itself took the sound away. */
+  get lost(): boolean {
+    return this.wanted && !this.starting && !!this.ctx && (this.ctx.state !== 'running' || this.stalled);
+  }
+
   get output(): string { return (this.ctx as OutputContext | undefined)?.sinkId || ''; }
   get canRoute(): boolean { return !!(this.ctx as OutputContext | undefined)?.setSinkId; }
   async route(id: string): Promise<void> {
@@ -165,11 +180,7 @@ export class LullPlayer {
   }
 
   private async init(): Promise<void> {
-    // iOS Safari 17+: play even when the ring/silent switch is on.
-    const nav = navigator as Navigator & { audioSession?: AudioSessionLike };
-    if (nav.audioSession) {
-      try { nav.audioSession.type = 'playback'; } catch { /* ignore */ }
-    }
+    claimMusic();
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     // The animals are an instrument. Keep touch latency low while the audio
     // session above still permits music to continue behind a locked screen.
@@ -190,7 +201,7 @@ export class LullPlayer {
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
     // A call or an alarm stops the sound on a phone. Once it lets go, the music comes back by itself.
-    ctx.addEventListener('statechange', () => { if (ctx === this.ctx && ctx.state === 'suspended') this.carryOn(); });
+    ctx.addEventListener('statechange', () => { if (ctx === this.ctx) this.carryOn(); });
     // Observe rejection even while the worklet module is in flight.
     void resumed.catch(() => {});
     void this.beds.load();

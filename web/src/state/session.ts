@@ -594,9 +594,11 @@ function tick(): void {
 export function wakeForMix(): void {
   const { playing, starting } = state;
   if (starting) return;
-  if (playing) { if (player.state !== 'running') void recoverAudio(); return; }
+  if (playing) { bringBack(); return; }
   if (!paused) void play(state.modeId, true);
 }
+/** Any touch brings back a sound that got lost while the music plays. */
+function bringBack(): void { if (state.playing && !state.starting && player.lost) void recoverAudio(); }
 export const mixIsPaused = (): boolean => paused && !state.playing && !state.starting;
 /** Somebody pressed Pause, or the timer ran out, since the music last played. */
 let paused = false;
@@ -843,6 +845,8 @@ export function boot(): void {
   window.addEventListener('pagehide', () => finishRun());
   player.onWatch = settings.get().alarm.on;
   window.addEventListener('visibilitychange', () => player.carryOn());
+  // Only the end of a touch may start sound on a phone.
+  for (const n of ['pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(n, bringBack, true);
   if (onPhone) meetPhone();
 }
 

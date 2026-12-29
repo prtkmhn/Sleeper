@@ -4,7 +4,7 @@ import type { LayerTrims } from '../core/types';
 import type { StageWorld } from '../core/stage';
 import { Calls, WhaleClicks } from './amb-calls';
 import { type BedSource, pole } from './amb-primitives';
-import { StillWater, Surf, Thunder, WaterTexture } from './amb-textures';
+import { Lapping, StillWater, Surf, Thunder, WaterTexture } from './amb-textures';
 
 export const BED_NAMES = [
   'deepHum', 'whaleClicks', 'softHush', 'vinyl', 'waves', 'rain',
@@ -25,8 +25,8 @@ function createSource(name: BedName, sr: number, seed: number): BedSource {
     case 'gulls':
     case 'whaleSong': return new Calls(name, sr, seed);
     case 'whaleClicks': return new WhaleClicks(sr, seed);
-    case 'deepHum':
-    case 'softHush': return new StillWater(name, sr, seed);
+    case 'softHush': return new Lapping(sr, seed);
+    case 'deepHum': return new StillWater(sr, seed);
   }
 }
 

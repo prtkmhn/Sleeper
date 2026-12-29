@@ -1,18 +1,25 @@
 import { Rng } from '../core/rng';
 import { ColoredNoise, TWO_PI, WhiteNoise } from './primitives';
-import { type BedSource, Drift, ease, Impact, Lowpass } from './amb-primitives';
+import { type BedSource, Drift, ease, Impact, Lowpass, pole } from './amb-primitives';
 
+/** Nature is made of things that happen, and of the quiet between them. A steady bed of filtered noise under them would be
+ * the Noise slider once more, so what lies under them here stays far down. */
+
+/** One wave after another: it comes near, breaks, and runs back over the sand, darker as it goes, with a little fizz. */
 export class Surf implements BedSource {
   pan = 0;
   private readonly random: Rng;
   private readonly body: Lowpass;
   private readonly bottom: Lowpass;
-  private readonly foam: Lowpass;
-  /** A second slope: water far off, not hiss in the ear. */
-  private readonly soft: Lowpass;
   private readonly foamBottom: Lowpass;
   private readonly noise: WhiteNoise;
   private readonly current: Drift;
+  private readonly fizz: Impact[];
+  private foam = 0;
+  private soft = 0;
+  private bright = 0;
+  private due = 0;
+  private turn = 0;
   private phase = 0;
   private period = 1;
   private size = 0;
@@ -20,19 +27,18 @@ export class Surf implements BedSource {
   constructor(private readonly sr: number, seed: number) {
     this.random = new Rng(seed);
     this.noise = new WhiteNoise(seed + 1);
-    this.body = new Lowpass(620, sr);
+    this.body = new Lowpass(420, sr);
     this.bottom = new Lowpass(48, sr);
-    this.foam = new Lowpass(5200, sr);
-    this.soft = new Lowpass(4200, sr);
-    this.foamBottom = new Lowpass(910, sr);
+    this.foamBottom = new Lowpass(700, sr);
     this.current = new Drift(this.random, sr, 2, 8);
+    this.fizz = Array.from({ length: 5 }, () => new Impact(sr));
     this.newWave();
-    this.phase = this.random.range(0.1, 0.6);
+    this.phase = this.random.range(0.1, 0.4);
   }
 
   private newWave(): void {
-    this.period = this.sr * this.random.range(6, 13);
-    this.size = this.random.range(0.58, 1);
+    this.period = this.sr * this.random.range(6, 11);
+    this.size = this.random.range(0.62, 1);
   }
 
   tick(): number {
@@ -41,15 +47,73 @@ export class Surf implements BedSource {
       this.phase -= 1;
       this.newWave();
     }
-    const envelope = this.phase < 0.59 ? ease(this.phase / 0.59) : ease((1 - this.phase) / 0.41);
-    const crest = Math.max(0, (envelope - 0.59) / 0.41);
+    const p = this.phase, rise = Math.min(1, p / 0.36), fall = p < 0.36 ? 0 : (p - 0.36) / 0.64;
+    const swell = p < 0.36 ? ease(rise) ** 2 : (1 - fall) ** 2.2, wash = p < 0.3 ? 0 : p < 0.38 ? ease((p - 0.3) / 0.08) : (1 - (p - 0.38) / 0.62) ** 2.6;
     const current = this.current.tick();
-    this.pan = (current - 0.5) * 0.38;
+    this.pan = (current - 0.5) * 0.5 + (p - 0.4) * 0.3;
+    // The foam opens as the wave breaks and closes while the water runs back.
+    if (--this.due <= 0) { this.due = 64; this.bright = pole(700 + 3300 * wash, this.sr); }
     const white = this.noise.tick();
     const body = this.body.tick(white) - this.bottom.tick(white);
-    const foam = this.soft.tick(this.foam.tick(white) - this.foamBottom.tick(white));
-    return body * (0.39 + this.size * envelope * 0.72)
-      + foam * (0.036 + this.size * crest * crest * (0.18 + current * 0.08));
+    this.foam += (white - this.foamBottom.tick(white) - this.foam) * this.bright;
+    this.soft += (this.foam - this.soft) * this.bright;
+    if (wash > 0.03 && fall > 0.12 && this.random.chance(26 * wash / this.sr)) {
+      const voice = this.fizz[this.turn = (this.turn + 1) % this.fizz.length];
+      if (!voice.left) voice.start(this.random.range(700, 2100), this.random.range(0.012, 0.04), this.random.range(0.03, 0.09) * this.size, 0.5, 0);
+    }
+    let fizz = 0;
+    for (const voice of this.fizz) if (voice.left) fizz += voice.tick(0);
+    return this.size * (body * (0.03 + swell * 1.15) + this.soft * wash * 0.5 + fizz);
+  }
+}
+
+/** Quiet water against a boat or a stone: a soft lap, a round drop or two, and then nothing for a while. */
+export class Lapping implements BedSource {
+  pan = 0;
+  private readonly random: Rng;
+  private readonly noise: WhiteNoise;
+  private readonly body: Lowpass;
+  private readonly bottom: Lowpass;
+  private readonly laps = Array.from({ length: 2 }, () => ({ age: 1, step: 0, size: 0 }));
+  private readonly drops: Impact[];
+  private next = 0;
+  private drop = 0;
+  private left = 0;
+  private turn = 0;
+
+  constructor(private readonly sr: number, seed: number) {
+    this.random = new Rng(seed);
+    this.noise = new WhiteNoise(seed + 1);
+    this.body = new Lowpass(520, sr);
+    this.bottom = new Lowpass(110, sr);
+    this.drops = Array.from({ length: 4 }, () => new Impact(sr));
+    this.next = sr * 0.3;
+  }
+
+  tick(): number {
+    const r = this.random;
+    if (--this.next <= 0) {
+      const lap = this.laps.find((x) => x.age >= 1);
+      if (lap) { lap.age = 0; lap.step = 1 / (this.sr * r.range(1.3, 2.4)); lap.size = r.range(0.55, 1); }
+      this.pan = r.range(-0.55, 0.55);
+      this.left = 1 + r.int(4);
+      this.drop = this.sr * r.range(0.35, 0.8);
+      this.next = this.sr * r.range(2.1, 4.4);
+    }
+    if (this.left > 0 && --this.drop <= 0) {
+      const voice = this.drops[this.turn = (this.turn + 1) % this.drops.length], deep = r.next();
+      if (!voice.left) voice.start(280 + 620 * deep * deep, r.range(0.07, 0.19), r.range(0.05, 0.13), r.range(0.25, 0.7), 0);
+      this.left--;
+      this.drop = this.sr * r.range(0.09, 0.42);
+    }
+    const white = this.noise.tick(), water = this.body.tick(white) - this.bottom.tick(white);
+    let swell = 0.012, drops = 0;
+    for (const lap of this.laps) if (lap.age < 1) {
+      lap.age += lap.step;
+      swell += lap.size * (lap.age < 0.3 ? ease(lap.age / 0.3) : Math.max(0, 1 - (lap.age - 0.3) / 0.7) ** 2);
+    }
+    for (const voice of this.drops) if (voice.left) drops += voice.tick(0);
+    return water * swell * 1.1 + drops;
   }
 }
 
@@ -65,6 +129,8 @@ export class WaterTexture implements BedSource {
   private readonly lower: Lowpass;
   private readonly body: Lowpass;
   private readonly drift: Drift;
+  private readonly warm: Lowpass;
+  private round = 0;
   private readonly voices: Impact[];
   private readonly activeVoices: Impact[] = [];
   private next = 0;
@@ -79,8 +145,9 @@ export class WaterTexture implements BedSource {
     this.lower = new Lowpass(edges[0], sr);
     this.upper = new Lowpass(edges[1], sr);
     this.body = new Lowpass(kind === 'reef' ? 3800 : 830, sr);
+    this.warm = new Lowpass(260, sr);
     this.drift = new Drift(this.random, sr, 0.7, 4.4);
-    this.voices = Array.from({ length: kind === 'rain' ? 8 : kind === 'stream' ? 8 : 4 }, () => new Impact(sr));
+    this.voices = Array.from({ length: kind === 'rain' ? 14 : kind === 'stream' ? 12 : 5 }, () => new Impact(sr));
   }
 
   private drop(flow: number): void {
@@ -92,14 +159,17 @@ export class WaterTexture implements BedSource {
     switch (this.kind) {
       case 'rain': {
         const size = r.next();
-        if (available) voice.start(3200 - size * 2740, 0.012 + size * 0.040, r.range(0.16, 0.33), 0.14, 0.25);
-        this.next = this.sr * r.range(0.0025, 0.023) / (0.85 + flow * 0.42);
+        // Mostly small drops on leaves, and now and then a round one close by.
+        const near = r.chance(0.07);
+        if (available && near) voice.start(r.range(420, 820), r.range(0.05, 0.1), r.range(0.22, 0.42), 0.5, 0.05);
+        else if (available) voice.start(2700 - size * 2000, 0.01 + size * 0.03, 0.05 + 0.27 * r.next() ** 2, 0.14, 0.3);
+        this.next = this.sr * r.range(0.004, 0.05) / (0.7 + flow * 0.6);
         break;
       }
       case 'stream': {
         const size = r.next();
-        if (available) voice.start(350 + 1500 * size * size, 0.035 + (1 - size) * 0.17, r.range(0.12, 0.28), 0.42, 0.18);
-        this.next = this.sr * r.range(0.012, 0.098) / (0.65 + flow * 0.85);
+        if (available) voice.start(320 + 1150 * size * size, 0.04 + (1 - size) * 0.16, 0.05 + 0.25 * r.next() ** 1.5, r.range(0.2, 0.8), 0.04);
+        this.next = this.sr * r.range(0.012, 0.13) / (0.45 + flow * 1.2);
         break;
       }
       case 'reef':
@@ -109,7 +179,7 @@ export class WaterTexture implements BedSource {
         if (this.cluster > 0) this.cluster--;
         break;
       case 'vinyl':
-        if (available) voice.start(r.range(760, 4500), r.range(0.003, 0.022), r.range(0.042, 0.20), 0, 0.64);
+        if (available) voice.start(r.range(500, 2300), r.range(0.004, 0.02), 0.1 + 0.6 * r.next() ** 3, 0, 0.3);
         if (this.cluster === 0 && r.chance(0.18)) this.cluster = 2 + r.int(4);
         this.next = this.sr * (this.cluster > 0 ? r.range(0.008, 0.067) : r.range(0.05, 0.48));
         if (this.cluster > 0) this.cluster--;
@@ -136,10 +206,15 @@ export class WaterTexture implements BedSource {
       }
     }
     switch (this.kind) {
-      case 'rain': return band * (0.08 + 0.065 * flow) + this.body.tick(white) * 0.21 + impacts * 1.15;
-      case 'stream': return low * 0.64 + band * 0.11 + impacts * 1.12;
-      case 'reef': return this.body.tick(band) * (0.29 + 0.11 * flow) + impacts * 1.65;
-      case 'vinyl': return this.pink.tick() * 0.43 + band * 0.08 + impacts;
+      case 'rain': return band * (0.012 + 0.022 * flow) + this.body.tick(white) * 0.03 + impacts * 1.15;
+      case 'stream': return low * (0.05 + 0.07 * flow) + band * 0.02 + impacts * 1.12;
+      case 'reef': return this.body.tick(band) * (0.045 + 0.05 * flow) + impacts * 1.65;
+      case 'vinyl': {
+        // The groove comes round at 33 turns a minute: a low breath each time, and crackle.
+        this.round += 1 / (this.sr * 1.8); if (this.round >= 1) this.round -= 1;
+        const breath = ease(Math.max(0, 1 - Math.abs(this.round - 0.4) / 0.4));
+        return this.warm.tick(this.pink.tick()) * (0.05 + 0.75 * breath) + impacts * 0.8;
+      }
     }
   }
 }
@@ -223,10 +298,10 @@ export class StillWater implements BedSource {
   private phase = 0;
   private overtone = 0;
 
-  constructor(private readonly kind: 'deepHum' | 'softHush', private readonly sr: number, seed: number) {
+  constructor(private readonly sr: number, seed: number) {
     this.pink = new ColoredNoise(sr, seed);
-    this.bottom = new Lowpass(kind === 'deepHum' ? 15 : 58, sr);
-    this.cutoff = new Lowpass(kind === 'deepHum' ? 138 : 2800, sr);
+    this.bottom = new Lowpass(15, sr);
+    this.cutoff = new Lowpass(138, sr);
     this.water = new Drift(new Rng(seed + 1), sr, 4, 18);
   }
 
@@ -235,7 +310,6 @@ export class StillWater implements BedSource {
     const pink = this.pink.tick();
     const band = this.cutoff.tick(pink) - this.bottom.tick(pink);
     this.pan = (drift - 0.5) * 0.19;
-    if (this.kind === 'softHush') return band * (0.55 + drift * 0.13);
     this.phase += (31 + drift * 10) * TWO_PI / this.sr;
     this.overtone += (53 - drift * 7) * TWO_PI / this.sr;
     if (this.phase > TWO_PI) this.phase -= TWO_PI;

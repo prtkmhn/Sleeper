@@ -243,13 +243,17 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride, world]);
 
 
+  // The music may be on and still not sound. Say so, and say what helps.
+  const [mute, setMute] = useState(false);
+  useEffect(() => { const t = setInterval(() => setMute(getSession().playing && player.lost), 700); return () => clearInterval(t); }, []);
   const words = greets && !away && !dark && !sounds;
   const showTitle = !words && !away && !dark && pulling === null && !out && (named || open || !sounds);
   let line: ReactNode = null;
   if (!away && !dark && !words) {
     if (note) line = <>{note.text}{note.more && <button type="button" onClick={note.more.onClick}>{note.more.label}</button>}</>;
+    else if (mute) line = 'Tap for sound';
     else if (s.starting) line = <span className="wait">One moment</span>;
-    else if (!s.playing) { if (!open && !out && !asleep.current) line = 'Touch the water to go on'; }
+    else if (!s.playing) { if (s.audioError) line = 'No sound yet. Tap again'; else if (!open && !out && !asleep.current) line = 'Touch the water to go on'; }
     else if (player.beds.missingOffline) line = 'This recording needs a connection.';
     else if (move) line = 'night' in move && night ? move.night : say(move.text, ride.place);
   }

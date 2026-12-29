@@ -23,14 +23,14 @@ export function noiseGain(color: NoiseColor, sr: number) {
 // Gain for one open source. Further down the fader preserve the written
 // proportions, dividing power between the layers rather than adding peaks.
 export const sourceGain: Record<NatureName, number> = {
-  waves: 3.5, rain: 4.72, wind: 1.95, birds: 4.6, stream: 4.91, thunder: 6.25,
-  fire: 1.85, crickets: 3.87, gulls: 4.3, reef: 6.7, whaleSong: 4.7,
-  whaleClicks: 6, deepHum: 8.4, softHush: 5.6, vinyl: 5.9,
+  waves: 4.54, rain: 11.45, wind: 1.46, birds: 4.6, stream: 8.28, thunder: 6.25,
+  fire: 1.85, crickets: 3.87, gulls: 4.3, reef: 14.43, whaleSong: 4.7,
+  whaleClicks: 6, deepHum: 8.4, softHush: 7.78, vinyl: 10.62,
 };
 // Broadband textures lose low-frequency energy with rising sample rate.
 // The level correction is computed at control changes, never per sample.
 const rateLift: Partial<Record<NatureName, number>> = {
-  waves: 3.2, rain: 2.38, stream: 1.41, thunder: 2.6, reef: 2, vinyl: .5,
+  waves: 2.94, rain: 0.68, stream: -0.47, thunder: 2.6, reef: 0.87, softHush: 3.01, vinyl: 0.06,
 };
 export function natureGain(name: NatureName, value: number, written: Readonly<Record<string, number>>, sr = 24000) {
   const own = written[name];

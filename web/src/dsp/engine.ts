@@ -1352,7 +1352,7 @@ export class LullEngine {
         this.gardenWind += (wind - this.gardenWind) * glide;
         this.gardenFire += (fire - this.gardenFire) * glide;
         this.insects.crickets += (night - this.insects.crickets) * glide;
-        if (this.gardenWind > .001) this.windBp.set(260 + 470 * this.windCenter.tick(), 1.4);
+        if (this.gardenWind > .001) this.windBp.set(230 + 520 * this.windCenter.tick(), 2.4);
       }
       b.tickAudio(!!this.gateTarget);
       let a = b.left, c = b.right;
@@ -1410,7 +1410,8 @@ export class LullEngine {
           let texture = 0;
           if (this.gardenWind > .001) {
             this.windBp.tick(this.windNoise.tick());
-            texture += this.windBp.bp * (.12 + .28 * this.gust.tick()) * this.gardenWind;
+            // It comes in gusts and drops almost to nothing between them.
+            texture += this.windBp.bp * (.02 + .62 * this.gust.tick() ** 2.6) * this.gardenWind;
           }
           if (this.gardenFire > .001) {
             this.fireLp.tick(this.fireNoise.tick());
