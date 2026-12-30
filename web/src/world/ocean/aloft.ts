@@ -142,7 +142,7 @@ export class Isles {
       else if (!this.known.get(key + ' 0')) continue;
       if (world === 'ocean') { if (d(4) < .2) this.put(key + ' 0', 'sea-arch', X, Z, 44 + 26 * d(5), 6.28 * d(6)); else { this.put(key + ' 0', 'sea-stack', X, Z, 24 + 40 * d(5) * d(7), 6.28 * d(6)); if (d(8) < .5) this.put(key + ' 1', 'sea-stack', X + 15, Z - 8, 16 + 14 * d(9), 6.28 * d(5)); } }
       else if (world === 'wake') this.put(key + ' 0', 'tree-isle', X, Z, 24 + 20 * d(5), 6.28 * d(6));
-      else { this.put(key + ' 0', d(4) < .55 ? 'slim-rock' : 'step-stone', X, Z, d(4) < .55 ? 18 + 18 * d(5) : 8 + 5 * d(5), 6.28 * d(6)); for (let n = 1; n < 5; n++) this.put(`${key} ${n}`, 'step-stone', X + Math.sin(n * 1.9 + a) * (8 + 3 * n), Z + Math.cos(n * 1.9 + a) * (8 + 3 * n), 4 + 6 * d(8 + n), n); }
+      else { this.put(key + ' 0', d(4) < .55 ? 'slim-rock' : 'step-stone', X, Z, d(4) < .55 ? 18 + 18 * d(5) : 8 + 5 * d(5), 6.28 * d(6)); for (let n = 1; n < 3; n++) this.put(`${key} ${n}`, 'step-stone', X + Math.sin(n * 1.9 + a) * (8 + 3 * n), Z + Math.cos(n * 1.9 + a) * (8 + 3 * n), 4 + 6 * d(8 + n), n); }
     }
     this.x = x; this.z = z; this.laid = newest;
   }
