@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { palette } from '../ride/sky';
 import { Drive } from './drive';
-import { crescent, Ground, KINDS } from './ground';
+import { crescent, Ground, KINDS, PLANT } from './ground';
 import { PLACES, UP } from './layers';
 import { grows, setting, VISTAS, vistaOf } from './vista';
 
 const bright = (c: readonly number[]) => c[0] * .21 + c[1] * .72 + c[2] * .07;
 describe('a country of its own', () => {
-  it.each(Object.entries(VISTAS))('%s: a day, an evening and a night that you can tell apart, and a dark to fall asleep in', (_, { stops, grows: own }) => {
+  it.each(Object.entries(VISTAS))('%s: a day, an evening and a night that you can tell apart, and a dark to fall asleep in', (world, { stops, grows: own, shore }) => {
     let last = -1; for (let h = 0; h <= 1.0001; h += .02) { const p = palette(h, stops), now = bright(p.lit) + bright(p.hor); expect(now).toBeGreaterThanOrEqual(last - .012); last = now; }
     const [dark, night, evening, noon] = [0, .06, .34, 1].map((h) => palette(h, stops));
-    expect(bright(dark.hor)).toBeLessThan(.045); expect(bright(noon.hor)).toBeGreaterThan(.55);
+    expect(bright(dark.hor)).toBeLessThan(.045); expect(bright(noon.hor)).toBeGreaterThan(shore ? .26 : .55);
+    // A world of the shelf keeps its own colour all day: what has to be true is that noon is by far brighter than its night.
+    if (shore) expect(bright(noon.hor)).toBeGreaterThan(bright(night.hor) * 3.5);
     // At night whoever swims before the water stands out from it: what the light falls on is more than twice as bright.
     expect(bright(night.lit) / bright(night.hor)).toBeGreaterThan(2); expect(evening.hor[0]).toBeGreaterThan(evening.hor[1] * 1.3); expect(night.hor[2]).toBeGreaterThan(night.hor[0] * 1.8);
-    expect(noon.hor[2]).toBeGreaterThan(noon.hor[0]); for (const id of own) expect(KINDS.some((k) => k.id === id), id).toBe(true);
+    if (!['uplift', 'relax', 'nature', 'recovery'].includes(world)) expect(noon.hor[2]).toBeGreaterThan(noon.hor[0]); for (const id of own) expect([...KINDS, PLANT].some((k) => k.id === id), id).toBe(true);
   });
   it('what belongs to one world never grows in another', () => {
     for (const world of Object.keys(PLACES)) for (const k of KINDS) if (k.only) expect(grows(world, k), `${k.id} in ${world}`).toBe(k.only.includes(world));

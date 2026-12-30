@@ -71,3 +71,16 @@ vec3 abyss(vec3 r,vec3 c){float y=r.y,az=atan(r.x,-r.z)+spin,cold=1.-realm.w;c*=
  float up=max(0.,y),b=nb(vec2(az*.6366198+T*.0011,.31+up*.05)).b*.65+nb(vec2(az*1.9098593-T*.0014,.72)).r*.5;c+=lit*smoothstep(.46,.92,b)*smoothstep(-.05,.45,y)*(1.-.5*up)*.17*mix(.35,1.,cold);
  if(realm.w>.01){float a_=nb(vec2(az*.6366198+.3,.17+T*.0009)).b*.7+nb(vec2(az*1.9098593-T*.0006,.61)).r*.45;c+=vec3(.52,.165,.050)*realm.w*exp(-abs(y+.03)*6.5)*(.25+1.1*smoothstep(.36,.80,a_))*(.88+.12*sin(T*.17+az*3.));}
  return c;}`;
+
+/** The ground of a world of the shelf with a light of its own (vistas/kind.ts, Shore): clean sand that the swell has combed, and two living carpets with a soft, clear edge. */
+export const MEADOW = `vec3 meadow(vec2 q,inout vec3 g,float far){vec4 a=nz(q*.019+.1),b=nz(q*.061+.3),c=nz(q*.297),d=nz(q*1.337);float near=exp(-max(0.,far-4.)*.060),fine_=exp(-max(0.,far-2.5)*.16);
+ float f=b.b*.60+a.g*.40+.16*(c.r-.5),grown=smoothstep(.70-.42*shore[2].w,.76-.42*shore[2].w,f+.05*(d.r-.5)),k=nz(q*.047+.66).r*.62+a.b*.38+.14*(c.g-.5),crusty=smoothstep(.72-.42*shore[3].w,.77-.42*shore[3].w,k+.05*(d.g-.5))*(1.-.7*grown);
+ // Ripples: long ones first, and close by the small ones that lie across them.
+ float w=q.y*4.523893+q.x*1.256637+7.*(a.r-.5)+4.5*(b.g-.5)+1.3*(c.b-.4),s=sin(w)+.28*sin(2.*w+.6),comb=shore[0].w*near*smoothstep(.28,.50,b.r)*(1.-grown)*(1.-crusty),v=q.y*13.571680-q.x*4.523893+5.*(b.g-.5)+2.*(c.r-.5);
+ vec3 al=mix(shore[1].rgb,shore[0].rgb,smoothstep(.22,.70,a.b*.45+b.r*.55));al*=1.+.17*s*comb+.05*sin(v)*comb*fine_+.10*(c.g-.5)*near+.12*(d.a-.5)*fine_;
+ // The carpets are soft and thick: darker where they part, lit on every tuft.
+ float tuft=smoothstep(.25,.72,d.b*.55+c.b*.45),rim=grown*(1.-grown)*4.;al=mix(al,shore[2].rgb*mix(.62,1.18,mix(.5,tuft,.35+.65*near))*(.86+.30*c.r),grown*.94);al*=1.-.18*rim*near;
+ al=mix(al,shore[3].rgb*mix(.72,1.14,mix(.5,tuft,.35+.65*near)),crusty*.82);
+ // A few shells and small stones, no more than a hand has thrown.
+ vec2 u=q*1.7,i=floor(u),m=mod(i,1700.),h=fract(sin(vec2(dot(m,vec2(127.1,311.7)),dot(m,vec2(269.5,183.3))))*43758.5453);vec2 o=fract(u)-.5-(h-.5)*.6;float l=length(o*vec2(1.,1.25+.5*h.y))/(.05+.07*h.x);if(h.y>.80){float in_=smoothstep(1.,.78,l)*fine_*(1.-grown);al*=1.-.28*smoothstep(1.6,.9,l)*fine_*(1.-grown);al=mix(al,mix(vec3(.93,.86,.80),shore[3].rgb,step(.55,h.x))*(.85+.2*(1.-l)),in_);g=normalize(g+vec3(o.x,0.,o.y)*9.*in_);}
+ g=normalize(g+vec3(.10,0.,.34)*cos(w)*comb+vec3(c.r-.5,0.,c.g-.5)*(.25+1.1*max(grown,crusty))*near+vec3(d.r-.5,0.,d.g-.5)*(.15+1.3*grown)*fine_);return al;}`;

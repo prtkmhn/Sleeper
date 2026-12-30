@@ -4,7 +4,7 @@
 import { clamp, mix } from '../ride/sky';
 import { MOON } from '../parts/props-moon';
 import { BED, type Home, PLACES, songAt, UP, wayTo } from './layers';
-import { grows } from './vista';
+import { grows, VISTAS } from './vista';
 
 export { type Home, PLACES, songAt, UP, wayTo };
 /** Everything repeats after so many metres. */
@@ -27,15 +27,17 @@ const f4 = (v: number) => v.toFixed(4);
  *  stands on the ground. Inside it is a hall with a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
 // 0 is the geographical atlas. For a ride, repeat just one habitat.
 // The same discriminator is sent to every water program.
+/** A world of the shelf that you chose lies so much deeper than on the open map: room for arches and tall forests between its floor and the light. */
+export const SUNK = 4.5;
 const BASIN: Record<Home, number> = { reef: 1, kelp: 2, deep: 3, ice: 4, fire: 5, sky: 6 };
 export const groundSource = (declaration: string) => `${declaration}
-const float UP=${UP.toFixed(2)},BED=${BED.toFixed(2)};
+const float UP=${UP.toFixed(2)},BED=${BED.toFixed(2)},SUNK=${SUNK.toFixed(2)};
 #define L0(u) textureLod(N,u,0.)
 float wood(vec2 q){if(basin>0.)return (abs(basin-2.)<.5)?1.:0.;return smoothstep(-.42,.42,-1.5*sin(q.x*.012566371)+1.4*(L0(q*.004+.1).r-.5));}
 float rift(vec2 q){
  if(basin>0.){
   if((abs(basin-3.)<.5)||(abs(basin-5.)<.5))return 1.28+.16*(L0(q*.006).r-.5);
-  return (abs(basin-4.)<.5)?-1.:-.55+.79*smoothstep(.54,.91,L0(q*.006+.34).r);
+  return (abs(basin-4.)<.5)?-1.:-.55+.30*smoothstep(.54,.91,L0(q*.006+.34).r);
  }float m=floor(q.x*.004+.5),x=q.x-250.*m;vec2 a=L0(q*.013+.4).rg;float d=${HALF.toFixed(1)}+5.*sin(q.y*.025132741-1.37)-abs(x-8.*sin(q.y*.075398224+.603))+9.*(a.r-.5)+3.6*(L0(q*.037+.17).b-.4);
  if(mod(m,2.)>.5){float z=q.y${ICE.z < 0 ? '+' + -ICE.z : '-' + ICE.z}.;z-=250.*floor(z*.004+.5);d=min(d,length(vec2(x,z))-33.+8.*(a.g-.5));}return d*${(1 / WALL).toFixed(8)};}
 float stairs(float u,float j){return .05*clamp(u,0.,1.)+.27*smoothstep(.02,.23,u)+.30*smoothstep(.36+j,.58+j,u)+.27*smoothstep(.72-j*.6,.94,u)+.11*smoothstep(.45,1.30,u);}
@@ -44,7 +46,7 @@ float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(
 vec2 isles(vec2 q){if(basin>0.)return vec2((abs(basin-4.)<.5)?1.:0.,(abs(basin-5.)<.5)?1.:0.);vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(.70,1.10,u)+smoothstep(-.1,.7,-cos(q.y*.100530965)));}
-float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
+float land(vec2 q){float k=wood(q),s=lane(q),sunk_=basin>.5&&basin<2.5?SUNK:0.,r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k)-sunk_,u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
  if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u)-50.*isles(q).y);}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
 float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
@@ -103,7 +105,8 @@ export class Ground {
   rift(x: number, z: number): number {
     if (this.world) {
       if (this.home === 'deep' || this.home === 'fire') return 1.28 + .16 * (this.grain(x * .006, z * .006, 0) - .5);
-      return this.home === 'ice' ? -1 : -.55 + .79 * step(.54, .91, this.grain(x * .006 + .34, z * .006 + .34, 0));
+      // A world of the shelf has soft hollows, and no canyon to be smeared down.
+      return this.home === 'ice' ? -1 : -.55 + .30 * step(.54, .91, this.grain(x * .006 + .34, z * .006 + .34, 0));
     }
     const m = Math.floor(x * .004 + .5), X = x - 250 * m, at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c);
     let d = HALF + 5 * Math.sin(z * .025132741 - 1.37) - Math.abs(X - 8 * Math.sin(z * .075398224 + .603)) + 9 * (at(.013, .4, 0) - .5) + 3.6 * (at(.037, .17, 2) - .4);
@@ -138,7 +141,7 @@ export class Ground {
         +s*(.20+.95*this.grain(x*.031+.2,z*.031+.2,2)+.5*this.grain(x*.071+.6,z*.071+.6,2));
       const f = !k ? 0 : .40*this.grain(x*.021,z*.021,0)
         +s*(1.4*step(.42,.78,this.grain(x*.043+.2,z*.043+.2,2))+.32*this.grain(x*.127,z*.127,2));
-      h=this.low(x,z)+mix(r,f,k);
+      h=this.low(x,z)+mix(r,f,k)-(this.basin===1||this.basin===2 ? SUNK : 0);
     }
     if (ice) h=mix(h,-3.4+.9*this.grain(x*.027+.3,z*.027+.3,0)+1.1*this.grain(x*.049+.1,z*.049+.1,2)+.3*this.grain(x*.127,z*.127,2),ice);
     if (u<=0) return h;
@@ -189,6 +192,8 @@ export interface Kind {
   thick?: number;
   /** It carries lamps: how high up in it, of its size, and how brightly they light what is round it. */
   lamp?: readonly [number, number];
+  /** How much it takes on the colours of a shore, 0..1 (vistas/shore.ts). 1 unless told. */
+  stain?: number;
   /** Only in the gardens of these songs (vista.ts). */
   only?: readonly string[];
   /** It stands taller than this in the deep hollows only, or only above them: lowest and highest floor. */
@@ -258,6 +263,21 @@ export const KINDS: Kind[] = [
   { id: 'sleep-stones', only: ['lullaby'], home: 'deep', cell: 8, size: [1.4, 4.6], on: [0, 1], much: .6, wide: 34, tip: .10, sink: .10, paint: 460, thick: .36 },
   { id: 'night-bells', only: ['lullaby'], home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .60, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
   { id: 'moon-reeds', only: ['lullaby'], home: 'deep', cell: 2, size: [1, 2.8], on: [0, 1], much: .62, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
+  // The shores: what stands in the worlds of the reef and the forest that have a light of their own (parts/props-coral.ts, vistas/).
+  { id: 'coral-arch', only: ['uplift'], home: 'reef', cell: 125, size: [10, 14], on: [0, 1], much: .5, wide: 120, tip: 0, sink: .03, paint: 760 },
+  { id: 'coral-terrace', only: ['uplift', 'focus'], home: 'reef', cell: 12.5, size: [2.4, 8.4], on: [0, 1], much: .5, wide: 44, tip: .05, sink: .03, paint: 700, thick: .30 },
+  { id: 'coral-fan', only: ['uplift', 'focus', 'deeperfocus'], home: 'reef', cell: 8, size: [1.2, 5], on: [0, 1], much: .4, wide: 30, tip: .06, sink: .02, sway: .05, paint: 520 },
+  { id: 'coral-bush', only: ['uplift', 'recovery'], home: 'reef', cell: 3.125, size: [.7, 2.2], on: [0, 1], much: .6, wide: 24, tip: .12, sink: .03, paint: 260 },
+  { id: 'coral-leather', only: ['uplift', 'recovery'], home: 'reef', cell: 6.25, size: [1.1, 8.2], on: [0, 1], much: .5, wide: 30, tip: .07, sink: .03, sway: .03, paint: 560 },
+  { id: 'shore-grass', as: 'moon-reeds', only: ['uplift', 'recovery'], home: 'reef', cell: 2, size: [.8, 2], on: [0, 1], much: .62, wide: 22, tip: .10, sink: .02, sway: .26, paint: 160 },
+  { id: 'shore-shell', as: 'great-shell', only: ['recovery'], home: 'reef', cell: 125, size: [3, 8.4], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .09, paint: 700, thick: .36, stain: .35 },
+  { id: 'coral-needle', only: ['deeperfocus'], home: 'reef', cell: 31.25, size: [8, 16], on: [0, 1], much: .5, wide: 60, tip: .02, sink: .05, paint: 640, thick: .15 },
+  { id: 'coral-wall', only: ['deeperfocus'], home: 'reef', cell: 125, size: [18, 27], on: [0, 1], much: .5, wide: 90, tip: 0, sink: .06, paint: 900 },
+  { id: 'kelp-pillar', as: 'coral-pillar', only: ['relax', 'study', 'rain'], home: 'kelp', cell: 25, size: [9, 17], on: [0, 1], much: .5, wide: 60, tip: .02, sink: .02, sway: .02, paint: 640, thick: .07 },
+  { id: 'moss-arch', as: 'coral-arch', only: ['nature'], home: 'kelp', cell: 125, size: [10, 14], on: [0, 1], much: .5, wide: 120, tip: 0, sink: .03, paint: 760 },
+  { id: 'moss-stones', as: 'sleep-stones', only: ['relax', 'study', 'rain', 'nature'], home: 'kelp', cell: 6.25, size: [1, 4.4], on: [0, 1], much: .55, wide: 30, tip: .10, sink: .12, paint: 460, thick: .36 },
+  { id: 'moss-fern', as: 'moon-reeds', only: ['relax', 'study', 'rain', 'nature'], home: 'kelp', cell: 2, size: [.7, 2], on: [0, 1], much: .60, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
+  { id: 'rain-bells', as: 'night-bells', only: ['relax', 'rain'], home: 'kelp', cell: 3.125, size: [.9, 2.4], on: [0, 1], much: .62, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240, stain: .4, lamp: [.60, .55] },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.
@@ -273,8 +293,10 @@ export const KINDS: Kind[] = [
   { id: 'fire-worms', home: 'fire', by: ['fire'], cell: 3.125, size: [1.2, 3.2], on: [0, 1], much: .7, wide: 18, tip: .12, sink: .03, sway: .06, paint: 220 },
   { id: 'fire-gum', as: 'deep-gum', home: 'fire', cell: 5, size: [.9, 1.8], on: [0, 1], much: .35, wide: 24, tip: .12, sink: .02, sway: .05, paint: 420 },
 ];
+/** Arches to swim through that are built like the great stone one: their legs and lintels are in the way in the same places. */
+export const ARCHES: readonly string[] = ['coral-arch', 'moss-arch'];
 /** The great plants, and the foot each of them stands on. */
-export const PLANT: Kind = { id: 'kelp-holdfast', home: 'kelp', cell: 2.5, size: [.75, 1.3], on: [.22, 1], much: .8, wide: 34, tip: .06, sink: .08, floor: [-6.5, 0], level: 2 };
+export const PLANT: Kind = { id: 'kelp-holdfast', home: 'kelp', cell: 2.5, size: [.75, 1.3], on: [.22, 1], much: .8, wide: 34, tip: .06, sink: .08, floor: [-6.5 - SUNK, 0], level: 2 };
 
 /** One thing, where it stands: east, south, its foot, its size; how it is turned and tipped, and its own number 0..1. */
 export interface Stand { x: number; z: number; y: number; s: number; a: number; t: number; id: number }
@@ -306,6 +328,7 @@ function homely(g: Ground, k: Kind, x: number, z: number): number {
 }
 /** What stands in one square, if anything does. */
 export function standIn(g: Ground, k: Kind, i: number, j: number): Stand | undefined {
+  if (VISTAS[g.world]?.planted?.includes(k.id)) return undefined;
   const n = Math.round(ROUND / k.cell), a = ((i % n) + n) % n, b = ((j % n) + n) % n, salt = saltOf(k.id), x = (i + .08 + .84 * dice(a, b, salt)) * k.cell, z = (j + .08 + .84 * dice(a, b, salt + 1)) * k.cell;
   if (homely(g, k, x, z) < .25 + .6 * dice(a, b, salt + 2)) return undefined;
   if (k.on[0] > 0 || k.on[1] < 1) { const l = g.lane(x, z); if (l < k.on[0] || l > k.on[1]) return undefined; }

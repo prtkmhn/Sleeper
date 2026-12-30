@@ -37,7 +37,7 @@ const DEEPS = Object.keys(NIGHT);
 
 /** What the shaders are told of the place you are in (`realm`): the depth your light is meant for, and how much of all this is the deep, the ice and the fire, 0..1. */
 export const realmOf = (x: number, y: number, z: number, ground?: Ground): [number, number, number, number] => {
-  const [ice, fire] = ground?.islands(x, z) ?? isles(x, z), deep = ease(clamp((-9 - y) / 21));
+  const [ice, fire] = ground?.islands(x, z) ?? isles(x, z), deep = ground?.world && (ground.home === 'reef' || ground.home === 'kelp') ? 0 : ease(clamp((-9 - y) / 21));
   return [mix(-1.2, Math.min(-1.2, y + 2), deep), deep, ice * (1 - deep), fire * deep];
 };
 /** The light where you are: that of the shelf (`shelf`) as far as you are up there. `light`: 0 the time is up .. 1. */
@@ -213,9 +213,16 @@ export class Depths {
   }
   /** What the light goes through, over everything solid: jellies, chains, smoke, beams, snow, sparks, embers. */
   clear(f: Below): void {
-    const { gl } = this, [, deep, ice, fire] = f.realm, many = [1, .8, .55, .35][f.tier]; if (deep < .01 && ice < .01) return;
+    const { gl } = this, [, deep, ice, fire] = f.realm, many = [1, .8, .55, .35][f.tier], shore = VISTAS[f.ground.world]?.shore; if (deep < .01 && ice < .01 && !shore) return;
     const add = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }, over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), here = [((f.x % 1000) + 1000) % 1000, ((f.z % 1000) + 1000) % 1000], s = Math.sin(f.way), c = Math.cos(f.way), view = (x: number, z: number) => [c * x + s * z, c * z - s * x];
     gl.depthMask(false); gl.bindVertexArray(this.none); add();
+    // On a shore the day falls in broad shafts, and what floats in them is gold.
+    if (shore) {
+      const [shafts, motes] = shore.air;
+      if (shafts > 0 && this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: [shafts, 1.7, 15] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(26 * many)); }
+      if (motes > 0 && this.need('speck')) { const c = (f.com.sunc as number[]).map((v) => .25 + .7 * v); use(gl, this.paint.speck!, f.com, { px: f.tall, box: [20, 13, .02, .034], how: [motes, .6, .5, .25], c0: c, c1: shore.pearl ?? c }); gl.drawArrays(gl.POINTS, 0, Math.round(260 * many)); }
+      over(); gl.depthMask(true); return;
+    }
     if (this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: ice > deep ? [.16 * ice, 1.1, 13] : [.060 * deep * (1 - .7 * fire), 2.6, 26] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((ice > deep ? 64 : 15) * many)); }
     if (this.need('speck')) {
       const lit = f.com.lit as number[], put = (n: number, box: number[], how: number[], c0: number[], c1: number[]) => { if (n < 1) return; use(gl, this.paint.speck!, f.com, { px: f.tall, box, how, c0, c1 }); gl.drawArrays(gl.POINTS, 0, Math.round(n * many)); };
