@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isNight } from '../../night/rest';
 import { getSession } from '../../state/session';
 
 /** So long nobody touches it after it was woken: then it was only a hand in the dark, and it is night again. */
@@ -58,7 +59,7 @@ export function useDrowse(on: boolean): void {
     const root = document.documentElement;
     let t = 0, w = 0;
     const arm = () => { clearTimeout(t); t = window.setTimeout(() => { if (!document.querySelector('input:focus,textarea:focus')) root.dataset.drowse = ''; else arm(); }, DROWSY); };
-    const lift = () => { if (!('drowse' in root.dataset)) return false; delete root.dataset.drowse; root.dataset.wakes = ''; clearTimeout(w); w = window.setTimeout(() => { delete root.dataset.wakes; }, SLOW); return true; };
+    const lift = () => { if (!('drowse' in root.dataset)) return false; delete root.dataset.drowse; root.dataset.wakes = ''; if (isNight(Date.now())) root.dataset.lowlight = ''; clearTimeout(w); w = window.setTimeout(() => { delete root.dataset.wakes; }, SLOW); return true; };
     const touch = (e: Event) => {
       arm();
       if (!lift()) return;
@@ -66,6 +67,6 @@ export function useDrowse(on: boolean): void {
     };
     arm();
     addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
-    return () => { clearTimeout(t); lift(); removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); };
+    return () => { clearTimeout(t); lift(); delete root.dataset.lowlight; removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); };
   }, [on]);
 }
