@@ -146,6 +146,8 @@ void main(){
  vec3 tissue=mix(tone,pearl,.65);
  vec3 key=vec3(.42,.45,.50)+lit*.41+vec3(1.,.62,.32)*soft*.38;
  vec3 color;float alpha;
+ // Its own note, or a finger: the light comes from what lies inside it, not from the whole of it.
+ float song=clamp((on-.84)*1.25,0.,1.);
  if(part<.5){
   float fineDetail=1.-smoothstep(6.,15.,dist);
   float shine=pow(max(0.,dot(g,normalize(e+vec3(.28,1.,.12)))),24.);
@@ -158,7 +160,8 @@ void main(){
    // Pale pharynx narrows toward the apical pole, comb rows stay clear.
    float canal=inside*pow(.5-.5*cos(2.*a),7.)*smoothstep(.32,.82,v);
    color=key*mix(tissue,core,gut*.69)+refractLight*row*paddles*.74+.34*shine+.12*canal;
-   alpha=.055+edge*.30+row*paddles*.46+.22*gut+.13*canal;
+   color+=refractLight*row*paddles*song*.7+core*gut*song*.5;
+   alpha=.055+edge*.30+row*paddles*.46*(1.+.6*song)+.22*gut+.13*canal;
   }else{
    float rim=smoothstep(.86,.995,v),face=max(.10,abs(dot(g,e)));
    // As much light stays in it as there is gel on the way through it: much in the crown, hardly any at the margin.
@@ -183,6 +186,7 @@ void main(){
    // The lamp and the light from above shine through the gel and come out warm on the other side.
    color+=vec3(1.,.72,.50)*soft*gel*.20+lit*.10*pow(max(0.,-dot(g,sun)),2.);
    color=mix(color,warm*(key*.75+.25),min(.85,gonad))+.36*shine*gel;
+   color+=warm*song*(.75*gonad+.45*canal+.22*rim);
    alpha=deepIn*(1.-inside*.55)+.20*edge+.13*canal+.05*muscle+.50*gonad+.10*rim*(.6+.4*cos(a*8.))+.10*dots+.18*shine;
   }
  }else if(part<1.5){
