@@ -35,7 +35,7 @@
 .music-track [data-by="-1"] { width:24%; left:0; } .music-track [data-by="1"] { width:24%; left:76%; }
 .music-track [data-by="-2"] { width:24%; left:-38%; } .music-track [data-by="2"] { width:24%; left:114%; }
 .music-track button > span, .music-far > span {
-  --near:0; position:absolute; left:50%; top:50%; width:54cqw; text-align:center; text-wrap:balance; overflow-wrap:anywhere; pointer-events:none;
+  --near:0; position:absolute; left:50%; top:50%; width:52cqw; text-align:center; text-wrap:balance; overflow-wrap:anywhere; pointer-events:none;
   transform:translate(-50%,-50%) translateX(var(--drag,0px)) scale(calc(.44 + .56 * var(--near)));
   opacity:calc(.58 + .42 * var(--near));
 }
