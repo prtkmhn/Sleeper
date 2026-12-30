@@ -135,12 +135,12 @@ const pillar = (): Form => {
   for (const [x, y, z] of BOUGHS) wood.push(limb([x * .15, .74, z * .15], [x * .50, .865, z * .50], .022, .015), limb([x * .50, .865, z * .50], [x, y, z], .015, .008));
   const body = all(.018, wood), field: Field = (x, y, z) => body(x, y, z) + .002 * sin(y * 90 + x * 40);
   return {
-    box: [-.34, .34, -.05, .98, .32], field, fine: 66, least: 28, blades: [],
+    box: [-.34, .34, -.05, .98, .32], field, fine: 72, least: 27, blades: [],
     skin: `void paint(Spot s,inout Coat o){float g=grain(vec3(s.p.x*20.,s.p.y*7.,s.p.z*20.)),f=grain(s.p*40.);vec3 c=mix(ink(112.,106.,106.),ink(222.,214.,206.),smoothstep(.25,.75,g*.65+f*.35));c*=mix(.70,1.08,smoothstep(.0,.8,s.p.y));o.c=c;o.high=.005*g;}`,
     more: (tube, detail) => {
       const far = detail < .5, leaf = (p: V3, a: number, l: number, w: number, drop: number) => tube([p, ...[[.26, .05, 0], [.50, .04, .12], [.70, 0, .34], [.84, 0, .64], [.90, 0, 1]].map(([o, up, d]): V3 => [p[0] + cos(a) * l * o, p[1] + l * (up - drop * d), p[2] + sin(a) * l * o])], (t) => w * (.25 + 1.5 * sin(Math.PI * min(1, .12 + .86 * t))) * (t > .98 ? .05 : 1), 33, 3);
       // Garlands along the boughs, and a few up the column.
-      const n = far ? 5 : 11; for (let b = 0; b < 8; b++) { const a = b * Math.PI / 4, x = cos(a), z = sin(a); for (let i = 0; i < n; i++) { const t = (i + .5) / n, r = .04 + .27 * t, y = .78 + .13 * sqrt(t) - .02 * t; leaf([x * r, y, z * r], a + (i % 2 ? 1.25 : -1.25) + .3 * dice(i + b), .11 + .07 * dice(i * 3 + b), far ? .0125 : .0095, .75 + .6 * dice(i + b * 5)); } }
+      const n = far ? 3 : 11; for (let b = 0; b < 8; b++) { const a = b * Math.PI / 4, x = cos(a), z = sin(a); for (let i = 0; i < n; i++) { const t = (i + .5) / n, r = .04 + .27 * t, y = .78 + .13 * sqrt(t) - .02 * t; leaf([x * r, y, z * r], a + (i % 2 ? 1.25 : -1.25) + .3 * dice(i + b), (far ? .15 : .11) + .07 * dice(i * 3 + b), far ? .017 : .0095, .75 + .6 * dice(i + b * 5)); } }
       for (let i = 0; i < (far ? 6 : 18); i++) { const t = .16 + .62 * dice(i + 90), a = i * 2.4; leaf([cos(a) * .045, t, sin(a) * .045], a, .10 + .06 * dice(i), far ? .012 : .009, .35 + .5 * dice(i + 8)); }
     },
   };

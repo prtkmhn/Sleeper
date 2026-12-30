@@ -112,6 +112,11 @@ export class Eye {
     const low = Math.atan2(at[1], at[2]), free = (a: number) => { const u = Math.sin(a) * much, b = Math.cos(a) * much, x = d.x + c * (from + aside) - s * b, z = d.z + s * (from + aside) + c * b, h = y + u; return g.aboveLand(x, z, h - .35) && h < g.roof(x, z) - .4 && h < UP - .7 && g.clear(x, h, z); };
     let want = 0; if (far < least - .02) { while (want < 1.5 - low && !free(low + want)) want += .08; if (want >= 1.5 - low) want = 0; }
     this.over += (want - this.over) * (1 - Math.exp(-this.dt * (want > this.over ? 7 : 1.6)));
+    // On its way up or down there may be rock as well: then it is at once where there is none, and only if there is no such place does it come nearer than it likes.
+    if ((this.over > .002 || far < least - .02) && !free(low + this.over)) {
+      let to = -1; for (let i = 1; i < 20 && to < 0; i++) for (const a of [low + this.over + i * .08, low + this.over - i * .08]) if (to < 0 && a > low && a < 1.52 && free(a)) to = a;
+      if (to < 0) return [from + aside, at[1] * k, at[2] * k]; this.over = to - low;
+    }
     return [from + aside, Math.sin(low + this.over) * much, Math.cos(low + this.over) * much];
   }
   private room(g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, from: number): number {

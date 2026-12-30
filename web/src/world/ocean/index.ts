@@ -183,7 +183,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     for (const k of [me.kind, ...chosen ? [KIND[chosen]] : []]) if (!k.glass) out.push({ id: k.body, details: [.6, .16], fit: { most: lite ? 26000 : 48000, along, below, slim: 2.2 }, wide: Math.round(clamp(small * metre * 1.3, 420, 1800)), rough: firstBody(k.body) });
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: firstRider });
     const pal = (k: Species): Need[] => k.glass || out.some((n) => n.id === k.body) ? [] : [{ id: k.body, details: [k.size > 2.4 ? .2 : .22, .11], fit: { most: k.many > 2 ? lite ? 2400 : 4400 : k.size > 2.4 ? lite ? 8000 : 14000 : lite ? 6000 : 10000, along: .8, below, slim: 2.2 }, wide: near(k.size, k.many > 2 ? 300 : k.size > 2.4 ? 760 : 560) }], pals = (CAST[at] ?? CAST.focus).map((f) => pal(KIND[f.kind])), past = next ? pal(next) : [];
-    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home]) && grows(at, k)).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(coral|deep|moon|lantern|great|night|sleep|fire|ice|whale|weed|grass)/.test(id); return { id, details: /^coral-(terrace|fan|leather)/.test(id) ? [1, 0] : VISTAS[at] && k.size[1] > 8 ? id === 'lantern-tree' ? [.75, .26] : [1, .4] : low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
+    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home]) && grows(at, k)).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(coral|deep|moon|lantern|great|night|sleep|fire|ice|whale|weed|grass)/.test(id); return { id, details: /^coral-(terrace|fan|leather)/.test(id) ? [1, 0] : id === 'coral-pillar' ? [.45, .04] : VISTAS[at] && k.size[1] > 8 ? id === 'lantern-tree' ? [.75, .26] : [1, .4] : low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
     if (skyWorld(at)) out.push(...isles.needs(at, high, lite));
     out.push(...pals.flat(), ...homes.slice(0, 1).flatMap(stands), ...past, ...homes.slice(1).flatMap(stands));
     for (const { kind } of life.sounds!) if (KIND[kind]) out.push(...pal(KIND[kind]));
@@ -239,7 +239,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     }
     const beside = VISTAS[at]?.wayside; if (beside) drive.passage.sights.forEach((p, i, all_) => {
       // The first way begins where you were set down.
-      const o = all_[i - 1] ?? (p.index ? undefined : { ...PLACES[at], index: 5 }); if (!o || Math.hypot(p.x - drive.x, p.z - drive.z) > it.r + 60) return;
+      const o = all_[i - 1] ?? (p.index || !VISTAS[at]?.shore ? undefined : { ...PLACES[at], index: 5 }); if (!o || Math.hypot(p.x - drive.x, p.z - drive.z) > it.r + 60) return;
       const dx = p.x - o.x, dz = p.z - o.z, long = Math.hypot(dx, dz) || 1, s = dx / long, c = -dz / long;
       beside(k.id, o.index, long, (side, on, size, turned = 0) => { const X = o.x + side * c + on * s, Z = o.z + side * s - on * c; it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: turned, s: size, id: (o.index * .618 + Math.abs(side * .13)) % 1, t: 0 }); });
     });
