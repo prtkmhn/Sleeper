@@ -81,7 +81,7 @@ vec3 arm(float j,float u,float x){
  float late=pulse(ph-.8-d*3.2),wide=.098*pow(sin(3.1416*(.16+.80*u)),.8)*(1.-.45*u)*(.75+.5*h(j+9.));
  float some=.55+.45*sin(u*7.3+j*2.4+seed*20.),big=sin(u*16.+2.4*sin(u*5.+j)+beat+x*.7),small=sin(u*31.+j*5.-beat*.8+x*1.2);
  float m=x*x*sign(x+1e-5);
- vec3 p=e*(.040+.05*sin(u*3.1)+.05*u*(1.-late))+vec3(.07*u*u*sin(beat*.8),shape.y*.20-d*(1.-.10*late),.07*u*u*cos(beat*.7));
+ vec3 p=e*(.040+.05*sin(u*3.1)+.05*u+.11*u*late)+vec3(.07*u*u*sin(beat*.8),shape.y*.20-d*(1.-.19*late),.07*u*u*cos(beat*.7));
  // The lips stand off to the outside like a gutter, and the frill bends them to and fro.
  p+=b*x*wide*(1.-.22*abs(x)*(1.+small))+e*wide*x*x*(.40+some*(.72*big+.20*small));
  p.y+=wide*x*x*some*(.24*cos(u*16.+2.4*sin(u*5.+j)+beat)+.10*small)+.02*m;
@@ -162,7 +162,7 @@ void main(){
   }else{
    float rim=smoothstep(.86,.995,v),face=max(.10,abs(dot(g,e)));
    // As much light stays in it as there is gel on the way through it: much in the crown, hardly any at the margin.
-   float gel=mix(.05,1.,pow(max(0.,1.-v*v),.8)),deepIn=1.-exp(-.135*gel/pow(face,.8)-.040/face);
+   float gel=mix(.05,1.,pow(max(0.,1.-v*v),.8)),deepIn=1.-exp(-.108*gel/pow(face,.8)-.040/face);
    float tributary=smoothstep(.40,.83,v)*(.14+.13*sin(v*8.+seed));
    float branches=.10*sin(9.*v+4.*a+seed*5.)*smoothstep(.41,.92,v)+.03*sin(31.*v+a*3.);
    float rib=abs(fract(a*2.54648+branches+.5)-.5);
@@ -178,7 +178,7 @@ void main(){
    float gonad=(exp(-520.*h*h)+.30*exp(-60.*h*h))*smoothstep(-.15,-.03,p.x)*inside*(1.-step(.5,sort));
    float dots=smoothstep(.93,1.,sin(a*37.+seed*30.)*sin(v*41.+a*5.))*(1.-inside)*fineDetail*smoothstep(.1,.4,v)*(1.-rim);
    vec3 warm=mix(vec3(.96,.58,.42),vec3(.86,.52,.80),fract(seed*3.7));
-   color=mix(tissue,vec3(1.,.96,.88),.30+.30*gel)*key*(.72+.34*crown);
+   color=mix(tissue,vec3(1.,.96,.88),.26+.20*gel)*key*(.72+.34*crown);
    color+=key*pearl*(.55*edge+.35*canal+.12*muscle+.22*rim+.25*dots);
    // The lamp and the light from above shine through the gel and come out warm on the other side.
    color+=vec3(1.,.72,.50)*soft*gel*.20+lit*.10*pow(max(0.,-dot(g,sun)),2.);
