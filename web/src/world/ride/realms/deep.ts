@@ -184,7 +184,8 @@ export const jelly = (f: Pick<Frame, 'gl' | 'paint' | 'use' | 'com' | 'time'>, k
   if (k.limbs[2]) part(1, 1, close ? 40 : 10, close ? 8 : 4);
   const bands = close ? 14 : 6, round = close ? 48 : 14;
   part(0, bands, round, bands * 2);
-  // Its place in the depth, so the lens knows how far away it is.
+  // Its place in the depth, so the lens knows how far away it is. One that is only half there would hide whoever swims behind it.
+  if (shown < .6) return;
   gl.colorMask(false, false, false, false); gl.depthMask(true); part(0, bands, round, bands); gl.depthMask(false); gl.colorMask(true, true, true, true);
 };
 const LEAN = [0, 0, -1, 0, 1, 0, 1, 0, 0];

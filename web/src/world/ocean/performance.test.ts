@@ -84,7 +84,8 @@ it('keeps the strips for every arm, filament and shell separate', () => {
       else if (id !== before) throw new Error('A strip crossed from one part to another');
       before = id;
     }
-    expect(starts).toEqual([grid[0]*2,4,26]);
+    // Four arms, each of them two strips from its rib to its lips.
+    expect(starts).toEqual([grid[0]*2,8,26]);
   }
 });
 it('keeps the same camera clearances as the exact seabed across habitats', () => {
