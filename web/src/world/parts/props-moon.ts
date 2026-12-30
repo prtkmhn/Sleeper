@@ -104,7 +104,7 @@ const stones = (): Form => {
   const f = all(.05, [egg(-.16, .19, 0, .36, .27, .30, .08), egg(.24, .12, .10, .24, .19, .22, -.1), egg(.05, .36, .03, .22, .17, .19, .15), egg(-.36, .05, .12, .16, .11, .15)]), field: Field = (x, y, z) => f(x, y, z) + .008 * sin(x * 13 + z * 9) * sin(y * 11 + x * 5);
   return {
     box: [-.58, .52, -.08, .58, .38], field, fine: 26, least: 8, blades: [],
-    skin: `${PALE}void paint(Spot s,inout Coat o){float h;vec3 c=pale(s,h)*.86;float g=grain(s.p*10.+1.),f=grain(s.p*44.),up=smoothstep(.35,.85,s.n.y+.5*(g-.5));c=mix(c,mix(ink(66.,112.,128.),ink(160.,204.,190.),f*.6+g*.4),up*.86);c=mix(c,ink(236.,170.,190.),up*smoothstep(.62,.70,grain(s.p*23.+6.))*.9);o.c=c;o.high=mix(h,.016*f+.010*g,up);}`,
+    skin: `${PALE}void paint(Spot s,inout Coat o){float h;vec3 c=pale(s,h)*.86;float g=grain(s.p*10.+1.),f=grain(s.p*44.),up=smoothstep(.35,.85,s.n.y+.5*(g-.5));c=mix(c,mix(ink(66.,112.,128.),ink(160.,204.,190.),f*.6+g*.4),up*.86);c=mix(c,ink(236.,170.,190.),up*smoothstep(.54,.78,grain(s.p*23.+6.))*.6);o.c=c;o.high=mix(h,.016*f+.010*g,up);}`,
   };
 };
 

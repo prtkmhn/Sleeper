@@ -4,7 +4,7 @@ import type { World, WorldHost, WorldLights, WorldSceneInput } from '../index';
 import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
 import { controls, everyFrame, FramePace } from '../pace';
-import { current, habitats, moonGarden, plantBed, sunRest, tintWorld } from './ecology';
+import { current, habitats, moonGarden, plantBed, sunRest, tintWorld, wayside } from './ecology';
 import { TideInk } from '../tide';
 import type { Spot } from '../ride';
 import { curves } from '../ride/curves';
@@ -42,7 +42,7 @@ import { isSound, type SeaMix } from './heard';
 import { effects, INSTRUMENTS, PLAYERS, skyWorld } from './ensemble';
 import type { Thing } from './view';
 import { rained, Weather } from './weather';
-import { grows, VISTAS, vistaOf } from './vista';
+import { grows, VISTAS, vistaOf, setting } from './vista';
 import { WORDS, Words } from './words';
 import { endless, PLANTS, RING, ringsOf, SHADERS } from './water';
 import { CROSS, crossing, onGlass, share, type Sight, sightOf, SPOTS, Whole } from './whole';
@@ -66,8 +66,6 @@ const PULLED = 21;
 const NONE2 = [0, 0], NONE3 = [0, 0, 0], NONE4 = [0, 0, 0, 0], /** In the first ages none of today's families is there yet (amount() in life.ts). */ UNBORN = [-1, -1, -1, -1];
 /** Seen from far out nothing smaller than this is planted, in half-heights of the glass. */
 const SPECK = .010;
-/** Where the sun or the moon of such a world stands: high while there is time, and behind the hills when it is up. */
-const setting = (h: number) => (-6 + 38.3 * (1 - Math.exp(-2.8 * h))) * DEG;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const homeAt = (song: string) => PLACES[song]?.home ?? 'reef';
 
@@ -217,6 +215,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   const backOf = () => me.ride.back ?? bodies.get(me.body)?.top(me.ride.seat) ?? .1;
 
   // ---- what stands around you, looked up again as you swim on, one kind with every picture
+  const moved = new Set<string>();
   const kinds = [...KINDS, PLANT], stands = new Map<string, { x: number; z: number; r: number; from: number; all: Stand[] }>(), pillars: Pillar[] = [];
   let turnOf = 0;
   const reachOf = (k: Kind, sight: number, dist: number) => { const most = k.size[1] * F / SPECK; return (k.home === 'deep' || k.home === 'fire' ? .8 : 1) * Math.min(most, sight + Math.max(0, dist - 6) * 1.25, k.cell < 4 ? 70 : 170); };
@@ -228,8 +227,19 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     const it = had ?? { x: 0, z: 0, r: 0, from: all ? -9 : time, all: [] };
     // Everything that comes into sight before the next look is there already.
     it.x = drive.x; it.z = drive.z; it.r = r + step * 1.5; around(ground, k, it.x, it.z, it.r, it.all); stands.set(k.id, it);
-    // The great things along your way stand alone, and the way itself is free: what the dice have put there makes room.
-    if (VISTAS[at] && k.size[1] > 8) for (let i = it.all.length - 1; i >= 0; i--) { const q = it.all[i]; if (drive.passage.crowds(q.x, q.z, 13 + q.s * .5, 4 + .5 * q.s)) it.all.splice(i, 1); }
+    // The great things along your way stand alone, and the way itself is free: what the dice have put there makes room. Whoever you can
+    // see already stays, and what has gone stays away, so nothing ever vanishes before your eyes.
+    const great = !!VISTAS[at] && k.size[1] > 8;
+    if (great || k.size[1] > 1.8 && !k.wall && !k.id.endsWith('arch')) for (let i = it.all.length - 1; i >= 0; i--) {
+      const q = it.all[i], key = `${k.id} ${q.x.toFixed(1)} ${q.z.toFixed(1)}`; if (q.s < 1.3) continue;
+      if (!moved.has(key)) { if (Math.hypot(q.x - drive.x, q.z - drive.z) < 22 && had || !(great ? drive.passage.crowds(q.x, q.z, 13 + q.s * .5, 5.5 + .62 * q.s) : drive.passage.crowds(q.x, q.z, 0, 1.3 + .42 * q.s))) continue; moved.add(key); }
+      it.all.splice(i, 1);
+    }
+    if (at === 'lullaby') drive.passage.sights.forEach((p, i, all_) => {
+      const o = all_[i - 1]; if (!o || Math.hypot(p.x - drive.x, p.z - drive.z) > it.r + 60) return;
+      const dx = p.x - o.x, dz = p.z - o.z, long = Math.hypot(dx, dz) || 1, s = dx / long, c = -dz / long;
+      wayside(k.id, o.index, long, (side, on, size, turned = 0) => { const X = o.x + side * c + on * s, Z = o.z + side * s - on * c; it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: turned, s: size, id: (o.index * .618 + Math.abs(side * .13)) % 1, t: 0 }); });
+    });
     // A landmark belongs to a point on the seabed, never to the camera.
     for (const point of drive.passage.sights) {
       const { x, z, angle, index } = point;
@@ -262,13 +272,15 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       arch.s = Math.min(arch.s, Math.max(1, (UP - .6 - arch.y)/.83));
     return true;
   }
-  const surveyAll = (sight: number, dist: number) => { for (const k of kinds) survey(k, sight, dist, true); };
+  const surveyAll = (sight: number, dist: number) => { if (moved.size > 6000) moved.clear(); for (const k of kinds) survey(k, sight, dist, true); };
   function rocks(): void {
     pillars.length = ground.moons.length = ground.arches.length = ground.columns.length = 0;
     for (const id of ['arch', 'ice-arch', 'deep-arch']) {
       for (const q of stands.get(id)?.all ?? []) {
         if (Math.hypot(q.x - drive.x, q.z - drive.z) > 28) continue;
         ground.arches.push(q);
+        // One that reaches up to the light, met from above: there is no way over it, so the way leads round it.
+        if (drive.y < UP && drive.y > q.y + q.s * .5 && q.y + q.s * .77 + 1.5 > UP - 1.1) pillars.push({ x: q.x, z: q.z, r: q.s * .3, top: q.y + q.s * .8 });
         for (const sign of [-1, 1]) {
           const side = sign * .465 * q.s;
           pillars.push({ x: q.x + Math.cos(q.a) * side, z: q.z - Math.sin(q.a) * side, r: q.s * .205, top: q.y + q.s * .72 });
@@ -363,7 +375,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     tint = tintOld = greens();
     blend = 1;
     above.over(heavens(), true);
-    stands.clear();
+    stands.clear(); moved.clear();
     lastSea = '';
     want();
     surveyAll(TIERS[pace.tier][1], distOf());
@@ -713,7 +725,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     tintWorld(P, habitat.dye, hour, day, settling);
     lampsNear();
     // The sun or the moon. It hangs in the water ahead of you, whichever way you look, and its height is the time.
-    const own = VISTAS[at], el = own ? setting(sunH) : mix(13.1, 31, sunH) * DEG - .28 * settling, az = Math.atan(.30 * asp / F) - drift + .11 * Math.sin((hour - 12) * Math.PI / 12), sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
+    const own = VISTAS[at], el = own ? setting(sunH) : mix(13.1, 31, sunH) * DEG - .28 * settling, az = Math.atan((own ? .46 * Math.min(asp, .9) : .30 * asp) / F) - drift + .11 * Math.sin((hour - 12) * Math.PI / 12), sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
     const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(sy, high ? -.95 : own ? -.6 : .10 - .34 * settling, .72);
     // In the sky too the clock is never out of sight: the sun itself comes in as far as it must.
     if (high || Math.abs(ox - sx) + Math.abs(oy - sy) > .0001) ray(ox, oy).forEach((v, i) => { sun[i] = v; });

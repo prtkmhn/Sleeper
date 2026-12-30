@@ -33,6 +33,8 @@ export const VISTAS: Record<string, Vista> = {
     ],
   },
 };
+/** Where the sun or the moon of such a world stands: high while there is time, and behind the hills when it is up. */
+export const setting = (h: number) => (-6 + 38.3 * (1 - Math.exp(-2.8 * h))) * Math.PI / 180;
 const NONE = [0, 0, 0, 0], DARK = [0, 0, 0, 0];
 /** Whether this may stand in the garden of that song. */
 export const grows = (world: string, k: { id: string; only?: readonly string[] }) => VISTAS[world] ? VISTAS[world].grows.includes(k.id) : !k.only;

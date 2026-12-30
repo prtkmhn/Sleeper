@@ -71,16 +71,19 @@ export function moonGarden(id: string, index: number, add: (across: number, forw
     if (k === 1) add(side * (8.4 + v), 2, 8 + 2.4 * v, side > 0 ? Math.PI + .5 : -.5);
     if (k === 4) add(-side * 7.5, -7, 4.2 + v, side > 0 ? .4 : Math.PI - .4);
   } else if (id === 'lantern-tree') {
-    if (k === 2) add(side * 12.5, 3, 17 + 3 * v, v * 3);
-    if (k === 3) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) add(s * (11.2 + i), i * 13 - 6, 12.5 + 2 * v - i, index + s + i * 2);
-    if (k === 5) add(-side * 10, -4, 11 + 2 * v, index);
-    // Half way to the next one a tree or two, near and far, so the way there is never empty.
-    for (let i = 0; i < 2; i++) add((i ? -1 : 1) * (index % 4 < 2 ? 1 : -1) * (13 + 3 * v + 5 * i), 17 + 5 * i + 3 * Math.sin(index * 3.1), 7 + 3.5 * Math.abs(Math.sin(index * 1.3 + i * 2)) + 3 * i, index * 1.7 + i);
+    if (k === 2) add(side * 16.5, 3, 17 + 3 * v, v * 3);
+    if (k === 3) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) add(s * (13.6 + i), i * 13 - 6, 12.5 + 2 * v - i, index + s + i * 2);
+    if (k === 5) add(-side * 13, -4, 11 + 2 * v, index);
     // Young ones, never the same two or three.
     if (k === 1 || k === 4 || k === 0) for (let i = 0; i < 2 + round % 2; i++) add((i % 2 && k !== 1 ? side : -side) * ((k === 0 ? 15 : 8.5) + 2.2 * i + 2 * v), i * 6 - 7 + 3 * Math.sin(index * 1.7 + i), 5.5 + 4 * Math.abs(Math.sin(index * 2.1 + i * 1.3)), index + i);
   } else if (id === 'sleep-stones') {
     if (k === 1 || k === 4) for (let i = 0; i < 3; i++) add(side * (6.5 + 2.6 * i), -5 - i * 1.7, 2.4 + 1.3 * Math.abs(Math.sin(i * 2 + index)), i * 2.1);
   }
+}
+
+/** Trees beside the way from one sight to the next, `long` metres of it, so it is never empty: near and far, their crowns well clear of you. */
+export function wayside(id: string, index: number, long: number, add: (across: number, forward: number, size: number, turn?: number) => void) {
+  if (id === 'lantern-tree') for (let i = 0; i < 2; i++) { const size = 7 + 3.5 * Math.abs(Math.sin(index * 1.3 + i * 2)) + 2 * i; add(((index >> 1) + i) % 2 ? 6.5 + .62 * size + 2 * i : -(6.5 + .62 * size + 2 * i), long * (.40 + .24 * i + .06 * Math.sin(index * 3.1)), size, index * 1.7 + i); }
 }
 
 /** The same parcel of water drives rooted stems, free particles and
