@@ -22,8 +22,8 @@ const worn = (f: Field, beds: number, clefts: number): Field => (x, y, z) => {
 };
 /** Warm pale rock in beds, dark and wet at its foot, and green where it is level. */
 const ROCK = `vec3 rock(Spot s,out float high,float green){vec3 p=s.p;float g=grain(p*5.),f=grain(p*24.),r=ridge(p*vec3(9.,2.,9.)),b=grain(vec3(p.x*2.,p.y*19.+g*1.5,p.z*2.));
- vec3 c=mix(ink(148.,128.,118.),ink(236.,214.,190.),smoothstep(.22,.78,b*.62+g*.38));c=mix(c,ink(196.,150.,128.),smoothstep(.58,.78,grain(p*vec3(3.,9.,3.)+5.))*.45);c*=.70+.30*r+.10*(f-.5);
- float up=smoothstep(.40,.80,s.n.y+.40*(f-.5)+.20*(g-.5));vec3 grass=mix(ink(70.,98.,58.),ink(158.,170.,96.),f);c=mix(c,grass,up*green);high=.014*r+.010*b+.005*f;return c;}`;
+ vec3 c=mix(ink(170.,136.,116.),ink(246.,220.,188.),smoothstep(.22,.78,b*.62+g*.38));c=mix(c,ink(196.,150.,128.),smoothstep(.58,.78,grain(p*vec3(3.,9.,3.)+5.))*.45);c*=.70+.30*r+.10*(f-.5);
+ float up=smoothstep(.40,.80,s.n.y+.40*(f-.5)+.20*(g-.5));vec3 grass=mix(ink(70.,98.,58.),ink(158.,170.,96.),f);c=mix(c,grass,up*green);high=.014*r+.004*b+.004*f;return c;}`;
 
 const arch = (): Form => {
   const legs = all(.09, [limb([-.33, -.12, 0], [-.27, .60, 0], .165, .120), limb([.34, -.12, 0], [.28, .56, 0], .130, .100), limb([-.29, .74, 0], [.10, .82, 0], .120, .098), limb([.06, .82, 0], [.31, .62, 0], .096, .100), egg(-.34, .66, 0, .17, .24, .15, .1), limb([-.47, -.12, .04], [-.45, .16, .03], .10, .05)]);

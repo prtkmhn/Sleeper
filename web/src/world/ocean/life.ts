@@ -285,7 +285,7 @@ export class Life {
   }
 
   /** The sounds of nature swim further out, behind the four who play: one sees who they are, and they never stand before anybody. */
-  private followSound(a: Animal, sound: SoundAnimal) {
+  private followSound(a: Animal, sound: SoundAnimal, sky = false) {
     const index = this.sounds!.indexOf(sound), side = index % 2 ? 1 : -1, big = a.kind.size;
     const t = this.time * (.09 + .006 * index) + index * 2.4;
     const k = a.nth * 2.39996 + t * .52, q = (a.nth + .5) / sound.many;
@@ -304,6 +304,8 @@ export class Life {
     if (a.kind.id === 'pelican') I.y -= 1.25 + .35 * Math.sin(t);
     if (sound.id === 'rain') I.y += .5 + .7 * Math.sin(this.time * .55 + q * 2.5);
     if (sound.id === 'waves') I.y += .5 * Math.sin(this.time * .9 + q * 2);
+    // Over the sea they are spread through the whole sky: some far out and small, some low before the water, some high.
+    if (sky) { I.x = I.x * 1.35 + side * .5; I.y += [-3.1, 1.9, -1.2, 3.1, .4, 4.0][index % 6] + .8 * Math.sin(this.time * .11 + index * 2 + a.nth); I.z = I.z * 1.25 - 2.6 - 1.7 * (index % 3) - (sound.many > 1 ? .5 * a.nth : 0); }
   }
 
   /** Now and then two of them play: one goes after the other, they circle, or swim a while in step. And one after the other comes to look at you.
@@ -424,7 +426,15 @@ export class Life {
     if (o.dense) I.z *= 1 - .16 * o.dense;
     // Behind you is the eye that sees all this: nobody large or slow drifts in front of it.
     I.z = Math.min(I.z, kind.way === 'drift' ? -1.5 : nth ? .3 : 1.3);
+    if (o.sky && !goose) this.airborne(a, t, sign);
     this.visiting(a, glide);
+  }
+  /** In the air there is more room than in the sea: everybody has a height of their own, some under you before the sea and some up in the light, and the
+   *  smaller ones keep a loose company, each on its own wind. */
+  private airborne(a: Animal, t: number, sign: number): void {
+    const { band, nth, seed } = a; I.y = I.y * .6 + [-1.05, .2, 1.45, 1.0][band] + .75 * Math.sin(t * .13 + band * 2.3 + nth * 1.7);
+    I.z = I.z * 1.12 - .35 * band;
+    if (nth) { I.x += sign * (.55 * nth + .5 * Math.sin(t * .19 + nth * 2.1 + seed * 3)); I.y += (nth % 2 ? 1 : -1) * (.75 + .35 * nth); I.z -= 1.5 * nth + .7 * Math.sin(t * .16 + nth * 1.3); }
   }
   /** Followers too, and whoever gives way, stay on the outside of you: only further ahead is the water before you open to them. */
   private outside(a: Animal, x: number, z: number, q: number, wide: number): number {
@@ -498,7 +508,7 @@ export class Life {
     I.push = 1; I.quick = kind.agile; I.roll = I.loop = I.slow = I.laid = I.squeeze = I.curl = 0; I.face = NaN; I.spread = kind.gait === 'sail' && o.sky ? .85 : 0;
     if (kind.way === 'stand') { this.stand(a, dt, o, s, c); return; }
     // ---- where it would like to be, seen from you
-    if (a.sound) this.followSound(a, a.sound); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.course(a, o);
+    if (a.sound) this.followSound(a, a.sound, o.sky); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.course(a, o);
     const room = Math.max(.5, o.wide * (4.9 - I.z) - .22 * Math.min(S, 1.9)); if (!a.guest || a.hit >= 0) I.x = clamp(I.x, -room, room);
     if (a.hit > -5) a.hit += dt;
     const T = LASTS[kind.answer], q = a.hit / T; if (q >= 1) a.hit = -9; else if (q >= 0) { this.answer(a, o, q); const most = Math.max(.5, o.wide * (4.9 - I.z) - .24 * S); I.x = clamp(I.x, -most, most); if (a.guest) I.z = clamp(I.z, -9, -1.2); } else a.coil *= Math.exp(-dt * 6);

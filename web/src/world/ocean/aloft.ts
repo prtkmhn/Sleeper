@@ -52,7 +52,7 @@ export const sunOver = (world: string, height: number, here: number): number => 
 export const morning = (here: number) => ease(clamp(here / 600));
 
 /** How much of the light over the sea has come in between after `t` metres, by the world. */
-export const VEIL = `float veiled(float t){return 1.-exp(cloudShape==1.?-t*.0030-t*t*.0000035:cloudShape==2.?-t*.0026-t*t*.000004:cloudShape==3.?-t*.0066-t*t*.000006:cloudShape==4.?-t*.0036-t*t*.000004:-t*.0058-t*t*.000006);}
+export const VEIL = `float veiled(float t){return 1.-exp(cloudShape==1.?-t*.0017-t*t*.0000022:cloudShape==2.?-t*.0026-t*t*.000004:cloudShape==3.?-t*.0066-t*t*.000006:cloudShape==4.?-t*.0036-t*t*.000004:-t*.0058-t*t*.000006);}
 `;
 const thing: [string, string] = [`layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;layout(location=4) in vec4 A;layout(location=5) in vec4 B;
 uniform mat3 V;uniform vec3 cam;uniform float asp,F,mirror;out vec3 n,w,sx;out float grown;out mat3 ax;invariant gl_Position;
@@ -65,7 +65,7 @@ void main(){float h=w.y-${UP.toFixed(1)};if(h<0.)discard;vec3 e=cam-w;float t=le
  vec2 p=vec2(face.x*w.x-face.y*w.z,face.y*w.x+face.x*w.z)+at;vec3 m=abs(normalize(n));m/=m.x+m.y+m.z;vec4 k=nz(p*.09)*m.y+nz(vec2(p.x,w.y)*.09)*m.z+nz(vec2(p.y,w.y)*.09)*m.x,j=nz(p*.37)*m.y+nz(vec2(p.x,w.y)*.37)*m.z+nz(vec2(p.y,w.y)*.37)*m.x;float near=smoothstep(130.,20.,t);
  al*=1.+near*(.42*(k.b-.52)+.34*(j.r-.5));g=normalize(g+near*.55*vec3(j.r-.5,j.g-.5,k.r-.5));
  vec3 L=normalize(sun+vec3(-.42,.62,.60));float df=smoothstep(-.20,1.,dot(g,L)),up=.5+.5*g.y,away=max(0.,dot(-e,sun));
- vec3 c=al*((mix(shade,top,.30)*(.60+.55*up)+lit*.14)*mix(.38,1.,ao)+mix(sunc,lit,.45)*df*.92*mix(.55,1.,ao)+lit*.20*(1.-up));
+ vec3 c=al*((mix(shade,top,.30)*(.60+.55*up)+lit*.16)*mix(.38,1.,ao)+mix(sunc,lit,.40)*df*1.18*mix(.55,1.,ao)+lit*.20*(1.-up));
  c+=(sunc*.55+al*sunc*thin*1.6)*pow(1.-max(0.,dot(g,e)),2.6)*(.12+.88*pow(away,4.));
  // The sea keeps its foot wet; in the long swell it is white there.
  float s=nz(p*.045+T*.006).r,q=h+(s-.5)*(cloudShape==1.?3.2:.5);c*=mix(vec3(.52,.58,.62),vec3(1.),smoothstep(.0,cloudShape==1.?2.6:.55,q));if(cloudShape==1.)c=mix(c,lit*.86+shade*.12,.85*smoothstep(1.5,.2,h+2.2*(s-.5)+.7*sin(T*.62+p.y*.1))*smoothstep(.34,.60,nz(p*.21-T*.01).g+.2));
