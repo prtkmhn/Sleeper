@@ -203,6 +203,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   let highlighted: number | null = null;
   let watched: Animal | undefined, watchedTo = 0;
   let arc: V3 = [0, 0, 0], sit = { M: turn(Math.PI / 2, 0, 0), bow: [0, 0] as readonly number[] }, slidX = 0;
+  let holds: readonly string[] = INSTRUMENTS;
   let calm = 0, calmGo = 0, breath = 0, rest = 0, restGo = 0, ring = [0, 0, 0, 0], tilt = [0, 0], tiltGo = [0, 0], light = .56, beat: Beat | undefined, levels: readonly number[] = [1, 1, 1, 1];
   let menu = 0, menuFrom = 0, menuGo = 0, menuT = 1, owed = 0, tint = greens(), tintOld = tint, blend = 1;
   let realm = realmOf(0, 0, 0), iced = 0;
@@ -941,7 +942,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       if ((a.kind.gait === 'flight') !== (cam[1] > UP) || scale <= 0 || Math.abs(x) > 1.04 || Math.abs(y) > 1.04) continue;
       const fx = a.sound, level = fx?.level ?? levels[a.band] ?? 1;
       if (level <= .01) continue;
-      const name = fx?.name ?? INSTRUMENTS[a.band];
+      const name = fx?.name ?? holds[a.band];
       const id = fx?.id ?? 'player-' + PLAYERS[a.band];
       list.push({ name, id, x, y, level, r: clamp(scale * a.kind.size * .25, .035, .17), on: true, who: a.id });
     }
@@ -952,7 +953,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     ocean: true, onPlace: undefined, onJoin: undefined, onTune: undefined,
     lead(to) { if (to || stick) wake(); stick = to && { x: clamp(to.x, -1, 1), y: clamp(to.y, -1, 1) }; if (!to) hold = { x: hold.x, y: hold.y }; },
     highlight(who) { highlighted = who; wake(); },
-    get at() { return at; }, levels(now) { levels = now; }, lure(b, by) { wake(); life.lure(b, by); },
+    get at() { return at; }, levels(now, names) { levels = now; if (names) holds = names; }, lure(b, by) { wake(); life.lure(b, by); },
     get heard() { return life.cast.map((c, b) => { const a = life.all.find((q) => q.band === b && !q.leaving && !q.guest && !q.sound), p = a && seen(a.p, drive); return { voice: c.voice, pan: p ? clamp(p[0] / 2.4, -1, 1) : 0, close: p ? life.close[b] * clamp(1.26 - .061 * Math.hypot(p[0], p[1] - drive.y, p[2])) : 0, name: KIND[c.kind].name }; }); },
     bandOf: (who) => { const a = life.of(who); return a && !a.guest ? a.band : -1; },
     get air() { return above.airy; }, get clock() { return sunGo; }, get away() { return distOf(); },

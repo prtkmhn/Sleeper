@@ -26,7 +26,7 @@ export interface Group { name: string; list: Fader[] }
 const FAMILY = [{ id: 'sea', name: 'The sea', first: 'waves', of: NATURE_NAMES.filter(isSea) }, { id: 'weather', name: 'The weather', first: 'rain', of: NATURE_NAMES.filter((n) => !isSea(n)) }] as const;
 
 export function instrumentRows(world: string, song: string, st: ReturnType<typeof useSettings>): Fader[] {
-  return playersAt(world).map(({ id, part, name, animal, piece }) => ({
+  return playersAt(world, song).map(({ id, part, name, animal, piece }) => ({
     id, name, animal, piece, part, alone: true, value: levelOf(id, song, st) / 2, rest: .5,
     set: value => setLevel(id, value * 2),
     done: () => player.conduct({ kind: 'feature', part }),

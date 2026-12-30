@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick, type PickInputs } from '../core/smartpick';
 import { keepFeedback, readFeedback, STORAGE, withReview, type Feedback } from '../core/auditions';
 import '../core/guests';
+import '../core/parted';
 import '../audio/own-files';
 import { nextOf, remember, slept, songsAt, suggest, suggested, type Run, type Suggestion, type Wants } from '../core/habits';
 import { computeSoundParams, daylightAt } from '../core/context';
@@ -341,13 +342,15 @@ export function suggestion(s: SessionState = state): Suggestion {
   if (kept?.key !== key) kept = { key, now: suggest(OCEAN_SONGS, habits, inp, Date.now(), w) };
   return kept.now;
 }
-/** A link wins on entry. A normal return restores the last completed trip. */
-export function resumeOcean(link?: string): void {
+/** A link wins on entry, and may name another song to play there. A normal return restores the last completed trip. */
+export function resumeOcean(link?: string, song?: string | null): void {
   const { oceanWorld, lastMode } = settings.get();
   const saved = oceanWorld && OCEAN_SONGS.includes(oceanWorld) ? oceanWorld : undefined;
   if (link && OCEAN_SONGS.includes(link)) {
     settings.set({ oceanWorld: link, auto: false });
-    openWith(link);
+    const other = !!song && song !== link && modeById(song).id === song && modeById(song).home === link;
+    openWith(other ? song : link);
+    if (other) set({ chosen: true });
   } else if (saved) {
     const song = lastMode && modeById(lastMode).id === lastMode && !isNever(lastMode) ? lastMode : saved;
     openWith(isNever(song) ? sceneSongs(saved)[0] : song);

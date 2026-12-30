@@ -6,6 +6,7 @@ import workletUrl from './lull-worklet.ts?worker&url';
 import { loadBank } from './bank';
 import { Fields } from './fields';
 import { Beds } from './beds';
+import { CHANNELS } from './weave';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
 import type { FriendVoice } from '../dsp/friends';
@@ -224,7 +225,7 @@ export class LullPlayer {
       if (this.forceFallback || !ctx.audioWorklet) throw new Error('no worklet');
       if (!warm || warm.ctx !== ctx || !(await warm.installed)) await ctx.audioWorklet.addModule(workletUrl);
       if (ctx !== this.ctx) return;
-      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 1, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { seed: this.seed } });
+      const node = new AudioWorkletNode(ctx, 'lull-processor', { numberOfInputs: 1, channelCount: CHANNELS, channelCountMode: 'explicit', channelInterpretation: 'discrete', outputChannelCount: [2], processorOptions: { seed: this.seed } });
       node.port.onmessage = (ev: MessageEvent<FromEngine>) => { if (this.ctx === ctx) this.emit(ev.data.t, ev.data.silent); };
       node.onprocessorerror = () => {
         if (this.ctx === ctx) { this.failed = true; this.forceFallback = true; }
@@ -236,14 +237,15 @@ export class LullPlayer {
       if (ctx !== this.ctx) return;
       // Fallback for old browsers: run the engine on the main thread.
       const engine = new LullEngine(ctx.sampleRate, this.seed || ((Math.random() * 1e9) >>> 0));
-      const sp = ctx.createScriptProcessor(2048, 2, 2);
+      const sp = ctx.createScriptProcessor(2048, CHANNELS, 2);
+      sp.channelInterpretation = 'discrete';
       let frames = 0;
       sp.onaudioprocess = (ev) => {
         if (this.ctx !== ctx) return;
         const L = ev.outputBuffer.getChannelData(0);
         const R = ev.outputBuffer.getChannelData(1);
         engine.bed.time = ctx.currentTime;
-        engine.process(L, R, L.length, ev.inputBuffer.getChannelData(0), ev.inputBuffer.getChannelData(1));
+        engine.process(L, R, L.length, ev.inputBuffer.getChannelData(0), ev.inputBuffer.getChannelData(1), Array.from({ length: CHANNELS - 2 }, (_, c) => ev.inputBuffer.getChannelData(c + 2)));
         frames += L.length;
         if (frames > ctx.sampleRate / 30) { frames = 0; this.emit({ ...engine.telemetry, hits: [...engine.telemetry.hits] }, engine.isSilent); }
       };

@@ -1,7 +1,7 @@
 // Offline support: the app shell and its assets are cached after the first visit.
 // Weather calls always go to the network. Recorded music is kept once a song has been played: the player asks for all its pieces.
 // It lies in a cache of its own that a new version of Lull leaves alone. "Keep all songs" (src/night/offline.ts) puts songs there too.
-const SONGS = 'lull-songs', isSong = (path) => /^\/(beds|auditions)\/.+\.m4a$/.test(path);
+const SONGS = 'lull-songs', isSong = (path) => /^\/(beds|auditions|parted)\/.+\.m4a$/.test(path);
 // The spoken lines (src/voice) stay as well, in a cache of their own: the songs' one is tidied by the page.
 const SPOKEN = 'lull-spoken', isSpoken = (path) => /^\/voice\/.+\.(voice|safetensors)$/.test(path);
 const SHELL = /* shell */ [];

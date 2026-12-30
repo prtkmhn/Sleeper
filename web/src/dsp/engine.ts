@@ -1285,11 +1285,12 @@ export class LullEngine {
       // Alone, a piece comes forward, so that also the quiet ones can be told.
       faders[k] = real ? 1 : plays && alone === undefined ? 1 + (v - 1) * thin[k] : alone === k ? 2 * v : v;
     }
+    this.bed.hands.faders = faders;
     this.shared.monitorPlayer = real ? alone : undefined;
     return this.shared;
   }
 
-  private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number, bedL?: Float32Array, bedR = bedL) {
+  private renderBand(b: StageBand, L: Float32Array, R: Float32Array, n: number, bedL?: Float32Array, bedR = bedL, bedParts?: readonly Float32Array[]) {
     const turn = this.turn; turn.begin(n);
     b.bank = this.bank;
     b.rates = this.targetRate;
@@ -1310,7 +1311,8 @@ export class LullEngine {
     }
     // The quiet garden scores have a sparse opening. Keep the instruments
     // another half dB back there before the running estimate has settled.
-    const accompaniment = this.mode.home === 'recovery' ? .91 : .975;
+    // A song recorded part by part is whole: the animals hold its instruments and add none of their own.
+    const accompaniment = bed.parted ? 0 : this.mode.home === 'recovery' ? .91 : .975;
     const stems = this.stems;
     const nature = b.stage.id === 'nature';
     const put = (k: 'wind' | 'fire' | 'crickets') => {
@@ -1342,7 +1344,7 @@ export class LullEngine {
       focus = Math.max(focus, Math.min(1, (this.trims[CARRIERS[k]] ?? 1) - 1) * Math.min(1, friends.level[k] * 5));
     const space = 1 - .085 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
-    this.telemetry.friends = friends.on ? friends.level : undefined;
+    this.telemetry.friends = bed.parted ? bed.hands.level : friends.on ? friends.level : undefined;
     // Twice a second is enough to know which recordings are wanted.
     if (this.sampleClock >= this.natureAt) {
       this.natureAt = this.sampleClock + this.sr / 2;
@@ -1395,7 +1397,7 @@ export class LullEngine {
       }
       if (bedL) {
         // The page fades old and new recordings itself, so they stay outside the glide above.
-        bed.tick(bedL[i], bedR![i]);
+        bed.tick(bedL[i], bedR![i], bedParts, i);
         // Ease out over a phrase so gaps between notes do not pump.
         this.recordingSpace += (space - this.recordingSpace) * (space < this.recordingSpace ? 13 : 2) / this.sr;
         a += bed.left * b.mixer.recording * this.recordingSpace;
@@ -1466,13 +1468,13 @@ export class LullEngine {
   }
 
   /** `bedL`, `bedR`: the recorded music, if any is playing. Stages only. */
-  process(outL: Float32Array, outR: Float32Array, frames: number, bedL?: Float32Array, bedR?: Float32Array): void {
+  process(outL: Float32Array, outR: Float32Array, frames: number, bedL?: Float32Array, bedR?: Float32Array, bedParts?: readonly Float32Array[]): void {
     if (!this.mode) {
       outL.fill(0, 0, frames);
       outR.fill(0, 0, frames);
       return;
     }
-    if (this.band) return this.renderBand(this.band, outL, outR, frames, bedL, bedR);
+    if (this.band) return this.renderBand(this.band, outL, outR, frames, bedL, bedR, bedParts);
     const m = this.mode;
     const sr = this.sr;
     const turn = this.turn; turn.begin(frames);

@@ -24,9 +24,9 @@ class LullProcessor extends AudioWorkletProcessor {
     const L = out[0];
     const R = out[1] ?? out[0];
     // The recorded music of the song, when one plays (audio/beds.ts).
-    const [bedL, bedR] = inputs[0] ?? [];
+    const [bedL, bedR, ...parts] = inputs[0] ?? [];
     this.engine.bed.time = currentTime;
-    this.engine.process(L, R, L.length, bedL, bedR);
+    this.engine.process(L, R, L.length, bedL, bedR, parts.length === 8 ? parts : undefined);
     this.sinceTelemetry += L.length;
     if (this.sinceTelemetry >= sampleRate / 30) {
       this.sinceTelemetry = 0;

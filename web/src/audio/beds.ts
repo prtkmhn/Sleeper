@@ -7,8 +7,10 @@ import { keys } from '../dsp/score';
 import type { BedPlan } from '../dsp/bed';
 import { bedId, readFeedback, type Vote } from '../core/auditions';
 import { GUEST_SONGS } from '../core/guests';
+import { PARTED_SONGS } from '../core/parted';
 import { isOwn, ownBytes, ownSong } from './own-files';
 import { CHOSEN, clashOf, CROSS, crossing, makeup } from './cross';
+import { CHANNELS, lay, PARTS, Weave, type Chapter } from './weave';
 
 export interface BedPiece {
   file: string;
@@ -27,8 +29,10 @@ export interface BedPiece {
   cuts?: number[];
   /** dB it loses without what lies above 320, 640, 1280 and 2560 Hz (audio/cross.ts). */
   dark?: number[];
+  /** Four real parts, deep to bright, that sound together as this piece; null where one rests (audio/weave.ts). */
+  parts?: (BedPiece | null)[];
 }
-export interface BedSong { key: string; tempo: number; pieces: BedPiece[] }
+export interface BedSong { key: string; tempo: number; pieces: BedPiece[]; /** Recorded part by part: its pieces are single parts, laid together anew each round. */ chapters?: Chapter[] }
 export interface BedFile { version: number; songs: Record<string, BedSong> }
 
 /** Seconds: two pieces overlap, the first one comes in, a song left behind goes out, a piece is decoded ahead of its start, the band waits for a first piece, half of a join that is left goes out. */
@@ -42,6 +46,19 @@ export interface BedHost {
   fetch(piece: BedPiece, signal: AbortSignal): Promise<ArrayBuffer>;
   decode(data: ArrayBuffer, rate: number): Promise<AudioBuffer>;
 }
+
+type Bytes = ArrayBuffer | (ArrayBuffer | null)[];
+/** One recording, or the four parts of a round together. */
+const pull = (host: BedHost, piece: BedPiece, signal: AbortSignal): Promise<Bytes> => piece.parts ? Promise.all(piece.parts.map((p) => p && host.fetch(p, signal))) : host.fetch(piece, signal);
+async function open(host: BedHost, piece: BedPiece, bytes: Bytes): Promise<AudioBuffer> {
+  if (!Array.isArray(bytes)) { const sound = await host.decode(bytes, piece.rate ?? 48000); if (piece.mend) mend(sound, piece.mend); return sound; }
+  // One after the other: a phone never holds more than it needs.
+  const sounds: (AudioBuffer | null)[] = [];
+  for (const [k, b] of bytes.entries()) sounds.push(b && await host.decode(b, piece.parts![k]!.rate ?? 24000));
+  return lay(sounds, piece.parts!);
+}
+/** A laid piece is made for one song only. */
+const has = (spec: BedSong | undefined, piece: BedPiece) => !!piece.parts || !!spec?.pieces.includes(piece);
 
 const said = (file: string) => readFeedback().get(bedId(file))?.vote;
 
@@ -163,14 +180,14 @@ interface Voice {
   /** On the audio clock: second 0 of the file, coming in, going out. */
   zero: number; in: [number, number]; out: [number, number];
   again: boolean;
-  src?: AudioBufferSourceNode; gain?: GainNode; cut?: GainNode;
+  src?: AudioBufferSourceNode; gain?: GainNode; cut?: GainNode; lanes?: AudioNode[];
 }
 interface Playing {
   id: string;
-  spec: BedSong; order: Shuffle; stop: AbortController;
+  spec: BedSong; order: Shuffle; weave?: Weave; stop: AbortController;
   bus?: GainNode;
   voices: Voice[];
-  data?: { piece: BedPiece; bytes: ArrayBuffer };
+  data?: { piece: BedPiece; bytes: Bytes };
   ready?: { piece: BedPiece; buffer: AudioBuffer };
   failed: number; retryAt: number;
   /** Pieces already asked for. */
@@ -216,7 +233,7 @@ export class Beds {
   /** Read the list of songs that have recorded music. Without it every song plays as it is written. */
   load(): Promise<void> {
     return this.listing ??= this.host.list().then((file) => {
-      this.songs = { ...GUEST_SONGS, ...file.songs };
+      this.songs = { ...GUEST_SONGS, ...PARTED_SONGS, ...file.songs };
       const id = this.id;
       this.id = '';
       if (id) this.choose(id);
@@ -232,16 +249,16 @@ export class Beds {
 
   // Keep compressed neighbours only. Decode one selection, never four whole
   // recordings, and hand its buffer directly to the normal scheduling path.
-  private nearby = new Map<string, { stop: AbortController; piece: BedPiece; bytes: Promise<ArrayBuffer> }>();
-  private selected?: { id: string; current: () => boolean; ready?: Playing['ready'] };
+  private nearby = new Map<string, { stop: AbortController; piece: BedPiece; bytes: Promise<Bytes>; weave?: Weave }>();
+  private selected?: { id: string; current: () => boolean; ready?: Playing['ready']; weave?: Weave };
   private opening(id: string) {
     const spec = this.wanted(id);
     const saved = this.nearby.get(id);
-    if (saved && spec?.pieces.includes(saved.piece)) return saved;
-    const piece = spec?.pieces[Math.floor(this.random() * spec.pieces.length)];
+    if (saved && has(spec, saved.piece)) return saved;
+    const weave = spec?.chapters && new Weave(spec.chapters, this.random), piece = weave ? weave.next() : spec?.pieces[Math.floor(this.random() * spec.pieces.length)];
     if (!piece) return;
     const stop = new AbortController();
-    const item = { stop, piece, bytes: this.host.fetch(piece, stop.signal) };
+    const item = { stop, piece, weave, bytes: pull(this.host, piece, stop.signal) };
     this.nearby.set(id, item);
     void item.bytes.catch(() => { if (this.nearby.get(id) === item) this.nearby.delete(id); });
     return item;
@@ -263,9 +280,9 @@ export class Beds {
     await this.load();
     if (!current()) return false;
     if (!this.songs && OCEAN_SONGS.includes(id)) throw Error('Music list unavailable');
-    const kept = await this.kept(this.wanted(id)?.pieces);
+    const spec = this.wanted(id), kept = spec?.chapters ? undefined : await this.kept(spec?.pieces);
     if (!current()) return false;
-    const item = kept ? { piece: kept, bytes: this.host.fetch(kept, new AbortController().signal) } : this.opening(id);
+    const item = kept ? { piece: kept, weave: undefined, bytes: this.host.fetch(kept, new AbortController().signal) } : this.opening(id);
     if (!item) {
       this.selected = { id, current };
       return true;
@@ -273,10 +290,9 @@ export class Beds {
     const bytes = await item.bytes;
     if (!current()) return false;
     const { piece } = item;
-    const buffer = await this.host.decode(bytes.slice(0), piece.rate ?? 48000);
+    const buffer = await open(this.host, piece, Array.isArray(bytes) ? bytes.map((b) => b && b.slice(0)) : bytes.slice(0));
     if (!current()) return false;
-    if (piece.mend) mend(buffer, piece.mend);
-    this.selected = { id, current, ready: { piece, buffer } };
+    this.selected = { id, current, ready: { piece, buffer }, weave: item.weave };
     return true;
   }
 
@@ -293,7 +309,8 @@ export class Beds {
       this.lean = this.want = this.clash = 0;
       this.id = id;
       this.song = this.make(id);
-      if (this.song && pending.ready && this.song.spec.pieces.includes(pending.ready.piece)) {
+      if (this.song && pending.ready && has(this.song.spec, pending.ready.piece)) {
+        if (pending.weave) this.song.weave = pending.weave;
         this.song.ready = pending.ready;
         this.song.asked.add(pending.ready.piece);
       }
@@ -313,7 +330,7 @@ export class Beds {
   private make(id: string): Playing | undefined {
     const spec = this.wanted(id);
     return spec?.pieces.length && keys[spec.key] !== undefined
-      ? { id, spec, order: this.deal(id, spec), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
+      ? { id, spec, order: this.deal(id, spec), weave: spec.chapters && new Weave(spec.chapters, this.random), stop: new AbortController(), voices: [], failed: 0, retryAt: 0, asked: new Set() } : undefined;
   }
   /** Out over three seconds, wherever it is. */
   private leave(old: Playing): void {
@@ -372,10 +389,12 @@ export class Beds {
   private get now() { return this.ctx?.currentTime ?? 0; }
   /** What it begins with: where you left it a moment ago, or the piece that goes best with what is heard. */
   private invite(s: Playing): void {
-    const kept = this.places.get(s.id), again = kept && this.now - kept.at < REMEMBERED ? s.spec.pieces.find(p => p.file === kept.file) : undefined;
+    const kept = this.places.get(s.id), again = !s.weave && kept && this.now - kept.at < REMEMBERED ? s.spec.pieces.find(p => p.file === kept.file) : undefined;
     if (again && kept!.second < again.end - JOIN * 2) { s.first = { piece: again, second: kept!.second }; return; }
     const voice = this.song?.voices[0] ?? this.guest?.voices[0], mine = this.song?.voices[0] ? this.song : this.guest;
     if (!voice || !mine) return;
+    // Laid anew each time, it begins with its first round.
+    if (s.weave) return;
     const cost = s.spec.pieces.map(p => this.clashOf(mine, voice, s, p, p.start) + (p.beat ? .12 : 0) + this.random() * .15);
     const piece = s.spec.pieces[cost.indexOf(Math.min(...cost))];
     s.first = { piece, second: piece.start };
@@ -440,6 +459,7 @@ export class Beds {
   private wanted(id: string): BedSong | undefined {
     const all = this.known(id);
     if (!all?.pieces) return undefined;
+    if (all.chapters) return all;
     const votes = new Map(all.pieces.map(p => [p, this.vote(p.file)])), kept = all.pieces.filter(p => votes.get(p) !== 'Pass');
     const some = kept.length ? kept : all.pieces, loose = this.stepped ? some.filter(p => !p.beat) : [];
     const pieces = loose.length ? loose : some;
@@ -457,7 +477,7 @@ export class Beds {
   judge(): void {
     const s = this.song, id = this.id, spec = this.wanted(id);
     if (!s || !spec) return;
-    const fine = (v?: { piece: BedPiece }) => !v || spec.pieces.includes(v.piece), [head, heir] = s.voices;
+    const fine = (v?: { piece: BedPiece }) => !v || has(spec, v.piece), [head, heir] = s.voices;
     // The one after this can still be changed while it is a while away.
     const swap = !fine(heir) && this.playing && heir.in[0] > this.ctx!.currentTime + 4;
     if (fine(head) && (fine(heir) || swap)) {
@@ -561,7 +581,7 @@ export class Beds {
   /** Fetch the next piece early, decode it late, one thing at a time. */
   private fill(s: Playing, now: number): void {
     const head = s.voices[0];
-    if (this.busy || s.ready || now < s.retryAt || (head && s.spec.pieces.length === 1)) return;
+    if (this.busy || s.ready || now < s.retryAt || (head && !s.weave && s.spec.pieces.length === 1)) return;
     const work = !s.data ? this.fetch(s)
       : (!head || now > head.out[0] - AHEAD) && this.buffers().size < (this.guest ? 3 : 2) ? this.decode(s) : undefined;
     if (!work) { if (head && s === this.song) this.keep(s); return; }
@@ -596,6 +616,13 @@ export class Beds {
     return !!this.song?.failed && !this.song.voices.length && typeof navigator !== 'undefined' && navigator.onLine === false;
   }
   private async fetch(s: Playing): Promise<void> {
+    if (s.weave) {
+      const piece = s.weave.next();
+      for (const p of piece.parts!) if (p) s.asked.add(p);
+      const bytes = await pull(this.host, piece, s.stop.signal);
+      if (this.both.includes(s)) s.data = { piece, bytes };
+      return;
+    }
     let piece = s.first && s.spec.pieces.includes(s.first.piece) ? s.first.piece : s.spec.pieces[s.order.next()];
     // A piece you love lies in the round twice: never right after itself.
     if (piece === s.voices.at(-1)?.piece) piece = s.spec.pieces[s.order.next()];
@@ -605,9 +632,8 @@ export class Beds {
     if (this.both.includes(s) && s.spec.pieces.includes(piece)) s.data = { piece, bytes };
   }
   private async decode(s: Playing): Promise<void> {
-    const { piece, bytes } = s.data!, buffer = await this.host.decode(bytes, piece.rate ?? 48000);
-    if (!this.both.includes(s) || !s.spec.pieces.includes(piece)) return;
-    if (piece.mend) mend(buffer, piece.mend);
+    const { piece, bytes } = s.data!, buffer = await open(this.host, piece, bytes);
+    if (!this.both.includes(s) || !has(s.spec, piece)) return;
     s.ready = { piece, buffer };
     s.data = undefined;
   }
@@ -623,7 +649,16 @@ export class Beds {
     v.cut.connect(s.bus);
     v.src = ctx.createBufferSource();
     v.src.buffer = v.buffer;
-    v.src.connect(v.gain);
+    if (v.piece.parts) {
+      // The parts keep apart: two channels each, behind the two of a finished recording.
+      const split = ctx.createChannelSplitter(PARTS * 2), merge = ctx.createChannelMerger(CHANNELS);
+      for (let c = 0; c < PARTS * 2; c++) split.connect(merge, c, 2 + c);
+      v.src.connect(split); merge.connect(v.gain); v.lanes = [split, merge];
+    } else {
+      // One microphone is heard on both sides.
+      v.gain.channelCount = 2; v.gain.channelCountMode = 'explicit';
+      v.src.connect(v.gain);
+    }
     const at = Math.max(now, v.in[0]);
     v.src.start(at, at - v.zero);
     v.src.stop(v.out[1] + 0.05);
@@ -648,8 +683,9 @@ export class Beds {
     v.src?.disconnect();
     v.gain?.disconnect();
     v.cut?.disconnect();
+    for (const n of v.lanes ?? []) n.disconnect();
     if (v.src) v.src.buffer = null;
-    v.src = v.gain = v.cut = undefined;
+    v.src = v.gain = v.cut = v.lanes = undefined;
   }
   private silence(s: Playing): void {
     for (const v of s.voices) this.end(v);
@@ -665,7 +701,7 @@ export class Beds {
       tempo: s?.spec.tempo ?? 0,
       wait: s && !s.voices.length ? now + wait : 0,
       cues: this.both.flatMap(p => { const key = keys[p.spec.key], guest = p === this.guest; return p.voices.map(v => ({ ...(guest && { guest }),
-        zero: v.zero, from: v.in[0], to: v.out[1], beat: v.piece.beat ?? null, cuts: v.piece.cuts,
+        zero: v.zero, from: v.in[0], to: v.out[1], beat: v.piece.beat ?? null, cuts: v.piece.cuts, ...(v.piece.parts && { real: v.piece.parts.map(Boolean) }),
         notes: v.piece.notes.map(list => list.map(n => (key + n) % 12)),
       })); }),
     });

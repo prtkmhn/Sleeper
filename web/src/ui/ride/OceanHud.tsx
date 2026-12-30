@@ -1,4 +1,4 @@
-import { skyWorld } from '../../world/ocean/ensemble';
+import { instrumentsIn, skyWorld } from '../../world/ocean/ensemble';
 import { PLAYERS as PARTS } from '../../world/ocean/ensemble';
 import { stageFor } from '../../core/stage';
 import { mixFor } from '../../core/mix';
@@ -108,7 +108,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     });
   }, [pad, ride, world]);
   useEffect(() => { ride.height(st.tide); }, [ride, st.tide]);
-  useEffect(() => { ride.levels(levels); });
+  useEffect(() => { ride.levels(levels, instrumentsIn(soundingModeId())); });
   // The rain, the waves and the voices of the sea look as loud as they are, also when a fader or another song changed them.
   useEffect(() => { for (const t of ride.things ?? []) { const l = levelOf(t.id), h = hold.current; if (Math.abs(l - t.level) > .02 && !(h && 'id' in h && h.id === t.id)) ride.pullThing?.(t.id, l); } }, [ride, s.modeId, st.oceanMix, st.mixes, st.trims]);
   // Only arriving at a place chosen on the map can bring its song.

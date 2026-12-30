@@ -62,11 +62,11 @@ export function App() {
     const linked = stageFromSearch(window.location.search);
     const { look, whole } = settings.get();
     if (look === 'ride' && whole) {
-      if (!getSession().playing && !getSession().starting && !getSession().sessionId) resumeOcean(linked?.id);
+      if (!getSession().playing && !getSession().starting && !getSession().sessionId) resumeOcean(linked?.id, new URLSearchParams(window.location.search).get('song'));
       // Consume an entry link once so reloading after a trip restores that trip.
       if (linked) {
         const url = new URL(location.href);
-        url.searchParams.delete('mode');
+        url.searchParams.delete('mode'); url.searchParams.delete('song');
         history.replaceState(history.state, '', url);
       }
     } else if (linked && linked.id !== getSession().modeId) openWith(linked.id);

@@ -1,5 +1,6 @@
 import { tidePosition } from './aside';
-import { INSTRUMENTS } from '../../world/ocean/ensemble';
+import { instrumentsIn } from '../../world/ocean/ensemble';
+import { soundingModeId } from '../../state/session';
 import { useLayoutEffect, useRef } from 'react';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
@@ -33,8 +34,8 @@ export function Held({ ride, held }: { ride: OceanView; held: Holds }) {
     ride.highlight?.(who);
     put(); everyFrame.add(put); return () => { ride.highlight?.(null); everyFrame.delete(put); };
   }, [ride, 'who' in held ? held.who : held.id]);
-  const name = 'who' in held ? INSTRUMENTS[held.band] : ride.things?.find(t => t.id === held.id)?.name;
-  const other = 'who' in held && held.to !== undefined ? INSTRUMENTS[ride.bandOf(held.to)] : undefined;
+  const plays = instrumentsIn(soundingModeId()), name = 'who' in held ? plays[held.band] : ride.things?.find(t => t.id === held.id)?.name;
+  const other = 'who' in held && held.to !== undefined ? plays[ride.bandOf(held.to)] : undefined;
   return <div ref={tag} className="ocean-level" role="status">
     <b>{name}{other && ` + ${other}`}</b>
     <svg viewBox="0 0 28 138" width="28" height="138" aria-hidden="true">

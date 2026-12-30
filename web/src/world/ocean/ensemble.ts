@@ -1,3 +1,4 @@
+import { partNames } from '../../core/parted';
 import { NATURE_NAMES, type NatureName } from '../../core/mix';
 import { SOUND_NAME, toThing, type SeaMix } from './heard';
 import { CAST, KIND } from './kinds';
@@ -30,10 +31,12 @@ export function effects(sky: boolean, color: string, mix?: SeaMix) {
   }
   return list;
 }
-export function playersAt(at: string) {
+/** What the four hold in this song: its real parts where it has them. */
+export const instrumentsIn = (song?: string): readonly string[] => (song && partNames(song)) || INSTRUMENTS;
+export function playersAt(at: string, song?: string) {
   const cast = CAST[at] ?? CAST.focus;
   return PLAYERS.map((part, band) => ({
-    part, id: 'player-' + part, name: INSTRUMENTS[band], piece: PIECES[band], animal: KIND[cast[band].kind].name,
+    part, id: 'player-' + part, name: instrumentsIn(song)[band], piece: song && partNames(song) ? undefined : PIECES[band], animal: KIND[cast[band].kind].name,
   }));
 }
 export function castList(at: string, color: string) {

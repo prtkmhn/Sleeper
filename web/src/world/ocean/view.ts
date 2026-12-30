@@ -29,7 +29,7 @@ export interface OceanView extends RideView {
   highlight?(who: number | null): void;
   onPlace: ((song: string) => void) | undefined;
   /** How loud each of the four parts is, 0..2: so many of each family come. */
-  levels(now: readonly number[]): void;
+  levels(now: readonly number[], /** What they hold in this song. */ names?: readonly string[]): void;
   /** A finger pulls a family closer or pushes it away, -1..1; 0 when it lifts. */
   lure(band: number, by: number): void;
   /** Who plays now, and how near they are. */

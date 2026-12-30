@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Vote } from '../core/auditions';
 import type { BedPlan } from '../dsp/bed';
 import { GUESTS } from '../core/guests';
@@ -16,6 +16,9 @@ class Clock {
     const node = { gain: new Param(), context: this, connect() {}, disconnect() {} };
     return node;
   }
+  createChannelSplitter() { return { connect() {}, disconnect() {} }; }
+  /** Passes on what goes in, as the other nodes here do. */
+  createChannelMerger() { return { connect(to: { gain: Param }) { this.gain = to.gain; }, disconnect() {}, gain: new Param() }; }
   createBufferSource() {
     let gain: Param, mine: Clock['played'][number] | undefined;
     const source = {
@@ -311,4 +314,22 @@ it('uses the prefetched recording and retires the previous voices before startin
   const prior = s.clock.played.filter(v => v.file === 'old');
   expect(prior.length).toBeGreaterThan(0);
   expect(prior.every(v => v.until <= start)).toBe(true);
+});
+
+describe('a song woven from four real parts, in the player', () => {
+  const part = (file: string): BedPiece => ({ file, start: 0, end: 40, rate: 24000, beat: { bpm: 60, first: 4 }, notes: Array.from({ length: 20 }, () => [0, 4, 7]) });
+  const chapters = ['a', 'b'].map((id) => ({ id, takes: ['bass', 'strings', 'piano', 'guitar'].map((p) => [1, 2, 3].map((n) => part(`${id}-${p}-${n}`))) }));
+  const woven = { version: 1, songs: { focus: { key: 'D', tempo: 60, pieces: chapters.flatMap((c) => c.takes.flat()), chapters } } };
+  it('goes on for three hours without a hole, one round every 32 seconds, and tells the engine which parts sound', async () => {
+    vi.stubGlobal('AudioBuffer', class { length: number; sampleRate: number; numberOfChannels: number; constructor(o: { length: number; sampleRate: number; numberOfChannels: number }) { this.length = o.length; this.sampleRate = o.sampleRate; this.numberOfChannels = o.numberOfChannels; } getChannelData() { return new Float32Array(this.length); } });
+    try {
+      const asked: string[] = [], s = setup([], { list: async () => woven as never, fetch: async (p) => { asked.push(p.file); return p.file as unknown as ArrayBuffer; }, decode: async (_, rate) => ({ length: 8, numberOfChannels: 2, sampleRate: rate, getChannelData: () => new Float32Array(8) }) as unknown as AudioBuffer });
+      await s.start(); await s.run(10800, 1);
+      const played = s.clock.played.filter((p) => p.until > p.at + 1 && p.at < 10700).sort((a, b) => a.at - b.at);
+      expect(played.length).toBeGreaterThan(330);
+      for (let i = 1; i < played.length; i++) { expect(played[i].at - played[i - 1].at).toBeCloseTo(32, 3); expect(played[i - 1].until - played[i].at).toBeGreaterThan(7.9); }
+      const cues = s.plans.flatMap((p) => p.cues); expect(cues.length).toBeGreaterThan(0); expect(cues.every((c) => c.real?.length === 4)).toBe(true);
+      expect(s.most()).toBeLessThanOrEqual(2); expect(new Set(asked).size).toBe(24);
+    } finally { vi.unstubAllGlobals(); }
+  });
 });

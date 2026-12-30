@@ -1,6 +1,7 @@
 // The recorded music under a song, as the engine sees it: what is playing now, which notes fit it, how loud it stands,
 // and which layers the calm-to-full slider lets in on top. The page plays the files (audio/beds.ts); their sound comes in as the worklet's input.
 import type { StageBand } from './stage-band';
+import { Hands } from './hands';
 import { Pieces } from './pieces';
 import { Rotation } from './rotation';
 import { Strands } from './strands';
@@ -16,6 +17,8 @@ export interface BedCue {
   cuts?: number[];
   /** It belongs to the song of the place beside this one. */
   guest?: boolean;
+  /** Recorded part by part: which of the four sound, deep to bright (dsp/hands.ts). */
+  real?: boolean[];
 }
 /** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
 export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
@@ -73,6 +76,8 @@ export class Bed {
   readonly strands: Strands;
   /** The one ocean: the song in four pieces, one for each animal. */
   readonly pieces: Pieces;
+  /** The four real parts of a song that was recorded part by part. */
+  readonly hands = new Hands();
   /** The song before the animals' sliders, at the same moment: what the animals' own notes stand under. */
   wholeL = 0;
   wholeR = 0;
@@ -105,6 +110,8 @@ export class Bed {
     const live = this.cues.filter(c => t >= c.from && t < c.to), of = (guest: boolean) => live.filter(c => !!c.guest === guest), front = this.lean > .5;
     return beside ? of(!front) : (front || this.lean) && of(front).length ? of(front) : this.lean ? live : of(false);
   }
+  /** The song in front came in four real parts: nobody has to add anything to it. */
+  get parted(): boolean { return !!this.front?.real; }
   /** Which piece is in front, by when it began. A new number is a new piece of music. */
   get piece(): number { return this.front?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
@@ -178,13 +185,14 @@ export class Bed {
   ease(dt: number, slider: number, band: StageBand) {
     this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
     // Carried by one animal, the song is only the recording.
-    const players = this.strands.on || this.live ? 0 : 1;
+    const players = this.strands.on || this.live || this.parted ? 0 : 1;
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
     if (this.piece !== this.known) { this.known = this.piece; this.pieces.fresh(); }
     this.steps = this.bends && band.cadence !== undefined;
     this.beat = this.steps ? .75 : this.bass;
+    if (this.hands.on) this.hands.ease(dt);
     // Only the recording is measured, before the slider and the hand change it.
     this.near += (this.sum / (dt * this.sr) - this.near) * Math.min(1, dt / .7);
     this.far += (this.near - this.far) * Math.min(1, dt / 10);
@@ -199,7 +207,8 @@ export class Bed {
     if (this.turn > 0.001) this.rotation.aim(this.time, dt * this.sr);
   }
   private now = 0;
-  tick(l: number, r: number) {
+  /** `parts`: the four parts side by side, two channels each, and where in them we are. */
+  tick(l: number, r: number, parts?: readonly Float32Array[], i = 0) {
     this.now += (this.gain - this.now) * 250 / this.sr;
     this.sum += Math.abs(l) + Math.abs(r);
     this.strands.tick(l, r);
@@ -209,6 +218,13 @@ export class Bed {
       l = this.pieces.left; r = this.pieces.right;
       this.wholeL = this.whole[0] += this.pole * (this.pieces.dryL * this.now - this.whole[0]);
       this.wholeR = this.whole[1] += this.pole * (this.pieces.dryR * this.now - this.whole[1]);
+    }
+    this.hands.on = !!parts;
+    if (parts) {
+      const h = this.hands; h.tick(parts, i);
+      l += h.left; r += h.right;
+      this.sum += Math.abs(h.dryL) + Math.abs(h.dryR);
+      this.wholeL += h.dryL * this.now; this.wholeR += h.dryR * this.now;
     }
     l = this.lp[0] += this.pole * (l * this.now - this.lp[0]);
     r = this.lp[1] += this.pole * (r * this.now - this.lp[1]);
@@ -223,5 +239,5 @@ export class Bed {
     this.right = r;
     if (!this.bends) { this.wholeL = l; this.wholeR = r; }
   }
-  rest() { this.left = this.right = this.wholeL = this.wholeR = 0; }
+  rest() { this.hands.on = false; this.hands.rest(); this.left = this.right = this.wholeL = this.wholeR = 0; }
 }
