@@ -18,6 +18,7 @@ import { WorldShelf } from '../ocean/worlds/WorldShelf';
 import { aside, swimLane } from '../ocean/aside';
 import { Held, TideThread, type Holds } from '../ocean/Held';
 import { Five, Lamp } from '../ocean/kit';
+import { HushVoice } from '../ocean/calm/Voice';
 import { Names } from '../ocean/music/Names';
 import { levelOf, setLevel, soloSound } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
@@ -283,7 +284,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     {move && <span key={move.id} ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
     <p className="ocean-line" data-hint={move?.id} role="status" aria-atomic="true"><span key={typeof line === 'string' ? line : note?.text ?? 'none'}>{line}</span></p>
     <div ref={five} className="ocean-five" data-on={open && !out || undefined} onPointerDown={stir} onPointerUp={stir} onScrollCapture={stir} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}>
-      <WorldShelf open={open && !out} at={ride.at} onWorld={(id) => { setOpen(false); goToWorld(ride, id); navigator.vibrate?.(8); }} onAll={() => { setOpen(false); onPage('atlas'); }} /><Five off={!open || out} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
+      <WorldShelf open={open && !out} at={ride.at} onWorld={(id) => { setOpen(false); goToWorld(ride, id); navigator.vibrate?.(8); }} onAll={() => { setOpen(false); onPage('atlas'); }} /><HushVoice off={!open || out} /><Five off={!open || out} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
     <Lamp ref={lamp} label="Controls: worlds, pause, music, sound, time, calm" open={open} hidden={open || words || dark || out} onClick={(e) => { if (dragged.current && e.detail) { dragged.current = false; return; } did('ocean-tap'); setOpen(true); if (!e.detail) window.setTimeout(() => five.current?.querySelector<HTMLElement>('.ocean-five-nav button')?.focus(), 60); }} />
   </div>;
 }

@@ -27,6 +27,9 @@ export class LullPlayer {
   seed = 0;
   private ctx?: AudioContext;
   private main?: GainNode;
+  /** The music steps back here for the voice, which goes past it (voice/speaker.ts). */
+  private back?: GainNode;
+  private speech?: GainNode;
   private water?: BiquadFilterNode;
   private air = 1;
 
@@ -70,8 +73,16 @@ export class LullPlayer {
   duck(active: boolean): void {
     this.previewing = active;
     if (!this.main || !this.ctx) return;
+    this.speech?.gain.setTargetAtTime(active ? 0 : 1, this.ctx.currentTime, active ? .025 : .12);
     this.main.gain.setTargetAtTime(active ? 0 : 1, this.ctx.currentTime, active ? .025 : .12);
   }
+  /** Where a voice can sound beside the music, and how it asks the music to step back. None before the music runs. */
+  voiceRoom(): import('../voice/speaker').Room | null {
+    const { ctx, back, speech } = this; if (!ctx || !back || !speech || !this.node || ctx.state === 'closed') return null;
+    return { ctx, out: speech, yield: (share, at, over) => { if (at <= ctx.currentTime) back.gain.cancelScheduledValues(ctx.currentTime); back.gain.setTargetAtTime(share, Math.max(at, ctx.currentTime), over); } };
+  }
+  /** The volume as it is now, with the fade of the timer in it. */
+  loudness = .8;
   /** The iPhone shell implements vibrate with its soft impact generator.
    * On Safari a low, filtered breath of noise bypasses the music fade. */
   tickChoice(): void {
@@ -150,6 +161,7 @@ export class LullPlayer {
     this.beds.detach();
     this.node?.disconnect();
     this.main?.disconnect();
+    this.back?.disconnect(); this.speech?.disconnect(); this.back = this.speech = undefined;
     this.water?.disconnect();
     this.water = undefined;
     this.main = undefined;
@@ -190,15 +202,17 @@ export class LullPlayer {
     this.warm = undefined;
     const ctx = warm && warm.ctx.state !== 'closed' ? warm.ctx : new Ctx({ latencyHint: 'interactive' });
     this.ctx = ctx;
-    const main = this.main = ctx.createGain();
+    const main = this.main = ctx.createGain(), back = this.back = ctx.createGain();
+    main.connect(back);
+    (this.speech = ctx.createGain()).connect(ctx.destination);
     if (ctx.createBiquadFilter) {
       const water = this.water = ctx.createBiquadFilter();
       water.type = 'highshelf';
       water.frequency.value = 2300;
       water.gain.value = 2.8*(this.air-1);
-      main.connect(water);
+      back.connect(water);
       water.connect(ctx.destination);
-    } else main.connect(ctx.destination);
+    } else back.connect(ctx.destination);
     // Start resuming inside the gesture, before any await.
     const resumed = ctx.resume();
     // A call or an alarm stops the sound on a phone. Once it lets go, the music comes back by itself.
@@ -311,7 +325,7 @@ export class LullPlayer {
   setTrims(trims: LayerTrims, mix?: import('../core/mix').SongMix): void { this.send({ type: 'trims', trims, mix }); }
   setParts(parts: import('../core/voices').Parts): void { this.send({ type: 'parts', parts }); }
   setLives(lives: import('../core/voices').Lives): void { this.send({ type: 'lives', lives }); }
-  setVolume(volume: number): void { this.send({ type: 'volume', volume }); }
+  setVolume(volume: number): void { this.loudness = volume; this.send({ type: 'volume', volume }); }
   setNoiseColor(color: NoiseColor): void { this.send({ type: 'noise', color }); }
   private hushed: { level: number; color: NoiseColor } = { level: 0, color: 'pink' };
   private cover = 0;

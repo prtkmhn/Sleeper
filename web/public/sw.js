@@ -2,6 +2,8 @@
 // Weather calls always go to the network. Recorded music is kept once a song has been played: the player asks for all its pieces.
 // It lies in a cache of its own that a new version of Lull leaves alone. "Keep all songs" (src/night/offline.ts) puts songs there too.
 const SONGS = 'lull-songs', isSong = (path) => /^\/(beds|auditions)\/.+\.m4a$/.test(path);
+// The spoken lines (src/voice) stay as well, in a cache of their own: the songs' one is tidied by the page.
+const SPOKEN = 'lull-spoken', isSpoken = (path) => /^\/voice\/.+\.(voice|safetensors)$/.test(path);
 const SHELL = /* shell */ [];
 const CACHE = 'lull-v3-' + SHELL.join(',');
 // The same file for everyone, whatever a server says it depends on: else a kept page would not open offline.
@@ -53,7 +55,7 @@ self.addEventListener('fetch', (e) => {
     if (r.ok) {
       const copy = r.clone();
       // A new recording under an old name takes the old one's place.
-      caches.open(isSong(url.pathname) ? SONGS : CACHE).then(async (c) => { if (isSong(url.pathname) || url.pathname.startsWith('/auditions/')) await c.delete(e.request, { ignoreSearch: true }); return c.put(e.request, copy); });
+      caches.open(isSong(url.pathname) ? SONGS : isSpoken(url.pathname) ? SPOKEN : CACHE).then(async (c) => { if (isSong(url.pathname) || isSpoken(url.pathname) || url.pathname.startsWith('/auditions/')) await c.delete(e.request, { ignoreSearch: true }); return c.put(e.request, copy); });
     }
     return r;
   })));
