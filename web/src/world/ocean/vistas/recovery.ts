@@ -19,10 +19,10 @@ function wayside(id: string, index: number, long: number, add: Add) {
 export const recovery: Vista = {
   garden, wayside, planted: ['coral-leather', 'shore-shell'], grows: ['coral-leather', 'shore-grass', 'shore-shell', 'coral-bush'],
   hills: 9, beams: .7, mist: .5, disc: 2, pearl: [1, .82, .74], burn: [.35, .9],
-  stops: days(pal([.76, .62, .68], [.86, .78, .75], [1, .94, .90], [.36, .48, .44], [1, .82, .72]),
+  stops: days(pal([.80, .47, .64], [1, .62, .72], [1, .86, .86], [.44, .44, .50], [1, .76, .66]),
     pal([.48, .40, .56], [.80, .55, .55], [.94, .78, .78], [.22, .26, .34], [1, .66, .54]), pal([.050, .078, .130], [.090, .140, .190], [.42, .50, .54], [.024, .052, .072], [.54, .52, .54])),
   shore: {
-    sand: [.97, .84, .78, .6], hollow: [.80, .72, .68, 0], carpet: [.56, .70, .54, .60], crust: [.84, .62, .62, .34], skin: [.55, 0, .7, 0],
+    sand: [.97, .84, .78, .6], hollow: [.80, .72, .68, 0], carpet: [.60, .62, .54, .55], crust: [.92, .58, .64, .38], skin: [.55, 0, .7, 0],
     leaf: [.36, .56, .44], tip: [.80, .94, .72], stain: [.92, .58, .62], second: [.60, .76, .58], third: [.70, .92, .82], firm: .84, shoal: [.98, .84, .70], air: [.07, .7],
   },
 };
