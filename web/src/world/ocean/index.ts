@@ -466,7 +466,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     }
     const lofty = ease(clamp((drive.y - UP - 3) / 14)), near = Math.min(dist, PULLED), out = ease(clamp((near - 5) / 16)), from = mix(mix(23 - 16 * shelter, 27, lofty) * DEG - drive.climb * mix(.55, .06, lofty), 34 * DEG, out); if (!lift) lift = from;
     lift = toward(lift, from, dt * 2.4); roll = toward(roll, -helm.view * .075 * k * close, dt * 3);
-    gaze.step(dt, ground, drive, drive.y, dist / gaze.tight, lift, far > .1 || drive.dry, slidX);
+    gaze.step(dt, ground, drive, drive.y, dist / gaze.tight, lift, far > .1 || drive.dry, slidX, Eye.least(small));
     const s = Math.sin(drive.way), c = Math.cos(drive.way), cz = body.C[2] * .4 + Math.cos(lift + gaze.rise) * near;
     // A breath lifts you in the picture; the eye comes along only half of the way.
     const lifted_ = bob * calm;
@@ -483,7 +483,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     eyeY = eyeY === 2 && time < .1 ? y : toward(eyeY, y, dt * (far > .02 || Math.abs(farGo - far) > .02 ? 12 : 4));
     cam[0] = tilt[0]*1.6 - .25*helm.view*still*close; cam[1] = Math.max(under-.2,eyeY); cam[2] = cz;
     // Whatever moves here: the eye is never in the rock or the ice, and never behind it.
-    if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz], slidX); if (at[2] !== cz) { cam[0] = at[0]; cam[1] = body.C[1]+.3+at[1]; cam[2] = at[2]; eyeY = cam[1]; } }
+    if (close > .9 && !drive.dry) { const at = gaze.held(ground, drive, body.C[1] + .3, [cam[0], cam[1] - body.C[1] - .3, cz], slidX, Eye.least(small)); if (at[2] !== cz || at[1] !== cam[1] - body.C[1] - .3) { cam[0] = at[0]; cam[1] = body.C[1]+.3+at[1]; cam[2] = at[2]; eyeY = cam[1]; } }
     // Your animal keeps its place in the picture, wherever the eye has to go; so near the surface you look up into the light.
     const leap = drive.jumping ? ease(clamp((drive.y - UP + 4)/3)) : dive;
     const see = Math.atan2(cam[1] - body.C[1] + lifted_ * .7, cam[2]) - Math.atan(mix(.50 - .10 * leap + .18 * angle * (1 - .75 * lofty), .12, out) / F); down = toward(down, see, dt * (far > .02 ? 12 : 3.2 + leap*1.8));
