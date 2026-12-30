@@ -34,7 +34,7 @@ const arch = (): Form => {
   const body = all(.045, parts), field: Field = (x, y, z) => body(x, y, z) + .006 * sin(x * 31 + z * 17) * sin(y * 29 + x * 11);
   return {
     box: [-.72, .74, -.10, .84, .28], field, fine: 38, least: 17, blades: [],
-    skin: `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,7.,h);float patch_=smoothstep(.50,.58,grain(s.p*4.+5.));c=mix(c,c*vec3(1.12,1.10,1.06),patch_);c*=1.16+.16*smoothstep(-.4,.8,s.n.y);c*=mix(.76,1.,smoothstep(.0,.22,s.p.y));o.c=c;o.high=h;}`,
+    skin: `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,7.,h);float patch_=smoothstep(.50,.58,grain(s.p*4.+5.));c=mix(c,c*vec3(1.12,1.10,1.06),patch_);c*=1.16+.16*smoothstep(-.4,.8,s.n.y);c*=mix(.76,1.,smoothstep(.0,.22,s.p.y));o.c=c;o.high=h;o.thin=.20;}`,
     more: (tube, detail) => {
       const far = detail < .5, n = far ? 9 : 19;
       for (let i = 0; i < n; i++) { const t = .10 + .80 * i / (n - 1), [x, y] = bow(t), a = Math.PI * t, m = i % 3 - 1, u: V3 = [-cos(a) * .55, .8 * sin(a) + .25, m * .7]; fingers(tube, [x - cos(a) * .10, y + sin(a) * .10, m * .08], u, .085 + .06 * dice(i + 40), .0125, far ? 3 : 5, i, far ? 3 : 5); }
