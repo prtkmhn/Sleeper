@@ -44,9 +44,9 @@ export function foresee(a: Animal, all: readonly Animal[], out: V3): number {
     // Two great ones, who turn slowly, ask for much more water between them.
     // A school opens wide for somebody large, and closes again behind it.
     const shy = a.sound === b.sound && a.kind === b.kind && flock(a) ? .19 : flock(a) && b.u.S > 2 * a.u.S ? .61 : .22;
-    const need = (a.u.S * extent(a, ex, ez) + b.u.S * extent(b, ex, ez)) * (a.mate === b.id ? 1.08 : 1.28) + shy + .4 * Math.max(0, S - 3.5);
+    const need = (a.u.S * extent(a, ex, ez) + b.u.S * extent(b, ex, ez)) * (a.mate === b.id ? 1.08 : 1.28) + shy + .55 * Math.max(0, S - 3.5);
     if (d >= need) continue;
-    const near = 1 - d / need, k = (1.1 + 2.4 * near) * near * (1 - .6 * t / ahead) * 2.6 * yieldOf(a, b);
+    const near = 1 - d / need, k = (1.1 + 2.4 * near) * near * (1 - .6 * t / ahead) * 2.6 * (1 + .25 * Math.max(0, S - 3.5)) * yieldOf(a, b);
     out[0] += sx / d * k; out[1] += sy / d * k * 1.25; out[2] += sz / d * k; alarm = Math.max(alarm, near * (1 - .5 * t / ahead));
   }
   const l = Math.hypot(out[0], out[1], out[2]); if (l > 3) { out[0] *= 3 / l; out[1] *= 3 / l; out[2] *= 3 / l; }
@@ -73,11 +73,16 @@ export function share(all: readonly Animal[], dt: number, still = 1): void {
 }
 
 /** Over you and in front of your face the water stays clear: an animal that would drift in there swims out or up in time. In your own axes: right, up, behind. */
-export function shoulder(a: Animal, x: number, y: number, z: number, u: number, v: number, w: number, side: number, out: V3): void {
+export function shoulder(a: Animal, x: number, y: number, z: number, u: number, v: number, w: number, side: number, out: V3, span = 0): void {
   out[0] = out[1] = out[2] = 0; const S = a.u.S, t = .9, X = x + u * t, Y = y + v * t, Z = z + w * t;
+  if (span) {
+    // Broad wings beat to both sides of you there: whoever comes near them goes over them, or under them when it is already below.
+    const low = Y < -.45, k = ease(clamp((span + .35 * S + .3 - Math.abs(X)) / .6)) * ease(clamp((1.1 + .35 * S - Math.abs(Z)) / .7)) * ease(clamp((.62 * span + .2 * S - Math.abs(Y)) / .5));
+    out[0] += k * .5 * Math.sign(X); out[1] += k * (low ? -1.5 : 1.5);
+  }
   const wide = 1.02 + .20 * S, high = 2.15 + .20 * S + .35 * clamp(Z), inside = ease(clamp((wide + .45 - Math.abs(X)) / .8)) * ease(clamp((Z + 3.6 + .3 * S) / 1.1)) * ease(clamp((5.6 - Z) / 1.2)) * ease(clamp((high + .5 - Math.abs(Y - .3)) / .8));
   if (inside <= 0) return;
-  const over = clamp((Y - .7) / .9); out[0] = inside * (1.5 + .6 * over) * (Math.sign(X) === side || Math.abs(X) > .5 ? Math.sign(X) || side : side) * (1 - .35 * over); out[1] = inside * (.35 + 1.3 * over); out[2] = -inside * (.4 + .9 * clamp(Z - .4));
+  const over = clamp((Y - .7) / .9); out[0] += inside * (1.5 + .6 * over) * (Math.sign(X) === side || Math.abs(X) > .5 ? Math.sign(X) || side : side) * (1 - .35 * over); out[1] += inside * (.35 + 1.3 * over); out[2] -= inside * (.4 + .9 * clamp(Z - .4));
 }
 
 /** The very last resort: two bodies that touch in spite of everything ease apart, never faster than a slow drift. Says how far it had to go, in metres. */

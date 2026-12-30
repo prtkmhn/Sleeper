@@ -6,7 +6,7 @@ import { seaMix } from './heard';
 import { CLOUDS } from './layers';
 import { type Around, dress, Life, seen } from './life';
 import { Play } from './play';
-import { foresee, NUDGE } from './room';
+import { extent, foresee, NUDGE } from './room';
 
 // The same chances every time, so that a test never fails only now and then.
 let n = 7; beforeEach(() => { n = 7; vi.spyOn(Math, 'random').mockImplementation(() => (n = n * 16807 % 2147483647) / 2147483647); });
@@ -74,8 +74,14 @@ it('plays now and then, and leaves you in peace when everything rests', () => {
   const awake = count({}), asleep = count({ rest: .9, full: .1 }); expect(awake).toBeGreaterThan(6); expect(asleep).toBeLessThan(awake * .75);
 });
 it('nobody swims through anybody, also when the great ones change places, whatever the chances', () => {
-  for (const song of ['lullaby', 'ice', 'odyssey', 'fire', 'hibernation']) for (const from of [101, 1078, 3032]) {
-    n = from; const { life, swim } = world(song); let least = 9; swim(60, () => { for (const a of life.all) for (const b of life.all) if (b.id < a.id) least = Math.min(least, Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) / (a.u.S + b.u.S)); });
-    expect(least, `${song} ${from}`).toBeGreaterThan(.27);
+  // How long and how broad they are along the line between them, 1: they just touch.
+  for (const song of ['lullaby', 'ice', 'odyssey', 'fire', 'hibernation', 'focus']) for (const from of [101, 1078, 3032]) {
+    n = from; const { life, swim } = world(song); let least = 9, who = '';
+    swim(60, () => { for (const a of life.all) for (const b of life.all) if (b.id < a.id) { const x = a.p[0] - b.p[0], z = a.p[2] - b.p[2], flat = Math.hypot(x, z) || 1, d = Math.hypot(x, a.p[1] - b.p[1], z) / (a.u.S * extent(a, x / flat, z / flat) + b.u.S * extent(b, x / flat, z / flat)); if (d < least) { least = d; who = `${a.kind.id}${a.nth} ${b.kind.id}${b.nth}`; } } });
+    expect(least, `${song} ${from} ${who}`).toBeGreaterThan(.72);
   }
+});
+it('the wings of a ray that carries you beat in open water', () => {
+  const inside = (span: number) => { let hit = 0, all = 0; for (const from of [101, 1078, 3032]) { n = from; const { life, o, swim } = world('focus', { span }); swim(6); swim(60, () => { all++; if (life.all.some((a) => { const [x, y, z] = seen(a.p, o); return Math.abs(x) < 1.65 + .25 * a.u.S && Math.abs(z) < .5 + .35 * a.u.S && Math.abs(y - o.y) < .35 + .1 * a.u.S; })) hit++; }); } return hit / all; };
+  expect(inside(1.65)).toBeLessThan(.08);
 });

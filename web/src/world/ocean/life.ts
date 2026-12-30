@@ -68,7 +68,7 @@ export const LASTS: Record<Answer, number> = { dart: 2.4, loop: 4.4, swoop: 3.4,
 const WHOLE = new Set<Answer>(['loop', 'spin', 'breach', 'back', 'spyhop']);
 export interface Around {
   x: number; y: number; z: number; way: number; climb: number; speed: number; /** How fast you turn, radians a second. */ turn?: number; /** 0..1: so much grows here that they keep closer. */ dense?: number;
-  /** Half of what you see to the sides, in metres for every metre ahead. */ wide: number;
+  /** Half of what you see to the sides, in metres for every metre ahead. */ wide: number; /** Half the span of the wings that carry you, in metres; 0 if it has none. */ span?: number;
   /** School size follows the stream independently of the player trim. */ density?: number;
   /** 0..2, how loud each part is. */ levels: readonly number[];
   /** 0..1, how strongly each family's own notes sound now. */ notes: readonly number[];
@@ -401,6 +401,8 @@ export class Life {
     const inner = mix(1.16 + .17 * S, .46 + .08 * S, front) + (glide ? .10 * S : 0), outer = Math.max(inner + .15, half - .24 * S - .10), mid = mix(inner, outer, .52), bow = Math.min((outer - inner) * .5, SHARE * kind.pace * .92 / own);
     I.x = sign * (mid + bow * swing + behind * (.16 + .06 * S) - .22 * Math.max(0, this.drawn[band]));
     I.y = .52 + .13 * S - .16 * big + .13 * (-1.35 - I.z) + (.52 + .06 * S) * rise * (1 - .4 * behind) + .15 * Math.sin(t * own * 1.31 + lead * 2) + (glide ? .30 : 0) - (second ? 0 : .10);
+    // Past the wings of the one that carries you they swim over them, not through them.
+    if (o.span) I.y += .42 * o.span * Math.exp(-(((I.z + .1) / (1.0 + .3 * S)) ** 2));
     if (goose) {
       const count = Math.max(1, this.many(band)), lead_ = this.time / 21;
       const slot = (leader: number) => { const rank = (nth + count - leader % count) % count, row = Math.ceil(rank / 2); return (rank % 2 ? 1 : -1) * row; };
@@ -429,13 +431,13 @@ export class Life {
     // Nor does anybody give way so far that it is out of the picture.
     const most = Math.max(.6, wide * (4.7 - z) - .08 * Math.min(1.5, a.kind.size) + .20 * Math.max(0, a.kind.size - 1.8)); if (!a.guest && !a.hand) x = clamp(x, -most, most);
     if (a.hand || a.guest || a.sound || q >= 0 || a.mate >= 0 || a.kind.id === 'goose' && a.nth || this.visit.band === a.band && !a.nth && this.time - this.visit.from < 12) return x;
-    const sign = ENTRY[a.band]; return sign * Math.max(mix(Math.min(1.0 + .15 * a.kind.size, most), .10 + .18 * a.kind.size, ease(clamp((-2.1 - z) / 1.7))), x * sign);
+    const sign = ENTRY[a.band]; return sign * Math.max(mix(Math.min(1.0 + .15 * a.kind.size, most), .10 + .18 * a.kind.size + .22 * Math.max(0, a.kind.size - 2.2), ease(clamp((-2.1 - z) / 1.7))), x * sign);
   }
   /** One comes to look at you, each in its way: a ray sails over you, a turtle tips its shell, a seal rolls, the others come close beside you and turn their head. */
   private visiting(a: Animal, glide: boolean): void {
     const { kind, band, nth } = a, v = this.visit, u = (this.time - v.from) / (glide ? 12 : 10); if (v.band !== band || nth || u <= 0 || u >= 1 || a.hit >= 0 || a.mate >= 0) return;
     const e = ease(clamp(Math.min(u, 1 - u) * 3.2)), S = kind.size;
-    I.x = mix(I.x, v.side * (glide ? mix(1.5, -1.1, ease(u)) : .98 + .24 * S), e); I.y = mix(I.y, glide ? 2.55 + .24 * S : .85 + .14 * S, e); I.z = mix(I.z, glide ? -1.5 - .2 * S : -1.7 - .32 * S, e);
+    I.x = mix(I.x, v.side * (glide ? mix(1.6, .05, Math.sin(Math.PI * ease(u))) : .98 + .24 * S), e); I.y = mix(I.y, glide ? 2.55 + .24 * S : .85 + .14 * S, e); I.z = mix(I.z, glide ? -1.5 - .2 * S : -1.7 - .32 * S, e);
     if (u > .16 && u < .7) this.heeds(a, -1, .5);
     if (kind.answer === 'spin' || kind.gait === 'lion' || kind.answer === 'back') { I.roll = TAU * ease(clamp((u - .34) / .36)) * v.side; if (u > .72) I.roll = 0; }
     if (kind.gait === 'fly') I.roll = v.side * .42 * e;
@@ -519,8 +521,8 @@ export class Life {
     }
     const game = this.game;
     if (game && q < 0 && a.mate < 0 && !a.hand) {
-      if (a.id === game.a) { const b = this.of(game.b); if (b) { const back = .35 + .55 * (b.kind.size + S); I.x = b.goal[0] - Math.sin(b.way - o.way) * back; I.y = b.goal[1] + .1; I.z = b.goal[2] + Math.cos(b.way - o.way) * back; I.push = 1.5; I.quick *= 1.3; } }
-      else if (a.id === game.b) { const w = t * 1.15; I.x += .75 * Math.cos(w); I.y += .45 * Math.sin(w * 1.3); I.push = 1.6; I.quick *= 1.3; I.z -= .5; }
+      if (a.id === game.a) { const b = this.of(game.b); if (b) { const back = .35 + .55 * (b.kind.size + S), to = clamp(wrap(b.way - o.way), -.9, .9); I.x = b.goal[0] - Math.sin(to) * back; I.y = b.goal[1] + .1; I.z = Math.min(-1.2 - .5 * S, b.goal[2] + Math.cos(to) * back); I.push = 1.5; I.quick *= 1.3; } }
+      else if (a.id === game.b) { const w = t * 1.15; I.x += .75 * Math.cos(w); I.y += .45 * Math.sin(w * 1.3); I.push = 1.6; I.quick *= 1.3; I.z = Math.min(-2 - .5 * S, I.z - .5); }
     }
     if (a.hand) { I.x = a.hand[0]; I.y = a.hand[1]; I.z = a.hand[2]; I.push = 2.2; I.quick = kind.agile * 1.8; I.face = NaN; I.loop = I.roll = 0; }
     // One after the other they look whether the way is open: with every sixth picture is enough. And over a stone they rise in time.
@@ -546,9 +548,11 @@ export class Life {
     let vx = this.flow[0] - spin * (s * goal[0] + c * goal[2]) + c * gv[0] - s * gv[2] + ex * keen - wx, vy = this.flow[1] + gv[1] + ey * keen * 1.15 - wy, vz = this.flow[2] + spin * (c * goal[0] - s * goal[2]) + s * gv[0] + c * gv[2] + ez * keen - wz;
     if (a.leaving) { const out = Math.sign(rx * c + rz * s) || 1, v = kind.pace * 2.3; I.push = 2; vx = (c * out * .8 + s * .6) * v; vz = (s * out * .8 - c * .6) * v; vy = a.dive > 0 ? -1.15 * v : .15; a.dive -= dt; I.face = NaN; I.slow = 0; loose = 1; }
     if (!a.hand) {
-      vx += ax; vy += ay; vz += az;
+      // Nobody gives way across your path: near you that turns into up or down.
+      const L = ax * c + az * s, X = (rx * c + rz * s) * ENTRY[a.band], across = a.guest || a.sound ? 0 : Math.max(0, -L * ENTRY[a.band]) * ease(clamp((1.7 + .3 * S - X) / .9)) * ENTRY[a.band];
+      vx += ax + c * across; vz += az + s * across; vy += ay + Math.abs(across) * .7 * (Math.sign(ay) || 1);
       const side = a.guest || a.sound || a.mate >= 0 ? Math.sign(rx * c + rz * s) || 1 : ENTRY[a.band], qx = a.v[0] - this.flow[0], qz = a.v[2] - this.flow[2];
-      shoulder(a, rx * c + rz * s, p[1] - o.y, rz * c - rx * s, qx * c + qz * s, a.v[1] - this.flow[1], qz * c - qx * s, side, NEAR); const k = (a.hit >= 0 ? .8 : 1) * (a.leaving ? .5 : 1); vx += (c * NEAR[0] - s * NEAR[2]) * k; vy += NEAR[1] * k; vz += (s * NEAR[0] + c * NEAR[2]) * k;
+      shoulder(a, rx * c + rz * s, p[1] - o.y, rz * c - rx * s, qx * c + qz * s, a.v[1] - this.flow[1], qz * c - qx * s, side, NEAR, o.span); const k = (a.hit >= 0 ? .8 : 1) * (a.leaving ? .5 : 1) * (kind.gait === 'wing' && this.visit.band === a.band && !a.nth && !a.guest && this.time - this.visit.from < 12 ? .3 : 1); vx += (c * NEAR[0] - s * NEAR[2]) * k; vy += NEAR[1] * k; vz += (s * NEAR[0] + c * NEAR[2]) * k;
     }
     if (still) this.drift(a, dt, vx, vy, vz, q, wx, wy, wz);
     else {

@@ -478,7 +478,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     bubbles(dt); traces(dt);
     // The finger holds an animal at the depth it swims at, or a little nearer.
     play.step(dt, (a, x, y) => { const p = seen(a.p, drive), t = clamp(Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]), 3.6, 8 + a.kind.size), r = ray(x * asp, y), h = a.hand ?? [0, 0, 0], q = [cam[0] + r[0] * t, cam[1] + r[1] * t - body.C[1], cam[2] + r[2] * t]; h[0] = q[0]; h[1] = q[1]; h[2] = q[2]; return h; });
-    life.step(dt * flows, { parcel, eye: far < .02 ? cam : undefined, view: V, vertical: 1 / F, sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
+    life.step(dt * flows, { parcel, eye: far < .02 ? cam : undefined, view: V, vertical: 1 / F, sky: drive.aloft, x: drive.x, y: body.C[1], z: drive.z, way: drive.way, climb: drive.climb, speed, turn: turned_ / dt, dense: kel, wide: asp / F, span: small * (me.kind.gait === 'wing' ? .55 : me.kind.gait === 'flight' ? .84 : 0), density: .55 + .90 * full, levels: ages.early ? UNBORN : levels, notes, full, rest: Math.max(rest, calm * .8), still, floor: ground, has: (id) => bodies.has(id) });
     for (const id of spent) if (id !== me.body && !life.all.some((a) => a.kind.body === id)) { spent.delete(id); if (!needed.has(id)) { shop.drop(id); forget(gl); } }
     for (const q of sheets) {
       const dx = q.p[0] - drive.x, dz = q.p[2] - drive.z, d = Math.hypot(dx, dz);
