@@ -27,8 +27,9 @@ export function nearEnd(now: number, ends: number, minutes: number, fading = fal
 export const pauseFor = (near: number, r = Math.random()): number => lerp(8, 14, near) + 6 * Math.min(1, Math.max(0, r));
 /** The voice sinks by 7 dB on the way there. */
 export const hushFor = (near: number): number => 10 ** (-7 * near / 20);
-/** The bow on the page: in the middle it is as it was measured, 12 dB lie on both sides of it and at the very left almost nothing is left. */
-export const loudFor = (v: number): number => v <= .5 ? 10 ** (lerp(-16, 0, v * 2) / 20) : 10 ** (lerp(0, 5, v * 2 - 1) / 20);
+/** The bow on the page. In the middle the voice lies about 4 dB above the music as it plays, and 7 above it once it has stepped back. At the
+ *  right end voice and music together still stay just below the point where a loudspeaker would crackle. */
+export const loudFor = (v: number): number => 10 ** ((v <= .5 ? lerp(-18, -2, v * 2) : lerp(-2, 1, v * 2 - 1)) / 20);
 
 /** One line on its way: which one, and how many seconds of quiet follow it. */
 export interface Next { i: number; rest(near: number): number }

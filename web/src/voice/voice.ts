@@ -37,7 +37,7 @@ let live: Live | null = null, turn = 0, clock = 0, off: (() => void) | undefined
 
 const near = () => { const s = getSession(); return nearEnd(Date.now(), s.timerKind === 'fixed' ? s.timerEndsAt : 0, s.timerMinutes, !!s.endingAt); };
 /** With the bow, the volume of everything, and the last breath of the timer. */
-const levelNow = () => loudFor(state.loud) * Math.min(1.2, player.loudness / .8);
+const levelNow = () => loudFor(state.loud) * Math.min(1, player.loudness / .8);
 
 /** Reads something, instead of whatever was read before. Call it inside the touch: the music starts with it when it was silent. */
 export function speak(id: string, { own, from = 0 }: { own?: Own; from?: number } = {}): void {

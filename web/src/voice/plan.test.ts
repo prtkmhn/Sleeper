@@ -26,7 +26,7 @@ describe('the way to the end of the timer', () => {
     expect(nearEnd(5 * min, 10 * min, 10)).toBeCloseTo(.5);
   });
   it('only ever gets quieter on the way, by a good half', () => { let last = 2; for (let n = 0; n <= 1; n += .1) { expect(hushFor(n)).toBeLessThan(last); last = hushFor(n); } expect(hushFor(0)).toBe(1); expect(hushFor(1)).toBeCloseTo(.447, 2); });
-  it('sounds as measured in the middle of the bow', () => { expect(loudFor(.5)).toBe(1); expect(loudFor(0)).toBeLessThan(.2); expect(loudFor(1)).toBeLessThan(1.8); });
+  it('has its place in the middle of the bow, almost nothing at the left, and never crackles at the right', () => { expect(20 * Math.log10(loudFor(.5))).toBeCloseTo(-2); expect(loudFor(0)).toBeLessThan(.15); expect(loudFor(1)).toBeLessThan(1.13); for (let v = .05; v <= 1; v += .05) expect(loudFor(v)).toBeGreaterThan(loudFor(v - .05)); });
 });
 
 describe('a guide', () => {
