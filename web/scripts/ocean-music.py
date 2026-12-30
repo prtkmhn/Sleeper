@@ -53,8 +53,10 @@ with sync_playwright() as pw:
     # Native keyboard selection takes the same delayed path as a swipe.
     select = p.get_by_label('Choose a song by name')
     select.focus()
-    select.select_option('study')
-    p.wait_for_function("sessionState().modeId === 'study'", timeout=15000)
+    # One that is not playing now, so that there is something to start.
+    other = 'focus' if p.evaluate('sessionState().modeId') == 'study' else 'study'
+    select.select_option(other)
+    p.wait_for_function('id => sessionState().modeId === id', arg=other, timeout=15000)
     assert p.evaluate('events.songs.length') == 2
     assert before == p.evaluate('scene()')
     # The central title and an upward pull both open the same library.
@@ -66,7 +68,9 @@ with sync_playwright() as pw:
     library = p.locator('.music-library')
     p.touchscreen.tap(188, y)
     library.wait_for()
-    assert library.locator('li').count() == 103
+    # However many songs there are, the list holds every one the filter says it holds.
+    total = int(p.get_by_role('button', name='All, ').get_attribute('aria-label').split()[1])
+    assert total > 103 and library.locator('li').count() == total, (total, library.locator('li').count())
     library.locator('li').first.scroll_into_view_if_needed()
     p.keyboard.press('Escape')
     track.wait_for()
@@ -105,5 +109,5 @@ with sync_playwright() as pw:
     assert p.evaluate('events.songs.length') == 4
     assert p.evaluate("sessionState().modeId === 'lullaby'")
     assert before == p.evaluate('scene()')
-    print('103 library songs, axis lock, delayed dismissal, superseded choice passed')
+    print(total, 'library songs, axis lock, delayed dismissal, superseded choice passed')
     browser.close()

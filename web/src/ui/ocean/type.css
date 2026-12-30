@@ -41,7 +41,7 @@
   72% { opacity:1; transform:translateY(-74px); }
   87% { opacity:0; transform:translateY(-74px); }
 }
-.ride.ocean .ocean-five { padding-bottom:var(--floor); transition-delay:260ms; }
+.ride.ocean .ocean-five { grid-template-columns:minmax(0,1fr); padding-bottom:var(--floor); transition-delay:260ms; }
 .ride.ocean .ocean-five[data-on] { transition-delay:0s; }
 .ride.ocean .ocean-five::before { transition:opacity var(--settle); }
 .ride.ocean .ocean-five .ocean-five-nav button {
@@ -99,7 +99,6 @@
 .pages[data-ocean] .pieces.plain .piece { grid-template-columns:minmax(0,1fr) max(44px,calc(48 * var(--u))); }
 .pages[data-ocean] .music-by-name { z-index:2; top:calc(var(--ceiling) + 56px); }
 .pages[data-ocean] .music-by-name:not(:focus) { pointer-events:none; }
-.pages[data-ocean] .music-filters button { min-height:44px; padding-inline:2vw; font-size:var(--copy); }
 .pages[data-ocean] .music-track { height:clamp(115px,23vh,225px); container-type:size; }
 .pages[data-ocean] .music-thumb { bottom:var(--floor); gap:7px; }
 .pages[data-ocean] .sound-cast { width:min(480px,calc(100% - 16px)); }
@@ -123,9 +122,7 @@
   .pages[data-ocean]:is([data-page=music],[data-page=songs],[data-page=places]) :is(.music-thumb,.ocean-foot) {
     left:auto; right:max(4px,env(safe-area-inset-right)); width:clamp(320px,49vw,460px);
   }
-  .pages[data-ocean] .music-track button[data-by="0"] span { --limit:clamp(22px,5.4vw,38px); }
-  .pages[data-ocean] .music-track [data-by]:not([data-by="0"]) span { --limit:clamp(15px,2.6vw,19px); }
-  .pages[data-ocean] .music-filters button { padding-inline:8px; }
+  .pages[data-ocean] .music-track span { --limit:clamp(22px,5.4vw,38px); }
   .pages[data-ocean] .sound-cast { width:calc(51% - var(--side-r)); left:auto; right:var(--side-r); transform:none; }
   .pages[data-ocean] .sound-masters { width:calc(45% - var(--side-l)); left:var(--side-l); transform:none; }
   .ride.ocean .ocean-begin { bottom:var(--floor); }
@@ -158,3 +155,15 @@
     transform:translateY(-6.75vh);
   }
 }
+
+/* A phone on its side has no height to give away: the small words stand beside the five, in one row. */
+@media (max-height:500px) and (orientation:landscape) {
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot { display:flex; flex-wrap:nowrap; justify-content:center; align-items:center; gap:4px; }
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot .ocean-also { flex-wrap:nowrap; padding:0; }
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot .ocean-five-nav { flex:none; width:clamp(300px,46vw,360px); padding:0; }
+  .pages[data-ocean] .ocean-also button { font-size:.95rem; }
+}
+
+/* A bright day sky behind the sun's pages: just enough dusk that the small numbers can be read on white cloud. */
+.pages[data-ocean]:has(.sun-way)::before { background:linear-gradient(rgba(3,14,26,.34),rgba(3,14,26,.26) 34%,rgba(3,12,22,.3) 58%,rgba(3,12,22,.68)); }
+.pages[data-ocean] .way-word { text-shadow:0 0 3px rgba(3,14,26,.95),0 0 10px rgba(3,14,26,.8); }

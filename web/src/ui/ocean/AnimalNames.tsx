@@ -9,11 +9,12 @@ import './animal-names.css';
 
 /** One label per sound, including one for a whole school. Keep the word
  * beneath a visible member and let the touched animal use its own bar. */
-export function AnimalNames({ ride, held, open, always, hidden, thread }: {
+export function AnimalNames({ ride, held, open, always, hidden, thread, quiet }: {
   ride: OceanView; held: Holds | null; open: boolean; always: boolean; hidden: boolean; thread: boolean;
+  /** Still learning the first moves: names do not all come by themselves. */ quiet?: boolean;
 }) {
-  const root = useRef<HTMLDivElement>(null), state = useRef({ held, open, always, hidden, thread });
-  state.current = { held, open, always, hidden, thread };
+  const root = useRef<HTMLDivElement>(null), state = useRef({ held, open, always, hidden, thread, quiet });
+  state.current = { held, open, always, hidden, thread, quiet };
   useLayoutEffect(() => {
     const node = root.current!, spans = new Map<string, HTMLSpanElement>();
     let sea = '', until = 0, left = false;
@@ -22,10 +23,10 @@ export function AnimalNames({ ride, held, open, always, hidden, thread }: {
         if (!ride.labels?.length) return;
         sea = ride.at; until = ms + 8000;
       }
-      const { held, open, always, hidden, thread } = state.current;
+      const { held, open, always, hidden, thread, quiet } = state.current;
       const wire = !hidden && thread && tidePosition(innerWidth, innerHeight, guess().x1, ride.lantern, left);
       left = wire && wire.left;
-      const visible = !hidden && (!!held || open || always || ms < until);
+      const visible = !hidden && (!!held || open || always || (!quiet && ms < until));
       node.style.opacity = visible ? '1' : '0';
       if (!visible) return;
       const w = innerWidth, h = innerHeight, used: [number, number][] = [];
@@ -42,7 +43,7 @@ export function AnimalNames({ ride, held, open, always, hidden, thread }: {
         const ax = (1 + t.x) * w / 2;
         let x = Math.max(45, Math.min(w - 45, ax));
         let y = (1 - t.y + t.r) * h / 2 + 9;
-        if (y < 80 || y > h - (open ? 146 : 72)) continue;
+        if (y < 80 || y > h - (open ? Math.min(270, h * .45) : 72)) continue;
         const conflicts = () =>
           (Math.abs(x - lx) < 58 && y > h * .50) ||
           (wire && Math.abs(x - wire.x) < 74 && Math.abs(y + 9 - wire.y) < wire.half + 16) ||
@@ -59,7 +60,7 @@ export function AnimalNames({ ride, held, open, always, hidden, thread }: {
             }
             if (!conflicts()) break;
           }
-          if (conflicts() || y < 80 || y > h - (open ? 146 : 72)) continue;
+          if (conflicts() || y < 80 || y > h - (open ? Math.min(270, h * .45) : 72)) continue;
         }
         used.push([x,y]);
         let label = spans.get(t.id);

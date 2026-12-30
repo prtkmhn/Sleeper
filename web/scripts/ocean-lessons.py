@@ -31,17 +31,41 @@ def check(page, origin):
       new MutationObserver(read).observe(document.querySelector('.ride.ocean'), {childList:true,subtree:true});
     }""")
     page.touchscreen.tap(160, 332)
+    cdp = page.context.new_cdp_session(page)
+
+    def drag(x, y, to_x, to_y):
+        for kind, f in [('Start', 0), ('Move', .25), ('Move', .6), ('Move', 1), ('End', None)]:
+            cdp.send('Input.dispatchTouchEvent', dict(type='touch' + kind,
+                     touchPoints=[] if f is None else [dict(x=x + (to_x - x) * f, y=y + (to_y - y) * f)]))
+
+    keys = lambda: [key for _, key in page.evaluate('hints')]
+    hand = page.locator('.ocean-finger')
+    hand.wait_for(state='attached')
+    # It waits for you: after a long while it is still the first move, never the next.
+    page.wait_for_timeout(32000)
+    assert keys() == ['ocean-swim'], keys()
+    drag(90, 420, 260, 400)
+    page.wait_for_function("hints.length === 2", timeout=60000)
+    assert keys() == ['ocean-swim', 'ocean-pull'], keys()
+    # A companion on the glass, slid upwards.
+    page.wait_for_function("""() => { const r = lullWorld.ride; r.later(.05, true)
+        window.animal = (r.labels ?? []).filter(t => t.on && t.who !== undefined).map(t => r.where(t.who))
+          .find(p => p && Math.abs(p[0]) < .7 && p[1] > -.2 && p[1] < .4)
+        return !!window.animal }""", polling=200, timeout=60000)
+    x, y = page.evaluate('[(1 + animal[0]) * innerWidth / 2, (1 - animal[1]) * innerHeight / 2]')
+    drag(x, y, x, y - 120)
     page.wait_for_function("hints.length === 3", timeout=60000)
-    hints = page.evaluate('hints')
-    assert [key for _, key in hints] == ['ocean-swim', 'ocean-pull', 'ocean-flow'], hints
-    assert hints[-1][0] < 60000
-    page.locator('.ocean-finger').wait_for(state='detached', timeout=9000)
-    assert not page.locator('.ocean-line').inner_text().strip()
+    assert keys() == ['ocean-swim', 'ocean-pull', 'ocean-flow'], keys()
     tide = page.get_by_role('slider', name='Calm to Full')
     tide.press('End')
     assert tide.get_attribute('aria-valuetext') == 'Full'
+    # Done once: it is gone, and nothing takes its place.
+    hand.wait_for(state='detached', timeout=9000)
+    page.wait_for_timeout(8000)
+    assert not hand.count() and keys() == ['ocean-swim', 'ocean-pull', 'ocean-flow'], keys()
     tide.press('Home')
     assert tide.get_attribute('aria-valuetext') == 'Calm'
+    tide.evaluate('el => el.blur()')
 
     page.evaluate("lullPage('sound')")
     page.wait_for_selector('dialog[data-page=sound] .ocean-back:focus')
@@ -57,7 +81,7 @@ def check(page, origin):
     page.keyboard.press('Escape')
     page.wait_for_selector('.lamp:focus', timeout=4000)
     assert not errors, errors
-    print('Hints in milliseconds', hints, 'Keyboard and interrupted page changes passed')
+    print('Three moves, each until done once. Keyboard and interrupted page changes passed')
 
 
 if __name__ == '__main__':

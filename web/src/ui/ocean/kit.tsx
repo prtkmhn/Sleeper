@@ -7,7 +7,7 @@ import { guess, usePause, usePull, useRide, type Box, type PageId } from '../rid
 import './ocean-pages.css';
 
 /** Pages only the ocean has. `music`, `sound`, `time` and `calm` are the four doors; the gear stands behind `gear`. */
-export type OceanPageId = 'music' | 'sound' | 'time' | 'calm' | 'gear' | 'worlds' | 'words' | 'mounts' | 'week' | 'night' | 'morning' | 'noise' | 'loved' | 'output' | 'feel';
+export type OceanPageId = 'music' | 'sound' | 'time' | 'calm' | 'gear' | 'atlas' | 'worlds' | 'words' | 'mounts' | 'week' | 'night' | 'morning' | 'noise' | 'loved' | 'output' | 'feel';
 export type DoorId = 'music' | 'sound' | 'time' | 'calm';
 const DOORS: { id: DoorId; label: string; icon: GlyphName }[] = [{ id: 'music', label: 'Music', icon: 'music' }, { id: 'sound', label: 'Sound', icon: 'waves' }, { id: 'time', label: 'Time', icon: 'moon' }, { id: 'calm', label: 'Calm', icon: 'feather' }];
 

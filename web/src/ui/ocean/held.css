@@ -13,13 +13,6 @@
 .tide-thread > svg { display:block; margin:auto; overflow:visible; }
 .tide-light { filter:drop-shadow(0 0 4px #ffb95b) drop-shadow(0 0 8px #ffb95b); }
 .tide-thread[data-show] .tide-live { animation:tide-drift 3.4s ease-in-out infinite alternate; }
-.tide-thread i { position:absolute; top:50%; left:55%; animation:tide-guide 4.6s .55s ease-in-out both; }
-.tide-thread[data-side=left] i { left:auto; right:55%; }
-@keyframes tide-guide {
-  0%, 100% { opacity:0; transform:translateY(22px); }
-  15%, 80% { opacity:1; transform:translateY(40px); }
-  48% { opacity:1; transform:translateY(-60px); }
-}
 @keyframes tide-drift { from { transform:translate(-1px,1px); opacity:.7; } to { transform:translate(1px,-1px); } }
 @media (max-height:510px) {
   .tide-thread { margin-top:-76px; }
@@ -27,5 +20,4 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .tide-thread[data-show] .tide-live { animation:none; }
-  .tide-thread i { display:none; }
 }

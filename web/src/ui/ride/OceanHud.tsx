@@ -13,6 +13,8 @@ import { everyFrame } from '../../world/pace';
 import { homeOf, nightAt } from '../../world/ride/realms';
 import { heightOf, minutesAt, restAt, sayMinutes, SUN } from '../../world/ride/sky';
 import { countdown } from '../format';
+import { GOING, goToWorld, worldName } from '../ocean/worlds/go';
+import { WorldShelf } from '../ocean/worlds/WorldShelf';
 import { aside, swimLane } from '../ocean/aside';
 import { Held, TideThread, type Holds } from '../ocean/Held';
 import { Five, Lamp } from '../ocean/kit';
@@ -38,8 +40,10 @@ interface Props {
   /** Something else has the screen: a page, a breath, words to let go. */ away: boolean;
   onFavorite(): void; onStep(dir: 1 | -1): void; onPage(page: PageId): void; onSong(id: string): void;
 }
-/** So many moves everybody is shown, one at a time. How long the five words stay, how long nobody has to touch anything before a word of help comes, and before one more on this visit. */
-const FIRST = 3, REST = 5200, IDLE = 2600, LATER = 26000;
+/** So many moves everybody is shown, one at a time. How long the menu stays, how long nobody has to touch anything before a word of help comes, and before one more on this visit. */
+const FIRST = 3, REST = 7000, IDLE = 2600, LATER = 26000;
+/** The first three, said as short as they can be, while the hand shows them. */
+const COACH: Record<string, string> = { 'ocean-swim': 'Drag to swim', 'ocean-pull': 'Slide an animal up: it comes closer', 'ocean-flow': 'Slide your {animal} up for Full' };
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const tried = (what: string) => { if (!settings.get().tried.includes(what)) settings.set((s) => ({ tried: [...s.tried, what] })); };
 const did = (move: OceanMove) => tried(move);
@@ -63,8 +67,13 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const woken = useRef(false), dawn = s.sessionId === 'wakeup';
   useAsleep(dark, () => { asleep.current = false; woken.current = true; setLit(true); }, () => { asleep.current = true; setLit(false); });
   useRest(world, dark); useDim(woken.current && !s.playing && isNight(now));
-  // The words go again by themselves, unless the keys stand on one of them. The name of a song comes with the song.
-  useEffect(() => { if (!open) return; const t = window.setTimeout(() => { if (!five.current?.querySelector(':focus-visible')) setOpen(false); }, REST); return () => clearTimeout(t); }, [open, sounds]);
+  // The menu goes again by itself, unless the keys stand in it or a thumb was just looking through the worlds. The name of a song comes with the song.
+  const busyHand = useRef(0), stir = () => { busyHand.current = performance.now(); };
+  useEffect(() => { if (!open) return; let t = 0; const go = () => { const left = busyHand.current + REST - performance.now(); if (left > 0) t = window.setTimeout(go, left); else if (!five.current?.querySelector(':focus-visible')) setOpen(false); }; stir(); t = window.setTimeout(go, REST); return () => clearTimeout(t); }, [open, sounds]);
+  // On the way to another world the screen says where to, and nothing else: no map of names to touch.
+  const [going, setGoing] = useState<string | null>(null), bound = useRef(going); bound.current = going;
+  useEffect(() => { const on = (e: Event) => setGoing((e as CustomEvent<string>).detail); window.addEventListener(GOING, on); return () => window.removeEventListener(GOING, on); }, []);
+  useEffect(() => { if (!going) return; const t = window.setTimeout(() => setGoing(null), 12000); return () => clearTimeout(t); }, [going]);
   const last = useRef(''); useEffect(() => { if (!sounds || away || last.current === title) return; last.current = title; setNamed(true); const t = window.setTimeout(() => setNamed(false), 5200); return () => { clearTimeout(t); setNamed(false); }; }, [title, away, sounds]);
   const returning = useRef(false);
   useEffect(() => {
@@ -125,39 +134,25 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     return () => clearTimeout(t);
   }, [idle, next, st.tips, s.playing, away, dark, st.tried]);
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 9000); return () => clearTimeout(t); }, [tip]);
-  // Offer each gesture once. A quiet listener should see the next
-  // demonstration without having to perform or dismiss the last one.
-  const [example, setExample] = useState<number | null>(null);
+  // The first three are shown by the hand, one after the other, each until you have done it once. It rests in between, so it never nags.
+  const [due, setDue] = useState(false), lesson = next?.id, fresh = OCEAN_MOVES.slice(0, FIRST).every((m) => !st.tried.includes(m.id));
+  useEffect(() => {
+    setDue(false);
+    if (!lesson || !there || !s.playing) return;
+    let t = 0; const on = () => { setDue(true); t = window.setTimeout(off, 11000); }, off = () => { setDue(false); t = window.setTimeout(on, 9000); };
+    t = window.setTimeout(on, fresh ? 1500 : 3500);
+    return () => clearTimeout(t);
+  }, [lesson, there, s.playing]);
   const [adjusting, setAdjusting] = useState(false);
-  const offered = useRef(false);
-  useEffect(() => {
-    if (!there || !s.playing || offered.current) return;
-    const timers: number[] = [];
-    for (let i = 0; i < FIRST; i++) {
-      const start = 8500 + 15500 * i;
-      timers.push(window.setTimeout(() => setExample(i), start));
-      timers.push(window.setTimeout(() => setExample(null), start + 5200));
-    }
-    timers.push(window.setTimeout(() => { offered.current = true; }, 46000));
-    return () => { timers.forEach(clearTimeout); setExample(null); };
-  }, [there, s.playing]);
-  const exampleMove = example === null ? undefined : OCEAN_MOVES[example];
-  const [lesson, setLesson] = useState(false);
-  const shown = useRef(false);
-  useEffect(() => {
-    if (!there || !sounds || shown.current) return;
-    shown.current = true;
-    setLesson(true);
-    const timer = window.setTimeout(() => setLesson(false), 6000);
-    return () => { clearTimeout(timer); setLesson(false); };
-  }, [there, sounds]);
-  const busy = lesson || adjusting || open || out || flow !== null || held !== null || pulling !== null || !!note || away || dark;
-  const hint = exampleMove ?? tip;
+  const busy = named || adjusting || open || out || !!going || flow !== null || held !== null || pulling !== null || !!note || away || dark;
+  const hint = next ? due ? next : null : tip;
   const move = s.playing && there && idle && !busy && hint && !st.tried.includes(hint.id) ? hint : undefined;
   const shows = useRef<string>();
   shows.current = move?.id;
 
-  const thread = lesson || adjusting || open || flow !== null || move?.id === 'ocean-flow';
+  // Calm and Full are drawn only while you hold them, or while the hand shows how.
+  const thread = adjusting || flow !== null || move?.id === 'ocean-flow';
+  const elsewhere = !away && !dark && !out && !going && s.playing && !s.sessionId && s.modeId !== ride.at && !!stageFor(ride.at);
 
   // ---- all that hangs in the picture lies exactly where the picture has it
   const lane = useRef<{x:number; y:number}>();
@@ -209,7 +204,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
         }
         to(finger.current, x, y);
       }
-      setOut(far); const moon = want.lamp !== null; if (moon !== under.current) { under.current = moon; setCovered(moon); }
+      setOut(far); if (bound.current && ride.at === bound.current && !far) setGoing(null); const moon = want.lamp !== null; if (moon !== under.current) { under.current = moon; setCovered(moon); }
       const { strands, friends, pace } = player.telemetry, plays = getSession().playing;
       ride.parts(plays ? strands : undefined, plays ? friends : undefined, plays ? pace : undefined); setThere(ride.there);
     };
@@ -247,7 +242,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const [mute, setMute] = useState(false);
   useEffect(() => { const t = setInterval(() => setMute(getSession().playing && player.lost), 700); return () => clearInterval(t); }, []);
   const words = greets && !away && !dark && !sounds;
-  const showTitle = !words && !away && !dark && pulling === null && !out && (named || open || !sounds);
+  const showTitle = !words && !away && !dark && pulling === null && !out && !going && (named || open || !sounds);
   let line: ReactNode = null;
   if (!away && !dark && !words) {
     if (note) line = <>{note.text}{note.more && <button type="button" onClick={note.more.onClick}>{note.more.label}</button>}</>;
@@ -255,11 +250,13 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     else if (s.starting) line = <span className="wait">One moment</span>;
     else if (!s.playing) { if (s.audioError) line = 'No sound yet. Tap again'; else if (!open && !out && !asleep.current) line = 'Touch the water to go on'; }
     else if (player.beds.missingOffline) line = 'This recording needs a connection.';
-    else if (move) line = 'night' in move && night ? move.night : say(move.text, ride.place);
+    else if (going) line = `To ${worldName(going)}`;
+    else if (move) line = 'night' in move && night ? move.night : say(COACH[move.id] ?? move.text, ride.place);
   }
   return <div className="ride ocean" data-away={away || undefined} style={{ ...kindVars(kind), '--u': u + 'px' } as CSSProperties}>
-    {out && !away && <button type="button" className="ocean-return" onClick={() => world.reach!(0)}>Return to {worldTitle}</button>}
-    {out && !away && <Names ride={ride} now={ride.at} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => { setOpen(false); ride.visit(id); }} />}
+    {elsewhere && !words && <button type="button" className="ocean-own" onClick={() => { visitOceanWorld(ride.at); navigator.vibrate?.(8); }}><span>Playing {title}</span><b>Back to {worldTitle}’s music</b></button>}
+    {out && !away && !going && <button type="button" className="ocean-return" onClick={() => world.reach!(0)}>Return to {worldTitle}</button>}
+    {out && !away && !going && <Names ride={ride} now={ride.at} room={{ x0: 10, x1: innerWidth - 10, y0: 54 * u, y1: innerHeight - 112 * u }} onSong={(id) => { setOpen(false); ride.visit(id); }} />}
     <div ref={sun} className="ride-sun" hidden={out} data-on role="slider" tabIndex={words || dark || away || out ? -1 : 0} aria-hidden={words || dark || away || out || undefined} aria-label="Timer" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={480} aria-valuenow={Math.round(left ?? 0)} aria-valuetext={left === null ? 'No end' : sayMinutes(Math.max(1, Math.round(left)))} title={`Pull the ${body}: the timer`}
       onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { y: e.clientY, h: ride.clock, moved: false }; }}
       onPointerMove={(e) => { const g = grab.current; if (!g) return; if (Math.abs(e.clientY - g.y) > 4) g.moved = true; if (!g.moved) return; const h = at(e.clientY); if (pulling !== null && minutesAt(h) !== minutesAt(pulling)) navigator.vibrate?.(4); ride.sun(h, true); setPulling(h); }}
@@ -269,12 +266,9 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
       {clock && pulling === null && !words && <b>{clock}</b>}
     </div>
     {pulling !== null && <p className="ocean-big" role="status"><b>{time}</b><span>{ends()}</span></p>}
-    <h1 ref={name} className="ocean-name" aria-hidden={!showTitle || undefined} data-on={showTitle || undefined}><button type="button" className="ocean-world" aria-label={`Choose a world, currently ${worldTitle}`} onClick={() => {
-        setOpen(false); setNamed(false); did('ocean-far'); world.reach!(1);
-      }}><span>{worldTitle}</span><svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
-      {worldTitle !== title && <small>{title}</small>}
+    <h1 ref={name} className="ocean-name" aria-hidden={!showTitle || undefined} data-on={showTitle || undefined}><button type="button" className="ocean-world" aria-label={`Choose a world, currently ${worldTitle}`} onClick={() => { setOpen(false); setNamed(false); onPage('atlas'); }}><span>{worldTitle}</span><svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
       <button type="button" aria-label={`Favorite ${title}`} aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
-    {there && (sounds || !greets) && <AnimalNames hidden={away || dark || out} thread={!held && thread} ride={ride} open={open} always={!!st.alwaysNames} held={held} />}
+    {there && (sounds || !greets) && <AnimalNames hidden={away || dark || out || !!going} quiet={!!next} thread={!held && thread} ride={ride} open={open} always={!!st.alwaysNames} held={held} />}
     {held && <Held ride={ride} held={held} />}
     {!words && !dark && !out && !away && <input type="range" className="ocean-intensity" min={0} max={100}
       aria-label="Calm to Full" aria-valuetext={st.tide === 0 ? 'Calm' : st.tide === 1 ? 'Full' : Math.round(st.tide * 100) + '%'}
@@ -284,12 +278,12 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
         settings.set({ tide }); player.setTide(tide); did('ocean-flow');
       }} />}
     <TideThread ride={ride} value={flow ?? st.tide}
-      show={!away && !dark && !out && !held && thread}
-      teach={lesson && flow === null && !open} />
+      show={!away && !dark && !out && !held && thread} />
     {words && <StartOcean words={hello} song={title} now={now} onBegin={() => void play(s.modeId, true)} />}
     {move && <span key={move.id} ref={finger} className="ocean-finger" data-how={move.id} aria-hidden="true"><i><Glyph name="pointer" size={46 * u} /></i></span>}
     <p className="ocean-line" data-hint={move?.id} role="status" aria-atomic="true"><span key={typeof line === 'string' ? line : note?.text ?? 'none'}>{line}</span></p>
-    <div ref={five} className="ocean-five" data-on={open && !out || undefined} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}><Five off={!open || out} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
-    <Lamp ref={lamp} label="Controls: pause, music, sound, time, calm" open={open} hidden={open || words || dark || out} onClick={(e) => { if (dragged.current && e.detail) { dragged.current = false; return; } did('ocean-tap'); setOpen(true); if (!e.detail) window.setTimeout(() => five.current?.querySelector('button')?.focus(), 60); }} />
+    <div ref={five} className="ocean-five" data-on={open && !out || undefined} onPointerDown={stir} onPointerUp={stir} onScrollCapture={stir} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); lamp.current?.focus(); } }}>
+      <WorldShelf open={open && !out} at={ride.at} onWorld={(id) => { setOpen(false); goToWorld(ride, id); navigator.vibrate?.(8); }} onAll={() => { setOpen(false); onPage('atlas'); }} /><Five off={!open || out} onDoor={(id) => { setOpen(false); onPage(id); }} /></div>
+    <Lamp ref={lamp} label="Controls: worlds, pause, music, sound, time, calm" open={open} hidden={open || words || dark || out} onClick={(e) => { if (dragged.current && e.detail) { dragged.current = false; return; } did('ocean-tap'); setOpen(true); if (!e.detail) window.setTimeout(() => five.current?.querySelector<HTMLElement>('.ocean-five-nav button')?.focus(), 60); }} />
   </div>;
 }

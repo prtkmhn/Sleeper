@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef } from 'react';
 import type { OceanView } from '../../world/ocean/view';
 import { everyFrame } from '../../world/pace';
 import { guess } from '../ride/kit';
-import { Glyph } from '../ride/glyphs';
 import './held.css';
 
 export type Holds = { who: number; band: number; to?: number; level: number } | { id: string; level: number };
@@ -55,7 +54,7 @@ const dots = Array.from({ length: 54 }, (_, i) => {
 const sky = new Set(['move', 'wake', 'ocean', 'skipping']);
 
 /** Small refractions in water, soft cloud in air, facets in ice and sparks at the vents. */
-export function TideThread({ ride, value, show, teach }: { ride: OceanView; value: number; show: boolean; teach: boolean }) {
+export function TideThread({ ride, value, show }: { ride: OceanView; value: number; show: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!show) return;
@@ -85,6 +84,5 @@ export function TideThread({ ride, value, show, teach }: { ride: OceanView; valu
       <circle className="tide-light" cx={cx} cy={y} r="5" fill="#fff1b4" />
     </svg>
     <b>Calm</b>
-    {teach && <i><Glyph name="pointer" size={32} /></i>}
   </div>;
 }

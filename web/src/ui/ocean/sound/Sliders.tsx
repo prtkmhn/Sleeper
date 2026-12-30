@@ -15,7 +15,7 @@ export function Sliders() {
     && sameMix(kept, carryMix(id, st));
   const back = () => { listen(); resetTrims(); setHush(0); setOpen(undefined); };
   return <Sheet title="Every slider" door="sound" scroll more={[{ label: 'All as written', onClick: back }, { label: 'Keep it', on: saved, onClick: keepMix }, { label: 'Ready mixes', onClick: () => go('ready') }]}>
-    <p className="page-note mix-says">{saved ? 'Saved in Ready mixes as My mix.' : 'Tap a player to solo or mute. Tap % for finer control.'}</p>
+    <p className="page-note mix-says">{saved ? 'Saved in Ready mixes as My mix.' : 'Tap a name to hear it alone. Tap a number to fine-tune.'}</p>
     {[groups[1], groups[0], ...groups.slice(2)].map((g) => <section key={g.name} aria-label={g.name}><h3 className="ocean-part">{g.name}</h3><ul className="mix-list">{g.list.map((f) => { const key = `${g.name} ${f.id}`; return <Row key={key} f={f} song={id} st={st} open={open === key} onOpen={() => { setOpen(open === key ? undefined : key); if (alone && alone !== f.id) listen(); }} alone={alone} onAlone={listen} />; })}</ul></section>)}
   </Sheet>;
 }

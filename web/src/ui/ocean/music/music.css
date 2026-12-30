@@ -24,32 +24,39 @@
 .pieces.plain .piece-play { grid-template-columns:calc(34 * var(--u)) 1fr calc(62 * var(--u)); } .pieces.plain .piece-orb { width:calc(34 * var(--u)); justify-items:start; } .pieces.plain .piece-wave { stroke:var(--cream); stroke-opacity:.7; } .pieces.plain .piece[data-on] .piece-wave { stroke:var(--on); stroke-opacity:1; }
 .pieces.plain .piece-name { font-weight:700; } .pieces.plain .piece-name small { font-weight:500; font-size:max(16px,calc(17 * var(--u))); opacity:.94; color:var(--cream); } .pieces.plain :is(.piece-heart,.piece-sign)[aria-pressed=true] { color:var(--on); } .pieces.plain .piece-heart .glyph { opacity:.85; }
 
-/* A shallow arc of names within the lower thumb reach. */
-.music-thumb { position:absolute; left:0; right:0; bottom:var(--y1); display:grid; justify-items:center; gap:5px; }
+/* One large name low under the thumb, the ones before and after it faint beside it. The whole page above the three words is the handle. */
+.music-swipe { position:absolute; inset:0; touch-action:none; -webkit-user-select:none; user-select:none; }
+.music-thumb { position:absolute; left:0; right:0; bottom:var(--y1); display:grid; justify-items:center; gap:5px; margin-inline:auto; max-width:680px; }
+.music-where { margin:0; text-align:center; font:700 var(--caption)/1.3 var(--sans); color:var(--on); text-shadow:var(--shadow); pointer-events:none; }
+.music-where small { display:block; margin-top:6px; color:var(--cream); font:600 var(--caption)/1.3 var(--sans); animation:song-breath 1.6s ease-in-out infinite alternate; }
 .music-track { position:relative; width:100%; height:112px; touch-action:none; overflow:hidden; }
-.music-track button {
-  position:absolute; top:0; height:100%; width:52%; left:24%; padding:0 4px; display:grid; place-items:center;
-  text-align:center; color:var(--cream); font:400 21px/1.08 var(--serif); text-shadow:var(--shadow);
+/* The buttons stand still; the names inside them move with the finger. */
+.music-track button, .music-far { position:absolute; top:0; height:100%; width:52%; left:24%; padding:0; text-align:center; color:var(--cream); font:400 21px/1.04 var(--serif); text-shadow:var(--shadow); }
+.music-track [data-by="-1"] { width:24%; left:0; } .music-track [data-by="1"] { width:24%; left:76%; }
+.music-track [data-by="-2"] { width:24%; left:-38%; } .music-track [data-by="2"] { width:24%; left:114%; }
+.music-track button > span, .music-far > span {
+  --near:0; position:absolute; left:50%; top:50%; width:52cqw; text-align:center; text-wrap:balance; overflow-wrap:anywhere; pointer-events:none;
+  transform:translate(-50%,-50%) translateX(var(--drag,0px)) scale(calc(.44 + .56 * var(--near)));
+  opacity:calc(.58 + .42 * var(--near));
 }
-@media (prefers-reduced-motion:no-preference) {
-  .music-track[data-return]:not([data-held]) button { transition:transform var(--settle); }
-}
-.music-track[data-held] button { transform:translateX(var(--drag,0px)); transition:none; }
-.music-track button[data-by="-1"] { width:24%; left:0; opacity:.77; }
-.music-track button[data-by="1"] { width:24%; left:76%; opacity:.77; }
-.music-track span { max-width:100%; text-wrap:balance; overflow-wrap:anywhere; animation:music-arrive .22s ease-out both; }
+.music-track [data-by="0"] > span { --near:1; }
+/* Soft, and a new finger takes over wherever the name has got to. */
+.music-track:not([data-held]) span { transition:transform .46s cubic-bezier(.22,.9,.28,1),opacity .46s; }
 .music-track[data-waiting] [data-by="0"] span { animation:song-breath 2.4s ease-in-out infinite alternate; }
-@keyframes music-arrive { from { opacity:.76; transform:translateX(var(--arrive,0px)) scale(.96); } }
 .music-track button[aria-current] { color:#ffe7b3; }
 @keyframes song-breath { to { opacity:.55; } }
-.music-marks { display:flex; gap:7px; height:9px; align-items:center; }
-.music-marks i { width:4px; height:4px; transition:transform .22s,background .22s; border-radius:50%; background:var(--cream); opacity:.48; }
-.music-marks i[data-current] { background:var(--on); transform:scale(1.65); opacity:1; }
-.music-filters { display:flex; align-items:center; justify-content:center; gap:8px; }
-.music-filters button { min-width:48px; min-height:48px; padding:0 12px; color:var(--cream); text-shadow:var(--shadow); font:700 18px/1.2 var(--sans); }
-.music-filters button[aria-pressed=true] { color:var(--on); }
-@media (max-height:490px) { .music-track { height:91px; } .music-thumb { gap:3px; } }
-@media (prefers-reduced-motion:reduce) { .music-track button { transition:none; } .music-track span, .music-track[data-waiting] [data-by="0"] span { animation:none; } }
+.music-marks { display:flex; gap:7px; height:20px; align-items:center; pointer-events:none; }
+.music-marks i { width:5px; height:5px; transition:transform .22s,background .22s; border-radius:50%; background:var(--cream); opacity:.5; }
+.music-marks i[data-current] { background:var(--on); transform:scale(1.6); opacity:1; }
+.music-marks b { margin-left:6px; font:700 14px/1 var(--sans); font-variant-numeric:tabular-nums; text-shadow:var(--shadow); }
+.music-filters { display:flex; align-items:stretch; justify-content:center; gap:clamp(6px,3vw,20px); }
+.music-filters button { display:grid; justify-items:center; align-content:center; gap:1px; min-width:86px; min-height:52px; padding:0 8px; color:var(--cream); text-shadow:var(--shadow); font:700 17px/1.2 var(--sans); white-space:nowrap; transition:color var(--press); touch-action:manipulation; }
+.music-filters b { font-weight:700; } .music-filters small { font:600 13px/1.2 var(--sans); opacity:.82; font-variant-numeric:tabular-nums; }
+.music-filters button[aria-pressed=true] { color:var(--on); } .music-filters button[aria-pressed=true] small { opacity:1; }
+.music-lift { position:absolute; pointer-events:none; bottom:4%; left:calc(50% - 5px); width:10px; height:10px; transform:rotate(45deg); border-top:2px solid; border-left:2px solid; opacity:.65; }
+.music-track button:focus-visible { outline-offset:-5px !important; }
+@media (max-height:490px) { .music-track { height:91px; } .music-thumb { gap:2px; } .music-where small { display:none; } }
+@media (prefers-reduced-motion:reduce) { .music-track span, .music-track[data-waiting] [data-by="0"] span, .music-where small { transition:none; animation:none; } }
 
 /* A direct route for keyboard and screen reader users, including native type-ahead. */
 .music-by-name { position:absolute; top:25%; left:15%; width:70%; height:48px; font:600 20px var(--sans); }
@@ -66,17 +73,6 @@
   font:600 var(--caption)/1.15 var(--sans); color:var(--cream); min-height:44px;
   padding:0 9px; text-shadow:var(--shadow); touch-action:manipulation;
 }
-.music-thumb { margin-inline:auto; max-width:680px; }
-.music-lift {
-  position:absolute; pointer-events:none; bottom:7%; left:calc(50% - 6px); width:12px; height:12px;
-  transform:rotate(45deg); border-top:2px solid; border-left:2px solid; opacity:.8;
-}
-.music-track button span { pointer-events:none; }
-.music-track[data-held] button span { animation:none; }
-.music-track button:focus-visible { outline-offset:-5px !important; }
-.music-marks { pointer-events:none; }
-.music-filters { gap:clamp(10px,4vw,20px); }
-.music-filters button { transition:color var(--press); }
 .library-links { bottom:var(--floor); gap:22px; }
 .library-bottom { bottom:calc(var(--floor) + 46px); }
 .music-library {
@@ -108,3 +104,9 @@
   .library-links { right:50%; gap:0; }
   .library-bottom { bottom:var(--floor); left:50%; }
 }
+
+/* your own songs */
+.add-song { display:grid; justify-items:start; } .add-song button { min-height:48px; color:var(--on); font:700 var(--copy)/1.2 var(--sans); text-shadow:var(--shadow); touch-action:manipulation; } .add-song button:disabled { color:var(--cream); animation:song-breath 1.4s ease-in-out infinite alternate; }
+.add-song p { margin:0; font:600 var(--caption)/1.3 var(--sans); text-shadow:var(--shadow); } .add-song p:empty { display:none; }
+.own-tools { display:flex; flex-wrap:wrap; gap:0 18px; align-items:center; grid-column:1 / -1; } .own-tools button { min-height:44px; min-width:44px; color:var(--cream); opacity:.86; font:700 var(--caption)/1.2 var(--sans); text-shadow:var(--shadow); }
+.own-tools input { flex:1; min-width:0; min-height:48px; padding:0 2px; border:0; border-bottom:2px solid var(--on); border-radius:0; background:none; color:var(--cream); font:500 1.125rem/1.2 var(--sans); }
