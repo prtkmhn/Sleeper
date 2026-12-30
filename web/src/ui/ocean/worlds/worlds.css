@@ -22,7 +22,10 @@
 .atlas .world-orb b { font-size:clamp(.82rem,3.6vw,1rem); }
 @media (orientation:landscape) and (max-height:500px) {
   .atlas { grid-template-columns:repeat(6,minmax(0,1fr)); width:min(100%,720px); }
-  .atlas .world-orb img { width:60px; }
+  .atlas { gap:2px 6px; padding:0; }
+  .atlas .world-orb img { width:50px; }
+  .atlas .world-orb { gap:2px; }
+  .atlas .world-orb b { font-size:.78rem; line-height:1.1; }
   .world-shelf { margin-bottom:0; } .world-shelf p { display:none; }
   .world-row .world-orb { flex-basis:76px; min-height:80px; gap:3px; } .world-row .world-orb img { width:50px; height:50px; }
 }

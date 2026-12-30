@@ -155,3 +155,15 @@
     transform:translateY(-6.75vh);
   }
 }
+
+/* A phone on its side has no height to give away: the small words stand beside the five, in one row. */
+@media (max-height:500px) and (orientation:landscape) {
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot { display:flex; flex-wrap:nowrap; justify-content:center; align-items:center; gap:4px; }
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot .ocean-also { flex-wrap:nowrap; padding:0; }
+  .pages[data-ocean] .ocean-sheet:not(:has(.music-swipe, .music-library)) .ocean-foot .ocean-five-nav { flex:none; width:clamp(300px,46vw,360px); padding:0; }
+  .pages[data-ocean] .ocean-also button { font-size:.95rem; }
+}
+
+/* A bright day sky behind the sun's pages: just enough dusk that the small numbers can be read on white cloud. */
+.pages[data-ocean]:has(.sun-way)::before { background:linear-gradient(rgba(3,14,26,.34),rgba(3,14,26,.26) 34%,rgba(3,12,22,.3) 58%,rgba(3,12,22,.68)); }
+.pages[data-ocean] .way-word { text-shadow:0 0 3px rgba(3,14,26,.95),0 0 10px rgba(3,14,26,.8); }

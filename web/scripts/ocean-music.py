@@ -66,7 +66,9 @@ with sync_playwright() as pw:
     library = p.locator('.music-library')
     p.touchscreen.tap(188, y)
     library.wait_for()
-    assert library.locator('li').count() == 103
+    # However many songs there are, the list holds every one the filter says it holds.
+    total = int(p.get_by_role('button', name='All, ').get_attribute('aria-label').split()[1])
+    assert total > 103 and library.locator('li').count() == total, (total, library.locator('li').count())
     library.locator('li').first.scroll_into_view_if_needed()
     p.keyboard.press('Escape')
     track.wait_for()
@@ -105,5 +107,5 @@ with sync_playwright() as pw:
     assert p.evaluate('events.songs.length') == 4
     assert p.evaluate("sessionState().modeId === 'lullaby'")
     assert before == p.evaluate('scene()')
-    print('103 library songs, axis lock, delayed dismissal, superseded choice passed')
+    print(total, 'library songs, axis lock, delayed dismissal, superseded choice passed')
     browser.close()

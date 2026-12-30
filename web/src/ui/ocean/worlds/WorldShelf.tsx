@@ -16,7 +16,7 @@ export function WorldShelf({ open, at, onWorld, onAll }: { open: boolean; at: st
   }, [open, at]);
   return <div className="world-shelf" role="group" aria-label="Worlds" aria-hidden={!open || undefined}>
     <p><span>Worlds</span><button type="button" tabIndex={open ? 0 : -1} onClick={onAll}>See all {WORLDS.length}</button></p>
-    <div ref={row} className="world-row">{WORLDS.map((id) => <button key={id} type="button" tabIndex={open ? 0 : -1} className="world-orb"
+    <div ref={row} className="world-row">{WORLDS.map((id) => <button key={id} type="button" tabIndex={open ? 0 : -1} className="world-orb" data-world={id}
       aria-current={id === at ? 'location' : undefined} aria-label={id === at ? `${worldName(id)}, you are here` : `Go to ${worldName(id)}`} onClick={() => onWorld(id)}>
       {open && <img src={worldPic(id)} alt="" width="58" height="58" draggable={false} />}<b>{worldName(id)}</b>
     </button>)}</div>

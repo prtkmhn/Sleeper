@@ -44,7 +44,13 @@ def check(browser, width, height):
         heading = page.locator('.ocean-world')
         heading.wait_for(state='visible')
         assert heading.locator('span').evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= 52'), 'Clipped destination'
+        # The name on top opens the page of all worlds now; the map of names stays with two fingers and the O key.
         heading.tap()
+        page.wait_for_selector('dialog[data-page=atlas] .atlas')
+        assert page.locator('.atlas button').count() == 18
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog[data-page=atlas]', state='detached')
+        page.keyboard.press('o')
         page.evaluate('advance(2)')
         page.wait_for_selector('.sea-names')
         page.evaluate('advance(.1)')
