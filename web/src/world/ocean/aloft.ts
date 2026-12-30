@@ -36,8 +36,8 @@ export const SKIES: Record<string, Sky> = {
   wake: { shape: 3, sun: [3.2, 11], disc: 1.7, things: ['tree-isle'], mirror: .62, stops: [
     [0, pal([.022, .022, .070], [.120, .115, .230], [.32, .33, .52], [.044, .044, .115], [.42, .42, .58])],
     [.30, pal([.150, .125, .310], [.76, .380, .400], [.88, .56, .58], [.190, .150, .330], [1, .50, .36])],
-    [.60, pal([.330, .350, .640], [.93, .640, .560], [1, .800, .740], [.370, .310, .560], [1, .600, .380])],
-    [1, pal([.420, .510, .800], [.900, .760, .690], [1, .915, .860], [.480, .430, .690], [1, .720, .480])],
+    [.60, pal([.260, .320, .660], [.90, .620, .560], [1, .800, .740], [.310, .290, .560], [1, .600, .380])],
+    [1, pal([.310, .460, .840], [.880, .740, .690], [1, .915, .860], [.400, .400, .690], [1, .720, .480])],
   ] },
   move: { shape: 4, sun: [12, 30], disc: 1, things: [], mirror: 0, stops: [
     [0, pal([.006, .018, .070], [.060, .120, .255], [.28, .38, .60], [.026, .050, .130], [.38, .48, .66])],
@@ -52,7 +52,7 @@ export const sunOver = (world: string, height: number, here: number): number => 
 export const morning = (here: number) => ease(clamp(here / 600));
 
 /** How much of the light over the sea has come in between after `t` metres, by the world. */
-export const VEIL = `float veiled(float t){return 1.-exp(cloudShape==1.?-t*.0017-t*t*.0000022:cloudShape==2.?-t*.0026-t*t*.000004:cloudShape==3.?-t*.0066-t*t*.000006:cloudShape==4.?-t*.0036-t*t*.000004:-t*.0058-t*t*.000006);}
+export const VEIL = `float veiled(float t){return 1.-exp(cloudShape==1.?-t*.0017-t*t*.0000022:cloudShape==2.?-t*.0026-t*t*.000004:cloudShape==3.?-t*.0034-t*t*.000008:cloudShape==4.?-t*.0036-t*t*.000004:-t*.0058-t*t*.000006);}
 `;
 const thing: [string, string] = [`layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec2 U;layout(location=3) in vec3 X;layout(location=4) in vec4 A;layout(location=5) in vec4 B;
 uniform mat3 V;uniform vec3 cam;uniform float asp,F,mirror;out vec3 n,w,sx;out float grown;out mat3 ax;invariant gl_Position;
@@ -69,8 +69,10 @@ void main(){float h=w.y-${UP.toFixed(1)};if(h<0.)discard;vec3 e=cam-w;float t=le
  c+=(sunc*.55+al*sunc*thin*1.6)*pow(1.-max(0.,dot(g,e)),2.6)*(.12+.88*pow(away,4.));
  // The sea keeps its foot wet; in the long swell it is white there.
  float s=nz(p*.045+T*.006).r,q=h+(s-.5)*(cloudShape==1.?3.2:.5);c*=mix(vec3(.52,.58,.62),vec3(1.),smoothstep(.0,cloudShape==1.?2.6:.55,q));if(cloudShape==1.)c=mix(c,lit*.86+shade*.12,.85*smoothstep(1.5,.2,h+2.2*(s-.5)+.7*sin(T*.62+p.y*.1))*smoothstep(.34,.60,nz(p*.21-T*.01).g+.2));
+ // At dawn they stand before the light: blue-violet, with a warm seam.
+ if(cloudShape==3.)c=mix(c,mix(shade,top,.25)*(.42+.55*dot(al,vec3(.3,.5,.2)))*(.75+.35*up)+mix(sunc,lit,.3)*(pow(1.-max(0.,dot(g,e)),2.)*.30+.22*df)*(.3+.7*away),.80);
  vec3 L2=lamp-w;c+=al*vec3(1.,.62,.26)*night*exp(-dot(L2,L2)*.02)*.4;
- float f=veiled(t);if(cloudShape==3.)f=1.-(1.-f)*(1.-(1.-exp(-t*.030))*exp(-max(0.,h+3.*(nz(p*.013+T*.0011).r-.5))*.23)*.94);c=mix(c,hor+sunc*(pow(away,5.)*.17+pow(away,40.)*.16),f);
+ float f=veiled(t);if(cloudShape==3.)f=1.-(1.-f)*(1.-(1.-exp(-t*.020))*exp(-max(0.,h+3.*(nz(p*.013+T*.0011).r-.5))*.36)*.90);c=mix(c,hor+sunc*(pow(away,5.)*.17+pow(away,40.)*.16),f);
  float A=grown*(mirror>0.?mirror*(.80+.45*(nz(vec2(p.x*.05+p.y*.02,p.y*.30-p.x*.1)+T*.004).r-.5))*mix(.55,1.,pow(1.-abs(e.y),2.))*(1.-.35*f):1.);o=vec4(c*A,A);}`];
 /** Breath and white water of a whale: soft, and gone after a few seconds. */
 const spume: [string, string] = [`uniform mat3 V;uniform vec3 cam;uniform float asp,F;uniform vec4 puffs[8];uniform vec2 kinds[8];out vec2 q;out float u,wide;out vec3 r;
@@ -84,7 +86,7 @@ export const ALOFT: Record<string, [string, string]> = { thing, spume };
 /** Something that stands in the sea: `r`: how wide it is at the water; `from`: when it was first there. */
 interface Thing { id: AirProp; x: number; z: number; y: number; s: number; a: number; r: number; from: number }
 const WIDE: Record<AirProp, number> = { 'sea-arch': .2, 'sea-stack': .20, 'step-stone': .48, 'slim-rock': .115, 'tree-isle': .50 }, SINK: Record<AirProp, number> = { 'sea-arch': .02, 'sea-stack': .02, 'step-stone': .02, 'slim-rock': .02, 'tree-isle': .012 };
-const CELL = 62.5, ROUND = 1000 / CELL, SIGHT = 270, MOST = 160;
+const CELL = 62.5, ROUND = 1000 / CELL, SIGHT = 270, MOST = 240;
 const around = (i: number) => ((i % ROUND) + ROUND) % ROUND;
 
 /** What stands in the sea of a sky. It belongs to its place and never to the eye: coming back you find it again. */
@@ -136,7 +138,7 @@ export class Isles {
       const a = around(i), b = around(j), d = (k: number) => dice(a, b, k + 11), X = (i + .15 + .7 * d(1)) * CELL, Z = (j + .15 + .7 * d(2)) * CELL, key = `${i} ${j}`;
       if (Math.hypot(X - x, Z - z) > SIGHT) continue;
       // The way itself is free: whatever the dice have put there was never there.
-      if (!this.known.has(key + ' 0')) { const near = way.crowds(X, Z, 46, 30) || Math.hypot(X - x, Z - z) < 40; if (near || d(3) > (world === 'ocean' ? .42 : world === 'wake' ? .50 : .62)) { this.known.set(key + ' 0', null); continue; } }
+      if (!this.known.has(key + ' 0')) { const near = way.crowds(X, Z, 46, 30) || Math.hypot(X - x, Z - z) < 40; if (near || d(3) > (world === 'ocean' ? .42 : world === 'wake' ? .50 : .44)) { this.known.set(key + ' 0', null); continue; } }
       else if (!this.known.get(key + ' 0')) continue;
       if (world === 'ocean') { if (d(4) < .2) this.put(key + ' 0', 'sea-arch', X, Z, 44 + 26 * d(5), 6.28 * d(6)); else { this.put(key + ' 0', 'sea-stack', X, Z, 24 + 40 * d(5) * d(7), 6.28 * d(6)); if (d(8) < .5) this.put(key + ' 1', 'sea-stack', X + 15, Z - 8, 16 + 14 * d(9), 6.28 * d(5)); } }
       else if (world === 'wake') this.put(key + ' 0', 'tree-isle', X, Z, 24 + 20 * d(5), 6.28 * d(6));

@@ -42,10 +42,10 @@ float mass(vec2 a,float base,float tall,float s){float e=nb(vec2(a.x*s*.5+.13,.3
 void cumuli(inout vec3 c,inout float over,vec2 a,vec2 to,float d,float base,float tall,float s,float far){float k=mass(a,base,tall,s),A=smoothstep(.0,.16,k);if(A<=0.)return;
  float l=clamp(.42+(k-mass(a+to*tall*.16,base,tall,s))*1.5,0.,1.),h=clamp((a.y-base)/tall,0.,1.),seam=exp(-k*7.)*(.30+.9*pow(d,4.));
  vec3 q=mix(mix(shade,top,.25)*1.06+hor*.10,lit*.96,smoothstep(.10,.95,l*.72+.42*h))+sunc*seam*.42;q=mix(q,hor,clamp(far+(1.-far)*.72*smoothstep(.55,.0,h),0.,1.));c=mix(c,q,A);over=max(over,A);}
-/** Low banks at dawn, one behind the other: their under sides burn where the sun comes in below them. */
-void banks(inout vec3 c,inout float over,vec2 a,float d){for(int i=4;i>=0;i--){float f=float(i),w=nb(vec2(a.x*(5.+f)+f*.27+T*.00012*(1.+f),f*.31+.1)).r,u=nb(vec2(a.x*(16.+3.*f)+f*.4-T*.0002,a.y*2.6+f*.13)).g,v=nb(vec2(a.x*44.,a.y*7.+f*.3)).b;
- float mid=.040+.052*f+.010*f*f+.05*(w-.5),th=(.008+.040*smoothstep(.34,.72,w))*(1.+.22*f),k=(a.y-mid)/th+(u-.5)*2.6+(v-.55)*.8,A=smoothstep(1.15,.25,abs(k))*smoothstep(.36,.55,w)*(.92-.09*f),l=smoothstep(.9,-1.,k);
- vec3 q=mix(mix(shade,hor,.30)*1.02+top*.10,mix(hor,sunc,.55)*1.10+.06,l*(.30+.70*pow(d,2.5)))+sunc*pow(d,14.)*.30*l;q=mix(q,hor,.34*smoothstep(3.,0.,f));c=mix(c,q,A);over=max(over,A);}}
+/** Low banks at dawn, one behind the other, and the sun always stands in the open sky between them: their under sides burn where it comes in below. */
+void banks(inout vec3 c,inout float over,vec2 a,float d){for(int i=3;i>=0;i--){float f=float(i),low=i<2?0.:1.,mid=sun.y+(i==0?-.150:i==1?-.078:i==2?.098:.190),w=nb(vec2(a.x*(4.+f)+f*.27+T*.00010*(1.+f),f*.31+.1)).r,u=nb(vec2(a.x*(11.+2.*f)+f*.4-T*.00016,a.y*1.5+f*.13)).g,v=nb(vec2(a.x*34.,a.y*6.+f*.3)).b;
+ float th=(.014+.030*smoothstep(.36,.70,w))*(1.+.10*f),k=(a.y-mid-.05*(w-.5))/th+(u-.5)*1.5+(v-.55)*.55*smoothstep(-.6,.6,a.y-mid),A=smoothstep(1.05,.35,abs(k))*smoothstep(.40-.10*(1.-low),.54,w)*(.95-.13*low),l=smoothstep(.75,-.95,k);
+ vec3 q=mix(mix(shade,top,.34)*1.05,mix(hor,sunc,.60)*1.12+.05,l*(.22+.78*pow(d,3.)))+sunc*pow(d,16.)*.35*l;q=mix(q,hor,i==0?.45:i==1?.22:.10);c=mix(c,q,A);over=max(over,A);}}
 vec3 heaven(vec3 r,float d){float y=max(r.y,0.),win=max(cloud.z,0.);vec3 c=air_(r,d);vec2 k=abroad(r.xz)/(y+.14);float m=nb(k*vec2(.05,.028)+vec2(T*.0004,.1)).r,fi=texture(N,k*vec2(.31,.036)+vec2(m*.12,T*.0008*(1.+2.*win))).g*.6+texture(N,k*vec2(.83,.07)+vec2(m*.3,T*.0011)).r*.4;
  float ci=smoothstep(.40,.74,m)*smoothstep(.30,.72,fi)*smoothstep(.03,.24,y),over=0.;if(cloudShape>1.5&&cloudShape<3.5)ci*=.35;c+=(lit*.55+sunc*pow(d,6.)*.6)*ci*(1.-.75*night)*(1.08-c)*(.45+.35*win);
  c+=sunc*(1.-c*.55)*(pow(d,5.)*.15+pow(d,40.)*.24+pow(d,320.)*.42+pow(d,7.)*.10*beams(r));
@@ -66,7 +66,7 @@ float h1(vec2 k){return fract(sin(dot(k,vec2(127.1,311.7)))*43758.5453);}
 /** Something has just touched the still water, here and there: rings run out and are gone. */
 void touches(vec2 q,inout vec2 s,inout float glint){for(int i=0;i<2;i++){float B=i==0?25.:40.,every=i==0?9.:13.;vec2 k=mod(floor(q/B),1000./B);float u=T/every+h1(k)*7.,n=floor(u);u-=n;if(h1(k+n*.37+3.)<.30)continue;vec2 v=(fract(q/B)-vec2(.3+.4*h1(k+n*.71),.3+.4*h1(k+n*.13+9.)))*B;
  float R=length(v),w=u*B*.30,h=R-w,a=exp(-h*h*1.3)*(1.-u)*smoothstep(0.,.06,u)*smoothstep(B*.30,B*.22,R);s+=v/max(R,.2)*sin(h*3.6)*a*.30;glint+=a*(.5+.5*cos(h*3.6));}}
-vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s),long_=0.,crest=0.,glint=0.,still=cloudShape==2.?.035:cloudShape==3.?.14:1.;
+vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s),long_=0.,crest=0.,glint=0.,still=cloudShape==2.?.035:cloudShape==3.?.14:cloudShape==4.?.55:1.;
  vec2 vM=inward(q-at)+vec2(0.,.72);
  s-=abroad(vM*vec2(.83,.39))*moundAt(q);
  s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),.3).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),.3).gr-.5)*.30*(1.-t/70.)*step(cloudShape,.5);s*=.70+.30*win;s*=still;a*=still;
@@ -85,14 +85,14 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
   if(cloudShape==1.)under=mix(under*vec3(.70,.92,1.02),(top*.55+lit*.30)*vec3(.26,.86,.80),.78*long_*long_+.10*(z-.5));
   // A lagoon a few metres deep over cream-coloured sand.
   if(cloudShape==2.){under=mix((top*.62+lit*.24)*vec3(.66,1.02,.94),(lit*.72+top*.20)*vec3(.98,.99,.86),smoothstep(.36,.66,z));under*=.95+.10*(nz(q*.11).b-.5);}
-  if(cloudShape==3.)under=mix(shade,hor,.42)*vec3(.92,.90,.98);
+  if(cloudShape==3.)under=mix(shade,top,.45)*vec3(.86,.88,1.);
   if(cloudShape==4.)under=mix(under*vec3(.72,.98,1.06),top*vec3(.90,1.02,.98),.42+.6*(z-.5));}
  else{float deep_=UP-land(q),w=wood(q),l=lane(q);under=mix(shade,top,.55)*vec3(.34,.62,.70);vec3 shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
  under=mix(under,shoal,.62*exp(-max(0.,deep_-5.)*.16))*(1.-.22*l*(1.-w)*exp(-max(0.,deep_-7.)*.10));
  if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}}
  under*=max(.6,.96+.39*a+.53*dot(s,vec2(-.35,.9)));
  // The still waters are mirrors: what stands in the sky lies in them once more.
- float mirror=cloudShape==2.?.40+.55*fr:cloudShape==3.?.50+.55*fr:fr;vec3 sky_=mirror>fr?heaven(normalize(vec3(R.x,max(R.y,.004),R.z)),min(.9985,max(dot(R,sun),0.))):mix(hor,top,1.-exp(-R.y*3.2));if(mirror>fr)mirror=min(mirror,.90);
+ float mirror=cloudShape==2.?.40+.55*fr:cloudShape==3.?.44+.60*fr:fr;vec3 sky_=mirror>fr?heaven(normalize(vec3(R.x,max(R.y,.004),R.z)),min(.9985,max(dot(R,sun),0.))):mix(hor,top,1.-exp(-R.y*3.2));if(mirror>fr)mirror=min(mirror,.90);
  vec3 c=mix(under,sky_,mirror),hv=normalize(sun-r);vec2 h0=hv.xz/hv.y,g=s+h0;float q_=.0022+.00009*t,path=dot(h0,h0),wide=cloudShape==1.?.075:cloudShape==4.?.050:.018;
  // The clouds throw their shade on it.
  lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);if(cloudShape==4.)dark=1.-.62*smoothstep(.47,.60,nb(q*.0042+T*.0005).r*.66+nb(q*.015+T*.0005).g*.34);c*=.55+.45*dark;
@@ -108,7 +108,7 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
  float R1=length((cam+r*t).xz-song.xy),k=(R1-song.z)/(.35+song.z*.10);c+=sunc*exp(-k*k)*song.w*.35;
  float mi=max(-cloud.z,0.),fog=1.-(1.-veiled(t))*exp(-.007*mi*t);
  // Mist lies on the water at dawn, thin here and thick there, and wanders.
- if(cloudShape==3.){float m=nb(q*.0062+T*vec2(.00045,.0003)).r*.62+nb(q*.024-T*vec2(.0007,0.)).g*.38;fog=1.-(1.-fog)*(1.-.80*smoothstep(.38,.72,m)*smoothstep(16.,90.,t));return vec4(mix(c,mix(hor,lit,.22)+sunc*(pow(d,5.)*.17+pow(d,40.)*.18),fog),fr);}
+ if(cloudShape==3.){float m=nb(q*.0062+T*vec2(.00045,.0003)).r*.62+nb(q*.024-T*vec2(.0007,0.)).g*.38;fog=1.-(1.-fog)*(1.-.80*smoothstep(.44,.72,m)*smoothstep(30.,120.,t));return vec4(mix(c,mix(hor,lit,.22)+sunc*(pow(d,5.)*.17+pow(d,40.)*.18),fog),fr);}
  return vec4(mix(c,haze(r,d),fog),fr);}
 void main(){float side=line(p);if(side<0.)discard;vec3 r=normalize(vec3(p/F,-1.))*V;float d=max(dot(r,sun),0.);gl_FragDepth=1.;vec3 c;float A=1.;
  if(r.y<-.0012){float t=min(max(.02,cam.y-UP)/-r.y,1500.),white;vec4 s=sea(r,d,t,white);c=soften(s.rgb);
@@ -132,9 +132,11 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(line(p)<0.||cloudShap
   float h=deck(w),d=min(h-q.y,(q.y+2.3)*1.6)-(1.-cov)*.7,amp=.55+(tall?2.1:.75)*min(heap,1.);
   if(d>-amp){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);if(tall)f=mix(f,puff(v*.150+3.)*.60+f*.40,min(heap*1.4,1.));f=mix(f,.46,smoothstep(tall?110.:34.,tall?250.:120.,t)*.8);d+=(f-.42)*amp*1.9;}
   if(d>0.){if(was<0.){float back=st*d/(d-was);t-=back;q-=r*back;d=.03;lit_=0;}was=1.;st=max(.07,t*.017)*(1.+2.*A);float a=1.-exp(-(d+.02)*st*24.);
-   if(lit_==0||lit_==3){float e1=tall?2.2:1.2,e2=tall?8.:4.6,l1=deck(w+Ls*e1)-q.y-Ls.y*e1,l2=deck(w+Ls*e2)-q.y-Ls.y*e2;Z=exp(-max(0.,l1+.55)*(tall?.55:1.2)-max(0.,l2+.3)*(tall?.14:.35));if(tall){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y),o_=vec3(abroad(Ls.xz),0.);o_=vec3(o_.x,Ls.y,o_.y);float f1=puff(v*.150+3.)*.62+puff(v*.512)*.38,f2=puff((v+o_*2.0)*.150+3.)*.62+puff((v+o_*.8)*.512)*.38;relief=clamp(.62+(f1-f2)*2.1,0.,1.);}}lit_++;
+   if(lit_==0||lit_==3){float e1=tall?2.2:1.2,e2=tall?8.:4.6,l1=deck(w+Ls*e1)-q.y-Ls.y*e1,l2=deck(w+Ls*e2)-q.y-Ls.y*e2;Z=exp(-max(0.,l1+.55)*(tall?.55:1.2)-max(0.,l2+.3)*(tall?.14:.35));if(tall){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y),o_=vec3(abroad(Ls.xz),0.);o_=vec3(o_.x,Ls.y,o_.y);float f1=puff(v*.150+3.)*.66+puff(v*.512)*.34,f2=puff((v+o_*1.9)*.150+3.)*.66+puff((v+o_*.7)*.512)*.34;relief=clamp(.50+(f1-f2)*2.7,0.,1.);}}lit_++;
    // Blue-violet where the light does not reach, never dark; white where it does, and silver along the edge that stands before the sun.
-   float up=tall?clamp((q.y+2.3)/13.,0.,1.):clamp((q.y+2.3)/1.7,0.,1.),ao=tall?.62+.38*smoothstep(.10,.60,f):.72+.28*smoothstep(.05,.62,f),thin_=exp(-d*2.2)*(1.-A);vec3 c=mix(shade*.92+hor*.07,mix(shade,top,.22)*1.02+lit*.16,up)*ao+(lit*(tall?.62:.58)+sunc*.12)*Z*(.42+.58*ao)*mix(.30,1.08,relief)+sunc*thin_*pow(sd,4.)*.55;
+   float up=tall?clamp((q.y+2.3)/13.,0.,1.):clamp((q.y+2.3)/1.7,0.,1.),ao=tall?.62+.38*smoothstep(.10,.60,f):.72+.28*smoothstep(.05,.62,f),thin_=exp(-d*2.2)*(1.-A);vec3 c=mix(shade*.92+hor*.07,mix(shade,top,.22)*1.02+lit*.16,up)*ao+(lit*(tall?.62:.58)+sunc*.12)*Z*(.42+.58*ao)+sunc*thin_*pow(sd,4.)*.55;
+   // A tower is made of a thousand round heads: every one of them is white above and blue below.
+   if(tall)c=mix(shade*mix(.86,1.04,ao)+hor*.05,lit*1.02,clamp(relief*.62+.30*Z+.22*up-.17,0.,1.))+sunc*thin_*(.10+.70*pow(sd,4.));
    // From below their feet are lit by the sea.
    c+=mix(top,lit,.5)*.20*(1.-up)*smoothstep(1.,-6.,H);
    float R=length(q.xz-song.xy),k=(R-song.z)/(.35+song.z*.10);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-k*k)*song.w*1.25;vec3 L=w-lamp;c+=vec3(1.,.62,.26)*night*1.1*exp(-dot(L,L)*.9);
