@@ -18,7 +18,7 @@ function wayside(id: string, index: number, long: number, add: Add) {
 export const hibernation: Vista = {
   garden, wayside, dim: true,
   grows: ['night-bower', 'night-bamboo', 'night-garland', 'night-reeds'],
-  hills: 12, beams: .45, mist: 1.5, disc: 1.3, orb: .40, pearl: [.22, .98, .80], pearl2: [.72, .44, 1], burn: [.85, 1.2], soil: [[.13, .21, .29], [.24, .36, .42], [.38, .26, .58]],
+  hills: 12, beams: .45, mist: 1.5, disc: 1.3, orb: .40, pearl: [.22, .98, .80], pearl2: [.60, .30, 1], burn: [1.15, 1.35], soil: [[.13, .21, .29], [.24, .36, .42], [.38, .26, .58]],
   stops: [
     [0, pal([.002, .009, .014], [.006, .022, .026], [.050, .095, .10], [.003, .008, .016], [.07, .13, .14])],
     [.05, pal([.010, .025, .050], [.022, .068, .082], [.21, .34, .38], [.013, .024, .052], [.36, .56, .56])],

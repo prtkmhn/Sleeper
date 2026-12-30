@@ -32,7 +32,7 @@ vec3 dream(vec3 r){float y=r.y,u=max(y,0.),d=max(dot(r,sun),0.),s=max(dot(normal
 vec3 warmth(vec3 w,vec3 g){vec3 c=vec3(0.);for(int i=0;i<3;i++){vec3 d=hearth[i].xyz-w;float l=dot(d,d);c+=hearth[i].w*(.35+.65*max(0.,dot(g,d)*inversesqrt(l+.01)))/(1.+l*.085);}return c*pearl.rgb*pearl.w;}
 `;
 /** Stalks and leaves too thin to be painted, in the light of such a world: dark at the foot, silver at the tip. */
-export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));
+export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));if(part==33.&&vista.x>.5&&realm.z>.5)al=mix(vec3(.46,.78,.84),vec3(.92,.98,1.),smoothstep(.0,.5,q.y)); // frosted, under the ice
  // Where one fold hides another the sheet was never painted: it wears what is round it there, not black.
  if(vista.x>.5&&part<3.5){float gap_=smoothstep(.84,.96,thin);if(thin>.34){vec4 k=textureLod(skin,sx.xy,2.);if(k.a<.3)k=textureLod(skin,sx.xy,3.6);vec3 a=k.rgb/max(.25,k.a)*.72;gap_=max(gap_,step(.001,sway)*smoothstep(.34,.50,thin)*smoothstep(.86,.52,dot(al,vec3(1.))/dot(a,vec3(1.))));al=mix(al,a*(.68+.46*a),gap_);thin=mix(thin,.29,gap_);ao=mix(ao,.80,gap_);g=normalize(mix(g,normalize(n),gap_));}ao=max(ao,.42);}
  // Close by, moss and blossoms and stone have a grain of their own, laid out in metres, so the largest things are as fine as the smallest.

@@ -108,9 +108,9 @@ const bower = (): Form => ({
       tips.push(on(.80), on(.62)); if (!far || i % 2) { spray(tube, on(.96), .10, far ? 3 : 6, i * 9 + s); spray(tube, on(.7), .085, far ? 2 : 4, i * 5 + s + 40); }
     }
     // From side to side, all above your head.
-    const half = tips.length / 2; for (let i = 0; i < half; i += far ? 4 : 2) garland(tube, tips[i], tips[half + ((i + 4) % half)], .05 + .04 * dice(i), far ? 9 : 19, .0044, far, i * 3);
+    const half = tips.length / 2; for (let i = 0; i < half; i += far ? 4 : 2) garland(tube, tips[i], tips[half + ((i + 4) % half)], .05 + .04 * dice(i), far ? 11 : 19, .0056, far, i * 3);
     // And down the outer sides, like curtains.
-    for (const s of [-1, 1]) for (let i = 0; i < (far ? 3 : 7); i++) { const z = (i / 6 - .5) * .36, x = s * (.54 + .08 * dice(i + 60)), top = .50 + .16 * dice(i + 63), l = .18 + .24 * dice(i + 66); tube([[x, top, z], [x, top - l, z]], () => .0008, 33, 3); for (let j = 1; j <= (far ? 3 : 6); j++) lamp(tube, [x, top - l * j / (far ? 3 : 6), z], .0028 + .0030 * dice(i * 7 + j), far ? 4 : 5); }
+    for (const s of [-1, 1]) for (let i = 0; i < (far ? 3 : 7); i++) { const z = (i / 6 - .5) * .36, x = s * (.54 + .08 * dice(i + 60)), top = .50 + .16 * dice(i + 63), l = .18 + .24 * dice(i + 66); tube([[x, top, z], [x, top - l, z]], () => .0008, 33, 3); for (let j = 1; j <= (far ? 3 : 6); j++) lamp(tube, [x, top - l * j / (far ? 3 : 6), z], .0036 + .0034 * dice(i * 7 + j), far ? 4 : 5); }
   },
 });
 /** A clump of the same bamboo, tall and slender, with one long garland let down from its tips. */
@@ -119,7 +119,7 @@ const bamboo = (): Form => ({
   more: (tube, detail) => {
     const far = detail < .5, n = far ? 4 : 6, tips: V3[] = [];
     for (let i = 0; i < n; i++) { const a = i * 2.4 + 1, r = .022 + .045 * dice(i), high = .62 + .38 * dice(i + 5), lean = .06 + .20 * dice(i + 11), x = cos(a), z = sin(a), on = (t: number): V3 => [x * (r + lean * t ** 2.2), high * (t - .10 * t ** 4), z * (r + lean * t ** 2.2)]; cane(tube, [x * r, -.03, z * r], on, far ? 6 : 9, .0105, far, .66); tips.push(on(.97)); spray(tube, on(.98), .085, far ? 4 : 9, i * 9); if (!far) { spray(tube, on(.72), .07, 5, i * 9 + 5); spray(tube, on(.5), .055, 4, i * 9 + 7); } }
-    for (let i = 0; i < n - 1; i++) { garland(tube, tips[i], tips[i + 1], .10 + .10 * dice(i + 30), far ? 7 : 15, .0040, far, i * 7); if (!far) { const [x, y, z] = tips[i], l = .20 + .30 * dice(i + 33); tube([[x, y, z], [x, y - l, z]], () => .0008, 33, 3); for (let j = 1; j < 7; j++) lamp(tube, [x, y - l * j / 6, z], .0022 + .0030 * dice(i * 5 + j), 5); } }
+    for (let i = 0; i < n - 1; i++) { garland(tube, tips[i], tips[i + 1], .10 + .10 * dice(i + 30), far ? 9 : 15, .0052, far, i * 7); if (!far) { const [x, y, z] = tips[i], l = .20 + .30 * dice(i + 33); tube([[x, y, z], [x, y - l, z]], () => .0008, 33, 3); for (let j = 1; j < 7; j++) lamp(tube, [x, y - l * j / 6, z], .0022 + .0030 * dice(i * 5 + j), 5); } }
   },
 });
 
