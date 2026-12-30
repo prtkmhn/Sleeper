@@ -49,7 +49,7 @@ float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(
 vec2 isles(vec2 q){if(basin>0.)return vec2((abs(basin-4.)<.5)?1.:0.,(abs(basin-5.)<.5)?1.:0.);vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(.70,1.10,u)+smoothstep(-.1,.7,-cos(q.y*.100530965)));}
-float land(vec2 q){float k=wood(q),s=lane(q),sunk_=basin>.5&&basin<2.5?SUNK:0.,r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k)-sunk_,u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b-(basin>3.5&&basin<4.5?${f4(HALL)}:0.),i);
+float land(vec2 q){float k=wood(q),s=lane(q),sunk_=basin>.5&&basin<2.5?SUNK:0.,r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=(sunk_>0.?-3.1+.45*(low(q)+3.1+mix(r,f,k)):low(q)+mix(r,f,k))-sunk_,u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b-(basin>3.5&&basin<4.5?${f4(HALL)}:0.),i);
  if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u)-50.*isles(q).y);}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
 float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;if(basin>3.5&&basin<4.5)return leads(q,20.);vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
@@ -145,7 +145,7 @@ export class Ground {
         +s*(.20+.95*this.grain(x*.031+.2,z*.031+.2,2)+.5*this.grain(x*.071+.6,z*.071+.6,2));
       const f = !k ? 0 : .40*this.grain(x*.021,z*.021,0)
         +s*(1.4*step(.42,.78,this.grain(x*.043+.2,z*.043+.2,2))+.32*this.grain(x*.127,z*.127,2));
-      h=this.low(x,z)+mix(r,f,k)-(this.basin===1||this.basin===2 ? SUNK : 0);
+      h=this.low(x,z)+mix(r,f,k); if(this.basin===1||this.basin===2) h=-3.1+.45*(h+3.1)-SUNK; // Long gentle ground: a garden, not a ravine.
     }
     if (ice) h=mix(h,-3.4+.9*this.grain(x*.027+.3,z*.027+.3,0)+1.1*this.grain(x*.049+.1,z*.049+.1,2)+.3*this.grain(x*.127,z*.127,2)-(this.world?HALL:0),ice);
     if (u<=0) return h;

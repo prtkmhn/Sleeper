@@ -34,7 +34,7 @@ const arch = (): Form => {
   const body = all(.045, parts), field: Field = (x, y, z) => body(x, y, z) + .006 * sin(x * 31 + z * 17) * sin(y * 29 + x * 11);
   return {
     box: [-.72, .74, -.10, .84, .28], field, fine: 38, least: 17, blades: [],
-    skin: `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,7.,h);float patch_=smoothstep(.50,.58,grain(s.p*4.+5.));c=mix(c,c*vec3(1.12,1.10,1.06),patch_);c*=.80+.24*smoothstep(-.4,.8,s.n.y);c*=mix(.72,1.,smoothstep(.0,.22,s.p.y));o.c=c;o.high=h;}`,
+    skin: `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,7.,h);float patch_=smoothstep(.50,.58,grain(s.p*4.+5.));c=mix(c,c*vec3(1.12,1.10,1.06),patch_);c*=1.16+.16*smoothstep(-.4,.8,s.n.y);c*=mix(.76,1.,smoothstep(.0,.22,s.p.y));o.c=c;o.high=h;}`,
     more: (tube, detail) => {
       const far = detail < .5, n = far ? 9 : 19;
       for (let i = 0; i < n; i++) { const t = .10 + .80 * i / (n - 1), [x, y] = bow(t), a = Math.PI * t, m = i % 3 - 1, u: V3 = [-cos(a) * .55, .8 * sin(a) + .25, m * .7]; fingers(tube, [x - cos(a) * .10, y + sin(a) * .10, m * .08], u, .085 + .06 * dice(i + 40), .0125, far ? 3 : 5, i, far ? 3 : 5); }
@@ -88,7 +88,7 @@ const fan = (): Form => laid(() => {
     at: (u, v) => { const a = (u - .5) * 2.75, rim = R * (1 - .26 * abs(u * 2 - 1) ** 3) * (1 + .030 * sin(a * 13 + p) + .055 * sin(a * 5 + p * 2)), r = rim * (.03 + .97 * v), x = sin(a + lean) * r, y = cos(a + lean) * r, z = bowl * r * r / R + .022 * R * sin(a * 9 + p) * v * v; return [at[0] + x * cos(yaw) + z * sin(yaw), at[1] + y, at[2] - x * sin(yaw) + z * cos(yaw)]; },
   });
   return [stalk([0, -.10, 0], [0, .12, 0], (t) => .13 * (1 - t) ** 2 + .022, [9, 4], [5, 2]),
-    leaf([0, .02, 0], .97, .06, .0, .10, 0, [26, 9], [13, 4]), leaf([-.10, .0, .10], .70, -.42, .42, .14, 2.1, [22, 8], [11, 4]), leaf([.12, .0, .13], .60, .46, -.36, .16, 4.4, [20, 7], [10, 3]), leaf([.02, .0, -.13], .52, -.12, .15, -.16, 5.2, [18, 6], [9, 3])];
+    leaf([0, .02, 0], .97, .06, .0, .10, 0, [34, 9], [24, 4]), leaf([-.10, .0, .10], .70, -.42, .42, .14, 2.1, [28, 8], [18, 4]), leaf([.12, .0, .13], .60, .46, -.36, .16, 4.4, [26, 7], [16, 3]), leaf([.02, .0, -.13], .52, -.12, .15, -.16, 5.2, [24, 6], [14, 3])];
 }, `${CLEAN}void paint(Spot s,inout Coat o){if(s.part>.5){float h;o.c=clean(s,8.,h)*.55;o.high=h;return;}float g=grain(s.p*6.),f=grain(s.p*30.),r=s.t,n=r<.30?12.:r<.58?24.:48.,rib=abs(fract(s.c*n+.10*(g-.5))-.5)*2.,line=smoothstep(.42,.86,rib),ring=.5+.5*sin(r*46.+4.*g);
   vec3 c=mix(ink(150.,146.,150.),ink(236.,232.,228.),line*.62+ring*.12+f*.26);c=mix(c,ink(253.,249.,243.),smoothstep(.72,1.,r)*.60);c*=mix(.58,1.,smoothstep(.0,.35,r));o.c=c;o.high=.005*line;o.thin=.26*smoothstep(.10,.4,r);}`);
 
@@ -138,7 +138,7 @@ const pillar = (): Form => {
     box: [-.34, .34, -.05, .98, .32], field, fine: 66, least: 28, blades: [],
     skin: `void paint(Spot s,inout Coat o){float g=grain(vec3(s.p.x*20.,s.p.y*7.,s.p.z*20.)),f=grain(s.p*40.);vec3 c=mix(ink(112.,106.,106.),ink(222.,214.,206.),smoothstep(.25,.75,g*.65+f*.35));c*=mix(.70,1.08,smoothstep(.0,.8,s.p.y));o.c=c;o.high=.005*g;}`,
     more: (tube, detail) => {
-      const far = detail < .5, leaf = (p: V3, a: number, l: number, w: number, drop: number) => tube([p, [p[0] + cos(a) * l * .38, p[1] + l * .06, p[2] + sin(a) * l * .38], [p[0] + cos(a) * l * .66, p[1] - l * drop * .35, p[2] + sin(a) * l * .66], [p[0] + cos(a) * l * .80, p[1] - l * drop, p[2] + sin(a) * l * .80]], (t) => w * (.25 + 1.5 * sin(Math.PI * min(1, .12 + .86 * t))) * (t > .98 ? .05 : 1), 33, 3);
+      const far = detail < .5, leaf = (p: V3, a: number, l: number, w: number, drop: number) => tube([p, ...[[.26, .05, 0], [.50, .04, .12], [.70, 0, .34], [.84, 0, .64], [.90, 0, 1]].map(([o, up, d]): V3 => [p[0] + cos(a) * l * o, p[1] + l * (up - drop * d), p[2] + sin(a) * l * o])], (t) => w * (.25 + 1.5 * sin(Math.PI * min(1, .12 + .86 * t))) * (t > .98 ? .05 : 1), 33, 3);
       // Garlands along the boughs, and a few up the column.
       const n = far ? 5 : 11; for (let b = 0; b < 8; b++) { const a = b * Math.PI / 4, x = cos(a), z = sin(a); for (let i = 0; i < n; i++) { const t = (i + .5) / n, r = .04 + .27 * t, y = .78 + .13 * sqrt(t) - .02 * t; leaf([x * r, y, z * r], a + (i % 2 ? 1.25 : -1.25) + .3 * dice(i + b), .11 + .07 * dice(i * 3 + b), far ? .0125 : .0095, .75 + .6 * dice(i + b * 5)); } }
       for (let i = 0; i < (far ? 6 : 18); i++) { const t = .16 + .62 * dice(i + 90), a = i * 2.4; leaf([cos(a) * .045, t, sin(a) * .045], a, .10 + .06 * dice(i), far ? .012 : .009, .35 + .5 * dice(i + 8)); }
