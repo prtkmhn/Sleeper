@@ -50,7 +50,7 @@ const bird = (id: string, size: number, frequency: number, glide: number, many: 
 export const KIND: Record<string, Species> = Object.fromEntries([
   bird('albatross',1.64,2.3,.92,1,'glide'),
   bird('swan',1.16,4.5,.48,1,'soar'), bird('goose',.92,6.2,.38,5,'school'),
-  bird('crane',1.22,4.7,.54,1,'bow'), bird('tern',.74,10.6,.31,3,'hover'),
+  bird('crane',1.22,4.7,.54,1,'bow'), bird('tern',.86,10.6,.31,3,'hover'),
   bird('starling',.21,15.6,.19,9,'school'), bird('swallow',.27,13.2,.19,4,'dart'),
   bird('kite',.69,5.3,.73,1,'swoop'), bird('pelican',1.14,4.4,.78,2,'glide'),
   bird('eagle',1.1,3.9,.85,1,'swoop'), bird('owl',.77,5.8,.64,1,'bow'),
@@ -75,8 +75,8 @@ export const KIND: Record<string, Species> = Object.fromEntries([
   sp('freediver', 'freediver', 1.35, 'cruise', [.150, 0, 2.2, 0], [2.7, .40, 1.2, .14], [1.3, 2.6, 1.3], [.12, .30, .30], 1, .45, 'spin', { body: wild('freediver') }),
   // ---- wings
   sp('manta', 'manta', 1.85, 'wing', [0, 1.0, 1.2, 1.35], STIFF, [1.6, 4.2, .9], [.12, .30, .14], 1, .45, 'loop'),
-  sp('eagleRay', 'eagle ray', 1.45, 'wing', [0, 1.0, 1.7, 1.9], STIFF, [1.8, 4.8, 1.1], [.10, .30, .22], 1, .35, 'swoop'),
-  sp('batRay', 'bat ray', 1.5, 'wing', [0, .95, 1.8, 2.0], STIFF, [1.6, 4.6, 1.1], [.10, .30, .22], 1, .35, 'swoop'),
+  sp('eagleRay', 'eagle ray', 1.62, 'wing', [0, 1.0, 1.7, 1.9], STIFF, [1.8, 4.8, 1.1], [.10, .30, .22], 1, .35, 'swoop'),
+  sp('batRay', 'bat ray', 1.6, 'wing', [0, .95, 1.8, 2.0], STIFF, [1.6, 4.6, 1.1], [.10, .30, .22], 1, .35, 'swoop'),
   sp('turtle', 'turtle', 1.42, 'fly', [0, .86, 1.5, 1.55], STIFF, [1.2, 3.4, .8], [.24, 1.1, 0], 1, .45, 'bow'),
   sp('plesiosaur', 'plesiosaur', 2.9, 'four', [.012, .72, 1.1, 1.15], STIFF, [1.4, 4.2, .7], [.10, .85, .20], 1, .35, 'bow', { body: wild('plesiosaur') }),
   // ---- hunters of the open water
@@ -94,7 +94,7 @@ export const KIND: Record<string, Species> = Object.fromEntries([
   sp('clownfish', 'clownfish', .60, 'row', [.13, 1.0, 6.2, 6.0], [3.2, .20, 1.2, .20], [.8, 3.6, 3.4], [.04, .55, .75], 4, .15, 'curl', { side: 1 }),
   sp('sardine', 'sardine', .40, 'row', [.10, .22, 8.0, 5.0], REEF, [1.8, 5.8, 3.4], [.04, .35, .60], 10, .25, 'school', { side: 1 }),
   sp('silverside', 'silverside', .34, 'row', [.11, .22, 8.6, 5.0], REEF, [1.7, 5.6, 3.6], [.04, .35, .60], 10, .25, 'school', { side: 1 }),
-  sp('lantern', 'lanternfish', .66, 'row', [.11, .30, 6.6, 4.6], REEF, [1.1, 4.8, 3.0], [.04, .40, .60], 8, .35, 'school', { side: 1, lamps: 1 }),
+  sp('lantern', 'lanternfish', .92, 'row', [.11, .30, 6.6, 4.6], REEF, [1.1, 4.8, 3.0], [.04, .40, .60], 8, .35, 'school', { side: 1, lamps: 1 }),
   sp('angler', 'anglerfish', .95, 'row', [.10, .55, 2.6, 2.4], [2.4, .45, 1.3, .06], [.6, 3.0, 1.3], [.02, .24, .55], 1, .35, 'lure', { side: 1, lamps: 1 }),
   sp('flyingFish', 'flying fish', .95, 'sail', [.10, .5, 7.0, 3.0], TUNA, [2.8, 8.5, 2.0], [.04, .14, .40], 3, .30, 'glide', { side: 1 }),
   sp('coelacanth', 'coelacanth', 1.6, 'cross', [.035, .95, 1.5, 1.5], [2.8, .55, 1.4, .04], [.8, 3.4, .9], [.05, .20, .40], 2, .20, 'curl', { side: 1, body: wild('coelacanth') }),

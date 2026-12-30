@@ -677,7 +677,7 @@ function bell(a: Animal, way: number): void {
 export function dress(a: Animal, o: { x: number; z: number; way: number }, glow: number): Animal['u'] {
   // The four who play carry a little more light than the others: so one finds them, also in the dark.
   // Whoever pulls itself along by its flippers dips its head with every pull.
-  const { u } = a, lift = u.lift as number[], g = Math.min(1.4, glow + a.glow + (a.sound || a.guest ? 0 : .26)) * .5, nod = a.kind.gait === 'fly' || a.kind.gait === 'four' || a.kind.gait === 'lion' ? -.085 * a.m.K[1] * Math.cos(a.beat - .5) : 0; seen(a.p, o, u.C); pose(wrap(a.way - o.way), a.climb + a.loop + nod, a.bank + a.roll, u.M);
+  const { u } = a, lift = u.lift as number[], g = Math.min(1.4, glow + a.glow + (a.sound || a.guest ? 0 : a.kind.lamps ? .42 : .26)) * .5, nod = a.kind.gait === 'fly' || a.kind.gait === 'four' || a.kind.gait === 'lion' ? -.085 * a.m.K[1] * Math.cos(a.beat - .5) : 0; seen(a.p, o, u.C); pose(wrap(a.way - o.way), a.climb + a.loop + nod, a.bank + a.roll, u.M);
   if (a.kind.glass && a.kind.id !== 'siphonophore') bell(a, o.way);
   // The light of a touch runs down its body, from the head on.
   for (let i = 0; i < 4; i++) { const d = a.light * 6 - i - .5; lift[i] = g + (a.light < 1 ? .55 * Math.exp(-d * d) : 0); }
