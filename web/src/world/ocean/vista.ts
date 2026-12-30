@@ -2,23 +2,28 @@
 // the mist over its floor and the colour of the lamps that live there. Lullaby has one, a moon garden seen from a cradle. A world without
 // one looks as it always did. To give one to another world, write vistas/<its id>.ts: every number is said in vistas/kind.ts.
 import { VISTAS } from './vistas';
+import type { Vista } from './vistas/kind';
 export { VISTAS };
 export type { Vista } from './vistas/kind';
 
 /** Where the sun or the moon of such a world stands: high while there is time, and behind the hills when it is up. */
 export const setting = (h: number) => (-6 + 38.3 * (1 - Math.exp(-2.8 * h))) * Math.PI / 180;
 const NONE = [0, 0, 0, 0], DARK = [0, 0, 0, 0];
+/** The floor, the stars and the second colour of the lamps, as the shaders want them: hollows and how many stars, crests, moss, lamps and how many of them. */
+const SAND: readonly number[] = [.47, .47, .62, 0, .74, .72, .78, 0, .42, .60, .58, 0, 1, 1, 1, 0];
+const soilOf = (v: Vista, awake: number) => { const s = SAND.slice(); v.soil?.forEach((c, i) => c.forEach((q, j) => { s[i * 4 + j] = q; })); s[3] = (v.stars ?? 0) * (.15 + .85 * awake); if (v.pearl2) { v.pearl2.forEach((q, j) => { s[12 + j] = q; }); s[15] = 1; } return s; };
 /** Whether this may stand in the garden of that song. */
 export const grows = (world: string, k: { id: string; only?: readonly string[] }) => VISTAS[world] ? VISTAS[world].grows.includes(k.id) : !k.only;
 /** What the shaders are told: `night` 0..1, `awake` 0 when the sea has gone dark for sleep. */
-export function vistaOf(world: string, night: number, awake: number): { vista: readonly number[]; pearl: readonly number[] } {
-  const v = VISTAS[world]; if (!v) return { vista: NONE, pearl: DARK };
+export function vistaOf(world: string, night: number, awake: number): { vista: readonly number[]; pearl: readonly number[]; soil: readonly number[] } {
+  const v = VISTAS[world]; if (!v) return { vista: NONE, pearl: DARK, soil: SAND };
   const burn = (v.burn[0] + (v.burn[1] - v.burn[0]) * night) * (.10 + .90 * awake);
-  return { vista: [1, v.hills, v.beams * (.35 + .65 * awake), v.mist], pearl: [...v.pearl, burn] };
+  return { vista: [1, v.hills, v.beams * (.35 + .65 * awake), v.mist], pearl: [...v.pearl, burn], soil: v.soil || v.stars || v.pearl2 ? soilOf(v, awake) : SAND };
 }
 
 /** At the head of every water shader. `hearth`: up to three lamps near you, as you see them, and how strongly each one lights what is round it. */
-export const VISTA = `uniform vec4 vista,pearl,hearth[3];
+export const VISTA = `uniform vec4 vista,pearl,hearth[3],soil[4];
+vec3 lampAt(vec2 q){return soil[3].w>.5?mix(pearl.rgb,soil[3].rgb,smoothstep(.46,.54,nz(q*.043+.17).g)):pearl.rgb;}
 // Open water in a direction: bright and wide over the horizon, deep above, and warm to the side of the light.
 vec3 dream(vec3 r){float y=r.y,u=max(y,0.),d=max(dot(r,sun),0.),s=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(sun.x,0.,sun.z))),0.);
  vec3 c=mix(hor,top,1.-exp(-u*2.1-u*u*2.6));c=mix(c,mix(shade,hor,.42),smoothstep(.03,-.60,y)*.85);
@@ -40,16 +45,24 @@ export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),sm
  `;
 /** The sky of such a world: beams, three rows of hills, each paler than the one before it, and somebody very large who passes behind the first. */
 export const FARAWAY = `
+// A sky full of stars, under water: near ones and far ones that twinkle slowly, a pale river of them, and round the light itself the arms of a galaxy that turns once in an hour.
+vec3 stars(vec2 u,float r,float much){vec2 k=floor(u),j=fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);float id=fract(j.x*7.3+j.y*3.1),d=length(fract(u)-.2-.6*j)/r;return mix(vec3(.62,.72,1.),vec3(1.,.80,.46),step(.55,j.x))*(exp(-d*d)+.16*exp(-d*.9))*step(1.-much,id)*(.45+.55*sin(T*(.2+.4*j.y)+id*50.));}
+vec3 heaven(vec3 r,vec3 a,vec3 b,float off){vec2 d=abroad(r.xz);float az=atan(d.x,d.y)*15.9154943,up=smoothstep(-.02,.16,r.y);
+ float river=exp(-pow((r.y-.34-.20*sin(az*.0628319*2.+.6))*3.6,2.));vec3 c=(stars(vec2(az,r.y*17.),.055,.42)+.8*stars(vec2(az*2.,r.y*36.+7.),.10,.30+.4*river))*up;
+ c+=mix(vec3(.20,.16,.52),vec3(.62,.42,.40),nb(vec2(az*.06,r.y*2.)).r)*river*smoothstep(.30,.80,nb(vec2(az*.05,r.y*1.4+.3)).r*.6+nb(vec2(az*.13,r.y*3.7)).b*.5)*up*.34;
+ vec2 q=vec2(dot(r,a),dot(r,b));q=vec2(q.x*.92+q.y*.40,(q.y*.92-q.x*.40)*2.1);float R=length(q),t=atan(q.y,q.x),arm=pow(.5+.5*sin(2.*t+5.2*log(R+.02)-T*.010),2.2)*(.55+.8*nb(q*.55+.2).b);
+ c+=(mix(vec3(1.,.70,.34),vec3(.36,.34,.92),smoothstep(.12,.55,R))*arm*.62*smoothstep(.05,.13,R)+vec3(1.,.72,.38)*.30*exp(-R*7.))*exp(-R*R*7.)*step(off,.9);return c;}
 vec3 faraway(vec3 r,vec3 pass_){vec3 c=dream(r);float y=r.y,d=max(dot(r,sun),0.);
  // They fan out from the light itself, so they fall the way it falls.
  vec3 a=normalize(cross(sun,vec3(0.,1.,0.))),b=cross(a,sun);float k=atan(dot(r,a),dot(r,b))*.15915494,off=1.-d;
  float beam=smoothstep(.40,.86,nb(vec2(k*3.+T*.0010,.31+T*.0006)).b*.58+nb(vec2(k*8.-T*.0016,.72)).r*.46);
  c+=mix(sunc,lit,.45)*beam*vista.z*.34*exp(-off*1.5)*smoothstep(.0,.045,off)*smoothstep(-.16,.12,y)*(1.-.35*night);
  float l=max(.05,length(r.xz)),e=y/l,s=pow(max(dot(normalize(r.xz),normalize(sun.xz)),0.),4.);vec2 way_=abroad(r.xz/l);
+ if(soil[0].w>0.)c+=heaven(r,a,b,off)*soil[0].w;
  // Long round hills, and here and there a slender tower: they are asleep too.
  for(int i=2;i>=0;i--){float f=float(i),R=i==0?46.:i==1?78.:128.;vec2 q=way_*R+at+f*vec2(170.,90.);
   float soft_=nb(q*.005+.13).r,tower=nb(q*.018+.4).b,crest=nb(q*.041+.7).g;
-  float H=vista.y*(.42+.40*f)*(.35+1.55*smoothstep(.28,.80,soft_)+.70*smoothstep(.52,.95,tower)*smoothstep(.40,.60,soft_)+.14*(crest-.5)),t=(BED+H-cam.y)/R-e;
+  float H=vista.y*(.42+.40*f)*(.35+1.55*smoothstep(.28,.80,soft_)+.70*smoothstep(.52,.95,tower)*smoothstep(.40,.60,soft_)+.14*(crest-.5)),t=(mix(BED,-10.,realm.z)+H-cam.y)/R-e;
   float m=smoothstep(-.012-.004*f,.026+.006*f,t),haze_=.42+.21*f;vec3 col=mix(mix(shade,top,.30),dream(vec3(r.x,.02,r.z)),haze_);
   col+=mix(sunc,lit,.3)*(.04+.17*s)*exp(-max(0.,t)*R*.55)*(1.-.22*f);
   // Mist stands between the rows: their feet are gone in it.
@@ -61,4 +74,4 @@ vec3 faraway(vec3 r,vec3 pass_){vec3 c=dream(r);float y=r.y,d=max(dot(r,sun),0.)
 export const PEARL = `if(vista.x>.5){float k=max(0.,dot(g,e)),b=part==4.?1.:part<3.5?smoothstep(.48,.80,thin)*.62:0.,R=length(w.xz-song.xy),z=(R-song.z)/(.6+song.z*.14);
  // Leaves of the deep are soft: the light goes round them and through them.
  if(part==33.)c=al*(mix(shade,hor,.55)*(.75+.35*g.y)+mix(sunc,lit,.5)*(.30+.30*max(0.,dot(g,sun)))+warmth(w,g));
- if(part==4.)c*=mix(.8,.25,min(1.,pearl.w));c+=(part==4.?mix(pearl.rgb*.78,vec3(1.18,1.08,.90),k*k):pearl.rgb)*pearl.w*b*(.86+.14*sin(T*.31+w.x*.7+w.z*.9)+.35*snd.z+.9*exp(-z*z)*song.w);}`;
+ if(part==4.)c*=mix(.8,.25,min(1.,pearl.w));vec3 lamp_=lampAt(place(w));c+=(part==4.?mix(lamp_*.78,vec3(1.18,1.08,.90),k*k):lamp_)*pearl.w*b*(.86+.14*sin(T*.31+w.x*.7+w.z*.9)+.35*snd.z+.9*exp(-z*z)*song.w);}`;

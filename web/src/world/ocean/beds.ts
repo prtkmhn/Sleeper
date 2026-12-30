@@ -45,21 +45,21 @@ vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=
  vec2 big=seam((q+j)*.43),small=seam((q+j*1.3)*1.31+7.);float r=big.x,s=small.x,rough=c.r-.5+.6*(d.r-.5);
  // Every plate is a pillow: high in its middle, falling to its seams.
  float dome=smoothstep(.0,.55,r),ash=smoothstep(.52,.74,a.g+.3*(c.g-.5)+.15*big.y);
- vec3 al=mix(vec3(.058,.056,.066),vec3(.21,.195,.20),clamp(.25+.9*(b.b-.3)+.7*rough+.35*(big.y-.5),0.,1.));al*=(.55+.60*dome)*(.78+.5*c.b);al=mix(al,vec3(.34,.255,.17),ash*.5*dome);
+ vec3 al=mix(vec3(.058,.056,.066),vec3(.21,.195,.20),clamp(.25+.9*(b.b-.3)+.7*rough+.35*(big.y-.5),0.,1.));al*=(.55+.60*dome)*(.78+.5*c.b);al=mix(al,vista.x>.5?vec3(.150,.200,.250):vec3(.34,.255,.17),ash*.5*dome);vec3 coal=vista.x>.5?vec3(.60,.205,.045):vec3(.46,.078,.016);
  float slow=.70+.30*sin(T*.21+a.r*11.+q.x*.35)*sin(T*.13+a.g*9.),width=mix(.05,.24,warm)*(.6+.9*b.g),line=smoothstep(width,.0,r+.10*rough),fine_=smoothstep(.13*warm+.02,.0,s+.10*rough)*smoothstep(.45,.85,warm)*smoothstep(26.,9.,far),wide=exp(-r*mix(9.,3.4,warm)),core=line*line*smoothstep(.45,.95,warm);
- hot=(vec3(.46,.078,.016)*line+vec3(.80,.40,.12)*core*.9+vec3(.38,.075,.016)*fine_*.8+vec3(.25,.070,.022)*wide*.75)*(.12+1.25*warm)*slow*1.2;
+ hot=(coal*line+vec3(.80,.40,.12)*core*.9+coal*fine_*.66+(vista.x>.5?vec3(.19,.060,.020):vec3(.25,.070,.022))*wide*.75)*(.12+1.25*warm)*slow*1.2;
  g=normalize(g+vec3(rough,0.,c.g-.5+.6*(d.g-.5))*1.1*near);al*=1.+.4*(dome-.5)*near;return al;}`;
 
 /** The ground of a world with a country of its own: pale sand combed into long soft waves by the one current, with a low moss in the hollows. */
 export const DUNE = `vec3 dune(vec2 q,inout vec3 g,float far){vec4 a=nz(q*.023),b=nz(q*.071+.3),c=nz(q*.433),d=nz(q*1.571);float near=exp(-max(0.,far-3.)*.085),fine_=exp(-max(0.,far-2.)*.30);
  float w=q.y*2.136283+q.x*.892212+9.*(a.r-.5)+4.*(b.g-.5),moss=smoothstep(.50,.72,b.b*.62+a.g*.30+.22*(c.r-.5)),comb=near*(1.-moss)*smoothstep(.30,.55,b.r);
- vec3 al=mix(vec3(.47,.47,.62),vec3(.74,.72,.78),smoothstep(.25,.75,a.b*.5+b.r*.5));al*=1.+.075*sin(w)*comb+.16*(c.g-.5)*near+.20*(d.r-.5)*fine_;
- al=mix(al,mix(vec3(.20,.36,.42),vec3(.42,.60,.58),c.b*.6+d.g*.4),moss*.80);al=mix(al,vec3(.86,.62,.72),smoothstep(.70,.80,c.r+.25*(d.b-.5))*moss*.5*near);
+ vec3 al=mix(soil[0].rgb,soil[1].rgb,smoothstep(.25,.75,a.b*.5+b.r*.5));al*=1.+.075*sin(w)*comb+.16*(c.g-.5)*near+.20*(d.r-.5)*fine_;
+ al=mix(al,mix(soil[2].rgb*vec3(.48,.60,.72),soil[2].rgb,c.b*.6+d.g*.4),moss*.80);al=mix(al,soil[1].rgb*vec3(1.16,.86,.92),smoothstep(.70,.80,c.r+.25*(d.b-.5))*moss*.5*near);
  g=normalize(g+vec3(.10,0.,.24)*cos(w)*comb*.62+vec3(c.r-.5,0.,c.g-.5)*(.34+.5*moss)*near+vec3(d.r-.5,0.,d.g-.5)*.40*fine_);return al;}`;
 
 /** What stands round the fire: paint that is almost pure red burns, slowly, like coals nobody stirs, and the glow of the ground lies on the foot of everything. */
 export const EMBER = `if(part==4.&&realm.y>.01&&vista.x<.5){float k=max(0.,dot(g,e));c+=mix(vec3(.02,.12,.18),vec3(.36,.62,.56),k*k)*realm.y*(.72+.28*sin(T*.31+w.x*.7+w.z*.9));}
- if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
+ if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vista.x>.5?vec3(.95,.34,.06):vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
  c+=(al*.85+.03)*vec3(1.,.42,.14)*exp(-max(0.,w.y+45.8)*.30)*(.72-.45*g.y)*(.35+1.5*k)*realm.w*(.86+.14*s)*1.7;}`;
 /** Far away in the deep: somebody very large who passes once in a while, a curtain of living light that takes many breaths to come and to go,
  *  and wide beams from high above that are almost not there. */

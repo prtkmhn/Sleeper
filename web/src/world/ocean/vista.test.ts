@@ -7,17 +7,23 @@ import { grows, setting, VISTAS, vistaOf } from './vista';
 
 const bright = (c: readonly number[]) => c[0] * .21 + c[1] * .72 + c[2] * .07;
 describe('a country of its own', () => {
-  it.each(Object.entries(VISTAS))('%s: a day, an evening and a night that you can tell apart, and a dark to fall asleep in', (_, { stops, grows: own }) => {
+  it.each(Object.entries(VISTAS))('%s: a day, an evening and a night that you can tell apart, and a dark to fall asleep in', (_, { stops, dim, grows: own }) => {
     let last = -1; for (let h = 0; h <= 1.0001; h += .02) { const p = palette(h, stops), now = bright(p.lit) + bright(p.hor); expect(now).toBeGreaterThanOrEqual(last - .012); last = now; }
     const [dark, night, evening, noon] = [0, .06, .34, 1].map((h) => palette(h, stops));
-    expect(bright(dark.hor)).toBeLessThan(.045); expect(bright(noon.hor)).toBeGreaterThan(.55);
+    expect(bright(dark.hor)).toBeLessThan(.045); for (const id of own) expect(KINDS.some((k) => k.id === id), id).toBe(true);
+    if (dim) {
+      // Dusk at every hour: never bright, but noon is still more than half as bright again as night, and whoever swims there stands out all day long.
+      expect(bright(noon.hor)).toBeLessThan(.30); expect(bright(noon.hor)).toBeGreaterThan(bright(night.hor) * 1.5); expect(bright(dark.hor)).toBeLessThan(bright(night.hor) * .35);
+      for (const p of [night, evening, noon]) expect(bright(p.lit) / bright(p.hor)).toBeGreaterThan(2.2); return;
+    }
+    expect(bright(noon.hor)).toBeGreaterThan(.55);
     // At night whoever swims before the water stands out from it: what the light falls on is more than twice as bright.
     expect(bright(night.lit) / bright(night.hor)).toBeGreaterThan(2); expect(evening.hor[0]).toBeGreaterThan(evening.hor[1] * 1.3); expect(night.hor[2]).toBeGreaterThan(night.hor[0] * 1.8);
-    expect(noon.hor[2]).toBeGreaterThan(noon.hor[0]); for (const id of own) expect(KINDS.some((k) => k.id === id), id).toBe(true);
+    expect(noon.hor[2]).toBeGreaterThan(noon.hor[0]);
   });
   it('what belongs to one world never grows in another', () => {
     for (const world of Object.keys(PLACES)) for (const k of KINDS) if (k.only) expect(grows(world, k), `${k.id} in ${world}`).toBe(k.only.includes(world));
-    expect(vistaOf('sleep', 1, 1).vista[0]).toBe(0); expect(vistaOf('lullaby', 1, 1).vista[0]).toBe(1);
+    expect(vistaOf('nowhere', 1, 1).vista[0]).toBe(0); expect(vistaOf('lullaby', 1, 1).vista[0]).toBe(1);
     expect(vistaOf('lullaby', 1, 0).pearl[3]).toBeLessThan(vistaOf('lullaby', 1, 1).pearl[3] * .2);
   });
   it('its light goes down with the timer, slowly and all the way', () => {

@@ -17,6 +17,8 @@ const CAVE = [1, -17], GATES = [-.06, 2.3, 4.1].map((a) => [Math.sin(a), Math.co
 /** The bergs that hang from the floes: metres east and south of the place of the song, how wide they are, how far they reach down, how they are turned. */
 const BERGS = [[-13, -3, 5.6, 7.6, .3], [14, -5, 5, 6.4, 1.1], [12, 11, 6, 8.6, .6], [-9, 13, 4.6, 5.6, .2], [2, 22, 5.6, 7.8, .9], [-23, 9, 6.4, 8.8, .5], [24, 3, 6, 8.2, .1], [-22, -17, 6.4, 8.4, 1.2], [22, -20, 6, 7.4, .8], [-15, 27, 6, 8, .4], [19, 27, 6.4, 8.8, 1], [34, -8, 6, 7.2, .3], [-36, -4, 6.6, 8.4, .7], [36, 14, 6, 8, .5], [-1, -38, 6.4, 7.6, .2]].map(([x, z, r, d, a]) => ({ x, z, r, d, c: Math.cos(a), s: Math.sin(a) }));
 const f4 = (v: number) => v.toFixed(4);
+/** How much deeper the floor lies in the world of the ice than on the open map: there is room for a cathedral between it and the floes. */
+const HALL = 6.6;
 /** `q`: metres east and south. wood: 0 reef .. 1 forest. lane: 0 on the sand .. 1 where things grow.
  *  rift: how far into the canyon, below 0 on the shelf, 0 at its edge, 1 at the foot of its walls, more out on its floor. One canyon lies between
  *  forest and reef, and one far out where the two meet again; there the ice stands in its way on a table of rock.
@@ -24,7 +26,8 @@ const f4 = (v: number) => v.toFixed(4);
  *  leaves: where the forest is a roof over you. isles: how much this is the ice, and the fire.
  *  leads: 0 where the water is open between the floes, 1 under the ice; `l` metres from its middle. floes: the same, anywhere.
  *  roof: how low the ice above you hangs, more than UP where there is none: floes with open water between them, bergs that reach far down, and one that
- *  stands on the ground. Inside it is a hall with a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
+ *  stands on the ground. vault: the ice over the ice world, which has a floor and a roof of its own: wide bays that rise and sink, and long cracks open to the light.
+ *  In the one that stands on the ground is a hall with a hole to the light, and three gates lead out. Where the roof lies below the floor, it is ice through and through. */
 // 0 is the geographical atlas. For a ride, repeat just one habitat.
 // The same discriminator is sent to every water program.
 const BASIN: Record<Home, number> = { reef: 1, kelp: 2, deep: 3, ice: 4, fire: 5, sky: 6 };
@@ -44,11 +47,12 @@ float leaves(vec2 q){float k=wood(q);return k>0.?k*(1.-smoothstep(-.25,.15,rift(
 vec2 isles(vec2 q){if(basin>0.)return vec2((abs(basin-4.)<.5)?1.:0.,(abs(basin-5.)<.5)?1.:0.);vec2 a=q-vec2(${ICE.x}.,${ICE.z}.),b=q-vec2(${FIRE.x}.,${FIRE.z}.);a-=vec2(500.,250.)*floor(a*vec2(.002,.004)+.5);b-=vec2(500.,250.)*floor(b*vec2(.002,.004)+.5);return 1.-smoothstep(vec2(40.,24.),vec2(58.,46.),vec2(length(a),length(b)));}
 float low(vec2 q){float a=L0(q*.004+vec2(.13,.62)+.05*(L0(q*.015).gr-.5)).r;return -3.1+2.1*smoothstep(.55,.78,a)-6.5*smoothstep(.40,.22,a)+.5*(L0(q*.011+.21).r-.5);}
 float needle(vec2 q,float u){vec2 k=floor(q*.04),o=q-25.*(k+.5);vec3 r=L0(k*.275+.37).rgb;o-=13.*(r.rg-.5);float d=length(o)+2.6*(L0(q*.071+.2).r-.5)+1.2*(L0(q*.167+.5).b-.4);return mix(-27.,-6.5,smoothstep(.26,.56,r.b))-.10*d*d-6.*max(0.,d-3.)-34.*(smoothstep(.84,.28,u)+smoothstep(.70,1.10,u)+smoothstep(-.1,.7,-cos(q.y*.100530965)));}
-float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b,i);
+float land(vec2 q){float k=wood(q),s=lane(q),r=.34*L0(q*.022).r+.05*L0(q*.120+.4).g+s*(.20+.95*L0(q*.031+.2).b+.5*L0(q*.071+.6).b),f=.40*L0(q*.021).r+s*(1.4*smoothstep(.42,.78,L0(q*.043+.2).b)+.32*L0(q*.127).b),h=low(q)+mix(r,f,k),u=rift(q),i=isles(q).x;h=mix(h,-3.4+.9*L0(q*.027+.3).r+1.1*L0(q*.049+.1).b+.3*L0(q*.127).b-(basin>3.5&&basin<4.5?${f4(HALL)}:0.),i);
  if(u<=0.)return h;h=mix(h,BED+3.4*(L0(q*.010+.3).r-.5)+1.5*L0(q*.034+.1).b+.30*L0(q*.093+.4).g,stairs(u,.24*(L0(q*.007+.6).r-.5)));return u<.28||u>1.2?h:max(h,needle(q,u)-50.*isles(q).y);}
 float leads(vec2 q,float l){return smoothstep(.024,.054,min(abs(L0(q*.011+.7).r-.5),abs(L0(q*.009+.13).g-.5)+.012)+.020*(L0(q*.047+.31).b-.4))*smoothstep(5.0,7.4,l+4.*(L0(q*.047+.31).b-.4))*smoothstep(-.5,.5,49.-l+18.*(L0(q*.015+.45).g-.5));}
-float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
-float roof(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 99.;vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=(abs(basin-4.)<.5)?125.*floor(p*.008+.5):vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
+float floes(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 0.;if(basin>3.5&&basin<4.5)return leads(q,20.);vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);return l>60.?0.:leads(q,l);}
+float vault(vec2 q){return mix(UP+1.2,UP-.35-1.1*L0(q*.047+.31).b-.4*L0(q*.103+.6).b-3.*smoothstep(.44,.74,L0(q*.019+.45).r),leads(q,20.));}
+float roof(vec2 q){if(basin>0.&&(basin<4.||basin>4.))return 99.;if(basin>0.)return vault(q);vec2 p=q-vec2(${ICE.x}.,${ICE.z}.);p-=vec2(500.,250.)*floor(p*vec2(.002,.004)+.5);float l=length(p);if(l>60.)return 99.;
  float a=L0(q*.017+.2).g-.5,b=L0(q*.047+.31).b,c=L0(q*.103+.6).b,h=mix(UP+1.2,UP-.35-1.1*b-.4*c,leads(q,l)),s,t;vec2 o;
  ${BERGS.map((B) => `o=p-vec2(${f4(B.x)},${f4(B.z)});if(dot(o,o)<90.){o=abs(vec2(o.x*${f4(B.c)}+o.y*${f4(B.s)},o.y*${f4(B.c)}-o.x*${f4(B.s)}));s=max(max(o.x,o.y),(o.x+o.y)*.7071)+2.4*(b-.4)+3.*a;t=clamp(1.-s*${f4(1 / B.r)},0.,1.);h=min(h,UP+.2-${f4(B.d)}*(.68*smoothstep(0.,.20,t)+.32*t)+.6*(c-.4)*smoothstep(0.,.1,t));}`).join('\n ')}
  p-=vec2(${f4(CAVE[0])},${f4(CAVE[1])});l=length(p);if(l>24.)return h;s=l+4.*a;float free=max(8.6-s,s-11.6);${GATES.map(([s, c]) => `if(p.x*${f4(s)}+p.y*${f4(c)}>0.)free=max(free,7.0-abs(p.x*${f4(c)}-p.y*${f4(s)}+5.*a));`).join('')}
@@ -140,7 +144,7 @@ export class Ground {
         +s*(1.4*step(.42,.78,this.grain(x*.043+.2,z*.043+.2,2))+.32*this.grain(x*.127,z*.127,2));
       h=this.low(x,z)+mix(r,f,k);
     }
-    if (ice) h=mix(h,-3.4+.9*this.grain(x*.027+.3,z*.027+.3,0)+1.1*this.grain(x*.049+.1,z*.049+.1,2)+.3*this.grain(x*.127,z*.127,2),ice);
+    if (ice) h=mix(h,-3.4+.9*this.grain(x*.027+.3,z*.027+.3,0)+1.1*this.grain(x*.049+.1,z*.049+.1,2)+.3*this.grain(x*.127,z*.127,2)-(this.world?HALL:0),ice);
     if (u<=0) return h;
     const y = mix(h,this.bed(x,z),stairs(u,.24*(this.grain(x*.007+.6,z*.007+.6,0)-.5)));
     return u<.28 || u>1.2 ? y : Math.max(y,this.needle(x,z,u)-50*(island ? island[1] : Number(this.home==='fire')));
@@ -153,8 +157,8 @@ export class Ground {
   leads(x: number, z: number, l: number): number { const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), b = at(.047, .31, 2) - .4; return step(.024, .054, Math.min(Math.abs(at(.011, .7, 0) - .5), Math.abs(at(.009, .13, 1) - .5) + .012) + .020 * b) * step(5.0, 7.4, l + 4 * b) * step(-.5, .5, 49 - l + 18 * (at(.015, .45, 1) - .5)); }
   roof(x: number, z: number): number {
     if (this.world && this.home !== 'ice') return 99;
-    const tile = (v: number) => v - 125 * Math.floor(v / 125 + .5);
-    const [X, Z] = this.world ? [tile(x - ICE.x), tile(z - ICE.z)] : wayTo('ice', x, z).map((v) => -v), l = Math.hypot(X, Z); if (l > 60) return 99;
+    if (this.world) return mix(UP + 1.2, UP - .35 - 1.1 * this.grain(x * .047 + .31, z * .047 + .31, 2) - .4 * this.grain(x * .103 + .6, z * .103 + .6, 2) - 3 * step(.44, .74, this.grain(x * .019 + .45, z * .019 + .45, 0)), this.leads(x, z, 20));
+    const [X, Z] = wayTo('ice', x, z).map((v) => -v), l = Math.hypot(X, Z); if (l > 60) return 99;
     const at = (f: number, o: number, c: number) => this.grain(x * f + o, z * f + o, c), a = at(.017, .2, 1) - .5, b = at(.047, .31, 2), c = at(.103, .6, 2);
     let h = mix(UP + 1.2, UP - .35 - 1.1 * b - .4 * c, this.leads(x, z, l));
     for (const B of BERGS) {
@@ -258,6 +262,20 @@ export const KINDS: Kind[] = [
   { id: 'sleep-stones', only: ['lullaby'], home: 'deep', cell: 8, size: [1.4, 4.6], on: [0, 1], much: .6, wide: 34, tip: .10, sink: .10, paint: 460, thick: .36 },
   { id: 'night-bells', only: ['lullaby'], home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .60, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
   { id: 'moon-reeds', only: ['lullaby'], home: 'deep', cell: 2, size: [1, 2.8], on: [0, 1], much: .62, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
+  // Sleep: almost nothing, and somebody very large (parts/props-dream.ts).
+  { id: 'sleep-giant', only: ['sleep'], home: 'deep', cell: 125, size: [26, 34], on: [0, 1], much: .1, wide: 120, tip: 0, sink: .02, paint: 900, lamp: [.16, 1.6] },
+  { id: 'sleep-pearl', only: ['sleep'], home: 'deep', cell: 62.5, size: [3, 8], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .12, paint: 420, thick: .42, lamp: [.45, 2.6] },
+  { id: 'sleep-rocks', as: 'sleep-stones', only: ['sleep'], home: 'deep', cell: 12.5, size: [1.4, 4.6], on: [0, 1], much: .45, wide: 40, tip: .10, sink: .16, paint: 460, thick: .36 },
+  { id: 'sleep-reeds', as: 'moon-reeds', only: ['sleep'], home: 'deep', cell: 3.125, size: [1, 2.4], on: [0, 1], much: .34, wide: 26, tip: .10, sink: .02, sway: .24, paint: 160 },
+  // Hibernation: bamboo and garlands, close and cosy.
+  { id: 'night-bower', only: ['hibernation'], home: 'deep', cell: 125, size: [15, 19], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .03, paint: 420, lamp: [.55, 1.0] },
+  { id: 'night-bamboo', only: ['hibernation'], home: 'deep', cell: 6.25, size: [6, 13], on: [0, 1], much: .72, wide: 34, tip: .05, sink: .02, sway: .05, paint: 300, thick: .04, lamp: [.4, .34], here: [['hibernation', -9, -13, 12, .4], ['hibernation', 9, -18, 13, 2], ['hibernation', 11, 9, 11, 4]] },
+  { id: 'night-garland', as: 'night-bells', only: ['hibernation'], home: 'deep', cell: 2.5, size: [1.1, 3], on: [0, 1], much: .6, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
+  { id: 'night-reeds', as: 'moon-reeds', only: ['hibernation'], home: 'deep', cell: 2.5, size: [1, 2.6], on: [0, 1], much: .5, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
+  // Odyssey: a voyage among the stars.
+  { id: 'great-ring', only: ['odyssey'], home: 'deep', cell: 125, size: [18, 24], on: [0, 1], much: .1, wide: 120, tip: 0, sink: .02, paint: 420, lamp: [.55, 2.4] },
+  { id: 'great-spiral', only: ['odyssey'], home: 'deep', cell: 25, size: [8, 17], on: [0, 1], much: .62, wide: 60, tip: .04, sink: .02, sway: .02, paint: 420, thick: .05, lamp: [.7, 2] },
+  { id: 'great-reeds', as: 'moon-reeds', only: ['odyssey'], home: 'deep', cell: 3.125, size: [1, 2.6], on: [0, 1], much: .42, wide: 22, tip: .10, sink: .02, sway: .24, paint: 160 },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.
@@ -267,7 +285,15 @@ export const KINDS: Kind[] = [
   { id: 'ice-teeth', as: 'ice-shards', home: 'ice', hang: true, cell: 4, size: [.8, 2.6], on: [0, 1], much: .62, wide: 20, sink: .08, paint: 360 },
   { id: 'ice-lily', as: 'deep-lily', home: 'ice', cell: 3.125, size: [.7, 1.5], on: [0, 1], much: .45, wide: 20, tip: .14, sink: .01, sway: .18, paint: 380 },
   { id: 'ice-gum', as: 'deep-gum', home: 'ice', cell: 4, size: [.6, 1.4], on: [0, 1], much: .4, wide: 18, tip: .14, sink: .02, sway: .05, paint: 420 },
+  // The cathedral of the ice (parts/props-dream.ts).
+  { id: 'ice-column', only: ['ice'], home: 'ice', cell: 20, size: [15.5, 18.5], on: [0, 1], much: .8, wide: 90, tip: .02, sink: .05, paint: 760, thick: .10 },
+  { id: 'ice-gate', as: 'ice-arch', only: ['ice'], home: 'ice', cell: 125, size: [13, 17], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .06, paint: 760 },
+  { id: 'ice-reeds', as: 'moon-reeds', only: ['ice'], home: 'ice', cell: 3.125, size: [.9, 2.2], on: [0, 1], much: .4, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
+  { id: 'ice-crown', only: ['ice'], home: 'ice', hang: true, cell: 8, size: [2.6, 6.4], on: [0, 1], much: .75, wide: 40, sink: .05, paint: 420 },
   // Round the fire.
+  { id: 'fire-gate', only: ['fire'], home: 'fire', cell: 125, size: [15, 20], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .06, paint: 760, lamp: [.16, 2.4] },
+  { id: 'fire-stack', as: 'fire-chimney', only: ['fire'], home: 'fire', cell: 20, size: [12, 22], on: [0, 1], much: .75, wide: 70, tip: .04, sink: .05, paint: 700, thick: .2, lamp: [.95, 2.2] },
+  { id: 'fire-reeds', as: 'deep-whips', only: ['fire'], home: 'fire', cell: 3.125, size: [1.2, 3], on: [0, 1], much: .45, wide: 24, tip: .10, sink: .02, sway: .2, paint: 200 },
   { id: 'fire-chimney', home: 'fire', cell: 12.5, size: [6, 14], on: [0, 1], much: .9, wide: 60, tip: .05, sink: .05, paint: 640, thick: .2, here: [['fire', -3.5, -14, 13, .4], ['fire', 4.5, -18, 10, 2.1], ['fire', 1.2, -25, 15, 4], ['fire', -9, 4, 12, 1.2], ['fire', 10, 1, 9, 5], ['fire', 3, 15, 13, 2.8], ['fire', -6, 19, 9, 3.6]] },
   { id: 'fire-pillow', home: 'fire', cell: 5, size: [1.5, 5], on: [0, 1], much: .85, wide: 30, tip: .14, sink: .12, paint: 440 },
   { id: 'fire-worms', home: 'fire', by: ['fire'], cell: 3.125, size: [1.2, 3.2], on: [0, 1], much: .7, wide: 18, tip: .12, sink: .03, sway: .06, paint: 220 },
