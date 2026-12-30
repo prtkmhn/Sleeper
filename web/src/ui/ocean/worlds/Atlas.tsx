@@ -11,7 +11,7 @@ export function Atlas() {
   return <Sheet title="Worlds" door="music" scroll>
     <div className="atlas">{WORLDS.map((id) => <button key={id} type="button" className="world-orb" aria-current={id === at ? 'location' : undefined}
       aria-label={id === at ? `${worldName(id)}, you are here` : `Go to ${worldName(id)}`} onClick={() => { if (isOcean(ride)) goToWorld(ride, id); close(); }}>
-      <img src={worldPic(id)} alt="" width="72" height="72" draggable={false} /><b>{worldName(id)}</b>{id === at && <small>You are here</small>}
+      <img src={worldPic(id)} alt="" width="72" height="72" draggable={false} /><b>{worldName(id)}</b>
     </button>)}</div>
   </Sheet>;
 }

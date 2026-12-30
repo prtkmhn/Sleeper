@@ -144,7 +144,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     return () => clearTimeout(t);
   }, [lesson, there, s.playing]);
   const [adjusting, setAdjusting] = useState(false);
-  const busy = adjusting || open || out || !!going || flow !== null || held !== null || pulling !== null || !!note || away || dark;
+  const busy = named || adjusting || open || out || !!going || flow !== null || held !== null || pulling !== null || !!note || away || dark;
   const hint = next ? due ? next : null : tip;
   const move = s.playing && there && idle && !busy && hint && !st.tried.includes(hint.id) ? hint : undefined;
   const shows = useRef<string>();

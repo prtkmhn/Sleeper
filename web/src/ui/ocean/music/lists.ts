@@ -1,4 +1,6 @@
 // Which songs stand in the wheel under each of the three words. All of it is decided here, and nowhere else.
+import { guestSongs } from '../../../core/guests';
+import { modeById } from '../../../core/modes';
 import { OCEAN_SONGS, stageFor } from '../../../core/stage';
 import { isNever, sceneSongs } from '../../../state/session';
 import { ownFiles } from '../../../state/own-songs';
@@ -22,12 +24,14 @@ export function songLists(at: string, favorites: readonly string[]): SongLists {
   const worlds = worldSongs();
   const sections = [
     { world: 'recorded', name: 'World songs', songs: OCEAN_SONGS.map(id => ({ id, name: stageFor(id)!.name, why: '' })) },
-    ...worlds, { world: 'mine', name: 'Yours', songs: yours() },
+    ...worlds, ...guestSongs(), { world: 'mine', name: 'Yours', songs: yours() },
   ].map(w => ({ ...w, songs: w.songs.filter(s => !isNever(s.id)) }));
   const names = new Map(sections.flatMap(w => w.songs.map(s => [s.id, s.name] as const)));
   const local = worlds.find(w => w.world === group[at]);
   // The world's own song first, then what goes with it. After those the wheel goes on through every other song, and round again.
-  const here = [...new Set([at, ...sceneSongs(at), ...local?.songs.map(s => s.id) ?? []])].filter(id => names.has(id));
+  // A song from elsewhere, or a file of yours, belongs to the world it suits.
+  const suits = [...guestSongs().flatMap(w => w.songs), ...ownFiles()].map(s => s.id).filter(id => modeById(id).home === at);
+  const here = [...new Set([at, ...sceneSongs(at), ...local?.songs.map(s => s.id) ?? [], ...suits])].filter(id => names.has(id));
   return { sections, names, here: here.length, lists: {
     'This World': [...new Set([...here, ...names.keys()])],
     Loved: favorites.filter(k => k.startsWith('m:')).map(k => k.slice(2)).filter(id => names.has(id)),

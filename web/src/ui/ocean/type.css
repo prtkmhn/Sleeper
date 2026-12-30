@@ -41,7 +41,7 @@
   72% { opacity:1; transform:translateY(-74px); }
   87% { opacity:0; transform:translateY(-74px); }
 }
-.ride.ocean .ocean-five { padding-bottom:var(--floor); transition-delay:260ms; }
+.ride.ocean .ocean-five { grid-template-columns:minmax(0,1fr); padding-bottom:var(--floor); transition-delay:260ms; }
 .ride.ocean .ocean-five[data-on] { transition-delay:0s; }
 .ride.ocean .ocean-five::before { transition:opacity var(--settle); }
 .ride.ocean .ocean-five .ocean-five-nav button {

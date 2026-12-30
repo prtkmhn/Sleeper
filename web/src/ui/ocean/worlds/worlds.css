@@ -5,7 +5,6 @@
 .world-orb b { font:700 13px/1.15 var(--sans); max-width:100%; text-wrap:balance; }
 .world-orb[aria-current] img { box-shadow:0 0 0 3px #06223a,0 0 0 6px var(--on,#ffd98a),0 0 18px 6px rgba(255,217,138,.45); }
 .world-orb[aria-current] b { color:var(--on,#ffd98a); }
-.world-orb small { font:600 12px/1.2 var(--sans); color:var(--on,#ffd98a); }
 .world-orb:focus-visible { outline:2px solid currentColor; outline-offset:-2px; border-radius:16px; }
 
 .world-shelf { position:relative; width:min(100%,560px); margin-bottom:var(--beat,8px); pointer-events:none; opacity:0; transform:translateY(14px); transition:opacity .2s,transform .3s cubic-bezier(.3,0,.2,1); }
@@ -17,8 +16,9 @@
 .world-row .world-orb { flex:0 0 78px; min-height:96px; scroll-snap-align:center; }
 .world-row .world-orb img, .world-row .world-orb:not(:has(img))::before { width:58px; height:58px; }
 
-.atlas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,1.6vh,18px) 6px; width:min(100%,520px); margin:0 auto; padding:6px 0 14px; align-items:start; }
-.atlas .world-orb img { width:clamp(62px,19vw,84px); height:auto; aspect-ratio:1; }
+.atlas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(4px,1vh,14px) 6px; width:min(100%,520px); margin:0 auto; padding:8px 0 12px; align-items:start; }
+.atlas .world-orb img { width:clamp(52px,min(19vw,7.6vh),84px); height:auto; aspect-ratio:1; }
+.atlas .world-orb { gap:5px; padding:2px 0; }
 .atlas .world-orb b { font-size:clamp(.82rem,3.6vw,1rem); }
 @media (orientation:landscape) and (max-height:500px) {
   .atlas { grid-template-columns:repeat(6,minmax(0,1fr)); width:min(100%,720px); }
