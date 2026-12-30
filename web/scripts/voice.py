@@ -8,6 +8,7 @@ Needs: ptts, faster-whisper, numpy, scipy, and ffmpeg. say and hear carry on whe
 is made again by calling them with more seeds: SEEDS=6. Nobody has to listen for the words to be right; for the beauty, somebody has to.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -33,7 +34,8 @@ def plain(t):
     same = {'okay': 'ok', '10': 'ten', '000': 'thousand', '1': 'one', "i'm": 'i am', "it's": 'it is', "that's": 'that is', 'grey': 'gray', "there's": 'there is', 'towards': 'toward', 'anymore': 'any more', 'all right': 'alright'}
     t = ' '.join(t.split())
     for a, b in same.items(): t = re.sub(rf'\b{re.escape(a)}\b', b, t)
-    return t.split()
+    # What sounds the same is the same: nobody can hear whether it was the sea or the letter.
+    return [{'c': 'sea', 'too': 'to', 'two': 'to', "you're": 'your'}.get(w, w) for w in t.split()]
 
 def errors(want, got):
     a, b = plain(want), plain(got)
@@ -54,8 +56,8 @@ def say(work, model, catalogue, who):
         for _, _, text in lines():
             f = work / (name(who, text, seed) + '.wav')
             if f.exists(): continue
-            # From the third try on only what was not understood yet.
-            if seed > 2 and any(errors(text, heard.get(name(who, text, s), '')) == 0 for s in range(1, seed)): continue
+            # After FULL tries of everything only what was not understood yet.
+            if seed > int(os.environ.get('FULL', 2)) and any(errors(text, heard.get(name(who, text, s), '')) == 0 for s in range(1, seed)): continue
             half = f.with_suffix('.part')
             tts.save(str(half), text, voice=SPEAKERS[who], seed=seed * 7919)
             half.rename(f)
@@ -69,13 +71,17 @@ def hear(work, model):
     ear = WhisperModel(model, device='cpu', compute_type='int8', cpu_threads=int(os.environ.get('THREADS', 2)))
     kept = work / 'heard.json'
     heard = json.loads(kept.read_text()) if kept.exists() else {}
+    texts = {hashlib.sha1(t.encode()).hexdigest()[:12]: t for _, _, t in lines()}
     for n, f in enumerate(sorted(work.glob('*.wav'))):
         if f.stem in heard: continue
         x = read(f)
         # The recogniser listens at 16 kHz.
         t = np.arange(int(len(x) * 2 / 3)) * 1.5
         y = np.interp(t, np.arange(len(x)), sosfilt(butter(6, 7600, fs=RATE, output='sos'), x)).astype(np.float32)
-        heard[f.stem] = ' '.join(p.text for p in ear.transcribe(y, language='en', beam_size=5, condition_on_previous_text=False)[0]).strip()
+        # Quickly first; with more care only when something seems wrong.
+        for beam in (1, 5):
+            heard[f.stem] = ' '.join(p.text for p in ear.transcribe(y, language='en', beam_size=beam, condition_on_previous_text=False)[0]).strip()
+            if errors(texts.get(f.stem.split('-')[1], ''), heard[f.stem]) == 0: break
         if n % 20 == 0: kept.write_text(json.dumps(heard, indent=0))
     kept.write_text(json.dumps(heard, indent=0))
 
@@ -140,18 +146,21 @@ def pack(work):
         for s in json.loads(WORDS.read_text()):
             if ONLY and s['id'] not in ONLY: continue
             blob, table = b'', []
-            for i, l in enumerate(s['lines']):
+            def one(i):
                 odd = lambda t: abs(np.log((len(t[2]) / RATE) / (base + slope * len(t[0]))))
                 # The right words first, then no broken-off end, then the most usual length, a slow one before a quick one.
                 best = min(takes[(s['id'], i)], key=lambda t: (t[4], t[3] > -25, odd(t) * (1 if len(t[2]) / RATE > base + slope * len(t[0]) else 1.5)))
-                y = level(soften(best[2]))
-                with tempfile.TemporaryDirectory() as d:
-                    wavfile.write(d + '/a.wav', RATE, (y * 32767).astype(np.int16))
-                    subprocess.run(['ffmpeg', '-v', 'error', '-i', d + '/a.wav', '-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', d + '/a.m4a'], check=True)
-                    raw = Path(d + '/a.m4a').read_bytes()
-                    (work / 'out').mkdir(exist_ok=True); (work / 'out' / f"{who}-{s['id']}-{i:02d}.m4a").write_bytes(raw)
+                y = level(soften(best[2])); done = work / 'm4a' / (best[1] + '.m4a'); done.parent.mkdir(exist_ok=True)
+                if not done.exists():
+                    with tempfile.TemporaryDirectory() as d:
+                        wavfile.write(d + '/a.wav', RATE, (y * 32767).astype(np.int16))
+                        subprocess.run(['ffmpeg', '-v', 'error', '-i', d + '/a.wav', '-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', d + '/a.m4a'], check=True)
+                        done.write_bytes(Path(d + '/a.m4a').read_bytes())
+                return best, y, done.read_bytes(), odd(best)
+            with ThreadPoolExecutor(6) as pool: ready = list(pool.map(one, range(len(s['lines']))))
+            for i, (best, y, raw, off) in enumerate(ready):
                 table.append([len(raw), round(len(y) / RATE, 2)]); blob += raw
-                report.append(dict(who=who, set=s['id'], line=i, text=best[0], heard=best[5], errors=best[4], words=len(plain(best[0])), seconds=round(len(y) / RATE, 2), odd=round(float(odd(best)), 2), cut=round(best[3], 1), lufs=round(loudness(y), 2), peak=round(20 * np.log10(np.abs(y).max()), 2), takes=len(takes[(s['id'], i)]), take=best[1]))
+                report.append(dict(who=who, set=s['id'], line=i, text=best[0], heard=best[5], errors=best[4], words=len(plain(best[0])), seconds=round(len(y) / RATE, 2), odd=round(float(off), 2), cut=round(best[3], 1), lufs=round(loudness(y), 2), peak=round(20 * np.log10(np.abs(y).max()), 2), takes=len(takes[(s['id'], i)]), take=best[1]))
             (OUT / f"{who}-{s['id']}.voice").write_bytes(blob)
             index[f"{who}-{s['id']}"] = dict(v=hashlib.sha1(blob).hexdigest()[:8], lines=table)
     INDEX.write_text(json.dumps(index, separators=(',', ':')) + '\n')

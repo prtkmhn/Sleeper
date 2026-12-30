@@ -33,5 +33,5 @@ export default function OwnWords({ back }: { back(): void }) {
     <textarea ref={field} className="line-field" rows={3} value={o.text} maxLength={MOST * LONGEST / 2} aria-label="Your own words, one thought on each line" placeholder={'I am proud of today.\nI can rest now.'} onChange={(e) => setText(e.target.value)} spellCheck={false} />
     <Note>{o.trouble || (some ? set ? 'They are ready.' : `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}. Nothing you write leaves this phone.` : 'One thought on each line, in English.')}</Note>
     <Main onClick={() => void go()}>{!some ? 'Write' : set ? 'Listen' : `Let ${who} say it`}</Main>
-  </>, [...SPEAKERS.map(([id, name]) => ({ label: name, on: v.who === id, onClick: () => setWho(id) })), ...o.voice === 'here' ? [{ label: 'Remove', onClick: () => setAsk('forget') }] : []]);
+  </>, [...SPEAKERS.map(([id, name]) => ({ label: name, on: v.who === id, onClick: () => setWho(id) })), ...o.voice === 'here' ? [{ label: 'Remove the voice', onClick: () => setAsk('forget') }] : []]);
 }

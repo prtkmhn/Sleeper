@@ -65,6 +65,12 @@ async function engine(c: Cache, signal?: AbortSignal): Promise<ArrayBuffer> {
   for (const k of await c.keys()) if (k.url.endsWith('.wasm')) await c.delete(k);
   const bytes = await r.arrayBuffer(); await c.put(url, new Response(bytes.slice(0))); return bytes;
 }
+/** How somebody sounds: a quarter of a megabyte for each. Both come with the voice, so that both are there without internet. */
+async function sound(c: Cache, who: Who, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const url = whole(`${import.meta.env.BASE_URL}voice/${who}.safetensors`), had = await c.match(url); if (had) return had.arrayBuffer();
+  const r = await fetch(url, { signal, headers: { 'x-keep': '1' } }); if (!r.ok) throw new Error('speaker ' + r.status);
+  const bytes = await r.arrayBuffer(); await c.put(url, new Response(bytes.slice(0))); return bytes;
+}
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
 let stop: AbortController | null = null;
@@ -75,7 +81,7 @@ export async function fetchVoice(): Promise<boolean> {
     const room = await navigator.storage?.estimate?.().catch(() => undefined);
     if (room?.quota && ALL * 1.2 + 20e6 > room.quota - (room.usage ?? 0)) throw new DOMException('', 'QuotaExceededError');
     void navigator.storage?.persist?.().catch(() => false);
-    const c = await caches.open(CACHE); let got = 0, shown = 0; await engine(c, signal);
+    const c = await caches.open(CACHE); let got = 0, shown = 0; await engine(c, signal); for (const [w] of SPEAKERS) await sound(c, w, signal);
     for (const [, name, size, sum] of [...FILES].reverse()) {
       const url = HUB + name; if (await c.match(url)) { got += size; continue; }
       const r = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok || !r.body) throw new Error(`${name} ${r.status}`);
@@ -121,8 +127,7 @@ function make(who: Who, lines: string[]): Promise<boolean> {
     };
     void (async () => {
       const c = await caches.open(CACHE), of = async (f: string) => { const r = await c.match(HUB + f); if (!r) throw new Error(f + ' is gone'); return r.arrayBuffer(); };
-      const v = await fetch(`${import.meta.env.BASE_URL}voice/${who}.safetensors`); if (!v.ok) throw new Error('speaker ' + v.status);
-      const files = { model: await of(FILES[0][1]), tokenizer: await of(FILES[1][1]), config: await of(FILES[2][1]), voice: await v.arrayBuffer(), wasm: await engine(c) };
+      const files = { model: await of(FILES[0][1]), tokenizer: await of(FILES[1][1]), config: await of(FILES[2][1]), voice: await sound(c, who), wasm: await engine(c) };
       if (worker) w.postMessage({ files, lines } satisfies Ask, Object.values(files));
     })().catch((e) => end(false, e));
   });
