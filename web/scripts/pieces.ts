@@ -5,6 +5,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { computeSoundParams } from '../src/core/context';
+import type { BedSong } from '../src/audio/beds';
+import { GUEST_SONGS } from '../src/core/guests';
 import { BANDS, bandOf } from '../src/core/garden';
 import { carryMix, mixFor, natureFrom, type SongMix } from '../src/core/mix';
 import { modeById } from '../src/core/modes';
@@ -16,7 +18,7 @@ import { heardAt } from '../src/ui/ride/heard-at';
 import { loadNodeBank } from './node-bank';
 import { weighted } from './measure';
 
-const files = JSON.parse(readFileSync('public/beds/beds.json', 'utf8')), bank = loadNodeBank('public/samples');
+const listed = JSON.parse(readFileSync('public/beds/beds.json', 'utf8')), files = { songs: { ...listed.songs, ...GUEST_SONGS } as Record<string, BedSong> }, bank = loadNodeBank('public/samples');
 const sr = Number(process.env.RATE ?? 24000), block = 256, seconds = Number(process.env.SECONDS ?? 24), total = Math.floor(sr * seconds / block) * block, FROM = Number(process.env.FROM ?? 6);
 const WHO = ['strings', 'clarinet', 'piano', 'flute'] as const, KEY = ['bass', 'pad', 'bells', 'arp'] as const;
 const saved = { ocean: .5, ambience: .25, mixes: {} };
@@ -43,7 +45,7 @@ export function render(id: string, ask: Ask = {}) {
   KEY.forEach((k, i) => { trims[k] = ask.alone === undefined ? levels[i] : i === ask.alone ? 1 : 0; });
   if (ask.alone !== undefined) { trims.monitorPlayer = ask.alone; mix.ambience = 0; }
   e.setBank(bank); e.conduct({ kind: 'carry', on: true }); e.setBends(true); e.setMode(mode, computeSoundParams(mode, { hour: 13 }));
-  e.setAmbience(.25); e.setOcean({ amount: .5, depth: BANDS.indexOf(bandOf(id)) / (BANDS.length - 1), animals: [], stage });
+  e.setAmbience(.25); e.setOcean({ amount: .5, depth: BANDS.indexOf(bandOf(mode.recorded ? stage : id)) / (BANDS.length - 1), animals: [], stage });
   e.setTrims(trims, mix); e.setHush(ask.noise ?? 0, 'pink'); e.setVolume(.8);
   WHO.forEach((voice, slot) => e.conduct({ kind: 'friend', slot, voice, pan: [-.5, .5, -.3, .3][slot], level: mix.animals ? heardAt(.74, levels[slot]) : 0 }));
   const rec = recording(id);
@@ -69,7 +71,7 @@ function wav(name: string, h: Heard) {
 }
 const args = process.argv.slice(2);
 if (args[0] === '--shares') {
-  const [part = 0, of = 1] = (args[1] ?? '').split('/').filter(Boolean).map(Number), all = [...OCEAN_SONGS, ...worldSongs().flatMap((w) => w.songs.map((s) => s.id))].filter((_, i) => i % of === part);
+  const [part = 0, of = 1] = (args[1] ?? '').split('/').filter(Boolean).map(Number), all = [...OCEAN_SONGS, ...worldSongs().flatMap((w) => w.songs.map((s) => s.id)), ...Object.keys(GUEST_SONGS)].filter((id) => !process.env.ONLY || id.startsWith(process.env.ONLY)).filter((_, i) => i % of === part);
   for (const id of all) {
     const whole = render(id), rows = [0, 1, 2, 3].map((k) => { const lv = (v: number) => [0, 1, 2, 3].map((i) => i === k ? v : 1), off = render(id, { levels: lv(0) }), up = render(id, { levels: lv(2) }); return { off: +apart(whole, off).toFixed(1), up: +apart(whole, up).toFixed(1), louder: +(up.out - whole.out).toFixed(1) }; });
     console.log(JSON.stringify({ id, out: +whole.out.toFixed(1), off: rows.map((x) => x.off), up: rows.map((x) => x.up), louder: rows.map((x) => x.louder), cuts: whole.cuts }));

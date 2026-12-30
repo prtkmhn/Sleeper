@@ -84,6 +84,8 @@ export interface ModeSpec {
   entrain?: boolean;
   /** A song of the worlds in the one ocean: the place whose water it is heard in. It is composed live and handled like a recording (dsp/live-song.ts). */
   home?: string;
+  /** It has a home like those, and is a recording all the same (core/guests.ts, audio/own-files.ts). */
+  recorded?: boolean;
 }
 
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'storm';
