@@ -184,7 +184,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     for (const k of [me.kind, ...chosen ? [KIND[chosen]] : []]) if (!k.glass) out.push({ id: k.body, details: [.6, .16], fit: { most: lite ? 26000 : 48000, along, below, slim: 2.2 }, wide: Math.round(clamp(small * metre * 1.3, 420, 1800)), rough: firstBody(k.body) });
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: firstRider });
     const pal = (k: Species): Need[] => k.glass || out.some((n) => n.id === k.body) ? [] : [{ id: k.body, details: [k.size > 2.4 ? .2 : .22, .11], fit: { most: k.many > 2 ? lite ? 2400 : 4400 : k.size > 2.4 ? lite ? 8000 : 14000 : lite ? 6000 : 10000, along: .8, below, slim: 2.2 }, wide: near(k.size, k.many > 2 ? 300 : k.size > 2.4 ? 760 : 560) }], pals = (CAST[at] ?? CAST.focus).map((f) => pal(KIND[f.kind])), past = next ? pal(next) : [];
-    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home]) && grows(at, k)).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|moon|lantern|great|night|sleep|fire|ice|whale|weed|grass)/.test(id); return { id, details: VISTAS[at] && k.size[1] > 8 ? id === 'lantern-tree' ? [.75, .16] : [1, .4] : low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
+    const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home]) && grows(at, k)).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|moon|lantern|great|night|sleep|fire|ice|whale|weed|grass)/.test(id); return { id, details: VISTAS[at] && k.size[1] > 8 ? id === 'lantern-tree' ? [.75, .26] : [1, .4] : low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
     out.push(...pals.flat(), ...homes.slice(0, 1).flatMap(stands), ...past, ...homes.slice(1).flatMap(stands));
     for (const { kind } of life.sounds!) if (KIND[kind]) out.push(...pal(KIND[kind]));
     if (out_) out.push(...CROSS.flatMap((c) => pal(KIND[c.id])));
@@ -240,7 +240,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
         it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: turned - angle,
           s: size, id: (index * .618 + Math.abs(side * .13)) % 1, t: 0 });
       };
-      plantBed(habitats[at], k.id, index, k.size[1], add);
+      if (!VISTAS[at] || k.id !== habitats[at].landmark) plantBed(habitats[at], k.id, index, k.size[1], add);
       if (at === 'lullaby') { moonGarden(k.id, index, add); continue; }
       if (k.id === 'arch' || k.id === 'deep-arch' || k.id === 'ice-arch') {
         // A short arch on a shallow shelf cannot safely span the route.
@@ -270,15 +270,15 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
         if (Math.hypot(q.x - drive.x, q.z - drive.z) > 28) continue;
         ground.arches.push(q);
         for (const sign of [-1, 1]) {
-          const side = sign * .46 * q.s;
-          pillars.push({ x: q.x + Math.cos(q.a) * side, z: q.z - Math.sin(q.a) * side, r: q.s * .17, top: q.y + q.s * .65 });
+          const side = sign * .465 * q.s;
+          pillars.push({ x: q.x + Math.cos(q.a) * side, z: q.z - Math.sin(q.a) * side, r: q.s * .205, top: q.y + q.s * .72 });
         }
       }
     }
     for (const q of stands.get('moon-gate')?.all ?? []) {
       if (Math.hypot(q.x - drive.x, q.z - drive.z) > 34) continue;
       ground.moons.push(q);
-      for (const [at_, r] of [[.27, .155], [-.375, .07]]) pillars.push({ x: q.x + Math.cos(q.a) * at_ * q.s, z: q.z - Math.sin(q.a) * at_ * q.s, r: r * q.s, top: q.y + q.s * .45 });
+      for (const [at_, r, top] of [[.36, .115, .84], [-.375, .07, .45]]) pillars.push({ x: q.x + Math.cos(q.a) * at_ * q.s, z: q.z - Math.sin(q.a) * at_ * q.s, r: r * q.s, top: q.y + q.s * top });
     }
     for (const k of KINDS) if (k.thick) for (const s of stands.get(k.id)?.all ?? []) if (Math.abs(s.x - drive.x) + Math.abs(s.z - drive.z) < 26 && s.s > 2) pillars.push({ x: s.x, z: s.z, r: s.s * k.thick, top: s.y + s.s * (k.thick < .3 ? .95 : .5) });
     ground.columns.push(...pillars);
@@ -397,7 +397,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     swim.step(dt * flows, beat, me.rate * (.75 + .5 * full), Math.max(rest, calm * .7));
     // The stream carries you: hardly at all when it is calm, and full it is a ride.
     const x0 = drive.x, y0 = drive.y, z0 = drive.z, way0 = drive.way;
-    hold.x = toward(hold.x, stick?.x ?? 0, dt * 9); hold.y = toward(hold.y, stick?.y ?? 0, dt * 9);
+    hold.x = toward(hold.x, stick?.x ?? 0, dt * 15); hold.y = toward(hold.y, stick?.y ?? 0, dt * 15);
     rocks();
     const sightBefore = drive.passage.latest;
     drive.step(dt, { stick: calmGo ? { x: 0, y: 0 } : stick ? hold : null, cruise: cruiseAt(full) * flows, size: small, beat: me.rate, song: at, floor: ground, pillars, still });
@@ -425,7 +425,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     // carries it down more steeply than the line of the spine.
     const dive = ease(clamp((-drive.climb-.23)/.61)) * ease(clamp((drive.y-UP+6)/4));
     const angle = mix(drive.climb, .53*Math.tanh(drive.climb/.53), dive);
-    const lie = -helm.bank * (.42 + .34 * sharp) * k - helm.drift * .05 * k + .035 * sway, turned = helm.yaw * .34 + helm.drift * .05, nod = angle + .05 * Math.cos(time * .55) * still + calm * .08 * (breath - .5) + .022 * Math.cos(swim.stroke) * (1 - swim.fast * .6);
+    const lean = mix(helm.bank, helm.head, .6), lie = -lean * (.42 + .34 * sharp) * k - helm.drift * .05 * k + .035 * sway, turned = helm.side * .34 + helm.drift * .03, nod = angle + .05 * Math.cos(time * .55) * still + calm * .08 * (breath - .5) + .022 * Math.cos(swim.stroke) * (1 - swim.fast * .6);
     arc[0] = headFar * helm.head * 1.25; arc[1] = tailFar * helm.tail * 1.35; arc[2] = mid;
     if (chosen && me.up >= 1 && arrive >= 1 && made(KIND[chosen])) change(turned, nod, lie);
     me.step(dt, { stroke: swim.stroke, reach: swim.reach, fast: swim.fast, full, rest: Math.max(rest, calm * .7), speed, turn: helm.head, sky: drive.dry }); small = between(smallWas, me);
@@ -585,7 +585,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     const s = Math.sin(drive.way), c = Math.cos(drive.way), r = Math.min(reachOf(k,sight,dist),
       // Preserve the arch and the large horizon shapes. Small ground
       // cover dissolves into the haze before its fine branches alias.
-      (deep ? Math.min(34, 5.6 + 1.2*k.size[1]) : k.size[1] > 9 ? 60 : 9.6 + 1.94*k.size[1]) + Math.max(0,dist-6)), grown = ease((time - Math.max(b.born, from)) / 2.5), alive = ages.size(k.id); if (alive < .02) return; let near = 0, far_ = MOST;
+      (deep ? Math.min(34, 5.6 + 1.2*k.size[1]) : k.size[1] > (VISTAS[at] ? 8 : 9) ? 60 : 9.6 + 1.94*k.size[1]) + Math.max(0,dist-6)), grown = ease((time - Math.max(b.born, from)) / 2.5), alive = ages.size(k.id); if (alive < .02) return; let near = 0, far_ = MOST;
     for (const q of list) {
       const dx = q.x - drive.x, dz = q.z - drive.z, z = c * dz - s * dx, x = k === PLANT ? part(q.id, c * dx + s * dz, z) : c * dx + s * dz, flat = Math.hypot(dx, dz); if (flat > r || near >= far_) continue;
       // Only what stands before the eye, with some room for what is large.
@@ -595,7 +595,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       if (size < .006) continue;
       // In dark water, use the coarser stand at all but arm's length.
       // Large spires retain their outline against the distant light.
-      const limit = deep ? Math.min(4, .7*q.s) : Math.max(VISTAS[at] ? q.s : 0, closest * (.43 + Math.min(.88,q.s*.165)));
+      const limit = deep ? Math.min(4, .7*q.s) : Math.max(VISTAS[at] ? q.s * 1.3 : 0, closest * (.43 + Math.min(.88,q.s*.165)));
       const i = (vx*vx+vy*vy+vz*vz < limit*limit ? near++ : --far_) * 8;
       data[i] = x; data[i + 1] = q.y; data[i + 2] = z; data[i + 3] = size; data[i + 4] = q.a + drive.way; data[i + 5] = q.t; data[i + 6] = q.id; data[i + 7] = 0;
     }
@@ -1018,6 +1018,12 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   // Only sampled by the Vite audit. A projected centre cannot establish pixel visibility
   // through kelp or rock. Keep loading, muting and camera position separate.
   if (import.meta.env.DEV) Object.assign(ocean, {
+    inspectStands: (ids: string[]) => ids.flatMap((id) => (stands.get(id)?.all ?? []).map((q) => ({ id, x: q.x, z: q.z, s: q.s }))),
+    /** Where the eye is, how far it leans to the side, whether it stands in rock, and how fast you are. */
+    inspectEye: () => {
+      const x = drive.x + Math.cos(drive.way) * cam[0] - Math.sin(drive.way) * cam[2], z = drive.z + Math.sin(drive.way) * cam[0] + Math.cos(drive.way) * cam[2];
+      return { x, y: cam[1], z, roll: Math.asin(clamp(V[3], -1, 1)), way: drive.way, buried: !drive.dry && (cam[1] < ground.land(x, z) || !ground.clear(x, cam[1], z)), speed: drive.speed, jumping: drive.jumping, place: drive.place, basin: ground.world, dry: drive.dry, you: [drive.x, drive.y, drive.z], bank: drive.helm.bank, turn: drive.rate };
+    },
     inspectPlayers: () => life.cast.map((family, band) => {
       const ready = !!made(KIND[family.kind]);
       const members = life.all.filter(a => !a.sound && !a.guest && !a.leaving && a.band === band);

@@ -55,10 +55,12 @@ vec3 warmth(vec3 w,vec3 g){vec3 c=vec3(0.);for(int i=0;i<3;i++){vec3 d=hearth[i]
 /** Stalks and leaves too thin to be painted, in the light of such a world: dark at the foot, silver at the tip. */
 export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));
  // Where one fold hides another the sheet was never painted: it wears what is round it there, not black.
- if(vista.x>.5&&part<3.5){float gap_=smoothstep(.84,.96,thin);if(gap_>0.){vec4 k=texture(skin,sx.xy,3.6);vec3 a=k.rgb/max(.25,k.a)*.72;al=mix(al,a*(.68+.46*a),gap_);thin=mix(thin,.29,gap_);ao=mix(ao,.80,gap_);g=normalize(mix(g,normalize(n),gap_));}ao=max(ao,.42);}
+ if(vista.x>.5&&part<3.5){float gap_=smoothstep(.84,.96,thin);if(thin>.34){vec4 k=textureLod(skin,sx.xy,2.);if(k.a<.3)k=textureLod(skin,sx.xy,3.6);vec3 a=k.rgb/max(.25,k.a)*.72;gap_=max(gap_,step(.001,sway)*smoothstep(.34,.50,thin)*smoothstep(.86,.52,dot(al,vec3(1.))/dot(a,vec3(1.))));al=mix(al,a*(.68+.46*a),gap_);thin=mix(thin,.29,gap_);ao=mix(ao,.80,gap_);g=normalize(mix(g,normalize(n),gap_));}ao=max(ao,.42);}
  // Close by, moss and blossoms and stone have a grain of their own, laid out in metres, so the largest things are as fine as the smallest.
  if(vista.x>.5&&part<3.5){float soft_=smoothstep(26.,7.,reach_),bloom=smoothstep(.16,.24,thin)*smoothstep(.42,.34,thin);vec2 m=place(w);vec3 t=abs(normalize(n));t/=t.x+t.y+t.z;
   vec4 a1=nz(m*.471)*t.y+nz(vec2(m.x,w.y)*.471+.3)*t.z+nz(vec2(m.y,w.y)*.471+.6)*t.x,a2=nz(m*1.733)*t.y+nz(vec2(m.x,w.y)*1.733+.3)*t.z+nz(vec2(m.y,w.y)*1.733+.6)*t.x;
+  // The sheet of a tree is laid on from above: under its crown the trunk would wear blossoms. It wears its own bark.
+  float under_=step(.001,sway)*smoothstep(.22,.27,thin)*smoothstep(.40,.34,thin)*smoothstep(.56,.49,q.y+.28*length(q.xz));if(under_>0.){al=mix(al,mix(vec3(.094,.089,.195),vec3(.50,.41,.57),smoothstep(.25,.75,a2.b)),under_);thin*=1.-under_;bloom*=1.-under_;}
   float puff=a1.b*.55+a2.b*.45;al*=1.+soft_*(mix(.30,.62,bloom)*(puff-.38)+.30*bloom*smoothstep(.55,.72,a2.r));al=mix(al,vec3(.96,.86,.93),bloom*soft_*smoothstep(.46,.64,puff)*.45);
   g=normalize(g+soft_*mix(.45,.95,bloom)*vec3(a1.r-.5+.8*(a2.r-.5),a1.g-.5+.8*(a2.b-.4),a1.a-.5+.8*(a2.g-.5)));}
  `;

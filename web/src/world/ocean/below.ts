@@ -1,3 +1,4 @@
+import { spring } from '../ride/helm';
 import { inView } from './performance';
 import { medusa } from './medusa';
 // Everything below the shelf and far out: the canyon and its walls, the deep with its four gardens, the ice, the fire.
@@ -58,8 +59,9 @@ export const stirOf = ([, deep, ice, fire]: readonly number[]): Trail | undefine
 // ---- where there is room
 
 /** Keeps you out of the ice: below the floes, and along its walls, never against them. */
-export function slide(g: Ground, d: { x: number; y: number; z: number; way: number }, size: number, dt: number, aside = 0): void {
-  if (d.y > UP + .3 || g.roof(d.x, d.z) > 50) return;
+export function slide(g: Ground, d: { x: number; y: number; z: number; way: number; /** How the water by the wall moves you now, east, south and round: it grows and fades, so you never tremble along a wall. */ shove?: V3 }, size: number, dt: number, aside = 0): void {
+  const m = d.shove ??= [0, 0, 0], soft = 1 - Math.exp(-dt * 7);
+  if (d.y > UP + .3 || g.roof(d.x, d.z) > 50) { m[0] = m[1] = m[2] = 0; return; }
   const s = Math.sin(d.way), c = Math.cos(d.way), body = .9 + size * .22, X = d.x + c * aside, Z = d.z + s * aside, solid = (x: number, z: number) => { const r = g.roof(x, z), l = g.land(x, z); return clamp((d.y + .5 - r) / 1.2 + .5) + clamp((l + .2 - d.y) / 1.2) + clamp((2.2 - (r - l)) / 1.2) > .5; };
   // It feels what is solid at its own depth all round itself: close by it is kept off, further out it turns along the wall in good time.
   let px = 0, pz = 0, left = 0, right = 0;
@@ -68,14 +70,15 @@ export function slide(g: Ground, d: { x: number; y: number; z: number; way: numb
     if (!solid(X + (s * ahead + c * beside) * far, Z + (s * beside - c * ahead) * far)) continue;
     px -= (s * ahead + c * beside) * much; pz -= (s * beside - c * ahead) * much; if (ahead > -.3) { const n = much * (.4 + .6 * Math.max(0, ahead)); if (beside > .01) right += n; else if (beside < -.01) left += n; }
   }
-  const l = Math.hypot(px, pz); if (l > .05) { const push = Math.min(1, l * .5) * dt * 5.5 / l; d.x += px * push; d.z += pz * push; }
-  if (left + right > .1) d.way += (left > right ? 1 : -1) * Math.min(1, Math.abs(left - right) * .8 + .15) * dt * 1.1;
+  const l = Math.hypot(px, pz), push = l > .05 ? Math.min(1, l * .5) * 5.5 / l : 0, round = left + right > .1 ? (left > right ? 1 : -1) * Math.min(1, Math.abs(left - right) * .8 + .15) * 1.1 : 0;
+  m[0] += (px * push - m[0]) * soft; m[1] += (pz * push - m[1]) * soft; m[2] += (round - m[2]) * soft; d.x += m[0] * dt; d.z += m[1] * dt; d.way += m[2] * dt;
   const top = g.roof(d.x, d.z) - .5 - size * .16; if (d.y > top) d.y = Math.max(top, d.y - Math.max(.6, (d.y - top) * 4) * dt);
 }
 /** How much of the way from you back to the eye is open water, 0..1. `aside, up, back`: the eye, in metres from you, as you look. `wide`: how much room it wants beside it. `from`: how far aside you are yourself. */
 export function open(g: Ground, d: { x: number; z: number; way: number }, y: number, aside: number, up: number, back: number, wide = .5, from = 0): number {
-  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return g.aboveLand(x,z,h-.3) && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
-  const all = (f: number) => free(f, 0) && (f < .4 || free(f, wide) && free(f, -wide));
+  const s = Math.sin(d.way), c = Math.cos(d.way), free = (f: number, off: number) => { const a = from + (aside - from) * f + off, b = back * f, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + up * f; return g.aboveLand(x,z,h-.3) && h < g.roof(x, z) - .4; };
+  const pillar = (f: number) => { const a = from + (aside - from) * f, b = back * f, h = y + up * f, n = Math.min(.35, wide); return [-n, 0, n].every((off) => g.clear(d.x + c * (a + off) - s * b, h, d.z + s * (a + off) + c * b)); };
+  const all = (f: number) => pillar(f) && free(f, 0) && (f < .4 || free(f, wide) && free(f, -wide));
   for (let i = 3; i <= 12; i++) if (!all(i / 12)) { let a = (i - 1) / 12, b = i / 12; for (let k = 0; k < 3; k++) { const m = (a + b) / 2; if (all(m)) a = m; else b = m; } return a; }
   return 1;
 }
@@ -83,20 +86,29 @@ export function open(g: Ground, d: { x: number; z: number; way: number }, y: num
 export class Eye {
   /** How near it is, 1 as far as it likes, and how much higher it looks from, radians. */
   tight = 1; rise = 0;
-  private v = 0;
+  private near: [number, number] = [1, 0]; private pull = 1;
   step(dt: number, g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, free: boolean, from = 0): void {
     let near = 1, best = 0;
     if (!free) { near = this.room(g, d, y, dist, lift, from); if (near < .85) for (const r of [.35, -.3, .75]) { const n = this.room(g, d, y, dist, lift + r, from); if (n > near + .12) { near = n; best = r; } } }
     this.rise += (best - this.rise) * Math.min(1, dt * 2.2);
     // Now it looks from where it really is, on the way there.
     if (!free && Math.abs(best - this.rise) > .05) near = Math.min(near, this.room(g, d, y, dist, lift + this.rise, from));
-    const to = near < this.tight ? -Math.min(1.7, (this.tight - near) * 9) : Math.min(.35, (near - this.tight) * 1.2); this.v += (to - this.v) * Math.min(1, dt * 14); this.tight = clamp(this.tight + this.v * dt, .3);
+    // It gives way in good time and comes back slowly, and it never starts or stops all at once.
+    this.near[0] = this.tight; const inward = near < this.tight; spring(this.near, near, inward ? 4.6 : 1.1, dt); this.tight = clamp(this.near[0], .3);
+    this.dt = dt;
   }
-  /** Where it is, `aside, up, back` from you, if the way there is not open: as far as it is. */
-  held(g: Ground, d: { x: number; z: number; way: number }, y: number, at: V3, from = 0): V3 { const f = open(g, d, y, at[0], at[1], at[2], .5, from); if (f < 1) { this.tight = Math.max(.3, this.tight * f); this.v = 0; } return f < 1 ? [from + (at[0] - from) * f, at[1] * f, at[2] * f] : at; }
+  private dt = .016;
+  /** Where it is, `aside, up, back` from you, if the way there is not open: as far as it is. Something thin may pass between you for a moment; the eye itself is never inside anything. */
+  held(g: Ground, d: { x: number; z: number; way: number }, y: number, at: V3, from = 0): V3 {
+    const f = open(g, d, y, at[0], at[1], at[2], .5, from); this.pull += (f - this.pull) * (1 - Math.exp(-this.dt * (f < this.pull ? 5 : 2)));
+    if (this.pull > .995) { this.pull = 1; if (f >= 1) return at; }
+    const s = Math.sin(d.way), c = Math.cos(d.way), stands = (k: number) => { const a = from + (at[0] - from) * k, b = at[2] * k, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + at[1] * k; return g.aboveLand(x, z, h - .3) && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
+    if (this.pull > f && !stands(this.pull)) this.pull = f;
+    const k = this.pull; return [from + (at[0] - from) * k, at[1] * k, at[2] * k];
+  }
   private room(g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, from: number): number {
     const up = Math.sin(lift) * dist, back = Math.cos(lift) * dist; let near = 1, { x, z, way } = d;
-    for (const [t, wide] of [[0, .6], [.45, .9], [.6, 1.2]]) {
+    for (const [t, wide] of [[0, .6], [.35, .8], [.45, 1.0], [.5, 1.2]]) {
       const far = (d.speed ?? 2) * t; way += (d.rate ?? 0) * t; x += Math.sin(way) * far; z -= Math.cos(way) * far;
       near = Math.min(near, open(g, { x, z, way }, y + .3, 0, up, back, wide, from));
     }

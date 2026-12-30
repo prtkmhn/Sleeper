@@ -66,7 +66,7 @@ vec3 day(vec3 w,vec3 g,float ao){if(vista.x>.5)return softDay(w,g,ao);float far=
  return ((sea+low_)*mix(vec3(1.),vec3(.80,1.,1.22),dusk)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55-.35*dusk)*(1.+.25*dusk)*df*cloud*(vec3(1.12,1.08,1.02)+n*vec3(.80,.82,.76))*mix(.45,1.,ao))*sunk(w.y)*(1.+1.9*realm.y);}
 #define DEEP (mix(hor,top,.6)*vec3(.35,.80,.95)+lit*vec3(.0,.05,.06))
 // The nearest things are whole, the far ones are only a tone of the water, and what lies low goes first.
-vec4 softAir(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.78)*.75;vec3 v=w-cam;float t=length(v);v/=t;float f=max(0.,t-5.2)*thin;f*=.034+.030*vista.w*exp(-max(0.,w.y-BED-.6)*.42);return vec4(mix(dream(v),c,exp(-f-f*f*.10)),1.)*A;}
+vec4 softAir(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.78)*.75;vec3 v=w-cam;float t=length(v);v/=t;float f=max(0.,t-5.2)*thin;f*=.027+.026*vista.w*exp(-max(0.,w.y-BED-.6)*.42);return vec4(mix(dream(v),c,exp(-f-f*f*.10)),1.)*A;}
 vec4 air(vec3 c,vec3 w,vec3 cam,float A){if(vista.x>.5)return softAir(c,w,cam,A);float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-mix(.95,.34,realm.y))*mix(.70,.85,realm.y);vec3 v=w-cam;float t=length(v),wet=t;v/=t;
  // Only the water in between counts: from above you look through a few metres of it.
  if(cam.y>UP)wet=t*clamp((UP-w.y)/max(.01,cam.y-w.y),0.,1.);else if(w.y>UP)wet=t*clamp((UP-cam.y)/(w.y-cam.y),0.,1.);
@@ -115,7 +115,7 @@ void main(){float c=cos(B.x),d=sin(B.x),ct=cos(B.y),st=sin(B.y),s=A.w;ax=mat3(c,
  vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=.54*surge(place(A.xyz)).x+flow*.23;vec2 b=inward(tideway.zw)*1.72*bow+inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
  // What can bend makes way for the animal, and for the eye behind it.
  vec2 e_=cam.xz,o_=A.xz-e_*(1.-clamp(dot(A.xz-e_,-e_)/max(.01,dot(e_,e_)),0.,1.));float l_=length(o_),m_=smoothstep(2.8,.3,l_)*min(1.,sway*9.)*min(s,3.6)*.62*up;p.xz+=o_/max(l_,.05)*m_;p.y-=m_*.30;
- q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['if(dry<.5&&part<3.5)al=', STALK + 'if(dry<.5&&part<3.5)al='], ['if(lamps>0.){', EMBER + PEARL + 'if(lamps>0.&&vista.x<.5){'])];
+ q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['void main(){', 'uniform float sway;void main(){'], ['if(dry<.5&&part<3.5)al=', STALK + 'if(dry<.5&&part<3.5)al='], ['if(lamps>0.){', EMBER + PEARL + 'if(lamps>0.&&vista.x<.5){'])];
 
 /** The great plants of the forest. Their feet are handed over: x, height and z as you see them, and their number. */
 export const PLANTS = 64;

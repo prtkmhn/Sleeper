@@ -62,7 +62,10 @@ const stairs = (u: number, j: number) => .05 * clamp(u) + .27 * step(.02, .23, u
 export const isles = (x: number, z: number): [number, number] => [1 - step(40, 58, Math.hypot(...wayTo('ice', x, z))), 1 - step(24, 46, Math.hypot(...wayTo('fire', x, z)))];
 /** The same grain the shaders read, and the same floor. */
 export class Ground {
-  world = '';
+  /** Undefined on the open map. */
+  home!: Home; basin = 0; private world_ = '';
+  get world() { return this.world_; }
+  set world(id: string) { this.world_ = id; this.home = PLACES[id]?.home; this.basin = BASIN[this.home] ?? 0; }
   // The terrain height field cannot represent a hollow arch. Keep nearby
   // lintels and supports in local coordinates for the camera's sight line.
   readonly arches: Stand[] = [];
@@ -82,12 +85,11 @@ export class Ground {
       const c = Math.cos(p.a), s = Math.sin(p.a);
       const across = Math.abs(c * dx - s * dz), through = Math.abs(s * dx + c * dz);
       const height = (y - p.y) / p.s;
-      if (through < .21 && across < .67 && height < .77 && (across > .26 || height > .41)) return false;
+      // The two legs are round, the lintel over them is not.
+      if (height < .77 && (height > .41 ? through < .21 && across < .67 : Math.hypot(across - .465, through) < .215)) return false;
     }
     return true;
   }
-  get home() { return PLACES[this.world]?.home; }
-  get basin() { return BASIN[this.home] ?? 0; }
   islands(x: number, z: number): [number, number] {
     return this.world ? [Number(this.home === 'ice'), Number(this.home === 'fire')] : isles(x, z);
   }
@@ -252,7 +254,7 @@ export const KINDS: Kind[] = [
   // The moon garden of Lullaby (parts/props-moon.ts).
   { id: 'moon-gate', only: ['lullaby'], home: 'deep', cell: 125, size: [15, 23], on: [0, 1], much: .8, wide: 120, tip: 0, sink: .12, paint: 760, lamp: [.60, 2.2] },
   { id: 'lantern-tree', only: ['lullaby'], home: 'deep', cell: 25, size: [7, 15], on: [0, 1], much: .8, wide: 60, tip: .04, sink: .05, sway: .035, paint: 700, thick: .07, lamp: [.52, 2.6], here: [['lullaby', -9, -15, 13, .4], ['lullaby', 13, -24, 15, 2.2], ['lullaby', 9, 12, 12, 4]] },
-  { id: 'great-shell', only: ['lullaby'], home: 'deep', cell: 62.5, size: [4, 9], on: [0, 1], much: .7, wide: 90, tip: .05, sink: .13, paint: 700, thick: .36, lamp: [.24, 1.7], here: [['lullaby', 8, -10, 6.5, 2.7]] },
+  { id: 'great-shell', only: ['lullaby'], home: 'deep', cell: 62.5, size: [4, 9], on: [0, 1], much: .7, wide: 90, tip: .05, sink: .09, paint: 700, thick: .36, lamp: [.24, 1.2], here: [['lullaby', 8.5, -12, 7, .35]] },
   { id: 'sleep-stones', only: ['lullaby'], home: 'deep', cell: 8, size: [1.4, 4.6], on: [0, 1], much: .6, wide: 34, tip: .10, sink: .10, paint: 460, thick: .36 },
   { id: 'night-bells', only: ['lullaby'], home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .60, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
   { id: 'moon-reeds', only: ['lullaby'], home: 'deep', cell: 2, size: [1, 2.8], on: [0, 1], much: .62, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },

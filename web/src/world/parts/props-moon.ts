@@ -2,7 +2,7 @@
 // hang down like the mobile over a cradle, a great shell with a light left on in its door, small bells to go to sleep by, and round sleeping stones.
 // y is up, the foot stands at 0, about one unit tall. Part 4, and paint that is almost wholly thin, burns in the colour of the lamps (ocean/vista.ts).
 import type { V3 } from '../math';
-import { type Field, type Form, carve, egg, limb, melt } from './sculpt';
+import { type Field, type Form, egg, limb, melt } from './sculpt';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, hypot, atan2 } = Math;
 const dice = (n: number) => { const s = sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
@@ -60,28 +60,25 @@ const tree = (): Form => {
   };
 };
 
-/** The great shell: it grew one room after the other and has been lying here ever since. Someone left the light on. */
+/** The great shell: it grew one room after the other and has been lying here ever since. In its door sits a pearl, and the pearl is a lamp. */
 const shell = (): Form => {
   const C: V3 = [-.05, .43, 0], turns = 2.15, n = 54, at = (t: number) => { const a = -1.15 - (1 - t) * turns * TAU, k = Math.exp(-(1 - t) * turns * 1.10); return { x: C[0] + cos(a) * .33 * k, y: C[1] + sin(a) * .33 * k, r: .215 * k, a }; };
-  const rooms = Array.from({ length: n }, (_, i) => at(i / (n - 1))), end = at(1), dir: V3 = [-sin(end.a), cos(end.a), 0];
-  // The mouth opens where the last room ends, to the right and a little up.
-  const mouth = [end.x + dir[0] * .02, end.y + dir[1] * .02, 0], out: V3 = [mouth[0] + dir[0] * .17, mouth[1] + dir[1] * .17, 0];
+  const rooms = Array.from({ length: n }, (_, i) => at(i / (n - 1))), end = at(1), dir: V3 = [-sin(end.a), cos(end.a), 0], door: V3 = [end.x + dir[0] * .10, end.y + dir[1] * .10, 0];
   const field: Field = (x, y, z) => {
-    let d = 9; for (let i = 0; i < n; i++) { const q = rooms[i], X = x - q.x, Y = y - q.y, e = hypot(X, Y, z * (1.05 + .25 * (1 - i / n))) - q.r; if (e < d + .012) d = melt(d, e, .012); }
-    d = melt(d, limb([end.x, end.y, 0], out, .213, .262)(x, y, z), .03);
-    const hollow = limb([mouth[0] - dir[0] * .05, mouth[1] - dir[1] * .05, 0], [out[0] + dir[0] * .30, out[1] + dir[1] * .30, 0], .165, .270)(x, y, z);
-    return carve(d, -hollow, .022);
+    let d = 9; for (let i = 0; i < n; i++) { const q = rooms[i], e = hypot(x - q.x, y - q.y, z * (1.05 + .25 * (1 - i / n))) * .92 - q.r * .92; if (e < d + .012) d = melt(d, e, .012); }
+    d = melt(d, limb([end.x, end.y, 0], door, .213, .228)(x, y, z), .03);
+    // The lip of the door: one soft ring.
+    const X = x - door[0], Y = y - door[1], on = X * dir[0] + Y * dir[1], off = hypot(X - on * dir[0], Y - on * dir[1], z); d = melt(max(d, on - .06), hypot(on - .055, off - .205) - .040, .03);
+    return melt(d, egg(-.08, -.02, 0, .34, .09, .24)(x, y, z), .05);
   };
   return {
-    box: [-.52, .68, -.12, .92, .30], field, fine: 40, least: 14, blades: [],
-    skin: `void paint(Spot s,inout Coat o){vec2 q=s.p.xy-vec2(${C[0].toFixed(3)},${C[1].toFixed(3)});float l=log(max(.02,length(q))/.33)/${(1.1 / TAU).toFixed(4)},a=atan(q.y,q.x),w=a-l,g=grain(s.p*12.),f=grain(s.p*34.),old=smoothstep(.10,.30,length(q));
-      float band=sin(a*13.+3.4*log(max(.02,length(q)))+3.4*(g-.5)),stripe=smoothstep(-.05,.55,band)*smoothstep(.03,.16,s.p.y+.35*length(q)-.05);
-      vec3 c=mix(ink(252.,240.,232.),ink(222.,178.,200.),smoothstep(.2,.8,g));c=mix(c,mix(ink(176.,136.,190.),ink(212.,150.,176.),f),stripe*(.42+.38*g)*smoothstep(-.6,.5,s.p.y-.3+.5*(g-.5)));c=mix(c,ink(150.,112.,170.),smoothstep(.12,.0,length(q))*.6);c*=.86+.22*f;
-      vec2 m=s.p.xy-vec2(${mouth[0].toFixed(3)},${mouth[1].toFixed(3)});float in_=smoothstep(.0,.05,dot(m,vec2(${dir[0].toFixed(3)},${dir[1].toFixed(3)}))+.06)*smoothstep(.25,-.15,dot(s.n,normalize(vec3(m,s.p.z)+1e-4)));
-      c=mix(c,mix(ink(255.,226.,214.),ink(214.,206.,246.),g),in_);c=mix(c,mix(ink(92.,132.,140.),ink(150.,184.,176.),g),smoothstep(.12,.0,s.p.y+.1*(f-.5))*.8);
-      o.c=c;o.high=.006*band*(1.-in_)+.004*f;o.thin=.80*in_*in_;}`,
-    // The lamp in the door, round as a pearl.
-    more: (tube, detail) => { const q = .105, x = mouth[0] + dir[0] * .055, y = mouth[1] + dir[1] * .055 - .03; tube([1, .92, .70, .36, 0, -.36, -.70, -.92, -1].map((v) => [x, y + v * q, 0] as V3), (t) => q * [.02, .39, .71, .93, 1, .93, .71, .39, .02][Math.round(t * 8)], 4, detail < .3 ? 6 : 12); },
+    box: [-.52, .60, -.12, .90, .29], field, fine: 50, least: 18, blades: [],
+    skin: `void paint(Spot s,inout Coat o){vec2 q=s.p.xy-vec2(${C[0].toFixed(3)},${C[1].toFixed(3)});float R=max(.02,length(q)),a=atan(q.y,q.x),g=grain(s.p*12.),f=grain(s.p*34.);
+      float band=sin(a*13.+3.4*log(R)+3.0*(g-.5)),stripe=smoothstep(-.1,.7,band)*smoothstep(-.35,.35,s.p.y-.36+.4*(g-.5)),seam=log(R/.33)/1.10*6.28318-a-1.15;
+      vec3 c=mix(ink(214.,206.,226.),ink(250.,244.,240.),smoothstep(.2,.8,g*.6+f*.4));c=mix(c,mix(ink(142.,124.,186.),ink(188.,150.,196.),f),stripe*(.55+.30*g));
+      // Mother of pearl where it is oldest, moss where it touches the ground.
+      c=mix(c,mix(ink(150.,196.,206.),ink(230.,196.,222.),.5+.5*sin(R*90.)),smoothstep(.13,.02,R)*.7);c=mix(c,mix(ink(78.,116.,130.),ink(150.,190.,184.),f),smoothstep(.16,.02,s.p.y+.12*(g-.5)));c*=.86+.22*f;o.c=c;o.high=.005*band+.005*f;}`,
+    more: (tube, detail) => { const q = .172, x = door[0] + dir[0] * .045, y = door[1] + dir[1] * .045, k = detail < .3 ? 6 : 10; tube(Array.from({ length: k + 1 }, (_, i) => { const v = Math.cos(i / k * Math.PI); return [x, y + v * q, 0] as V3; }), (t) => q * max(.02, sin(Math.PI * t)), 4, detail < .3 ? 8 : 14); },
   };
 };
 
