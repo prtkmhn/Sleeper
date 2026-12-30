@@ -59,7 +59,7 @@ export const DUNE = `vec3 dune(vec2 q,inout vec3 g,float far){vec4 a=nz(q*.023),
 
 /** What stands round the fire: paint that is almost pure red burns, slowly, like coals nobody stirs, and the glow of the ground lies on the foot of everything. */
 export const EMBER = `if(part==4.&&realm.y>.01&&vista.x<.5){float k=max(0.,dot(g,e));c+=mix(vec3(.02,.12,.18),vec3(.36,.62,.56),k*k)*realm.y*(.72+.28*sin(T*.31+w.x*.7+w.z*.9));}
- if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vista.x>.5?vec3(.86,.24,.04):vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
+ if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vista.x>.5?vec3(.95,.34,.06):vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
  c+=(al*.85+.03)*vec3(1.,.42,.14)*exp(-max(0.,w.y+45.8)*.30)*(.72-.45*g.y)*(.35+1.5*k)*realm.w*(.86+.14*s)*1.7;}`;
 /** Far away in the deep: somebody very large who passes once in a while, a curtain of living light that takes many breaths to come and to go,
  *  and wide beams from high above that are almost not there. */

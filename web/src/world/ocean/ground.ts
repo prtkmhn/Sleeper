@@ -268,8 +268,8 @@ export const KINDS: Kind[] = [
   { id: 'sleep-rocks', as: 'sleep-stones', only: ['sleep'], home: 'deep', cell: 12.5, size: [1.4, 4.6], on: [0, 1], much: .45, wide: 40, tip: .10, sink: .16, paint: 460, thick: .36 },
   { id: 'sleep-reeds', as: 'moon-reeds', only: ['sleep'], home: 'deep', cell: 3.125, size: [1, 2.4], on: [0, 1], much: .34, wide: 26, tip: .10, sink: .02, sway: .24, paint: 160 },
   // Hibernation: bamboo and garlands, close and cosy.
-  { id: 'night-bower', only: ['hibernation'], home: 'deep', cell: 125, size: [15, 19], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .03, paint: 420, lamp: [.55, 2.4] },
-  { id: 'night-bamboo', only: ['hibernation'], home: 'deep', cell: 6.25, size: [6, 13], on: [0, 1], much: .72, wide: 34, tip: .05, sink: .02, sway: .05, paint: 300, thick: .04, lamp: [.4, 1.3], here: [['hibernation', -9, -13, 12, .4], ['hibernation', 9, -18, 13, 2], ['hibernation', 11, 9, 11, 4]] },
+  { id: 'night-bower', only: ['hibernation'], home: 'deep', cell: 125, size: [15, 19], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .03, paint: 420, lamp: [.55, 1.0] },
+  { id: 'night-bamboo', only: ['hibernation'], home: 'deep', cell: 6.25, size: [6, 13], on: [0, 1], much: .72, wide: 34, tip: .05, sink: .02, sway: .05, paint: 300, thick: .04, lamp: [.4, .34], here: [['hibernation', -9, -13, 12, .4], ['hibernation', 9, -18, 13, 2], ['hibernation', 11, 9, 11, 4]] },
   { id: 'night-garland', as: 'night-bells', only: ['hibernation'], home: 'deep', cell: 2.5, size: [1.1, 3], on: [0, 1], much: .6, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
   { id: 'night-reeds', as: 'moon-reeds', only: ['hibernation'], home: 'deep', cell: 2.5, size: [1, 2.6], on: [0, 1], much: .5, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
   // Odyssey: a voyage among the stars.
@@ -288,6 +288,7 @@ export const KINDS: Kind[] = [
   // The cathedral of the ice (parts/props-dream.ts).
   { id: 'ice-column', only: ['ice'], home: 'ice', cell: 20, size: [15.5, 18.5], on: [0, 1], much: .8, wide: 90, tip: .02, sink: .05, paint: 760, thick: .10 },
   { id: 'ice-gate', as: 'ice-arch', only: ['ice'], home: 'ice', cell: 125, size: [13, 17], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .06, paint: 760 },
+  { id: 'ice-reeds', as: 'moon-reeds', only: ['ice'], home: 'ice', cell: 3.125, size: [.9, 2.2], on: [0, 1], much: .4, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
   { id: 'ice-crown', only: ['ice'], home: 'ice', hang: true, cell: 8, size: [2.6, 6.4], on: [0, 1], much: .75, wide: 40, sink: .05, paint: 420 },
   // Round the fire.
   { id: 'fire-gate', only: ['fire'], home: 'fire', cell: 125, size: [15, 20], on: [0, 1], much: .1, wide: 60, tip: 0, sink: .06, paint: 760, lamp: [.16, 2.4] },
