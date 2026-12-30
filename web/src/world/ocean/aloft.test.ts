@@ -41,6 +41,23 @@ describe('what stands in the sea of the sky', () => {
     if (world === 'ocean') expect(through).toBeGreaterThan(20);
     expect(seen > 0).toBe(SKIES[world].things.length > 0); expect(seen).toBeLessThan(230);
   });
+  it.each([1.6, 2, 2.4, 3])('untouched at %s m/s you see an arch whole, and then go through the middle of it', (cruise) => {
+    const isles = make(), d = new Drive(), pillars: Pillar[] = [], half = 393 / 760 / 1.62, met = new Map<object, { whole: boolean; cover: number; inner: number; d: number }>(); d.enter('ocean', floor);
+    for (let i = 0; i < 9600; i++) {
+      pillars.length = 0; isles.pillars(pillars, d.x, d.z); d.step(.05, { stick: null, cruise, size: 1.72, beat: 1, song: 'ocean', floor, pillars, still: 1 }); isles.survey('ocean', d.x, d.z, i * .05, d.passage);
+      const s = Math.sin(d.way), c = Math.cos(d.way), ex = d.x - 5 * s, ez = d.z + 5 * c;
+      for (const q of isles.all) if (q.id === 'sea-arch' && d.passage.sights.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 3)) {
+        const legs = ARCH.legs.map(([at, r]) => { const x = q.x + Math.cos(q.a) * at * q.s - ex, z = q.z - Math.sin(q.a) * at * q.s - ez, on = x * s - z * c, w = half * on; return { on, w, l: x * c + z * s - r * q.s, r: x * c + z * s + r * q.s }; }).sort((a, b) => a.l - b.l), far = Math.hypot(q.x - d.x, q.z - d.z);
+        let m = met.get(q); if (!m) met.set(q, m = { whole: false, cover: 0, inner: 9, d: 999 }); if (far > m.d + 1) continue; m.d = Math.min(m.d, far); if (legs.some((k) => k.on < 1)) continue; if (legs.every((k) => k.l > -k.w && k.r < k.w)) m.whole = true;
+        for (const k of legs) if (far < 60) m.cover = Math.max(m.cover, (Math.min(k.w, k.r) - Math.max(-k.w, k.l)) / (2 * k.w));
+        if (far < 60) m.inner = Math.min(m.inner, -legs[0].r / legs[0].w, legs[1].l / legs[1].w);
+      }
+    }
+    const been = [...met.values()].filter((m) => m.d < 12);
+    // Of its last sixty metres: no leg covers a third of the picture, and none comes into the middle third.
+    expect(been.length).toBeGreaterThan(2);
+    for (const m of been) { expect(m.whole).toBe(true); expect(m.cover).toBeLessThan(1 / 3); expect(m.inner).toBeGreaterThan(1 / 3); expect(m.d).toBeLessThan(3); }
+  });
   it('coming back you find it as it was', () => {
     for (const world of ['ocean', 'wake', 'skipping']) {
       const [a, b] = [make(), make()], d = new Drive(); d.enter(world, floor); const list = (q: Isles) => q.all.map((t) => `${t.id} ${t.x.toFixed(2)} ${t.z.toFixed(2)} ${t.s.toFixed(2)}`).sort();

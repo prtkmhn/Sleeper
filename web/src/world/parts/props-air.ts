@@ -26,9 +26,9 @@ const ROCK = `vec3 rock(Spot s,out float high,float green){vec3 p=s.p;float g=gr
  float up=smoothstep(.40,.80,s.n.y+.40*(f-.5)+.20*(g-.5));vec3 grass=mix(ink(70.,98.,58.),ink(158.,170.,96.),f);c=mix(c,grass,up*green);high=.014*r+.004*b+.004*f;return c;}`;
 
 const arch = (): Form => {
-  const legs = all(.09, [limb([-.33, -.12, 0], [-.27, .60, 0], .165, .120), limb([.34, -.12, 0], [.28, .56, 0], .130, .100), limb([-.29, .74, 0], [.10, .82, 0], .120, .098), limb([.06, .82, 0], [.31, .62, 0], .096, .100), egg(-.34, .66, 0, .17, .24, .15, .1), limb([-.47, -.12, .04], [-.45, .16, .03], .10, .05)]);
+  const legs = all(.09, [limb([-.43, -.12, 0], [-.37, .60, 0], .160, .115), limb([.43, -.12, 0], [.38, .56, 0], .130, .098), limb([-.38, .75, 0], [.06, .84, 0], .115, .095), limb([.02, .84, 0], [.40, .63, 0], .094, .098), egg(-.43, .66, 0, .165, .24, .15, .1), limb([-.56, -.12, .04], [-.54, .16, .03], .09, .05)]);
   return {
-    tall: true, box: [-.60, .52, -.12, 1.02, .24], field: worn(legs, .034, .046), fine: 46, least: 15, blades: [],
+    tall: true, box: [-.70, .62, -.12, 1.03, .24], field: worn(legs, .034, .046), fine: 46, least: 15, blades: [],
     skin: `${ROCK}void paint(Spot s,inout Coat o){float h;o.c=rock(s,h,smoothstep(.55,.80,s.p.y));o.high=h;}`,
   };
 };
@@ -77,4 +77,4 @@ const isle = (): Form => {
 export const AIR_PROPS: Record<string, () => Form> = { 'sea-arch': arch, 'sea-stack': stack, 'step-stone': stone, 'slim-rock': slim, 'tree-isle': isle };
 export type AirProp = 'sea-arch' | 'sea-stack' | 'step-stone' | 'slim-rock' | 'tree-isle';
 /** Where the two legs of the arch stand, how thick they are and how high the hollow is, of its size. */
-export const ARCH = { legs: [[-.34, .20], [.33, .16]], top: .62 } as const;
+export const ARCH = { legs: [[-.42, .19], [.42, .155]], top: .62 } as const;
