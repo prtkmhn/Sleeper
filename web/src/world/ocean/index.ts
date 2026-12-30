@@ -814,7 +814,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     gl.disable(gl.BLEND); all(false);
     const below = { com, x: drive.x, y: drive.y, z: drive.z, way: drive.way, time, tier: pace.tier, tall: h, realm, ground, music, stands: (id: string) => stands.get(id)?.all ?? [] };
     if (clearing > 0 && sunken && paint.floor) {
-    for (const k of kinds) { if (k.size[1] * F / dist < SPECK) continue; const it = stands.get(k.id); if (it) plant(k, bodies.get(k.as ?? k.id), it, sight, dist, pace.tier > 1 ? 5 : 8); }
+    // (what hangs from the ice, or holds it up, belongs under it: seen from over the water it would stand in the air)
+    for (const k of kinds) { if (k.size[1] * F / dist < SPECK || (high && k.home === 'ice')) continue; const it = stands.get(k.id); if (it) plant(k, bodies.get(k.as ?? k.id), it, sight, dist, pace.tier > 1 ? 5 : 8); }
     if (paint.blade && paint.stem) forest(stands.get(PLANT.id)?.all ?? [], pace.tier, sight);
     // ---- the floor, ring by ring, each twice as coarse as the one inside it
     gl.bindVertexArray(none);
