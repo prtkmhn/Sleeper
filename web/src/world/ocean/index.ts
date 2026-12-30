@@ -4,7 +4,7 @@ import type { World, WorldHost, WorldLights, WorldSceneInput } from '../index';
 import { noiseLattice, units } from '../gl';
 import type { V3 } from '../math';
 import { controls, everyFrame, FramePace } from '../pace';
-import { current, habitats, moonGarden, plantBed, sunRest, tintWorld, wayside } from './ecology';
+import { current, habitats, plantBed, sunRest, tintWorld } from './ecology';
 import { TideInk } from '../tide';
 import type { Spot } from '../ride';
 import { curves } from '../ride/curves';
@@ -235,10 +235,10 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       if (!moved.has(key)) { if (Math.hypot(q.x - drive.x, q.z - drive.z) < 22 && had || !(great ? drive.passage.crowds(q.x, q.z, 13 + q.s * .5, 5.5 + .62 * q.s) : drive.passage.crowds(q.x, q.z, 0, 1.3 + .42 * q.s))) continue; moved.add(key); }
       it.all.splice(i, 1);
     }
-    if (at === 'lullaby') drive.passage.sights.forEach((p, i, all_) => {
+    const beside = VISTAS[at]?.wayside; if (beside) drive.passage.sights.forEach((p, i, all_) => {
       const o = all_[i - 1]; if (!o || Math.hypot(p.x - drive.x, p.z - drive.z) > it.r + 60) return;
       const dx = p.x - o.x, dz = p.z - o.z, long = Math.hypot(dx, dz) || 1, s = dx / long, c = -dz / long;
-      wayside(k.id, o.index, long, (side, on, size, turned = 0) => { const X = o.x + side * c + on * s, Z = o.z + side * s - on * c; it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: turned, s: size, id: (o.index * .618 + Math.abs(side * .13)) % 1, t: 0 }); });
+      beside(k.id, o.index, long, (side, on, size, turned = 0) => { const X = o.x + side * c + on * s, Z = o.z + side * s - on * c; it.all.push({ x: X, z: Z, y: ground.land(X, Z) - .03 * size, a: turned, s: size, id: (o.index * .618 + Math.abs(side * .13)) % 1, t: 0 }); });
     });
     // A landmark belongs to a point on the seabed, never to the camera.
     for (const point of drive.passage.sights) {
@@ -251,7 +251,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
           s: size, id: (index * .618 + Math.abs(side * .13)) % 1, t: 0 });
       };
       if (!VISTAS[at] || k.id !== habitats[at].landmark) plantBed(habitats[at], k.id, index, k.size[1], add);
-      if (at === 'lullaby') { moonGarden(k.id, index, add); continue; }
+      const own = VISTAS[at]?.garden; if (own) { own(k.id, index, add); continue; }
       if (k.id === 'arch' || k.id === 'deep-arch' || k.id === 'ice-arch') {
         // A short arch on a shallow shelf cannot safely span the route.
         // Keep the opening to one side rather than squeezing the lens.

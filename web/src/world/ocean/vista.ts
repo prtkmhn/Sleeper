@@ -1,38 +1,10 @@
 // A world with a country of its own: its light from the last dark to noon, the hills far away, the beams that fall from its sun or moon,
 // the mist over its floor and the colour of the lamps that live there. Lullaby has one, a moon garden seen from a cradle. A world without
-// one looks as it always did. To give one to another world, add it to VISTAS: every number is said below.
-import type { V3 } from '../math';
-import { type Palette } from '../ride/sky';
+// one looks as it always did. To give one to another world, write vistas/<its id>.ts: every number is said in vistas/kind.ts.
+import { VISTAS } from './vistas';
+export { VISTAS };
+export type { Vista } from './vistas/kind';
 
-const pal = (top: V3, hor: V3, lit: V3, shade: V3, sunc: V3): Palette => ({ top, hor, lit, shade, sunc });
-
-export interface Vista {
-  /** The light at a height of the day: 0 asleep .. .06 night .. .34 evening .. .62 gold .. 1 noon. */
-  stops: [number, Palette][];
-  /** How high the hills far off rise, in metres; how strong the beams are; how thick the mist lies on the ground. */
-  hills: number; beams: number; mist: number;
-  /** How large the sun or the moon stands there, against the usual. */
-  disc: number;
-  /** What grows there, and nothing else does. */
-  grows: readonly string[];
-  /** Lamps, pearls and shells: their colour, and how strongly they burn by day and at night. */
-  pearl: V3; burn: readonly [number, number];
-}
-
-export const VISTAS: Record<string, Vista> = {
-  lullaby: {
-    grows: ['moon-gate', 'lantern-tree', 'great-shell', 'night-bells', 'sleep-stones', 'moon-reeds', 'deep-lily'],
-    hills: 15, beams: 1, mist: 1, disc: 2.1, pearl: [1, .78, .50], burn: [.80, 1.5],
-    stops: [
-      [0, pal([.006, .010, .036], [.020, .032, .078], [.085, .115, .19], [.008, .014, .036], [.12, .13, .17])],
-      [.05, pal([.026, .040, .124], [.110, .150, .296], [.34, .42, .62], [.030, .043, .110], [.52, .53, .60])],
-      [.13, pal([.052, .062, .200], [.230, .200, .390], [.46, .48, .70], [.048, .058, .160], [.70, .60, .62])],
-      [.34, pal([.150, .165, .430], [.680, .420, .520], [.82, .68, .80], [.115, .120, .340], [1, .66, .46])],
-      [.62, pal([.260, .310, .620], [.760, .600, .680], [.94, .84, .88], [.190, .190, .430], [1, .80, .60])],
-      [1, pal([.260, .400, .720], [.600, .700, .860], [.92, .94, 1], [.170, .235, .490], [1, .92, .80])],
-    ],
-  },
-};
 /** Where the sun or the moon of such a world stands: high while there is time, and behind the hills when it is up. */
 export const setting = (h: number) => (-6 + 38.3 * (1 - Math.exp(-2.8 * h))) * Math.PI / 180;
 const NONE = [0, 0, 0, 0], DARK = [0, 0, 0, 0];
