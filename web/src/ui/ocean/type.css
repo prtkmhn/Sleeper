@@ -100,7 +100,7 @@
 .pages[data-ocean] .music-by-name { z-index:2; top:calc(var(--ceiling) + 56px); }
 .pages[data-ocean] .music-by-name:not(:focus) { pointer-events:none; }
 .pages[data-ocean] .music-track { height:clamp(115px,23vh,225px); container-type:size; }
-.pages[data-ocean] .music-thumb { bottom:var(--floor); gap:7px; }
+.pages[data-ocean] .music-thumb { bottom:var(--y1); gap:7px; }
 .pages[data-ocean] .sound-cast { width:min(480px,calc(100% - 16px)); }
 .pages[data-ocean] .sound-pair button { font-size:clamp(1.25rem,5.7vw,1.625rem); }
 .pages[data-ocean] .sound-pair small { overflow-wrap:anywhere; }

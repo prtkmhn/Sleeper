@@ -23,7 +23,7 @@ import { levelOf, setLevel, soloSound } from '../ocean/sound/level';
 import { StartOcean } from '../water/Start';
 import { want } from '../water/tide';
 import { dawnAt, DIM, isNight, useDim, useRest } from '../../night/rest';
-import { useAsleep } from './asleep';
+import { useAsleep, useDrowse } from './asleep';
 import { crewOf, noCrew } from './crew';
 import { Glyph } from './glyphs';
 import { say } from './hand';
@@ -40,10 +40,12 @@ interface Props {
   /** Something else has the screen: a page, a breath, words to let go. */ away: boolean;
   onFavorite(): void; onStep(dir: 1 | -1): void; onPage(page: PageId): void; onSong(id: string): void;
 }
-/** So many moves everybody is shown, one at a time. How long the menu stays, how long nobody has to touch anything before a word of help comes, and before one more on this visit. */
-const FIRST = 3, REST = 7000, IDLE = 2600, LATER = 26000;
+/** What everybody is shown on a first visit, one at a time and once each: where everything is, how to move, how to play with them. How long the menu stays, how long nobody has to touch anything before a word of help comes, and before one more on this visit. */
+const FIRST = ['ocean-tap', 'ocean-swim', 'ocean-pull'].map((id) => OCEAN_MOVES.find((m) => m.id === id)!), SHOWN = 9000, REST = 7000, IDLE = 2600, LATER = 26000;
+/** A lesson has been learned by doing it, or by having been in front of you. */
+const knows = (tried: string[], id: string) => tried.includes(id) || tried.includes('told ' + id);
 /** The first three, said as short as they can be, while the hand shows them. */
-const COACH: Record<string, string> = { 'ocean-swim': 'Drag to swim', 'ocean-pull': 'Slide an animal up: it comes closer', 'ocean-flow': 'Slide your {animal} up for Full' };
+const COACH: Record<string, string> = { 'ocean-tap': 'Touch the light: songs, worlds, timer', 'ocean-swim': 'Drag to swim', 'ocean-pull': 'Slide an animal up: it comes closer', 'ocean-flow': 'Slide your {animal} up for Full' };
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const tried = (what: string) => { if (!settings.get().tried.includes(what)) settings.set((s) => ({ tried: [...s.tried, what] })); };
 const did = (move: OceanMove) => tried(move);
@@ -66,6 +68,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   // Woken in the night there is only a dim light, until music plays again. The alarm brings the sun up, and after it nobody is put to sleep.
   const woken = useRef(false), dawn = s.sessionId === 'wakeup';
   useAsleep(dark, () => { asleep.current = false; woken.current = true; setLit(true); }, () => { asleep.current = true; setLit(false); });
+  useDrowse(!dark && s.playing && s.timerKind === 'fixed' && !!s.timerEndsAt && !s.sessionId);
   useRest(world, dark); useDim(woken.current && !s.playing && isNight(now));
   // The menu goes again by itself, unless the keys stand in it or a thumb was just looking through the worlds. The name of a song comes with the song.
   const busyHand = useRef(0), stir = () => { busyHand.current = performance.now(); };
@@ -121,7 +124,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   }, [ride]);
 
   // ---- help, only while nobody does anything: three moves, one at a time, each gone once it is done; one more on a later visit
-  const [idle, setIdle] = useState(false), next = OCEAN_MOVES.slice(0, FIRST).find((m) => !st.tried.includes(m.id)), [tip, setTip] = useState<(typeof OCEAN_MOVES)[number] | null>(null);
+  const [idle, setIdle] = useState(false), next = FIRST.find((m) => !knows(st.tried, m.id)), [tip, setTip] = useState<(typeof OCEAN_MOVES)[number] | null>(null);
   useEffect(() => {
     let t = 0; const touch = () => { setIdle(false); clearTimeout(t); }, rest = () => { clearTimeout(t); t = window.setTimeout(() => setIdle(true), IDLE); };
     rest(); addEventListener('pointerdown', touch, true); addEventListener('pointerup', rest, true); addEventListener('pointercancel', rest, true); addEventListener('keydown', rest, true);
@@ -134,8 +137,8 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     return () => clearTimeout(t);
   }, [idle, next, st.tips, s.playing, away, dark, st.tried]);
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 9000); return () => clearTimeout(t); }, [tip]);
-  // The first three are shown by the hand, one after the other, each until you have done it once. It rests in between, so it never nags.
-  const [due, setDue] = useState(false), lesson = next?.id, fresh = OCEAN_MOVES.slice(0, FIRST).every((m) => !st.tried.includes(m.id));
+  // The first three are shown by the hand, one after the other. Each goes away by itself and never comes back.
+  const [due, setDue] = useState(false), lesson = next?.id, fresh = FIRST.every((m) => !knows(st.tried, m.id));
   useEffect(() => {
     setDue(false);
     if (!lesson || !there || !s.playing) return;
@@ -147,6 +150,14 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
   const busy = named || adjusting || open || out || !!going || flow !== null || held !== null || pulling !== null || !!note || away || dark;
   const hint = next ? due ? next : null : tip;
   const move = s.playing && there && idle && !busy && hint && !st.tried.includes(hint.id) ? hint : undefined;
+  // Seen for long enough, it is told: also when a finger or a page took it away early.
+  const showing = move && FIRST.includes(move) ? move.id : undefined;
+  useEffect(() => {
+    if (!showing) return;
+    const at = Date.now(), told = () => { if (!settings.get().tried.includes(showing)) tried('told ' + showing); };
+    const t = window.setTimeout(told, SHOWN);
+    return () => { clearTimeout(t); if (Date.now() - at > 3000) told(); };
+  }, [showing]);
   const shows = useRef<string>();
   shows.current = move?.id;
 

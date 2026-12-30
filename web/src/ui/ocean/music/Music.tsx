@@ -4,6 +4,7 @@ import { stageFor } from '../../../core/stage';
 import { followPlaces, getSession, isFollowing, useSession } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
 import { isOcean } from '../../../world/ocean/view';
+import { Glyph } from '../../ride/glyphs';
 import { useRide, useStep } from '../../ride/kit';
 import { Sheet } from '../kit';
 import { useOwnFiles } from '../../../state/own-songs';
@@ -48,7 +49,7 @@ export function Music() {
     dismiss();
   };
   const worldName = stageFor(at)?.name ?? 'this world';
-  return <Sheet title={library ? 'Songs' : 'Music'} bare={!library} five={false} onBack={library ? dismiss : undefined}>
+  return <Sheet title={library ? 'Songs' : 'Music'} bare={!library} door="music" onBack={library ? dismiss : undefined}>
     {library ? <Library sections={catalog.sections} sea={sea} selected={session.modeId}
       scroll={scroll.current} pick={pick} dismiss={dismiss} /> : <>
       <select className="music-by-name" aria-label="Choose a song by name" value={jump ?? session.modeId}
@@ -243,7 +244,7 @@ function Chooser({ names, list, current, filter, setFilter, counts, world, here,
     <div className="music-water" aria-hidden="true" />
     <div className="music-thumb">
       {n ? <>
-        <p className="music-where" aria-hidden="true">{where}{n > 1 && !tried.includes('music-swipe') && <small>Swipe anywhere</small>}</p>
+        <p className="music-where" aria-hidden="true">{where}{n > 1 && !tried.includes('music-swipe') && <small>Swipe, or tap an arrow</small>}</p>
         <div className="music-track" ref={track} data-waiting={waiting || undefined}
           onKeyDown={e => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); shift(e.key === 'ArrowRight' ? 1 : -1); }
@@ -262,10 +263,14 @@ function Chooser({ names, list, current, filter, setFilter, counts, world, here,
               <span style={{ fontSize: titleSize(name, false) }}>{name}</span>
             </button>;
           })}
-          <i className="music-lift" aria-hidden="true" />
         </div>
-        <div className="music-marks" aria-hidden="true">{Array.from({ length: Math.min(9, of) }, (_, i) =>
-          <i key={i} data-current={i === Math.round((spot - 1) * Math.min(8, of - 1) / Math.max(1, of - 1)) || undefined} />)}<b>{spot} of {of}</b></div>
+        {/* The same step by a tap, for a thumb that would rather not swipe. */}
+        <div className="music-marks">
+          {n > 1 && <button type="button" aria-label="Song before" onClick={() => shift(-1)}><Glyph name="chevron-left" size={28} /></button>}
+          <span aria-hidden="true">{Array.from({ length: Math.min(9, of) }, (_, i) =>
+            <i key={i} data-current={i === Math.round((spot - 1) * Math.min(8, of - 1) / Math.max(1, of - 1)) || undefined} />)}<b>{spot} of {of}</b></span>
+          {n > 1 && <button type="button" aria-label="Song after" onClick={() => shift(1)}><Glyph name="chevron-right" size={28} /></button>}
+        </div>
         <span className="picker-sr-only" role="status">{waiting ? 'Loading ' : ''}{names.get(list[index])}</span>
       </> : <><p className="music-where">{where}</p><button type="button" className="ocean-word" onClick={open}>Browse songs</button></>}
       <Filters value={filter} select={setFilter} counts={counts} />
