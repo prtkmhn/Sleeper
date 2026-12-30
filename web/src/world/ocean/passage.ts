@@ -43,7 +43,7 @@ export class Passage {
     // between two gardens, occasionally aiming out over a hollow.
     const sky = layerOf(world) === 'sky', deep = layerOf(world) === 'deep';
     // In the wide air it turns less, and only on every other stretch: what stands there is large, and wants to be seen whole from afar.
-    const heading = from.angle + (!sky ? 1 : index % 2 || !index ? 0 : .5) * (.42 * Math.sin(a) + .23 * Math.cos(.63 * a));
+    const turn = !sky ? 1 : index % 2 || !index ? 0 : .5, heading = from.angle + turn * .42 * Math.sin(a) + turn * .23 * Math.cos(.63 * a);
     const r = Math.max(least, world === 'ocean' ? 54 : 0, seconds * speed * .93);
     let best = -Infinity, px = from.x, pz = from.z, angle = heading;
     for (let i = -3; i <= 3; i++) {
