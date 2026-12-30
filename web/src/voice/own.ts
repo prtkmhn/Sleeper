@@ -56,21 +56,23 @@ export async function look(): Promise<void> {
   try {
     const c = await caches.open(CACHE), here = await Promise.all(FILES.map(([, f]) => c.match(HUB + f))), all = here.every(Boolean); set({ voice: all ? 'here' : 'none' });
     // A new version of Lull brings a new engine: fetched while there is internet, for when there is none.
-    if (all && !await c.match(whole(wasmUrl))) void engine(c).catch(() => {});
+    if (all) void engine(c).catch(() => {});
   } catch { set({ voice: 'unable' }); }
 }
+/** A small file of Lull's own that the voice needs. It is kept beside the voice, so that it is there without internet; in the iPhone app it is always
+ *  there and cannot be kept, which is no harm. */
+async function part(c: Cache, path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const url = whole(path), had = await c.match(url).catch(() => undefined); if (had) return had.arrayBuffer();
+  const r = await fetch(url, { signal, headers: { 'x-keep': '1' } }); if (!r.ok) throw new Error(`${path} ${r.status}`);
+  const bytes = await r.arrayBuffer(); await c.put(url, new Response(bytes.slice(0))).catch(() => {}); return bytes;
+}
+/** The engine. An older one goes. */
 async function engine(c: Cache, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const url = whole(wasmUrl), had = await c.match(url); if (had) return had.arrayBuffer();
-  const r = await fetch(url, { signal, headers: { 'x-keep': '1' } }); if (!r.ok) throw new Error('engine ' + r.status);
-  for (const k of await c.keys()) if (k.url.endsWith('.wasm')) await c.delete(k);
-  const bytes = await r.arrayBuffer(); await c.put(url, new Response(bytes.slice(0))); return bytes;
+  const bytes = await part(c, wasmUrl, signal), now = whole(wasmUrl); for (const k of await c.keys()) if (k.url.endsWith('.wasm') && k.url !== now) await c.delete(k);
+  return bytes;
 }
-/** How somebody sounds: a quarter of a megabyte for each. Both come with the voice, so that both are there without internet. */
-async function sound(c: Cache, who: Who, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const url = whole(`${import.meta.env.BASE_URL}voice/${who}.safetensors`), had = await c.match(url); if (had) return had.arrayBuffer();
-  const r = await fetch(url, { signal, headers: { 'x-keep': '1' } }); if (!r.ok) throw new Error('speaker ' + r.status);
-  const bytes = await r.arrayBuffer(); await c.put(url, new Response(bytes.slice(0))); return bytes;
-}
+/** How somebody sounds: a quarter of a megabyte for each. */
+const sound = (c: Cache, who: Who, signal?: AbortSignal) => part(c, `${import.meta.env.BASE_URL}voice/${who}.safetensors`, signal);
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
 let stop: AbortController | null = null;
