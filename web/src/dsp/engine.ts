@@ -316,7 +316,7 @@ export class LullEngine {
     // while sounding, the old soundscape's tempo, light, density and layers glide into the new one
     this.blendFrom = !first && this.gateTarget > 0 ? this.params : null;
     this.blendLeft = this.blendFrom ? BLEND_SECONDS : 0;
-    const own = this.composing ? undefined : stageFor(mode.id), live = !own && !this.composing && !!mode.home, stage = own ?? (live ? stageFor(mode.home!) : undefined);
+    const own = this.composing ? undefined : stageFor(mode.id), elsewhere = !own && !this.composing && !!mode.home, live = elsewhere && !mode.recorded, stage = own ?? (elsewhere ? stageFor(mode.home!) : undefined);
     if (this.isSilent) this.songs.cut();
     if (live) this.songs.start(mode, params); else this.songs.leave();
     this.outgoing = this.blendFrom && stage ? this.band : undefined;

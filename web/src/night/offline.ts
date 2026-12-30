@@ -1,6 +1,7 @@
 // "Keep all songs on this phone": what to fetch, in which order, whether now is a good moment, and the fetching itself, one by one.
 // The songs lie in their own cache, `lull-songs`, which a new version of Lull leaves alone (public/sw.js). In the iPhone app they are already inside.
 import { useSyncExternalStore } from 'react';
+import { GUEST_SONGS } from '../core/guests';
 import { bedUrl, type BedFile, type BedPiece } from '../audio/beds';
 import { bedId, readFeedback } from '../core/auditions';
 import { settings } from '../state/store';
@@ -54,7 +55,7 @@ const whole = (u: string) => new URL(u, location.href).href;
 
 /** Looks what is already here, and throws away recordings that no song uses any more. */
 async function look(want: Want): Promise<{ missing: BedPiece[] }> {
-  songs ??= ((await (await fetch(`${import.meta.env.BASE_URL}beds/beds.json`)).json()) as BedFile).songs;
+  songs ??= { ...GUEST_SONGS, ...((await (await fetch(`${import.meta.env.BASE_URL}beds/beds.json`)).json()) as BedFile).songs };
   const cache = await caches.open(CACHE), here = new Set((await cache.keys()).map((r) => r.url)), known = new Set(Object.values(songs).flatMap((s) => s.pieces.map((p) => whole(bedUrl(p)))));
   for (const url of here) if (!known.has(url)) { here.delete(url); await cache.delete(url); }
   const pieces = wanted(want), missing = pieces.filter((p) => !here.has(whole(bedUrl(p)))), all = sizeOf(pieces);

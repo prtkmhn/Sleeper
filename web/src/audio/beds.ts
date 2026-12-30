@@ -6,6 +6,8 @@ import { OCEAN_SONGS } from '../core/stage';
 import { keys } from '../dsp/score';
 import type { BedPlan } from '../dsp/bed';
 import { bedId, readFeedback, type Vote } from '../core/auditions';
+import { GUEST_SONGS } from '../core/guests';
+import { isOwn, ownBytes, ownSong } from './own-files';
 import { CHOSEN, clashOf, CROSS, crossing, makeup } from './cross';
 
 export interface BedPiece {
@@ -56,6 +58,7 @@ export const bedUrl = (piece: BedPiece) => `${base}${piece.file}?v=${stamp(piece
 const web: BedHost = {
   async list() { return (await fetch(`${base}beds.json`)).json(); },
   async fetch(piece, signal) {
+    if (isOwn(piece.file)) return ownBytes(piece.file);
     const res = await fetch(bedUrl(piece), { signal });
     if (!res.ok) throw new Error(`bed ${piece.file}: ${res.status}`);
     // A first gesture can precede service worker activation.
@@ -213,7 +216,7 @@ export class Beds {
   /** Read the list of songs that have recorded music. Without it every song plays as it is written. */
   load(): Promise<void> {
     return this.listing ??= this.host.list().then((file) => {
-      this.songs = file.songs ?? {};
+      this.songs = { ...GUEST_SONGS, ...file.songs };
       const id = this.id;
       this.id = '';
       if (id) this.choose(id);
@@ -432,9 +435,10 @@ export class Beds {
     s.side = { tone, level };
   }
 
+  private known(id: string): BedSong | undefined { return this.songs?.[id] ?? ownSong(id); }
   /** The pieces of a song as you want them: what you hate is out, what you love comes twice a round. */
   private wanted(id: string): BedSong | undefined {
-    const all = this.songs?.[id];
+    const all = this.known(id);
     if (!all?.pieces) return undefined;
     const votes = new Map(all.pieces.map(p => [p, this.vote(p.file)])), kept = all.pieces.filter(p => votes.get(p) !== 'Pass');
     const some = kept.length ? kept : all.pieces, loose = this.stepped ? some.filter(p => !p.beat) : [];
@@ -442,11 +446,11 @@ export class Beds {
     return { ...all, pieces: pieces.length > 2 ? [...pieces, ...pieces.filter(p => votes.get(p) === 'Love')] : pieces };
   }
   private deal(id: string, { pieces }: BedSong): Shuffle {
-    const all = this.songs?.[id]?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
+    const all = this.known(id)?.pieces ?? pieces, how = pieces.map(a => pieces.map(b => rub(a, b, all.indexOf(b))));
     return new Shuffle(pieces.length, this.random, (a, b) => how[a][b], (a, b) => pieces[a] === pieces[b]);
   }
   /** Nothing is left that you do not hate. A song never goes silent, so then all of it plays. */
-  get allHated(): boolean { return !!this.songs?.[this.id]?.pieces.every(p => this.vote(p.file) === 'Pass'); }
+  get allHated(): boolean { return !!this.known(this.id)?.pieces.every(p => this.vote(p.file) === 'Pass'); }
   /** What is playing now, as the id you vote on. */
   get current(): string | undefined { return this.song?.voices.length ? bedId(this.song.voices[0].piece.file) : undefined; }
   /** You voted. A piece you hate goes out over three seconds and another comes in. One that only waits its turn is dropped unheard. */
