@@ -10,6 +10,16 @@ export interface Vista {
   hills: number; beams: number; mist: number;
   /** How large the sun or the moon stands there, against the usual. */
   disc: number;
+  /** How strongly it shines, against the usual. */
+  orb?: number;
+  /** It is dusk or night there at every hour: made to fall asleep in, or lit from below. */
+  dim?: true;
+  /** The floor: its hollows, its crests, its moss. Lullaby's lilac sand unless told. */
+  soil?: readonly [V3, V3, V3];
+  /** 0..1: how full of stars the water is far away, and how much gold dust lies on the floor. */
+  stars?: number;
+  /** Every second lamp or so has this colour instead of `pearl`. */
+  pearl2?: V3;
   /** What grows there, and nothing else does. */
   grows: readonly string[];
   /** Lamps, pearls and shells: their colour, and how strongly they burn by day and at night. */

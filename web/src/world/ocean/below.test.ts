@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { clouds, type GL } from '../ride/gl';
 import { realmOf, slide, under } from './below';
 import { Drive } from './drive';
-import { around, Ground, GROUND, homesFrom, isOf, KINDS, type Kind, PLACES, PLANT, type Stand, UP, wayTo } from './ground';
+import { around, Ground, GROUND, groundSource, homesFrom, isOf, KINDS, type Kind, PLACES, PLANT, type Stand, UP, wayTo } from './ground';
 import { BED } from './layers';
 
 // The floor of the ocean itself, out of the same numbers as in the app.
@@ -70,6 +70,11 @@ describe('one floor, drawn and swum over', () => {
       if (Math.hypot(...wayTo('ice', x, z)) < 58) expect(Math.abs(read('roof', at) as number - g.roof(x, z)), `roof at ${x} ${z}`).toBeLessThan(.02);
     }
     expect(n).toBeGreaterThan(700);
+  }, 60000);
+  it('and in the world of the ice, which has a floor and a vault of its own', () => {
+    const read = reader(groundSource('const float basin=4.;')), own = new Ground((g as unknown as { a: Float32Array }).a); own.world = 'ice'; let hall = 0, n = 0;
+    for (let x = -130; x < 380; x += 17.3) for (let z = -120; z < 120; z += 19.7) { n++; expect(Math.abs(read('land', [x, z]) as number - own.land(x, z)), `land at ${x} ${z}`).toBeLessThan(.02); expect(Math.abs(read('roof', [x, z]) as number - own.roof(x, z)), `roof at ${x} ${z}`).toBeLessThan(.02); if (own.roof(x, z) - own.land(x, z) > 9) hall++; }
+    expect(hall / n).toBeGreaterThan(.95);
   }, 60000);
   it('the world comes round again without a seam', () => { for (const [x, z] of spots) { expect(g.land(x + 1000, z)).toBeCloseTo(g.land(x, z), 2); expect(g.land(x, z - 1000)).toBeCloseTo(g.land(x, z), 2); } });
 });

@@ -275,7 +275,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   const surveyAll = (sight: number, dist: number) => { if (moved.size > 6000) moved.clear(); for (const k of kinds) survey(k, sight, dist, true); };
   function rocks(): void {
     pillars.length = ground.moons.length = ground.arches.length = ground.columns.length = 0;
-    for (const id of ['arch', 'ice-arch', 'deep-arch']) {
+    for (const id of ['arch', 'ice-arch', 'deep-arch', 'ice-gate', 'fire-gate', 'night-bower']) {
       for (const q of stands.get(id)?.all ?? []) {
         if (Math.hypot(q.x - drive.x, q.z - drive.z) > 28) continue;
         ground.arches.push(q);
@@ -287,7 +287,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
         }
       }
     }
-    for (const q of stands.get('moon-gate')?.all ?? []) {
+    for (const id of ['moon-gate', 'great-ring']) for (const q of stands.get(id)?.all ?? []) {
       if (Math.hypot(q.x - drive.x, q.z - drive.z) > 34) continue;
       ground.moons.push(q);
       for (const [at_, r, top] of [[.36, .115, .84], [-.375, .07, .45]]) pillars.push({ x: q.x + Math.cos(q.a) * at_ * q.s, z: q.z - Math.sin(q.a) * at_ * q.s, r: r * q.s, top: q.y + q.s * top });
@@ -841,11 +841,11 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     if (watery && paint.sky) { gl.depthMask(false); draw(paint.sky, com); }
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
     if (!high && paint.orb) {
-      cover(); const moon = clamp((night - .15) / .5), rim = own ? apply(V, [Math.sin(az), .025, -Math.cos(az)]) : V, level = own ? -rim[1] / rim[2] * F + oy - sy : -9, orb = (z: number, burn: number, tone = 1) => { if (own) { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2 * own.disc, z], level, c: P.sunc.map((v, i) => mix(v, [.96, .95, 1][i], moon * .75) * tone), moon, burn: burn * (1 - dark) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; } use(gl, paint.orb, com, { level, box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .88 * dark) * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      cover(); const moon = clamp((night - .15) / .5), rim = own ? apply(V, [Math.sin(az), .025, -Math.cos(az)]) : V, level = own ? -rim[1] / rim[2] * F + oy - sy : -9, orb = (z: number, burn: number, tone = 1) => { if (own) { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2 * own.disc, z], level, c: P.sunc.map((v, i) => mix(v, [.96, .95, 1][i], moon * (own.dim ? .12 : .75)) * tone), moon, burn: burn * (1 - dark) * (own.orb ?? 1) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; } use(gl, paint.orb, com, { level, box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .88 * dark) * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       // What stands close passes before it; the haze far off never cuts it in half.
       orb(1 - .2 / 30, 1); if (clearing > 0) depths.clear(below);
       if (me.kind.glass || clearing > 0) glassy.draw(life.all, { com, tall: h, tier: pace.tier, cam }, me.kind.glass && present() ? { C: mounted, M: body.M, S: me.ride.size, lift: lifted } : undefined);
-      gl.disable(gl.DEPTH_TEST); orb(0, mix(own ? .10 : .42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .42) / .3)), ease(grip)));
+      gl.disable(gl.DEPTH_TEST); orb(0, mix(own ? .10 + .22 * realm[2] : .42, .86, ease(grip)), mix(1, mix(.72, 1.2, clamp((light - .42) / .3)), ease(grip)));
     }
     const sounds = () => paint.mote && paintWeather(weather, brush, ages.spring * ages.much, ages.fish > .3);
     if (!high) sounds();

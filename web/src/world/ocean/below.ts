@@ -208,7 +208,7 @@ export class Depths {
     const { gl } = this, [, deep, ice, fire] = f.realm, many = [1, .8, .55, .35][f.tier]; if (deep < .01 && ice < .01) return;
     const add = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }, over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), here = [((f.x % 1000) + 1000) % 1000, ((f.z % 1000) + 1000) % 1000], s = Math.sin(f.way), c = Math.cos(f.way), view = (x: number, z: number) => [c * x + s * z, c * z - s * x];
     gl.depthMask(false); gl.bindVertexArray(this.none); add();
-    if (this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: ice > deep ? [.16 * ice, 1.1, 13] : [.060 * deep * (1 - .7 * fire), 2.6, 26] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((ice > deep ? 64 : 15) * many)); }
+    if (this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: ice > deep ? f.ground.world ? [.30 * ice, 1.7, 17] : [.16 * ice, 1.1, 13] : [.060 * deep * (1 - .7 * fire), 2.6, 26] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((ice > deep ? 64 : 15) * many)); }
     if (this.need('speck')) {
       const lit = f.com.lit as number[], put = (n: number, box: number[], how: number[], c0: number[], c1: number[]) => { if (n < 1) return; use(gl, this.paint.speck!, f.com, { px: f.tall, box, how, c0, c1 }); gl.drawArrays(gl.POINTS, 0, Math.round(n * many)); };
       const pale = lit.map((v) => .22 + .8 * v);
@@ -219,7 +219,7 @@ export class Depths {
     over();
     // The nearest chimneys smoke.
     if (fire > .01 && this.need('smoke')) {
-      const v = f.stands('fire-chimney').map((q) => ({ q, d: Math.hypot(q.x - f.x, q.z - f.z) })).filter((o) => o.d < 42).sort((a, b) => a.d - b.d).slice(0, VENTS).reverse(), vents = new Float32Array(VENTS * 4), puffs = Math.round(16 * (.4 + .6 * many));
+      const v = [...f.stands('fire-chimney'), ...f.stands('fire-stack')].map((q) => ({ q, d: Math.hypot(q.x - f.x, q.z - f.z) })).filter((o) => o.d < 42).sort((a, b) => a.d - b.d).slice(0, VENTS).reverse(), vents = new Float32Array(VENTS * 4), puffs = Math.round(16 * (.4 + .6 * many));
       v.forEach(({ q }, i) => { const [x, z] = view(q.x + Math.cos(q.a) * .05 * q.s - f.x, q.z - Math.sin(q.a) * .05 * q.s - f.z); vents.set([x, q.y + q.s * .95, z, q.s], i * 4); });
       if (v.length) { use(gl, this.paint.smoke!, f.com, { vents, puffs }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, puffs * v.length); }
     }
