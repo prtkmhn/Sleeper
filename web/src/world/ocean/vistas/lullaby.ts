@@ -16,7 +16,7 @@ export function garden(id: string, index: number, add: Add) {
     if (k === 1) add(side * (8.4 + v), 2, 8 + 2.4 * v, side > 0 ? Math.PI + .5 : -.5);
     if (k === 4) add(-side * 7.5, -7, 4.2 + v, side > 0 ? .4 : Math.PI - .4);
   } else if (id === 'lantern-tree') {
-    if (k === 2) add(side * 16.5, 3, 17 + 3 * v, v * 3);
+    if (k === 2) add(side * 14.6, 3, 17 + 3 * v, v * 3);
     if (k === 3) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) add(s * (13.6 + i), i * 13 - 6, 12.5 + 2 * v - i, index + s + i * 2);
     if (k === 5) add(-side * 13, -4, 11 + 2 * v, index);
     // Young ones, never the same two or three.
