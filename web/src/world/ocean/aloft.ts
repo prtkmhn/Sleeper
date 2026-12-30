@@ -68,7 +68,7 @@ void main(){float h=w.y-${UP.toFixed(1)};if(h<0.)discard;vec3 e=cam-w;float t=le
  vec3 c=al*((mix(shade,top,.30)*(.60+.55*up)+lit*.16)*mix(.38,1.,ao)+mix(sunc,lit,.40)*df*1.18*mix(.55,1.,ao)+lit*.20*(1.-up));if(cloudShape==1.)c*=vec3(1.16,1.02,.88);
  c+=(sunc*.55+al*sunc*thin*1.6)*pow(1.-max(0.,dot(g,e)),2.6)*(.12+.88*pow(away,4.));
  // The sea keeps its foot wet; in the long swell it is white there.
- float s=nz(p*.045+T*.006).r,q=h+(s-.5)*(cloudShape==1.?3.2:.5);c*=mix(vec3(.52,.58,.62),vec3(1.),smoothstep(.0,cloudShape==1.?2.6:.55,q));if(cloudShape==1.)c=mix(c,lit*.86+shade*.12,.85*smoothstep(1.5,.2,h+2.2*(s-.5)+.7*sin(T*.62+p.y*.1))*smoothstep(.34,.60,nz(p*.21-T*.01).g+.2));
+ float s=nz(p*.045+T*.006).r,q=h+(s-.5)*(cloudShape==1.?3.2:.5);c*=mix(vec3(.52,.58,.62),vec3(1.),smoothstep(.0,cloudShape==1.?2.6:.55,q));if(cloudShape==1.)c=mix(c,lit*.86+shade*.12,.85*smoothstep(1.5,.2,h+2.2*(s-.5)+.7*sin(T*.62+p.y*.1))*(.7+.3*smoothstep(.34,.60,nz(p*.21-T*.01).g)));
  // At dawn they stand before the light: blue-violet, with a warm seam.
  if(cloudShape==3.)c=mix(c,mix(shade,top,.25)*(.42+.55*dot(al,vec3(.3,.5,.2)))*(.75+.35*up)+mix(sunc,lit,.3)*(pow(1.-max(0.,dot(g,e)),2.)*.30+.22*df)*(.3+.7*away),.80);
  vec3 L2=lamp-w;c+=al*vec3(1.,.62,.26)*night*exp(-dot(L2,L2)*.02)*.4;
