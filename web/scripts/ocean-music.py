@@ -53,8 +53,10 @@ with sync_playwright() as pw:
     # Native keyboard selection takes the same delayed path as a swipe.
     select = p.get_by_label('Choose a song by name')
     select.focus()
-    select.select_option('study')
-    p.wait_for_function("sessionState().modeId === 'study'", timeout=15000)
+    # One that is not playing now, so that there is something to start.
+    other = 'focus' if p.evaluate('sessionState().modeId') == 'study' else 'study'
+    select.select_option(other)
+    p.wait_for_function('id => sessionState().modeId === id', arg=other, timeout=15000)
     assert p.evaluate('events.songs.length') == 2
     assert before == p.evaluate('scene()')
     # The central title and an upward pull both open the same library.
