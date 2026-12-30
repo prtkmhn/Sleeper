@@ -108,6 +108,11 @@ dialog.start-ride::backdrop { background:none; } .start-ride.gone { opacity:0; t
 /* Asleep: only the dark picture, whatever was open. Woken, all of it comes back slowly. */
 :root[data-asleep] { cursor:none; } :root[data-asleep] :is(.ride,.pages,dialog.sheet-backdrop,dialog.music,.g-foot,.g-centre,.recalls) { opacity:0 !important; transition:opacity 2.4s; }
 :root[data-wakes] :is(.ride,.ride-ui,.pages,dialog.sheet-backdrop,dialog.music,.g-foot,.g-centre,.recalls) { transition:opacity 1.4s; }
+/* a timer is running and nobody touches: the words leave and the sea goes low, over a long slow while */
+:root[data-drowse] { cursor:none; } :root[data-drowse] :is(.ride,.pages,dialog.sheet-backdrop,dialog.music,.g-foot,.g-centre,.recalls) { opacity:0 !important; transition:opacity 8s; }
+:root[data-drowse]:has(.ride.ocean) .garden-gl { opacity:.22; transition:opacity 8s ease; } :root[data-drowse]:has(.ride.ocean) :has(> .garden-gl) { background:#01030a; }
+/* at night the light never comes all the way back while the timer runs, and never quickly */
+:root[data-wakes]:has(.ride.ocean) .garden-gl { transition:opacity 2.4s ease; } :root[data-lowlight]:not([data-drowse],[data-asleep]):has(.ride.ocean) .garden-gl { opacity:.45; }
 
 /* In the old sea, for the map and the Journey: one word brings you back. */
 .ride-back { position:absolute; z-index:6; left:calc(12px + env(safe-area-inset-left)); top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; min-height:58px; padding:0 24px 4px 16px; border:0; border-radius:32px; background:radial-gradient(120% 160% at 40% 0%,#fffbe9,#ffdf9a 70%,#f6bf67); color:#2b1a06; box-shadow:0 4px 22px rgba(0,8,20,.45); font:400 32px/1 var(--hand); cursor:pointer; pointer-events:auto; }

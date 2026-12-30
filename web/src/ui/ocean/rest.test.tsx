@@ -172,3 +172,12 @@ describe('your animal', () => {
     expect(all.mounts.byPlace(m, 'kelp')[0][0]).toBe('kelp'); expect(all.mounts.byPlace(m, 'reef').flatMap(([, l]) => l)).toHaveLength(m.length);
   });
 });
+
+describe('the songs are not a dead end', () => {
+  it('keeps the five words beside the wheel, and has two arrows for who does not swipe', () => {
+    const n = names(page('music'));
+    expect(n).toEqual(expect.arrayContaining(['Song before', 'Song after']));
+    expect(n.some((w) => w === 'Play' || w === 'Pause')).toBe(true);
+    expect(n.join('|')).toContain('Calm');
+  });
+});

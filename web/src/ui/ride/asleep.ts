@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isNight } from '../../night/rest';
 import { getSession } from '../../state/session';
 
 /** So long nobody touches it after it was woken: then it was only a hand in the dark, and it is night again. */
@@ -46,4 +47,26 @@ export function useAsleep(dark: boolean, wake: () => void, again: () => void) {
     addEventListener('pointerdown', touched); addEventListener('keydown', touched);
     return () => { clearTimeout(left.current); removeEventListener('pointerdown', touched); removeEventListener('keydown', touched); };
   }, []);
+}
+
+/** So long with a timer running and no touch, and the screen is put out of the way. */
+export const DROWSY = 30000;
+/** A timer is set and the phone has been put down: the picture goes low and the words leave, long before the music ends (pages.css, data-drowse).
+ *  The first touch only brings the light back, slowly. It presses nothing, so nothing starts or stops in the dark. */
+export function useDrowse(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    const root = document.documentElement;
+    let t = 0, w = 0;
+    const arm = () => { clearTimeout(t); t = window.setTimeout(() => { if (!document.querySelector('input:focus,textarea:focus')) root.dataset.drowse = ''; else arm(); }, DROWSY); };
+    const lift = () => { if (!('drowse' in root.dataset)) return false; delete root.dataset.drowse; root.dataset.wakes = ''; if (isNight(Date.now())) root.dataset.lowlight = ''; clearTimeout(w); w = window.setTimeout(() => { delete root.dataset.wakes; }, SLOW); return true; };
+    const touch = (e: Event) => {
+      arm();
+      if (!lift()) return;
+      e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); else swallow();
+    };
+    arm();
+    addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
+    return () => { clearTimeout(t); lift(); delete root.dataset.lowlight; removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); };
+  }, [on]);
 }
