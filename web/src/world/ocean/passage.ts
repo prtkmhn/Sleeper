@@ -44,7 +44,7 @@ export class Passage {
     const sky = layerOf(world) === 'sky', deep = layerOf(world) === 'deep';
     // In the wide air it turns less, and only on every other stretch: what stands there is large, and wants to be seen whole from afar.
     const heading = from.angle + (!sky ? 1 : index % 2 || !index ? 0 : .5) * (.42 * Math.sin(a) + .23 * Math.cos(.63 * a));
-    const r = Math.max(least, sky ? 54 : 0, seconds * speed * .93);
+    const r = Math.max(least, world === 'ocean' ? 54 : 0, seconds * speed * .93);
     let best = -Infinity, px = from.x, pz = from.z, angle = heading;
     for (let i = -3; i <= 3; i++) {
       const b = heading + .12 * i, X = from.x + r * Math.sin(b), Z = from.z - r * Math.cos(b);
@@ -70,7 +70,7 @@ export class Passage {
         if (d < 110 && ahead(p) > .80 * d) break;
         this.queue.shift();
       }
-      if (!this.queue.length) this.lay(world, floor, { x, z, angle: way }, speed, this.sequence ? 40 : layerOf(world) === 'sky' ? 105 : 0);
+      if (!this.queue.length) this.lay(world, floor, { x, z, angle: way }, speed, this.sequence ? 40 : world === 'ocean' ? 105 : 0);
       this.target = this.queue[0]; this.turned = this.elapsed;
     } else if (ahead(this.target) < .5) { this.queue.shift(); this.target = this.queue[0]; this.turned = this.elapsed; }
     // Over the sea you see far. In Ocean the way is known as far as the eye goes, or a stack would already stand where it is to lead.
