@@ -60,7 +60,8 @@ export class Rider {
     this.strokes = Math.max(0, this.strokes - dt); this.hand += ((this.strokes > 0 ? 1 : 0) - this.hand) * Math.min(1, dt * 3.2);
     // You look where you go, after whoever you touched, down at your animal while you stroke it, and sometimes just around.
     if ((this.glanced -= dt) < 0) { this.glance = this.glance ? 0 : (Math.sin(t * 3.1) > 0 ? 1 : -1) * (.35 + .4 * Math.abs(Math.sin(t))); this.glanced = this.glance ? 2.2 : 6 + 7 * Math.abs(Math.sin(t * 5.3)); }
-    const yaw = o.look ? clamp(o.look[0], -1.25, 1.25) : .62 * o.ask + this.glance * (1 - Math.abs(o.ask)) * k, nod = o.look ? clamp(o.look[1], -.5, .5) : .42 * this.hand - .20 * o.rest - .35 * o.climb + .10 * this.low[0];
+    // In a sharp turn the eyes go back to the way for most of it.
+    const yaw = o.look ? clamp(o.look[0], -1.25, 1.25) * (1 - .7 * Math.abs(o.ask)) + .4 * o.ask : .62 * o.ask + this.glance * (1 - Math.abs(o.ask)) * k, nod = o.look ? clamp(o.look[1], -.62, .5) : .42 * this.hand - .20 * o.rest - .35 * o.climb + .10 * this.low[0];
     spring(this.head[0], yaw, o.look ? 7 : 4.5, dt); spring(this.head[1], nod, 5, dt);
     // The lantern swings by itself: it stays behind when you speed up and flies out in a turn.
     const faster = clamp((o.speed - this.had) / Math.max(dt, .004), -6, 6); this.had = o.speed;

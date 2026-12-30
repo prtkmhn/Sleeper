@@ -40,7 +40,9 @@ type Rest = Partial<Pick<Species, 'body' | 'glass' | 'way' | 'side' | 'lamps' | 
 const sp = (id: string, name: string, size: number, gait: Gait, swim: V4, wave: V4, [pace, dash, agile]: V3, flex: V3, many: number, glide: number, answer: Answer, more: Rest = {}): Species => ({ id, name, size, body: id, way: 'swim', side: 0, gait, swim, wave, pace, dash, agile, flex, many, glide, answer, ...more });
 
 // ---- one wave runs down each body: how long it is, where it begins, how suddenly it grows, how much the head goes against it
-const WHALE: V4 = [2.0, .30, 1.7, .10], DOLPHIN: V4 = [2.6, .26, 1.8, .16], SHARK: V4 = [4.4, .22, 1.5, .10], TUNA: V4 = [3.2, .55, 1.6, .05], REEF: V4 = [3.2, .42, 1.5, .06], SEAL: V4 = [3.4, .34, 1.3, .12], STIFF: V4 = [1.5, .5, 1.5, .03];
+const WHALE: V4 = [1.9, .22, 1.65, .11], DOLPHIN: V4 = [2.4, .18, 1.7, .19], SHARK: V4 = [4.4, .22, 1.5, .10], TUNA: V4 = [3.2, .55, 1.6, .05], REEF: V4 = [3.4, .36, 1.5, .08], STIFF: V4 = [1.5, .5, 1.5, .03];
+/** Seals and otters are all spine: they bend from the shoulders on. */
+export const SEAL: V4 = [3.1, .10, 1.2, .20];
 const wild = (id: string) => `wild-${id}`;
 const bird = (id: string, size: number, frequency: number, glide: number, many: number, answer: Answer): Species =>
   sp(id, id, size, 'flight', [0,.78,1,frequency], STIFF, [1.9,5.3,2.4/(.9+size*.38)], [.2,.08,.12],
@@ -67,7 +69,7 @@ export const KIND: Record<string, Species> = Object.fromEntries([
   sp('dolphin', 'dolphin', 1.45, 'cruise', [.135, .30, 2.7, 0], DOLPHIN, [2.4, 7.2, 1.9], [.05, .34, .42], 2, .35, 'breach', { way: 'porpoise' }),
   // ---- seals, otters, somebody without gills
   sp('seal', 'seal', 1.9, 'cruise', [.150, .20, 2.4, 0], SEAL, [1.9, 5.6, 2.0], [0, .62, .5], 1, .40, 'spin', { side: 1 }),
-  sp('seaLion', 'sea lion', 2.0, 'lion', [.035, .95, 1.5, 2.0], SEAL, [2.0, 6.0, 2.0], [0, .62, .5], 1, .45, 'chase'),
+  sp('seaLion', 'sea lion', 2.0, 'lion', [.075, .95, 1.5, 2.0], SEAL, [2.0, 6.0, 2.0], [0, .62, .5], 1, .45, 'chase'),
   sp('divingOtter', 'otter', 1.1, 'cruise', [.125, .12, 3.1, 0], SEAL, [1.5, 4.4, 1.9], [0, .55, .45], 1, .30, 'back'),
   sp('seaOtter', 'sea otter', 1.05, 'cruise', [.105, .12, 2.8, 0], SEAL, [1.4, 4.0, 1.8], [0, .50, .45], 1, .30, 'back', { body: 'divingOtter' }),
   sp('freediver', 'freediver', 1.35, 'cruise', [.150, 0, 2.2, 0], [2.7, .40, 1.2, .14], [1.3, 2.6, 1.3], [.12, .30, .30], 1, .45, 'spin', { body: wild('freediver') }),

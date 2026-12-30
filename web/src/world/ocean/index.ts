@@ -425,7 +425,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     pose(turned,nod+me.nod,lie,body.M);
     body.S = me.ride.size;
     // You lean before it does, bend low when it is fast, and look after whoever you touched.
-    const base = -helm.bank * (.30 + .24 * sharp) * k, face = watched && time < watchedTo ? life.of(watched.id) : undefined, to = face && seen(face.p, drive);
+    const base = -helm.bank * (.30 + .24 * sharp) * k, face = watched && time < watchedTo ? life.of(watched.id) : life.visitor, to = face && seen(face.p, drive);
     rider.step(dt, { ask: stick ? hold.x : helm.head, lies: helm.bank, speed, fast: swim.fast, full, climb: angle, push: swim.push, rest: Math.max(rest, calm), still, look: to ? [Math.atan2(to[0] - body.C[0], -to[2]) - turned, -Math.atan2(to[1] - body.C[1] - .9, Math.hypot(to[0] - body.C[0], to[2]))] : null, turn: drive.rate });
     rider.wear.bow[1] += weather.leans(drive.way);
     pose(turned + rider.yaw, angle * .8 - .02 + rider.nod, base + rider.roll, sit.M);
@@ -924,7 +924,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     touched(to, nx, ny, strength = 1) {
       wake();
       if (to.on === 'whale') { glow[to.band] = Math.max(glow[to.band], 1.15 * strength); const p = apply(body.M, curves([QUARTER[to.band], 0, 0], arc).map((v) => v * body.S)); spray.burst(JOY, p.map((v, i) => v + body.C[i] + (i === 1 ? .16 * body.S : 0)), Math.round(9 * strength), .55, .35, .8, .8); }
-      else if (to.on === 'calf') { const a = life.of(to.who ?? -1); if (a) { a.glow = Math.max(a.glow, .9 * strength); watched = a; watchedTo = time + 3.2; } }
+      else if (to.on === 'calf') { const a = life.of(to.who ?? -1); if (a) { life.notice(a); watched = a; watchedTo = time + 3.2; } }
       else { const p = floorAt(nx * asp, ny); if (p) { ring = [p[0], p[2], 0, .8 * strength]; if (strength > .5) spray.burst(stirOf(realm) ?? (kel > .5 ? KELP : REEF).stir!, [p[0], p[1] + .1, p[2]], Math.round(12 * strength), 1.1, .5, 1.3); } }
     },
     finger(nx, ny = 0) { wake(); finger = nx === null ? null : [nx, ny]; if (finger) {
