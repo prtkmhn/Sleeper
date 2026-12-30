@@ -22,6 +22,7 @@ import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import { Spray, type Trail } from '../ride/spray';
 import { type Body, type Need, Workshop } from '../ride/workshop';
 import { Above, PELT } from './above';
+import { Isles, sunOver } from './aloft';
 import { Ages, ageOf, STAGE } from './ages';
 import { BODIES, paintRain, paintWeather } from './bodies';
 import { cruiseAt, MAX_ROLL, Voyage } from './passage';
@@ -103,7 +104,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   if (portrait) {
     if (!portrait.glass) shop.prime([firstBody(portrait.body)]);
   } else shop.prime(me.kind.glass ? [firstRider] : [firstBody(me.kind.body), firstRider]);
-  const none = gl.createVertexArray()!, above = new Above(gl, none, half);
+  const none = gl.createVertexArray()!, above = new Above(gl, none, half), isles = new Isles(gl, none);
   const firstSky = skyWorld(at);
   const plan = opening(homeAt(at), best, ENDLESS, { ...rained(SHADERS),
     body: [GAIT_VS, PELT], hollow: [GAIT_VS, 'void main(){}'] });
@@ -183,6 +184,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     out.push({ id: 'rider', details: [lite ? .7 : 1], wide: Math.round(clamp(YOU * metre * 2.3, 130, 420)), rough: firstRider });
     const pal = (k: Species): Need[] => k.glass || out.some((n) => n.id === k.body) ? [] : [{ id: k.body, details: [k.size > 2.4 ? .2 : .22, .11], fit: { most: k.many > 2 ? lite ? 2400 : 4400 : k.size > 2.4 ? lite ? 8000 : 14000 : lite ? 6000 : 10000, along: .8, below, slim: 2.2 }, wide: near(k.size, k.many > 2 ? 300 : k.size > 2.4 ? 760 : 560) }], pals = (CAST[at] ?? CAST.focus).map((f) => pal(KIND[f.kind])), past = next ? pal(next) : [];
     const stands = (home: string) => [...KINDS, PLANT].filter((k) => isOf(k, [home]) && grows(at, k)).map((k): Need => { const id = k.as ?? k.id, kelp = id.startsWith('kelp'), low = /^(deep|moon|lantern|great|night|sleep|fire|ice|whale|weed|grass)/.test(id); return { id, details: VISTAS[at] && k.size[1] > 8 ? id === 'lantern-tree' ? [.75, .26] : [1, .4] : low ? k.size[1] > 12.5 ? (id === 'fire-chimney' ? [.37, .06] : [.7, .14]) : [.32, .04] : [kelp ? .3 : 1, kelp ? .01 : 0], fit: { below: .6 }, wide: Math.round((k.paint ?? 420) * clamp(high / 1519 * .85, .4, 1)), most: lite ? 4e5 : 9e5 }; });
+    if (skyWorld(at)) out.push(...isles.needs(at, high, lite));
     out.push(...pals.flat(), ...homes.slice(0, 1).flatMap(stands), ...past, ...homes.slice(1).flatMap(stands));
     for (const { kind } of life.sounds!) if (KIND[kind]) out.push(...pal(KIND[kind]));
     if (out_) out.push(...CROSS.flatMap((c) => pal(KIND[c.id])));
@@ -195,7 +197,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   const heavens = () => layerOf(at) === 'sky' ? at : Object.keys(PLACES).filter((k) => PLACES[k].home === 'sky').sort((a, b) => Math.hypot(...wayTo(a, drive.x, drive.z)) - Math.hypot(...wayTo(b, drive.x, drive.z)))[0];
   above.over(heavens(), true);
   const greens = () => { const id = homeAt(at) === 'kelp' ? at : Object.keys(PLACES).filter((k) => PLACES[k].home === 'kelp').sort((a, b) => Math.hypot(...wayTo(a, drive.x, drive.z)) - Math.hypot(...wayTo(b, drive.x, drive.z)))[0]; return KELP.places[id].stops ?? KELP.stops; };
-  let last = 0, asp = 1, maxFps = 30, sunH = .56, sunGo = .56, dark = 0, darkGo = 0, drift = 0, stick: Stick | null = null, hold: Stick = { x: 0, y: 0 };
+  let here = 0, last = 0, asp = 1, maxFps = 30, sunH = .56, sunGo = .56, dark = 0, darkGo = 0, drift = 0, stick: Stick | null = null, hold: Stick = { x: 0, y: 0 };
   const gaze = new Eye();
   let go = 0, run = 0, full = .5, fullGo = .5, far = 0, V = viewOf(PITCH, 0), roll = 0, kel = ground.leaves(drive.x, drive.z), look = [0, 0, 0, 0], arrive = 0, eyeY = 2, down = PITCH, lift = 0, wet = !drive.dry, day = dayAt(new Date().getHours()), dayGo = day, hour = new Date().getHours(), looked = 0;
   let highlighted: number | null = null;
@@ -293,6 +295,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       for (const [at_, r, top] of [[.36, .115, .84], [-.375, .07, .45]]) pillars.push({ x: q.x + Math.cos(q.a) * at_ * q.s, z: q.z - Math.sin(q.a) * at_ * q.s, r: r * q.s, top: q.y + q.s * top });
     }
     for (const k of KINDS) if (k.thick) for (const s of stands.get(k.id)?.all ?? []) if (Math.abs(s.x - drive.x) + Math.abs(s.z - drive.z) < 26 && s.s > 2) pillars.push({ x: s.x, z: s.z, r: s.s * k.thick, top: s.y + s.s * (k.thick < .3 ? .95 : .5) });
+    if (drive.aloft) isles.pillars(pillars, drive.x, drive.z);
     ground.columns.push(...pillars);
   }
   // ---- sheets of small fish: some out in the open, some at home over the great rocks
@@ -367,6 +370,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
   }
 
   function arriveIn(id: string) {
+    here = 0;
     at = voyage.at = ground.world = id;
     drive.enter(at, ground);
     wet = !drive.dry;
@@ -387,7 +391,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       ocean.onPlace?.(at);
       farGo = 0;
     }
-    time += dt; blend = Math.min(1, blend + dt / 5);
+    time += dt; here += dt; blend = Math.min(1, blend + dt / 5);
     const still = calmly.matches ? .35 : 1;
     if (present()) {
       if (!arrive && !performance.getEntriesByName('carrier-ready').length) performance.mark('carrier-ready');
@@ -509,6 +513,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
       const lx = c * dx + s * dz, lz = c * dz - s * dx, room = Math.hypot(lx, lz, q.p[1] - drive.y); q.scare = toward(q.scare, room < 2.6 ? 1 : 0, dt * (room < 2.6 ? 4 : .7));
       if (d > 38 || lz > 9) { const a = drive.way + (Math.random() - .5) * .7, r = 24 + Math.random() * 10; q.p = [drive.x + Math.sin(a) * r, 0, drive.z - Math.cos(a) * r]; q.p[1] = mix(ground.land(q.p[0], q.p[2]) + 1.6, UP - 1.6, .15 + .6 * Math.random()); q.way = drive.way + (Math.random() - .5) * 2.4 + Math.PI * (Math.random() < .5 ? 1 : 0); q.scare = 0; }
     }
+    if (skyWorld(at)) isles.survey(at, drive.x, drive.z, time, drive.passage);
     survey(kinds[turnOf], TIERS[pace.tier][1], dist); turnOf = (turnOf + 1) % kinds.length;
   }
   /** Another one takes you: this one dives away under you and swims off like everybody else, that one comes up from below. */
@@ -725,7 +730,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     tintWorld(P, habitat.dye, hour, day, settling);
     lampsNear();
     // The sun or the moon. It hangs in the water ahead of you, whichever way you look, and its height is the time.
-    const own = VISTAS[at], el = own ? setting(sunH) : mix(13.1, 31, sunH) * DEG - .28 * settling, az = Math.atan((own ? .46 * Math.min(asp, .9) : .30 * asp) / F) - drift + .11 * Math.sin((hour - 12) * Math.PI / 12), sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
+    const own = VISTAS[at], el = own ? setting(sunH) : sunOver(skyWorld(at) ? at : '', sunH, here) * DEG - .28 * settling, az = Math.atan((own ? .46 * Math.min(asp, .9) : .30 * asp) / F) - drift + .11 * Math.sin((hour - 12) * Math.PI / 12), sun: V3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], sv = apply(V, sun), sx = -sv[2] > .05 ? sv[0] / -sv[2] * F : Math.sign(sv[0]) * 9, sy = -sv[2] > .05 ? sv[1] / -sv[2] * F : .5;
     const R = .058; let ox = clamp(sx, -asp + R * 1.9, asp - R * 1.9), oy = clamp(sy, high ? -.95 : own ? -.6 : .10 - .34 * settling, .72);
     // In the sky too the clock is never out of sight: the sun itself comes in as far as it must.
     if (high || Math.abs(ox - sx) + Math.abs(oy - sy) > .0001) ray(ox, oy).forEach((v, i) => { sun[i] = v; });
@@ -851,7 +856,12 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     if (!high) sounds();
     gl.depthMask(true);
     if (airy) {
-      above.draw(com, through, [wx - drive.x, wz - drive.z]); cover();
+      above.draw(com, through, [wx - drive.x, wz - drive.z], skyWorld(at) ? isles.stand(drive.x, drive.z, drive.way, [wx, wz]) : undefined, skyWorld(at) ? (p) => {
+        cover(); isles.draw(p.thing, com, bodies, drive.x, drive.z, drive.way, cam, time);
+        const whale = KIND.humpback, pod = isles.whales(time, drive.x, drive.z, drive.way, calmly.matches ? .35 : 1), b = bodies.get(whale.body); shape = paint.body;
+        if (b) for (const q of pod) animal(b, { gait: gaitOf(whale.gait), K: [whale.swim[0], whale.swim[1], whale.side, 0], wave: whale.wave, act: NONE4, hub: whale.hub ?? hubsOf(whale.body, whale.gait), ph: q.ph, M: pose(q.way, q.nod, q.roll), C: q.C, S: q.S, lift: NONE4, A: 1, arc: NONE3, bow: NONE2, turnHead: NONE3, dry: 0 }, undefined, true);
+        cover(); gl.depthMask(false); isles.breath(p.spume, com); gl.depthMask(true);
+      } : undefined); cover();
       // Depth first, then light: their feet fade into the clouds, and no far fin shines through a near one.
       if (!skyWorld(at)) {
         gl.colorMask(false, false, false, false); shape = paint.hollow; all(true);
@@ -1059,7 +1069,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     start() { if (running || lost || document.hidden) return; contact.listen(); meter?.resume(); running = true; last = 0; pace.restart(); raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); contact.reset(); contact.free(); meter?.pause(); },
     stats: () => ({ level: pace.tier, crisp: 0, frameMs: pace.frameMs, width: canvas.width, height: canvas.height, fps: pace.fps, animals: 1 + life.all.length, maxAnimals: 30, groups: 0, medianMs: pace.frameMs, medianCpuMs: 0 }),
-    destroy() { contact.free(); meter?.free(); running = false; cancelAnimationFrame(raf); lost = true; shop.stop(); glassy.free(); lens.free(); little?.free(); mist.free(); spray.free(); above.free(); delete document.documentElement.dataset.veil; gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    destroy() { contact.free(); meter?.free(); running = false; cancelAnimationFrame(raf); lost = true; shop.stop(); glassy.free(); lens.free(); little?.free(); mist.free(); spray.free(); above.free(); isles.free(); delete document.documentElement.dataset.veil; gl.deleteTexture(lattice); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
   if (lost) throw new Error('lost');
   if (host.scene) scene_(host.scene);
