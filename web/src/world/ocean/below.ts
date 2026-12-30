@@ -10,6 +10,7 @@ import { clamp, ease, mix, palette, type Palette } from '../ride/sky';
 import type { Trail } from '../ride/spray';
 import { dice, type Ground, isles, type Stand } from './ground';
 import { UP, wayTo } from './layers';
+import { VISTAS } from './vista';
 import { AIR, endless, RING, type ringsOf, SEA } from './water';
 
 // ---- light
@@ -39,7 +40,8 @@ export const realmOf = (x: number, y: number, z: number, ground?: Ground): [numb
   return [mix(-1.2, Math.min(-1.2, y + 2), deep), deep, ice * (1 - deep), fire * deep];
 };
 /** The light where you are: that of the shelf (`shelf`) as far as you are up there. `light`: 0 the time is up .. 1. */
-export function tones(shelf: Palette, light: number, x: number, z: number, [, deep, ice, fire]: readonly number[]): Palette {
+export function tones(shelf: Palette, light: number, x: number, z: number, [, deep, ice, fire]: readonly number[], world = ''): Palette {
+  if (VISTAS[world]) return palette(light, VISTAS[world].stops);
   const P = blend(shelf, palette(light, ICE), ice);
   if (deep <= 0) return P;
   // The nearest garden gives most of the light; between two of them it is neither.

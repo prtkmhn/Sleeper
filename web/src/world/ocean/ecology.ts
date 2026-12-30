@@ -23,7 +23,7 @@ export const habitats: Record<string, Habitat> = {
   rain:        garden([.78,.91,1.12], 'kelp-boulder','kelp-anemones', 4.7,'banks'),
   nature:      garden([.91,1.16,.86], 'kelp-urchins','kelp-holdfast', 1.45,'grove'),
   sleep:       garden([.90,.84,1.15], 'deep-pen','deep-lily', 3.7,'grove'),
-  lullaby:     garden([.94,1.07,1.22], 'great-lily','deep-bells', 6.6,'crescent'),
+  lullaby:     garden([.94,1.07,1.22], 'lantern-tree','night-bells', 8.4,'crescent'),
   hibernation: garden([.76,1.12,1.12], 'deep-bamboo','deep-gum', 6.8,'banks'),
   odyssey:     garden([1.18,.90,1.19], 'deep-spire','deep-whips', 16,'steps'),
   ice:         garden([.87,1.12,1.26], 'ice-shards','ice-lily', 3.6,'grove'),
@@ -53,6 +53,27 @@ export function plantBed(h: Habitat, id: string, index: number, size: number,
       case 'banks': x = (dx + .7*(1+Math.cos(a*2)))*(j%2 ? 1 : -1); z *= 1.4; break;
     }
     add(sign*x, z + .43*seed, scale*k);
+  }
+}
+
+/** What waits along the way through the moon garden, one after the other, about every twenty-five seconds. The great things take turns, and each comes
+ *  back turned round, larger or smaller, on the other side, with other company: twelve sights in a row before any of them has been seen before.
+ *  `add`: metres across the way and along it, its size, and how it is turned. */
+export function moonGarden(id: string, index: number, add: (across: number, forward: number, size: number, turn?: number) => void) {
+  const k = index % 6, round = Math.floor(index / 6), side = (index + round) % 2 ? -1 : 1, v = .5 + .5 * Math.sin(index * 2.4 + 1);
+  if (id === 'moon-gate') {
+    // You swim through the hollow of it; its middle lies a little beside the middle of the whole.
+    if (k === 0) { const s = 20 + 3 * v; add(side * .105 * s, 0, s, side > 0 ? 0 : Math.PI); }
+    if (k === 5) add(side * 17, 5, 15 + 3 * v, side * .75);
+  } else if (id === 'great-shell') {
+    if (k === 1) add(side * (8.4 + v), 2, 8 + 2.4 * v, side > 0 ? Math.PI + .5 : -.5);
+    if (k === 4) add(-side * 7.5, -7, 4.2 + v, side > 0 ? .4 : Math.PI - .4);
+  } else if (id === 'lantern-tree') {
+    if (k === 2) add(side * 11.5, 3, 17 + 3 * v, v * 3);
+    if (k === 3) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) add(s * (9.4 + i), i * 13 - 6, 12.5 + 2 * v - i, index + s + i * 2);
+    if (k === 5) add(-side * 10, -4, 11 + 2 * v, index);
+  } else if (id === 'sleep-stones') {
+    if (k === 1 || k === 4) for (let i = 0; i < 3; i++) add(side * (6.5 + 2.6 * i), -5 - i * 1.7, 2.4 + 1.3 * Math.abs(Math.sin(i * 2 + index)), i * 2.1);
   }
 }
 
