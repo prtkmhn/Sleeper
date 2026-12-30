@@ -42,8 +42,8 @@ export class Speaker {
   /** Called often. Writes down what comes next, one line at a time. */
   tick(): void {
     const { room } = this; if (!room || !this.bus || this.busy) return; const now = room.ctx.currentTime;
-    // The last one stays, to know which line it was.
-    while (this.said.length > 1 && this.said[0].to < now) this.said.shift();
+    // The last one stays until the next begins, to know which line it was.
+    while (this.said.length > 1 && this.said[1].from <= now) this.said.shift();
     if (this.over) { if (now >= this.free) { this.halt(0); this.on.end(); } return; }
     if (this.free - now > AHEAD) return;
     const it = this.again.shift() ?? this.talk.next(); if (!it) { this.over = true; return; }

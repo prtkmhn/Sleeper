@@ -17,7 +17,9 @@ beforeEach(async () => {
 });
 afterEach(() => { v.stopVoice(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const pass = async (seconds: number) => { for (let t = 0; t < seconds; t += .5) { h.ctx.currentTime += .5; await vi.advanceTimersByTimeAsync(500); } };
-const together = () => air.some((a, i) => air.some((b, j) => i < j && a.from < b.to && b.from < a.to));
+/** What really sounded: a line that was only written ahead and then taken back has no length. */
+const sounded = () => air.filter((l) => l.to > l.from);
+const together = () => sounded().some((a, i, all) => all.some((b, j) => i < j && a.from < b.to && b.from < a.to));
 
 it('says nothing by itself, also when it spoke last time', async () => { v.speak('calm'); v.stopVoice(); expect(v.voice()).toMatchObject({ on: null, last: 'calm' }); air = []; vi.resetModules(); v = await import('./voice'); expect(v.voice()).toMatchObject({ on: null, last: 'calm' }); await pass(60); expect(air).toHaveLength(0); });
 it('starts the music when it was silent, and leaves it alone when it plays', () => { v.speak('calm'); expect(h.toggles).toBe(1); v.speak('sleep'); expect(h.toggles).toBe(1); });
@@ -32,4 +34,4 @@ it('says good night with the timer: no new line late in the fade, and it does no
 });
 it('ends a guide by itself and leaves the music playing', async () => { v.speak('water'); await pass(15 * 60); expect(air).toHaveLength(32); expect(v.voice().on).toBeNull(); expect(h.s.playing).toBe(true); expect(h.music.at(-1)).toBe(1); });
 it('says in plain words when its files are missing, and the music goes on', async () => { files = false; v.speak('calm'); await pass(10); expect(v.voice()).toMatchObject({ on: null, trouble: v.NOT_HERE }); expect(h.s.playing).toBe(true); expect(air).toHaveLength(0); });
-it('keeps the place in a guide when somebody else goes on reading', async () => { v.speak('water'); await pass(60); const n = air.length; v.setWho('theo'); expect(v.voice()).toMatchObject({ on: 'water', who: 'theo' }); await pass(15 * 60); expect(air.length).toBeGreaterThan(n); expect(air.length).toBeLessThanOrEqual(32 + 3); expect(together()).toBe(false); });
+it('keeps the place in a guide when somebody else goes on reading', async () => { v.speak('water'); await pass(60); const n = air.length; v.setWho('theo'); expect(v.voice()).toMatchObject({ on: 'water', who: 'theo' }); await pass(15 * 60); expect(air.length).toBeGreaterThan(n); expect(sounded().length).toBeLessThanOrEqual(32 + 2); expect(sounded().length).toBeGreaterThanOrEqual(32); expect(together()).toBe(false); });

@@ -35,7 +35,7 @@ def plain(t):
     t = ' '.join(t.split())
     for a, b in same.items(): t = re.sub(rf'\b{re.escape(a)}\b', b, t)
     # What sounds the same is the same: nobody can hear whether it was the sea or the letter.
-    return [{'c': 'sea', 'too': 'to', 'two': 'to', "you're": 'your'}.get(w, w) for w in t.split()]
+    return [{'c': 'sea', 'too': 'to', 'two': 'to', 'flower': 'flour', "you're": 'your'}.get(w, w) for w in t.split()]
 
 def errors(want, got):
     a, b = plain(want), plain(got)
