@@ -42,5 +42,9 @@ describe('the service worker', () => {
     w.asked.length = 0; await w.get('/beds/rain-1.m4a?v=new'); expect(w.asked).toEqual([]);
   });
   it('keeps the extra songs beside the others', async () => { const w = worker({}); await w.get('/auditions/autumn-1.m4a'); expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/auditions/autumn-1.m4a')]); });
+  it('keeps the spoken lines through a new version, one file of each name', async () => {
+    const w = worker({ 'lull-spoken': { '/voice/anna-calm.voice?v=a': 'old' } }); await w.tell('install'); await w.tell('activate'); expect(w.all.get('lull-spoken')!.size).toBe(1);
+    await w.get('/voice/anna-calm.voice?v=b'); expect([...w.all.get('lull-spoken')!.keys()]).toEqual([url('/voice/anna-calm.voice?v=b')]); w.asked.length = 0; await w.get('/voice/anna-calm.voice?v=b'); expect(w.asked).toEqual([]);
+  });
   it('stays out of it when the page puts a song away itself', async () => { const w = worker({}); expect(await w.get('/beds/rain-1.m4a?v=new', ['x-keep'])).toBe(false); expect(w.asked).toEqual([]); });
 });

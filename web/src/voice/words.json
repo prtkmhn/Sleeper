@@ -1,0 +1,830 @@
+[
+ {
+  "id": "sleep",
+  "kind": "set",
+  "name": "Falling asleep",
+  "say": "The day is over",
+  "lines": [
+   {
+    "t": "The day is over. I can put it down now."
+   },
+   {
+    "t": "There is nothing left to do tonight."
+   },
+   {
+    "t": "My bed is soft, and it carries all of my weight."
+   },
+   {
+    "t": "I do not have to try. Sleep knows the way to me."
+   },
+   {
+    "t": "Every breath out takes me a little deeper."
+   },
+   {
+    "t": "My thoughts can drift past, like slow boats at night."
+   },
+   {
+    "t": "I am warm. I am safe. I can let go."
+   },
+   {
+    "t": "Tomorrow can wait until tomorrow."
+   },
+   {
+    "t": "My hands are heavy, and my face is soft."
+   },
+   {
+    "t": "The quiet is kind to me tonight."
+   },
+   {
+    "t": "I have done enough today."
+   },
+   {
+    "t": "It is all right to rest before everything is finished."
+   },
+   {
+    "t": "The night is wide, and there is room in it for me."
+   },
+   {
+    "t": "I sink slowly, the way a shell sinks through still water."
+   }
+  ]
+ },
+ {
+  "id": "calm",
+  "kind": "set",
+  "name": "Calm",
+  "say": "Slow down with every line",
+  "lines": [
+   {
+    "t": "Right now, in this moment, I am all right."
+   },
+   {
+    "t": "I can slow down. Nothing is chasing me."
+   },
+   {
+    "t": "This feeling is a wave. It rises, and it passes."
+   },
+   {
+    "t": "I breathe in slowly. I breathe out even slower."
+   },
+   {
+    "t": "I do not need to solve everything today."
+   },
+   {
+    "t": "My shoulders can come down now."
+   },
+   {
+    "t": "Underneath the waves, the water is always still."
+   },
+   {
+    "t": "I can be gentle with this moment."
+   },
+   {
+    "t": "One thing at a time is fast enough."
+   },
+   {
+    "t": "I let my jaw be loose, and my hands be open."
+   },
+   {
+    "t": "I have been through hard days before, and I am still here."
+   },
+   {
+    "t": "There is more space around me than I thought."
+   },
+   {
+    "t": "I can let this one go."
+   },
+   {
+    "t": "I am here. That is enough for now."
+   }
+  ]
+ },
+ {
+  "id": "strong",
+  "kind": "set",
+  "name": "Confidence",
+  "say": "A steady hand on your back",
+  "lines": [
+   {
+    "t": "I can do this one step at a time."
+   },
+   {
+    "t": "I trust the work I have already done."
+   },
+   {
+    "t": "I do not have to be loud to be strong."
+   },
+   {
+    "t": "My voice belongs in the room."
+   },
+   {
+    "t": "I can be nervous, and still begin."
+   },
+   {
+    "t": "I have learned difficult things before. I can learn this too."
+   },
+   {
+    "t": "I stand on solid ground."
+   },
+   {
+    "t": "I am allowed to take up space."
+   },
+   {
+    "t": "I do not need to be perfect to be good."
+   },
+   {
+    "t": "I can ask for what I need."
+   },
+   {
+    "t": "When I make a mistake, I know how to start again."
+   },
+   {
+    "t": "I bring something that only I can bring."
+   },
+   {
+    "t": "I am steadier than I feel."
+   },
+   {
+    "t": "I am ready enough, and I am on my way."
+   }
+  ]
+ },
+ {
+  "id": "morning",
+  "kind": "set",
+  "name": "A new morning",
+  "say": "Open the day gently",
+  "lines": [
+   {
+    "t": "Good morning. Here is a day that nobody has used yet."
+   },
+   {
+    "t": "I can begin slowly, and still arrive."
+   },
+   {
+    "t": "I let the light in, a little at a time."
+   },
+   {
+    "t": "Today does not have to be big to be good."
+   },
+   {
+    "t": "My body carried me through the night. I thank it."
+   },
+   {
+    "t": "I choose one thing that matters, and I start there."
+   },
+   {
+    "t": "I stretch, and I make room for the day."
+   },
+   {
+    "t": "Yesterday is finished. This morning is new."
+   },
+   {
+    "t": "I will notice one beautiful thing today."
+   },
+   {
+    "t": "I have time to breathe before I begin."
+   },
+   {
+    "t": "I meet this day as a friend."
+   },
+   {
+    "t": "Small steps count today."
+   },
+   {
+    "t": "Something good may be waiting where I am not looking."
+   },
+   {
+    "t": "I am awake, I am here, and I am glad to be."
+   }
+  ]
+ },
+ {
+  "id": "focus",
+  "kind": "set",
+  "name": "Focus",
+  "say": "One thing, then the next",
+  "lines": [
+   {
+    "t": "One thing. Only this one thing."
+   },
+   {
+    "t": "I begin, and beginning makes it easier."
+   },
+   {
+    "t": "Everything else can wait at the door."
+   },
+   {
+    "t": "My attention is mine, and I place it here."
+   },
+   {
+    "t": "When my mind wanders, I bring it back kindly."
+   },
+   {
+    "t": "I do not need to hurry to move forward."
+   },
+   {
+    "t": "The next small step is clear."
+   },
+   {
+    "t": "I like how quiet it gets when I am working."
+   },
+   {
+    "t": "I can stay with this a little longer."
+   },
+   {
+    "t": "Slow work is still work."
+   },
+   {
+    "t": "I finish one piece before I pick up another."
+   },
+   {
+    "t": "My mind is clear, like water with the light coming through."
+   },
+   {
+    "t": "Every line, every page, every minute adds up."
+   },
+   {
+    "t": "I am right where I need to be."
+   }
+  ]
+ },
+ {
+  "id": "kind",
+  "kind": "set",
+  "name": "Kindness to yourself",
+  "say": "Words for a hard day",
+  "lines": [
+   {
+    "t": "I speak to myself the way I would speak to a friend."
+   },
+   {
+    "t": "I am doing the best I can with what I have."
+   },
+   {
+    "t": "I am worth taking care of."
+   },
+   {
+    "t": "I can be tired, and still be proud of today."
+   },
+   {
+    "t": "I forgive myself for what I did not know yet."
+   },
+   {
+    "t": "I do not have to earn my rest."
+   },
+   {
+    "t": "There is nothing wrong with needing help."
+   },
+   {
+    "t": "I am allowed to change my mind."
+   },
+   {
+    "t": "I am more than the things I get done."
+   },
+   {
+    "t": "My feelings can sit beside me. They do not have to drive."
+   },
+   {
+    "t": "I can be soft on a hard day."
+   },
+   {
+    "t": "Someone is glad that I exist."
+   },
+   {
+    "t": "I give myself the same patience I give to others."
+   },
+   {
+    "t": "I am enough, exactly as I am tonight."
+   }
+  ]
+ },
+ {
+  "id": "water",
+  "kind": "guide",
+  "name": "Breathing with the water",
+  "say": "A few slow breaths together",
+  "lines": [
+   {
+    "t": "Welcome. Find a place where your body can rest.",
+    "rest": 7
+   },
+   {
+    "t": "You can close your eyes, or let them look at nothing in particular.",
+    "rest": 8
+   },
+   {
+    "t": "For the next few minutes, there is only breathing, and water.",
+    "rest": 9
+   },
+   {
+    "t": "Notice how you are breathing now. You do not have to change it yet.",
+    "rest": 12
+   },
+   {
+    "t": "Imagine a calm sea in front of you. The waves are small and slow.",
+    "rest": 9
+   },
+   {
+    "t": "When a wave comes in, you breathe in.",
+    "rest": 5
+   },
+   {
+    "t": "When it slides back out, you breathe out.",
+    "rest": 8
+   },
+   {
+    "t": "Let us do a few of these together.",
+    "rest": 4
+   },
+   {
+    "t": "Breathe in, as the water rises.",
+    "rest": 4
+   },
+   {
+    "t": "And breathe out, as it draws away.",
+    "rest": 6
+   },
+   {
+    "t": "In, slowly.",
+    "rest": 4
+   },
+   {
+    "t": "And out, all the way.",
+    "rest": 7
+   },
+   {
+    "t": "Breathe in, and feel your ribs open.",
+    "rest": 4
+   },
+   {
+    "t": "Breathe out, and let your shoulders drop.",
+    "rest": 7
+   },
+   {
+    "t": "In, through your nose.",
+    "rest": 4
+   },
+   {
+    "t": "And out, softly, as if you were cooling a cup of tea.",
+    "rest": 8
+   },
+   {
+    "t": "Now keep this rhythm without me for a while. The sea will keep the time.",
+    "rest": 32
+   },
+   {
+    "t": "If your mind has wandered off, that is fine. Minds do that.",
+    "rest": 5
+   },
+   {
+    "t": "Just wait for the next wave, and breathe in with it.",
+    "rest": 12
+   },
+   {
+    "t": "Let the breath out be a little longer than the breath in.",
+    "rest": 10
+   },
+   {
+    "t": "With every breath out, the water carries something away. You do not need to know what it is.",
+    "rest": 14
+   },
+   {
+    "t": "Take in the cool air.",
+    "rest": 4
+   },
+   {
+    "t": "Breathe out whatever is ready to go.",
+    "rest": 9
+   },
+   {
+    "t": "Feel the ground underneath you. It has been holding you the whole time.",
+    "rest": 12
+   },
+   {
+    "t": "Stay here for a few more waves.",
+    "rest": 34
+   },
+   {
+    "t": "The sea is quieter now. And so are you.",
+    "rest": 10
+   },
+   {
+    "t": "You can let go of counting. You can let go of doing it well.",
+    "rest": 12
+   },
+   {
+    "t": "The breath comes and goes by itself, like the tide.",
+    "rest": 26
+   },
+   {
+    "t": "When you are ready, wiggle your fingers and your toes.",
+    "rest": 8
+   },
+   {
+    "t": "Take one more slow breath in.",
+    "rest": 4
+   },
+   {
+    "t": "And let it all the way out.",
+    "rest": 7
+   },
+   {
+    "t": "You can come back to this water whenever you like.",
+    "rest": 6
+   }
+  ]
+ },
+ {
+  "id": "body",
+  "kind": "guide",
+  "name": "Body scan for sleep",
+  "say": "From your toes to your sleep",
+  "lines": [
+   {
+    "t": "It is time to rest. Lie down, and let your body find its own shape.",
+    "rest": 8
+   },
+   {
+    "t": "Let the bed take your weight. All of it.",
+    "rest": 9
+   },
+   {
+    "t": "Take a slow breath in.",
+    "rest": 4
+   },
+   {
+    "t": "And let it go with a sigh.",
+    "rest": 8
+   },
+   {
+    "t": "We will travel slowly through your body, and switch off the lights one by one.",
+    "rest": 8
+   },
+   {
+    "t": "Begin with your feet. They have carried you all day.",
+    "rest": 7
+   },
+   {
+    "t": "Let your toes go loose. Let your feet fall open.",
+    "rest": 11
+   },
+   {
+    "t": "Feel your ankles soften, and your calves sink down.",
+    "rest": 11
+   },
+   {
+    "t": "Let your knees be easy. They have nothing to hold up now.",
+    "rest": 11
+   },
+   {
+    "t": "Your thighs are heavy, and warm, and still.",
+    "rest": 12
+   },
+   {
+    "t": "Notice your hips, resting on the bed.",
+    "rest": 7
+   },
+   {
+    "t": "Let them grow a little wider, a little heavier.",
+    "rest": 12
+   },
+   {
+    "t": "Bring your attention to your belly. Feel it rise and fall.",
+    "rest": 10
+   },
+   {
+    "t": "There is nothing to pull in, and nothing to hold.",
+    "rest": 12
+   },
+   {
+    "t": "Your lower back can melt downward now.",
+    "rest": 10
+   },
+   {
+    "t": "And your upper back, wide and quiet.",
+    "rest": 11
+   },
+   {
+    "t": "Let your shoulders slide away from your ears.",
+    "rest": 10
+   },
+   {
+    "t": "Feel the heaviness run down your arms, slowly, like warm water.",
+    "rest": 11
+   },
+   {
+    "t": "Past your elbows. Past your wrists.",
+    "rest": 7
+   },
+   {
+    "t": "All the way into your open hands.",
+    "rest": 12
+   },
+   {
+    "t": "Your neck does not have to hold your head any more.",
+    "rest": 10
+   },
+   {
+    "t": "Let your jaw hang loose. Let your tongue rest.",
+    "rest": 10
+   },
+   {
+    "t": "Your cheeks are soft. Your eyes are heavy behind your eyelids.",
+    "rest": 11
+   },
+   {
+    "t": "The little space between your eyebrows grows smooth.",
+    "rest": 12
+   },
+   {
+    "t": "And now your whole body is resting, from your toes to the top of your head.",
+    "rest": 14
+   },
+   {
+    "t": "Breathe in, and feel all of it, warm and quiet.",
+    "rest": 6
+   },
+   {
+    "t": "Breathe out, and sink a little deeper.",
+    "rest": 18
+   },
+   {
+    "t": "If any part of you is still awake, tell it, you can sleep now too.",
+    "rest": 18
+   },
+   {
+    "t": "The lights are out. The house is still.",
+    "rest": 16
+   },
+   {
+    "t": "There is nothing to listen for. I will be quiet soon.",
+    "rest": 16
+   },
+   {
+    "t": "You are heavy. You are warm. You are drifting.",
+    "rest": 20
+   },
+   {
+    "t": "Sleep is already here. Good night.",
+    "rest": 6
+   }
+  ]
+ },
+ {
+  "id": "letgo",
+  "kind": "guide",
+  "name": "Letting go of the day",
+  "say": "Set it all down, piece by piece",
+  "lines": [
+   {
+    "t": "The day is behind you now. Let us set it down together.",
+    "rest": 7
+   },
+   {
+    "t": "Sit or lie the way that feels best, and let your hands be empty.",
+    "rest": 9
+   },
+   {
+    "t": "Take a slow breath in.",
+    "rest": 4
+   },
+   {
+    "t": "And breathe out, for longer than you need to.",
+    "rest": 8
+   },
+   {
+    "t": "Imagine that you are standing on a quiet beach, in the last light of the evening.",
+    "rest": 8
+   },
+   {
+    "t": "You have been carrying a bag all day. Feel how heavy it is.",
+    "rest": 9
+   },
+   {
+    "t": "Put it down on the sand. Just like that.",
+    "rest": 10
+   },
+   {
+    "t": "Now open it, and look inside. You do not have to fix anything. We are only looking.",
+    "rest": 10
+   },
+   {
+    "t": "There may be something that you did not finish.",
+    "rest": 6
+   },
+   {
+    "t": "Take it out, and lay it on the sand. It will keep until tomorrow.",
+    "rest": 13
+   },
+   {
+    "t": "There may be something that somebody said.",
+    "rest": 6
+   },
+   {
+    "t": "Hold it for a moment. Then set it down too.",
+    "rest": 13
+   },
+   {
+    "t": "There may be a worry about something that has not happened yet.",
+    "rest": 7
+   },
+   {
+    "t": "It is only a thought about the future, and the future is not here. Lay it down.",
+    "rest": 14
+   },
+   {
+    "t": "And there may be something that you wish you had done differently.",
+    "rest": 7
+   },
+   {
+    "t": "You were doing your best with the day you had. Put it down gently.",
+    "rest": 15
+   },
+   {
+    "t": "Now look for one good thing. A small one is enough.",
+    "rest": 12
+   },
+   {
+    "t": "A warm drink. A kind word. A minute of sun.",
+    "rest": 9
+   },
+   {
+    "t": "That one you may keep. Hold it close to you.",
+    "rest": 15
+   },
+   {
+    "t": "Now a long, slow wave comes up the beach.",
+    "rest": 6
+   },
+   {
+    "t": "It covers everything you have put down.",
+    "rest": 7
+   },
+   {
+    "t": "And as it slides back, it takes it all along, out into the wide water.",
+    "rest": 14
+   },
+   {
+    "t": "The sand is smooth again.",
+    "rest": 12
+   },
+   {
+    "t": "Notice how light your hands are.",
+    "rest": 11
+   },
+   {
+    "t": "Notice how light your chest is, when you breathe in.",
+    "rest": 13
+   },
+   {
+    "t": "The sky is turning dark blue. The first stars are out.",
+    "rest": 12
+   },
+   {
+    "t": "Nobody needs anything from you now.",
+    "rest": 15
+   },
+   {
+    "t": "Stay on the beach for as long as you like, and listen to the water.",
+    "rest": 30
+   },
+   {
+    "t": "The day is done. You carried it well.",
+    "rest": 9
+   },
+   {
+    "t": "Now you can rest.",
+    "rest": 6
+   }
+  ]
+ },
+ {
+  "id": "deep",
+  "kind": "guide",
+  "name": "A walk into the deep sea",
+  "say": "A story to fall asleep to",
+  "lines": [
+   {
+    "t": "Tonight I want to take you for a walk. It is a slow one, and you can fall asleep at any time.",
+    "rest": 8
+   },
+   {
+    "t": "We begin on a beach, a little after sunset. The sand is still warm.",
+    "rest": 8
+   },
+   {
+    "t": "The water is calm, and it is exactly as warm as your skin.",
+    "rest": 8
+   },
+   {
+    "t": "You walk in. First your feet, then your knees.",
+    "rest": 7
+   },
+   {
+    "t": "Here, in this sea, you can breathe just as you do on land. So we keep walking.",
+    "rest": 9
+   },
+   {
+    "t": "The water closes softly over your head, and the world becomes quiet.",
+    "rest": 11
+   },
+   {
+    "t": "Above you, the last light of the evening moves on the surface, like silk.",
+    "rest": 10
+   },
+   {
+    "t": "The ground slopes down, very gently. Each step is slow, and each step floats a little.",
+    "rest": 10
+   },
+   {
+    "t": "We come to a meadow of sea grass. It leans to one side, and then to the other.",
+    "rest": 9
+   },
+   {
+    "t": "Tiny silver fish are sleeping between the blades. We walk around them on our toes.",
+    "rest": 11
+   },
+   {
+    "t": "Further down, the water turns a deeper blue.",
+    "rest": 10
+   },
+   {
+    "t": "A sea turtle comes past, old and unhurried. She looks at you as if she has known you for years.",
+    "rest": 9
+   },
+   {
+    "t": "Then she swims on, in no hurry at all.",
+    "rest": 12
+   },
+   {
+    "t": "You put your hand on a big round stone. It has been lying here for ten thousand years, and it is not worried about a thing.",
+    "rest": 12
+   },
+   {
+    "t": "We go deeper. It is darker here, but it is a friendly dark, like a room you slept in as a child.",
+    "rest": 12
+   },
+   {
+    "t": "Small lights begin to appear. Blue ones, and green ones, no bigger than a grain of sand.",
+    "rest": 10
+   },
+   {
+    "t": "When you move your hand, they glow, and then they fade again.",
+    "rest": 12
+   },
+   {
+    "t": "Somewhere far away, a whale is singing. One long, low note.",
+    "rest": 11
+   },
+   {
+    "t": "You can feel it more than you can hear it. It hums softly in the ground beneath your feet.",
+    "rest": 13
+   },
+   {
+    "t": "Now the path is almost flat. The sand here is as fine as flour.",
+    "rest": 10
+   },
+   {
+    "t": "There is a hollow in it, just your size, as if somebody had made it for you.",
+    "rest": 9
+   },
+   {
+    "t": "You sit down. And then you lie down.",
+    "rest": 10
+   },
+   {
+    "t": "The sand moves a little, until it fits you perfectly.",
+    "rest": 12
+   },
+   {
+    "t": "Far, far above, the waves are still busy. Down here, nothing has to happen.",
+    "rest": 13
+   },
+   {
+    "t": "The whale goes by, slowly, like a cloud. It takes a very long time to pass.",
+    "rest": 15
+   },
+   {
+    "t": "One after another, the little lights go out.",
+    "rest": 13
+   },
+   {
+    "t": "The water rocks you, so gently that you hardly notice.",
+    "rest": 16
+   },
+   {
+    "t": "There is nowhere else to go tonight. We have arrived.",
+    "rest": 16
+   },
+   {
+    "t": "Your breath is slow. The sea is slow.",
+    "rest": 18
+   },
+   {
+    "t": "Sleep now. The water will watch over you.",
+    "rest": 6
+   }
+  ]
+ }
+]

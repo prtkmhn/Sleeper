@@ -17,6 +17,7 @@ import { Calm } from './calm/Calm';
 import { LetGo } from './calm/LetGo';
 import { Mood } from './calm/Mood';
 import { Mounts } from './calm/Mounts';
+import { Voice } from './calm/Voice';
 import { Body } from './gear/Body';
 import { Feel } from './gear/Feel';
 import { Gear } from './gear/Gear';
@@ -39,7 +40,7 @@ export const OCEAN_PAGES: Partial<Record<PageId, ComponentType>> = {
   sound: Sound, mix: Sliders, nature: Nature, noise: Noise, ready: ReadyMixes,
   // ---- time, calm and the gear
   time: Time, timer: Time, alarm: Alarm, focus: Focus, guided: Guided,
-  calm: Calm, breathe: Breathe, letgo: LetGo, mood: Mood, mounts: Mounts,
+  calm: Calm, breathe: Breathe, letgo: LetGo, mood: Mood, mounts: Mounts, voice: Voice,
   gear: Gear, settings: Settings, body: Body, week: Week, help: Help, output: Output, feel: Feel, night: Night,
   morning: Morning,
 };
