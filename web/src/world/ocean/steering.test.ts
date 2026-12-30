@@ -85,3 +85,10 @@ it('the wings of a ray that carries you beat in open water', () => {
   const inside = (span: number) => { let hit = 0, all = 0; for (const from of [101, 1078, 3032]) { n = from; const { life, o, swim } = world('focus', { span }); swim(6); swim(60, () => { all++; if (life.all.some((a) => { const [x, y, z] = seen(a.p, o); return Math.abs(x) < 1.65 + .25 * a.u.S && Math.abs(z) < .5 + .35 * a.u.S && Math.abs(y - o.y) < .35 + .1 * a.u.S; })) hit++; }); } return hit / all; };
   expect(inside(1.65)).toBeLessThan(.08);
 });
+it('its own note shows in it softly: no flash, and it is over again before long', () => {
+  const { life, o, swim } = world('lullaby'); swim(8); for (const id of ['beluga', 'jelly']) {
+    const a = mine(life).find((q) => q.kind.id === id && !q.nth)!, lit = () => Math.max(...(dress(a, o, 0).lift as number[])), rest = lit(); let step = 0, most = 0, was = rest;
+    const notes = [0, 0, 0, 0]; o.notes = notes; swim(DT); notes[a.band] = .3; swim(1.2, () => { const now = lit(); step = Math.max(step, now - was); most = Math.max(most, now); was = now; }); expect(most, id).toBeGreaterThan(rest + .2); expect(step, id).toBeLessThan(.10);
+    o.notes = [0, 0, 0, 0]; swim(5); expect(lit(), id).toBeLessThan(rest + .1);
+  }
+});

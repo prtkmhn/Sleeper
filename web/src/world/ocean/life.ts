@@ -54,7 +54,7 @@ export interface Animal {
   /** How it really moves through the world, metres a second, and where it was a moment ago. How much of your stream carries it, how high the ground under it is. */
   v: V3; flown: V3; carry: number; low: number;
   /** It strokes now, or it glides. A note of its own is a stronger stroke, 1 now .. 0, and before this time there is no other one. How far it has gathered itself for something. */
-  working: boolean; accent: number; sung: number; coil: number; /** A finger has just landed on it, 1 now .. 0. */ felt: number;
+  working: boolean; accent: number; /** How bright its own note makes it: it grows to that softly, as a breath. */ rise: number; sung: number; coil: number; /** A finger has just landed on it, 1 now .. 0. */ felt: number;
   /** Where its head turns: to its right and up, in radians, and until when. After whom: the number of an animal, or -1 for you. Before `shy` it looks after nobody of its own accord. */
   heed: V3; minds: number; shy: number;
   /** How a bell leans, east and south. */
@@ -186,7 +186,7 @@ export class Life {
 
   private make(kind: Species, band: number, nth: number, guest: boolean, p: V3, way: number, speed: number): Animal {
     const id = this.count++, seed = (id * .618) % 1, m: Moves = { gait: gaitOf(kind.gait), K: [0, 0, kind.side, 0], wave: kind.wave, act: [0, 0, 0, 0], hub: kind.hub ?? hubsOf(kind.body, kind.gait), ph: seed * 6.28 }, lift = [0, 0, 0, 0];
-    const a: Animal = { wing: .25, id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, open: 1, free: 1, goal: [0, 0, 0], gv: [0, 0, 0], yields: [0, 0, 0], lag: 0, v: [this.flow[0], this.flow[1], this.flow[2]], flown: [p[0], p[1], p[2]], carry: 1, low: -1e3, working: seed > .5, accent: 0, sung: 0, coil: 0, felt: 0, heed: [0, 0, 0], minds: -1, shy: this.time + 3 + 9 * seed, tip: [0, 0], trail: [0, 0, 0], m,
+    const a: Animal = { wing: .25, id, kind, band, nth, guest, p, way, climb: 0, bank: 0, speed, rate: 0, tail: 0, stroke: seed * 6.28, beat: seed * 4, effort: .6, hit: -9, dir: seed < .5 ? -1 : 1, roll: 0, loop: 0, laid: 0, squeeze: 0, spread: 0, curl: 0, light: 1, leaving: false, age: 0, glow: 0, rise: 0, seed, hand: null, mate: -1, round: 0, dive: 0, looks: 0, nudge: 0, over: false, open: 1, free: 1, goal: [0, 0, 0], gv: [0, 0, 0], yields: [0, 0, 0], lag: 0, v: [this.flow[0], this.flow[1], this.flow[2]], flown: [p[0], p[1], p[2]], carry: 1, low: -1e3, working: seed > .5, accent: 0, sung: 0, coil: 0, felt: 0, heed: [0, 0, 0], minds: -1, shy: this.time + 3 + 9 * seed, tip: [0, 0], trail: [0, 0, 0], m,
       u: { gait: m.gait, K: m.K, wave: m.wave, act: m.act, hub: m.hub, ph: 0, M: pose(0, 0, 0), C: [0, 0, 0], S: kind.size * (.89 + .22 * seed), lift, A: 1, arc: [0, 0, 0], bow: [0, 0], turnHead: [0, 0, 0], dry: kind.gait === 'flight' ? 1 : 0 } };
     seen(p, this.eye, a.goal); a.goal[1] -= this.eye.y; this.all.push(a); return a;
   }
@@ -437,7 +437,7 @@ export class Life {
   private visiting(a: Animal, glide: boolean): void {
     const { kind, band, nth } = a, v = this.visit, u = (this.time - v.from) / (glide ? 12 : 10); if (v.band !== band || nth || u <= 0 || u >= 1 || a.hit >= 0 || a.mate >= 0) return;
     const e = ease(clamp(Math.min(u, 1 - u) * 3.2)), S = kind.size;
-    I.x = mix(I.x, v.side * (glide ? mix(1.6, .05, Math.sin(Math.PI * ease(u))) : .98 + .24 * S), e); I.y = mix(I.y, glide ? 2.55 + .24 * S : .85 + .14 * S, e); I.z = mix(I.z, glide ? -1.5 - .2 * S : -1.7 - .32 * S, e);
+    I.x = mix(I.x, v.side * (glide ? mix(1.7, .38, Math.sin(Math.PI * ease(u))) : .98 + .24 * S), e); I.y = mix(I.y, glide ? 2.55 + .24 * S : .85 + .14 * S, e); I.z = mix(I.z, glide ? -1.5 - .2 * S : -1.7 - .32 * S, e);
     if (u > .16 && u < .7) this.heeds(a, -1, .5);
     if (kind.answer === 'spin' || kind.gait === 'lion' || kind.answer === 'back') { I.roll = TAU * ease(clamp((u - .34) / .36)) * v.side; if (u > .72) I.roll = 0; }
     if (kind.gait === 'fly') I.roll = v.side * .42 * e;
@@ -494,7 +494,7 @@ export class Life {
 
   private swim(a: Animal, dt: number, o: Around, s: number, c: number): void {
     const { kind, seed, p, goal, gv, flown } = a, t = this.time, k6 = seed * TAU, still = kind.way === 'drift', { u } = a, S = kind.size;
-    a.age += dt; a.glow *= Math.exp(-dt * 1.1); a.light = Math.min(1, a.light + dt * .8); a.accent *= Math.exp(-dt * 1.5); a.felt *= Math.exp(-dt * 3.2);
+    a.age += dt; if (a.rise > a.glow) a.glow += (a.rise + .06 - a.glow) * Math.min(1, dt * 7); else { a.rise = 0; a.glow *= Math.exp(-dt * 1.1); } a.light = Math.min(1, a.light + dt * .8); a.accent *= Math.exp(-dt * 1.5); a.felt *= Math.exp(-dt * 3.2);
     I.push = 1; I.quick = kind.agile; I.roll = I.loop = I.slow = I.laid = I.squeeze = I.curl = 0; I.face = NaN; I.spread = kind.gait === 'sail' && o.sky ? .85 : 0;
     if (kind.way === 'stand') { this.stand(a, dt, o, s, c); return; }
     // ---- where it would like to be, seen from you
@@ -595,7 +595,7 @@ export class Life {
   }
   /** Its own part has a note: one stroke stronger than the others, and a light that runs down its body. Not with every one of them. */
   private sing(a: Animal, how: number): void {
-    if (a.sung > this.time) return; a.sung = this.time + 1.1 + .9 * a.seed; a.accent = Math.max(a.accent, .45 + .55 * how); a.glow = Math.max(a.glow, .30 + .35 * how); if (a.light >= 1) a.light = 0;
+    if (a.sung > this.time) return; a.sung = this.time + 1.1 + .9 * a.seed; a.accent = Math.max(a.accent, .45 + .55 * how); a.rise = .30 + .35 * how; if (a.light >= 1) a.light = -.35;
   }
   /** Jellies and all who are carried. A bell pushes along its own axis, coasts, and sinks a little: it steers by tipping over to where it wants to go. */
   private drift(a: Animal, dt: number, vx: number, vy: number, vz: number, q: number, wx: number, wy: number, wz: number): void {

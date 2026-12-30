@@ -13,6 +13,8 @@ const TIP = [.505, 1.165, .138] as const, NECK = .70;
 export const YOU_VS = `
 vec3 you(vec3 p){
  if(part==21.||part==28.){vec3 q=p-vec3(${TIP.join()});rot(q.xy,act.y);rot(q.zy,act.z);p=vec3(${TIP.join()})+q;float t=${TIP[1]};p.xz+=bow*t*t;return p;}
+ // The stick is in your hand, not on your head: it bows with you, but it does not turn when you look aside.
+ if(part==27.){float t=max(0.,p.y);p.xz+=bow*t*t;return p;}
  // The hand that rests on the neck strokes it, from the elbow on.
  float hand=smoothstep(-.02,.17,p.x)*(1.-smoothstep(-.13,-.075,p.z))*smoothstep(.160,.185,p.y)*step(p.y,.42)*act.x;p.x+=hand*(.02+.085*sin(wave.x));p.y+=hand*(.006+.034*max(0.,cos(wave.x)));p.z+=hand*.030;
  // Hair hangs from the crown: the further down, the more the water has it. So does the hem of the coat.
