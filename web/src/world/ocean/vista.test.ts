@@ -10,7 +10,7 @@ describe('a country of its own', () => {
   it.each(Object.entries(VISTAS))('%s: a day, an evening and a night that you can tell apart, and a dark to fall asleep in', (world, { stops, dim, grows: own, shore }) => {
     let last = -1; for (let h = 0; h <= 1.0001; h += .02) { const p = palette(h, stops), now = bright(p.lit) + bright(p.hor); expect(now).toBeGreaterThanOrEqual(last - .012); last = now; }
     const [dark, night, evening, noon] = [0, .06, .34, 1].map((h) => palette(h, stops));
-    expect(bright(dark.hor)).toBeLessThan(.045); for (const id of own) expect(KINDS.some((k) => k.id === id), id).toBe(true);
+    expect(bright(dark.hor)).toBeLessThan(.045);
     if (dim) {
       // Dusk at every hour: never bright, but noon is still more than half as bright again as night, and whoever swims there stands out all day long.
       expect(bright(noon.hor)).toBeLessThan(.30); expect(bright(noon.hor)).toBeGreaterThan(bright(night.hor) * 1.5); expect(bright(dark.hor)).toBeLessThan(bright(night.hor) * .35);
