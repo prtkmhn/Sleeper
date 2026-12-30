@@ -86,6 +86,8 @@ export const ALOFT: Record<string, [string, string]> = { thing, spume };
 /** Something that stands in the sea: `r`: how wide it is at the water; `from`: when it was first there. */
 interface Thing { id: AirProp; x: number; z: number; y: number; s: number; a: number; r: number; from: number }
 const WIDE: Record<AirProp, number> = { 'sea-arch': .2, 'sea-stack': .20, 'step-stone': .48, 'slim-rock': .115, 'tree-isle': .50 }, SINK: Record<AirProp, number> = { 'sea-arch': .02, 'sea-stack': .02, 'step-stone': .02, 'slim-rock': .02, 'tree-isle': .012 };
+/** The middle of the hollow of an arch, of its size: that is what lies on the way. */
+const HOLLOW = (ARCH.legs[0][0] + ARCH.legs[0][1] + ARCH.legs[1][0] - ARCH.legs[1][1]) / 2;
 const CELL = 62.5, ROUND = 1000 / CELL, SIGHT = 270, MOST = 240;
 const around = (i: number) => ((i % ROUND) + ROUND) % ROUND;
 
@@ -122,11 +124,11 @@ export class Isles {
       const add = (k: string, id: AirProp, across: number, on: number, size: number, turn = 0) => this.put(`${world} ${n} ${k}`, id, p.x + across * c + on * s, p.z + across * s - on * c, size, turn - p.angle);
       if (world === 'ocean') {
         // You fly through the arch; the next time there is a gap between two stacks.
-        if (n % 2 === 1) { add('a', 'sea-arch', side * 1.5, 0, 68 + 8 * d(1), n % 4 === 1 ? 0 : Math.PI); add('b', 'sea-stack', -side * (46 + 14 * d(2)), 24, 40 + 18 * d(3), 6 * d(4)); add('c', 'sea-stack', side * (52 + 10 * d(5)), -16 + 30 * d(6), 22 + 12 * d(7), 6 * d(8)); }
+        if (n % 2 === 1) { const S = 68 + 8 * d(1), back = n % 4 === 1 ? 1 : -1; add('a', 'sea-arch', -back * HOLLOW * S, 0, S, back > 0 ? 0 : Math.PI); add('b', 'sea-stack', -side * (64 + 14 * d(2)), 24, 40 + 18 * d(3), 6 * d(4)); add('c', 'sea-stack', side * (66 + 10 * d(5)), -16 + 30 * d(6), 22 + 12 * d(7), 6 * d(8)); }
         else { add('a', 'sea-stack', side * (21 + 5 * d(1)), 0, 50 + 14 * d(2), 6 * d(3)); add('b', 'sea-stack', -side * (27 + 8 * d(4)), 14, 34 + 14 * d(5), 6 * d(6)); add('c', 'sea-stack', side * (33 + 4 * d(1)), 9, 24 + 8 * d(7), 6 * d(8)); }
       } else if (world === 'skipping') {
         // One stone after the other, now to the left and now to the right, as if somebody very large had walked here.
-        const dx = p.x - o.x, dz = p.z - o.z, long = Math.hypot(dx, dz) || 1, count = Math.min(9, Math.floor(long / 8.5));
+        const dx = p.x - o.x, dz = p.z - o.z, long = Math.hypot(dx, dz) || 1, count = Math.min(9, Math.floor(long / 10));
         for (let j = 0; j < count; j++) { const k = (j + .5) / count, e = (j % 2 ? 1 : -1) * (5 + 2.2 * dice(n, j, 5)) + 7 * Math.sin(k * 6.28 + n), S = 6.2 + 4.6 * dice(n, j, 6); this.put(`${world} ${n} s${j}`, 'step-stone', o.x + dx * k + e * dz / long, o.z + dz * k - e * dx / long, S, 6.28 * dice(n, j, 7)); }
         add('a', 'slim-rock', side * (19 + 5 * d(1)), 2, 32 + 9 * d(2), 6 * d(3)); add('b', 'slim-rock', side * (28 + 5 * d(4)), 9, 20 + 7 * d(5), 6 * d(6)); if (n % 3 !== 1) add('c', 'slim-rock', -side * (30 + 12 * d(7)), 20 * d(8), 24 + 12 * d(9), 6 * d(3));
       } else if (world === 'wake') {
@@ -138,7 +140,7 @@ export class Isles {
       const a = around(i), b = around(j), d = (k: number) => dice(a, b, k + 11), X = (i + .15 + .7 * d(1)) * CELL, Z = (j + .15 + .7 * d(2)) * CELL, key = `${i} ${j}`;
       if (Math.hypot(X - x, Z - z) > SIGHT) continue;
       // The way itself is free: whatever the dice have put there was never there.
-      if (!this.known.has(key + ' 0')) { const near = way.crowds(X, Z, 46, 30) || Math.hypot(X - x, Z - z) < 40; if (near || d(3) > (world === 'ocean' ? .42 : world === 'wake' ? .50 : .44)) { this.known.set(key + ' 0', null); continue; } }
+      if (!this.known.has(key + ' 0')) { const near = way.crowds(X, Z, world === 'ocean' ? 74 : 46, world === 'ocean' ? 56 : 30) || Math.hypot(X - x, Z - z) < 40; if (near || d(3) > (world === 'ocean' ? .42 : world === 'wake' ? .50 : .44)) { this.known.set(key + ' 0', null); continue; } }
       else if (!this.known.get(key + ' 0')) continue;
       if (world === 'ocean') { if (d(4) < .2) this.put(key + ' 0', 'sea-arch', X, Z, 44 + 26 * d(5), 6.28 * d(6)); else { this.put(key + ' 0', 'sea-stack', X, Z, 24 + 40 * d(5) * d(7), 6.28 * d(6)); if (d(8) < .5) this.put(key + ' 1', 'sea-stack', X + 15, Z - 8, 16 + 14 * d(9), 6.28 * d(5)); } }
       else if (world === 'wake') this.put(key + ' 0', 'tree-isle', X, Z, 24 + 20 * d(5), 6.28 * d(6));

@@ -42,8 +42,9 @@ export class Passage {
     // Leave enough room to turn a long body. Prefer the clear passage
     // between two gardens, occasionally aiming out over a hollow.
     const sky = layerOf(world) === 'sky', deep = layerOf(world) === 'deep';
-    const heading = from.angle + .42 * Math.sin(a) + .23 * Math.cos(.63 * a);
-    const r = Math.max(least, seconds * speed * .93);
+    // In the wide air it turns less, and only on every other stretch: what stands there is large, and wants to be seen whole from afar.
+    const heading = from.angle + (!sky ? 1 : index % 2 || !index ? 0 : .5) * (.42 * Math.sin(a) + .23 * Math.cos(.63 * a));
+    const r = Math.max(least, sky ? 54 : 0, seconds * speed * .93);
     let best = -Infinity, px = from.x, pz = from.z, angle = heading;
     for (let i = -3; i <= 3; i++) {
       const b = heading + .12 * i, X = from.x + r * Math.sin(b), Z = from.z - r * Math.cos(b);
@@ -69,10 +70,12 @@ export class Passage {
         if (d < 110 && ahead(p) > .80 * d) break;
         this.queue.shift();
       }
-      if (!this.queue.length) this.lay(world, floor, { x, z, angle: way }, speed, this.sequence ? 40 : 0);
+      if (!this.queue.length) this.lay(world, floor, { x, z, angle: way }, speed, this.sequence ? 40 : layerOf(world) === 'sky' ? 105 : 0);
       this.target = this.queue[0]; this.turned = this.elapsed;
     } else if (ahead(this.target) < .5) { this.queue.shift(); this.target = this.queue[0]; this.turned = this.elapsed; }
-    while (this.queue.length < 2) this.lay(world, floor, this.queue[this.queue.length - 1] ?? { x, z, angle: way }, speed);
+    // Over the sea you see far. In Ocean the way is known as far as the eye goes, or a stack would already stand where it is to lead.
+    const far = () => { const p = this.queue[this.queue.length - 1]; return !p || Math.hypot(p.x - x, p.z - z) < (world === 'ocean' ? 300 : 170); };
+    while (this.queue.length < 2 || layerOf(world) === 'sky' && this.queue.length < 7 && far()) this.lay(world, floor, this.queue[this.queue.length - 1] ?? { x, z, angle: way }, speed);
     return this.target ??= this.queue[0];
   }
 
@@ -85,7 +88,7 @@ export class Passage {
     const side = dx * Math.cos(way) + dz * Math.sin(way);
     // It turns to the next one as if it had just noticed it.
     const approach = point && ahead > 0 ? clamp((ahead - 2) / 8) * clamp((t - this.turned) / 3) : 0;
-    const curl = .11 * Math.sin(.227 * t + a) + .075 * Math.cos(.119 * t - a);
+    const curl = (layerOf(world) === 'sky' ? .3 : 1) * (.11 * Math.sin(.227 * t + a) + .075 * Math.cos(.119 * t - a));
     const rise = Math.sin(.154 * t + a) + .5 * Math.sin(.083 * t);
     const layer = layerOf(world);
     const gate = point && point.index % 3 === 0 ? clamp((23 - distance) / 14) : 0;
