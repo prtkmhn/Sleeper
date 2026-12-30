@@ -65,7 +65,7 @@ void main(){float h=w.y-${UP.toFixed(1)};if(h<0.)discard;vec3 e=cam-w;float t=le
  vec2 p=vec2(face.x*w.x-face.y*w.z,face.y*w.x+face.x*w.z)+at;vec3 m=abs(normalize(n));m/=m.x+m.y+m.z;vec4 k=nz(p*.09)*m.y+nz(vec2(p.x,w.y)*.09)*m.z+nz(vec2(p.y,w.y)*.09)*m.x,j=nz(p*.37)*m.y+nz(vec2(p.x,w.y)*.37)*m.z+nz(vec2(p.y,w.y)*.37)*m.x;float near=smoothstep(130.,20.,t);
  al*=1.+near*(.42*(k.b-.52)+.34*(j.r-.5));g=normalize(g+near*.55*vec3(j.r-.5,j.g-.5,k.r-.5));
  vec3 L=normalize(sun+vec3(-.42,.62,.60));float df=smoothstep(-.20,1.,dot(g,L)),up=.5+.5*g.y,away=max(0.,dot(-e,sun));
- vec3 c=al*((mix(shade,top,.30)*(.60+.55*up)+lit*.16)*mix(.38,1.,ao)+mix(sunc,lit,.40)*df*1.18*mix(.55,1.,ao)+lit*.20*(1.-up));
+ vec3 c=al*((mix(shade,top,.30)*(.60+.55*up)+lit*.16)*mix(.38,1.,ao)+mix(sunc,lit,.40)*df*1.18*mix(.55,1.,ao)+lit*.20*(1.-up));if(cloudShape==1.)c*=vec3(1.16,1.02,.88);
  c+=(sunc*.55+al*sunc*thin*1.6)*pow(1.-max(0.,dot(g,e)),2.6)*(.12+.88*pow(away,4.));
  // The sea keeps its foot wet; in the long swell it is white there.
  float s=nz(p*.045+T*.006).r,q=h+(s-.5)*(cloudShape==1.?3.2:.5);c*=mix(vec3(.52,.58,.62),vec3(1.),smoothstep(.0,cloudShape==1.?2.6:.55,q));if(cloudShape==1.)c=mix(c,lit*.86+shade*.12,.85*smoothstep(1.5,.2,h+2.2*(s-.5)+.7*sin(T*.62+p.y*.1))*smoothstep(.34,.60,nz(p*.21-T*.01).g+.2));
@@ -142,7 +142,7 @@ export class Isles {
       else if (!this.known.get(key + ' 0')) continue;
       if (world === 'ocean') { if (d(4) < .2) this.put(key + ' 0', 'sea-arch', X, Z, 44 + 26 * d(5), 6.28 * d(6)); else { this.put(key + ' 0', 'sea-stack', X, Z, 24 + 40 * d(5) * d(7), 6.28 * d(6)); if (d(8) < .5) this.put(key + ' 1', 'sea-stack', X + 15, Z - 8, 16 + 14 * d(9), 6.28 * d(5)); } }
       else if (world === 'wake') this.put(key + ' 0', 'tree-isle', X, Z, 24 + 20 * d(5), 6.28 * d(6));
-      else { this.put(key + ' 0', d(4) < .55 ? 'slim-rock' : 'step-stone', X, Z, d(4) < .55 ? 18 + 18 * d(5) : 8 + 5 * d(5), 6.28 * d(6)); for (let n = 1; n < 5; n++) this.put(`${key} ${n}`, 'step-stone', X + Math.sin(n * 1.9 + a) * (8 + 3 * n), Z + Math.cos(n * 1.9 + a) * (8 + 3 * n), 4 + 6 * d(8 + n), n); }
+      else { this.put(key + ' 0', d(4) < .55 ? 'slim-rock' : 'step-stone', X, Z, d(4) < .55 ? 18 + 18 * d(5) : 8 + 5 * d(5), 6.28 * d(6)); for (let n = 1; n < 3; n++) this.put(`${key} ${n}`, 'step-stone', X + Math.sin(n * 1.9 + a) * (8 + 3 * n), Z + Math.cos(n * 1.9 + a) * (8 + 3 * n), 4 + 6 * d(8 + n), n); }
     }
     this.x = x; this.z = z; this.laid = newest;
   }
@@ -196,7 +196,7 @@ export class Isles {
     const view = (X: number, Z: number): [number, number] => [c * (X - x) + s * (Z - z), c * (Z - z) - s * (X - x)];
     // They keep to a stretch of sea and cross before you: a new one, once you have left the last behind.
     if (this.pod) { const [, q] = view(this.pod.x, this.pod.z); if (q > 5) this.pod = undefined; }
-    const pod = this.pod ??= { x: x + s * 128 + c * 14 * (time % 2 < 1 ? 1 : -1), z: z - c * 128 + s * 14 * (time % 2 < 1 ? 1 : -1), way: way + (time % 2 < 1 ? -1.15 : 1.15), from: time };
+    const pod = this.pod ??= { x: x + s * 128 + c * 14 * (time % 2 < 1 ? 1 : -1), z: z - c * 128 + s * 14 * (time % 2 < 1 ? 1 : -1), way: way + (time % 2 < 1 ? -1.15 : 1.15), from: time, look: way };
     const run = (time - pod.from) * .9, S = 17;
     for (let i = 0; i < 2; i++) {
       const t = (time - pod.from) / 13 + i * .37, u = t - Math.floor(t), X = pod.x + Math.sin(pod.way) * (run - i * 13) - Math.cos(pod.way) * i * 8, Z = pod.z - Math.cos(pod.way) * (run - i * 13) - Math.sin(pod.way) * i * 8, [a, b] = view(X, Z), up = Math.sin(Math.PI * clamp(u / .55));
@@ -205,13 +205,13 @@ export class Isles {
     }
     // The leap: up on its tail, over, and down in white water. Seldom, slow and far away; with reduced motion never.
     const every = 34, t = (time - pod.from + 24) % every, dive = 5.2; if (still >= 1 && t < dive + 4) {
-      const n = Math.floor((time - pod.from + 24) / every), side = n % 2 ? 1 : -1, far = pod.way + side * .4, X = pod.x - Math.cos(way) * side * 24 + Math.sin(way) * 22, Z = pod.z - Math.sin(way) * side * 24 - Math.cos(way) * 22, u = clamp(t / dive), [a, b] = view(X + Math.sin(far) * 9 * u, Z - Math.cos(far) * 9 * u);
+      const n = Math.floor((time - pod.from + 24) / every), side = n % 2 ? 1 : -1, far = pod.way + side * .4, X = pod.x - Math.cos(pod.look) * side * 24 + Math.sin(pod.look) * 22, Z = pod.z - Math.sin(pod.look) * side * 24 - Math.cos(pod.look) * 22, u = clamp(t / dive), [a, b] = view(X + Math.sin(far) * 9 * u, Z - Math.cos(far) * 9 * u);
       if (t < dive) out.push({ C: [a, UP - 10 + 19 * Math.sin(Math.PI * u), b], way: far - way, nod: mix(1.25, -.55, ease(u)), roll: side * 1.5 * ease(clamp((u - .3) / .6)), S: 17, ph: time });
       for (const [i, from, size] of [[2, .20, 9], [3, .74, 15], [4, .80, 11]] as const) { puffs[i * 4] = a + (i - 3) * 2; puffs[i * 4 + 1] = UP - .6; puffs[i * 4 + 2] = b + 1; puffs[i * 4 + 3] = (t - from * dive) / 3.2; kinds[i * 2] = size; kinds[i * 2 + 1] = 1; }
     }
     return out;
   }
-  private pod?: { x: number; z: number; way: number; from: number };
+  private pod?: { x: number; z: number; way: number; from: number; look: number };
   breath(paint: Paint, com: Record<string, Value>): void {
     if (this.world !== 'ocean') return; const { gl, puffs, kinds } = this; use(gl, paint, com, { puffs, kinds }); gl.bindVertexArray(this.none); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 5);
   }

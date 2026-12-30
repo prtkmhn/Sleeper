@@ -20,7 +20,7 @@ const DECK = `uniform float cloudShape;uniform vec4 cloud,gate;const float CL=${
 float deck(vec3 w){if(cloudShape>.5&&cloudShape<3.5){cov=0.;heap=0.;return -2.3;}
  vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-1.7)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
  // Move: towers that stand on low banks, and open valleys between them. Where you are they have always just parted.
- if(cloudShape>3.5){float k=textureLod(N,q*.004+vec2(.37,.11),max(0.,lod-3.)).r*.58+m.r*.30+a.r*.12-free*.9-.24*smoothstep(48.,12.,R);cov=smoothstep(.45,.52,k);heap=smoothstep(8.,30.,R)*smoothstep(.40,.52,k)*smoothstep(.38,.80,textureLod(N,q*.004+vec2(.21,.05),max(0.,lod-3.)).b);
+ if(cloudShape>3.5){float k=textureLod(N,q*.004+vec2(.37,.11),max(0.,lod-3.)).r*.58+m.r*.30+a.r*.12-free*.9-.24*smoothstep(48.,12.,R);cov=smoothstep(.45,.52,k);heap=smoothstep(8.,30.,R)*smoothstep(.40,.52,k)*smoothstep(.45,.80,textureLod(N,q*.004+vec2(.21,.05),max(0.,lod-3.)).b);
   return -2.3+cov*(.5+1.7*b)+heap*(9.+10.*smoothstep(.34,.68,m.g))*(.62+.46*b);}
  cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(.42+.95*m.g)*(1.+.16*sin(T*.10+a.g*9.));
  return -2.3+cov*(.40+1.30*b+heap*(3.7+1.9*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
@@ -87,7 +87,7 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
   // A lagoon a few metres deep over cream-coloured sand.
   if(cloudShape==2.){under=mix((top*.62+lit*.24)*vec3(.66,1.02,.94),(lit*.72+top*.20)*vec3(.98,.99,.86),smoothstep(.36,.66,z));under*=.95+.10*(nz(q*.11).b-.5);}
   if(cloudShape==3.)under=mix(shade,top,.45)*vec3(.86,.88,1.);
-  if(cloudShape==4.)under=mix(under*vec3(.72,.98,1.06),top*vec3(.92,1.06,1.),.62+.7*(z-.5));}
+  if(cloudShape==4.)under=mix(under*vec3(.72,.98,1.06),top*vec3(1.02,1.24,1.04)+lit*vec3(.0,.05,.05),.66+.7*(z-.5));}
  else{float deep_=UP-land(q),w=wood(q),l=lane(q);under=mix(shade,top,.55)*vec3(.34,.62,.70);vec3 shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
  under=mix(under,shoal,.62*exp(-max(0.,deep_-5.)*.16))*(1.-.22*l*(1.-w)*exp(-max(0.,deep_-7.)*.10));
  if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}}
@@ -96,7 +96,7 @@ vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float f
  float mirror=cloudShape==2.?.40+.55*fr:cloudShape==3.?.44+.60*fr:fr;vec3 sky_=mirror>fr?heaven(normalize(vec3(R.x,max(R.y,.004),R.z)),min(.9985,max(dot(R,sun),0.))):mix(hor,top,1.-exp(-R.y*3.2));if(mirror>fr)mirror=min(mirror,.90);
  vec3 c=mix(under,sky_,mirror),hv=normalize(sun-r);vec2 h0=hv.xz/hv.y,g=s+h0;float q_=.0022+.00009*t,path=dot(h0,h0),wide=cloudShape==1.?.075:cloudShape==4.?.050:cloudShape==3.?.030:.018;
  // The clouds throw their shade on it.
- lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);if(cloudShape==4.)dark=1.-.62*smoothstep(.47,.60,nb(q*.0042+T*.0005).r*.66+nb(q*.015+T*.0005).g*.34);c*=.55+.45*dark;
+ lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);if(cloudShape==4.)dark=1.-.62*smoothstep(.47,.60,nb(q*.0042+T*.0005).r*.66+nb(q*.015+T*.0005).g*.34);c*=cloudShape==4.?.26+.74*dark:.55+.45*dark;
  float spark=exp(-dot(g,g)/q_),gold=0.;
  if(cloudShape<.5)c+=sunc*(1.7*spark+.30*exp(-path*13.))*dark*smoothstep(0.,.05,sun.y+.03);
  // A wide path of light: soft all over, and brighter where a wave leans the right way. It never crackles.

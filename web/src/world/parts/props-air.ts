@@ -28,14 +28,14 @@ const ROCK = `vec3 rock(Spot s,out float high,float green){vec3 p=s.p;float g=gr
 const arch = (): Form => {
   const legs = all(.09, [limb([-.33, -.12, 0], [-.27, .60, 0], .165, .120), limb([.34, -.12, 0], [.28, .56, 0], .130, .100), limb([-.29, .74, 0], [.10, .82, 0], .120, .098), limb([.06, .82, 0], [.31, .62, 0], .096, .100), egg(-.34, .66, 0, .17, .24, .15, .1), limb([-.47, -.12, .04], [-.45, .16, .03], .10, .05)]);
   return {
-    box: [-.60, .52, -.12, 1.02, .24], field: worn(legs, .034, .046), fine: 46, least: 15, blades: [],
+    tall: true, box: [-.60, .52, -.12, 1.02, .24], field: worn(legs, .034, .046), fine: 46, least: 15, blades: [],
     skin: `${ROCK}void paint(Spot s,inout Coat o){float h;o.c=rock(s,h,smoothstep(.55,.80,s.p.y));o.high=h;}`,
   };
 };
 const stack = (): Form => {
   const body = all(.07, [limb([0, -.12, 0], [.02, .60, 0], .185, .125), limb([.02, .56, 0], [.05, .86, 0], .125, .088), limb([-.19, -.12, .02], [-.15, .30, .02], .12, .070), limb([.17, -.12, .05], [.15, .16, .04], .10, .06)]);
   return {
-    box: [-.36, .32, -.12, 1.0, .26], field: worn(body, .036, .050), fine: 42, least: 13, blades: [],
+    tall: true, box: [-.36, .32, -.12, 1.0, .26], field: worn(body, .036, .050), fine: 42, least: 13, blades: [],
     skin: `${ROCK}void paint(Spot s,inout Coat o){float h;o.c=rock(s,h,smoothstep(.62,.86,s.p.y));o.high=h;}`,
   };
 };
@@ -57,7 +57,7 @@ const LEAF = `vec3 leaf(Spot s,out float high){float g=grain(s.p*17.),f=grain(s.
 const slim = (): Form => {
   const body = all(.06, [limb([0, -.12, 0], [-.012, .30, 0], .105, .072), limb([-.012, .30, 0], [.02, .62, 0], .072, .088), limb([.02, .62, 0], [.012, .84, 0], .088, .066), limb([.09, -.12, .03], [.085, .14, .03], .065, .036)]), rock = worn(body, .022, .024), green = all(.03, tuft(.012, .915, 0, .080, 6, 2.1));
   return {
-    box: [-.20, .22, -.12, 1.03, .20], field: (x, y, z) => y > .78 ? melt(rock(x, y, z), green(x, y, z) * .8, .012) : rock(x, y, z), fine: 52, least: 17, blades: [],
+    tall: true, box: [-.20, .22, -.12, 1.03, .20], field: (x, y, z) => y > .78 ? melt(rock(x, y, z), green(x, y, z) * .8, .012) : rock(x, y, z), fine: 52, least: 17, blades: [],
     skin: `${ROCK}${LEAF}void paint(Spot s,inout Coat o){float h,l;vec3 a=rock(s,h,.8*smoothstep(.70,.84,s.p.y)),b=leaf(s,l);float k=smoothstep(.862,.884,s.p.y+.02*(grain(s.p*20.)-.5));a=mix(a,ink(238.,228.,206.),.34);o.c=mix(a,b,k);o.high=mix(h*.6,l,k);}`,
   };
 };
@@ -69,7 +69,7 @@ const isle = (): Form => {
   const wood = all(.02, TREES.flatMap(([x, z, h, w]): Field[] => [limb([x, .02, z], [x + .016, h * .62, z], .017 + w * .05, .012), limb([x + .012, h * .52, z], [x + w * .5, h * .82, z + .01], .012, .007), limb([x + .012, h * .50, z], [x - w * .5, h * .80, z], .012, .007)]));
   const crown = all(.028, TREES.flatMap(([x, z, h, w], i) => tuft(x, h, z, w, 8, i * 1.7 + .6)));
   return {
-    box: [-.62, .60, -.12, .76, .36], field: (x, y, z) => { let g = land(x, y, z); if (g < .12) g += .022 * (soft(x * 9, y * 9, z * 9) - .5); let c = crown(x, y, z); if (c < .06) c += .012 * (soft(x * 34, y * 34, z * 34) - .5); return melt(melt(g, wood(x, y, z), .03), c * .8, .010); },
+    tall: true, box: [-.62, .60, -.12, .76, .36], field: (x, y, z) => { let g = land(x, y, z); if (g < .12) g += .022 * (soft(x * 9, y * 9, z * 9) - .5); let c = crown(x, y, z); if (c < .06) c += .012 * (soft(x * 34, y * 34, z * 34) - .5); return melt(melt(g, wood(x, y, z), .03), c * .8, .010); },
     fine: 50, least: 20, blades: [],
     skin: `${ROCK}${LEAF}void paint(Spot s,inout Coat o){float h,l,g=grain(s.p*20.);vec3 a=rock(s,h,1.),b=leaf(s,l);float crown_=smoothstep(.165,.195,s.p.y+.02*(g-.5)),stem=step(.115,s.p.y)*(1.-crown_);o.c=mix(mix(a,ink(92.,74.,70.),stem),b,crown_);o.high=mix(h*.6,l,crown_);o.thin=.20*crown_;}`,
   };
