@@ -165,7 +165,7 @@ void main(){
   }else{
    float rim=smoothstep(.86,.995,v),face=max(.10,abs(dot(g,e)));
    // As much light stays in it as there is gel on the way through it: much in the crown, hardly any at the margin.
-   float gel=mix(.05,1.,pow(max(0.,1.-v*v),.8)),deepIn=1.-exp(-.108*gel/pow(face,.8)-.040/face);
+   float gel=mix(.05,1.,pow(max(0.,1.-v*v),.8)),deepIn=(1.-exp(-.094*gel/pow(face,.8)-.040/face))*(.88+.12*sin(a*5.+v*7.+seed*20.)*sin(v*11.-a*3.));
    float tributary=smoothstep(.40,.83,v)*(.14+.13*sin(v*8.+seed));
    float branches=.10*sin(9.*v+4.*a+seed*5.)*smoothstep(.41,.92,v)+.03*sin(31.*v+a*3.);
    float rib=abs(fract(a*2.54648+branches+.5)-.5);
