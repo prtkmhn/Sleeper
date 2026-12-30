@@ -8,7 +8,8 @@ import type { LayerTrims } from '../core/types';
 import { MAX_HZ, MIN_ATTACK } from './soft';
 import { Rng } from '../core/rng';
 import { type Stage, stageFor, type StageWorld } from '../core/stage';
-import { AmbienceMix, BED_NAMES, levelOf } from './amb-mix';
+import { AmbienceMix, BED_NAMES, levelOf, type BedName } from './amb-mix';
+import type { FieldSound } from './field';
 import { ColoredNoise, Svf, TWO_PI } from './primitives';
 import { type SongSection, weatherBed } from './score';
 
@@ -283,6 +284,8 @@ export class Ocean {
     return this.rain > (bed.rain ?? 0) ? { ...bed, rain: this.rain } : bed;
   }
   get strikes(): number { return this.stageBed.strikes; }
+  setField(name: BedName, sound: FieldSound | null): void { this.stageBed.setField(name, sound); }
+  get heardBeds(): BedName[] { return this.stageBed.heard; }
 
   /** Compose standalone beds as well as authored stage presets. A null world selects the legacy ocean. */
   setBedMix(levels: Readonly<Record<string, number>>, world: StageWorld | null): void {

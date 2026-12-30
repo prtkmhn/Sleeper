@@ -4,6 +4,7 @@ import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/type
 import { applyMessage, type FromEngine, type ToEngine } from './messages';
 import workletUrl from './lull-worklet.ts?worker&url';
 import { loadBank } from './bank';
+import { Fields } from './fields';
 import { Beds } from './beds';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
@@ -239,6 +240,7 @@ export class LullPlayer {
     await resumed;
     if (ctx !== this.ctx) return;
     this.beds.attach(ctx, this.node);
+    this.fields.fresh();
     if (this.lastOcean) this.setOcean(this.lastOcean);
     if (this.lastWorld) this.send({ type: 'world', world: this.lastWorld });
     this.send({ type: 'texture', t: this.lastTexture });
@@ -267,6 +269,7 @@ export class LullPlayer {
     this.lastFrame = performance.now();
     this.telemetry = t;
     for (const l of this.listeners) l(t, silent);
+    if (!silent && t.nature) this.fields.want(t.nature);
     if (silent && !this.wanted) this.beds.hold();
     else this.beds.tick();
     // Paused and silent for a while: let the sound hardware sleep and save the battery. Play wakes it.
@@ -274,6 +277,11 @@ export class LullPlayer {
     else if (this.lastFrame - this.quietSince > 20000 && this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {});
   }
   private quietSince = 0;
+  /** Real recordings for the sounds of nature that are heard. */
+  private readonly fields = new Fields((name, sound) => {
+    const m = { type: 'field', name, sound } satisfies ToEngine;
+    if (sound && this.node instanceof AudioWorkletNode) this.node.port.postMessage(m, [sound.left.buffer, sound.right.buffer]); else this.send(m);
+  });
   /** A wake-up alarm is set, so the page has to stay ready to sound. */
   onWatch = false;
 

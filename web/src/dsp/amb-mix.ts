@@ -4,6 +4,7 @@ import type { LayerTrims } from '../core/types';
 import type { StageWorld } from '../core/stage';
 import { Calls, WhaleClicks } from './amb-calls';
 import { type BedSource, pole } from './amb-primitives';
+import { Field, type FieldSound } from './field';
 import { Lapping, StillWater, Surf, Thunder, WaterTexture } from './amb-textures';
 
 export const BED_NAMES = [
@@ -58,6 +59,8 @@ type Slot = {
   fast: number;
   slow: number;
   dc: number;
+  /** The real recording that takes the place of the source as soon as it is here. */
+  field?: Field;
 };
 
 /** Where the fader of a sound stands. One the song is not written with has its own, outside the family. */
@@ -115,6 +118,14 @@ export class AmbienceMix {
   }
   private held?: Record<string, number>;
 
+  /** A recording for one of them, or null to give its memory back. */
+  setField(name: BedName, sound: FieldSound | null): void {
+    const slot = this.slots[BED_NAMES.indexOf(name)]; if (!slot || !sound && !slot.field) return;
+    (slot.field ??= new Field(this.sr, 77 + BED_NAMES.indexOf(name))).load(sound);
+  }
+  /** What is heard now or soon: only these need their recording. */
+  get heard(): BedName[] { return this.slots.filter((s) => (s.gain > 0 || s.target > 0) && (s.level > .002 || s.levelTarget > .002)).map((s) => s.name); }
+
   get levels(): Partial<Record<BedName, number>> {
     return Object.fromEntries(this.slots.filter((slot) => slot.gain > 0).map((slot) => [slot.name, slot.gain]));
   }
@@ -167,7 +178,14 @@ export class AmbienceMix {
         slot.filter = blend === 1 ? slot.filterTarget : slot.filterFrom + (slot.filterTarget - slot.filterFrom) * blend;
       }
       if (slot.gain <= 0) continue;
-      const input = slot.source.tick();
+      const field = slot.field, rest = field ? field.rest : 1;
+      if (field) {
+        field.tick(slot.filter);
+        const g = slot.gain * slot.level;
+        left += field.left * g; right += field.right * g;
+        if (rest === 0) { slot.level += (slot.levelTarget - slot.level) * (this.balanced ? 15 : 32) / this.sr; continue; }
+      }
+      const input = slot.source.tick() * rest;
       if (input === 0) {
         if (slot.fast === 0 && slot.slow === 0 && slot.dc === 0) continue;
         // Sleep settled filter tails during the long gaps in sparse beds.

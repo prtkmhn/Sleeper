@@ -1,6 +1,8 @@
 import type { LayerTrims, ModeSpec, NoiseColor, SoundParams } from '../core/types';
 import type { EngineTelemetry } from '../dsp/engine';
 import type { SampleBank } from '../dsp/sampler';
+import type { FieldSound } from '../dsp/field';
+import type { NatureName } from '../core/mix';
 import type { BedPlan } from '../dsp/bed';
 import type { OceanParams } from '../dsp/ocean';
 import type { WorldMusic } from '../dsp/composer';
@@ -20,6 +22,7 @@ export type ToEngine =
   | { type: 'pause' }
   | { type: 'chime' }
   | { type: 'bank'; bank: SampleBank }
+  | { type: 'field'; name: NatureName; sound: FieldSound | null }
   | { type: 'ocean'; ocean: OceanParams }
   | { type: 'phrase'; part: import('../core/types').Part; tap: boolean }
   | { type: 'pluck'; x: number; y: number }
@@ -50,6 +53,7 @@ export function applyMessage(e: import('../dsp/engine').LullEngine, m: ToEngine)
     case 'pause': e.pause(); break;
     case 'chime': e.chime(); break;
     case 'bank': e.setBank(m.bank); break;
+    case 'field': e.setField(m.name, m.sound); break;
     case 'ocean': e.setOcean(m.ocean); break;
     case 'phrase': e.phrase(m.part, m.tap); break;
     case 'pluck': e.pluck(m.x, m.y); break;

@@ -17,7 +17,7 @@ async function moveIn() {
     const old = await caches.open(name);
     for (const k of await old.keys()) {
       const { pathname } = new URL(k.url), song = isSong(pathname);
-      if (!song && !pathname.startsWith('/samples/')) continue;
+      if (!song && !/^\/(samples|nature)\//.test(pathname)) continue;
       const kept = await old.match(k); if (kept) await (song ? songs : now).put(k, kept);
       if (!song) again.push(k.url);
     }

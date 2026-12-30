@@ -6,7 +6,8 @@ import { Bed, type BedCue, type BedPlan } from './bed';
 import { Friends, type Pace } from './friends';
 import { StageBand } from './stage-band';
 import { stageFor } from '../core/stage';
-import { DEFAULT_MIX, lift, NATURE, type SongMix } from '../core/mix';
+import { DEFAULT_MIX, lift, NATURE, type NatureName, type SongMix } from '../core/mix';
+import { Field, type FieldSound } from './field';
 import { leanOf } from '../core/lean';
 // LullEngine: the generative soundscape synth.
 // Runs inside an AudioWorklet in the browser and in Node for offline tests.
@@ -77,6 +78,7 @@ export interface EngineTelemetry {
   strands?: number[]; // while an animal carries the recording: how strongly its four parts sound, deep to bright, 0..1
   friends?: number[]; // on the ride: how strongly each animal that joined sounds now, 0..1, by its place
   pace?: Pace;        // on the ride: how fast the music goes, where its beat is, how strong it is
+  nature?: NatureName[]; // the sounds of nature that are heard now: they want their recordings
   hits: number[];     // notes so far per part, in PARTS order: the animals light up with them
 }
 
@@ -105,6 +107,16 @@ export class LullEngine {
   private gardenWind = 0;
   private gardenFire = 0;
   private readonly insects = { birds: 0, stream: 0, thunder: 0, crickets: 0 };
+  private natureAt = 0;
+  private readonly chirps = { birds: 0, stream: 0, thunder: 0, crickets: 0 };
+  /** Real recordings of the three sounds that are made here and not in the ocean's own mix. */
+  private readonly fields: Partial<Record<'wind' | 'fire' | 'crickets', Field>> = {};
+  /** The recording of one of them, added to `ex`. Returns how much of the generated one is left to add. */
+  private wild(k: 'wind' | 'fire' | 'crickets', g: number): number {
+    const f = this.fields[k]; if (!f) return g;
+    f.tick(1); this.ex[0] += f.left * g; this.ex[1] += f.right * g;
+    return g * f.rest;
+  }
   private volume = 0.8;
   private gateTarget = 0;
   private waiting = new Set<Part>();
@@ -588,6 +600,11 @@ export class LullEngine {
   setTexture(t: number): void { this.composer.texture = Math.max(0, Math.min(1, t)); }
 
   /** 0 silent .. 1 as composed .. 2 double: the level of hiss, weather and the sea's rumble under the music. */
+  /** A real recording takes the place of a generated sound of nature. Null: forget it. */
+  setField(name: NatureName, sound: FieldSound | null): void {
+    if (name !== 'wind' && name !== 'fire' && name !== 'crickets') return this.ocean.setField(name, sound);
+    if (sound || this.fields[name]) (this.fields[name] ??= new Field(this.sr, 71 + name.length)).load(sound);
+  }
   setAmbience(a: number): void { this.ambience = Math.max(0, Math.min(2, a)); this.ocean.bedGain = this.ambience; }
 
   /** An animal calls out now (a double tap on the water). */
@@ -1326,6 +1343,11 @@ export class LullEngine {
     const space = 1 - .085 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
     this.telemetry.friends = friends.on ? friends.level : undefined;
+    // Twice a second is enough to know which recordings are wanted.
+    if (this.sampleClock >= this.natureAt) {
+      this.natureAt = this.sampleClock + this.sr / 2;
+      this.telemetry.nature = !this.ocean.active ? [] : [...this.ocean.heardBeds, ...(wind > .001 ? ['wind' as const] : []), ...(fire > .001 ? ['fire' as const] : []), ...(night > .001 ? ['crickets' as const] : [])];
+    }
     this.telemetry.pace = friends.on ? friends.pace : undefined;
     if (!b.bed) this.telemetry.layers = undefined;
     else if (this.sampleClock % 4096 < n) this.telemetry.layers = ['bed', this.ocean.active && 'water', bed.fish > 0.05 && 'fish', bed.bass > 0.4 && 'bass', bed.beat > 0.05 && b.seats.some(s => s.inst === 'beat') && 'beat'].filter(Boolean).join(' ');
@@ -1405,17 +1427,19 @@ export class LullEngine {
       if (this.ocean.active) {
         this.ex.fill(0);
         this.ocean.tick(this.ex);
-        if (this.insects.crickets > .001) this.extras.nature(this.insects, this.ex);
+        const chirp = this.insects.crickets > .001 ? this.wild('crickets', this.insects.crickets) : 0;
+        if (chirp > 0) { this.chirps.crickets = chirp; this.extras.nature(this.chirps, this.ex); }
         if (this.gardenWind > .001 || this.gardenFire > .001) {
           let texture = 0;
-          if (this.gardenWind > .001) {
+          const gale = this.gardenWind > .001 ? this.wild('wind', this.gardenWind) : 0, flame = this.gardenFire > .001 ? this.wild('fire', this.gardenFire) : 0;
+          if (gale > 0) {
             this.windBp.tick(this.windNoise.tick());
             // It comes in gusts and drops almost to nothing between them.
-            texture += this.windBp.bp * (.02 + .62 * this.gust.tick() ** 2.6) * this.gardenWind;
+            texture += this.windBp.bp * (.02 + .62 * this.gust.tick() ** 2.6) * gale;
           }
-          if (this.gardenFire > .001) {
+          if (flame > 0) {
             this.fireLp.tick(this.fireNoise.tick());
-            texture += this.fireLp.lp * (.1 + .18 * this.fireFlicker.tick()) * this.gardenFire;
+            texture += this.fireLp.lp * (.1 + .18 * this.fireFlicker.tick()) * flame;
           }
           this.ex[0] += texture;
           this.ex[1] += texture;
