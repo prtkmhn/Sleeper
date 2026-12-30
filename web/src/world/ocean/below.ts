@@ -37,7 +37,7 @@ const DEEPS = Object.keys(NIGHT);
 
 /** What the shaders are told of the place you are in (`realm`): the depth your light is meant for, and how much of all this is the deep, the ice and the fire, 0..1. */
 export const realmOf = (x: number, y: number, z: number, ground?: Ground): [number, number, number, number] => {
-  const [ice, fire] = ground?.islands(x, z) ?? isles(x, z), deep = ease(clamp((-9 - y) / 21));
+  const [ice, fire] = ground?.islands(x, z) ?? isles(x, z), deep = ground?.world && (ground.home === 'reef' || ground.home === 'kelp') ? 0 : ease(clamp((-9 - y) / 21));
   return [mix(-1.2, Math.min(-1.2, y + 2), deep), deep, ice * (1 - deep), fire * deep];
 };
 /** The light where you are: that of the shelf (`shelf`) as far as you are up there. `light`: 0 the time is up .. 1. */
@@ -86,25 +86,33 @@ export function open(g: Ground, d: { x: number; z: number; way: number }, y: num
 export class Eye {
   /** How near it is, 1 as far as it likes, and how much higher it looks from, radians. */
   tight = 1; rise = 0;
+  /** Metres it always keeps from you, so that it never ends up inside the animal: where rock leaves it less, it goes over you instead. */
+  static least(size: number) { return clamp(.60 * size + .85, 2.2, 3.8); }
+  private over = 0;
   private near: [number, number] = [1, 0]; private pull = 1;
-  step(dt: number, g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, free: boolean, from = 0): void {
+  step(dt: number, g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, free: boolean, from = 0, least = 0): void {
     let near = 1, best = 0;
     if (!free) { near = this.room(g, d, y, dist, lift, from); if (near < .85) for (const r of [.35, -.3, .75]) { const n = this.room(g, d, y, dist, lift + r, from); if (n > near + .12) { near = n; best = r; } } }
     this.rise += (best - this.rise) * Math.min(1, dt * 2.2);
     // Now it looks from where it really is, on the way there.
     if (!free && Math.abs(best - this.rise) > .05) near = Math.min(near, this.room(g, d, y, dist, lift + this.rise, from));
     // It gives way in good time and comes back slowly, and it never starts or stops all at once.
-    this.near[0] = this.tight; const inward = near < this.tight; spring(this.near, near, inward ? 4.6 : 1.1, dt); this.tight = clamp(this.near[0], .3);
+    this.near[0] = this.tight; const inward = near < this.tight; spring(this.near, near, inward ? 4.6 : 1.1, dt); this.tight = clamp(this.near[0], Math.max(.3, Math.min(1, least / Math.max(.1, dist))));
     this.dt = dt;
   }
   private dt = .016;
   /** Where it is, `aside, up, back` from you, if the way there is not open: as far as it is. Something thin may pass between you for a moment; the eye itself is never inside anything. */
-  held(g: Ground, d: { x: number; z: number; way: number }, y: number, at: V3, from = 0): V3 {
+  held(g: Ground, d: { x: number; z: number; way: number }, y: number, at: V3, from = 0, least = 0): V3 {
     const f = open(g, d, y, at[0], at[1], at[2], .5, from); this.pull += (f - this.pull) * (1 - Math.exp(-this.dt * (f < this.pull ? 5 : 2)));
-    if (this.pull > .995) { this.pull = 1; if (f >= 1) return at; }
+    if (this.pull > .995) { this.pull = 1; if (f >= 1 && this.over < .002) return at; }
     const s = Math.sin(d.way), c = Math.cos(d.way), stands = (k: number) => { const a = from + (at[0] - from) * k, b = at[2] * k, x = d.x + c * a - s * b, z = d.z + s * a + c * b, h = y + at[1] * k; return g.aboveLand(x, z, h - .3) && h < g.roof(x, z) - .4 && g.clear(x, h, z); };
     if (this.pull > f && !stands(this.pull)) this.pull = f;
-    const k = this.pull; return [from + (at[0] - from) * k, at[1] * k, at[2] * k];
+    const k = this.pull, aside = (at[0] - from) * k, far = Math.hypot(at[1], at[2]) * k, much = Math.max(far, least); if (!least) return [from + aside, at[1] * k, at[2] * k];
+    // Nearer than this it would look out of the shell of whoever carries you. It rises over you instead, as far as it has to, and comes down again when there is room.
+    const low = Math.atan2(at[1], at[2]), free = (a: number) => { const u = Math.sin(a) * much, b = Math.cos(a) * much, x = d.x + c * (from + aside) - s * b, z = d.z + s * (from + aside) + c * b, h = y + u; return g.aboveLand(x, z, h - .35) && h < g.roof(x, z) - .4 && h < UP - .7 && g.clear(x, h, z); };
+    let want = 0; if (far < least - .02) { while (want < 1.5 - low && !free(low + want)) want += .08; if (want >= 1.5 - low) want = 0; }
+    this.over += (want - this.over) * (1 - Math.exp(-this.dt * (want > this.over ? 7 : 1.6)));
+    return [from + aside, Math.sin(low + this.over) * much, Math.cos(low + this.over) * much];
   }
   private room(g: Ground, d: { x: number; z: number; way: number; speed?: number; rate?: number }, y: number, dist: number, lift: number, from: number): number {
     const up = Math.sin(lift) * dist, back = Math.cos(lift) * dist; let near = 1, { x, z, way } = d;
@@ -205,9 +213,16 @@ export class Depths {
   }
   /** What the light goes through, over everything solid: jellies, chains, smoke, beams, snow, sparks, embers. */
   clear(f: Below): void {
-    const { gl } = this, [, deep, ice, fire] = f.realm, many = [1, .8, .55, .35][f.tier]; if (deep < .01 && ice < .01) return;
+    const { gl } = this, [, deep, ice, fire] = f.realm, many = [1, .8, .55, .35][f.tier], shore = VISTAS[f.ground.world]?.shore; if (deep < .01 && ice < .01 && !shore) return;
     const add = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }, over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), here = [((f.x % 1000) + 1000) % 1000, ((f.z % 1000) + 1000) % 1000], s = Math.sin(f.way), c = Math.cos(f.way), view = (x: number, z: number) => [c * x + s * z, c * z - s * x];
     gl.depthMask(false); gl.bindVertexArray(this.none); add();
+    // On a shore the day falls in broad shafts, and what floats in them is gold.
+    if (shore) {
+      const [shafts, motes] = shore.air;
+      if (shafts > 0 && this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: [shafts, 1.7, 15] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(26 * many)); }
+      if (motes > 0 && this.need('speck')) { const c = (f.com.sunc as number[]).map((v) => .25 + .7 * v); use(gl, this.paint.speck!, f.com, { px: f.tall, box: [20, 13, .02, .034], how: [motes, .6, .5, .25], c0: c, c1: shore.pearl ?? c }); gl.drawArrays(gl.POINTS, 0, Math.round(260 * many)); }
+      over(); gl.depthMask(true); return;
+    }
     if (this.need('ray')) { use(gl, this.paint.ray!, f.com, { at: here, many: ice > deep ? f.ground.world ? [.40 * ice, 1.7, 17] : [.16 * ice, 1.1, 13] : [.060 * deep * (1 - .7 * fire), 2.6, 26] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((ice > deep ? 64 : 15) * many)); }
     if (this.need('speck')) {
       const lit = f.com.lit as number[], put = (n: number, box: number[], how: number[], c0: number[], c1: number[]) => { if (n < 1) return; use(gl, this.paint.speck!, f.com, { px: f.tall, box, how, c0, c1 }); gl.drawArrays(gl.POINTS, 0, Math.round(n * many)); };

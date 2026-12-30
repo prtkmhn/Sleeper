@@ -20,6 +20,10 @@ export interface Vista {
   stars?: number;
   /** Every second lamp or so has this colour instead of `pearl`. */
   pearl2?: V3;
+  /** Only on the shelf: floor, surface and colours of a shore. */
+  shore?: Shore;
+  /** Of what grows there: this stands only where `garden` and `wayside` put it, never by the dice. */
+  planted?: readonly string[];
   /** What grows there, and nothing else does. */
   grows: readonly string[];
   /** Lamps, pearls and shells: their colour, and how strongly they burn by day and at night. */
@@ -29,4 +33,20 @@ export interface Vista {
   /** What stands beside the way from one sight to the next, `long` metres of it, so it is never empty. */
   wayside?(id: string, index: number, long: number, add: Add): void;
 }
+/** A world of the shelf, seen under a light of its own: its floor, the skin of the sea above it, what grows there (water.ts reads all of it as `shore`). */
+export interface Shore {
+  /** Sand in the light and in the hollows, and the two living carpets on it. The last number: how clear the ripples are, how strongly the light nets show, and how much of the floor each carpet takes, 0..1. */
+  sand: Four; hollow: Four; carpet: Four; crust: Four;
+  /** The skin of the sea: how bright it is, how many rings of rain, and far away: how strong the nets of light on everything, and the rows of a forest. */
+  skin: Four;
+  /** Leaves and grass, at the foot and at the tip. */
+  leaf: V3; tip: V3;
+  /** The three colours everything that grows here takes on, and how firmly. */
+  stain: V3; second: V3; third: V3; firm: number;
+  /** The colour of the small fish that live over what stands here. */
+  shoal?: V3;
+  /** How strong the shafts of light are, and how many motes float in them. */
+  air: readonly [number, number]; pearl?: V3;
+}
+export type Four = readonly [number, number, number, number];
 export type Add = (across: number, forward: number, size: number, turn?: number) => void;
