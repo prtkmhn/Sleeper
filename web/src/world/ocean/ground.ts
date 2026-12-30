@@ -269,7 +269,7 @@ export const KINDS: Kind[] = [
   { id: 'coral-fan', only: ['uplift', 'focus', 'deeperfocus'], home: 'reef', cell: 8, size: [1.2, 5], on: [0, 1], much: .4, wide: 30, tip: .06, sink: .02, sway: .05, paint: 520 },
   { id: 'coral-bush', only: ['uplift', 'recovery'], home: 'reef', cell: 3.125, size: [.7, 2.2], on: [0, 1], much: .6, wide: 24, tip: .12, sink: .03, paint: 260 },
   { id: 'coral-leather', only: ['uplift', 'recovery'], home: 'reef', cell: 6.25, size: [1.1, 8.2], on: [0, 1], much: .5, wide: 30, tip: .07, sink: .03, sway: .03, paint: 560 },
-  { id: 'shore-grass', as: 'moon-reeds', only: ['uplift', 'recovery'], home: 'reef', cell: 2, size: [.7, 1.8], on: [0, 1], much: .80, wide: 22, tip: .10, sink: .02, sway: .26, paint: 160 },
+  { id: 'shore-grass', as: 'moon-reeds', only: ['uplift', 'recovery'], home: 'reef', cell: 2, size: [.7, 2], on: [0, 1], much: .80, wide: 22, tip: .10, sink: .02, sway: .26, paint: 160 },
   { id: 'shore-shell', as: 'great-shell', only: ['recovery'], home: 'reef', cell: 125, size: [3, 8.4], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .09, paint: 700, thick: .36, stain: .35 },
   { id: 'coral-needle', only: ['deeperfocus'], home: 'reef', cell: 31.25, size: [8, 16], on: [0, 1], much: .5, wide: 60, tip: .02, sink: .05, paint: 640, thick: .15 },
   { id: 'coral-wall', only: ['deeperfocus'], home: 'reef', cell: 125, size: [18, 27], on: [0, 1], much: .5, wide: 90, tip: 0, sink: .06, paint: 900 },
@@ -277,7 +277,7 @@ export const KINDS: Kind[] = [
   { id: 'moss-arch', as: 'coral-arch', only: ['nature'], home: 'kelp', cell: 125, size: [10, 14], on: [0, 1], much: .5, wide: 120, tip: 0, sink: .03, paint: 760 },
   { id: 'moss-stones', as: 'sleep-stones', only: ['relax', 'study', 'rain', 'nature'], home: 'kelp', cell: 6.25, size: [1, 4.4], on: [0, 1], much: .55, wide: 30, tip: .10, sink: .12, paint: 460, thick: .36 },
   { id: 'moss-fern', as: 'moon-reeds', only: ['relax', 'study', 'rain', 'nature'], home: 'kelp', cell: 2, size: [.7, 2], on: [0, 1], much: .60, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
-  { id: 'rain-bells', as: 'night-bells', only: ['relax', 'rain'], home: 'kelp', cell: 3.125, size: [.9, 2.4], on: [0, 1], much: .62, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240, stain: .4, lamp: [.60, .55] },
+  { id: 'rain-bells', as: 'night-bells', only: ['relax', 'rain'], home: 'kelp', cell: 3.125, size: [.9, 2.7], on: [0, 1], much: .62, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240, stain: .4, lamp: [.60, .55] },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.

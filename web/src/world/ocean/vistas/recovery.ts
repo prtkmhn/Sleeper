@@ -8,7 +8,7 @@ function garden(id: string, index: number, add: Add) {
   if (id === 'coral-leather') {
     if (k === 0) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) add(s * (6.6 + 1.2 * i), i * 9 - 4 + s, 7.8 - i * 1.6 + v * .4, index + i * 2 + s);
     if (k === 1) for (let i = 0; i < 4; i++) add(-side * (5 + 1.6 * i), i * 3 - 6, 3 + 1.2 * i, i * 1.9);
-    if (k === 2) for (let i = 0; i < 7; i++) add(Math.cos(i * .9) * 7.4, Math.sin(i * .9) * 7.4, 2.6 + 1.6 * Math.abs(Math.sin(i * 2 + index)), i);
+    if (k === 2) for (let i = 0; i < 8; i++) { const s = i % 2 ? -1 : 1, bow = Math.cos((i >> 1) * .8 - 1.2); add(s * (3.6 + 4 * bow), (i >> 1) * 4.6 - 7, (i === 3 ? 4.6 : 2.8) + .8 * Math.abs(Math.sin(i * 2 + index)), i); }
   } else if (id === 'shore-shell' && k === 1) add(side * 7.4, 1, 6.4 + 1.6 * v, side > 0 ? Math.PI + .5 : -.5);
 }
 function wayside(id: string, index: number, long: number, add: Add) {
