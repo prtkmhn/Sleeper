@@ -46,6 +46,31 @@ function notesOf(sides: readonly Float32Array[], sr: number): number[][] {
   return out;
 }
 
+/** Where the end of a piece fits its own beginning: the ten seconds that sound twice there have to beat together. Looks back
+ * from `end` for the moment whose sudden starts, low, middle and high, fall like those after `start`. */
+function turnsAt(sides: readonly Float32Array[], sr: number, start: number, end: number): number {
+  const back = Math.min(20, end - start - 30); if (back < 1) return end;
+  const hop = Math.round(sr / 200), per = sr / hop, bands: Float32Array[] = [];
+  const from = Math.floor(start * sr), n = Math.floor((end * sr - from) / hop), a = 1 - Math.exp(-2 * Math.PI * 180 / sr), b = 1 - Math.exp(-2 * Math.PI * 2200 / sr);
+  for (let k = 0; k < 3; k++) bands.push(new Float32Array(n));
+  let low = 0, mid = 0; const was = [0, 0, 0], env = [0, 0, 0];
+  for (let f = 0; f < n; f++) {
+    let p = 0, q = 0, r = 0;
+    for (let i = from + f * hop; i < from + (f + 1) * hop; i++) { let x = 0; for (const s of sides) x += s[i]; low += (x - low) * a; mid += (x - mid) * b; p += low * low; q += (mid - low) ** 2; r += (x - mid) ** 2; }
+    [p, q, r].forEach((v, k) => { env[k] += (v / hop - env[k]) * .2; const l = Math.log10(env[k] + 1e-6); bands[k][f] = f > per / 10 ? Math.max(0, l - was[k] - .01) : 0; was[k] = l; });
+  }
+  // A start that is a hundredth off still counts.
+  const soft = bands.map((v) => v.map((x, i) => x + .7 * ((v[i - 1] ?? 0) + (v[i + 1] ?? 0)) + .3 * ((v[i - 2] ?? 0) + (v[i + 2] ?? 0)))), long = Math.round(10 * per), last = n - long;
+  const flat = (v: Float32Array, at: number) => { let m = 0; for (let i = 0; i < long; i++) m += v[at + i]; return m / long; };
+  let best = -1, at = last;
+  for (let lag = Math.max(0, last - Math.round(back * per)); lag <= last; lag++) {
+    let score = 0;
+    for (const v of soft) { const m = flat(v, 0), o = flat(v, lag); let xy = 0, xx = 0, yy = 0; for (let i = 0; i < long; i++) { const x = v[i] - m, y = v[lag + i] - o; xy += x * y; xx += x * x; yy += y * y; } score += xy / (Math.sqrt(xx * yy) + 1e-6); }
+    if (score > best) { best = score; at = lag; }
+  }
+  return start + (at + long) / per;
+}
+
 /** What the player has to know about it. Throws in plain words when it cannot be a song here. */
 export function hear(sides: readonly Float32Array[], sr: number): Omit<BedPiece, 'file'> {
   const seconds = sides[0].length / sr;
@@ -55,9 +80,10 @@ export function hear(sides: readonly Float32Array[], sr: number): Omit<BedPiece,
   if (!loud.length || level < -55) throw new Error('There is hardly any sound in this one.');
   // The silence before the first note and after the last one is not part of the music.
   const sounds = (p: number) => db(p) > level - 32, first = plain.findIndex(sounds), last = plain.map(sounds).lastIndexOf(true);
-  let start = Math.max(0, first / 10 - .1), end = Math.min(seconds - .05, last / 10 + .4);
+  let start = Math.round(Math.max(0, first / 10 - .1) * 100) / 100, end = Math.min(seconds - .05, last / 10 + .4);
   if (end - start < SHORTEST - 2) { start = 0; end = seconds - .05; }
+  end = Math.min(end, turnsAt(sides, sr, start, end));
   let peak = 0; for (const x of sides) for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > peak) peak = v; }
   const gain = Math.min(10 ** ((LOUD - level) / 20), 6, .98 / Math.max(peak, .01));
-  return { start: +start.toFixed(2), end: +end.toFixed(2), gain: +gain.toFixed(3), rate: sr, beat: null, notes: notesOf(sides, sr) };
+  return { start: +start.toFixed(2), end: +end.toFixed(3), gain: +gain.toFixed(3), rate: sr, beat: null, notes: notesOf(sides, sr) };
 }

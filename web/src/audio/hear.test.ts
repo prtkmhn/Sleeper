@@ -22,7 +22,13 @@ it('hears which notes sound when, and how loud it is', () => {
 });
 it('leaves out the silence before and after', () => {
   const x = tune(60, .1, 6), p = hear([x], SR);
-  expect(p.start).toBeGreaterThan(5.6); expect(p.start).toBeLessThan(6.1); expect(p.end).toBeGreaterThan(53.9); expect(p.end).toBeLessThan(54.7);
+  expect(p.start).toBeGreaterThan(5.6); expect(p.start).toBeLessThan(6.1); expect(p.end).toBeGreaterThan(36); expect(p.end).toBeLessThan(54.7);
+});
+it('ends a piece with a beat where the beat of its beginning falls in again', () => {
+  // 97 beats a minute: the clip is cut off somewhere in a bar.
+  const x = tune(45, .02), beat = 60 / 97; let n = 1;
+  for (let k = 0; k * beat < 44.8; k++) for (let i = 0; i < SR * .06; i++) { n = Math.imul(n, 1664525) + 1013904223 >>> 0; const at = Math.round((.31 + k * beat) * SR) + i; if (at < x.length) x[at] += (k % 4 ? .1 : .35) * (n / 2 ** 31 - 1) * Math.exp(-i / SR / .015); }
+  const p = hear([x], SR), bars = (p.end - 10 - p.start) / (beat * 4); expect(Math.abs(bars - Math.round(bars)) * beat * 4).toBeLessThan(.012); expect(p.end - p.start).toBeGreaterThanOrEqual(30);
 });
 it('says in plain words what cannot be a song', () => {
   expect(() => hear([tune(12)], SR)).toThrow('too short'); expect(() => hear([new Float32Array(SR * 40)], SR)).toThrow('hardly any sound');
@@ -33,6 +39,6 @@ it('knows every guest by name, in the water of a real place, as a recording and 
   for (const g of GUESTS) {
     const mode = oceanMode(modeById(g.id)); expect(others.has(g.id)).toBe(false); expect([mode.id, mode.name, mode.home, mode.recorded]).toEqual([g.id, g.name, g.home, true]);
     expect(stageFor(g.home)).toBeTruthy(); expect(arrangement(g.id)?.id).toBe(g.home);
-    const [p] = GUEST_SONGS[g.id].pieces; expect(p.end - p.start).toBeGreaterThan(40); expect(p.notes.every((n) => n.length > 0)).toBe(true);
+    const [p] = GUEST_SONGS[g.id].pieces; expect(p.end - p.start).toBeGreaterThan(30); expect(p.notes.every((n) => n.length > 0)).toBe(true);
   }
 });
