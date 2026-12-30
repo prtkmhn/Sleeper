@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Vote } from '../core/auditions';
 import type { BedPlan } from '../dsp/bed';
+import { GUESTS } from '../core/guests';
 import { Beds, JOIN, meet, mend, overlap, rub, Shuffle, type BedHost, type BedPiece } from './beds';
 
 const piece = (file: string, more: Partial<BedPiece> = {}): BedPiece => ({ file, start: 1, end: 61, notes: Array.from({ length: 31 }, () => [0, 4, 7]), ...more });
@@ -113,6 +114,15 @@ describe('recorded music without end', () => {
       }
       expect(s.most()).toBeLessThanOrEqual(2);
       expect(new Set(played.map(p => p.file)).size).toBe(song.pieces.length);
+    }
+  }, 60_000);
+
+  it('plays each of the extra songs for ten hours without a hole, though it is a single recording', async () => {
+    for (const { id } of GUESTS) {
+      const s = setup([]); await s.start(id); await s.run(36000, 1);
+      const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at);
+      expect(played.at(-1)!.until).toBeGreaterThan(35990); expect(s.most()).toBe(1);
+      for (let i = 1; i < played.length; i++) expect(played[i].at, id).toBeCloseTo(played[i - 1].until - .05 - JOIN, 1);
     }
   }, 60_000);
 

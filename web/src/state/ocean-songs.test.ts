@@ -52,6 +52,18 @@ describe('songs in the ocean', () => {
   });
 });
 
+describe('music without end', () => {
+  it('plays on for three days in the world you are in, whatever the hour, when no timer is set', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 0, 5, 9, 0) });
+    const s = await open({ auto: true }); vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' }); s.boot();
+    for (const song of ['ice', 'g-stillwater-1']) {
+      s.visitOceanWorld('ice'); await s.play(song); audio.pause.mockClear();
+      for (let h = 0; h < 72; h++) { vi.advanceTimersByTime(3600e3); s.crossTo('ice', [{ song: 'ice', share: 1 }]); }
+      expect(s.getSession()).toMatchObject({ playing: true, modeId: song, timerEndsAt: 0, endingAt: 0 }); expect(s.settings.get().oceanWorld).toBe('ice'); expect(audio.pause).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('explicit ocean visits', () => {
   it('a destination wins over manual music, and a later song cannot move the rider', async () => {
     const s = await open();

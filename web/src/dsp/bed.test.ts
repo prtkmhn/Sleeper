@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { computeSoundParams } from '../core/context';
 import { modeById } from '../core/modes';
+import '../core/guests';
+import { oceanMode } from '../core/worlds';
 import { Bed, LIMITS, TOP, type BedPlan } from './bed';
 import { LullEngine } from './engine';
 import { StageNote } from './stage-note';
@@ -36,6 +38,18 @@ function listen<T>(run: (now: (t: number) => void) => T) {
   StageNote.prototype.start = function (this: StageNote, ...a: Parameters<typeof start>) { notes.push({ t: at, inst: a[1], midi: a[2], soft: a[9] ?? 0, hold: a[6] }); return start.apply(this, a); };
   try { return { result: run((t) => { at = t; }), notes }; } finally { StageNote.prototype.start = start; }
 }
+
+it('goes on with the song as it is written when no more recording comes, however long nobody answers', () => {
+  // The page may be asleep in a pocket: it schedules nothing any more, and the engine is alone.
+  const e = new LullEngine(SR, 5), mode = oceanMode(modeById('g-stillwater-1')), l = new Float32Array(N), r = new Float32Array(N), tone = new Float32Array(N), off = new Float32Array(N), tens: number[] = [];
+  e.conduct({ kind: 'carry', on: true }); e.setBends(true); e.setMode(mode, computeSoundParams(mode, { hour: 2, sessionMinutes: 0 })); e.setBed(plan(20)); e.play();
+  for (let i = 0, s = 0; i < 150 * SR / N; i++) {
+    const t = i * N / SR; for (let k = 0; k < N; k++) tone[k] = .1 * Math.sin(2 * Math.PI * 196 * (t + k / SR));
+    e.bed.time = t; e.process(l, r, N, t < 20 ? tone : off, t < 20 ? tone : off); for (const v of l) s += v * v;
+    if ((i + 1) % (10 * SR / N) === 0) { tens.push(10 * Math.log10(s / 10 / SR + 1e-12)); s = 0; }
+  }
+  expect(tens).toHaveLength(15); expect(Math.min(...tens.slice(4))).toBeGreaterThan(-42);
+});
 
 describe('animals over recorded music', () => {
   it('plays only fitting notes, softly, below C6 and never more than the song allows', () => {

@@ -2,6 +2,8 @@
 import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick, type PickInputs } from '../core/smartpick';
 import { keepFeedback, readFeedback, STORAGE, withReview, type Feedback } from '../core/auditions';
+import '../core/guests';
+import '../audio/own-files';
 import { nextOf, remember, slept, songsAt, suggest, suggested, type Run, type Suggestion, type Wants } from '../core/habits';
 import { computeSoundParams, daylightAt } from '../core/context';
 import { adaptSound, carryMix, savedMix, mixFor, songMix, unfold, type Mixed, type MixKey, type NatureName } from '../core/mix';
@@ -387,10 +389,11 @@ export function startAuto(): void {
 
 function followDay(now: number): void {
   const s = state;
-  if ((inOcean() && settings.get().oceanWorld && s.chosen) || !settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
+  // In the ocean nothing changes by itself: the music of a world goes on until you go or choose.
+  if (inOcean() || !settings.get().auto || !s.playing || s.sessionId || s.onBreak || s.endingAt || now - s.startedAt < 10 * 60000) return;
   const { mode } = autoPick();
   // Never pull anyone out of a sound they may have fallen asleep to.
-  if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) { if (inOcean()) settings.set((q) => ({ habits: suggested(q.habits, mode) })); void play(mode); }
+  if (mode !== s.modeId && !(SLEEPY.has(s.modeId) && !SLEEPY.has(mode))) void play(mode);
 }
 
 let playRequest = 0;

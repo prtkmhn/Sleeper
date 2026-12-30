@@ -41,5 +41,6 @@ describe('the service worker', () => {
     expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/beds/rain-1.m4a?v=new')]);
     w.asked.length = 0; await w.get('/beds/rain-1.m4a?v=new'); expect(w.asked).toEqual([]);
   });
+  it('keeps the extra songs beside the others', async () => { const w = worker({}); await w.get('/auditions/autumn-1.m4a'); expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/auditions/autumn-1.m4a')]); });
   it('stays out of it when the page puts a song away itself', async () => { const w = worker({}); expect(await w.get('/beds/rain-1.m4a?v=new', ['x-keep'])).toBe(false); expect(w.asked).toEqual([]); });
 });
