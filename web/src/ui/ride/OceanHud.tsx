@@ -1,3 +1,4 @@
+import { skyWorld } from '../../world/ocean/ensemble';
 import { PLAYERS as PARTS } from '../../world/ocean/ensemble';
 import { stageFor } from '../../core/stage';
 import { mixFor } from '../../core/mix';
@@ -263,7 +264,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     else if (!s.playing) { if (s.audioError) line = 'No sound yet. Tap again'; else if (!open && !out && !asleep.current) line = 'Touch the water to go on'; }
     else if (player.beds.missingOffline) line = 'This recording needs a connection.';
     else if (going) line = `To ${worldName(going)}`;
-    else if (move) line = 'night' in move && night ? move.night : say(COACH[move.id] ?? move.text, ride.place);
+    else if (move) line = 'night' in move && night ? move.night : move.id === 'ocean-swim' && skyWorld(ride.at) ? 'Drag to fly' : say(COACH[move.id] ?? move.text, ride.place);
   }
   return <div className="ride ocean" data-away={away || undefined} style={{ ...kindVars(kind), '--u': u + 'px' } as CSSProperties}>
     {elsewhere && !words && <button type="button" className="ocean-own" onClick={() => { visitOceanWorld(ride.at); navigator.vibrate?.(8); }}><span>Playing {title}</span><b>Back to {worldTitle}’s music</b></button>}

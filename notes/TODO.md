@@ -29,3 +29,11 @@ The ordered work and acceptance evidence are in [the rework checklist](MASTER-RE
 - [ ] Listen to the four pieces on a phone and headphones: Lullaby, Ice Cave and one live song. Items 01–06 wait for it.
 - [ ] 05–06, before the pieces: The local Lullaby demonstration has a piano estimate and a remainder. Four clean parts are unproven. Keep the existing recording. Do not approve a replacement from scheduling or level tests alone. The three owner listening references are outstanding.
 - [ ] Continue 07–22 in checklist order. Include time together in the picture, which regressed in one Ice Cave clip despite the earlier arrival. Preserve the device and listening gates.
+
+## Session branch · worlds, nature, voice
+
+- [ ] On an iPhone: the voice behind a locked screen, "Your own words" (memory, speed, storage in the app), nature recordings after a call, one hour with the screen off.
+- [ ] Listen: Anna and Theo over quiet and loud songs, each nature recording alone and under music.
+- [ ] Look at the new Music page in landscape, at 375 × 667 and with large text.
+- [ ] Finish the leak run: open and close every page 50 times, 40 songs, 18 worlds. The first try timed out.
+- [ ] Still generated, no free recording found that fits: soft hush, deep hum, reef, vinyl, whale clicks.

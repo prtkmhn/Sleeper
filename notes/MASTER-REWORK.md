@@ -140,3 +140,14 @@ Run `python scripts/ocean-visibility.py http://127.0.0.1:5317 /tmp/visibility.cs
 These are camera projections in simulated swims, with audio paused. They cannot tell if an animal is hidden by rock, another animal or interface text. The initial frame can still be missing models. Resolve occlusion, passes and device loading under 08, 09 and 20.
 
 Type checking, all 1,528 tests and the build passed. The large chunk warning remains.
+
+### 05 · Eighteen countries, real nature, a voice
+
+| Part | What is there now | What is not proven |
+| --- | --- | --- |
+| Worlds | Each world has a file in `web/src/world/ocean/vistas/` (light, floor, plants, what waits along the way). The four skies have `skies` of their own | Speed and heat on a phone |
+| Animals | They steer round each other and round your path, answer a touch, jellies are redrawn | Close range at full resolution |
+| Songs | 122 in one wheel, the world's own first. Extra tracks and your own files are split between the animals. Nothing ends | Listening |
+| Nature | Ten real recordings (`web/public/nature/CREDITS.md`), as loud as the generated sounds they replace, which stay as a fallback | Listening |
+| Voice | Calm, Voice: 416 spoken lines made with an open model (`web/scripts/voice.py`), and your own words spoken on the phone after one 68 MB download | Listening, everything on an iPhone |
+| Pages | Worlds shelf, arrows beside the songs, three first lessons shown once, dark while a timer runs | Landscape and large text on the new Music page |
