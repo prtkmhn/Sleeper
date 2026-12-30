@@ -73,3 +73,9 @@ it('plays now and then, and leaves you in peace when everything rests', () => {
   const count = (more: Partial<Around>) => { n = 7; const { life, swim } = world('focus', more), had = new Set<number>(); let events = 0, seen_ = -1; swim(5); swim(300, () => { for (const a of mine(life)) { if (a.mate >= 0 && !had.has(a.id)) { events += .5; had.add(a.id); } else if (a.mate < 0) had.delete(a.id); } const v = life.visitor?.id ?? -1; if (v >= 0 && v !== seen_) events++; seen_ = v; }); return events; };
   const awake = count({}), asleep = count({ rest: .9, full: .1 }); expect(awake).toBeGreaterThan(6); expect(asleep).toBeLessThan(awake * .75);
 });
+it('nobody swims through anybody, also when the great ones change places, whatever the chances', () => {
+  for (const song of ['lullaby', 'ice', 'odyssey', 'fire', 'hibernation']) for (const from of [101, 1078, 3032]) {
+    n = from; const { life, swim } = world(song); let least = 9; swim(60, () => { for (const a of life.all) for (const b of life.all) if (b.id < a.id) least = Math.min(least, Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) / (a.u.S + b.u.S)); });
+    expect(least, `${song} ${from}`).toBeGreaterThan(.27);
+  }
+});

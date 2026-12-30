@@ -41,9 +41,10 @@ export function foresee(a: Animal, all: readonly Animal[], out: V3): number {
     let sx = x + u * t, sy = y + v * t, sz = z + w * t, d = Math.hypot(sx, sy, sz);
     if (d < .06) { sx += a.id > b.id ? .05 : -.05; sy += a.id > b.id ? .07 : -.07; d = Math.hypot(sx, sy, sz); }
     const flat = Math.hypot(sx, sz) || 1, ex = sx / flat, ez = sz / flat;
+    // Two great ones, who turn slowly, ask for much more water between them.
     // A school opens wide for somebody large, and closes again behind it.
-    const shy = a.sound === b.sound && a.kind === b.kind && flock(a) ? .13 : flock(a) && b.u.S > 2 * a.u.S ? .55 : .16;
-    const need = (a.u.S * extent(a, ex, ez) + b.u.S * extent(b, ex, ez)) * (a.mate === b.id ? 1.08 : 1.28) + shy;
+    const shy = a.sound === b.sound && a.kind === b.kind && flock(a) ? .19 : flock(a) && b.u.S > 2 * a.u.S ? .61 : .22;
+    const need = (a.u.S * extent(a, ex, ez) + b.u.S * extent(b, ex, ez)) * (a.mate === b.id ? 1.08 : 1.28) + shy + .4 * Math.max(0, S - 3.5);
     if (d >= need) continue;
     const near = 1 - d / need, k = (1.1 + 2.4 * near) * near * (1 - .6 * t / ahead) * 2.6 * yieldOf(a, b);
     out[0] += sx / d * k; out[1] += sy / d * k * 1.25; out[2] += sz / d * k; alarm = Math.max(alarm, near * (1 - .5 * t / ahead));

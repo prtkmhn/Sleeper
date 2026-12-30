@@ -427,7 +427,7 @@ export class Life {
   /** Followers too, and whoever gives way, stay on the outside of you: only further ahead is the water before you open to them. */
   private outside(a: Animal, x: number, z: number, q: number, wide: number): number {
     // Nor does anybody give way so far that it is out of the picture.
-    const most = Math.max(.6, wide * (4.8 - z) + .04 * a.kind.size); if (!a.guest && !a.hand) x = clamp(x, -most, most);
+    const most = Math.max(.6, wide * (4.7 - z) - .08 * Math.min(1.5, a.kind.size) + .20 * Math.max(0, a.kind.size - 1.8)); if (!a.guest && !a.hand) x = clamp(x, -most, most);
     if (a.hand || a.guest || a.sound || q >= 0 || a.mate >= 0 || a.kind.id === 'goose' && a.nth || this.visit.band === a.band && !a.nth && this.time - this.visit.from < 12) return x;
     const sign = ENTRY[a.band]; return sign * Math.max(mix(Math.min(1.0 + .15 * a.kind.size, most), .10 + .18 * a.kind.size, ease(clamp((-2.1 - z) / 1.7))), x * sign);
   }
@@ -497,7 +497,7 @@ export class Life {
     if (kind.way === 'stand') { this.stand(a, dt, o, s, c); return; }
     // ---- where it would like to be, seen from you
     if (a.sound) this.followSound(a, a.sound); else if (a.guest) this.path(Math.min(1, this.stranger.t + .05), kind, a.nth); else this.course(a, o);
-    const room = Math.max(.5, o.wide * (5.0 - I.z) - .20 * S); if (!a.guest || a.hit >= 0) I.x = clamp(I.x, -room, room);
+    const room = Math.max(.5, o.wide * (4.9 - I.z) - .22 * Math.min(S, 1.9)); if (!a.guest || a.hit >= 0) I.x = clamp(I.x, -room, room);
     if (a.hit > -5) a.hit += dt;
     const T = LASTS[kind.answer], q = a.hit / T; if (q >= 1) a.hit = -9; else if (q >= 0) { this.answer(a, o, q); const most = Math.max(.5, o.wide * (4.9 - I.z) - .24 * S); I.x = clamp(I.x, -most, most); if (a.guest) I.z = clamp(I.z, -9, -1.2); } else a.coil *= Math.exp(-dt * 6);
     if (kind.gait === 'flight') {
@@ -540,12 +540,13 @@ export class Life {
     const rx = p[0] - o.x, rz = p[2] - o.z, gx = this.outside(a, goal[0] + (a.hand ? 0 : a.yields[0]), goal[2] + a.yields[2], q, o.wide), gy = goal[1] + (a.hand ? 0 : a.yields[1]), gz = goal[2] + (a.hand ? 0 : a.yields[2]);
     // The water at its place turns with you.
     const wx = (this.flow[0] - spin * rz) * a.carry + (o.sky ? 0 : o.parcel?.[2] ?? 0), wz = (this.flow[2] + spin * rx) * a.carry + (o.sky ? 0 : o.parcel?.[3] ?? 0), wy = this.flow[1] * a.carry;
-    const keen = a.hand ? 2.6 : q >= 0 ? a.guest ? 2 : 1.5 : .85, ex = o.x + c * gx - s * gz - p[0], ey = o.y + gy - p[1], ez = o.z + s * gx + c * gz - p[2], far = Math.hypot(ex, ey, ez);
+    // Whoever is in somebody's way first gets out of it, and only then goes on to where it wanted to be.
+    const alarm = a.hand ? 0 : foresee(a, this.all, NEAR), ax = alarm ? NEAR[0] : 0, ay = alarm ? NEAR[1] : 0, az = alarm ? NEAR[2] : 0;
+    const keen = (a.hand ? 2.6 : q >= 0 ? a.guest ? 2 : 1.5 : .85) * (1 - .8 * alarm), ex = o.x + c * gx - s * gz - p[0], ey = o.y + gy - p[1], ez = o.z + s * gx + c * gz - p[2], far = Math.hypot(ex, ey, ez);
     let vx = this.flow[0] - spin * (s * goal[0] + c * goal[2]) + c * gv[0] - s * gv[2] + ex * keen - wx, vy = this.flow[1] + gv[1] + ey * keen * 1.15 - wy, vz = this.flow[2] + spin * (c * goal[0] - s * goal[2]) + s * gv[0] + c * gv[2] + ez * keen - wz;
     if (a.leaving) { const out = Math.sign(rx * c + rz * s) || 1, v = kind.pace * 2.3; I.push = 2; vx = (c * out * .8 + s * .6) * v; vz = (s * out * .8 - c * .6) * v; vy = a.dive > 0 ? -1.15 * v : .15; a.dive -= dt; I.face = NaN; I.slow = 0; loose = 1; }
-    let alarm = 0;
     if (!a.hand) {
-      alarm = foresee(a, this.all, NEAR); vx += NEAR[0]; vy += NEAR[1]; vz += NEAR[2];
+      vx += ax; vy += ay; vz += az;
       const side = a.guest || a.sound || a.mate >= 0 ? Math.sign(rx * c + rz * s) || 1 : ENTRY[a.band], qx = a.v[0] - this.flow[0], qz = a.v[2] - this.flow[2];
       shoulder(a, rx * c + rz * s, p[1] - o.y, rz * c - rx * s, qx * c + qz * s, a.v[1] - this.flow[1], qz * c - qx * s, side, NEAR); const k = (a.hit >= 0 ? .8 : 1) * (a.leaving ? .5 : 1); vx += (c * NEAR[0] - s * NEAR[2]) * k; vy += NEAR[1] * k; vz += (s * NEAR[0] + c * NEAR[2]) * k;
     }
@@ -670,8 +671,9 @@ function bell(a: Animal, way: number): void {
 }
 /** Where it is and how it lies in your picture now, and how brightly it glows. `glow`: what the light and its own notes give. */
 export function dress(a: Animal, o: { x: number; z: number; way: number }, glow: number): Animal['u'] {
+  // The four who play carry a little more light than the others: so one finds them, also in the dark.
   // Whoever pulls itself along by its flippers dips its head with every pull.
-  const { u } = a, lift = u.lift as number[], g = Math.min(1.4, glow + a.glow) * .5, nod = a.kind.gait === 'fly' || a.kind.gait === 'four' || a.kind.gait === 'lion' ? -.085 * a.m.K[1] * Math.cos(a.beat - .5) : 0; seen(a.p, o, u.C); pose(wrap(a.way - o.way), a.climb + a.loop + nod, a.bank + a.roll, u.M);
+  const { u } = a, lift = u.lift as number[], g = Math.min(1.4, glow + a.glow + (a.sound || a.guest ? 0 : .26)) * .5, nod = a.kind.gait === 'fly' || a.kind.gait === 'four' || a.kind.gait === 'lion' ? -.085 * a.m.K[1] * Math.cos(a.beat - .5) : 0; seen(a.p, o, u.C); pose(wrap(a.way - o.way), a.climb + a.loop + nod, a.bank + a.roll, u.M);
   if (a.kind.glass && a.kind.id !== 'siphonophore') bell(a, o.way);
   // The light of a touch runs down its body, from the head on.
   for (let i = 0; i < 4; i++) { const d = a.light * 6 - i - .5; lift[i] = g + (a.light < 1 ? .55 * Math.exp(-d * d) : 0); }
