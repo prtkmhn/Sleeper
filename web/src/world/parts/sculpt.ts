@@ -124,6 +124,8 @@ export interface Form {
   fine: number;
   /** The fewest cells a body length may be cut into, far away. 26 unless told: a stone needs less than an animal. */
   least?: number;
+  /** It stands upright: only what is truly level is painted from above, or its head would show again on its flanks. */
+  tall?: boolean;
   /** GLSL: void paint(Spot s, inout Coat c). */
   skin: string;
   /** Extra geometry in body lengths, painted as the given part. Part 0 wears the paint of the skin it grows from. `detail`: how close it is looked at. */
@@ -301,7 +303,7 @@ export function sculpt(form: Form, detail: number, fit?: Fit): Cast {
   for (let q = 0; q < quads.length; q += 3) {
     const a = quads[q], b = quads[q + 1], c = quads[q + 2];
     const up = nrm[a][1] + nrm[b][1] + nrm[c][1], out = nrm[a][2] + nrm[b][2] + nrm[c][2];
-    const chart = Math.abs(up) > out * 1.15 ? up > 0 ? 1 : 2 : 0;
+    const chart = Math.abs(up) > out * 1.15 + (form.tall ? 1.2 : 0) ? up > 0 ? 1 : 2 : 0;
     I.push(corner(a, chart, 1), corner(b, chart, 1), corner(c, chart, 1), corner(a, chart, -1), corner(c, chart, -1), corner(b, chart, -1));
   }
 
