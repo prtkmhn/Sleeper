@@ -37,13 +37,13 @@ const moon = (): Form => {
 const BOUGHS: [V3, number][] = [[[-.30, .70, .06], .145], [[-.13, .84, .12], .165], [[.09, .90, .05], .175], [[.29, .77, .10], .150], [[.40, .62, .03], .110], [[-.42, .57, .02], .095], [[.03, .73, .24], .140]];
 const tree = (): Form => {
   const wood: Field[] = [limb([.02, -.04, 0], [-.035, .16, 0], .075, .046), limb([-.035, .16, 0], [.025, .34, .0], .047, .038), limb([.025, .34, 0], [-.005, .47, 0], .038, .031), limb([.05, -.05, .02], [.15, -.02, .09], .05, .012), limb([.0, -.05, .02], [-.13, -.02, .07], .05, .012)];
-  BOUGHS.forEach(([[x, y, z]], i) => { const from: V3 = [i % 2 ? .01 : .0, .36 + .02 * i, 0], mid: V3 = [x * .52, .36 + (y - .36) * .40, z * .5]; wood.push(limb(from, mid, .026, .019), limb(mid, [x * .94, y - .05, z], .019, .010)); });
+  BOUGHS.forEach(([[x, y, z]], i) => { const from: V3 = [i % 2 ? .01 : .0, .36 + .02 * i, 0], mid: V3 = [x * .52, .36 + (y - .36) * .40, z * .5]; wood.push(limb(from, mid, .031, .024), limb(mid, [x * .94, y - .04, z], .024, .017)); });
   const trunk = all(.05, wood), clouds = BOUGHS.flatMap(([[x, y, z], r], i) => [egg(x, y, z, r * 1.18, r * .52, r * .95, (dice(i) - .5) * .4), ...[0, 1, 2, 3, 4].map((j) => { const a = j * 1.257 + i, d = r * (.62 + .22 * dice(i * 5 + j)), q = r * (.40 + .16 * dice(i * 7 + j)); return egg(x + cos(a) * d * 1.15, y + r * (.10 + .26 * dice(i * 3 + j)), z + sin(a) * d * .85, q * 1.12, q * .80, q); })]);
   const crown = all(.035, clouds);
   const field: Field = (x, y, z) => { let c = crown(x, y, z); if (c < .05) c += .006 * sin(x * 41 + z * 23) * sin(y * 47 + x * 13) * sin(z * 43 + y * 9); return melt(trunk(x, y, z) + .004 * sin(atan2(z, x) * 6 + y * 40), c * .8, .012); };
   return {
     box: [-.58, .58, -.08, 1.04, .42], field, fine: 44, least: 19, blades: [],
-    skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*14.),f=grain(s.p*38.),crown_=smoothstep(.44,.52,s.p.y+.30*length(s.p.xz)-.07*abs(s.n.y));vec3 k=plates(s.p*26.,.9);
+    skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*14.),f=grain(s.p*38.),crown_=smoothstep(.55,.63,s.p.y+.28*length(s.p.xz));vec3 k=plates(s.p*26.,.9);
       vec3 bark=mix(ink(86.,84.,122.),ink(196.,178.,204.),smoothstep(.3,.75,grain(vec3(s.p.x*9.,s.p.y*3.,s.p.z*9.))*.6+f*.4));bark=mix(bark,ink(112.,160.,160.),smoothstep(.55,.75,g)*smoothstep(.35,.0,s.p.y)*.7);
       vec3 rose=mix(ink(214.,170.,208.),ink(250.,234.,244.),smoothstep(.15,.85,g*.5+.5*smoothstep(.55,.95,s.p.y)));rose=mix(rose,ink(206.,196.,244.),smoothstep(.55,.75,grain(s.p*4.+8.))*.6);rose=mix(rose,ink(255.,240.,240.),smoothstep(.30,.08,k.y)*.55);rose*=.80+.35*f;
       o.c=mix(bark,rose,crown_);o.high=mix(.012*f,.016*g+.012*(1.-k.y),crown_);o.thin=.30*crown_;}`,
@@ -52,7 +52,7 @@ const tree = (): Form => {
       const far = detail < .3; let n = 0;
       BOUGHS.forEach(([[x, y, z], r], i) => { for (const m of z > .04 ? [1, -1] : [1]) for (let j = 0; j < (far ? 2 : 4); j++) {
         const a = j * 2.4 + i * 1.3, d = r * (.35 + .75 * dice(n + 2)), X = x + cos(a) * d * 1.1, Z = z * m + sin(a) * d, l = .12 + .22 * dice(n * 3 + 1), top = y - r * .30, end = max(.12, top - l), bead = .0115 + .0075 * dice(n + 31); n++;
-        tube([[X, top, Z], [X + .004, (top + end) / 2, Z], [X, end, Z]], () => .0012, 21, 3);
+        tube([[X, top, Z], [X + .004, (top + end) / 2, Z], [X, end, Z]], () => .0007, 21, 3);
         const lamp = (cy: number, q: number) => tube([1, .80, .35, -.35, -.80, -1].map((v) => [X, cy + v * q * 1.15, Z] as V3), (t) => q * max(.06, sin(Math.PI * t)) ** .75, 4, far ? 4 : 6);
         lamp(end, bead); if (!far && j % 2 === 0) lamp((top + end) / 2, bead * .55);
       } });

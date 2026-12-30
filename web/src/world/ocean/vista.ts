@@ -22,11 +22,12 @@ export interface Vista {
 export const VISTAS: Record<string, Vista> = {
   lullaby: {
     grows: ['moon-gate', 'lantern-tree', 'great-shell', 'night-bells', 'sleep-stones', 'moon-reeds', 'deep-lily'],
-    hills: 15, beams: 1, mist: 1, disc: 2.1, pearl: [1, .78, .50], burn: [.80, 1.25],
+    hills: 15, beams: 1, mist: 1, disc: 2.1, pearl: [1, .78, .50], burn: [.80, 1.5],
     stops: [
-      [0, pal([.014, .024, .078], [.050, .080, .172], [.25, .33, .50], [.018, .030, .076], [.36, .40, .50])],
-      [.10, pal([.030, .046, .140], [.120, .160, .310], [.36, .44, .66], [.034, .048, .122], [.56, .56, .62])],
-      [.34, pal([.170, .160, .400], [.690, .430, .520], [.84, .66, .76], [.150, .118, .310], [1, .66, .46])],
+      [0, pal([.006, .010, .036], [.020, .032, .078], [.085, .115, .19], [.008, .014, .036], [.12, .13, .17])],
+      [.05, pal([.026, .040, .124], [.110, .150, .296], [.34, .42, .62], [.030, .043, .110], [.52, .53, .60])],
+      [.13, pal([.052, .062, .200], [.230, .200, .390], [.46, .48, .70], [.048, .058, .160], [.70, .60, .62])],
+      [.34, pal([.150, .165, .430], [.680, .420, .520], [.82, .68, .80], [.115, .120, .340], [1, .66, .46])],
       [.62, pal([.260, .310, .620], [.760, .600, .680], [.94, .84, .88], [.190, .190, .430], [1, .80, .60])],
       [1, pal([.260, .400, .720], [.600, .700, .860], [.92, .94, 1], [.170, .235, .490], [1, .92, .80])],
     ],
@@ -53,11 +54,13 @@ vec3 warmth(vec3 w,vec3 g){vec3 c=vec3(0.);for(int i=0;i<3;i++){vec3 d=hearth[i]
 `;
 /** Stalks and leaves too thin to be painted, in the light of such a world: dark at the foot, silver at the tip. */
 export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));
+ // Where one fold hides another the sheet was never painted: it wears what is round it there, not black.
+ if(vista.x>.5&&part<3.5){float gap_=smoothstep(.84,.96,thin);if(gap_>0.){vec4 k=texture(skin,sx.xy,3.6);vec3 a=k.rgb/max(.25,k.a)*.72;al=mix(al,a*(.68+.46*a),gap_);thin=mix(thin,.29,gap_);ao=mix(ao,.80,gap_);g=normalize(mix(g,normalize(n),gap_));}ao=max(ao,.42);}
  // Close by, moss and blossoms and stone have a grain of their own, laid out in metres, so the largest things are as fine as the smallest.
  if(vista.x>.5&&part<3.5){float soft_=smoothstep(26.,7.,reach_),bloom=smoothstep(.16,.24,thin)*smoothstep(.42,.34,thin);vec2 m=place(w);vec3 t=abs(normalize(n));t/=t.x+t.y+t.z;
   vec4 a1=nz(m*.471)*t.y+nz(vec2(m.x,w.y)*.471+.3)*t.z+nz(vec2(m.y,w.y)*.471+.6)*t.x,a2=nz(m*1.733)*t.y+nz(vec2(m.x,w.y)*1.733+.3)*t.z+nz(vec2(m.y,w.y)*1.733+.6)*t.x;
-  float puff=a1.b*.55+a2.b*.45;al*=1.+soft_*(mix(.30,.95,bloom)*(puff-.42)+.35*bloom*smoothstep(.55,.72,a2.r));al=mix(al,vec3(.96,.86,.93),bloom*soft_*smoothstep(.46,.64,puff)*.45);
-  g=normalize(g+soft_*mix(.45,1.5,bloom)*vec3(a1.r-.5+.8*(a2.r-.5),a1.g-.5+.8*(a2.b-.4),a1.a-.5+.8*(a2.g-.5)));}
+  float puff=a1.b*.55+a2.b*.45;al*=1.+soft_*(mix(.30,.62,bloom)*(puff-.38)+.30*bloom*smoothstep(.55,.72,a2.r));al=mix(al,vec3(.96,.86,.93),bloom*soft_*smoothstep(.46,.64,puff)*.45);
+  g=normalize(g+soft_*mix(.45,.95,bloom)*vec3(a1.r-.5+.8*(a2.r-.5),a1.g-.5+.8*(a2.b-.4),a1.a-.5+.8*(a2.g-.5)));}
  `;
 /** The sky of such a world: beams, three rows of hills, each paler than the one before it, and somebody very large who passes behind the first. */
 export const FARAWAY = `
@@ -82,4 +85,4 @@ vec3 faraway(vec3 r,vec3 pass_){vec3 c=dream(r);float y=r.y,d=max(dot(r,sun),0.)
 export const PEARL = `if(vista.x>.5){float k=max(0.,dot(g,e)),b=part==4.?1.:part<3.5?smoothstep(.48,.80,thin)*.62:0.,R=length(w.xz-song.xy),z=(R-song.z)/(.6+song.z*.14);
  // Leaves of the deep are soft: the light goes round them and through them.
  if(part==33.)c=al*(mix(shade,hor,.55)*(.75+.35*g.y)+mix(sunc,lit,.5)*(.30+.30*max(0.,dot(g,sun)))+warmth(w,g));
- if(part==4.)c*=.25;c+=(part==4.?mix(pearl.rgb*.78,vec3(1.18,1.08,.90),k*k):pearl.rgb)*pearl.w*b*(.86+.14*sin(T*.31+w.x*.7+w.z*.9)+.35*snd.z+.9*exp(-z*z)*song.w);}`;
+ if(part==4.)c*=mix(.8,.25,min(1.,pearl.w));c+=(part==4.?mix(pearl.rgb*.78,vec3(1.18,1.08,.90),k*k):pearl.rgb)*pearl.w*b*(.86+.14*sin(T*.31+w.x*.7+w.z*.9)+.35*snd.z+.9*exp(-z*z)*song.w);}`;

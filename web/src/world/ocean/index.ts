@@ -228,8 +228,8 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     const it = had ?? { x: 0, z: 0, r: 0, from: all ? -9 : time, all: [] };
     // Everything that comes into sight before the next look is there already.
     it.x = drive.x; it.z = drive.z; it.r = r + step * 1.5; around(ground, k, it.x, it.z, it.r, it.all); stands.set(k.id, it);
-    // The great things along your way stand alone: what the dice have put next to them makes room.
-    if (VISTAS[at] && k.size[1] > 8) for (let i = it.all.length - 1; i >= 0; i--) { const q = it.all[i]; if (drive.passage.sights.some((p) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (13 + q.s * .5) ** 2)) it.all.splice(i, 1); }
+    // The great things along your way stand alone, and the way itself is free: what the dice have put there makes room.
+    if (VISTAS[at] && k.size[1] > 8) for (let i = it.all.length - 1; i >= 0; i--) { const q = it.all[i]; if (drive.passage.crowds(q.x, q.z, 13 + q.s * .5, 4 + .5 * q.s)) it.all.splice(i, 1); }
     // A landmark belongs to a point on the seabed, never to the camera.
     for (const point of drive.passage.sights) {
       const { x, z, angle, index } = point;
@@ -829,7 +829,7 @@ export async function createOcean(canvas: HTMLCanvasElement, host: WorldHost & {
     if (watery && paint.sky) { gl.depthMask(false); draw(paint.sky, com); }
     // ---- the sun or the moon: behind the leaves and the rocks, and its light over all of it
     if (!high && paint.orb) {
-      cover(); const moon = clamp((night - .15) / .5), rim = own ? apply(V, [Math.sin(az), .025, -Math.cos(az)]) : V, level = own ? -rim[1] / rim[2] * F : -9, orb = (z: number, burn: number, tone = 1) => { if (own) { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2 * own.disc, z], level, c: P.sunc.map((v, i) => mix(v, [.96, .95, 1][i], moon * .75) * tone), moon, burn: burn * (1 - dark) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; } use(gl, paint.orb, com, { level, box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .88 * dark) * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      cover(); const moon = clamp((night - .15) / .5), rim = own ? apply(V, [Math.sin(az), .025, -Math.cos(az)]) : V, level = own ? -rim[1] / rim[2] * F + oy - sy : -9, orb = (z: number, burn: number, tone = 1) => { if (own) { use(gl, paint.orb, com, { box: [ox, oy, R * 4.2 * own.disc, z], level, c: P.sunc.map((v, i) => mix(v, [.96, .95, 1][i], moon * .75) * tone), moon, burn: burn * (1 - dark) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; } use(gl, paint.orb, com, { level, box: [ox, oy, R * 4.2, z], c: P.sunc.map((v, i) => mix(mix(v, [.80, .88, 1][i], moon * .8) * mix(1.1, 1, moon), P.lit[i] * (.62 - .42 * realm[3]), realm[1]) * tone * (i === 1 && tone < 1 ? .92 : 1)), moon, burn: burn * (1 - .88 * dark) * (1 - .45 * realm[1]) * (1 - realm[3]) * (1 - .95 * iced) }); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       // What stands close passes before it; the haze far off never cuts it in half.
       orb(1 - .2 / 30, 1); if (clearing > 0) depths.clear(below);
       if (me.kind.glass || clearing > 0) glassy.draw(life.all, { com, tall: h, tier: pace.tier, cam }, me.kind.glass && present() ? { C: mounted, M: body.M, S: me.ride.size, lift: lifted } : undefined);

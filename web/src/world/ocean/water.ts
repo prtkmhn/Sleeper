@@ -44,9 +44,9 @@ vec3 water(vec3 r){if(vista.x>.5)return dream(r);float u=max(r.y,0.),d=max(dot(r
  vec3 c=mix(hor,top,1.-exp(-u*u*6.-u*.45));c=mix(c,shade,smoothstep(.03,-.50,r.y)*.70);c*=mix(vec3(1.),vec3(.70,.92,1.10),dusk*(1.-s)*.8);return c+(sunc*(.055+.13*dusk)+lit*.045)*pow(s,6.)*(1.-.6*smoothstep(0.,-.4,r.y))+sunc*(pow(d,9.)*.13+pow(d,40.)*.12);}
 vec3 water(vec3 r,float s){s*=s;return water(r)+mix(sunc,lit,.3)*s/(1.+2.2*s)*.60*kel*smoothstep(-.8,.30,r.y)*(.40+.60*max(0.,dot(r,sun)));}
 float net(vec2 q){vec2 a=q*.11+vec2(T*.0060,T*.0043),b=q*.13-vec2(T*.0052,-T*.0061);float l=clamp(1.-abs(L0(a).b+L0(b+.37).b-1.)*5.,0.,1.);return l*l;}
-float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.74*exp(-l*l*150.)+.54*exp(-l*l*20.)-.40)*exp(-max(0.,far-3.5)*.060);}
 // Light folded by the waves above: a fine web that drifts, never the same twice.
 float web(vec2 q){vec2 j=vec2(nz(q*.09+vec2(T*.0090,0.)).r,nz(q*.09+vec2(.5,T*.0110)).g)*1.5;float a=nz((q+j)*.128+vec2(T*.0070,T*.0090)).r,b=nz((q.yx-j)*.157-vec2(T*.0080,-T*.0060)).g,l=abs(a-b);return exp(-l*l*320.)+.45*exp(-l*l*40.);}
+float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.60*exp(-l*l*150.)+.50*exp(-l*l*20.)+.85*web(q*1.31+3.)-.46)*exp(-max(0.,far-3.5)*.052);}
 ${GUST}// The light loses its red first, and then the rest, the deeper it falls.
 vec3 sunk(float y){return exp(-max(0.,realm.x-y)*vec3(.125,.052,.034)+realm.y*clamp(y-realm.x,0.,12.)*vec3(.015,.028,.036));}
 vec2 above(vec3 w){vec3 b=${FALL};return place(w+b/b.y*(UP-w.y));}
@@ -88,7 +88,7 @@ const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float 
 void main(){const float R=${RING}.;int v=gl_VertexID;
  // One instanced draw, each group of 2R strips at double the spacing.
  float row=float(gl_InstanceID),band=floor(row/(2.*R)),cell=baseCell*exp2(band);
- hole=vec3(floor(midst/cell)*cell,band<.5?-1.:R*cell*.5);
+ hole=vec3(floor(midst/cell)*cell,band<.5?-1.:(R*.5-.08)*cell); // the two rings overlap by a hand, or the seam shows as a dotted line
  float u=mod(row,2.*R),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(midst/(cell*2.))*2.;m=abs(o+g-midst/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,

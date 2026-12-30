@@ -26,6 +26,15 @@ export class Passage {
     this.target = undefined;
   }
 
+  /** Whether something here would stand too close to a sight (`r`), or in the way from one to the next (`side`). */
+  crowds(x: number, z: number, r: number, side: number): boolean {
+    return this.sights.some((p, i) => {
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true;
+      const o = this.sights[i - 1]; if (!o) return false;
+      const dx = p.x - o.x, dz = p.z - o.z, k = clamp(((x - o.x) * dx + (z - o.z) * dz) / (dx * dx + dz * dz || 1));
+      return (o.x + k * dx - x) ** 2 + (o.z + k * dz - z) ** 2 < side * side;
+    });
+  }
   /** One more, beyond `from`: a place and the way you will be facing there. */
   private lay(world: string, floor: Floor, from: { x: number; z: number; angle: number }, speed: number, least = 0) {
     const index = this.sequence++, a = this.phase + index * 2.39996323;
