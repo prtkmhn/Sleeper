@@ -269,7 +269,7 @@ export const KINDS: Kind[] = [
   { id: 'coral-fan', only: ['uplift', 'focus', 'deeperfocus'], home: 'reef', cell: 8, size: [1.2, 5], on: [0, 1], much: .4, wide: 30, tip: .06, sink: .02, sway: .05, paint: 520 },
   { id: 'coral-bush', only: ['uplift', 'recovery'], home: 'reef', cell: 3.125, size: [.7, 2.2], on: [0, 1], much: .6, wide: 24, tip: .12, sink: .03, paint: 260 },
   { id: 'coral-leather', only: ['uplift', 'recovery'], home: 'reef', cell: 6.25, size: [1.1, 8.2], on: [0, 1], much: .5, wide: 30, tip: .07, sink: .03, sway: .03, paint: 560 },
-  { id: 'shore-grass', as: 'moon-reeds', only: ['uplift', 'recovery'], home: 'reef', cell: 2, size: [.8, 2], on: [0, 1], much: .62, wide: 22, tip: .10, sink: .02, sway: .26, paint: 160 },
+  { id: 'shore-grass', as: 'moon-reeds', only: ['uplift', 'recovery'], home: 'reef', cell: 2, size: [.7, 1.8], on: [0, 1], much: .80, wide: 22, tip: .10, sink: .02, sway: .26, paint: 160 },
   { id: 'shore-shell', as: 'great-shell', only: ['recovery'], home: 'reef', cell: 125, size: [3, 8.4], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .09, paint: 700, thick: .36, stain: .35 },
   { id: 'coral-needle', only: ['deeperfocus'], home: 'reef', cell: 31.25, size: [8, 16], on: [0, 1], much: .5, wide: 60, tip: .02, sink: .05, paint: 640, thick: .15 },
   { id: 'coral-wall', only: ['deeperfocus'], home: 'reef', cell: 125, size: [18, 27], on: [0, 1], much: .5, wide: 90, tip: 0, sink: .06, paint: 900 },

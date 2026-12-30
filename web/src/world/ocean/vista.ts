@@ -48,7 +48,7 @@ export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),sm
   float puff=a1.b*.55+a2.b*.45;al*=1.+soft_*(mix(.30,.62,bloom)*(puff-.38)+.30*bloom*smoothstep(.55,.72,a2.r));al=mix(al,vec3(.96,.86,.93),bloom*soft_*smoothstep(.46,.64,puff)*.45);
   g=normalize(g+soft_*mix(.45,.95,bloom)*vec3(a1.r-.5+.8*(a2.r-.5),a1.g-.5+.8*(a2.b-.4),a1.a-.5+.8*(a2.g-.5)));}
  // Everything wears the colours of its shore, each head of coral one of three.
- if(ashore&&stain>0.&&(part<3.5||part==34.)){float l=dot(al,vec3(.30,.55,.15)),k=fract(kin*7.31+.17*floor(kin*3.));vec3 t=k<.44?shore[7].rgb:k<.76?shore[8].rgb:shore[9].rgb;al=mix(al,mix(t*t*1.1,mix(t,vec3(1.),.42*smoothstep(.55,1.,l)),smoothstep(.10,.85,l))*(.35+.85*l),shore[7].w*stain);}
+ if(ashore&&stain>0.&&(part<3.5||part==34.)){float l=dot(al,vec3(.30,.55,.15)),k=fract(kin*7.31+.17*floor(kin*3.));vec3 t=k<.44?shore[7].rgb:k<.76?shore[8].rgb:shore[9].rgb;al=mix(al,mix(mix(t*t,t,.55),mix(t,vec3(1.),.42*smoothstep(.55,1.,l)),smoothstep(.10,.85,l))*(.35+.85*l),shore[7].w*stain);}
  `;
 /** The sky of such a world: beams, three rows of hills, each paler than the one before it, and somebody very large who passes behind the first. */
 export const FARAWAY = `

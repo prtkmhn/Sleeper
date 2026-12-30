@@ -13,16 +13,16 @@ function garden(id: string, index: number, add: Add) {
 }
 function wayside(id: string, index: number, long: number, add: Add) {
   if (id === 'coral-leather') { border(add, index, long, 4.2, 4, 6, 1.4, 5, 1); add((index % 2 ? 1 : -1) * 9.4, long * .5, 7.6, index); }
-  else if (id === 'shore-grass') border(add, index, long, .62, 2.3, 9, 1, 2, 2);
+  else if (id === 'shore-grass') border(add, index, long, .42, 2.2, 9, .9, 2, 2);
   else if (id === 'coral-bush') border(add, index, long, 4.4, 3, 5, .7, 1.5, 3);
 }
 export const recovery: Vista = {
   garden, wayside, planted: ['coral-leather', 'shore-shell'], grows: ['coral-leather', 'shore-grass', 'shore-shell', 'coral-bush'],
   hills: 9, beams: .7, mist: .5, disc: 2, pearl: [1, .82, .74], burn: [.35, .9],
-  stops: days(pal([.76, .62, .68], [.76, .80, .74], [1, .94, .90], [.36, .48, .44], [1, .82, .72]),
+  stops: days(pal([.76, .62, .68], [.86, .78, .75], [1, .94, .90], [.36, .48, .44], [1, .82, .72]),
     pal([.48, .40, .56], [.80, .55, .55], [.94, .78, .78], [.22, .26, .34], [1, .66, .54]), pal([.050, .078, .130], [.090, .140, .190], [.42, .50, .54], [.024, .052, .072], [.54, .52, .54])),
   shore: {
-    sand: [.93, .84, .76, .6], hollow: [.80, .72, .68, 0], carpet: [.44, .62, .48, .74], crust: [.84, .62, .62, .34], skin: [.55, 0, .7, 0],
-    leaf: [.24, .44, .34], tip: [.70, .88, .68], stain: [.92, .58, .62], second: [.60, .76, .58], third: [.70, .92, .82], firm: .84, shoal: [.98, .84, .70], air: [.07, .7],
+    sand: [.97, .84, .78, .6], hollow: [.80, .72, .68, 0], carpet: [.56, .70, .54, .60], crust: [.84, .62, .62, .34], skin: [.55, 0, .7, 0],
+    leaf: [.36, .56, .44], tip: [.80, .94, .72], stain: [.92, .58, .62], second: [.60, .76, .58], third: [.70, .92, .82], firm: .84, shoal: [.98, .84, .70], air: [.07, .7],
   },
 };

@@ -54,17 +54,18 @@ const stalk = (at: V3, to: V3, r: (t: number) => number, near: readonly [number,
 const shelf = (c: V3, r: number, tip: readonly [number, number], bowl: number, p: number, near: readonly [number, number], far: readonly [number, number], fold: (a: number, k: number) => number = () => 0): Patch => turned((v, a) => {
   const k = v < .46 ? v / .46 : v < .56 ? 1 : (1 - v) / .44, rim = r * (1 + .055 * sin(a * 9 + p) + .08 * sin(a * 3 + p * 2) + .05 * sin(a * 2 + p)), q = rim * k * (v < .56 && v > .46 ? 1 + .012 * sin((v - .46) * 31.4) : 1), under = (v < .5 ? 1 : 0) * r * (.10 * (1 - k * k) + .040);
   return [q, bowl * r * k * k + q * (cos(a) * tip[0] + sin(a) * tip[1]) + r * fold(a, k) - under];
-}, near, far, TAU * r * .62, 2.05 * r, { tip: true, part: 0, ao: (_q, _n, _u, v) => v < .46 ? .30 + .30 * soft(.2, .46, v) : .86 + .14 * soft(1, .7, v) }, c);
+}, near, far, TAU * r * .62, 2.05 * r, { tip: true, part: 0, ao: (_q, _n, _u, v) => v < .46 ? .46 + .30 * soft(.2, .46, v) : .86 + .14 * soft(1, .7, v) }, c);
 
 /** Terraces: broad scalloped shelves, one above the other, each tipped a little to the light. */
 const terrace = (): Form => laid(() => {
-  const out: Patch[] = [stalk([0, -.12, 0], [.02, .84, 0], (t) => .17 * (1 - t) ** 1.6 + .055, [14, 8], [7, 3])];
-  for (let i = 0; i < 7; i++) { const a = i * 2.35 + .6, o = .19 * (1 - i * .06); out.push(shelf([cos(a) * o, .11 + .122 * i, -sin(a) * o], .44 - .042 * i + .05 * dice(i + 7), [.10 * cos(a), .10 * sin(a)], .16, i * 1.9, [36, 10], [18, 6])); }
-  for (let i = 0; i < 3; i++) { const a = i * 2.1 + 2; out.push(shelf([cos(a) * .40, .05 + .03 * i, -sin(a) * .36], .20 - .03 * i, [.10 * cos(a), .10 * sin(a)], .2, i * 3.1 + 1, [22, 8], [11, 4])); }
+  const out: Patch[] = [stalk([0, -.12, 0], [.02, .84, 0], (t) => .25 * (1 - t) ** 1.15 + .045 + .03 * sin(t * 19), [16, 12], [8, 5])];
+  // They wind up round the old stem like steps, wide ones and small ones, and lean outwards, each in its own way.
+  for (const [a, y, o, r, lean] of [[.3, .13, .30, .40, .16], [2.2, .22, .34, .33, .20], [4.3, .17, .32, .36, .12], [1.2, .40, .27, .31, .22], [3.4, .47, .27, .35, .17], [5.4, .41, .29, .26, .24], [.4, .64, .20, .27, .20], [2.6, .72, .19, .24, .24], [4.6, .66, .20, .28, .18], [1.5, .88, .10, .21, .16], [3.9, .93, .08, .17, .10]] as const)
+    out.push(shelf([cos(a) * o, y, -sin(a) * o], r, [lean * cos(a), lean * sin(a)], .20, a * 3 + y * 9, r > .3 ? [30, 9] : [22, 8], r > .3 ? [15, 5] : [11, 4]));
   return out;
   // Fine ribs run out to a pale rim; from below it is smooth and in the shade.
 }, `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,6.,h);if(s.part>.5){o.c=c*.62*mix(.6,1.,s.ao);o.high=h;return;}float up=smoothstep(.47,.55,s.t),k=s.t<.5?s.t/.46:(1.-s.t)/.44,rib=.5+.5*sin(s.c*6.28318*46.+2.*grain(s.p*6.)),edge=smoothstep(.80,1.,k),ring=.5+.5*sin(k*24.+2.5*grain(s.p*4.));
-  c*=mix(.66,1.,up);c*=1.+.16*(rib-.5)*k+.10*(ring-.5)*up;vec3 q=plates(s.p*40.,.7);c=mix(c,ink(248.,244.,236.),smoothstep(.22,.05,q.y)*up*.40);c=mix(c,ink(252.,249.,244.),edge*.72);o.c=c;o.high=.003*rib*k+h*.4;}`);
+  c*=mix(.80,1.,up);c*=1.+.16*(rib-.5)*k+.10*(ring-.5)*up;vec3 q=plates(s.p*40.,.7);c=mix(c,ink(248.,244.,236.),smoothstep(.22,.05,q.y)*up*.40);c=mix(c,ink(252.,249.,244.),edge*.72);o.c=c;o.high=.003*rib*k+h*.4;}`);
 
 /** Finger coral: a round bush, every finger with a pale round end. */
 const bush = (): Form => ({
@@ -95,7 +96,7 @@ const fan = (): Form => laid(() => {
 const leather = (): Form => laid(() => {
   const fold = (n: number, p: number) => (a: number, k: number) => .20 * k ** 3 * sin(a * n + p + .7 * sin(a * 2 + p)) - .30 * k * k * k, cap = (x: number, y: number, z: number, r: number, n: number, p: number, near: readonly [number, number], far: readonly [number, number]) => shelf([x, y, z], r, [.05 * sin(p), .06 * cos(p)], .12, p, near, far, fold(n, p));
   return [stalk([0, -.12, 0], [0, .80, 0], (t) => .16 * (1 - t) ** 2 + .095 + .05 * t ** 4, [16, 8], [8, 3]), stalk([-.06, -.10, -.04], [-.36, .46, -.16], (t) => .085 - .020 * t + .03 * t ** 4, [11, 5], [6, 2]), stalk([.07, -.10, .02], [.37, .36, .15], (t) => .080 - .020 * t + .03 * t ** 4, [11, 5], [6, 2]),
-    cap(0, .84, 0, .50, 8, 0, [48, 10], [24, 5]), cap(-.36, .49, -.16, .28, 6, 2, [34, 8], [16, 4]), cap(.37, .39, .15, .25, 6, 4, [34, 8], [16, 4])];
+    cap(0, .84, 0, .50, 7, 0, [56, 12], [36, 7]), cap(-.36, .49, -.16, .28, 5, 2, [36, 9], [22, 5]), cap(.37, .39, .15, .25, 5, 4, [36, 9], [22, 5])];
 }, `${CLEAN}void paint(Spot s,inout Coat o){float h;vec3 c=clean(s,5.,h);if(s.part>.5){o.c=c*.92*mix(.62,1.,s.ao);o.high=.5*h;return;}float up=smoothstep(.47,.56,s.t),k=s.t<.5?s.t/.46:(1.-s.t)/.44;c*=mix(.72,1.03,up);vec3 q=plates(s.p*46.,.7);c=mix(c,ink(253.,249.,242.),smoothstep(.26,.06,q.y)*up*.60);c=mix(c,ink(252.,247.,240.),smoothstep(.86,1.,k)*.5);o.c=c;o.high=.4*h+.004*up*(1.-q.y);o.thin=.16;}`);
 
 /** A slender tower of the drop-off, with small shelves on its sheltered side. */
