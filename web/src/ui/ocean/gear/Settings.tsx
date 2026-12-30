@@ -1,3 +1,4 @@
+import { FIELD_SOUNDS } from '../../../core/field-sounds';
 import { AwakeRow, MorningRow, OfflineRow, SnoreRow } from '../../../night/rows';
 import { settings, useSettings } from '../../../state/store';
 import { dive, lookNow, type Look } from '../../ride/enter';
@@ -46,6 +47,7 @@ export function Settings() {
       <Pick name="Touching the sea" now={st.touch} list={[[1, 'Version 1'], [2, 'Version 2']] as const} onPick={(touch) => settings.set({ touch: touch as 1 | 2 })} />
     </Lines>
     <div className="credits"><Note>Some music is made with AI. Some is by HoliznaCC0 (public domain).</Note>
+      <Note>Nature was really recorded: {Object.values(FIELD_SOUNDS).map((f, i) => <span key={f.file}>{i ? '; ' : ''}<a href={f.source.split(' ')[0]} target="_blank" rel="noreferrer">{f.title}</a>, {f.by} ({f.license})</span>)}. Trimmed and evened out for Lull.</Note>
       <Note>Water rendering inspired by Maksymilian Dendura’s <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer">Abyssal Garden</a>.</Note></div>
   </Sheet>;
 }

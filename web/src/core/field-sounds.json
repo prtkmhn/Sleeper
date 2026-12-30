@@ -1,1 +1,82 @@
-{}
+{
+ "waves": {
+  "file": "waves.m4a",
+  "gain": 0.817,
+  "title": "Water on Rocks; On a pebble beach",
+  "by": "Dsw4; earthcalling",
+  "license": "CC BY 3.0; public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Water_on_Rocks.ogg https://commons.wikimedia.org/wiki/File:On_a_pebble_beach.ogg"
+ },
+ "rain": {
+  "file": "rain.m4a",
+  "gain": 0.554,
+  "title": "Rain",
+  "by": "ezwa",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Rain_(1).ogg"
+ },
+ "wind": {
+  "file": "wind.m4a",
+  "gain": 0.47,
+  "title": "Wind in trees, Lower Geyser Basin",
+  "by": "National Park Service",
+  "license": "Public domain",
+  "source": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm"
+ },
+ "birds": {
+  "file": "birds.m4a",
+  "gain": 0.619,
+  "title": "Dawn chorus, Yellowstone",
+  "by": "National Park Service",
+  "license": "Public domain",
+  "source": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-dawnchorus.htm"
+ },
+ "stream": {
+  "file": "stream.m4a",
+  "gain": 0.827,
+  "title": "A stream on Geyser Hill, Yellowstone",
+  "by": "National Park Service",
+  "license": "Public domain",
+  "source": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm"
+ },
+ "thunder": {
+  "file": "thunder.m4a",
+  "gain": 0.778,
+  "title": "Thunder; Thunder and birds, Yellowstone",
+  "by": "National Park Service",
+  "license": "Public domain",
+  "source": "https://www.nps.gov/subjects/sound/sounds-thunder.htm"
+ },
+ "fire": {
+  "file": "fire.m4a",
+  "gain": 0.414,
+  "title": "Maple Fire, Yellowstone",
+  "by": "National Park Service",
+  "license": "Public domain",
+  "source": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-fire.htm"
+ },
+ "crickets": {
+  "file": "crickets.m4a",
+  "gain": 0.149,
+  "title": "Country night noise",
+  "by": "hc",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Country_night_noise.ogg"
+ },
+ "gulls": {
+  "file": "gulls.m4a",
+  "gain": 0.669,
+  "title": "Gulls above the street at dawn",
+  "by": "earthcalling",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Gulls_above_the_street_at_dawn.ogg"
+ },
+ "whaleSong": {
+  "file": "whaleSong.m4a",
+  "gain": 0.756,
+  "title": "Humpback whales in Monterey Bay, 12 November 2018",
+  "by": "MBARI, Pacific Ocean Sound Recordings",
+  "license": "CC BY 4.0",
+  "source": "https://registry.opendata.aws/pacific-sound/"
+ }
+}
