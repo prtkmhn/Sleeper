@@ -1,6 +1,6 @@
 // Everything above the water: the sky with its sun or moon, the clouds you glide over, and the same sea seen from above. The clouds are
-// those of the ride (its shapes, its light, its four palettes), but they lie where they lie: over a place in the one ocean, and wherever
-// you go up or down they open for you. What is drawn here is only drawn while your eye is out of the water.
+// those of the ride, but they lie where they lie: over a place in the one ocean, and wherever you go up or down they open for you. Each of the
+// four worlds up here has a sky and a sea of its own (aloft.ts): only in Move do you glide among the clouds, elsewhere they stand far out. What is drawn here is only drawn while your eye is out of the water.
 import type { V3 } from '../math';
 import { compile, type GL, type Paint, target, type Target, use, type Value } from '../ride/gl';
 import { COMMON, GLASS } from '../ride/realm';
@@ -12,20 +12,17 @@ import { gaitOf } from './gaits';
 import { swap } from './swap';
 import { rained } from './weather';
 import { AIR, LINE, SEA } from './water';
+import { ALOFT, SKIES, VEIL } from './aloft';
 
 /** The clouds, and how much of them lies between two points. `cloud`: how high the heaps tower, how much is open, the wind (below 0: mist), nothing.
  *  `gate`: around which point, as you see it, they open; how wide, and how softly. Metres everywhere, height 0 where you glide. */
 const DECK = `uniform float cloudShape;uniform vec4 cloud,gate;const float CL=${CLOUDS.toFixed(1)};float lod=0.,cov=1.,heap=0.;
-float deck(vec3 w){vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-1.7)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
+float deck(vec3 w){if(cloudShape>.5&&cloudShape<3.5){cov=0.;heap=0.;return -2.3;}
+ vec2 q=place(w)+T*vec2(.21,.13);vec4 a=textureLod(N,q*.016,max(0.,lod-1.7)),m=textureLod(N,q.yx*.007+vec2(0.,.21),max(0.,lod-3.));float b=a.b*(2.-a.b),R=length(w.xz-gate.xy),free=smoothstep(gate.z+gate.w,gate.z,R),e=w.x-lamp.x,z=smoothstep(-2.6,-.2,w.z);
+ // Move: towers that stand on low banks, and open valleys between them. Where you are they have always just parted.
+ if(cloudShape>3.5){float k=textureLod(N,q*.004+vec2(.37,.11),max(0.,lod-3.)).r*.58+m.r*.30+a.r*.12-free*.9-.15*smoothstep(20.,4.,R);cov=smoothstep(.40,.50,k);heap=smoothstep(7.,34.,R)*smoothstep(.47,.66,k);
+  return -2.3+cov*(.5+1.7*b)+heap*(4.+13.*smoothstep(.36,.72,m.g))*(.62+.46*b);}
  cov=smoothstep(cloud.y-.13,cloud.y+.13,m.r*.62+a.r*.38-free*.9);float P=smoothstep(.40,.78,m.b);heap=smoothstep(5.,19.,R)*P*(2.-P)*(.35+.65*smoothstep(.36,.58,m.r))*cloud.x*(.42+.95*m.g)*(1.+.16*sin(T*.10+a.g*9.));
- // A passage between banks, stepping stones, a clearing, or long
- // parallel ridges. All wave vectors wrap on the kilometre chart.
- float g=sin(.05026548*q.x+.03141593*q.y+.48*a.g);
- float j=cos(.01884956*q.x-.06911504*q.y);
- if(cloudShape==1.)cov*=.12+.88*smoothstep(.05,.51,abs(g));
- if(cloudShape==2.){cov*=smoothstep(-.71,.52,g+j);heap*=1.21;}
- if(cloudShape==3.)cov*=1.-smoothstep(.70,1.72,g+j);
- if(cloudShape==4.)heap*=.42+.94*smoothstep(-.65,.78,j+.4*g);
  return -2.3+cov*(.40+1.30*b+heap*(3.7+1.9*b))-cov*z*(.75*exp(-e*e*2.2)-.20*exp(-(abs(e)-1.15)*(abs(e)-1.15)*7.))*smoothstep(12.,4.,R);}
 float seen(vec3 a,vec3 w){float s=1.;lod=1.;for(int i=0;i<6;i++){float f=1.-.018*exp2(float(i)*.95);if(w.y<CL-2.3&&i<3)f=(CL-2.1+.45*float(i)-a.y)/min(-.01,w.y-a.y);vec3 k=mix(a,w,clamp(f,0.,1.));float h=k.y-CL,d=min(deck(k)-h,(h+2.3)*1.6)-(1.-cov)*.7;s*=1.-.9*smoothstep(-.35,.45,d);}return s;}
 `;
@@ -35,40 +32,84 @@ float beams(vec3 r){vec3 a=normalize(cross(sun,vec3(0,1,0))),b=cross(a,sun);floa
 vec3 haze(vec3 r,float d){return hor+sunc*(pow(d,5.)*.17+pow(d,40.)*.18+pow(d,7.)*.11*beams(r));}
 `;
 /** The sky, and under it the sea: to its edge, lit as the hour is, with the reef and the forest shining up through it. Behind what stands before it, over what lies under it. */
-const dome = `${GLASS}${SEA}${LINE}${DECK}${LIGHT}uniform float through;uniform vec4 wake[3];
+const dome = `${GLASS}${SEA}${LINE}${DECK}${LIGHT}uniform float through,disc_;uniform vec4 wake[3],feet[8];
+${VEIL}
 float crowns(vec2 q){vec2 j=(nz(q*.007).rg-.5)*46.,k=q+j;return nz(vec2(k.x*.019+k.y*.013,k.y*.019-k.x*.013)).r*.46+nz(vec2(k.x*.031-k.y*.022,k.y*.031+k.x*.022)).g*.30+nz(q*.005+.3).b*.24;}
-vec3 air_(vec3 r,float d){float y=max(r.y,0.),g0=1.-exp(-y*3.2);return mix(hor,top,g0)+lit*.22*g0*(1.-g0)*(1.-night);}
+vec3 air_(vec3 r,float d){float y=max(r.y,0.),g0=1.-exp(-y*(cloudShape==2.?2.2:cloudShape==3.?2.6:3.2));return mix(hor,top,g0)+lit*.22*g0*(1.-g0)*(1.-night);}
+// Clouds that stand far out are painted. a: turns round the horizon, and height; above 0 it is in one of them.
+float mass(vec2 a,float base,float tall,float s){float e=nb(vec2(a.x*s*.5+.13,.37)).r*.62+nb(vec2(a.x*s*1.5,.71)).g*.38,n=nb(vec2(a.x*s*1.5+.3,a.y*s*.24)).b,m=nb(vec2(a.x*s*4.+.6,a.y*s*.64+.2)).b;return (base+tall*smoothstep(.34,.74,e)-a.y)/tall+(n-.60)*.95+(m-.55)*.42;}
+/** White to the side of the sun, blue-violet away from it, with a bright seam, and the haze of the distance over their feet. */
+void cumuli(inout vec3 c,inout float over,vec2 a,vec2 to,float d,float base,float tall,float s,float far){float k=mass(a,base,tall,s),A=smoothstep(.0,.16,k);if(A<=0.)return;
+ float l=clamp(.42+(k-mass(a+to*tall*.16,base,tall,s))*1.5,0.,1.),h=clamp((a.y-base)/tall,0.,1.),seam=exp(-k*7.)*(.30+.9*pow(d,4.));
+ vec3 q=mix(mix(shade,top,.25)*1.06+hor*.10,lit*.96,smoothstep(.10,.95,l*.72+.42*h))+sunc*seam*.42;q=mix(q,hor,clamp(far+(1.-far)*.72*smoothstep(.55,.0,h),0.,1.));c=mix(c,q,A);over=max(over,A);}
+/** Low banks at dawn, one behind the other: their under sides burn where the sun comes in below them. */
+void banks(inout vec3 c,inout float over,vec2 a,float d){for(int i=4;i>=0;i--){float f=float(i),w=nb(vec2(a.x*(5.+f)+f*.27+T*.00012*(1.+f),f*.31+.1)).r,u=nb(vec2(a.x*(16.+3.*f)+f*.4-T*.0002,a.y*2.6+f*.13)).g,v=nb(vec2(a.x*44.,a.y*7.+f*.3)).b;
+ float mid=.040+.052*f+.010*f*f+.05*(w-.5),th=(.008+.040*smoothstep(.34,.72,w))*(1.+.22*f),k=(a.y-mid)/th+(u-.5)*2.6+(v-.55)*.8,A=smoothstep(1.15,.25,abs(k))*smoothstep(.36,.55,w)*(.92-.09*f),l=smoothstep(.9,-1.,k);
+ vec3 q=mix(mix(shade,hor,.30)*1.02+top*.10,mix(hor,sunc,.55)*1.10+.06,l*(.30+.70*pow(d,2.5)))+sunc*pow(d,14.)*.30*l;q=mix(q,hor,.34*smoothstep(3.,0.,f));c=mix(c,q,A);over=max(over,A);}}
 vec3 heaven(vec3 r,float d){float y=max(r.y,0.),win=max(cloud.z,0.);vec3 c=air_(r,d);vec2 k=abroad(r.xz)/(y+.14);float m=nb(k*vec2(.05,.028)+vec2(T*.0004,.1)).r,fi=texture(N,k*vec2(.31,.036)+vec2(m*.12,T*.0008*(1.+2.*win))).g*.6+texture(N,k*vec2(.83,.07)+vec2(m*.3,T*.0011)).r*.4;
- float ci=smoothstep(.40,.74,m)*smoothstep(.30,.72,fi)*smoothstep(.03,.24,y);c+=(lit*.55+sunc*pow(d,6.)*.6)*ci*(1.-.75*night)*(1.08-c)*(.45+.35*win);
+ float ci=smoothstep(.40,.74,m)*smoothstep(.30,.72,fi)*smoothstep(.03,.24,y),over=0.;if(cloudShape>1.5&&cloudShape<3.5)ci*=.35;c+=(lit*.55+sunc*pow(d,6.)*.6)*ci*(1.-.75*night)*(1.08-c)*(.45+.35*win);
  c+=sunc*(1.-c*.55)*(pow(d,5.)*.15+pow(d,40.)*.24+pow(d,320.)*.42+pow(d,7.)*.10*beams(r));
+ if(cloudShape>.5){vec2 e=abroad(r.xz),E=abroad(sun.xz),a=vec2(atan(e.x,-e.y)*.15915494,y),to=vec2(fract(atan(E.x,-E.y)*.15915494-a.x+.5)-.5,(sun.y+.14-y)*.16);to=normalize(to+1e-4)*vec2(.16,1.);
+  if(cloudShape==1.){cumuli(c,over,a,to,d,.035,.115,6.,.52);cumuli(c,over,a+vec2(.31,0.),to,d,.004,.070,10.,.36);}
+  if(cloudShape==2.)cumuli(c,over,a,to,d,.008,.055,8.,.66);
+  if(cloudShape==3.)banks(c,over,a,d);
+  if(cloudShape==4.){cumuli(c,over,a,to,d,.045,.15,6.,.44);cumuli(c,over,a+vec2(.17,0.),to,d,.0,.085,10.,.26);}}
  // The disc has a soft rim, thin cloud goes before it, and nearer the horizon it swims in the haze.
- float veil_=.5*ci+.5*smoothstep(.45,.8,nb(vec2(atan(r.x,-r.z)*1.3+T*.0010,r.y*7.)).r)*smoothstep(.62,.25,sun.y),disc=smoothstep(.99872,.99968,d)*(1.-.45*veil_),core=smoothstep(.9989,1.,d);
- vec2 e=abroad(r.xz),g=vec2(atan(e.x,-e.y)*60.,r.y*70.),i=floor(g);float s=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5);vec2 f=fract(g)-.5;c+=night*step(.93,s)*exp(-dot(f,f)*60.)*(.5+.5*sin(T*1.5+s*99.))*smoothstep(.04,.3,y)*(1.-ci*.6)*(1.-disc);
+ float big=disc_*disc_,veil_=.5*ci+.5*smoothstep(.45,.8,nb(vec2(atan(r.x,-r.z)*1.3+T*.0010,r.y*7.)).r)*smoothstep(.62,.25,sun.y),disc=smoothstep(1.-.00128*big,1.-.00032*big,d)*(1.-.45*veil_)*(1.-.55*over),core=smoothstep(1.-.0011*big,1.,d);
+ vec2 e=abroad(r.xz),g=vec2(atan(e.x,-e.y)*60.,r.y*70.),i=floor(g);float s=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5);vec2 f=fract(g)-.5;c+=night*step(.93,s)*exp(-dot(f,f)*60.)*(.5+.5*sin(T*1.5+s*99.))*smoothstep(.04,.3,y)*(1.-ci*.6)*(1.-disc)*(1.-over);
  vec3 day_=mix(vec3(1.,.74,.44),vec3(1.,.985,.93),smoothstep(.45,.9,sunc.g))*(1.02+.10*core),moon=vec3(1.,.96,.88)*(.8+.25*nz(p*1.1).r);
  return mix(soften(c),mix(day_,moon,night),disc);}
 // Four long waves that never run quite alike. Their numbers are whole turns in a thousand metres.
 float waves(vec2 u,float far,out vec2 s){float n=nb(u*.012).r*7.;vec4 a=vec4(u.x*.238761+u.y*.691150,u.x*-.622035+u.y*1.130973,u.x*1.897522+u.y*1.759292,u.x*.094248-u.y*.389557)+n*vec4(.7,1.,1.5,.5)+T*vec4(.62,.83,1.2,.44),k=vec4(.24,.15,.09,.34)*vec4(1.,far,far*far,1.)*sqrt(far),D=cos(a)*k*(.55+.45*max(cloud.z,0.));
  s=vec2(dot(D,vec4(.2388,-.6220,1.8975,.0942)),dot(D,vec4(.6912,1.131,1.7593,-.3896)));return dot(sin(a),k);}
-vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s);
+float h1(vec2 k){return fract(sin(dot(k,vec2(127.1,311.7)))*43758.5453);}
+/** Something has just touched the still water, here and there: rings run out and are gone. */
+void touches(vec2 q,inout vec2 s,inout float glint){for(int i=0;i<2;i++){float B=i==0?25.:40.,every=i==0?9.:13.;vec2 k=mod(floor(q/B),1000./B);float u=T/every+h1(k)*7.,n=floor(u);u-=n;if(h1(k+n*.37+3.)<.30)continue;vec2 v=(fract(q/B)-vec2(.3+.4*h1(k+n*.71),.3+.4*h1(k+n*.13+9.)))*B;
+ float R=length(v),w=u*B*.30,h=R-w,a=exp(-h*h*1.3)*(1.-u)*smoothstep(0.,.06,u)*smoothstep(B*.30,B*.22,R);s+=v/max(R,.2)*sin(h*3.6)*a*.30;glint+=a*(.5+.5*cos(h*3.6));}}
+vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s),long_=0.,crest=0.,glint=0.,still=cloudShape==2.?.035:cloudShape==3.?.14:1.;
  vec2 vM=inward(q-at)+vec2(0.,.72);
  s-=abroad(vM*vec2(.83,.39))*moundAt(q);
- s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),.3).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),.3).gr-.5)*.30*(1.-t/70.);s*=.70+.30*win;
+ s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),.3).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),.3).gr-.5)*.30*(1.-t/70.);s*=.70+.30*win;s*=still;a*=still;
+ // Ocean: a long swell from far away, sixty metres from one crest to the next, and a shorter one across it.
+ if(cloudShape==1.){vec2 v=q+(nb(q*.006+vec2(0.,T*.0003)).rg-.5)*34.;float x=dot(v,vec2(.0251327,.1005310))-T*.42,y=dot(v,vec2(-.0753982,.1570796))-T*.60;long_=.62*(.5+.5*sin(x))*(.5+.5*sin(x))+.38*(.5+.5*sin(y))*(.5+.5*sin(y));
+  s=s*.62+vec2(.0251327,.1005310)*cos(x)*1.05+vec2(-.0753982,.1570796)*cos(y)*.42;float n=nb(q*.017+vec2(T*.0006,0.)).r;crest=smoothstep(.60,.84,long_+.62*(n-.5));}
+ if(cloudShape==2.)touches(q,s,glint);
+ // Whatever stands in the water moves it a little: slow rings in the still lagoon, a white edge in the swell.
+ float foot=0.;if(cloudShape>.5&&cloudShape<3.5)for(int i=0;i<8;i++){vec4 k=feet[i];if(k.w<=0.)continue;vec2 v=q-k.xy;float R=length(v),h=R-k.z;if(h>16.)continue;if(cloudShape==1.)foot=max(foot,exp(-max(0.,h-1.2*sin(T*.62+R*.2+k.x))*.34));else{s+=v/max(R,.2)*sin(h*1.9-T*1.15)*exp(-max(h,0.)*.34)*.034;foot=max(foot,exp(-max(0.,h)*.55));}}
  // Where somebody broke through, rings run out and white water lies for a while.
  white=0.;for(int i=0;i<3;i++){vec4 k=wake[i];if(k.w<=0.)continue;vec2 v=q-k.xy;float R=length(v),w=1.+k.z*2.1,h=R-w;s+=v/max(R,.2)*sin(h*5.)*exp(-h*h*1.6)*.5*k.w;float n=nz(q*.23+k.xy*.1).r*.55+nz(q*.61-T*.01).g*.45;white+=k.w*smoothstep(.36+.30*(1.-k.w),.62+.22*(1.-k.w),n+.34*exp(-R*R/(1.5+k.z*2.4))+.16*exp(-h*h*3.))*smoothstep(w*1.35,w*.5,R);}
  vec3 n=normalize(vec3(-s.x,1.,-s.y));n.xz=inward(n.xz);s=-n.xz/n.y;vec3 R=reflect(r,n);R.y=abs(R.y);float fr=min(.02+.98*pow(1.-clamp(dot(-r,n),0.,1.),5.),.75);
  // What lies under it: bright over the sand, deep blue where the floor falls away, golden green over the forest.
- float deep_=UP-land(q),w=wood(q),l=lane(q);vec3 under=mix(shade,top,.55)*vec3(.34,.62,.70),shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
+ vec3 under;
+ if(cloudShape>.5){under=mix(shade,top,.62)*vec3(.36,.66,.76);float z=nb(q*.0052+.2).r*.62+nb(q*.021).g*.38;
+  if(cloudShape==1.)under=mix(under*vec3(.70,.92,1.02),(top*.55+lit*.30)*vec3(.26,.86,.80),.78*long_*long_+.10*(z-.5));
+  // A lagoon a few metres deep over cream-coloured sand.
+  if(cloudShape==2.){under=mix((top*.62+lit*.24)*vec3(.66,1.02,.94),(lit*.72+top*.20)*vec3(.98,.99,.86),smoothstep(.36,.66,z));under*=.95+.10*(nz(q*.11).b-.5);}
+  if(cloudShape==3.)under=mix(shade,hor,.42)*vec3(.92,.90,.98);
+  if(cloudShape==4.)under=mix(under*vec3(.72,.98,1.06),top*vec3(.90,1.02,.98),.42+.6*(z-.5));}
+ else{float deep_=UP-land(q),w=wood(q),l=lane(q);under=mix(shade,top,.55)*vec3(.34,.62,.70);vec3 shoal=(top*.65+lit*.25)*vec3(.34,.95,.92);
  under=mix(under,shoal,.62*exp(-max(0.,deep_-5.)*.16))*(1.-.22*l*(1.-w)*exp(-max(0.,deep_-7.)*.10));
- if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}
+ if(w>.02){under=mix(under,(top*.45+lit*.2)*vec3(.15,.46,.40),min(1.,w*1.6)*.92);vec2 z=q+vec2(surge(q).x*.55,0.);float fa=smoothstep(30.,140.,t),big=crowns(q),h=mix(L0(z*.21).g*.5+L0(z*.083).r*.35+L0(z*.6).r*.25,big*.8+L0(z*.21).g*.24,fa),k=smoothstep(mix(.46,.28,fa),mix(.62,.66,fa),h+mix(.16,.26,fa)*(l-.72))*w;under=mix(under,mix(under*vec3(.72,.98,.62),mix(vec3(.06,.13,.06),vec3(.46,.38,.13),L0(z*.43).b*L0(z*.43).b)*(lit*.7+sunc*.3),.42),k);}}
  under*=max(.6,.96+.39*a+.53*dot(s,vec2(-.35,.9)));
- vec3 c=mix(under,mix(hor,top,1.-exp(-R.y*3.2)),fr),hv=normalize(sun-r);vec2 g=s+hv.xz/hv.y;float q_=.0022+.00009*t,path=dot(hv.xz/hv.y,hv.xz/hv.y);
+ // The still waters are mirrors: what stands in the sky lies in them once more.
+ float mirror=cloudShape==2.?.40+.55*fr:cloudShape==3.?.50+.55*fr:fr;vec3 sky_=mirror>fr?heaven(normalize(vec3(R.x,max(R.y,.004),R.z)),min(.9985,max(dot(R,sun),0.))):mix(hor,top,1.-exp(-R.y*3.2));if(mirror>fr)mirror=min(mirror,.90);
+ vec3 c=mix(under,sky_,mirror),hv=normalize(sun-r);vec2 h0=hv.xz/hv.y,g=s+h0;float q_=.0022+.00009*t,path=dot(h0,h0),wide=cloudShape==1.?.075:cloudShape==4.?.050:.018;
  // The clouds throw their shade on it.
- lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);c*=.55+.45*dark;
- c+=sunc*(1.7*exp(-dot(g,g)/q_)+.30*exp(-path*13.))*dark*smoothstep(0.,.05,sun.y+.03);
- float lace=smoothstep(.36,.76,texture(N,q*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,q*.47).r*.45);white=clamp(white*(.20+1.05*lace)+smoothstep(.30,.62,a*.7+(texture(N,q*.085+T*.003).g-.5)*.9-.06)*lace*.62*win*far,0.,1.)*mix(.12,1.,smoothstep(1.2,7.,t));
+ lod=2.;vec3 up=cam+r*t+sun*((CL-1.7-UP)/max(sun.y,.12));deck(up);float dark=1.-.5*cov*smoothstep(140.,40.,t);if(cloudShape==4.)dark=1.-.62*smoothstep(.47,.60,nb(q*.0042+T*.0005).r*.66+nb(q*.015+T*.0005).g*.34);c*=.55+.45*dark;
+ float spark=exp(-dot(g,g)/q_);
+ if(cloudShape<.5)c+=sunc*(1.7*spark+.30*exp(-path*13.))*dark*smoothstep(0.,.05,sun.y+.03);
+ // A wide path of light: soft all over, and brighter where a wave leans the right way. It never crackles.
+ else{vec2 b=h0*vec2(1.,.42)+s*.55;float w=exp(-dot(b,b)/wide);c+=sunc*w*(cloudShape==1.?.40+.42*long_+.95*spark:cloudShape==2.?.16+.5*spark:cloudShape==3.?.30+.7*spark:.22+.62*spark)*dark*smoothstep(0.,.05,sun.y+.03);}
+ float lace=smoothstep(.36,.76,texture(N,q*vec2(1.7,1.1)+T*.006,-1.).g*.55+texture(N,q*.47).r*.45);white=clamp(white*(.20+1.05*lace)+smoothstep(.30,.62,a*.7+(texture(N,q*.085+T*.003).g-.5)*.9-.06)*lace*.62*win*far*step(cloudShape,.5),0.,1.)*mix(.12,1.,smoothstep(1.2,7.,t));
+ // Foam lies along the crests in long torn lines, and slides down their backs.
+ if(cloudShape==1.){float w=nz(vec2(q.x*.060+q.y*.012,q.y*.19-q.x*.045)+vec2(0.,T*.0035)).r*.55+nz(vec2(q.x*.21,q.y*.52)-T*.002).g*.45,line_=1.-smoothstep(.0,.085,abs(w-.50));white=max(white,crest*(.16+.84*line_)*.62*smoothstep(330.,60.,t));white=max(white,smoothstep(.28,.85,foot+.7*(w-.5))*(.45+.55*lace)*.92);}
+ else if(cloudShape>1.5&&cloudShape<3.5){c*=1.-.30*foot;c+=lit*glint*.16;}
  c=mix(c,(lit*.80+shade*.30)*(.6+.4*dark),white*.92);
  float R1=length((cam+r*t).xz-song.xy),k=(R1-song.z)/(.35+song.z*.10);c+=sunc*exp(-k*k)*song.w*.35;
- float mi=max(-cloud.z,0.);return vec4(mix(c,haze(r,d),1.-exp(-t*(.0058+.007*mi)-t*t*.000006)),fr);}
+ float mi=max(-cloud.z,0.),fog=1.-(1.-veiled(t))*exp(-.007*mi*t);
+ // Mist lies on the water at dawn, thin here and thick there, and wanders.
+ if(cloudShape==3.){float m=nb(q*.0062+T*vec2(.00045,.0003)).r*.62+nb(q*.024-T*vec2(.0007,0.)).g*.38;fog=1.-(1.-fog)*(1.-.80*smoothstep(.38,.72,m)*smoothstep(16.,90.,t));return vec4(mix(c,mix(hor,lit,.22)+sunc*(pow(d,5.)*.17+pow(d,40.)*.18),fog),fr);}
+ return vec4(mix(c,haze(r,d),fog),fr);}
 void main(){float side=line(p);if(side<0.)discard;vec3 r=normalize(vec3(p/F,-1.))*V;float d=max(dot(r,sun),0.);gl_FragDepth=1.;vec3 c;float A=1.;
  if(r.y<-.0012){float t=min(max(.02,cam.y-UP)/-r.y,1500.),white;vec4 s=sea(r,d,t,white);c=soften(s.rgb);
   // Close by you look through it at what is really there.
@@ -80,25 +121,25 @@ void main(){float side=line(p);if(side<0.)discard;vec3 r=normalize(vec3(p/F,-1.)
  c+=(texture(N,gl_FragCoord.xy/256.).a-.5)/170.;o=vec4(c*A,A);}`;
 
 /** The clouds, marched through and drawn small. */
-const heaps = `${GLASS}${SEA}${LINE}${DECK}${LIGHT}uniform sampler3D N3;
+const heaps = `${GLASS}${SEA}${LINE}${DECK}${LIGHT}${VEIL}uniform sampler3D N3;
 float puff(vec3 x){vec3 i=floor(x),f=x-i;f=f*f*(3.-2.*f);return abs(2.*texture(N3,(i+f+.5)/128.).r-1.);}
-void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(line(p)<0.)return;
+void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(line(p)<0.||cloudShape>.5&&cloudShape<3.5)return;bool tall=cloudShape>3.5;vec3 Ls=normalize(tall?vec3(sun.x*.8-.35,sun.y+.75,sun.z*.35):sun+vec3(0.,.35,0.));
  float sd=max(dot(r,sun),0.),j=texture(N,gl_FragCoord.xy/256.).a,A=0.,was=-9.,H=cam.y-CL,t=.5+.6*j,Z=1.,f=.6,mi=max(-cloud.z,0.),end=260.;int lit_=0;vec3 C=vec3(0),fog=haze(r,sd);
  // Only where the ray is among them: between their flat feet and the highest heads.
- if(abs(r.y)>1e-4){float lo=(-2.34-H)/r.y,hi=(7.-H)/r.y;t=max(t,min(lo,hi)+.3*j);end=min(end,max(lo,hi));}else if(H>7.||H<-2.34)return;
+ if(abs(r.y)>1e-4){float lo=(-2.34-H)/r.y,TOP_=cloudShape>3.5?17.:7.,hi=(TOP_-H)/r.y;t=max(t,min(lo,hi)+.3*j);end=min(end,max(lo,hi));}else if(H>17.||H<-2.34)return;
  float st=.4+t*.02;
  for(int i=0;i<48;i++){if(t>end)break;vec3 w=cam+r*t,q=vec3(w.x,w.y-CL,w.z);lod=log2(max(1.,t*.075));
-  float h=deck(w),d=min(h-q.y,(q.y+2.3)*1.6)-(1.-cov)*.7,amp=.55+.75*min(heap,1.);
-  if(d>-amp){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);f=mix(f,.46,smoothstep(34.,120.,t)*.8);d+=(f-.42)*amp*1.9;}
+  float h=deck(w),d=min(h-q.y,(q.y+2.3)*1.6)-(1.-cov)*.7,amp=.55+(tall?2.1:.75)*min(heap,1.);
+  if(d>-amp){vec2 u=place(w);vec3 v=vec3(u.x,q.y-T*.085,u.y);f=puff(v*.512)*.62+puff(v*1.28+7.)*.38;if(t<22.)f+=(puff(v*3.2)-.45)*.17*(1.-t/22.);if(tall)f=mix(f,puff(v*.150+3.)*.60+f*.40,min(heap*1.4,1.));f=mix(f,.46,smoothstep(tall?110.:34.,tall?250.:120.,t)*.8);d+=(f-.42)*amp*1.9;}
   if(d>0.){if(was<0.){float back=st*d/(d-was);t-=back;q-=r*back;d=.03;lit_=0;}was=1.;st=max(.07,t*.017)*(1.+2.*A);float a=1.-exp(-(d+.02)*st*24.);
-   if(lit_==0||lit_==3){float l1=deck(w+sun*1.2)-q.y-sun.y*1.2,l2=deck(w+sun*4.6)-q.y-sun.y*4.6;Z=exp(-max(0.,l1+.55)*1.7-max(0.,l2+.3)*.5);}lit_++;
-   float up=clamp((q.y+2.3)/1.7,0.,1.),ao=.50+.50*smoothstep(.05,.62,f);vec3 c=mix(shade*.66,shade*1.02+top*.26,up)*ao+(lit*.62+sunc*(.18+1.2*pow(sd,5.)))*Z*(.30+.70*ao);
+   if(lit_==0||lit_==3){float e1=tall?2.2:1.2,e2=tall?8.:4.6,l1=deck(w+Ls*e1)-q.y-Ls.y*e1,l2=deck(w+Ls*e2)-q.y-Ls.y*e2;Z=exp(-max(0.,l1+.55)*(tall?.55:1.2)-max(0.,l2+.3)*(tall?.14:.35));}lit_++;
+   // Blue-violet where the light does not reach, never dark; white where it does, and silver along the edge that stands before the sun.
+   float up=tall?clamp((q.y+2.3)/13.,0.,1.):clamp((q.y+2.3)/1.7,0.,1.),ao=.72+.28*smoothstep(.05,.62,f),thin_=exp(-d*2.2)*(1.-A);vec3 c=mix(shade*.92+hor*.07,mix(shade,top,.22)*1.02+lit*.16,up)*ao+(lit*.58+sunc*.12)*Z*(.42+.58*ao)+sunc*thin_*pow(sd,4.)*.55;
    // From below their feet are lit by the sea.
    c+=mix(top,lit,.5)*.20*(1.-up)*smoothstep(1.,-6.,H);
    float R=length(q.xz-song.xy),k=(R-song.z)/(.35+song.z*.10);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-k*k)*song.w*1.25;vec3 L=w-lamp;c+=vec3(1.,.62,.26)*night*1.1*exp(-dot(L,L)*.9);
-   c=mix(c,fog,1.-exp(-t*(.0088+.012*mi)));
-   // By day they keep a quiet light, so that a white bird is always the brightest thing before them.
-   float m_=max(c.r,max(c.g,c.b));c*=mix(1.,(min(m_,.46)+max(0.,m_-.46)*.46)/max(m_,.01),(1.-night)*smoothstep(150.,60.,t));C+=(1.-A)*a*c;A+=(1.-A)*a;if(A>.985)break;
+   c=mix(c,fog,tall?veiled(t)*.9:1.-exp(-t*(.0088+.012*mi)));
+   C+=(1.-A)*a*c;A+=(1.-A)*a;if(A>.985)break;
   }else{st=clamp(-d*.55,.07+.028*t,.5+.11*t);was=d;}
   t+=st;}
  // The clock is never lost: before the sun or the moon they are thin.
@@ -126,7 +167,7 @@ void main(){float i=float(gl_InstanceID),r=.0039+.018*pow(h(i+3.),4.),s=h(i+5.),
 `in vec2 q;in float v;out vec4 o;uniform vec3 c,glint;void main(){float d=length(q);if(d>1.)discard;float e=smoothstep(1.,.70,d),g=smoothstep(-.9,.8,q.y);o=vec4(mix(glint,c*.7,g)*e*v*.34+glint*e*v*.7*smoothstep(.34,.0,length(q-vec2(-.30,.40))),e*v*.34);}`];
 
 const FULL = `out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`;
-const PROGRAMS: Record<string, [string, string]> = { dome: [FULL, dome], heaps: [FULL, heaps], cover: [FULL, cover], drops, glass };
+const PROGRAMS: Record<string, [string, string]> = { dome: [FULL, dome], heaps: [FULL, heaps], cover: [FULL, cover], drops, glass, ...ALOFT };
 
 /** For the animals and for you, wherever they are: the light and the air above the water, and below it the water as it was. */
 export const BOTH = `${AIR.replace('vec3 day(', 'vec3 dayWet(').replace('vec4 air(', 'vec4 airWet(')}${DECK}
@@ -192,7 +233,7 @@ export const PELT = swap(body(BOTH, .2),
   ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
 
 type Stops = [number, Palette][];
-const SONGS = Object.keys(SKY.places);
+const SONGS = Object.keys(SKY.places), NOBODY = new Float32Array(32);
 interface Hit { x: number; z: number; t: number; up: number; wide: number; big: number; way: readonly [number, number] }
 
 export class Above {
@@ -230,7 +271,7 @@ export class Above {
   get dazzle(): number { return 1 + .28 * Math.exp(-this.wet * 3.2) * this.airy; }
   /** The light up here at a height of the sun. */
   colours(light: number): Palette {
-    const of = (s: string) => palette(light, SKY.places[s]?.stops ?? SKY.stops as Stops), a = of(this.song); if (this.blend >= 1) return a;
+    const of = (s: string) => palette(light, SKIES[s]?.stops ?? SKY.places[s]?.stops ?? SKY.stops as Stops), a = of(this.song); if (this.blend >= 1) return a;
     const b = of(this.old), t = ease(this.blend); return Object.fromEntries((Object.keys(a) as (keyof Palette)[]).map((k) => [k, a[k].map((v, i) => mix(b[k][i], v, t)) as V3])) as unknown as Palette;
   }
   /** What the shaders of the bodies ask too. */
@@ -242,19 +283,21 @@ export class Above {
 
   /** The clouds first, small, into a picture of their own: before the lens opens. */
   prepare(com: Record<string, Value>, w: number, h: number, short: number): void {
-    const { gl, paint } = this; if (!paint) return;
+    const { gl, paint } = this, shape = com.cloudShape as number; if (!paint) return;
     const k = Math.min(1, short / Math.min(w, h)), W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
     if (this.small?.w !== W || this.small.h !== H) { this.free(); this.small = target(gl, W, H, this.half); }
-    const s = this.small!; gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, W, H); this.fill(paint.heaps, com);
+    const s = this.small!; gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, W, H);
+    // Only in Move and over the reefs do clouds lie round you; elsewhere there is nothing to march through.
+    if (shape < 1 || shape > 3) this.fill(paint.heaps, com);
   }
   private fill(q: Paint, ...vals: Record<string, Value>[]): void { const { gl } = this; use(gl, q, ...vals); gl.bindVertexArray(this.none); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  /** The sky and the sea, then the clouds before both. `through`: 0..1, how clearly the floor is seen through the water. */
-  draw(com: Record<string, Value>, through: number, at: readonly [number, number]): void {
+  /** The sky and the sea, what stands in it (`things`), then the clouds before all of them. `through`: 0..1, how clearly the floor is seen through the water. */
+  draw(com: Record<string, Value>, through: number, at: readonly [number, number], feet?: Float32Array, things?: (paint: Record<string, Paint>) => void): void {
     const { gl, paint, small } = this; if (!paint || !small) return;
     const wake = new Float32Array(12); this.hits.forEach((h, i) => { wake[i * 4] = at[0] + h.x; wake[i * 4 + 1] = at[1] + h.z; wake[i * 4 + 2] = h.t; wake[i * 4 + 3] = h.big * Math.max(0, 1 - h.t / 7) ** 1.5; });
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true);
-    this.fill(paint.dome, com, { through, wake });
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); this.fill(paint.cover, com, { I: small.tex }); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
+    const shape = com.cloudShape as number; this.fill(paint.dome, com, { through, wake, feet: feet ?? NOBODY, disc_: SKIES[this.song]?.disc ?? 1 }); things?.(paint); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); if (shape < 1 || shape > 3) this.fill(paint.cover, com, { I: small.tex }); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
   }
   /** Drops and white water in the air. */
   splash(com: Record<string, Value>, P: Palette, n: number, least: number, seen: (p: V3) => V3, turned: (d: readonly [number, number]) => [number, number]): void {
