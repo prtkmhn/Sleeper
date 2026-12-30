@@ -58,7 +58,7 @@ const slim = (): Form => {
   const body = all(.06, [limb([0, -.12, 0], [-.012, .30, 0], .105, .072), limb([-.012, .30, 0], [.02, .62, 0], .072, .088), limb([.02, .62, 0], [.012, .84, 0], .088, .066), limb([.09, -.12, .03], [.085, .14, .03], .065, .036)]), rock = worn(body, .022, .024), green = all(.03, tuft(.012, .915, 0, .080, 6, 2.1));
   return {
     box: [-.20, .22, -.12, 1.03, .20], field: (x, y, z) => y > .78 ? melt(rock(x, y, z), green(x, y, z) * .8, .012) : rock(x, y, z), fine: 52, least: 17, blades: [],
-    skin: `${ROCK}${LEAF}void paint(Spot s,inout Coat o){float h,l;vec3 a=rock(s,h,.8),b=leaf(s,l);float k=smoothstep(.862,.884,s.p.y+.02*(grain(s.p*20.)-.5));a=mix(a,ink(238.,228.,206.),.34);o.c=mix(a,b,k);o.high=mix(h*.6,l,k);}`,
+    skin: `${ROCK}${LEAF}void paint(Spot s,inout Coat o){float h,l;vec3 a=rock(s,h,.8*smoothstep(.70,.84,s.p.y)),b=leaf(s,l);float k=smoothstep(.862,.884,s.p.y+.02*(grain(s.p*20.)-.5));a=mix(a,ink(238.,228.,206.),.34);o.c=mix(a,b,k);o.high=mix(h*.6,l,k);}`,
   };
 };
 
