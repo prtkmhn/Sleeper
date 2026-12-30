@@ -2,7 +2,9 @@
 // x to the east and z to the south, and is worked out from it: nothing is stored, and coming back you find it as it was.
 // The shaders know the same floor (GROUND), written with the same numbers, so that every foot stands on it.
 import { clamp, mix } from '../ride/sky';
+import { MOON } from '../parts/props-moon';
 import { BED, type Home, PLACES, songAt, UP, wayTo } from './layers';
+import { grows } from './vista';
 
 export { type Home, PLACES, songAt, UP, wayTo };
 /** Everything repeats after so many metres. */
@@ -60,26 +62,34 @@ const stairs = (u: number, j: number) => .05 * clamp(u) + .27 * step(.02, .23, u
 export const isles = (x: number, z: number): [number, number] => [1 - step(40, 58, Math.hypot(...wayTo('ice', x, z))), 1 - step(24, 46, Math.hypot(...wayTo('fire', x, z)))];
 /** The same grain the shaders read, and the same floor. */
 export class Ground {
-  world = '';
+  /** Undefined on the open map. */
+  home!: Home; basin = 0; private world_ = '';
+  get world() { return this.world_; }
+  set world(id: string) { this.world_ = id; this.home = PLACES[id]?.home; this.basin = BASIN[this.home] ?? 0; }
   // The terrain height field cannot represent a hollow arch. Keep nearby
   // lintels and supports in local coordinates for the camera's sight line.
   readonly arches: Stand[] = [];
+  /** The crescents of the moon garden: you swim through the hollow, never through the stone. */
+  readonly moons: Stand[] = [];
   readonly columns: { x: number; z: number; r: number; top: number }[] = [];
   clear(x: number, y: number, z: number): boolean {
     for (const p of this.columns) {
       if (y < p.top && (x - p.x) ** 2 + (z - p.z) ** 2 < p.r ** 2) return false;
+    }
+    for (const p of this.moons) {
+      const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s, c = Math.cos(p.a), s = Math.sin(p.a);
+      if (Math.abs(s * dx + c * dz) < .12 && crescent(c * dx - s * dz, (y - p.y) / p.s) < .03) return false;
     }
     for (const p of this.arches) {
       const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s;
       const c = Math.cos(p.a), s = Math.sin(p.a);
       const across = Math.abs(c * dx - s * dz), through = Math.abs(s * dx + c * dz);
       const height = (y - p.y) / p.s;
-      if (through < .21 && across < .67 && height < .77 && (across > .26 || height > .41)) return false;
+      // The two legs are round, the lintel over them is not.
+      if (height < .77 && (height > .41 ? through < .21 && across < .67 : Math.hypot(across - .465, through) < .215)) return false;
     }
     return true;
   }
-  get home() { return PLACES[this.world]?.home; }
-  get basin() { return BASIN[this.home] ?? 0; }
   islands(x: number, z: number): [number, number] {
     return this.world ? [Number(this.home === 'ice'), Number(this.home === 'fire')] : isles(x, z);
   }
@@ -159,6 +169,9 @@ export class Ground {
   }
 }
 
+/** How far a point in the plane of the crescent is from its stone, below 0 inside it. */
+export const crescent = (x: number, y: number) => Math.max(Math.hypot(x - MOON.x, y - MOON.y) - MOON.r, MOON.hole.r - Math.hypot(x - MOON.hole.x, y - MOON.hole.y));
+
 /** Something that stands on the floor, planted many times. */
 export interface Kind {
   id: string; home: Home;
@@ -174,6 +187,10 @@ export interface Kind {
   tip?: number; sink?: number; sway?: number; face?: number; paint?: number;
   /** How thick it is, of its size, if you swim around it. */
   thick?: number;
+  /** It carries lamps: how high up in it, of its size, and how brightly they light what is round it. */
+  lamp?: readonly [number, number];
+  /** Only in the gardens of these songs (vista.ts). */
+  only?: readonly string[];
   /** It stands taller than this in the deep hollows only, or only above them: lowest and highest floor. */
   floor?: readonly [number, number];
   /** It needs level ground so many metres round it: it steps aside for you, and its foot must not hang over the brink then. */
@@ -234,6 +251,13 @@ export const KINDS: Kind[] = [
   { id: 'rest-gum', as: 'deep-gum', home: 'deep', cell: 6.25, size: [1.8, 3.8], on: [0, 1], much: .45, wide: 30, tip: .10, sink: .02, sway: .04, paint: 420, by: ['hibernation'] },
   { id: 'great-lily', as: 'deep-lily', home: 'deep', cell: 5, size: [3.6, 7], on: [0, 1], much: .8, wide: 34, tip: .10, sink: .01, sway: .12, paint: 380, by: ['odyssey'], here: [['odyssey', -5, -8, 7.4, .3], ['odyssey', 5, -9, 6.4, 1.9], ['odyssey', 6, 5, 7, 3], ['odyssey', -6, 5, 6.2, 5]] },
   { id: 'great-vase', as: 'deep-vase', home: 'deep', cell: 6.25, size: [2.6, 5.4], on: [0, 1], much: .7, wide: 30, tip: .10, sink: .03, sway: .01, paint: 420, by: ['odyssey'] },
+  // The moon garden of Lullaby (parts/props-moon.ts).
+  { id: 'moon-gate', only: ['lullaby'], home: 'deep', cell: 125, size: [15, 23], on: [0, 1], much: .8, wide: 120, tip: 0, sink: .12, paint: 760, lamp: [.60, 2.2] },
+  { id: 'lantern-tree', only: ['lullaby'], home: 'deep', cell: 25, size: [7, 15], on: [0, 1], much: .8, wide: 60, tip: .04, sink: .05, sway: .035, paint: 700, thick: .07, lamp: [.52, 2.6], here: [['lullaby', -9, -15, 13, .4], ['lullaby', 13, -24, 15, 2.2], ['lullaby', 9, 12, 12, 4]] },
+  { id: 'great-shell', only: ['lullaby'], home: 'deep', cell: 62.5, size: [4, 9], on: [0, 1], much: .7, wide: 90, tip: .05, sink: .09, paint: 700, thick: .36, lamp: [.24, 1.2], here: [['lullaby', 8.5, -12, 7, .35]] },
+  { id: 'sleep-stones', only: ['lullaby'], home: 'deep', cell: 8, size: [1.4, 4.6], on: [0, 1], much: .6, wide: 34, tip: .10, sink: .10, paint: 460, thick: .36 },
+  { id: 'night-bells', only: ['lullaby'], home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .60, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
+  { id: 'moon-reeds', only: ['lullaby'], home: 'deep', cell: 2, size: [1, 2.8], on: [0, 1], much: .62, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
   { id: 'gum-wall', as: 'deep-gum', home: 'deep', wall: true, cell: 4, size: [1.2, 2.8], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .04, paint: 420, floor: [-46, -16] },
   { id: 'whips-wall', as: 'deep-whips', home: 'deep', wall: true, cell: 3.125, size: [1.2, 2.6], on: [0, 1], much: .5, wide: 26, sink: .03, sway: .18, paint: 200, floor: [-46, -20] },
   // Under the ice.
@@ -271,6 +295,7 @@ const patch = (g: Ground, k: Kind, salt: number, x: number, z: number) => {
 const garden = (by: readonly string[], x: number, z: number, from: number, to: number) => Math.max(...by.map((id) => 1 - step(from, to, Math.hypot(...wayTo(id, x, z)))));
 /** How much this is its home, 0..1: towards a border fewer and fewer of them, until the others take over. */
 function homely(g: Ground, k: Kind, x: number, z: number): number {
+  if (!grows(g.world, k)) return 0;
   const u = g.rift(x, z), [ice, fire] = g.islands(x, z), low = step(.6, .95, u);
   if (k.wall) { if (u < 0 || u > 1.1) return 0; } else if (k.home === 'deep' || k.home === 'fire' ? low <= 0 : u > .05) return 0;
   if (k.home === 'ice') return ice;

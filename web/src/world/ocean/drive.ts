@@ -1,11 +1,13 @@
 // A chosen world has its own endless floor. The open atlas still supports
 // travelling between layers for scripted journeys.
+import { MOON } from '../parts/props-moon';
 import { Passage } from './passage';
 import { agility, Helm, spring } from '../ride/helm';
 import { clamp, mix } from '../ride/sky';
 import { CLOUDS, DEEP_FROM, layerAt, layerOf, PLACES, SKY_FROM, UP, wayTo } from './layers';
 
-export interface Floor { land(x: number, z: number): number; /** 0 on the sand .. 1 where things grow. */ lane?(x: number, z: number): number }
+export interface Floor { land(x: number, z: number): number; /** 0 on the sand .. 1 where things grow. */ lane?(x: number, z: number): number; /** Stone gates: the way leads under the lintel, or over all of it. */ arches?: readonly Gate[]; /** Crescents: the way leads through the hollow. */ moons?: readonly Gate[]; /** False inside a stone gate. */ clear?(x: number, y: number, z: number): boolean }
+interface Gate { x: number; y: number; z: number; a: number; s: number }
 /** Something to swim around: where it stands and how thick it is, and how high. */
 export interface Pillar { x: number; z: number; r: number; top: number }
 export interface Stick { x: number; y: number }
@@ -36,7 +38,7 @@ export class Drive {
       this.rate = 0;
       this.helm = new Helm();
     }
-    this.leaping = false;
+    this.leaping = false; this.keep = [0, 0];
     this.climb = this.tilt[0] = this.tilt[1] = 0;
     this.idle = 0;
   }
@@ -67,6 +69,7 @@ export class Drive {
   private tilt: [number, number] = [0, 0];
   private since = 0; private count = 0; private idle = 0;
   /** Seconds a leap still pushes; how long you have been led down over a floor that ends there, 0..1, and where it goes on. */
+  private keep = [0, 0];
   private burst = 0; private down = 0; private inn = 0; private look = 0;
 
   /** Out of the water, in a leap or flying. */
@@ -91,14 +94,16 @@ export class Drive {
     const point = world ? this.passage.guide(dt, world, floor, this.x, this.z, this.way, goal, !!o.stick) : undefined;
     if (o.stick) {
       this.going = null; this.goal = null; this.idle = 0;
-      // A little is gentle, all of it is a tight turn.
-      sx = o.stick.x * (.45 + .55 * Math.abs(o.stick.x)); sy = o.stick.y; hurry = Math.hypot(o.stick.x, o.stick.y);
+      // The first millimetre is already felt; the middle is gentle, all of it is a tight turn.
+      const a = Math.abs(o.stick.x); sx = o.stick.x * (1.10 - 1.35 * a + 1.25 * a * a); sy = o.stick.y; this.keep[0] = sx; this.keep[1] = sy; hurry = Math.hypot(o.stick.x, o.stick.y);
     } else if (world) {
       this.idle += dt;
+      // Your hand has gone, but not what it began: the turn and the climb run out by themselves.
+      const out = Math.exp(-dt / .75); this.keep[0] *= out; this.keep[1] *= out;
       const route = this.passage.drift(world, this.x, this.z, this.way, point);
       const glide = clamp((this.idle - 1.5) / 3);
-      sx = route.turn * glide * o.still;
-      sy = point ? clamp((route.y - this.y) * .20, -.48, .48) * glide : 0;
+      sx = route.turn * glide * o.still + this.keep[0] * (1 - glide);
+      sy = (point ? clamp((route.y - this.y) * .20, -.48, .48) * glide : 0) + this.keep[1] * (1 - glide);
       goal *= route.slow;
     } else {
       this.idle += dt; this.since += dt;
@@ -121,16 +126,34 @@ export class Drive {
     // What stands in the way is passed on its nearer side, in good time.
     const s = Math.sin(this.way), c = Math.cos(this.way);
     for (const p of o.pillars) {
-      const dx = p.x - this.x, dz = p.z - this.z, ahead = dx * s - dz * c, beside = dx * c + dz * s, room = p.r + .35 * o.size + .5;
+      const dx = p.x - this.x, dz = p.z - this.z, ahead = dx * s - dz * c, beside = dx * c + dz * s, room = p.r + .35 * o.size + 1.5;
       if (ahead < -room || ahead > 7 + this.speed * 2 || this.y > p.top + .8 || Math.abs(beside) > room) continue;
       sx = clamp(sx - (beside > 0 ? 1 : -1) * (1 - Math.abs(beside) / room) * clamp(1.4 - ahead / (7 + this.speed * 2)) * 1.1, -1, 1);
-      const d = Math.hypot(dx, dz); if (d < room * .7) { const push = (room * .7 - d) * Math.min(1, dt * 4) / Math.max(.1, d); this.x -= dx * push; this.z -= dz * push; }
+      const d = Math.hypot(dx, dz); if (d < room * .8) { const push = (room * .8 - d) * Math.min(1, dt * 2.2) / Math.max(.1, d); this.x -= dx * push; this.z -= dz * push; }
+    }
+    // A stone gate: below its lintel until the eye behind you is through as well, or, if you come high enough, over all of it.
+    let lintel = 99, over = -99;
+    if (this.y < UP) for (const q of floor.arches ?? []) {
+      const c_ = Math.cos(q.a), s_ = Math.sin(q.a), X = this.x - q.x, Z = this.z - q.z;
+      let near = false; for (const d of [-5, -2.5, 0, 2.5, 5, 7.5, 10]) { const x = X + s * d, z = Z - c * d; if (Math.abs(c_ * x - s_ * z) < .67 * q.s + .6 && Math.abs(s_ * x + c_ * z) < .21 * q.s + 1) { near = true; break; } }
+      if (!near) continue;
+      const below = q.y + .41 * q.s - 2.1, above = q.y + .77 * q.s + 1.5;
+      if (above < TOP && (this.y > q.y + .59 * q.s || below < floor.land(this.x, this.z) + CLEAR)) over = Math.max(over, above); else lintel = Math.min(lintel, below);
+    }
+    if (this.y < UP) for (const q of floor.moons ?? []) {
+      const c_ = Math.cos(q.a), s_ = Math.sin(q.a), X = this.x - q.x, Z = this.z - q.z;
+      for (const d of [0, -2.5, -5, 2.5, 5, 7.5, 10]) {
+        const x = X + s * d, z = Z - c * d, across = (c_ * x - s_ * z) / q.s; if (Math.abs(s_ * x + c_ * z) > .12 * q.s + 1.3 || Math.abs(across) > .5) continue;
+        const { hole } = MOON, half = Math.sqrt(hole.r ** 2 - clamp(across - hole.x, -.76 * hole.r, .76 * hole.r) ** 2);
+        over = Math.max(over, q.y + q.s * (hole.y - half) + 1.7); lintel = Math.min(lintel, Math.max(over, q.y + q.s * (hole.y + half) - 2.6)); break;
+      }
     }
     // The floor ahead, and a wall that is steeper than you can climb: you go along it while you rise.
     let least = -99, wall = 0;
     if (this.y < UP + 2) {
       for (const d of [0, 1.5, 3.5, 6]) least = Math.max(least, floor.land(this.x + s * d, this.z - c * d) + CLEAR - d * .10);
       for (const d of [6, 10, 15]) wall = Math.max(wall, (floor.land(this.x + s * d, this.z - c * d) + CLEAR - this.y) / d);
+      least = Math.max(least, over);
       if (wall > .55) {
         const side = (a: number) => floor.land(this.x + Math.sin(this.way + a) * 9, this.z - Math.cos(this.way + a) * 9), l = side(-1), r = side(1), turn = l === r ? 1 : r < l ? 1 : -1;
         sx = clamp(sx + turn * clamp((wall - .55) * 2), -1, 1);
@@ -168,8 +191,10 @@ export class Drive {
         const near = clamp(1 - (UP - this.y) / 7);
         // Close to the surface and led up it gathers speed and stands up steeply; else it levels out below the light.
         if (up && this.y > DEEP_FROM) { steep = mix(steep, mix(.5, LEAP, clamp(sy)), near); goal = Math.max(goal, MOST * .88 * clamp(near * 1.6 + (this.burst > 0 ? .85 : .55))); gain = 2; }
+        else if (this.burst > 0 && lintel < 99) { this.burst += dt; goal = Math.max(goal, 3.4); steep = 0; /* out from under the stone first */ }
         else if (this.burst > 0) { goal = MOST * .85; steep = LEAP; gain = 2; }
         else steep = Math.min(steep, clamp((TOP - this.y) * .7, -STEEP, STEEP));
+        steep = Math.min(steep, clamp((lintel - this.y) * .9, -STEEP * 1.25, STEEP));
         steep = Math.max(steep, clamp((least - this.y) * .8, -STEEP, wall > .8 ? 1.15 : STEEP));
       }
       spring(this.tilt, steep, (dry ? 2.2 : 2.6) * Math.sqrt(quick), dt); this.climb = this.tilt[0];
@@ -182,10 +207,17 @@ export class Drive {
       if (!this.leaping) this.speed = Math.min(this.speed, 4);
     }
     const flat = Math.cos(this.climb) * this.speed * dt, dx = Math.sin(this.way) * flat, dz = -Math.cos(this.way) * flat, y = this.y + Math.sin(this.climb) * this.speed * dt, foot = (k: number) => Math.min(TOP, floor.land(this.x + dx * k, this.z + dz * k) + CLEAR * .8);
+    const hold = 1 - Math.exp(-dt * 14);
     // Against a wall you do not stop: you slide up it, and go on only as far as you have risen.
     const high = Math.max(y, this.y + MOST * dt * .9); let k = 1, h = foot(1);
     if (h > high) { let a = 0, b = 1; for (let i = 0; i < 6; i++) { k = (a + b) / 2; if (foot(k) > high) b = k; else a = k; } k = a; h = foot(a); }
     this.x += dx * k; this.z += dz * k; this.y = Math.max(y, Math.min(h, high));
+    // Whatever pushes you there, you slide round a pillar and never into it.
+    for (const p of o.pillars) { const X = this.x - p.x, Z = this.z - p.z, d = Math.max(.01, Math.hypot(X, Z)), room = p.r + .5 + .12 * o.size; if (d < room && this.y < p.top + .3) { const out = (room - d) * hold / d; this.x += X * out; this.z += Z * out; } }
+    if (floor.clear && !(floor.clear(this.x, this.y + .9, this.z) && floor.clear(this.x, this.y - .3, this.z))) for (let i = 1; i < 9; i++) {
+      const up = floor.clear(this.x, this.y + .9 + i * .5, this.z) && floor.clear(this.x, this.y - .3 + i * .5, this.z), sunk = this.y - i * .5 > floor.land(this.x, this.z) + CLEAR && floor.clear(this.x, this.y + .9 - i * .5, this.z);
+      if (up || sunk) { this.y += (sunk ? -1 : 1) * Math.min(i * .5, 3.2 * dt); break; }
+    }
     if (world && !this.leaping) {
       this.y = this.aloft ? clamp(this.y, CLOUDS + .25, THIN) : Math.min(TOP, this.y);
     }

@@ -50,16 +50,23 @@ vec3 lava(vec3 w,vec2 q,inout vec3 g,float far,float near_,out vec3 hot){vec2 j=
  hot=(vec3(.46,.078,.016)*line+vec3(.80,.40,.12)*core*.9+vec3(.38,.075,.016)*fine_*.8+vec3(.25,.070,.022)*wide*.75)*(.12+1.25*warm)*slow*1.2;
  g=normalize(g+vec3(rough,0.,c.g-.5+.6*(d.g-.5))*1.1*near);al*=1.+.4*(dome-.5)*near;return al;}`;
 
+/** The ground of a world with a country of its own: pale sand combed into long soft waves by the one current, with a low moss in the hollows. */
+export const DUNE = `vec3 dune(vec2 q,inout vec3 g,float far){vec4 a=nz(q*.023),b=nz(q*.071+.3),c=nz(q*.433),d=nz(q*1.571);float near=exp(-max(0.,far-3.)*.085),fine_=exp(-max(0.,far-2.)*.30);
+ float w=q.y*2.136283+q.x*.892212+9.*(a.r-.5)+4.*(b.g-.5),moss=smoothstep(.50,.72,b.b*.62+a.g*.30+.22*(c.r-.5)),comb=near*(1.-moss)*smoothstep(.30,.55,b.r);
+ vec3 al=mix(vec3(.47,.47,.62),vec3(.74,.72,.78),smoothstep(.25,.75,a.b*.5+b.r*.5));al*=1.+.075*sin(w)*comb+.16*(c.g-.5)*near+.20*(d.r-.5)*fine_;
+ al=mix(al,mix(vec3(.20,.36,.42),vec3(.42,.60,.58),c.b*.6+d.g*.4),moss*.80);al=mix(al,vec3(.86,.62,.72),smoothstep(.70,.80,c.r+.25*(d.b-.5))*moss*.5*near);
+ g=normalize(g+vec3(.10,0.,.24)*cos(w)*comb*.62+vec3(c.r-.5,0.,c.g-.5)*(.34+.5*moss)*near+vec3(d.r-.5,0.,d.g-.5)*.40*fine_);return al;}`;
+
 /** What stands round the fire: paint that is almost pure red burns, slowly, like coals nobody stirs, and the glow of the ground lies on the foot of everything. */
-export const EMBER = `if(part==4.&&realm.y>.01){float k=max(0.,dot(g,e));c+=mix(vec3(.02,.12,.18),vec3(.36,.62,.56),k*k)*realm.y*(.72+.28*sin(T*.31+w.x*.7+w.z*.9));}
+export const EMBER = `if(part==4.&&realm.y>.01&&vista.x<.5){float k=max(0.,dot(g,e));c+=mix(vec3(.02,.12,.18),vec3(.36,.62,.56),k*k)*realm.y*(.72+.28*sin(T*.31+w.x*.7+w.z*.9));}
  if(realm.w>.01){float f=smoothstep(.50,.90,al.r-1.6*al.g)*realm.w,s=.72+.28*sin(T*.23+w.x*.9+w.y*.7+w.z*1.1),k=heat(place(w));c*=1.-.35*realm.w;c+=mix(vec3(.80,.10,.012),vec3(1.,.42,.10),f*f)*f*s*1.5;
  c+=(al*.85+.03)*vec3(1.,.42,.14)*exp(-max(0.,w.y+45.8)*.30)*(.72-.45*g.y)*(.35+1.5*k)*realm.w*(.86+.14*s)*1.7;}`;
 /** Far away in the deep: somebody very large who passes once in a while, a curtain of living light that takes many breaths to come and to go,
  *  and wide beams from high above that are almost not there. */
 export const ABYSS = `float egg(vec2 q,vec2 c,vec2 r){return length((q-c)/r)-1.;}
-vec3 abyss(vec3 r,vec3 c){float y=r.y,az=atan(r.x,-r.z)+spin,cold=1.-realm.w;
- float t=fract(T*.0068),o_=smoothstep(0.,.10,t)*smoothstep(.62,.50,t);if(o_>0.){float from=floor(T*.0068)*2.4;vec2 q=vec2(az-from-6.2831853*floor((az-from)/6.2831853+.5)-mix(-.55,.62,t*1.7),y-.16-.03*sin(T*.05))/.11;float b=.05*sin(T*.55-q.x*1.6)*smoothstep(.4,-1.,q.x);q.y-=b+.06*q.x;
-  float h=min(egg(q,vec2(.34,.0),vec2(.66,.185)),egg(q,vec2(-.34,.02),vec2(.72,.095)));vec2 k=q-vec2(-1.02,.03+b);h=min(h,egg(vec2(k.x+abs(k.y)*.9,abs(k.y)),vec2(.0,.085),vec2(.055,.13)));vec2 f=q-vec2(.42,-.12);f=vec2(f.x*.8+f.y*.6,f.y*.8-f.x*.6);h=min(h,egg(f,vec2(-.02,-.13),vec2(.055,.19)));c*=1.-.24*o_*smoothstep(.36,-.42,h);}
+vec3 passer(vec3 r){float y=r.y,az=atan(r.x,-r.z)+spin,c=1.,t=fract(T*.0068),o_=smoothstep(0.,.10,t)*smoothstep(.62,.50,t);if(o_>0.){float from=floor(T*.0068)*2.4;vec2 q=vec2(az-from-6.2831853*floor((az-from)/6.2831853+.5)-mix(-.55,.62,t*1.7),y-.16-.03*sin(T*.05))/.11;float b=.05*sin(T*.55-q.x*1.6)*smoothstep(.4,-1.,q.x);q.y-=b+.06*q.x;
+  float h=min(egg(q,vec2(.34,.0),vec2(.66,.185)),egg(q,vec2(-.34,.02),vec2(.72,.095)));vec2 k=q-vec2(-1.02,.03+b);h=min(h,egg(vec2(k.x+abs(k.y)*.9,abs(k.y)),vec2(.0,.085),vec2(.055,.13)));vec2 f=q-vec2(.42,-.12);f=vec2(f.x*.8+f.y*.6,f.y*.8-f.x*.6);h=min(h,egg(f,vec2(-.02,-.13),vec2(.055,.19)));c*=1.-.24*o_*smoothstep(.36,-.42,h);}return vec3(c);}
+vec3 abyss(vec3 r,vec3 c){float y=r.y,az=atan(r.x,-r.z)+spin,cold=1.-realm.w;c*=passer(r);
  float e=pow(max(0.,sin(T*.045+az*.35)),3.)*cold;if(e>.002){float f=nb(vec2(az*.4774648+y*.10+T*.0016,.45)).r*.75+nb(vec2(az*1.4323945-y*.16-T*.0030,.12)).b*.45,g=smoothstep(.42,.98,f)*(.7+.6*nb(vec2(az*3.3422538+T*.002,.8)).r),h=smoothstep(-.06,.05,y-.03*f)*smoothstep(.40,.06,y);c+=vec3(.06,.30,.34)*g*h*e*.34;}
  float up=max(0.,y),b=nb(vec2(az*.6366198+T*.0011,.31+up*.05)).b*.65+nb(vec2(az*1.9098593-T*.0014,.72)).r*.5;c+=lit*smoothstep(.46,.92,b)*smoothstep(-.05,.45,y)*(1.-.5*up)*.17*mix(.35,1.,cold);
  if(realm.w>.01){float a_=nb(vec2(az*.6366198+.3,.17+T*.0009)).b*.7+nb(vec2(az*1.9098593-T*.0006,.61)).r*.45;c+=vec3(.52,.165,.050)*realm.w*exp(-abs(y+.03)*6.5)*(.25+1.1*smoothstep(.36,.80,a_))*(.88+.12*sin(T*.17+az*3.));}

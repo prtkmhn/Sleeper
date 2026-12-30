@@ -47,12 +47,12 @@ vec3 heaven(vec3 r,float d){float y=max(r.y,0.),win=max(cloud.z,0.);vec3 c=air_(
  vec3 day_=mix(vec3(1.,.74,.44),vec3(1.,.985,.93),smoothstep(.45,.9,sunc.g))*(1.02+.10*core),moon=vec3(1.,.96,.88)*(.8+.25*nz(p*1.1).r);
  return mix(soften(c),mix(day_,moon,night),disc);}
 // Four long waves that never run quite alike. Their numbers are whole turns in a thousand metres.
-float waves(vec2 u,float far,out vec2 s){float n=nz(u*.012).r*7.;vec4 a=vec4(u.x*.238761+u.y*.691150,u.x*-.622035+u.y*1.130973,u.x*1.897522+u.y*1.759292,u.x*.094248-u.y*.389557)+n*vec4(.7,1.,1.5,.5)+T*vec4(.62,.83,1.2,.44),k=vec4(.24,.15,.09,.34)*vec4(1.,far,far*far,1.)*sqrt(far),D=cos(a)*k*(.55+.45*max(cloud.z,0.));
+float waves(vec2 u,float far,out vec2 s){float n=nb(u*.012).r*7.;vec4 a=vec4(u.x*.238761+u.y*.691150,u.x*-.622035+u.y*1.130973,u.x*1.897522+u.y*1.759292,u.x*.094248-u.y*.389557)+n*vec4(.7,1.,1.5,.5)+T*vec4(.62,.83,1.2,.44),k=vec4(.24,.15,.09,.34)*vec4(1.,far,far*far,1.)*sqrt(far),D=cos(a)*k*(.55+.45*max(cloud.z,0.));
  s=vec2(dot(D,vec4(.2388,-.6220,1.8975,.0942)),dot(D,vec4(.6912,1.131,1.7593,-.3896)));return dot(sin(a),k);}
 vec4 sea(vec3 r,float d,float t,out float white){vec2 q=place(cam+r*t),s;float far=1./(1.+t*.016),win=max(cloud.z,0.),a=waves(q,far,s);
  vec2 vM=inward(q-at)+vec2(0.,.72);
  s-=abroad(vM*vec2(.83,.39))*moundAt(q);
- s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),-1.).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),-1.).gr-.5)*.30*(1.-t/70.);s*=.70+.30*win;
+ s+=((texture(N,q*.09+T*vec2(.004,.010)).rg-.5)*.10+(texture(N,q*.32+T*vec2(-.011,.017),-.7).gr-.5)*.24+(texture(N,vec2(q.x*1.02+q.y*.43,q.y*1.02-q.x*.43)+T*vec2(.03,.05),.3).rg-.5)*.36)*(.35+.65*far);if(t<70.)s+=(texture(N,vec2(q.x*2.21-q.y*1.37,q.y*2.21+q.x*1.37)+T*vec2(-.05,.07),.3).gr-.5)*.30*(1.-t/70.);s*=.70+.30*win;
  // Where somebody broke through, rings run out and white water lies for a while.
  white=0.;for(int i=0;i<3;i++){vec4 k=wake[i];if(k.w<=0.)continue;vec2 v=q-k.xy;float R=length(v),w=1.+k.z*2.1,h=R-w;s+=v/max(R,.2)*sin(h*5.)*exp(-h*h*1.6)*.5*k.w;float n=nz(q*.23+k.xy*.1).r*.55+nz(q*.61-T*.01).g*.45;white+=k.w*smoothstep(.36+.30*(1.-k.w),.62+.22*(1.-k.w),n+.34*exp(-R*R/(1.5+k.z*2.4))+.16*exp(-h*h*3.))*smoothstep(w*1.35,w*.5,R);}
  vec3 n=normalize(vec3(-s.x,1.,-s.y));n.xz=inward(n.xz);s=-n.xz/n.y;vec3 R=reflect(r,n);R.y=abs(R.y);float fr=min(.02+.98*pow(1.-clamp(dot(-r,n),0.,1.),5.),.75);
@@ -96,7 +96,9 @@ void main(){vec3 r=normalize(vec3(p/F,-1.))*V;o=vec4(0);if(line(p)<0.)return;
    // From below their feet are lit by the sea.
    c+=mix(top,lit,.5)*.20*(1.-up)*smoothstep(1.,-6.,H);
    float R=length(q.xz-song.xy),k=(R-song.z)/(.35+song.z*.10);c+=mix(sunc,vec3(1.,.85,.6),.5)*exp(-k*k)*song.w*1.25;vec3 L=w-lamp;c+=vec3(1.,.62,.26)*night*1.1*exp(-dot(L,L)*.9);
-   c=mix(c,fog,1.-exp(-t*(.0088+.012*mi)));C+=(1.-A)*a*c;A+=(1.-A)*a;if(A>.985)break;
+   c=mix(c,fog,1.-exp(-t*(.0088+.012*mi)));
+   // By day they keep a quiet light, so that a white bird is always the brightest thing before them.
+   float m_=max(c.r,max(c.g,c.b));c*=mix(1.,(min(m_,.46)+max(0.,m_-.46)*.46)/max(m_,.01),(1.-night)*smoothstep(150.,60.,t));C+=(1.-A)*a*c;A+=(1.-A)*a;if(A>.985)break;
   }else{st=clamp(-d*.55,.07+.028*t,.5+.11*t);was=d;}
   t+=st;}
  // The clock is never lost: before the sun or the moon they are thin.
@@ -107,15 +109,15 @@ const cover = `in vec2 uv,p;out vec4 o;uniform sampler2D I;uniform float most;vo
 
 /** Water that has been thrown up: every drop flies its own arc, worked out from the moment it began. `from`: where, and seconds ago. `kick`: up, wide, how much of it, and the way it goes on. */
 const drops: [string, string] = [`uniform vec3 cam;uniform mat3 V;uniform float F,asp,least;uniform vec4 from,kick;uniform vec2 along;out vec2 q;out float v,mist;float h(float n){return fract(sin(n*78.233)*43758.5453);}
-void main(){float i=float(gl_InstanceID),t=from.w-.10*h(i+4.),a=h(i)*6.2832,m=step(h(i+2.),.24),far=pow(h(i+1.),.7);vec3 out_=vec3(cos(a)*far*kick.y,kick.x*(.30+.70*h(i+3.))*(1.-.45*far*far),sin(a)*far*kick.y)+vec3(along.x,0.,along.y)*(.2+.6*h(i+6.));out_*=mix(1.,.62,m);
+void main(){float i=float(gl_InstanceID),t=from.w-.10*h(i+4.),a=h(i)*6.2832,m=step(h(i+2.),.24),far=mix(h(i+1.),pow(h(i+12.),2.),.4);vec3 out_=vec3(cos(a)*far*kick.y,kick.x*(.30+.70*h(i+3.))*(1.-.45*far*far),sin(a)*far*kick.y)+vec3(along.x,0.,along.y)*(.2+.6*h(i+6.));out_*=mix(1.,.62,m);
  float g=mix(6.6,3.4,m);vec3 w=from.xyz+vec3(cos(a),0.,sin(a))*(.35+.5*far)*kick.z+out_*t-vec3(0.,.5*g*t*t,0.),go_=out_-vec3(0.,g*t,0.);mist=m;
  float life=smoothstep(0.,.05,t)*smoothstep(mix(1.9,1.35,m),mix(.8,.35,m),t)*step(${UP.toFixed(1)}-.12,w.y);
  vec3 b=V*(w-cam),e=V*go_;float z=max(.3,-b.z),s=mix(.007+.020*pow(h(i+8.),5.),.30+.75*t+.30*h(i+9.),m)*(.7+.3*kick.z),r=max(least,s*F/z);vec2 l=e.xy/z*F;float n=length(l);l=n>1e-3?l/n:vec2(0.,1.);
  // A drop that flies fast is drawn as the eye sees it: long and thin.
- float stretch=mix(1.+min(5.,n*.017*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(1.,4.,-b.z)*mix(.46,.22*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
+ float stretch=mix(1.+min(5.,n*.017*F/r*.5),1.,m);v=life*min(1.,s*F/z/r*1.3)*smoothstep(1.,4.,-b.z)*mix(.46,.13*kick.z,m);vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec2 P=b.xy/z*F+l*k.x*r*stretch+vec2(-l.y,l.x)*k.y*r;
  gl_Position=v>.004?vec4(P.x/asp*z,P.y*z,z-.2,z):vec4(2.,2.,2.,1.);}`,
 `in vec2 q;in float v,mist;out vec4 o;uniform vec3 c,glint;${COMMON}
-void main(){float d=length(q);if(d>1.)discard;float n=mist>.5?texture(N,q*.13+vec2(v*.3,T*.01)).r:1.,s=mist>.5?pow(1.-d,1.4)*smoothstep(.25,.75,n+.25*(1.-d)):smoothstep(1.,.55,d);float A=s*v;o=vec4((c+glint*(mist>.5?.12:.35))*A,A*(mist>.5?.8:.6));}`];
+void main(){float d=length(q);if(d>1.)discard;float n=mist>.5?texture(N,q*.13+vec2(v*.3,T*.01)).r:1.,s=mist>.5?pow(1.-d,2.2)*smoothstep(.25,.75,n+.25*(1.-d)):smoothstep(1.,.55,d);float A=s*v;o=vec4((c+glint*(mist>.5?.12:.35))*A,A*(mist>.5?.8:.6));}`];
 
 /** Drops that run down the glass after it came out of the water. `wet`: seconds since. */
 const glass: [string, string] = [`uniform float asp,wet;out vec2 q;out float v;float h(float n){return fract(sin(n*47.31)*43758.5453);}
@@ -173,7 +175,7 @@ export const PELT = swap(body(BOTH, .2),
     float vane=span*(67.-span*6.)+(.4+span*6.)*q.x;
     float barbs=smoothstep(.72,.99,cos(vane));
     float edge=step(1.5,part)*(1.-step(2.5,part));
-    c=c/(1.+.84*c);
+    c=c/(1.+mix(.54,.84,night)*c);c+=(sunc*.6+lit*.4)*(1.-night)*pow(1.-nv,2.5)*.16*ao;
     float crisp=1.-smoothstep(.014,.058,fwidth(q.z));
     c*=1.-edge*.092*barbs*crisp*(1.-smoothstep(-.13,.11,q.x));
     c*=1.-edge*.41*smoothstep(.81,1.24,span);
@@ -184,6 +186,8 @@ export const PELT = swap(body(BOTH, .2),
   // creature and the sand underneath it, including through a turn.
   ['vec2 z=w.xz*1.9+vec2(w.y*.8,go*-.55);vec3 k=fine>.5?vec3(threads(z),threads(z+.05),threads(z+.10)):vec3(threads(z+.05));',
     'vec2 z=above(w)-tideway.xy*.26;vec3 k=vec3(.59*dapple(z,reach_));'],
+  // Nobody is lost against the dark: the water behind them lights the edge of everyone, in the garden of Lullaby most of all.
+  ['float fr=pow(1.-nv,3.2);', 'float fr=pow(1.-nv,3.2);if(w.y<UP&&dry<.5){c+=mix(hor,lit,.45)*(pow(1.-nv,2.1)*(.24*night+.52*vista.x)+.06*vista.x)*(.55+.45*g.y)*mix(.4,1.,ao);}'],
   ['float nv=max(.02,dot(g,e));', hide + 'float nv=max(.02,dot(g,e));'],
   ['*smoothstep(16.,5.,reach_);}', '*smoothstep(16.,5.,reach_)*step(w.y,UP);}']);
 

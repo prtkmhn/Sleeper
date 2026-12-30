@@ -5,8 +5,9 @@ import { COMMON, GLASS } from '../ride/realm';
 import { realm as KELP } from '../ride/realms/kelp';
 import { realm as REEF } from '../ride/realms/reef';
 import { body } from '../ride/shaders';
-import { ABYSS, BEDS, EMBER } from './beds';
+import { ABYSS, BEDS, DUNE, EMBER } from './beds';
 import { groundSource } from './ground';
+import { FARAWAY, PEARL, STALK, VISTA } from './vista';
 import { GUST, STIR } from './weather';
 
 /** The ride sees a hundred metres far, the ocean to its edge: the same shaders with a depth that never ends. */
@@ -33,17 +34,19 @@ export const LINE = `float line(vec2 p){if(abs(cam.y-UP)>.62)return sign(cam.y-U
 
 const FALL = `normalize(sun+vec3(0.,1.15,.1))`;
 /** Open water in a direction, the light that falls on something in it, and the water between you and it. */
-export const AIR = `${SEA}
+export const AIR = `${SEA}${VISTA}
 // Where the leaves on the surface let the light through.
 float gap(vec2 q){vec2 s=q+vec2(surge(q).x*.55,0.);float m=L0(s*.037+vec2(T*.0008,0.)).b*.72+L0(s*.091+.3).r*.34;return smoothstep(.50,.72,m)*(.80+.20*sin(T+q.x*.36+q.y*.301593));}
 float shafts(vec3 r,float t,vec3 from){vec3 b=${FALL};vec2 o=place(from+b/b.y*(UP-from.y)),d=abroad(r.xz-b.xz/b.y*r.y);float l=max(.04,length(d)),s=0.;d/=l;if(r.y>.01)t=min(t,(UP-from.y)/r.y);
  for(int i=0;i<3;i++){float R=i==0?4.:i==1?9.:17.,k=R/l;s+=clamp((t-k)*.25+.5,0.,1.)*exp(-k*.055)*smoothstep(.40,.66,L0((o+d*R)*.037+vec2(T*.0008,0.)).b);}float a=atan(d.x,-d.y);
  return s*(.18+.95*smoothstep(.36,.66,L0(vec2(a*.62+T*.0021,.37+T*.0017)).b*.6+L0(vec2(a*1.7-T*.003,.81+T*.002)).r*.4));}
-vec3 water(vec3 r){float u=max(r.y,0.),d=max(dot(r,sun),0.),s=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(sun.x,0.,sun.z))),0.);
+vec3 water(vec3 r){if(vista.x>.5)return dream(r);float u=max(r.y,0.),d=max(dot(r,sun),0.),s=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(sun.x,0.,sun.z))),0.);
  vec3 c=mix(hor,top,1.-exp(-u*u*6.-u*.45));c=mix(c,shade,smoothstep(.03,-.50,r.y)*.70);c*=mix(vec3(1.),vec3(.70,.92,1.10),dusk*(1.-s)*.8);return c+(sunc*(.055+.13*dusk)+lit*.045)*pow(s,6.)*(1.-.6*smoothstep(0.,-.4,r.y))+sunc*(pow(d,9.)*.13+pow(d,40.)*.12);}
 vec3 water(vec3 r,float s){s*=s;return water(r)+mix(sunc,lit,.3)*s/(1.+2.2*s)*.60*kel*smoothstep(-.8,.30,r.y)*(.40+.60*max(0.,dot(r,sun)));}
 float net(vec2 q){vec2 a=q*.11+vec2(T*.0060,T*.0043),b=q*.13-vec2(T*.0052,-T*.0061);float l=clamp(1.-abs(L0(a).b+L0(b+.37).b-1.)*5.,0.,1.);return l*l;}
-float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.74*exp(-l*l*150.)+.54*exp(-l*l*20.)-.40)*exp(-max(0.,far-3.5)*.060);}
+// Light folded by the waves above: a fine web that drifts, never the same twice.
+float web(vec2 q){vec2 j=vec2(nz(q*.09+vec2(T*.0090,0.)).r,nz(q*.09+vec2(.5,T*.0110)).g)*1.5;float a=nz((q+j)*.128+vec2(T*.0070,T*.0090)).r,b=nz((q.yx-j)*.157-vec2(T*.0080,-T*.0060)).g,l=abs(a-b);return exp(-l*l*320.)+.45*exp(-l*l*40.);}
+float dapple(vec2 q,float far){vec2 j=vec2(nz(q*.09+vec2(T*.011,0.)).r,nz(q*.09+vec2(.5,T*.013)).g)*1.3;float a=nz((q+j)*.128+vec2(T*.0125,T*.0170)).r,b=nz((q.yx-j)*.157-vec2(T*.0150,-T*.0092)).g,l=abs(a-b);return (.60*exp(-l*l*150.)+.50*exp(-l*l*20.)+.85*web(q*1.31+3.)-.46)*exp(-max(0.,far-3.5)*.052);}
 ${GUST}// The light loses its red first, and then the rest, the deeper it falls.
 vec3 sunk(float y){return exp(-max(0.,realm.x-y)*vec3(.125,.052,.034)+realm.y*clamp(y-realm.x,0.,12.)*vec3(.015,.028,.036));}
 vec2 above(vec3 w){vec3 b=${FALL};return place(w+b/b.y*(UP-w.y));}
@@ -51,7 +54,10 @@ vec3 beam(vec3 w){vec2 q=above(w);float g=mix(.55,gap(q),kel);return mix(sunc,li
 vec3 soft(float y){float up=.5+.5*y;vec3 c=mix(shade,hor,.6)*(.45+.55*up)+top*.40*up*up;return mix(vec3(dot(c,vec3(.33))),c,.55);}
 // Where the ground is warm round the fire.
 float heat(vec2 q){return smoothstep(.40,.14,abs(nz(q*.013+.11).r-.5)*2.6+.35*(nz(q*.041+.53).g-.5));}
-vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=${FALL};float df=clamp(dot(g,L)*.82+.18,0.,1.);
+// In a world with a country of its own: a wide soft light that wraps round everything, pools of it that wander slowly, and the lamps.
+vec3 softDay(vec3 w,vec3 g,float ao){float up=.5+.5*g.y;vec3 L=${FALL};vec2 q=above(w)-tideway.xy*.26;float df=clamp(dot(g,L)*.62+.38,0.,1.),pool=smoothstep(.34,.70,L0(q*.031+vec2(T*.0011,T*.0008)).r),n=web(q*.42)*smoothstep(0.,.8,g.y);
+ vec3 amb=mix(mix(shade,hor,.38),mix(mix(top,hor,.5),lit,.34),up);return (amb*(.62+.30*up)*mix(.34,1.,ao)+mix(sunc,lit,.42)*df*(.34+.40*pool+.42*n*pool)*mix(.5,1.,ao))+warmth(w,g);}
+vec3 day(vec3 w,vec3 g,float ao){if(vista.x>.5)return softDay(w,g,ao);float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g.y;vec3 L=${FALL};float df=clamp(dot(g,L)*.82+.18,0.,1.);
  vec2 q=above(w)-tideway.xy*.26;float wave=roll(q),cloud=(.96+.20*wave)*mix(1.,.42+.85*gap(above(w)),kel),n=dapple(q,far)*smoothstep(-.1,.7,g.y)*(1.+.45*wave)*exp(min(0.,w.y+5.)*.13);
  // Down there the light falls in slow wide pools.
  if(realm.z>.01)cloud=mix(cloud,.40+1.15*(1.-floes(above(w))),realm.z);
@@ -59,7 +65,9 @@ vec3 day(vec3 w,vec3 g,float ao){float far=length(w-vec3(0.,1.9,5.1)),up=.5+.5*g
  vec3 sky_=mix(mix(top,lit,.72),vec3(dot(lit,vec3(.34,.33,.33))),.35)*.56,sea=mix(shade*1.15,sky_,up),low_=mix(vec3(.10,.09,.065)*lit,shade,.4)*(1.-up)*.9;
  return ((sea+low_)*mix(vec3(1.),vec3(.80,1.,1.22),dusk)*mix(.22,1.,ao)+mix(sunc,vec3(dot(sunc,vec3(.4,.4,.2))),.55-.35*dusk)*(1.+.25*dusk)*df*cloud*(vec3(1.12,1.08,1.02)+n*vec3(.80,.82,.76))*mix(.45,1.,ao))*sunk(w.y)*(1.+1.9*realm.y);}
 #define DEEP (mix(hor,top,.6)*vec3(.35,.80,.95)+lit*vec3(.0,.05,.06))
-vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-mix(.95,.34,realm.y))*mix(.70,.85,realm.y);vec3 v=w-cam;float t=length(v),wet=t;v/=t;
+// The nearest things are whole, the far ones are only a tone of the water, and what lies low goes first.
+vec4 softAir(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-.78)*.75;vec3 v=w-cam;float t=length(v);v/=t;float f=max(0.,t-5.2)*thin;f*=.027+.026*vista.w*exp(-max(0.,w.y-BED-.6)*.42);return vec4(mix(dream(v),c,exp(-f-f*f*.10)),1.)*A;}
+vec4 air(vec3 c,vec3 w,vec3 cam,float A){if(vista.x>.5)return softAir(c,w,cam,A);float hot=max(c.r,max(c.g,c.b));c/=1.+max(0.,hot-mix(.95,.34,realm.y))*mix(.70,.85,realm.y);vec3 v=w-cam;float t=length(v),wet=t;v/=t;
  // Only the water in between counts: from above you look through a few metres of it.
  if(cam.y>UP)wet=t*clamp((UP-w.y)/max(.01,cam.y-w.y),0.,1.);else if(w.y>UP)wet=t*clamp((UP-cam.y)/(w.y-cam.y),0.,1.);
  float f=max(0.,wet-4.6*step(cam.y,UP))*mix(thin,1.,step(UP,cam.y)*.55);c*=exp(-f*mix(mix(vec3(.050,.011,.009),vec3(.020,.007,.014),kel),vec3(.004),realm.w));
@@ -67,7 +75,7 @@ vec4 air(vec3 c,vec3 w,vec3 cam,float A){float hot=max(c.r,max(c.g,c.b));c/=1.+m
 `;
 /** For the parts of the reef and the forest that already exist: the same shaders, told to look where they are in the one sea. */
 const FLOORS = swap(REEF.floor!, ['vec3 floor_(', 'vec3 sandy('], ['smoothstep(1.9,5.4,abs(q.x)+(a.r-.5)*3.6+(b.g-.5)*1.4)', 'smoothstep(.12,.62,lane(q)+(a.r-.5)*.45+(b.g-.5)*.2)'], ['q.x*1.3', 'q.x*1.300619'])
-  + swap(KELP.floor!, ['vec3 floor_(', 'vec3 rocky(']) + BEDS;
+  + swap(KELP.floor!, ['vec3 floor_(', 'vec3 rocky(']) + BEDS + DUNE;
 
 /** The floor in rings around you, each twice as coarse as the one inside it. Where two rings meet, the finer one lies down on the other. */
 export const RING = 18;
@@ -80,7 +88,7 @@ const floor: [string, string] = [`uniform vec3 cam;${COMMON}${SEA}uniform float 
 void main(){const float R=${RING}.;int v=gl_VertexID;
  // One instanced draw, each group of 2R strips at double the spacing.
  float row=float(gl_InstanceID),band=floor(row/(2.*R)),cell=baseCell*exp2(band);
- hole=vec3(floor(midst/cell)*cell,band<.5?-1.:R*cell*.5);
+ hole=vec3(floor(midst/cell)*cell,band<.5?-1.:(R*.5-.08)*cell); // the two rings overlap by a hand, or the seam shows as a dotted line
  float u=mod(row,2.*R),k=float(v>>1);vec2 g=vec2(k,u+float(v&1))-R,m=abs(g);float e=max(m.x,m.y),t=smoothstep(.70,.96,e/R);
  vec2 o=floor(midst/(cell*2.))*2.;m=abs(o+g-midst/cell);t=smoothstep(.62,.90,max(m.x,m.y)/R);g-=fract(g*.5)*2.*sign(g+.001)*t;g=mix(g,floor(g*.5+.5)*2.,step(R-.5,e));q=(o+g)*cell;float h=land(q);float s=max(.18,cell*.5);n=vec3(h-land(q+vec2(s,0.)),s,h-land(q+vec2(0.,s)));
  n.xz=inward(n.xz);vec2 p=inward(q-at);w=vec3(p.x,h,p.y);gl_Position=show(V*(w-cam),F,asp);}`,
@@ -89,7 +97,7 @@ void main(){vec2 c_=abs(q-hole.xy);if(max(c_.x,c_.y)<hole.z)discard;vec3 g=norma
  if(k<.99)a=sandy(w,q,g1,far*thin);if(k>.01)b=rocky(w,q,g2,far*thin);a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,1.45))*1.40;a=mix(vec3(dot(a,vec3(.33))),a,.86);a.g-=.80*max(0.,a.g-max(a.r*.80,a.b));b.g-=.60*max(0.,b.g-max(b.r*.86,b.b));vec3 al=mix(a,b,k);
  // Where it falls away, and what lies below: rock on the walls, silt on the bed, frost under the ice, lava round the fire.
  vec3 hot=vec3(0.);vec2 isle=isles(q);float wall=max(smoothstep(-7.,-12.,w.y+4.*(nz(q*.047).r-.5)),smoothstep(.86,.66,g.y)*smoothstep(-2.7,-4.1,w.y)),bed=smoothstep(-39.,-44.,w.y+3.*(nz(q*.063).g-.5))*smoothstep(.70,.86,g.y),cold=isle.x*(1.-wall);
- if(wall>.01){vec3 g3=g1,c3=vec3(0.);if(bed<.99)c3=cliff(w,q,g3,far*thin,k)*(1.-.45*isle.y);if(bed>.01){vec3 g4=g1,c4=vec3(0.);if(isle.y<.99){c4=silty(w,q,g4,far*thin);c4=mix(vec3(dot(c4,vec3(.33))),c4,.55)*1.15;}if(isle.y>.01){vec3 g5=g1,c5=lava(w,q,g5,far*thin,isle.y,hot);c4=mix(c4,c5,isle.y);g4=mix(g4,g5,isle.y);hot*=isle.y*bed*wall;}c3=mix(c3,c4,bed);g3=mix(g3,g4,bed);}al=mix(al,c3,wall);g1=mix(g1,g3,wall);g2=mix(g2,g3,wall);}
+ if(wall>.01){vec3 g3=g1,c3=vec3(0.);if(bed<.99)c3=cliff(w,q,g3,far*thin,k)*(1.-.45*isle.y);if(bed>.01){vec3 g4=g1,c4=vec3(0.);if(vista.x>.5)c4=dune(q,g4,far*thin);else if(isle.y<.99){c4=silty(w,q,g4,far*thin);c4=mix(vec3(dot(c4,vec3(.33))),c4,.55)*1.15;}if(isle.y>.01){vec3 g5=g1,c5=lava(w,q,g5,far*thin,isle.y,hot);c4=mix(c4,c5,isle.y);g4=mix(g4,g5,isle.y);hot*=isle.y*bed*wall;}c3=mix(c3,c4,bed);g3=mix(g3,g4,bed);}al=mix(al,c3,wall);g1=mix(g1,g3,wall);g2=mix(g2,g3,wall);}
  if(cold>.01){vec3 g3=vec3(abroad(g.xz),g.y).xzy;al=mix(al,frosty(w,q,g3,far*thin),cold);g1=mix(g1,g3,cold);g2=mix(g2,g3,cold);}
  if(fine>.5&&wall+cold<.9&&far<11.){vec3 g3=mix(g1,g2,k);close_(q,far,1.-smoothstep(.12,.62,lane(q)+(nz(q*.05).r-.5)*.5),k,al,g3);g1=g2=mix(g3,mix(g1,g2,k),wall);}
  // From high up it is a garden: the colours of what grows there, patch by patch, and the sand bright between them.
@@ -107,7 +115,7 @@ void main(){float c=cos(B.x),d=sin(B.x),ct=cos(B.y),st=sin(B.y),s=A.w;ax=mat3(c,
  vec3 p=ax*P*s;float up=max(0.,P.y),bow=sway*up*sqrt(up),g=.54*surge(place(A.xyz)).x+flow*.23;vec2 b=inward(tideway.zw)*1.72*bow+inward(vec2(.62,.75))*bow*(g+.14*sin(T*2.1+B.z*30.+P.y*4.)+.07*sin(T*4.3+P.x*9.+B.z*9.));p.xz+=b;p.y-=bow*g*g*.22;
  // What can bend makes way for the animal, and for the eye behind it.
  vec2 e_=cam.xz,o_=A.xz-e_*(1.-clamp(dot(A.xz-e_,-e_)/max(.01,dot(e_,e_)),0.,1.));float l_=length(o_),m_=smoothstep(2.8,.3,l_)*min(1.,sway*9.)*min(s,3.6)*.62*up;p.xz+=o_/max(l_,.05)*m_;p.y-=m_*.30;
- q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['if(lamps>0.){', EMBER + 'if(lamps>0.){'])];
+ q=P;n=ax*Q;su=U;sx=X;w=A.xyz+p;gl_Position=show(V*(w-cam),F,asp);}`, swap(body(AIR, .2), ['void main(){', 'uniform float sway;void main(){'], ['if(dry<.5&&part<3.5)al=', STALK + 'if(dry<.5&&part<3.5)al='], ['if(lamps>0.){', EMBER + PEARL + 'if(lamps>0.&&vista.x<.5){'])];
 
 /** The great plants of the forest. Their feet are handed over: x, height and z as you see them, and their number. */
 export const PLANTS = 64;
@@ -129,8 +137,8 @@ const stem: [string, string] = [swap(plant(KELP.more!.stem[0]), ['a=h1(id+j*3.7+
 
 /** Everything behind what is solid. From below: the skin of the sea, a mirror that opens to the sky high up and around the sun, with leaves lying on it over the forest.
  *  What is above the water is above.ts. */
-const sky = `${GLASS}${AIR}${LINE}${ABYSS}
-void main(){vec3 r=normalize(vec3(p/F,-1.))*V;if(line(p)>=0.&&r.y>=0.)discard;float y=r.y,d=max(dot(r,sun),0.);vec3 c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
+const sky = `${GLASS}${AIR}${LINE}${ABYSS}${FARAWAY}
+void main(){vec3 r=normalize(vec3(p/F,-1.))*V;if(vista.x>.5){vec3 c=faraway(r,passer(r));c=c/(1.+max(0.,max(c.r,max(c.g,c.b))-.90)*.9);o=vec4(c+(texture(N,gl_FragCoord.xy/256.).a-.5)/150.,1);return;}if(line(p)>=0.&&r.y>=0.)discard;float y=r.y,d=max(dot(r,sun),0.);vec3 c=kel>.02?water(r,shafts(r,60.,cam)):water(r);
   if(y>.006){float t=max(.05,UP-cam.y)/(y+.02);vec2 w=place(cam+r*t);float f=exp(-t*.0125*thin+min(0.,cam.y+7.)*.085)*smoothstep(.006,.07,y),e=.55+t*.012,a=swell(w),kz=(a-swell(w+e*vec2(-face.y,face.x)))/e,kx=.9*(nz(w*vec2(.060,.090)+vec2(T*.0110,T*.0210)).r-.5);
    vec3 rr=normalize(r+vec3(kx*.30,kz*.10,0.)*f);float dd=max(dot(rr,sun),0.),win=smoothstep(.22,.50,y+.17*smoothstep(.86,1.,dd)+kz*.30*f+a*.035);
    float open=smoothstep(.12,.95,kz*1.55+a*.10),dark=smoothstep(.05,.95,-kz*1.45-a*.06);
@@ -172,14 +180,18 @@ void main(){float i=float(gl_InstanceID),u=float(gl_VertexID>>1)/20.,s=float(gl_
 `in vec2 q;in float v;out vec4 o;uniform vec3 c;uniform float T;void main(){float e=1.-q.y*q.y;o=vec4(c*v*e*e,0);}`];
 
 /** The sun or the moon, seen through the water: it is always there, and it is the clock. */
-const orb: [string, string] = [`uniform vec4 box;uniform float asp;out vec2 q;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c;gl_Position=vec4((box.x+c.x*box.z)/asp,box.y+c.y*box.z,box.w,1);}`,
-`in vec2 q;out vec4 o;uniform vec3 c;uniform float moon,burn;${COMMON}
+const orb: [string, string] = [`uniform vec4 box;uniform float asp,level;out vec2 q;out float high;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c;high=box.y+c.y*box.z-level;gl_Position=vec4((box.x+c.x*box.z)/asp,box.y+c.y*box.z,box.w,1);}`,
+`in vec2 q;in float high;out vec4 o;uniform vec3 c;uniform vec4 vista;uniform float moon,burn;${COMMON}
 // The waves over it break it: it has no edge of its own, its light is cut into slow bands, and stretches where a swell runs through.
-void main(){vec2 p=q*4.2,u=p*.052;float a=nb(u*vec2(.55,1.25)+vec2(T*.0052,-T*.0085)).r-.5,b=nb(u*vec2(1.5,3.3)+vec2(-T*.0100,T*.0142)+.4).g-.5,R=length(p);
+// In a world with a country of its own it hangs quietly, round and whole, soft at its edge, with its old seas on it, and it never glares.
+vec4 lullabyMoon(vec2 p){float R=length(p),a=nb(p*.030+vec2(T*.0040,-T*.0060)).r-.5,b=nb(p*.071-vec2(T*.0070,0.)+.4).g-.5;p+=vec2(a+.5*b,b-.4*a)*.16;float d=length(p),k=sqrt(max(0.,1.-d*d)),disc=smoothstep(1.05,.90,d);
+ float sea=smoothstep(.40,.62,nb(p*.085+.21).r*.6+nb(p*.19+.63).b*.42)*disc,hal=exp(-R*1.15)*.50*smoothstep(4.2,1.8,R)+exp(-pow(max(0.,R-1.)*1.9,2.))*.13*(1.-disc);
+ vec3 f=(mix(c,vec3(1.),.35)+vec3(.10,.07,.02))*(.84+.20*k)*mix(1.,mix(.95,.84,moon),sea);return vec4(f*disc+mix(c,vec3(1.,.93,.82),.3)*hal*mix(.62,.60,moon),disc*.97)*burn*smoothstep(-.03,.05,high);}
+void main(){if(vista.x>.5){o=lullabyMoon(q*4.2);return;}vec2 p=q*4.2,u=p*.052;float a=nb(u*vec2(.55,1.25)+vec2(T*.0052,-T*.0085)).r-.5,b=nb(u*vec2(1.5,3.3)+vec2(-T*.0100,T*.0142)+.4).g-.5,R=length(p);
  p+=vec2(a*1.25+b*.75,a*.70+b*1.05)*mix(1.,.42,moon)*(.45+.35*min(R,2.));float d=length(p*vec2(.94,1.06)),band=.80+.75*(b*.8+a*.5);
  float core=mix(exp(-pow(d*.94,2.6)),smoothstep(1.10,.70,d),moon),hal=exp(-R*R*.30)*.42+exp(-R*.85)*.40*smoothstep(4.2,2.0,R),m=nb(q*.23+.31).b*.6+nb(q*.09+.7).r*.6;
  vec3 hot=mix(mix(c,vec3(1.,.985,.93),.55*smoothstep(1.1,.1,d)*smoothstep(.35,.85,c.g)),c*(.66+.55*smoothstep(.42,.72,m)),moon);
- float e=core*mix(clamp(band+.35*exp(-d*d*2.),.35,1.25),1.,moon),g=hal*mix(.52,.34,moon)*(.72+.56*(a+.5));o=vec4((hot*e*mix(1.18,.98,moon)+c*g)*burn,min(1.,e)*mix(.70,.86,moon)*burn);}`];
+ float e=core*mix(clamp(band+.35*exp(-d*d*2.),.35,1.25),1.,moon),g=hal*mix(.52,.34,moon)*(.72+.56*(a+.5));o=vec4((hot*e*mix(1.18,.98,moon)+c*g)*burn,min(1.,e)*mix(.70,.86,moon)*burn)*smoothstep(-.03,.05,high);}`];
 
 export const SHADERS: Record<string, [string, string]> = {
   sky: [`out vec2 uv;uniform float asp;out vec2 p;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;p=(q*2.-1.)*vec2(asp,1.);gl_Position=vec4(q*2.-1.,1,1);}`, sky],
