@@ -1,0 +1,29 @@
+/* Worlds: round pictures and their names on the water. The one you are in wears a gold ring; nothing else has a frame. */
+.world-orb { display:grid; justify-items:center; align-content:start; gap:6px; padding:4px 0; border:0; background:none; color:var(--cream,#fbf3e2); text-align:center; text-shadow:0 1px 3px rgba(3,14,26,.85),0 0 10px rgba(3,14,26,.6); touch-action:manipulation; -webkit-tap-highlight-color:transparent; cursor:pointer; }
+.world-orb img { display:block; border-radius:50%; box-shadow:0 2px 10px rgba(2,12,24,.5); -webkit-user-drag:none; transition:transform .22s cubic-bezier(.3,1.4,.5,1); }
+.world-orb:active img { transform:scale(.9); }
+.world-orb b { font:700 13px/1.15 var(--sans); max-width:100%; text-wrap:balance; }
+.world-orb[aria-current] img { box-shadow:0 0 0 3px #06223a,0 0 0 6px var(--on,#ffd98a),0 0 18px 6px rgba(255,217,138,.45); }
+.world-orb[aria-current] b { color:var(--on,#ffd98a); }
+.world-orb small { font:600 12px/1.2 var(--sans); color:var(--on,#ffd98a); }
+.world-orb:focus-visible { outline:2px solid currentColor; outline-offset:-2px; border-radius:16px; }
+
+.world-shelf { position:relative; width:min(100%,560px); margin-bottom:var(--beat,8px); pointer-events:none; opacity:0; transform:translateY(14px); transition:opacity .2s,transform .3s cubic-bezier(.3,0,.2,1); }
+.ocean-five[data-on] .world-shelf { opacity:1; transform:none; pointer-events:auto; }
+.world-shelf p { display:flex; justify-content:space-between; align-items:center; margin:0; padding:0 var(--side-r,16px) 0 var(--side-l,16px); font:700 15px/1.2 var(--sans); text-shadow:0 1px 3px rgba(3,14,26,.85),0 0 10px rgba(3,14,26,.7); }
+.world-shelf p button { color:var(--on,#ffd98a); font:700 15px/1.2 var(--sans); padding:0 2px; text-shadow:inherit; }
+.world-row { display:flex; gap:2px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; touch-action:pan-x; scroll-snap-type:x proximity; padding:8px 12px 4px; position:relative; -webkit-mask-image:linear-gradient(90deg,#0000,#000 22px,#000 calc(100% - 22px),#0000); mask-image:linear-gradient(90deg,#0000,#000 22px,#000 calc(100% - 22px),#0000); }
+.world-row::-webkit-scrollbar { display:none; }
+.world-row .world-orb { flex:0 0 78px; min-height:96px; scroll-snap-align:center; }
+.world-row .world-orb img, .world-row .world-orb:not(:has(img))::before { width:58px; height:58px; }
+
+.atlas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,1.6vh,18px) 6px; width:min(100%,520px); margin:0 auto; padding:6px 0 14px; align-items:start; }
+.atlas .world-orb img { width:clamp(62px,19vw,84px); height:auto; aspect-ratio:1; }
+.atlas .world-orb b { font-size:clamp(.82rem,3.6vw,1rem); }
+@media (orientation:landscape) and (max-height:500px) {
+  .atlas { grid-template-columns:repeat(6,minmax(0,1fr)); width:min(100%,720px); }
+  .atlas .world-orb img { width:60px; }
+  .world-shelf { margin-bottom:0; } .world-shelf p { display:none; }
+  .world-row .world-orb { flex-basis:76px; min-height:80px; gap:3px; } .world-row .world-orb img { width:50px; height:50px; }
+}
+@media (prefers-reduced-motion:reduce) { .world-shelf { transform:none; } }

@@ -99,7 +99,6 @@
 .pages[data-ocean] .pieces.plain .piece { grid-template-columns:minmax(0,1fr) max(44px,calc(48 * var(--u))); }
 .pages[data-ocean] .music-by-name { z-index:2; top:calc(var(--ceiling) + 56px); }
 .pages[data-ocean] .music-by-name:not(:focus) { pointer-events:none; }
-.pages[data-ocean] .music-filters button { min-height:44px; padding-inline:2vw; font-size:var(--copy); }
 .pages[data-ocean] .music-track { height:clamp(115px,23vh,225px); container-type:size; }
 .pages[data-ocean] .music-thumb { bottom:var(--floor); gap:7px; }
 .pages[data-ocean] .sound-cast { width:min(480px,calc(100% - 16px)); }
@@ -123,9 +122,7 @@
   .pages[data-ocean]:is([data-page=music],[data-page=songs],[data-page=places]) :is(.music-thumb,.ocean-foot) {
     left:auto; right:max(4px,env(safe-area-inset-right)); width:clamp(320px,49vw,460px);
   }
-  .pages[data-ocean] .music-track button[data-by="0"] span { --limit:clamp(22px,5.4vw,38px); }
-  .pages[data-ocean] .music-track [data-by]:not([data-by="0"]) span { --limit:clamp(15px,2.6vw,19px); }
-  .pages[data-ocean] .music-filters button { padding-inline:8px; }
+  .pages[data-ocean] .music-track span { --limit:clamp(22px,5.4vw,38px); }
   .pages[data-ocean] .sound-cast { width:calc(51% - var(--side-r)); left:auto; right:var(--side-r); transform:none; }
   .pages[data-ocean] .sound-masters { width:calc(45% - var(--side-l)); left:var(--side-l); transform:none; }
   .ride.ocean .ocean-begin { bottom:var(--floor); }

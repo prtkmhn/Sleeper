@@ -3,14 +3,15 @@ import { toggleFavorite, useSettings } from '../../../state/store';
 import { Glyph } from '../../ride/glyphs';
 import { useRide } from '../../ride/kit';
 import type { World } from './more-songs';
+import { AddSong, OwnTools } from './AddSong';
 import { axis } from './wheel';
 
 export const filters = ['This World', 'Loved', 'All'] as const;
 export type Filter = typeof filters[number];
 
-export function Filters({ value, select }: { value: Filter; select(f: Filter): void }) {
+export function Filters({ value, select, counts }: { value: Filter; select(f: Filter): void; /** How many songs each holds. */ counts: Record<Filter, number> }) {
   return <div className="music-filters" role="group" aria-label="Songs">
-    {filters.map(f => <button key={f} type="button" aria-pressed={value === f} onClick={() => select(f)}>{f}</button>)}
+    {filters.map(f => <button key={f} type="button" aria-pressed={value === f} aria-label={`${f}, ${counts[f]} ${counts[f] === 1 ? 'song' : 'songs'}`} onClick={() => select(f)}><b>{f}</b><small>{counts[f]}</small></button>)}
   </div>;
 }
 
@@ -59,9 +60,14 @@ export function Library({ sections, sea, selected, pick, dismiss, scroll }: {
     };
   }, [dismiss]);
   const loved = new Set(favorites);
-  const rows = sections.map(({ world, name, songs }) => {
+  const every = sections.flatMap(w => w.songs.map(s => s.id));
+  const counts = { 'This World': every.filter(id => sea.has(id)).length, Loved: every.filter(id => loved.has('m:' + id)).length, All: every.length };
+  // Yours stands there also while it is empty: that is where your own songs come to.
+  const shownSections = sections.some(w => w.world === 'mine') ? sections : [...sections, { world: 'mine', name: 'Yours', songs: [] }];
+  const rows = shownSections.map(({ world, name, songs }) => {
     const shown = songs.filter(({ id }) => filter === 'All' || (filter === 'This World' ? sea.has(id) : loved.has('m:' + id)));
-    return shown.length ? <section key={world} aria-label={name}>
+    const mine = world === 'mine' && filter === 'All';
+    return shown.length || mine ? <section key={world} aria-label={name}>
       <h3>{name}</h3>
       <ul>{shown.map(({ id, name }) =>
         <li key={id}>
@@ -69,15 +75,18 @@ export function Library({ sections, sea, selected, pick, dismiss, scroll }: {
           <button type="button" aria-label={'Love ' + name} aria-pressed={loved.has('m:' + id)} onClick={() => toggleFavorite('m:' + id)}>
             <Glyph name="heart" size={22} solid={loved.has('m:' + id)} />
           </button>
+          {world === 'mine' && <OwnTools id={id} />}
         </li>)}</ul>
+      {mine && <AddSong />}
     </section> : null;
   });
   return <>
     <div className="music-library" ref={list} tabIndex={-1} role="region" aria-label="Song library"
       onScroll={e => { scroll[filter] = e.currentTarget.scrollTop; }}>
+      {filter === 'All' && <AddSong />}
       {rows.some(Boolean) ? rows : <p className="page-note">Touch a heart beside a song to keep it here.</p>}
       {filter === 'Loved' && <button type="button" className="ocean-word" onClick={() => go('loved')}>Loved recordings</button>}
     </div>
-    <div className="library-bottom"><Filters value={filter} select={setFilter} /></div>
+    <div className="library-bottom"><Filters value={filter} select={setFilter} counts={counts} /></div>
   </>;
 }

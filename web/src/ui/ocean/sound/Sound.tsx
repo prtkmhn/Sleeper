@@ -110,6 +110,6 @@ function Mixes({ ride, zoom, box, back }: { ride?: OceanView; zoom(to?: number):
         </div>;
       })}
     </div>
-    {ride && <TideThread ride={ride} show={flow !== null} value={flow ?? st.tide} teach={false} />}
+    {ride && <TideThread ride={ride} show={flow !== null} value={flow ?? st.tide} />}
     {held && ride && <Held ride={ride} held={held} />}</>;
 }
