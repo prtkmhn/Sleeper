@@ -263,7 +263,7 @@ export const KINDS: Kind[] = [
   { id: 'night-bells', only: ['lullaby'], home: 'deep', cell: 2.5, size: [1.1, 2.9], on: [0, 1], much: .60, wide: 22, tip: .10, sink: .02, sway: .13, paint: 240 },
   { id: 'moon-reeds', only: ['lullaby'], home: 'deep', cell: 2, size: [1, 2.8], on: [0, 1], much: .62, wide: 18, tip: .10, sink: .02, sway: .24, paint: 160 },
   // Sleep: almost nothing, and somebody very large (parts/props-dream.ts).
-  { id: 'sleep-giant', only: ['sleep'], home: 'deep', cell: 125, size: [22, 28], on: [0, 1], much: .1, wide: 120, tip: 0, sink: .02, paint: 900, lamp: [.16, .6] },
+  { id: 'sleep-giant', only: ['sleep'], home: 'deep', cell: 125, size: [22, 28], on: [0, 1], much: .1, wide: 120, tip: 0, sink: .02, paint: 900, lamp: [.20, 1.1] },
   { id: 'sleep-pearl', only: ['sleep'], home: 'deep', cell: 62.5, size: [3, 8], on: [0, 1], much: .5, wide: 90, tip: .05, sink: .12, paint: 420, thick: .42, lamp: [.45, 2.6] },
   { id: 'sleep-rocks', as: 'sleep-stones', only: ['sleep'], home: 'deep', cell: 12.5, size: [1.4, 4.6], on: [0, 1], much: .45, wide: 40, tip: .10, sink: .16, paint: 460, thick: .36 },
   { id: 'sleep-reeds', as: 'moon-reeds', only: ['sleep'], home: 'deep', cell: 3.125, size: [1, 2.4], on: [0, 1], much: .34, wide: 26, tip: .10, sink: .02, sway: .24, paint: 160 },

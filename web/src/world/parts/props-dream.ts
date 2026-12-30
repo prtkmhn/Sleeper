@@ -67,7 +67,7 @@ const giant = (): Form => {
       return melt(d, egg(.02, -.026, .02, .50, .042, .20)(x, y, z), .045);
     },
     skin: `void paint(Spot s,inout Coat o){float g=grain(s.p*9.),f=grain(s.p*40.),low=smoothstep(.075,.035,s.p.y+.03*(g-.5)),sand=smoothstep(.030,.008,s.p.y+.02*(g-.5));
-      vec3 c=mix(ink(58.,82.,128.),ink(98.,126.,172.),smoothstep(.2,.8,g*.7+f*.3));float pleat=low*smoothstep(.02,.10,s.p.x)*smoothstep(.02,.03,s.p.y);c=mix(c,ink(176.,196.,222.)*(.80+.20*sin(s.p.y*560.)),pleat*.75);
+      vec3 c=mix(ink(104.,130.,176.),ink(160.,184.,220.),smoothstep(.2,.8,g*.7+f*.3));float pleat=low*smoothstep(.02,.10,s.p.x)*smoothstep(.02,.03,s.p.y);c=mix(c,ink(206.,220.,240.)*(.80+.20*sin(s.p.y*560.)),pleat*.75);
       c=mix(c,ink(120.,150.,180.),smoothstep(.62,.80,grain(s.p*22.+4.))*.45);c=mix(c,ink(112.,128.,166.),sand);
       vec2 e=s.p.xy-vec2(.325,.062+.03*0.);float lid=smoothstep(.0035,.0012,abs(length(e*vec2(1.,1.25)-vec2(0.,.004))-.0125))*step(e.y,.002);c*=1.-.65*lid;
       // Stars along her side, thick on the back and scattered below.

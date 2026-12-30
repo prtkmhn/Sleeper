@@ -5,7 +5,7 @@ import { type Add, pal, type Vista } from './kind';
 /** She lies there with her head towards the way, then for a while nothing, then a pearl in the sand, then nothing again. */
 function garden(id: string, index: number, add: Add) {
   const k = index % 3, side = (index + (index >> 1)) % 2 ? -1 : 1, v = .5 + .5 * Math.sin(index * 2.4 + 1);
-  if (id === 'sleep-giant') { if (k === 0) add(side * 13, 6, 25 + 3 * v, side > 0 ? Math.PI + .5 : -.5); }
+  if (id === 'sleep-giant') { if (k === 0) add(side * 10, 5, 23 + 2 * v, side > 0 ? Math.PI + .6 : -.6); }
   else if (id === 'sleep-pearl') { if (k === 1) add(-side * 7.4, 0, 6.5 + 2 * v, index); if (k === 2) { add(side * 8.6, 6, 4, index); add(side * 5.6, 0, 1.9, index + 1); } }
   else if (id === 'sleep-rocks') { if (k === 1) for (let i = 0; i < 3; i++) add(-side * (11 + 2.6 * i), 4 - i * 2.4, 2.4 + 1.6 * Math.abs(Math.sin(i * 2 + index)), i * 2.1); if (k === 2) add(-side * 7, -3, 3.6 + v, index); }
 }
