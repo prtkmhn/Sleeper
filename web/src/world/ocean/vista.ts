@@ -41,7 +41,7 @@ vec3 dream(vec3 r){float y=r.y,u=max(y,0.),d=max(dot(r,sun),0.),s=max(dot(normal
 vec3 warmth(vec3 w,vec3 g){vec3 c=vec3(0.);for(int i=0;i<3;i++){vec3 d=hearth[i].xyz-w;float l=dot(d,d);c+=hearth[i].w*(.35+.65*max(0.,dot(g,d)*inversesqrt(l+.01)))/(1.+l*.085);}return c*pearl.rgb*pearl.w;}
 `;
 /** Stalks and leaves too thin to be painted, in the light of such a world: dark at the foot, silver at the tip. */
-export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));
+export const STALK = `if(part==33.)al=mix(vec3(.17,.33,.44),vec3(.62,.88,.80),smoothstep(.0,.62,q.y));if(part==33.&&vista.x>.5&&realm.z>.5)al=mix(vec3(.46,.78,.84),vec3(.92,.98,1.),smoothstep(.0,.5,q.y)); // frosted, under the ice
  // On a shore: leaves in the green of the place, fingers of coral pale at their tips.
  bool ashore=shore[5].w>.5;if(ashore&&part==33.)al=mix(shore[5].rgb,shore[6].rgb,smoothstep(.0,.85,q.y));if(part==34.)al=vec3(.46+.50*smoothstep(.12,1.,q.y));if(part==35.)al=vec3(.95,.93,.88);
  // Where one fold hides another the sheet was never painted: it wears what is round it there, not black.
