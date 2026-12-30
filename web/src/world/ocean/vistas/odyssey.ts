@@ -20,7 +20,7 @@ function wayside(id: string, index: number, long: number, add: Add) {
 export const odyssey: Vista = {
   garden, wayside, dim: true,
   grows: ['great-ring', 'great-spiral', 'great-reeds'],
-  hills: 13, beams: .25, mist: 1, disc: .95, orb: .8, pearl: [1, .70, .30], pearl2: [.62, .56, 1], burn: [1.25, 1.45], stars: 1, soil: [[.20, .18, .42], [.42, .36, .66], [.50, .36, .46]],
+  hills: 13, beams: .25, mist: 1, disc: .95, orb: .8, pearl: [1, .70, .30], pearl2: [.62, .56, 1], burn: [1.25, 1.45], stars: 1, soil: [[.13, .12, .30], [.25, .22, .44], [.30, .22, .34]],
   stops: [
     [0, pal([.003, .003, .016], [.011, .009, .036], [.070, .068, .13], [.004, .004, .018], [.14, .10, .08])],
     [.05, pal([.010, .010, .056], [.048, .038, .140], [.32, .32, .56], [.013, .011, .056], [.62, .44, .28])],

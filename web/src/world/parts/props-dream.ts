@@ -152,12 +152,14 @@ const spiral = (): Form => ({
   more: (tube, detail) => {
     const far = detail < .5;
     for (const [k, high, R, lean, yaw] of [[0, .70, .190, .02, 0], [1, .43, .115, .16, 2.3], [2, .30, .080, -.15, 4.4]] as const) {
-      const c = cos(yaw), s = sin(yaw), n = far ? 22 : 56, turns = 2.35, put = (x: number, y: number, z: number): V3 => [x * c + z * s, y, z * c - x * s];
+      const c = cos(yaw), s = sin(yaw), n = far ? 44 : 64, turns = 2.35, put = (x: number, y: number, z: number): V3 => [x * c + z * s, y, z * c - x * s];
       // Up the stem, and then round and round, ever closer.
       const on = (t: number): [number, number, number] => { if (t < .34) { const u = t / .34; return [lean * u * u + .012 * sin(u * 5), high * u, 0]; } const u = (t - .34) / .66, a = u * turns * TAU, r = R * Math.exp(-u * 2.25); return [lean + R - cos(a) * r - (1 - Math.exp(-u * 2.25)) * R * .0, high + sin(a) * r, .035 * sin(u * 4)]; };
       const line = Array.from({ length: n + 1 }, (_, i) => put(...on(i / n)));
-      tube(line, (t) => (.020 - .016 * t) * (.55 + .45 * high / .7), 21, far ? 4 : 7);
-      tube(line.map(([x, y, z]) => [x, y, z + .012] as V3), (t) => (.0066 - .0045 * t) * (t < .06 ? .2 : 1), 4, far ? 3 : 5);
+      const up = Math.round(n * .36), k_ = .55 + .45 * high / .7;
+      tube(line.slice(0, up + 1), (t) => (.020 - .009 * t) * k_, 21, far ? 4 : 7);
+      // Where it begins to roll up it is light through and through.
+      tube(line.slice(up - 1), (t) => (.0125 - .0095 * t) * k_, 4, far ? 4 : 6);
       for (let i = 0; i < (far ? 12 : 30); i++) { const t = .36 + .62 * (i / 30 * (far ? 2.4 : 1)); if (t > .98) break; const [x, y, z] = on(t), cx = lean + R, a = atan2(y - high, x - cx), u = (t - .34) / .66, out = .012 + .034 * (1 - u) * (.6 + .6 * dice(i + k)); lamp(tube, put(x + cos(a) * out, y + sin(a) * out, z), (.0100 - .0068 * u) * (.6 + .8 * dice(i * 3 + k)) * (R / .19) ** .5, far ? 4 : 6, 1); }
       lamp(tube, put(lean + R, high, .03), R * .085, far ? 5 : 9, 1);
     }
