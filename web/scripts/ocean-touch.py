@@ -42,8 +42,15 @@ def check(browser, width, height):
         dialog.get_by_role('button', name=label, exact=True).tap(timeout=5000)
         wait(name)
         if name == 'worlds':
-            assert dialog.locator('section.song-world').count() == 9
-            assert dialog.locator('section.song-world li.song-row').count() == 85
+            # Every group and every song of both catalogues, and Yours above them.
+            groups, rows = page.evaluate("""async () => {
+              const read = path => import(performance.getEntriesByType('resource').find(e => e.name.includes(path))?.name ?? path)
+              const all = [...(await read('/src/core/guests.ts')).guestSongs(), ...(await read('/src/ui/ocean/music/more-songs.ts')).worldSongs()]
+              return [all.length, all.reduce((n, w) => n + w.songs.length, 0)]
+            }""")
+            assert groups >= 11 and rows >= 104, (groups, rows)
+            assert dialog.locator('section.song-world').count() == groups + 1
+            assert dialog.locator('section.song-world:not([aria-label=Yours]) li.song-row').count() == rows
         back.tap()
         wait('music')
 
