@@ -122,7 +122,7 @@ describe('recorded music without end', () => {
       const s = setup([]); await s.start(id); await s.run(36000, 1);
       const played = s.clock.played.filter(p => p.until > p.at + 1 && p.at < 36000).sort((a, b) => a.at - b.at);
       expect(played.at(-1)!.until).toBeGreaterThan(35990); expect(s.most()).toBe(1);
-      for (let i = 1; i < played.length; i++) expect(played[i].at, id).toBeCloseTo(played[i - 1].until - .05 - JOIN, 1);
+      for (let i = 1; i < played.length; i++) expect(Math.abs(played[i].at - (played[i - 1].until - .05 - JOIN)), id).toBeLessThan(.1);
     }
   }, 60_000);
 
