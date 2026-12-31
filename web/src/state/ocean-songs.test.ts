@@ -150,3 +150,22 @@ describe('one working ocean mix and an independent snapshot', () => {
     expect(s.settings.get().oceanMix?.trims.bass).toBe(.23);
   });
 });
+
+describe('whole songs in a place', () => {
+  const start = async () => { const s = await open(), { realOf } = await import('../core/real'), { player } = await import('../audio/player'), real = realOf('rain').map((r) => r.id), heard = (t: string | null) => (player as unknown as { onTrack(t: string | null): void }).onTrack(t); s.boot(); s.openWith('rain'); s.crossTo('rain', [{ song: 'rain', share: 1 }]); return { s, real, heard }; };
+  it('Rain stays Rain while its songs go by, and says which one it is', async () => {
+    const { s, real, heard } = await start(); expect(s.heardSong()).toBe('rain');
+    heard(real[2]); expect(s.getSession().modeId).toBe('rain'); expect(s.heardSong()).toBe(real[2]); heard(real[3]); expect(s.heardSong()).toBe(real[3]); expect(s.isFollowing()).toBe(true);
+  });
+  it('Next goes to the next one of them and round, and the place still brings its own music when you swim on', async () => {
+    const { s, real, heard } = await start(); heard(real[4]); s.nextSong(); expect(s.getSession().modeId).toBe(real[5]); heard(real[5]); s.nextSong(); expect(s.getSession().modeId).toBe(real[0]); s.previousSong(); expect(s.getSession().modeId).toBe(real[5]);
+    expect(s.isFollowing()).toBe(true); s.crossTo('ocean', [{ song: 'ocean', share: 1 }]); expect(s.getSession().modeId).toBe('ocean');
+  });
+  it('one you chose hands over to the one after it', async () => {
+    (audio as unknown as { goesOn: unknown }).goesOn = vi.fn(); const { s, real, heard } = await start(); s.selectMode(real[1]); heard(real[1]); expect(s.getSession().modeId).toBe(real[1]);
+    heard(real[2]); expect(s.getSession().modeId).toBe(real[2]); expect((audio as unknown as { goesOn: unknown }).goesOn).toHaveBeenCalledWith(real[2]); expect(s.isFollowing()).toBe(true);
+  });
+  it('chosen in another place it stays with you, like every song you ask for', async () => { const { s, real } = await start(); s.crossTo('ocean', [{ song: 'ocean', share: 1 }]); s.selectMode(real[0]); expect(s.isFollowing()).toBe(false); s.crossTo('sleep', [{ song: 'sleep', share: 1 }]); expect(s.getSession().modeId).toBe(real[0]); });
+  it('one you never want goes at once and is passed over', async () => { const { s, real, heard } = await start(); heard(real[1]); s.setNever(real[1], true); expect(s.getSession().modeId).toBe(real[2]); heard(real[2]); s.previousSong(); expect(s.getSession().modeId).toBe(real[0]); });
+  it('the song a machine made does not come back by itself', async () => { const s = await open({ oceanWorld: 'rain', lastMode: 'p-rain-1' }); s.resumeOcean(); expect(s.getSession().modeId).toBe('rain'); expect(s.isFollowing()).toBe(true); });
+});

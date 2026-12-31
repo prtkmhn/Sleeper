@@ -42,6 +42,7 @@ describe('the service worker', () => {
     w.asked.length = 0; await w.get('/beds/rain-1.m4a?v=new'); expect(w.asked).toEqual([]);
   });
   it('keeps the extra songs beside the others', async () => { const w = worker({}); await w.get('/auditions/autumn-1.m4a'); expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/auditions/autumn-1.m4a')]); });
+  it('keeps the whole songs by real artists', async () => { const w = worker({}); await w.get('/real/rain/waiting-1.m4a'); expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/real/rain/waiting-1.m4a')]); });
   it('keeps the real parts of a woven song too', async () => { const w = worker({}); await w.get('/parted/rain/a1-piano-a.m4a'); expect([...w.all.get('lull-songs')!.keys()]).toEqual([url('/parted/rain/a1-piano-a.m4a')]); });
   it('keeps the spoken lines through a new version, one file of each name', async () => {
     const w = worker({ 'lull-spoken': { '/voice/anna-calm.voice?v=a': 'old' } }); await w.tell('install'); await w.tell('activate'); expect(w.all.get('lull-spoken')!.size).toBe(1);

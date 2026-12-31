@@ -66,6 +66,7 @@ export class Pieces {
   private readonly gain = [1, 1, 1, 1];
   /** The power of each piece just now: one that rests asks nobody for room. */
   private readonly now = [0, 0, 0, 0];
+  private readonly quick = [0, 0, 0, 0];
   private make = 1;
   /** How far each frequency is over each of the cuts, 0..1; drawn again when a cut has moved. */
   private readonly past: Float64Array[];
@@ -126,6 +127,7 @@ export class Pieces {
       while (b < 3 && i * this.sr / n >= this.cuts[b]) b++;
       now[b] += (re[i] ** 2 + im[i] ** 2 + re[n - i] ** 2 + im[n - i] ** 2) * this.weight[i];
     }
+    for (let b = 0; b < 4; b++) this.quick[b] = now[b];
     for (let b = 0; b < 4; b++) all += this.now[b] += (now[b] - this.now[b]) * Math.min(1, dt / 1.2);
     for (let b = 0; b < 4; b++) { const to = pieceGain(this.faders[b]); g[b] += (to - g[b]) * k; if (Math.abs(to - g[b]) < 1e-5) g[b] = to; after += all > 1e-9 ? g[b] ** 2 * this.now[b] / all : 0; }
     // A piece that comes forward asks the others to make room. One that is turned down leaves its room empty: that is what was asked.
@@ -160,6 +162,12 @@ export class Pieces {
     this.inL[at] = l; this.inR[at] = r;
     this.at = at + 1 === this.fft.n ? 0 : at + 1;
     if (--this.due <= 0) { this.due = this.hop; this.frame(); }
+  }
+  /** How strongly each piece is heard just now, 0..1, for the animal that holds it. A small piece counts as much as a large one. */
+  readonly level = [0, 0, 0, 0];
+  measure(dt: number): void {
+    const { n } = this.fft, k = Math.min(1, dt / .12);
+    for (let b = 0; b < 4; b++) this.level[b] += (Math.min(1, Math.sqrt(this.quick[b] * 4 / n / n) * this.gain[b] * 3 / Math.sqrt(Math.max(.04, this.share[b]))) - this.level[b]) * k;
   }
   /** Another song: learn its pieces quickly. */
   fresh(): void { this.age = Math.min(this.age, 1); }

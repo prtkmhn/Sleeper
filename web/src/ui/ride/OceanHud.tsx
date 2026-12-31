@@ -1,12 +1,13 @@
 import { instrumentsIn, skyWorld } from '../../world/ocean/ensemble';
 import { PLAYERS as PARTS } from '../../world/ocean/ensemble';
+import { placeOf, realById } from '../../core/real';
 import { stageFor } from '../../core/stage';
 import { mixFor } from '../../core/mix';
 import { AnimalNames } from '../ocean/AnimalNames';
 import { savedMix } from '../../core/mix';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { player } from '../../audio/player';
-import { crossTo, visitOceanWorld, getSession, play, setTimer, soundingModeId, toggle, useSession } from '../../state/session';
+import { crossTo, visitOceanWorld, getSession, heardSong, play, setTimer, soundingModeId, toggle, useSession } from '../../state/session';
 import { settings, useSettings } from '../../state/store';
 import type { World } from '../../world';
 import type { OceanView } from '../../world/ocean/view';
@@ -57,7 +58,7 @@ const visit = { begun: false, tip: false };
 /** The one ocean, and almost nothing on it: the sun is the clock, and one small light at the bottom holds everything that is not in the water. */
 export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, onStep, onPage, onSong }: Props) {
   const { ride } = world, s = useSession(), st = useSettings(), kind = homeOf(ride.at), u = useUnit(), night = nightAt(ride.at), body = night ? 'moon' : 'sun', sounds = s.playing || s.starting;
-  const worldTitle = stageFor(ride.at)?.name ?? ride.at;
+  const worldTitle = stageFor(ride.at)?.name ?? ride.at, track = s.sessionId || s.label ? undefined : realById(heardSong(s));
   const [pulling, setPulling] = useState<number | null>(null), [flow, setFlow] = useState<number | null>(null), [open, setOpen] = useState(false), [named, setNamed] = useState(false), [out, setOut] = useState(false), [there, setThere] = useState(false);
   const [held, setHeld] = useState<Holds | null>(null), [note, setNote] = useState<{ text: string; more?: { label: string; onClick(): void } } | null>(null), [greets, setGreets] = useState(() => !visit.begun && !sounds);
   const sun = useRef<HTMLDivElement>(null), lamp = useRef<HTMLButtonElement>(null), name = useRef<HTMLHeadingElement>(null), hello = useRef<HTMLDivElement>(null), five = useRef<HTMLDivElement>(null), finger = useRef<HTMLSpanElement>(null);
@@ -165,7 +166,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
 
   // Calm and Full are drawn only while you hold them, or while the hand shows how.
   const thread = adjusting || flow !== null || move?.id === 'ocean-flow';
-  const elsewhere = !away && !dark && !out && !going && s.playing && !s.sessionId && s.modeId !== ride.at && !!stageFor(ride.at);
+  const elsewhere = !away && !dark && !out && !going && s.playing && !s.sessionId && placeOf(s.modeId) !== ride.at && !!stageFor(ride.at);
 
   // ---- all that hangs in the picture lies exactly where the picture has it
   const lane = useRef<{x:number; y:number}>();
@@ -280,7 +281,7 @@ export function OceanHud({ world, pad, title, now, favorite, away, onFavorite, o
     </div>
     {pulling !== null && <p className="ocean-big" role="status"><b>{time}</b><span>{ends()}</span></p>}
     <h1 ref={name} className="ocean-name" aria-hidden={!showTitle || undefined} data-on={showTitle || undefined}><button type="button" className="ocean-world" aria-label={`Choose a world, currently ${worldTitle}`} onClick={() => { setOpen(false); setNamed(false); onPage('atlas'); }}><span>{worldTitle}</span><svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
-      <button type="button" aria-label={`Favorite ${title}`} aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button></h1>
+      <button type="button" aria-label={`Favorite ${title}`} aria-pressed={favorite} onClick={onFavorite}><Glyph name="heart" size={26 * u} solid={favorite} /></button>{track && <small>{track.name}<br />{track.by}</small>}</h1>
     {there && (sounds || !greets) && <AnimalNames hidden={away || dark || out || !!going} quiet={!!next} thread={!held && thread} ride={ride} open={open} always={!!st.alwaysNames} held={held} />}
     {held && <Held ride={ride} held={held} />}
     {!words && !dark && !out && !away && <input type="range" className="ocean-intensity" min={0} max={100}

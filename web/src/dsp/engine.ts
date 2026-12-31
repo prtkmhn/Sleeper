@@ -1311,8 +1311,8 @@ export class LullEngine {
     }
     // The quiet garden scores have a sparse opening. Keep the instruments
     // another half dB back there before the running estimate has settled.
-    // A song recorded part by part is whole: the animals hold its instruments and add none of their own.
-    const accompaniment = bed.parted ? 0 : this.mode.home === 'recovery' ? .91 : .975;
+    // A song recorded part by part, or a whole song by somebody, needs nothing: the animals hold its parts and add none of their own.
+    const accompaniment = bed.complete ? 0 : this.mode.home === 'recovery' ? .91 : .975;
     const stems = this.stems;
     const nature = b.stage.id === 'nature';
     const put = (k: 'wind' | 'fire' | 'crickets') => {
@@ -1344,7 +1344,7 @@ export class LullEngine {
       focus = Math.max(focus, Math.min(1, (this.trims[CARRIERS[k]] ?? 1) - 1) * Math.min(1, friends.level[k] * 5));
     const space = 1 - .085 * focus;
     if (!bed.bends) friends.touch = this.songMix.animals;
-    this.telemetry.friends = bed.parted ? bed.hands.level : friends.on ? friends.level : undefined;
+    this.telemetry.friends = bed.parted ? bed.hands.level : bed.untouched && bed.bends ? bed.pieces.level : friends.on ? friends.level : undefined;
     // Twice a second is enough to know which recordings are wanted.
     if (this.sampleClock >= this.natureAt) {
       this.natureAt = this.sampleClock + this.sr / 2;
@@ -1365,6 +1365,7 @@ export class LullEngine {
         this.hushGain += (noiseLevel(this.hush) - this.hushGain) * 15 * SUB / this.sr;
         this.telemetry.level = this.smLevel.tick(Math.abs(b.left) + Math.abs(b.right) + Math.abs(bed.left) + Math.abs(bed.right));
         bed.ease(SUB / this.sr, this.tide, b);
+        if (bed.untouched) bed.pieces.measure(SUB / this.sr);
         if (together) friends.ease(SUB, bed, this.bank, !!this.gateTarget, this.tide, b.bpm);
         // Nature's optional textures share the original wind, fire and insect
         // generators. Leave them idle unless the listener brings them in.

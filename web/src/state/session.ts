@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { smartPick, understand, type Pick, type PickInputs } from '../core/smartpick';
 import { keepFeedback, readFeedback, STORAGE, withReview, type Feedback } from '../core/auditions';
 import '../core/guests';
-import '../core/parted';
+import { PARTED } from '../core/parted';
+import { placeOf, realById, realOf } from '../core/real';
 import '../audio/own-files';
 import { nextOf, remember, slept, songsAt, suggest, suggested, type Run, type Suggestion, type Wants } from '../core/habits';
 import { computeSoundParams, daylightAt } from '../core/context';
@@ -50,6 +51,8 @@ export type TimerKind = 'none' | 'fixed' | 'intervals';
 
 export interface SessionState {
   modeId: string;
+  /** The whole song that is heard now, where a place plays one after the other. */
+  track: string | null;
   /** Somebody asked for this very song, so it stays wherever you swim. Otherwise the places bring theirs. */
   chosen: boolean;
   playing: boolean;
@@ -97,6 +100,7 @@ function initialPick() {
 const initialMode = modeById(settings.get().lastMode || replacementModeId(initialPick().mode)).id;
 let state: SessionState = {
   modeId: initialMode,
+  track: null,
   chosen: false,
   playing: false, starting: false, audioError: false,
   startedAt: 0,
@@ -128,6 +132,8 @@ const set = (p: Partial<SessionState>) => { state = { ...state, ...p }; subs.for
 export const useSession = (): SessionState =>
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => state);
 export const getSession = () => state;
+/** The song you hear: in a place with whole songs the one that plays there now, else what was asked for. */
+export const heardSong = (s: SessionState = state): string => realById(s.track)?.home === s.modeId ? s.track! : s.modeId;
 
 let stopSteps: (() => void) | null = null;
 let stopHeart: (() => void) | null = null;
@@ -330,7 +336,7 @@ export function setNever(id: string, on: boolean): void {
   const said = readFeedback(), now = said.get('engine:' + id)?.vote === 'Pass';
   if (now !== on) keepFeedback(withReview(said, 'engine:' + id, 'Pass'));
   if (on && settings.get().favorites.includes('m:' + id)) settings.set((s) => ({ favorites: s.favorites.filter((k) => k !== 'm:' + id) }));
-  if (on && id === state.modeId) nextSong();
+  if (on && id === heardSong()) nextSong();
 }
 /** The songs of a place: its own, and a few that go with it and with you. */
 export const sceneSongs = (at: string): string[] => songsAt(at, settings.get().habits, wants().never);
@@ -350,11 +356,12 @@ export function resumeOcean(link?: string, song?: string | null): void {
     settings.set({ oceanWorld: link, auto: false });
     const other = !!song && song !== link && modeById(song).id === song && modeById(song).home === link;
     openWith(other ? song : link);
-    if (other) set({ chosen: true });
+    if (other) set({ chosen: placeOf(state.modeId) !== link });
   } else if (saved) {
-    const song = lastMode && modeById(lastMode).id === lastMode && !isNever(lastMode) ? lastMode : saved;
+    // The song a machine made is out of the lists, so nobody is led back to it.
+    const song = lastMode && modeById(lastMode).id === lastMode && !isNever(lastMode) && !PARTED.some((p) => p.id === lastMode) ? lastMode : saved;
     openWith(isNever(song) ? sceneSongs(saved)[0] : song);
-    set({ chosen: state.modeId !== saved });
+    set({ chosen: placeOf(state.modeId) !== saved });
   } else {
     openWith();
     settings.set({ oceanWorld: state.modeId });
@@ -411,7 +418,7 @@ export async function play(modeId = state.modeId, keepSession = false): Promise<
     set({ sessionId: null, label: null, layerAdds: {}, sessionPhase: null });
   }
   if (!keepSession && modeId !== state.modeId) addRecent(`m:${modeId}`);
-  if (modeId !== state.modeId) set({ chosen: true });
+  if (modeId !== state.modeId) set({ chosen: !belongs(modeId) });
   window.clearTimeout(fadeTimer);
   if (SLEEPY.has(modeId)) settings.set({ taste: planNight(myTaste()) });
   player.seed = nightSeed(myTaste());
@@ -727,10 +734,12 @@ export function setHush(level: number, color = settings.get().hushColor): void {
   settings.set({ hush: level, hushColor: color }, true);
   player.setHush(level, color);
 }
+/** A whole song of the place you are in is its music like any other: swim on, and the next place brings its own. */
+const belongs = (id: string): boolean => !!realById(id) && inOcean() && placeOf(id) === (place ?? settings.get().oceanWorld);
 export function selectMode(id: string): void {
   id = modeById(replacementModeId(id)).id;
   settings.set({ auto: false });
-  set({ chosen: true });
+  set({ chosen: !belongs(id) });
   if (state.playing && state.sessionId && id === state.modeId) {
     finishRun();
     set({ startedAt: Date.now(), sessionProgress: 0 });
@@ -766,9 +775,9 @@ export function crossTo(at: string | null, near: readonly { song: string; share:
   if (!at) return;
   if (!isFollowing() || state.sessionId || state.onBreak || state.endingAt) return player.near('', 0);
   // Where the song is one you never want, the one that plays goes on.
-  if (moved && at !== state.modeId && stageFor(at) && !isNever(at)) arrive(at);
-  const other = near.find((n) => n.song !== state.modeId && !isNever(n.song));
-  player.near(other?.song ?? '', other && near.some((n) => n.song === state.modeId) ? other.share : 0);
+  if (moved && at !== placeOf(state.modeId) && stageFor(at) && !isNever(at)) arrive(at);
+  const mine = placeOf(state.modeId), other = near.find((n) => n.song !== mine && !isNever(n.song));
+  player.near(other?.song ?? '', other && near.some((n) => n.song === mine) ? other.share : 0);
 }
 /** You swam into another place: its song is the one that plays now. The timer and everything else goes on. */
 function arrive(id: string): void {
@@ -780,7 +789,7 @@ function arrive(id: string): void {
   updateMediaSession();
 }
 /** Whether the places bring their songs. A song of the worlds or one of your own lives nowhere, so it stays until you say otherwise. */
-export const isFollowing = (s: SessionState = state): boolean => !s.chosen && OCEAN_SONGS.includes(s.modeId);
+export const isFollowing = (s: SessionState = state): boolean => !s.chosen && OCEAN_SONGS.includes(placeOf(s.modeId));
 /** On: the place you are in plays its own song again. Off: what plays now stays with you wherever you swim. */
 export function followPlaces(on: boolean, at?: string): void {
   if (!on) return set({ chosen: true });
@@ -788,7 +797,7 @@ export function followPlaces(on: boolean, at?: string): void {
   if (state.sessionId) endSession();
   if (at && isNever(at)) at = sceneSongs(at)[0];
   set({ chosen: false });
-  if (at && at !== state.modeId && stageFor(at)) arrive(at);
+  if (at && at !== placeOf(state.modeId) && stageFor(at)) arrive(at);
 }
 
 // ---- Lock screen / headphone controls
@@ -810,6 +819,9 @@ function nextInOcean(dir: 1 | -1): void {
 export const previousSong = (): void => nextSong(-1);
 /** The next song, or the one before: of the sixteen in the Sea and on the ride, in the ocean of all eighteen without the ones you never want. */
 export function nextSong(dir: 1 | -1 = 1): void {
+  // Where whole songs play, the next one of them.
+  const real = realById(heardSong()), list = real ? realOf(real.home).filter((r) => r.id === real.id || !isNever(r.id)) : [];
+  if (real && list.length > 1) return selectMode(list[(list.indexOf(real) + dir + list.length) % list.length].id);
   if (inOcean()) return nextInOcean(dir);
   const i = STAGE_IDS.indexOf(state.modeId);
   selectMode(STAGE_IDS[i < 0 ? 0 : (i + dir + STAGE_IDS.length) % STAGE_IDS.length]);
@@ -817,11 +829,11 @@ export function nextSong(dir: 1 | -1 = 1): void {
 function updateMediaSession(): void {
   const ms = navigator.mediaSession;
   if (!ms) return;
-  const m = modeById(state.modeId);
+  const m = modeById(state.modeId), real = state.onBreak || state.label || state.sessionId ? undefined : realById(heardSong());
   try {
     ms.metadata = new MediaMetadata({
-      title: state.onBreak ? `${m.name} · break` : state.label ?? (state.sessionId ? sessionById(state.sessionId)?.name ?? m.name : m.name),
-      artist: 'Lull',
+      title: real ? real.name : state.onBreak ? `${m.name} · break` : state.label ?? (state.sessionId ? sessionById(state.sessionId)?.name ?? m.name : m.name),
+      artist: real?.by ?? 'Lull',
       album: m.tagline,
       artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
     });
@@ -829,10 +841,20 @@ function updateMediaSession(): void {
   } catch { /* ignore */ }
 }
 
+/** The next whole song has begun. One you chose hands over to it. */
+function trackBegins(track: string | null): void {
+  const next = !!track && !!realById(state.modeId) && state.modeId !== track;
+  set({ track, ...(next && { modeId: track! }) });
+  if (next) { settings.set({ lastMode: track! }); player.goesOn(track!); }
+  updateMediaSession();
+}
+
 let booted = false;
 export function boot(): void {
   if (booted) return;
   booted = true;
+  player.onTrack = trackBegins;
+  player.refused = isNever;
   player.mixOf = (id) => ({ mix: mixFor(id, settings.get()), trims: savedMix(id, settings.get()).trims });
   updateSun();
   if (settings.get().useLocation) void enableLocation();
@@ -874,7 +896,7 @@ function meetPhone(): void {
   let last = '';
   const share = () => {
     const m = modeById(state.modeId);
-    const now = { id: m.id, name: state.label ?? m.name, line: m.tagline, palette: m.palette, playing: state.playing,
+    const now = { id: m.id, name: state.label ?? realById(heardSong())?.name ?? m.name, line: m.tagline, palette: m.palette, playing: state.playing,
       phase: state.onBreak ? 'Break' : undefined, endsAt: state.timerEndsAt || state.phaseEndsAt, stopsAt: state.timerEndsAt };
     // Siri or a widget can start the music before anyone has pressed Start.
     if (state.playing && !settings.get().onboarded) settings.set({ onboarded: true, gardenHints: true });

@@ -7,13 +7,14 @@ import { player } from '../audio/player';
 import { WORLDS, BAND_FEEL, BANDS, type Band, type Era, JOURNEY, REALM_NAMES, bandOf, eraAt, journeyScene, realmOf, sceneFor } from '../core/garden';
 import { daylightAt } from '../core/context';
 import { modeById } from '../core/modes';
+import { placeOf, realById } from '../core/real';
 import { oceanMode } from '../core/worlds';
 import { sessionById } from '../core/sessions';
 import { stageFor, stagesIn, WORLD_NAME, STAGE_IDS, STAGES, STAGE_WORLDS } from '../core/stage';
 import { attach } from './conductor/controls';
 import { NATURE_LAYERS, type LayerName } from '../core/types';
 import { PARTS, VOICES, type Voice } from '../core/voices';
-import { play, endSession, getSession, nextSong, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
+import { play, endSession, getSession, heardSong, nextSong, rateNight, recoverAudio, selectMode, SLEEPY, soundingModeId, settleJourneyReturn, startSession, toggle, useSession } from '../state/session';
 import { settings, toggleFavorite, useSettings } from '../state/store';
 import { canRunWorld } from '../world/support';
 import type { World } from '../world';
@@ -239,7 +240,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   const voices = era ? era.voices : scene.species;
   const sp = s.sessionId ? sessionById(s.sessionId) : undefined;
   const stage = stageFor(s.modeId);
-  const title = s.label ?? sp?.name ?? stage?.name ?? base.name;
+  const track = realById(heardSong(s)), title = s.label ?? sp?.name ?? track?.name ?? stage?.name ?? base.name;
   // Nobody looks at a hidden page, so it does not count the seconds.
   useEffect(() => {
     const count = () => { if (!document.hidden) setNow(Date.now()); }, i = window.setInterval(count, 1000);
@@ -267,7 +268,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   useEffect(() => { player.setAmbience(backgroundLevel); }, [backgroundLevel]);
   useEffect(() => { player.setTide(st.tide); }, [st.tide]);
   // Every song has its own place on the ride, and you fly there.
-  useEffect(() => { api?.ride?.go(s.modeId); }, [api, s.modeId]);
+  const goal = placeOf(s.modeId); useEffect(() => { api?.ride?.go(goal); }, [api, goal]);
   // On the ride one animal carries the whole song.
   useEffect(() => { player.setCarry(ride); return () => player.setCarry(false); }, [ride]);
   const natureLayer = (k: Part): k is LayerName => mode.id === 'nature' && background(k) && NATURE_LAYERS.includes(k);
@@ -496,7 +497,7 @@ export function GardenScreen({ onSheet }: { onSheet: (s: GardenSheet | { session
   // The morning after a sleep sound, one tap teaches tonight's music.
   const woke = st.lastSleep ? (now - st.lastSleep.at) / 3600000 : Infinity;
   const morning = !mapOn && !era && !(ride && st.whole) && /* the ocean has its own page for it (night/Morning.tsx) */ date.getHours() >= 4 && date.getHours() < 12 && woke < 14 && !(s.playing && SLEEPY.has(s.modeId));
-  const favKey = sp ? `s:${sp.id}` : `m:${base.id}`;
+  const favKey = sp ? `s:${sp.id}` : `m:${heardSong(s)}`;
   const list = stagesIn(stage?.world ?? realm);
   const songs = era || sp || !list.includes(base.id) ? [{ id: favKey, name: title }]
     : list.map((id) => ({ id, name: id === base.id ? title : STAGES[id]?.name ?? modeById(id).name }));

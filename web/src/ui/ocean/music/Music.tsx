@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { player } from '../../../audio/player';
+import { placeOf, realById, realOf } from '../../../core/real';
 import { stageFor } from '../../../core/stage';
-import { followPlaces, getSession, isFollowing, useSession } from '../../../state/session';
+import { followPlaces, getSession, heardSong, isFollowing, useSession } from '../../../state/session';
 import { settings, useSettings } from '../../../state/store';
 import { isOcean } from '../../../world/ocean/view';
 import { Glyph } from '../../ride/glyphs';
@@ -19,13 +20,13 @@ let departing: Wheel | undefined;
 
 export function Music() {
   const { ride, go } = useRide(), session = useSession(), { favorites } = useSettings();
-  const at = isOcean(ride) && ride.at || session.modeId;
+  const at = isOcean(ride) && ride.at || placeOf(session.modeId), current = heardSong(session), other = realById(current)?.home === at ? realOf(at)[0].id : current;
   const [jump, setJump] = useState<string>();
   const [library, setLibrary] = useState(false);
   const scroll = useRef<Partial<Record<Filter, number>>>({});
   // Built once for the world you are in; what you love changes while you look.
   const files = useOwnFiles();
-  const catalog = useMemo(() => songLists(at, favorites), [at, favorites, files]);
+  const catalog = useMemo(() => songLists(at, favorites, other), [at, favorites, files, other]);
   const [filter, setFilter] = useState<Filter>('This World');
   const list = useStable(catalog.lists[filter]);
   const restoreFocus = useRef(false);
@@ -50,9 +51,9 @@ export function Music() {
   };
   const worldName = stageFor(at)?.name ?? 'this world';
   return <Sheet title={library ? 'Songs' : 'Music'} bare={!library} door="music" onBack={library ? dismiss : undefined}>
-    {library ? <Library sections={catalog.sections} sea={sea} selected={session.modeId}
+    {library ? <Library sections={catalog.sections} sea={sea} selected={current}
       scroll={scroll.current} pick={pick} dismiss={dismiss} /> : <>
-      <select className="music-by-name" aria-label="Choose a song by name" value={jump ?? session.modeId}
+      <select className="music-by-name" aria-label="Choose a song by name" value={jump ?? current}
         onChange={e => pick(e.currentTarget.value)}>
         {[...catalog.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
@@ -61,7 +62,7 @@ export function Music() {
         <button type="button" onClick={() => go('worlds')}>More songs</button>
       </div>
       <Chooser jump={jump} jumped={() => setJump(undefined)} at={at} key={filter + at} names={catalog.names} list={list}
-        current={session.modeId} open={() => setLibrary(true)} world={worldName} here={catalog.here}
+        current={current} open={() => setLibrary(true)} world={worldName} here={catalog.here}
         counts={{ 'This World': catalog.here, Loved: catalog.lists.Loved.length, All: catalog.lists.All.length }}
         filter={filter} setFilter={f => f === 'Loved' && (!catalog.lists.Loved.length || filter === f) ? go('loved') : setFilter(f)} />
     </>}
@@ -98,14 +99,14 @@ function Chooser({ names, list, current, filter, setFilter, counts, world, here,
     const w = new Wheel(list, Math.max(0, list.indexOf(current)), {
       valid: () => {
         const now = getSession();
-        return now.modeId === current && now.startedAt === startedAt && now.playing === playing &&
+        return heardSong(now) === current && now.startedAt === startedAt && now.playing === playing &&
           !now.starting && !now.endingAt && (!isOcean(ride) || ride.at === at);
       },
       click: () => player.tickChoice(), quiet: active => player.duck(active),
       show: i => { if (!leaving.current) setIndex(i); },
       waiting: active => { if (!leaving.current) setWaiting(active); },
-      prepare: (id, active) => id === getSession().modeId ? Promise.resolve(true) : player.beds.prepare(id, active),
-      choose: id => { if (id !== getSession().modeId || !getSession().playing) api.current.song(id); },
+      prepare: (id, active) => id === heardSong() ? Promise.resolve(true) : player.beds.prepare(id, active),
+      choose: id => { if (id !== heardSong() || !getSession().playing) api.current.song(id); },
       failed: () => {
         w.index = Math.max(0, list.indexOf(current));
         if (!leaving.current) {
@@ -239,12 +240,13 @@ function Chooser({ names, list, current, filter, setFilter, counts, world, here,
   // First this world's own songs; swipe past them and all the others follow.
   const own = filter === 'This World' && index < here;
   const where = filter === 'This World' ? own ? `Songs of ${world}` : `More songs, played in ${world}` : filter === 'Loved' ? 'Songs you love' : 'All songs';
+  const by = realById(list[index])?.by;
   const spot = own ? index + 1 : filter === 'This World' ? index + 1 - here : index + 1, of = own ? here : filter === 'This World' ? n - here : n;
   return <div className="music-swipe" {...swipe}>
     <div className="music-water" aria-hidden="true" />
     <div className="music-thumb">
       {n ? <>
-        <p className="music-where" aria-hidden="true">{where}{n > 1 && !tried.includes('music-swipe') && <small>Swipe, or tap an arrow</small>}</p>
+        <p className="music-where" aria-hidden="true">{where}{n > 1 && !tried.includes('music-swipe') ? <small>Swipe, or tap an arrow</small> : by && <small>By {by}</small>}</p>
         <div className="music-track" ref={track} data-waiting={waiting || undefined}
           onKeyDown={e => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); shift(e.key === 'ArrowRight' ? 1 : -1); }

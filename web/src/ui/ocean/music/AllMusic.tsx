@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { OCEAN_SONGS, stageFor } from '../../../core/stage';
-import { isNever, setNever, useSession } from '../../../state/session';
+import { modeById } from '../../../core/modes';
+import { REAL, realSongs } from '../../../core/real';
+import { heardSong, isNever, setNever, useSession } from '../../../state/session';
 import { useSettings } from '../../../state/store';
 import { saveVotes, type Listen } from '../../music/listen';
 import { clock, minutes, type Item } from '../../music/pieces';
@@ -50,15 +52,16 @@ export function AllMusic() {
 export function Loved() {
   const p = usePieces({ loved: true }), { song, close, say, title, favorite, onFavorite } = useRide(), s = useSession(), { favorites } = useSettings(), { list, lines, item, listen, busy } = p;
   // The hearts stay in their places while you are here, also the ones you take back.
-  const [songs] = useState(() => { const known = new Map<string, SongLine>([...OCEAN_SONGS.map((id): SongLine => ({ id, name: stageFor(id)!.name, why: '' })), ...worldSongs().flatMap((w) => w.songs), ...ownSongs()].map((x) => [x.id, x])); return favorites.filter((k) => k.startsWith('m:')).flatMap((k) => { const x = known.get(k.slice(2)); return x ? [x] : []; }); });
-  const [never, setNevers] = useState(() => OCEAN_SONGS.filter(isNever)), refuse = (id: string, on: boolean) => { setNever(id, on); setNevers(OCEAN_SONGS.filter(isNever)); say(on ? `${title} never plays again.` : `${stageFor(id)!.name} may play again.`); };
-  const play = (id: string) => { listen.stop(); if (id === s.modeId && s.playing) close(); else song(id); };
-  return <Sheet title="Loved" door="music" more={[{ label: favorite ? `${title} is loved` : `Love ${title}`, on: favorite, onClick: onFavorite }, ...(OCEAN_SONGS.includes(s.modeId) ? [{ label: `Never play ${title}`, onClick: () => refuse(s.modeId, true) }] : [])]}>{(box) => <>
+  const [songs] = useState(() => { const known = new Map<string, SongLine>([...OCEAN_SONGS.map((id): SongLine => ({ id, name: stageFor(id)!.name, why: '' })), ...realSongs().flatMap((w) => w.songs), ...worldSongs().flatMap((w) => w.songs), ...ownSongs()].map((x) => [x.id, x])); return favorites.filter((k) => k.startsWith('m:')).flatMap((k) => { const x = known.get(k.slice(2)); return x ? [x] : []; }); });
+  const all = [...OCEAN_SONGS, ...REAL.map((r) => r.id)], nameOf = (id: string) => stageFor(id)?.name ?? modeById(id).name, now = heardSong(s);
+  const [never, setNevers] = useState(() => all.filter(isNever)), refuse = (id: string, on: boolean) => { setNever(id, on); setNevers(all.filter(isNever)); say(on ? `${nameOf(id)} never plays again.` : `${nameOf(id)} may play again.`); };
+  const play = (id: string) => { listen.stop(); if (id === now && s.playing) close(); else song(id); };
+  return <Sheet title="Loved" door="music" more={[{ label: favorite ? `${title} is loved` : `Love ${title}`, on: favorite, onClick: onFavorite }, ...(all.includes(now) ? [{ label: `Never play ${nameOf(now)}`, onClick: () => refuse(now, true) }] : [])]}>{(box) => <>
     {item && <div className="all-top" style={{ top: box.y0 - 10 * box.u }}><Now listen={listen} item={item} busy={busy} /></div>}
     <div ref={list} className="pieces plain" tabIndex={-1} style={{ top: box.y0 + (item ? 48 : 0) * Math.max(1, box.u) }}>
-      {songs.length > 0 && <ul className="song-world">{songs.map((x) => <SongRow key={x.id} song={x} now={s.modeId} onSong={play} />)}</ul>}
+      {songs.length > 0 && <ul className="song-world">{songs.map((x) => <SongRow key={x.id} song={x} now={now} onSong={play} />)}</ul>}
       {!songs.length && !lines.length && p.all && <p className="page-note">Nothing here yet. Touch a heart, and it comes here.</p>}
       {lines.length > 0 && <><h3 className="ocean-part">Recordings</h3><Pieces of={p} /></>}
-      {never.length > 0 && <><h3 className="ocean-part">Never again</h3><ul className="song-world">{never.map((id) => <li key={id} className="song-row"><button type="button" className="ocean-word" onClick={() => refuse(id, false)}><b>{stageFor(id)!.name}</b><small>Touch it, and it may play again.</small></button></li>)}</ul></>}
+      {never.length > 0 && <><h3 className="ocean-part">Never again</h3><ul className="song-world">{never.map((id) => <li key={id} className="song-row"><button type="button" className="ocean-word" onClick={() => refuse(id, false)}><b>{nameOf(id)}</b><small>Touch it, and it may play again.</small></button></li>)}</ul></>}
     </div></>}</Sheet>;
 }

@@ -19,6 +19,10 @@ export interface BedCue {
   guest?: boolean;
   /** Recorded part by part: which of the four sound, deep to bright (dsp/hands.ts). */
   real?: boolean[];
+  /** A whole song by somebody (audio/reel.ts): it is heard as it was made, and nobody adds anything to it. */
+  whole?: boolean;
+  /** When that song began. Its files follow each other, and all of them are one piece of music. */
+  since?: number;
 }
 /** What the page tells the engine about the bed. `wait`: until then a first piece is still expected. No cues and no wait: no bed. */
 export interface BedPlan { cues: BedCue[]; tempo: number; wait: number }
@@ -112,8 +116,12 @@ export class Bed {
   }
   /** The song in front came in four real parts: nobody has to add anything to it. */
   get parted(): boolean { return !!this.front?.real; }
+  /** A whole song is in front. */
+  get untouched(): boolean { return !!this.front?.whole; }
+  /** The song in front has everything it needs: the animals hold its parts and play none of their own. */
+  get complete(): boolean { return this.parted || this.untouched; }
   /** Which piece is in front, by when it began. A new number is a new piece of music. */
-  get piece(): number { return this.front?.from ?? -1; }
+  get piece(): number { const c = this.front; return c?.since ?? c?.from ?? -1; }
   /** The newest piece sounding now. Asked for on every control step, so it makes no garbage. */
   private get front(): BedCue | undefined {
     if (this.live) return this.live;
@@ -185,7 +193,7 @@ export class Bed {
   ease(dt: number, slider: number, band: StageBand) {
     this.tide = this.tide < 0 ? slider : this.tide + (slider - this.tide) * Math.min(1, dt * 32);
     // Carried by one animal, the song is only the recording.
-    const players = this.strands.on || this.live || this.parted ? 0 : 1;
+    const players = this.strands.on || this.live || this.complete ? 0 : 1;
     this.fish = players * ramp(this.tide, 0.12, 0.5);
     this.bass = players * ramp(this.tide, 0.5, 1);
     this.strands.ease(dt, this.tide, this.front?.cuts, this.faders);
@@ -201,8 +209,8 @@ export class Bed {
     const goal = band.standing();
     this.stand = this.stand < 0 ? goal : this.stand + (goal - this.stand) * Math.min(1, dt * 4);
     this.gain = LEVEL * this.stand * band.pulsing;
-    // A little darker when calm, open when full.
-    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, 1800 * Math.exp(2.2 * (0.6 * this.tide + 0.4 * (band.fill + (this.bends ? 1.6 * band.lean.light : 0))))) / this.sr);
+    // A little darker when calm, open when full. A whole song is open already in the middle.
+    this.pole = 1 - Math.exp(-2 * Math.PI * Math.min(this.sr * 0.45, (this.untouched ? 6000 : 1800) * Math.exp(2.2 * (0.6 * this.tide + 0.4 * (band.fill + (this.bends ? 1.6 * band.lean.light : 0))))) / this.sr);
     this.turn += ((band.stage.spatial ? 1 : 0) - this.turn) * Math.min(1, dt);
     if (this.turn > 0.001) this.rotation.aim(this.time, dt * this.sr);
   }

@@ -116,7 +116,10 @@ export class LullPlayer {
 
   /** How the listener has set another song than the one that plays, for the way between two places (state/session.ts). */
   mixOf?: (id: string) => { mix: import('../core/mix').SongMix; trims: LayerTrims };
-  constructor() { this.beds.onLean = (id, share) => this.send({ type: 'beside', id, share, ...(id && this.mixOf?.(id)) }); }
+  /** Another whole song has begun, and which ones you never want to hear again (state/session.ts). */
+  onTrack?: (track: string | null) => void;
+  refused?: (track: string) => boolean;
+  constructor() { this.beds.onTrack = (t) => this.onTrack?.(t); this.beds.refused = (t) => !!this.refused?.(t); this.beds.onLean = (id, share) => this.send({ type: 'beside', id, share, ...(id && this.mixOf?.(id)) }); }
   /** The one ocean: songs blend as you cross from place to place. Off, they change over as in the Sea and on the ride. */
   setBlend(on: boolean): void { this.lastBlend = on; this.beds.blend(on); this.send({ type: 'bends', on }); }
   private lastBlend = false;
@@ -319,6 +322,8 @@ export class LullPlayer {
     if (mode.id !== 'journey') this.beds.choose(mode.id);
     this.steps(params);
   }
+  /** One whole song has ended and the next goes on by itself: nothing starts anew. */
+  goesOn(id: string): void { this.configuredMode = id; this.beds.rename(id); }
   /** The recordings of another song under this one. */
   setBed(id: string): void { if (this.ready) this.beds.choose(id); }
   setParams(params: SoundParams): void { this.send({ type: 'params', params }); this.steps(params); }
